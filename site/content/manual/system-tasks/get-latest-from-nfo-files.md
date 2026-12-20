@@ -69,7 +69,7 @@ A file that is cut off, or whose tags are not closed, is ignored completely, and
 
 ### Numbers that differ from the video's give nothing
 
-An episode's NFO file says which season and episode it describes. When the video's name says a different one, the NFO file is left in place but not used.
+An episode's NFO file says which season and episode it describes. When the video's name says a different one, the NFO file is left in place but not used. The NFO file of a video that holds several episodes describes each of them, and when only one of them is wrong, the others are still used.
 
 ## Examples
 

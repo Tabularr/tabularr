@@ -493,6 +493,20 @@ that finds this writes the time to `unfinished_since` and, unless the row only w
 manager, says in its log which sidecars wait and why. A row that stayed unfinished for 30 days is
 dropped with a warning in the run's log that names its sidecars.
 
+Files that trade names wait in a hidden folder while the others are renamed, see
+[MEDIA_MANAGERS.md](MEDIA_MANAGERS.md), and a run can end there as well. `NameTrades` writes the
+members of a ring, each file it puts aside, and each place it gives one back to in a `name-trade` row of the
+owed work ledger before it makes the move. `StoppedNameTrades`, which `StoppedSidecarMoves` runs at the same
+place, reads from the names on the disk how far the trade came: where no file of the ring was
+renamed yet, the one that waits goes back to its name, and otherwise the rest of the ring is
+finished on the disk and Sonarr or Radarr learns of it in its next library scan. The sidecars go
+with their videos, the library rows follow, and the hidden folder is removed. The finished moves
+are in no run's Undo list.
+
+`FileTransfer::isThere()` reads those names. An NFS client keeps showing the old name of a file for more
+than a minute after a process was killed in the middle of the rename, and finds the file at both names,
+while a listing of the folder is right at once, so a name counts only while the folder lists it.
+
 A claim is a mark on the run's own list row, so each such file is in the run's list while the
 claim holds it. A file the run lists, by its library ID or its path, takes the mark on its own
 row and goes back to queued at the release, so the run still reaches it. Any other is listed by

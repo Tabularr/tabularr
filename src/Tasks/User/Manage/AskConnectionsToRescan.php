@@ -78,7 +78,7 @@ use App\Tasks\System\TitleWait;
  * A whole library path costs one request per connection and is not waited on. See
  * docs/MEDIA_MANAGERS.md "Rescan and rename".
  */
-#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'it was not asked to rescan', many: 'they were not asked to rescan')]
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its titles were not rescanned', many: 'their titles were not rescanned')]
 #[Task(
     resultProfile: TaskResultProfile::Inspection,
     resultWords  : ['blocked' => 'not rescanned'],
@@ -559,7 +559,7 @@ final class AskConnectionsToRescan extends AbstractBatchProcessor implements Run
         if (!$this->asksSent && !$this->deadline->runLimitReached()) {
             $at = time() + $this->rescanLauncher->looksAgainIn($held, $this->asks());
             // A media manager that did not take a rescan past the limit leads, because it is what the run now waits for.
-            $lead = $this->runWatch?->sentences('it was not asked to rescan', 'they were not asked to rescan') ?? '';
+            $lead = $this->runWatch?->sentences('its titles were not rescanned', 'their titles were not rescanned') ?? '';
             $this->runWait->waitUntil($at, trim($lead . ' ' . implode(' ', $sentences)) . ' This run looks again at ' . $this->timeOfDay($at) . '.');
 
             return;

@@ -584,13 +584,44 @@ class MediaItemIdentityResolver
     }
 
     /**
-     * Whether a rename put these bytes at this path, see {@see MediaIdentityRepository::cameFromAnotherPath()}.
+     * The season and the episodes Sonarr or a person put the video of an item on, where the name of the
+     * file gives others, or null where it gives these too or the item links none. A scan that finds the
+     * file under another title, though neither its name nor its bytes changed, keeps it on them.
      *
-     * @return Result<bool>
+     * @return Result<array{season: int, episodes: non-empty-list<int>}|null>
      */
-    public function cameFromAnotherPath(int $titleId, string $filePath, ?string $edgeHash, int $fileSize): Result
+    public function placedNumbers(int $mediaItemId, string $filePath): Result
     {
-        return $this->mediaIdentityRepository->cameFromAnotherPath($titleId, $filePath, $edgeHash, $fileSize);
+        $none = Result::success('', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $kind = $this->mediaTypeClassifier->getMediaKind($filePath);
+        if ($mediaItemId < 1 || $kind !== MediaKind::Series || !FileTypeService::isPrimaryMediaExtension(pathinfo($filePath, PATHINFO_EXTENSION))) {
+            return $none;
+        }
+        $held = $this->mediaIdentityRepository->findEntryIdsForItem($mediaItemId);
+        if ($held->isFailure()) {
+            return Result::databaseFailure($held->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $numbers = $this->mediaIdentityRepository->findSeasonEpisodeByEntryIds($held->getValue());
+        $seasons = array_values(array_unique(array_column($numbers, 'season')));
+        if ($held->getValue() === [] || count($numbers) !== count($held->getValue()) || count($seasons) !== 1) {
+            return $none;
+        }
+        $episodes = array_map(static fn(int $entryId): int => $numbers[$entryId]['episode'], $held->getValue());
+        $named = $this->mediaKindEntryParsers->parse($kind, $filePath, true);
+
+        return $named->volumeNumber === $seasons[0] && $named->entryNumbers === $episodes
+            ? $none
+            : Result::successWithArray(['season' => $seasons[0], 'episodes' => $episodes], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The paths whose rows held these bytes, see {@see MediaIdentityRepository::pathsThatHeld()}.
+     *
+     * @return Result<list<string>>
+     */
+    public function pathsThatHeld(int $titleId, string $filePath, ?string $edgeHash, int $fileSize): Result
+    {
+        return $this->mediaIdentityRepository->pathsThatHeld($titleId, $filePath, $edgeHash, $fileSize);
     }
 
     /**

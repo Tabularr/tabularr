@@ -200,17 +200,46 @@ final readonly class TitleWait
     }
 
     /**
-     * The name a person knows a file by: its season and episode number when its name holds
-     * one, as "S26E07", and its file name otherwise.
+     * The name a person knows a file by: the season and episode numbers its name holds, as
+     * "S26E07" or "S26E07-E08", and its file name otherwise.
      */
     private static function fileLabel(string $path): string
     {
         $name = basename(str_replace('\\', '/', $path));
-        if (preg_match('/(?<![A-Za-z0-9])S(\d{1,4})E(\d{1,4})(?![0-9])/i', $name, $match) === 1) {
-            return EpisodeCode::episode((int) $match[1], (int) $match[2]);
+        $code = EpisodeCode::ofFile(self::episodesIn($name));
+
+        return $code === '' ? $name : $code;
+    }
+
+    /**
+     * Each episode a file name numbers, as its season and its number. A dash between two numbers is
+     * a run from the one to the other, and two numbers side by side are the two alone. A number with
+     * no E before it is an episode only after a dash, where it is higher than the one before.
+     *
+     * @return list<array{int, int}>
+     */
+    private static function episodesIn(string $name): array
+    {
+        $episodes = [];
+        preg_match_all('/(?<![A-Za-z0-9])S(\d{1,4})E(\d{1,4})((?:-?E\d{1,4}|-\d{2,3}(?![A-Za-z0-9]))*)(?![0-9])/i', $name, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            $season = (int) $match[1];
+            $last = (int) $match[2];
+            $episodes[] = [$season, $last];
+            preg_match_all('/(-?)(E?)(\d+)/i', $match[3], $further, PREG_SET_ORDER);
+            foreach ($further as [, $dash, $letter, $digits]) {
+                $number = (int) $digits;
+                if ($number <= $last && $letter === '') {
+                    break;
+                }
+                foreach ($dash !== '' && $number > $last ? range($last + 1, $number) : [$number] as $episode) {
+                    $episodes[] = [$season, $episode];
+                }
+                $last = $number;
+            }
         }
 
-        return $name;
+        return $episodes;
     }
 
     private function sameAsTitle(string $path): bool

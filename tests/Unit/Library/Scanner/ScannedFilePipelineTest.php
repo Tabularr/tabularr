@@ -253,6 +253,8 @@ final class ScannedFilePipelineTest extends TestCase
         $this->mediaFileScopeRepository = $this->createMock(MediaFileScopeRepository::class);
         $this->mediaFileRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $this->identityResolver = $this->createMock(MediaItemIdentityResolver::class);
+        // No file was put on an episode its name does not give.
+        $this->identityResolver->method('placedNumbers')->willReturn(Result::success());
         $this->identityRepository = $this->createMock(\App\Library\Identity\MediaIdentityRepository::class);
         // No title is emptied unless a test says so, which is what a scan that relocates
         // nothing measures anyway.
@@ -4434,7 +4436,6 @@ final class ScannedFilePipelineTest extends TestCase
             new ResultHandler($this->logger),
             $directoryNames,
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
 
         return new ScannedFilePipeline(

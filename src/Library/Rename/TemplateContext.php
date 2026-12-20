@@ -22,19 +22,22 @@ final readonly class TemplateContext
 {
     /**
      * @param array<string, ContextValue> $values
+     * @param list<array{int, int}> $episodes Each episode the file holds, as its season and its number.
      */
     public function __construct(
         public array $values,
         public ?MediaKind $scope = null,
         public ?EpisodeTitles $episodeTitles = null,
+        public array $episodes = [],
     ) {}
 
     /**
      * @param array<string, ContextValue> $values
+     * @param list<array{int, int}> $episodes
      */
-    public static function fromArray(array $values, ?MediaKind $scope = null, ?EpisodeTitles $episodeTitles = null): self
+    public static function fromArray(array $values, ?MediaKind $scope = null, ?EpisodeTitles $episodeTitles = null, array $episodes = []): self
     {
-        return new self($values, $scope, $episodeTitles);
+        return new self($values, $scope, $episodeTitles, $episodes);
     }
 
     /**

@@ -202,4 +202,17 @@ final class TempDirectoryNamesTest extends TestCase
         yield 'cut to fit' => [FittedFileName::fit('', $long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
         yield 'a staged copy cut to fit' => [FittedFileName::fit('', $long . '.mkv', '.a1b2c3d4'), [$long . '.mkv'], [$long . '.mkv']];
     }
+
+    /** Files wait in this folder while files trade names, and no scan may take one for an episode. */
+    public function testTheFolderFilesWaitInIsKnownByItsWholeName(): void
+    {
+        $folder = TempDirectoryNames::tradingNamesFolder('/media/Show/Season 01', 'a1b2c3d4');
+        self::assertSame('/media/Show/Season 01/.a1b2c3d4.trading-names', $folder);
+
+        self::assertTrue(TempDirectoryNames::isInTradingNamesFolder($folder));
+        self::assertTrue(TempDirectoryNames::isInTradingNamesFolder($folder . '/Show - S01E01.en.srt'));
+        self::assertTrue(TempDirectoryNames::isInTradingNamesFolder('D:\\Show\\.a1b2c3d4.trading-names\\Show - S01E01.mkv'));
+        self::assertFalse(TempDirectoryNames::isInTradingNamesFolder('/media/Show/trading-names/Show - S01E01.mkv'), 'A folder of a person.');
+        self::assertFalse(TempDirectoryNames::isInTradingNamesFolder('/media/Show/The.a1b2c3d4.trading-names/Show - S01E01.mkv'), 'It starts with a dot.');
+    }
 }

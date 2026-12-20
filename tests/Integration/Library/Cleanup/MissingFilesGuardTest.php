@@ -349,6 +349,66 @@ final class MissingFilesGuardTest extends TestCase
         return ['a copy of the first film' => [1, 28], 'another film' => [900, 29]];
     }
 
+    /**
+     * A file of several episodes is no longer missing only when a new file holds each of them, so a scan
+     * after which one episode of a double is gone counts it as before. A new file stands in for each
+     * episode it holds once.
+     *
+     * @param list<array{list<int>, 1?: int}> $gone The episodes and the part of each missing file.
+     * @param list<array{0: list<int>, 1?: string, 2?: string, 3?: int}> $arrived Each new file's episodes, extension, age, and part.
+     */
+    #[DataProvider('filesOfSeveralEpisodes')]
+    public function testAMissingFileIsReplacedOnlyWhenEachOfItsEpisodesIs(array $gone, array $arrived, int $replaced): void
+    {
+        $paths = $this->library(60);
+        foreach ($gone as $index => $file) {
+            $this->execute("UPDATE media_items SET media_title_id = 900, part_number = " . ($file[1] ?? 1) . " WHERE id = " . ($index + 1));
+            $this->linkEpisodes($index + 1, $file[0]);
+        }
+        $this->scan(array_slice($paths, 0, 29));
+        foreach ($arrived as $index => $file) {
+            $item = 950 + $index;
+            $extension = $file[1] ?? 'mkv';
+            $this->insertItem($item, 900);
+            $this->execute("UPDATE media_items SET kind = '" . ($extension === 'srt' ? 'companion' : 'media') . "', part_number = " . ($file[3] ?? 1) . " WHERE id = $item");
+            $this->linkEpisodes($item, $file[0]);
+            $this->execute("INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, edge_hash, file_mtime, created_at)"
+                . " VALUES ($item, '/media/new$index.$extension', 'new$index.$extension', '$extension', " . (7 + $index) . ", X'07', 7, datetime('now', '" . ($file[2] ?? '-0 days') . "'))");
+        }
+
+        self::assertSame(29 - $replaced, $this->judgedWithEarlier(array_slice($paths, 29, 6))->earlier);
+    }
+
+    /** @return iterable<string, array{list<array{0: list<int>, 1?: int}>, list<array{0: list<int>, 1?: string, 2?: string, 3?: int}>, int}> */
+    public static function filesOfSeveralEpisodes(): iterable
+    {
+        yield 'a double, and a file of each episode came' => [[[[1, 2]]], [[[1]], [[2]]], 1];
+        yield 'a double, and one episode came' => [[[[1, 2]]], [[[1]]], 0];
+        yield 'a double, and two copies of one episode came' => [[[[1, 2]]], [[[1]], [[1]]], 0];
+        yield 'a double, and a double came' => [[[[1, 2]]], [[[1, 2]]], 1];
+        yield 'a double, and a file of four episodes came' => [[[[1, 2]]], [[[1, 2, 3, 4]]], 1];
+        yield 'two files of one episode, and a double came' => [[[[1]], [[2]]], [[[1, 2]]], 2];
+        yield 'two copies of a double, and one file of each episode came' => [[[[1, 2]], [[1, 2]]], [[[1]], [[2]]], 1];
+        yield 'a double and a copy of its first episode, and a double came' => [[[[1, 2]], [[1]]], [[[1, 2]]], 1];
+        yield 'a double, and the second episode was there for months' => [[[[1, 2]]], [[[2], 'mkv', '-60 days'], [[1]]], 0];
+        yield 'a double, and a subtitle alone came for the second episode' => [[[[1, 2]]], [[[1]], [[2], 'srt']], 0];
+        yield 'the second part of an episode, and a first part came' => [[[[1], 2]], [[[1]]], 0];
+        yield 'the second part of an episode, and it came again' => [[[[1], 2]], [[[1], 'mkv', '-0 days', 2]], 1];
+        yield 'a double, and another episode came' => [[[[1, 2]]], [[[3]]], 0];
+    }
+
+    /** @param list<int> $episodes */
+    private function linkEpisodes(int $item, array $episodes): void
+    {
+        $this->execute("INSERT OR IGNORE INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (900, 'Show', '/media/Show', 'series', datetime('now'), datetime('now'))");
+        $this->execute("INSERT OR IGNORE INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (900, 900, 1, datetime('now'), datetime('now'))");
+        foreach ($episodes as $index => $episode) {
+            $entry = 900 + $episode;
+            $this->execute("INSERT OR IGNORE INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES ($entry, 900, 900, $episode, datetime('now'), datetime('now'))");
+            $this->execute("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES ($entry, $item, 900, " . ($index + 1) . ", datetime('now'))");
+        }
+    }
+
     /** @return array<string, array{string}> The column every file shares. */
     public static function sharedColumns(): array
     {

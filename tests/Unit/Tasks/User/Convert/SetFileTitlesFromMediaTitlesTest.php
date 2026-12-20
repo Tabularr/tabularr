@@ -78,6 +78,19 @@ final class SetFileTitlesFromMediaTitlesTest extends TestCase
         self::assertSame(['Breaking Bad - S01E01-E02 - Part One + Part Two'], $this->mkvTitles);
     }
 
+    /** Episodes that do not follow each other are named one by one, and so are those of two seasons. */
+    public function testTheLongerEpisodeFormNamesEpisodesThatDoNotFollowEachOther(): void
+    {
+        foreach (['S01E04, E06' => [[1, 4], [1, 6]], 'S01E24, S02E01' => [[1, 24], [2, 1]]] as $code => $episodes) {
+            $this->mkvTitles = [];
+            $context = new TemplateContext(['seriestitle' => 'Breaking Bad', 'episodetitle' => 'One + Two', 'season' => 1, 'episode' => $episodes[0][1], 'lastepisode' => null], MediaKind::Series, episodes: $episodes);
+
+            $this->runOn('Show.mkv', '', $context, ['episode_title_form' => SetFileTitlesFromMediaTitles::FORM_SERIES_NUMBER_EPISODE]);
+
+            self::assertSame(['Breaking Bad - ' . $code . ' - One + Two'], $this->mkvTitles);
+        }
+    }
+
     public function testNoTitleClearsTheStoredTitle(): void
     {
         $outcome = $this->runOn('Show.mkv', 'Show.S01E01.720p.BluRay.x264-GRP', null, ['file_title' => SetFileTitlesFromMediaTitles::TITLE_CLEAR]);

@@ -526,7 +526,7 @@ final class RenameFromMediaInfoTest extends TestCase
         $results = self::createStub(TaskResultRepository::class);
         $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
         $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class)))->finish();
+        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
 
         self::assertSame(3, $moved);
         foreach (['-thumb.jpg', '.en.srt', '.nfo'] as $suffix) {

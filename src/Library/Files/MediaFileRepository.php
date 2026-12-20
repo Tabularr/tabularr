@@ -433,11 +433,13 @@ class MediaFileRepository
     }
 
     /**
-     * The paths of the live files of every line that holds the identity of line `$mediaItemId`, that
-     * line included, newest first: the copies of its episodes, their side files, and the line's own
-     * file, as {@see \App\Library\Identity\SameIdentitySql} groups them.
+     * The paths of the live files of every line that holds an episode or a track of line
+     * `$mediaItemId`, or its film or extra, that line included, newest first: the copies of its
+     * episodes, a file that holds one of them alone or beside others, their side files, and the line's
+     * own file, as {@see \App\Library\Identity\SameIdentitySql::itemIdsOfItsEntries()} finds them. Each has
+     * the IDs of the line's entries that it holds too.
      *
-     * @return Result<list<array{id: int, file_path: string}>>
+     * @return Result<list<array{id: int, file_path: string, entry_ids: list<int>}>>
      */
     public function findLiveFilesOfIdentity(int $mediaItemId): Result
     {
@@ -445,8 +447,11 @@ class MediaFileRepository
             return Result::successWithArray([]);
         }
         $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.id, mf.file_path FROM media_items i
-              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id IN (' . SameIdentitySql::itemIds('i')->sql . ')
+            'SELECT mf.id, mf.file_path,
+                    (SELECT GROUP_CONCAT(own.media_entry_id) FROM media_entry_items own JOIN media_entry_items held ON held.media_entry_id = own.media_entry_id
+                      WHERE own.media_item_id = i.id AND held.media_item_id = mf.media_item_id) AS entry_ids
+               FROM media_items i
+              CROSS JOIN media_files mf INDEXED BY idx_media_files_media_item_id ON mf.media_item_id IN (' . SameIdentitySql::itemIdsOfItsEntries('i')->sql . ')
               WHERE i.id = :item AND mf.deleted_at IS NULL
               ORDER BY mf.id DESC',
             [':item' => [$mediaItemId, SQLITE3_INTEGER]],
@@ -460,6 +465,7 @@ class MediaFileRepository
         return Result::successWithArray(array_map(static fn(array $row): array => [
             'id'        => RowCast::int($row['id'] ?? null),
             'file_path' => RowCast::string($row['file_path'] ?? null),
+            'entry_ids' => ($row['entry_ids'] ?? null) === null ? [] : array_map(intval(...), explode(',', RowCast::string($row['entry_ids']))),
         ], $rows->getValue()));
     }
 

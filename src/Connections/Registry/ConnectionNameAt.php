@@ -21,11 +21,28 @@ class ConnectionNameAt
     /** The name of the connection the URL is at, or `$fallback` when it is at no connection's address. */
     public function nameAt(string $url, string $fallback): string
     {
+        $best = $this->at($url)[0] ?? null;
+
+        return match (true) {
+            $best === null     => $fallback,
+            $best->name !== '' => $best->name,
+            default            => $best->id,
+        };
+    }
+
+    /**
+     * The connections the URL is at, which are several when they share one address and are all on
+     * or all off, and none when it is at no connection's address.
+     *
+     * @return list<Connection>
+     */
+    public function at(string $url): array
+    {
         $target = self::place($url);
         if ($target === null) {
-            return $fallback;
+            return [];
         }
-        $best = null;
+        $best = [];
         $bestRank = -1;
         foreach ($this->registry->getConnections() as $connection) {
             $base = self::place(ConnectionHttp::baseUrl($connection->toArray()));
@@ -35,16 +52,13 @@ class ConnectionNameAt
             // A longer base path is the closer match, and between two at one address the one
             // that is on is the one a request goes to.
             $rank = strlen($base['path']) * 2 + ($connection->enabled ? 1 : 0);
-            if ($rank > $bestRank) {
-                $best = $connection;
+            if ($rank >= $bestRank) {
+                $best = $rank === $bestRank ? [...$best, $connection] : [$connection];
                 $bestRank = $rank;
             }
         }
-        if ($best === null) {
-            return $fallback;
-        }
 
-        return $best->name !== '' ? $best->name : $best->id;
+        return $best;
     }
 
     /**

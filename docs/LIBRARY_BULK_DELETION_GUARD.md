@@ -165,7 +165,7 @@ removing the rule brings every such file back on the next scan. These rows are l
 |---|---|
 | A live row has its path | The file came back, or changed at its own path |
 | A newer live row has its content, or a row a scan restored does | It was moved or renamed, by the rule `FileChangeClassifier` reads a move with, or moved back |
-| A newer live file of its kind holds its episode, film, or extra, on its own item or the item of another copy | It was replaced, as a media manager's upgrade does |
+| A newer live file of its kind holds its episode, film, or extra, on its own item or the item of another copy, and for a file of several episodes one such file holds each of them | It was replaced, as a media manager's upgrade does |
 | It has a trash copy, or an event of that day names its replacement | A task removed it while the scan ran |
 | A person's scan marked it | It is that person's to answer for |
 | A person's scan read its folder while a refusal stood | They confirmed it |

@@ -606,6 +606,23 @@ final class TemplateContextLoaderTest extends TestCase
         self::assertSame(2, $ctx->intOrNull('entry.count'));
         self::assertNull($ctx->intOrNull('lastepisode'));
         self::assertNull($ctx->intOrNull('lastabsolute'));
+        self::assertSame([[1, 1], [1, 3]], $ctx->episodes);
+    }
+
+    /** Episode 1 of one season and episode 2 of the next are no run, so no name of the file is a range. */
+    public function testEpisodesOfTwoSeasonsCarryNoLastNumber(): void
+    {
+        $db = $this->openDatabase();
+        $this->insertSeriesFile($db, 1, 'Show.mkv');
+        $db->exec('INSERT INTO media_volumes (id, media_title_id, number) VALUES (2, 1, 2)');
+        $db->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, absolute_number, name, release_date)
+            VALUES (2, 2, 1, 2, 12, 'Episode Title 2', '2010-01-15')");
+        $db->exec('INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position) VALUES (2, 10, 1, 2)');
+
+        $ctx = $this->loader($db)->load([1])->getValue()[1];
+
+        self::assertNull($ctx->intOrNull('lastepisode'));
+        self::assertSame([[1, 1], [2, 2]], $ctx->episodes);
     }
 
     public function testASingleEntryFileReportsACountOfOne(): void

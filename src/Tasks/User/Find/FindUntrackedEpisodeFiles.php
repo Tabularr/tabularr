@@ -242,18 +242,19 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
                 // Mark the orphan as a match. It is set here in the title-level pass, and
                 // the base processItem's no-op does not overwrite an existing outcome, so
                 // this becomes the file's job_files status of 'found'.
-                $trackedTwin = $knownCount === 0 ? null : $this->trackedTwinOf($taskRunFile->getRealPath(), $knownRelativePaths, $relativePaths, $titlePath);
-                if ($trackedTwin === null) {
+                $trackedTwins = $knownCount === 0 ? [] : $this->trackedTwinsOf($taskRunFile->getRealPath(), $knownRelativePaths, $relativePaths, $titlePath);
+                if ($trackedTwins === []) {
                     $batch->setOutcome($taskRunFile, ProcessOutcome::matched()->withReport(FileReport::summary($manager . ' does not track this file')));
                     continue;
                 }
 
-                $trackedName = basename($trackedTwin);
-                $this->logger->info('Superseded by the tracked file ' . $trackedTwin);
-                $this->recordFileResult($taskRunFile, null, [self::RESULT_TRACKED_FILE => $trackedName]);
+                $trackedNames = implode(', ', array_map(basename(...), $trackedTwins));
+                $several = count($trackedTwins) > 1;
+                $this->logger->info('Superseded by the tracked ' . ($several ? 'files ' : 'file ') . implode(', ', $trackedTwins));
+                $this->recordFileResult($taskRunFile, null, [self::RESULT_TRACKED_FILE => $trackedNames]);
                 $batch->setOutcome($taskRunFile, ProcessOutcome::matched()->withReport(
-                    FileReport::summary($manager . ' tracks another file for this episode')
-                        ->withDetail(FileReportDetail::text('Tracked file: ' . $trackedName)),
+                    FileReport::summary($manager . ($several ? ' tracks other files for these episodes' : ' tracks another file for this episode'))
+                        ->withDetail(FileReportDetail::text(($several ? 'Tracked files: ' : 'Tracked file: ') . $trackedNames)),
                 ));
             } else {
                 $this->logger->debug('File is known to Sonarr: ' . LogText::path($relativePath));
@@ -334,24 +335,36 @@ class FindUntrackedEpisodeFiles extends AbstractBatchProcessor
     }
 
     /**
-     * The path of a live file Sonarr tracks for the same episode as `$path`, or null.
+     * The paths of the live files Sonarr tracks for the episodes of `$path`, or none unless it tracks a
+     * file for each of them.
      *
-     * Two files share an episode when they share a media item that names episodes, so a file
-     * whose episode did not resolve, and a multi-episode file beside a single episode, are
-     * never twins.
+     * A person deletes a file whose episodes Sonarr has in other files, so a file of two episodes
+     * beside a tracked file of one of them has none, because the other episode would go with it. One
+     * file that holds them all is named alone. A file whose episode did not resolve has none.
      *
      * @param list<string> $known Sonarr's relative paths.
      * @param array<string, string> $files The run's files in this title, as {@see trackedOf()} takes them.
+     * @return list<string>
      */
-    private function trackedTwinOf(string $path, array $known, array $files, string $titlePath): ?string
+    private function trackedTwinsOf(string $path, array $known, array $files, string $titlePath): array
     {
-        $siblings = [];
-        foreach ($this->libraryLookups->episodeSiblingPaths($path) as $siblingPath) {
-            $siblings[$siblingPath] = $this->libraryLookups->relativePath($siblingPath);
+        ['episodes' => $missing, 'files' => $siblings] = $this->libraryLookups->episodeSiblings($path);
+        $relative = [];
+        foreach (array_keys($siblings) as $siblingPath) {
+            $relative[$siblingPath] = $this->libraryLookups->relativePath($siblingPath);
         }
-        $tracked = self::trackedOf($files + array_flip($siblings), $known, $titlePath);
+        $tracked = self::trackedOf($files + array_flip($relative), $known, $titlePath);
+        $siblings = array_filter($siblings, static fn(string $siblingPath): bool => isset($tracked[$relative[$siblingPath] ?? '']), ARRAY_FILTER_USE_KEY);
+        uasort($siblings, static fn(array $a, array $b): int => count($b) <=> count($a));
+        $twins = [];
+        foreach ($siblings as $siblingPath => $holds) {
+            if (array_intersect($missing, $holds) !== []) {
+                $twins[] = $siblingPath;
+                $missing = array_diff($missing, $holds);
+            }
+        }
 
-        return array_find_key($siblings, static fn(string $relativePath): bool => isset($tracked[$relativePath]));
+        return $missing === [] ? $twins : [];
     }
 
     /**

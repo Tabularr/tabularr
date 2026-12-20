@@ -72,7 +72,8 @@ final class TitleDetailsRepositoryTest extends TestCase
         // The deleted third file counts toward nothing.
         self::assertSame(2, $summary->fileCount);
         self::assertSame(2048, $summary->totalSize);
-        self::assertSame(3600.0, $summary->totalDuration);
+        // The two live files are copies, so the running time counts one of them.
+        self::assertSame(1800.0, $summary->totalDuration);
         self::assertSame(1, $summary->groupCount);
         self::assertSame(2, $summary->memberCount);
     }

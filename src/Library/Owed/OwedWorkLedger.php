@@ -109,6 +109,15 @@ final class OwedWorkLedger
     public const string SIDECAR_MOVE = 'sidecar-move';
 
     /**
+     * The files a task put aside while files trade names, so a run that ends in between leaves the
+     * next one what it needs to give each file a right name. Subject: the number of the ledger's
+     * write that made the row. Path: the folder of the first file. Detail: a JSON object of
+     * `members`, `asides`, `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and
+     * `unfinished_since`, see {@see \App\Library\Rename\OwedNameTrade}.
+     */
+    public const string NAME_TRADE = 'name-trade';
+
+    /**
      * The videos whose speech profile something asked for and Read Audio for Subtitle Checks has
      * not read yet. Subject: the media file id. Written at: the time of the ask. Attempts: 1 when the
      * ask could not be read, 0 while it waits. Detail: a JSON object of `subtitle_language`,

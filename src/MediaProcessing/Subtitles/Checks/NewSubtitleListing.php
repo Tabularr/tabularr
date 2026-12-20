@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Checks;
 
+use App\Core\Utils\Cast;
+use App\Core\Utils\EpisodeCode;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
 /**
@@ -18,6 +21,11 @@ use App\Core\Utils\RowCast;
  */
 final readonly class NewSubtitleListing
 {
+    /**
+     * @param int|null $season   The season the page groups the row by, the first its video holds.
+     * @param int|null $episode  The first episode its video holds, which the page orders the row by.
+     * @param list<array{int, int}> $episodes Each episode its video holds, as its season and its number, which names the row.
+     */
     public function __construct(
         public int $id,
         public int $mediaFileId,
@@ -42,6 +50,7 @@ final readonly class NewSubtitleListing
         public ?string $trackUniqueId = null,
         public ?string $language = null,
         public ?string $ignoredAt = null,
+        public array $episodes = [],
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -71,6 +80,44 @@ final readonly class NewSubtitleListing
             trackUniqueId: self::text($row['track_unique_id'] ?? null),
             language: RowCast::nullableString($row['language'] ?? null),
             ignoredAt: RowCast::nullableString($row['ignored_at'] ?? null),
+            episodes: self::pairs(Json::decodeArrayOrEmpty(RowCast::string($row['episodes'] ?? null))),
+        );
+    }
+
+    /** The episodes the row's video holds, such as `S01E02`, or `S01E02-E03` for two, or empty for a movie. */
+    public function episodeCode(): string
+    {
+        return EpisodeCode::ofFile($this->held());
+    }
+
+    /**
+     * Where in its title the subtitle belongs, as a sentence says it after the title's name: `,
+     * Season 2, Episode 3`, `, S02E03-E04` for a video of several episodes, or empty for a movie.
+     */
+    public function placeInTitle(): string
+    {
+        return match (true) {
+            count($this->held()) > 1 => ', ' . $this->episodeCode(),
+            $this->season === null   => '',
+            default                  => ', Season ' . $this->season . ($this->episode === null ? '' : ', Episode ' . $this->episode),
+        };
+    }
+
+    /** @return list<array{int, int}> */
+    private function held(): array
+    {
+        return $this->episodes === [] && $this->season !== null && $this->episode !== null ? [[$this->season, $this->episode]] : $this->episodes;
+    }
+
+    /**
+     * @param array<array-key, mixed> $stored
+     * @return list<array{int, int}>
+     */
+    private static function pairs(array $stored): array
+    {
+        return array_map(
+            static fn(array $pair): array => [Cast::toInt($pair[0] ?? null), Cast::toInt($pair[1] ?? null)],
+            array_values(array_filter($stored, is_array(...))),
         );
     }
 

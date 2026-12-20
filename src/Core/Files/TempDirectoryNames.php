@@ -52,6 +52,15 @@ final class TempDirectoryNames
     public const string MOVE_FINISHING_SUFFIX = '.move-finishing';
 
     /**
+     * The end of the name of the hidden folder a person's files wait in while files trade names, see
+     * {@see \App\Library\Rename\NameTrades}. Each file keeps its own name in it. The folder is hidden
+     * because Sonarr's library scan takes any other file for an extra of an episode when the episode is in
+     * its name, whatever its ending. The owed work ledger says which name each file takes, so nothing
+     * removes one of these folders by its name while it holds a file.
+     */
+    public const string TRADING_NAMES_SUFFIX = '.trading-names';
+
+    /**
      * True when any segment of the path is the output temp directory.
      *
      * The comparison is segment-wise rather than `str_contains`, because a title folder
@@ -208,6 +217,19 @@ final class TempDirectoryNames
     private static function moveFinishingSuffixLength(): int
     {
         return 9 + strlen(self::MOVE_FINISHING_SUFFIX);
+    }
+
+    /** The folder in `$directory` that files wait in while files trade names, with the mark `$mark` of one trade. */
+    public static function tradingNamesFolder(string $directory, string $mark): string
+    {
+        return $directory . '/.' . $mark . self::TRADING_NAMES_SUFFIX;
+    }
+
+    /** True when the path is a folder {@see tradingNamesFolder()} names, or lies in one. */
+    public static function isInTradingNamesFolder(string $path): bool
+    {
+        return str_contains($path, self::TRADING_NAMES_SUFFIX)
+            && preg_match('#(?:^|[/\\\\])\.(?=[0-9]*[a-f])[0-9a-f]{8}' . preg_quote(self::TRADING_NAMES_SUFFIX, '#') . '(?:[/\\\\]|$)#', $path) === 1;
     }
 
     /** The name of a process's own folder in the Temp Directory, by the process as {@see \App\Core\Process\RuntimeProcessContext} names it. */

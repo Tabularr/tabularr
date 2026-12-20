@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support\Library;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Files\FileTransfer;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
+use App\Core\Utils\ResultHandler;
+use App\Library\Owed\OwedWorkLedger;
+use App\Library\Rename\NameTrades;
+use App\Library\Rename\OwedNameTradeRepository;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Processors\StoppedNameTrades;
+use PHPUnit\Framework\Assert;
+use Tests\Support\FileTransferFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\RuntimeOwedWorkViews;
+
+/** The trades of names tasks wrote down, kept in the owed work ledger of an in-memory database. */
+final class OwedNameTradesFactory
+{
+    public readonly SqliteConnection $db;
+    public readonly OwedNameTradeRepository $repository;
+
+    public function __construct()
+    {
+        $this->db = new SqliteConnection(':memory:');
+        Assert::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        RuntimeOwedWorkViews::createWithLedger($this->db);
+        $database = new class ($this->db) extends MainDatabase {
+            /** @noinspection PhpMissingParentConstructorInspection */
+            public function __construct(private readonly SqliteConnection $connection) {}
+
+            #[\Override]
+            public function getDb(): SqliteConnection
+            {
+                return $this->connection;
+            }
+        };
+        $this->repository = new OwedNameTradeRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()));
+    }
+
+    /** The service over these trades, which moves files with `$fileTransfer`. */
+    public function trades(?FileTransfer $fileTransfer = null, ?SpyLogger $logger = null): NameTrades
+    {
+        $logger ??= new SpyLogger();
+
+        return new NameTrades($fileTransfer ?? FileTransferFactory::sameDevice(), FileTransferFactory::sidecarFiles(), $this->repository, new ResultHandler($logger), $logger);
+    }
+
+    /** A service of its own, for a test that does not read what was written down. */
+    public static function service(?FileTransfer $fileTransfer = null): NameTrades
+    {
+        return (new self())->trades($fileTransfer);
+    }
+
+    /**
+     * The step that finishes the trades of a stopped run, whose library rows `$libraryRows` has follow.
+     *
+     * @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf
+     */
+    public function stopped(StoppedMoveLibraryRows $libraryRows, ?SpyLogger $logger = null, ?\Closure $presenceOf = null): StoppedNameTrades
+    {
+        $logger ??= new SpyLogger();
+
+        return new StoppedNameTrades($this->repository, $this->trades(logger: $logger), $libraryRows, new ResultHandler($logger), $logger, $presenceOf);
+    }
+
+    public function count(): int
+    {
+        return (int) $this->db->querySingle("SELECT COUNT(*) FROM scan_owed_work_items WHERE reason = 'name-trade'");
+    }
+}

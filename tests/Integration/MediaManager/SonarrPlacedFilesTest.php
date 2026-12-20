@@ -15,6 +15,7 @@ use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerSyncStats;
 use App\MediaManager\SonarrFilePlacer;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Library\EpisodeLibraryTest;
 use Tests\Support\Library\StandInSonarr;
 
@@ -590,6 +591,126 @@ final class SonarrPlacedFilesTest extends EpisodeLibraryTest
         $this->sync();
         self::assertSame([['S01E03', 'S01E04'], ['S01E03', 'S01E04']], [$this->places()[self::GUEST], $this->places()['Goedam.S01E02.Bluray-1080p.en.srt']]);
         self::assertSame(['S01E03' => 'guest', 'S01E04' => 'birth'], $this->answers());
+    }
+
+    /**
+     * A name of two episodes says nothing a scan may set against Sonarr, which has the file on one of them, so no
+     * library scan puts the file on the other, and no new link of an episode it left is kept.
+     */
+    #[DataProvider('namesOfTwoEpisodes')]
+    public function testAFileNamedForTwoEpisodesStaysOnTheOneSonarrHasItOn(string $name): void
+    {
+        $this->add($name, 'two episodes by its name');
+        $this->scan();
+        self::assertSame([$name => ['S01E02', 'S01E03']], $this->places(), 'A new file goes by its name.');
+        $this->has($name, ['S01E02']);
+        $this->sync();
+        $left = $this->rows('SELECT * FROM media_entry_item_spans ORDER BY media_item_id, media_entry_id');
+
+        foreach ([[], [$this->season . '/' . $name], []] as $files) {
+            $this->scan($files);
+            self::assertSame([$name => ['S01E02']], $this->places(), 'After a scan.');
+            $this->sync();
+            self::assertSame([$name => ['S01E02']], $this->places(), 'After a read of Sonarr.');
+        }
+
+        self::assertSame($left, $this->rows('SELECT * FROM media_entry_item_spans ORDER BY media_item_id, media_entry_id'), 'No scan adds a link of an episode the file left.');
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function namesOfTwoEpisodes(): iterable
+    {
+        yield 'Extend' => ['Goedam - S01E02-03.mkv'];
+        yield 'Duplicate' => ['Goedam - S01E02.S01E03.mkv'];
+        yield 'Repeat' => ['Goedam - S01E02E03.mkv'];
+        yield 'Scene' => ['Goedam - S01E02-E03.mkv'];
+        yield 'Duplicate with a hyphen' => ['Goedam - S01E02 - S01E03.mkv'];
+    }
+
+    /** Another copy of the same bytes did not leave its path, so nothing was renamed to the path of the file. */
+    public function testAFileWhoseCopyStaysBesideItStaysOnTheEpisodeWhenItsTimeChanges(): void
+    {
+        $this->add(self::GUEST, 'the same bytes');
+        $this->scan();
+        $this->add('Goedam - S01E05 - Copy.mkv', 'the same bytes');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $this->add(self::GUEST, 'the same bytes');
+        $this->scan();
+
+        self::assertSame(['Goedam - S01E05 - Copy.mkv' => ['S01E05'], self::GUEST => ['S01E03']], $this->places());
+    }
+
+    /** A share that went away and came back, with the file as it was. */
+    public function testAFileThatWasMissingAndCameBackStaysOnTheEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam - S01E05.mkv', 'crack');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $path = $this->season . '/' . self::GUEST;
+        $time = (int) filemtime($path);
+        self::assertTrue(unlink($path));
+        $this->scan();
+        file_put_contents($path, 'guest');
+        touch($path, $time);
+        clearstatcache();
+        $this->scan();
+
+        self::assertSame(['S01E03'], $this->places()[self::GUEST]);
+    }
+
+    /** The file keeps its name and its bytes, so a new name of its folder says nothing about its episode. */
+    public function testAFileWhoseTitleFolderIsRenamedStaysOnTheEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        self::assertTrue(rename($this->series . '/Goedam (2020)', $this->series . '/Goedam'));
+        clearstatcache();
+        $this->scan();
+
+        self::assertSame([self::GUEST => ['S01E03']], $this->places());
+    }
+
+    /** A corrected title depth gives the file another title, and the file itself stays as it was. */
+    public function testAFileThatACorrectedTitleDepthGivesAnotherTitleStaysOnTheEpisode(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam.S01E02.Bluray-1080p.en.srt', 'english');
+        $this->add('Goedam - S01E05.mkv', 'crack');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        $this->db()->exec("UPDATE media_titles SET title_path = '" . $this->series . "/Deeper/Goedam'");
+        $this->scan();
+
+        self::assertSame(['Goedam - S01E05.mkv' => ['S01E05'], 'Goedam.S01E02.Bluray-1080p.en.srt' => ['S01E03'], self::GUEST => ['S01E03']], $this->places());
+        self::assertSame(2, $this->number('SELECT COUNT(*) FROM media_titles'), 'The files went to another title.');
+    }
+
+    /** Moved alone into another series, whose folder was there, the file is an episode of that series, so its name decides. */
+    public function testAFileMovedAloneIntoAnotherSeriesGoesByItsName(): void
+    {
+        $this->add(self::GUEST, 'guest');
+        $this->add('Goedam - S01E05.mkv', 'crack');
+        $this->scan();
+        $this->has(self::GUEST, ['S01E03']);
+        $this->sync();
+
+        mkdir($this->series . '/Haneul/Season 01', 0777, true);
+        self::assertTrue(rename($this->season . '/' . self::GUEST, $this->series . '/Haneul/Season 01/' . self::GUEST));
+        clearstatcache();
+        $this->scan();
+
+        self::assertSame(['S01E02'], $this->places()[self::GUEST]);
     }
 
     private function swappedOutsideSonarr(): void

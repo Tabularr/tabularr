@@ -745,7 +745,10 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   `media`, `companion`, or `extra`, and a reader learns what a line holds from its links and its
   extra, never from its kind. A read that asks about the identity rather than one file's line, such
   as a count of the files on an episode or a title's running time, finds the other items through
-  `SameIdentitySql`, with `itemIds()` for one file or a page and `keyedItems()` for the whole library, a read that asks whether an episode has a file on disk counts only a line that
+  `SameIdentitySql`, with `itemIds()` for one file or a page and `keyedItems()` for the whole library.
+  A read that adds up or counts episodes groups by each one a line holds, `heldKey()`, because a file
+  of two episodes and a file of one of them share that one alone, and a read that adds up files takes
+  each file once, however many links it has. A read that asks whether an episode has a file on disk counts only a line that
   holds its entries for itself, `MediaItemKind::holdsItsEntriesSql()`, and a read of a subtitle's
   checks or its row of the New Subtitles page goes to the video's line, `COALESCE(video_item_id, id)`.
   The link history of a line is kept in `media_entry_item_spans`, which `replaceItemEntryLinks()`

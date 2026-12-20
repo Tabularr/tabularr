@@ -161,7 +161,10 @@ second issue would stay after the connection is back. The run keeps its status, 
 Events row, and its notifications. `jobs.failure_cause` holds `unavailable_connection` for it, which
 `ConnectionRunWatch` decides at the end of the run: every problem the run had is a connection, and
 the monitor holds each of them unavailable. Any other problem beside it, such as a file that failed or
-a connection that answered with an error of its own, leaves the cause empty, and the run counts.
+a connection that answered with an error of its own, leaves the cause empty, and the run counts. A
+connection that answered every request of the run with such errors is one, as
+[CONNECTIONS.md](CONNECTIONS.md) says, so that run ends Completed with errors, waits for no outage, and
+counts.
 
 The monitor checks each connection about every 5 minutes and holds one unavailable after two failed
 checks, so a run often meets an outage first. Such a run counts, and `runtime.job_awaited_outages`
