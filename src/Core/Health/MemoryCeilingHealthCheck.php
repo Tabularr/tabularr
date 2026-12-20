@@ -71,7 +71,7 @@ final class MemoryCeilingHealthCheck implements HealthCheck
                     : 'This machine has ' . $amount . ' of memory, and Tabularr needs at least 1 GB, so a library scan can run out of memory and fail.',
                 helpTitle: 'When a Task Runs Out of Memory',
                 help: [
-                    'A task that runs out of memory stops, and its row on the Tasks page says that its worker process is no longer running.',
+                    'A task that runs out of memory stops, and its run says that its worker process is no longer running.',
                     'A container runtime may not report it, because it reports an out-of-memory kill only for its own main process, and a worker that Linux ended inside the container shows as no kill at all.',
                 ],
             ),
