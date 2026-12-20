@@ -469,9 +469,9 @@ final class CoreDefinitions
             RefusedLibraryRecheckDuty::class => autowire(),
             \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
-            // App-wide memory reporting. ProcessMemoryReader's only constructor parameter
-            // is its /proc root, which defaults to the real one so a unit test can point it
-            // at a fixture tree. WindowsProcessTable's optional platform is there for the
+            // App-wide memory reporting. ProcessMemoryReader's constructor parameters are its
+            // /proc root and where a Mac's footprint comes from, which default to the real ones
+            // so a unit test can point it at a fixture tree. WindowsProcessTable's optional platform is there for the
             // same reason. A host without /proc reads its processes from a command, `ps` on
             // macOS and CIM on Windows, and a Linux host never asks.
             ProcessMemoryReader::class => autowire(),

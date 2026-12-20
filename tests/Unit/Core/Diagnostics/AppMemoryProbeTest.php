@@ -115,12 +115,13 @@ final class AppMemoryProbeTest extends TestCase
         ?SpawnedProcessTable $table = null,
         ?string $appDir = null,
         ?AppProcessTableCache $tableCache = null,
+        ?\Closure $footprint = null,
     ): AppMemoryProbe {
         $config = self::createStub(Config::class);
         $config->method('getAppDir')->willReturn($appDir ?? self::APP_DIR);
 
         return new AppMemoryProbe(
-            new ProcessMemoryReader($procRoot ?? $this->procRoot),
+            new ProcessMemoryReader($procRoot ?? $this->procRoot, $footprint),
             $config,
             $clock ?? new FrozenMonotonicClock(),
             // Not Windows unless a test says so: every /proc case below must reach the
@@ -390,6 +391,42 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(ProcessRole::Background, $byPid[65801]->role);
         self::assertSame('run #4471', $byPid[65900]->detail);
         self::assertSame((146128 + 101152 + 51200) * 1024, $snapshot->totalBytes);
+    }
+
+    /**
+     * On a Mac `ps` says which processes there are, and each one's figure is its physical
+     * footprint, the one Activity Monitor shows, so the total carries no caveat. One whose
+     * footprint cannot be read keeps the resident size `ps` gave, and the caveat with it.
+     */
+    public function testOnMacOsEachProcessIsMeasuredByItsFootprint(): void
+    {
+        $selfPid = (int) getmypid();
+        $bin = '/Applications/Tabularr.app/Contents/Resources/server/bin';
+        $table = implode("\n", [
+            sprintf('%5d 146128 /srv/frankenphp run --config /Users/me/Caddyfile', $selfPid),
+            '65801 101152 /srv/frankenphp php-cli ' . $bin . '/background-runner.php',
+            '',
+        ]);
+        $footprints = [$selfPid => 171 * 1048576, 65801 => 98 * 1048576];
+        $snapshotOf = fn(array $read): \App\Core\Diagnostics\AppMemorySnapshot => $this->probe(
+            procRoot: $this->procRoot . '/absent',
+            table: new MacOsProcessTable(new CountingCommandOutputReader($table), HostPlatform::MacOs),
+            appDir: dirname($bin),
+            tableCache: new AppProcessTableCache($this->procRoot . '/' . count($read) . '.json'),
+            footprint: static fn(int $pid): ?int => $read[$pid] ?? null,
+        )->snapshot();
+
+        $snapshot = $snapshotOf($footprints);
+        self::assertSame(MemoryMetric::Footprint, $snapshot->metric);
+        self::assertSame('', $snapshot->metric->caveat());
+        self::assertStringContainsString('Activity Monitor', $snapshot->metric->label());
+        self::assertSame([171 * 1048576, 98 * 1048576], array_map(static fn($process): int => $process->bytes, $snapshot->processes));
+        self::assertSame(269 * 1048576, $snapshot->totalBytes);
+
+        unset($footprints[65801]);
+        $snapshot = $snapshotOf($footprints);
+        self::assertSame(MemoryMetric::Rss, $snapshot->metric);
+        self::assertSame(171 * 1048576 + 101152 * 1024, $snapshot->totalBytes);
     }
 
     /**
