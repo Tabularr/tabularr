@@ -17,11 +17,14 @@ use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\MediaServer\MetadataLocks\ServerRefusal;
 use App\MediaServer\MetadataLocks\UnlockOptions;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\ReportUnits;
+use App\Tasks\Batch\Results\BlockedReasons;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
@@ -380,6 +383,56 @@ final class MetadataLockTasksTest extends TestCase
         self::assertSame([!$done, false], [$outcome->isSkipped(), $outcome->changed]);
         self::assertStringContainsString($text, $line);
         self::assertStringContainsString('Why.', $line);
+    }
+
+    /** @return iterable<string, array{list<ServerRefusal>, list<string>, string, list<string>}> */
+    public static function severalServers(): iterable
+    {
+        $off = "Allow Locking Metadata is off in Tabularr's Attic connection";
+        yield 'one reason' => [
+            [new ServerRefusal(LockRefusal::LockedAlready, 'Plex'), new ServerRefusal(LockRefusal::LockedAlready, 'Attic')],
+            ['Why.'],
+            'It is locked already',
+            ['Why.'],
+        ];
+        yield 'a server for each reason' => [
+            [new ServerRefusal(LockRefusal::LockedAlready, 'Plex'), new ServerRefusal(LockRefusal::NothingToLock, 'Attic')],
+            ['Why.'],
+            'Its 2 media servers stay as they are, for 2 reasons',
+            ['Plex: It is locked already.', 'Attic: Nothing in the series or movie can be locked.', 'Why.'],
+        ];
+        yield 'two servers of one kind with one reason' => [
+            [new ServerRefusal(LockRefusal::NotAllowed, 'Attic'), new ServerRefusal(LockRefusal::AnotherWork, 'Emby'), new ServerRefusal(LockRefusal::AnotherWork, 'Plex')],
+            ['Emby: One more thing.', 'Attic: ' . $off . '. Turn it on.'],
+            'Its 3 media servers stay as they are, for 2 reasons',
+            ['Attic: ' . $off . '. Turn it on.', 'Emby and Plex: A media server shows it as another series or movie.', 'Emby: One more thing.'],
+        ];
+        yield 'the permission is off in both' => [
+            [new ServerRefusal(LockRefusal::NotAllowed, 'Attic'), new ServerRefusal(LockRefusal::NotAllowed, 'Plex')],
+            [],
+            'Its 2 media servers stay as they are, for 2 reasons',
+            ['Attic: ' . $off . '.', "Plex: Allow Locking Metadata is off in Tabularr's Plex connection."],
+        ];
+    }
+
+    /**
+     * @param non-empty-list<ServerRefusal> $refusals
+     * @param list<string> $details
+     * @param list<string> $lines
+     */
+    #[DataProvider('severalServers')]
+    public function testTheRowNamesTheReasonOfEachServer(array $refusals, array $details, string $reason, array $lines): void
+    {
+        foreach ([LockMetadataInPlex::class, UnlockMetadataInPlex::class] as $class) {
+            $this->result = LockResult::leftByServers($refusals, $details);
+
+            $outcome = $this->outcome($class);
+
+            self::assertSame($reason, $outcome->report?->summary);
+            self::assertSame($lines, array_map(static fn(FileReportDetail $detail): string => $detail->text, $outcome->report->details));
+            self::assertSame($reason !== 'It is locked already', $outcome->isSkipped());
+            self::assertSame($reason !== 'It is locked already', BlockedReasons::contain($class, $reason), 'The row counts as blocked where a server has work left.');
+        }
     }
 
     /** Runs one row of a task whose run keeps its results. */

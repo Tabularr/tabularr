@@ -12,6 +12,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -38,6 +39,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\MetadataChangeFact;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\TaskRunOptions;
@@ -82,6 +84,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
 
     #[SkipReason(when: 'The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run\'s message names the server once, and why follows the reason.', blocked: true)]
     private const string NOT_ASKED = '{server} was not asked';
+
+    #[SkipReason(when: 'Several media servers hold the series or the movie, none of them was changed, and not all of them for the same reason. A line for each reason names its media servers.', blocked: true)]
+    private const string SERVERS_DIFFER = 'Its {count} media servers stay as they are, for {reasons} reasons';
 
     #[SkipReason(when: 'The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left.', blocked: true)]
     private const string ENDED = 'The run ended before it reached the series or movie';
@@ -334,25 +339,53 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     /** @return Result<ProcessOutcome> */
     private function refused(LockResult $result, TaskRunFile $taskRunFile, bool $first): Result
     {
-        $skip = match ($result->refusal) {
-            LockRefusal::Busy                => TaskSkip::of(self::BUSY),
-            LockRefusal::NotThere, null      => TaskSkip::of(self::NOT_THERE),
-            LockRefusal::AnotherWork         => TaskSkip::of(self::ANOTHER_WORK),
-            LockRefusal::NotAllowed          => TaskSkip::of(self::NOT_ALLOWED, server: $result->server),
-            LockRefusal::NothingToLock       => TaskSkip::of(self::NOTHING_TO_LOCK),
-            LockRefusal::LockedAlready       => TaskSkip::of(self::LOCKED_ALREADY),
-            LockRefusal::NothingToUnlock     => TaskSkip::of(self::NOTHING_TO_UNLOCK),
-            LockRefusal::AnotherServer       => TaskSkip::of(self::ANOTHER_SERVER),
-            LockRefusal::NotAsked            => TaskSkip::of(self::NOT_ASKED, server: $result->server),
-        };
-        foreach (self::details($result) as $detail) {
+        $reasons = [];
+        $servers = [];
+        foreach ($result->refusals as $refusal) {
+            $reason = self::reason($refusal->refusal, $refusal->server);
+            $reasons[$reason->reason] = $reason;
+            $servers[$reason->reason][] = $refusal->server;
+        }
+        $details = self::details($result);
+        if (count($reasons) > 1) {
+            $notes = [];
+            foreach ($reasons as $text => $reason) {
+                $line = ListWords::joined($servers[$text]) . ': ' . $text;
+                // A detail that gives the reason with where to act on it stands for the reason's line.
+                $said = array_find_key($details, static fn(FileReportDetail $detail): bool => str_starts_with(NameMark::plain($detail->text), NameMark::plain($line)));
+                $notes[] = new SkipNote($reason, $said === null ? $line . '.' : $details[$said]);
+                if ($said !== null) {
+                    unset($details[$said]);
+                }
+            }
+            $skip = TaskSkip::fromNotes(self::SERVERS_DIFFER, $notes, count: count($result->refusals));
+        } else {
+            $skip = self::reason($result->refusal, $result->server);
+        }
+        foreach ($details as $detail) {
             $skip = $skip->withDetail($detail);
         }
         if ($first) {
             $this->reportUnit($taskRunFile, $skip);
         }
 
-        return $result->refusal?->isDone() === true ? ItemResult::unchanged($skip) : ItemResult::skipped($skip);
+        // Reasons that differ are never all done, so the row says that something is left to do.
+        return count($reasons) < 2 && $result->refusal?->isDone() === true ? ItemResult::unchanged($skip) : ItemResult::skipped($skip);
+    }
+
+    private static function reason(?LockRefusal $refusal, string $server): TaskSkip
+    {
+        return match ($refusal) {
+            LockRefusal::Busy            => TaskSkip::of(self::BUSY),
+            LockRefusal::NotThere, null  => TaskSkip::of(self::NOT_THERE),
+            LockRefusal::AnotherWork     => TaskSkip::of(self::ANOTHER_WORK),
+            LockRefusal::NotAllowed      => TaskSkip::of(self::NOT_ALLOWED, server: $server),
+            LockRefusal::NothingToLock   => TaskSkip::of(self::NOTHING_TO_LOCK),
+            LockRefusal::LockedAlready   => TaskSkip::of(self::LOCKED_ALREADY),
+            LockRefusal::NothingToUnlock => TaskSkip::of(self::NOTHING_TO_UNLOCK),
+            LockRefusal::AnotherServer   => TaskSkip::of(self::ANOTHER_SERVER),
+            LockRefusal::NotAsked        => TaskSkip::of(self::NOT_ASKED, server: $server),
+        };
     }
 
     private static function report(LockResult $result): FileReport
