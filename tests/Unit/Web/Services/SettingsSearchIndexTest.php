@@ -362,11 +362,52 @@ final class SettingsSearchIndexTest extends TestCase
             'default view mode' => ['ui.default_view_mode', 'folder hierarchy'],
             'folder row style' => ['ui.folder_row_style', 'quieter color'],
             'working file location' => ['temp_placement', 'renamed into place'],
+            'preset descriptions in menus' => ['ui.preset_menu_descriptions', 'column, filter, and style builders'],
             'default style presets' => ['ui.default_style_presets', 'not hidden'],
             'default column preset' => ['ui.default_column_preset', 'built-in column set'],
             'default filter preset' => ['ui.default_filter_preset', 'across sessions'],
             'default library' => ['ui.default_library', 'last selection across sessions'],
         ];
+    }
+
+    /**
+     * Words a Settings row showed before its name or its text changed, which a person may still
+     * type, by the row's key. Each query is the old words themselves, because a hit answers every
+     * word of the query.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function earlierWords(): array
+    {
+        return [
+            'the section Metadata Enrichment' => ['enrichment', 'metadata enrichment'],
+            'its Only These Extensions' => ['library.enrich.only_extensions', 'metadata enrichment'],
+            'its Exclude Extensions' => ['library.exclude.no_enrich_extensions', 'metadata enrichment not enriched'],
+            'its Exclude Path Patterns' => ['library.exclude.no_enrich_patterns', 'metadata enrichment not enriched'],
+            'its Detailed MediaInfo' => ['scan.detailed_mediainfo', 'metadata enrichment'],
+            'Parallel Enrichment' => ['scan.parallel_enrichment', 'parallel enrichment'],
+            'Parallel Enrichment Processes' => ['scan.parallel_enrichment_processes', 'parallel enrichment processes'],
+            'the side panel' => ['detail-panel', 'side panel'],
+            'the style preset default None' => ['ui.default_style_presets', 'none starts with no styles applied'],
+            'the filter preset default No Preset' => ['ui.default_filter_preset', 'no preset applies no filter preset'],
+            'the library default All Libraries' => ['ui.default_library', 'all libraries shows the files of every library'],
+            'the built-in column preset Default' => ['ui.default_column_preset', 'default is the built-in column set'],
+            'a folder row style' => ['ui.folder_row_style', "folder's name and values"],
+            'a file name past the limit' => ['library.long_names', 'file name longer than that'],
+            'a preset description on hover' => ['ui.preset_menu_descriptions', 'hidden description appears when you hover'],
+            'a menu of task presets' => ['ui.preset_menu_descriptions', 'explain themselves such as the menus of task presets'],
+        ];
+    }
+
+    #[DataProvider('earlierWords')]
+    public function testTheSearchStillFindsARowByTheWordsItShowedBefore(string $key, string $query): void
+    {
+        $keys = array_map(
+            static fn(SettingsSearchEntry $entry): string => $entry->key,
+            (new SettingsSearchIndex(self::VIEWS_DIR))->search($query),
+        );
+
+        self::assertContains($key, $keys, sprintf('"%s" does not find %s.', $query, $key));
     }
 
     /**

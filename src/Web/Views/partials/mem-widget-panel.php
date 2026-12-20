@@ -337,7 +337,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
 // every worker at once. The toggle below is that setting, so the panel does not have
 // to say so.
 ?>
-<?php // Auto-release is a setting, not a worker-mode action, so the toggle is always
+<?php // Auto-Release is a setting, not a worker-mode action, so the toggle is always
 // here. The manual button is worker-mode only: without workers the process dies
 // with the request, there is nothing accumulated to release, and the button
 // would be a no-op that reads like a working lever. Outcome (freed bytes +
@@ -366,7 +366,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
             <?= ToggleSwitch::html(
                 $auto_release_enabled,
                 ['data-action-change' => 'settings.toggle'],
-                'Auto-release',
+                'Auto-Release',
                 small: true,
                 hidden: ['name' => 'memory.auto_release_enabled', 'value' => $auto_release_enabled ? '1' : '0'],
                 label: ['data-tooltip' => $autoReleaseTooltip],

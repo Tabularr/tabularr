@@ -76,7 +76,8 @@ final class MediaServerDefinitions
                 ->constructorParameter('reach', get(\App\Connections\Registry\ConnectionReach::class)),
             MediaServerNotifier::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
-                ->constructorParameter('heldTitles', get(\App\MediaServer\Repositories\MediaServerTitleRepository::class)),
+                ->constructorParameter('heldTitles', get(\App\MediaServer\Repositories\MediaServerTitleRepository::class))
+                ->constructorParameter('leftFolders', get(\App\MediaServer\Repositories\MediaServerLeftFolderRepository::class)),
             \App\Connections\Jellyfin\Notify\JellyfinFamilyNotifyClient::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
                 ->constructorParameter('logger', get(\App\Core\Logging\LoggerInterface::class)),

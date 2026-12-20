@@ -23,7 +23,7 @@ Plex, Jellyfin, and Emby remember what people watched per episode number. When a
 
 <!-- task:summary 6f3d725e -->
 
-1. It asks the media server about the series every five seconds, until the server lists each file under its new name, no library of the server lists a file under the name it had before, and the server gives the same answer several times in a row. If the files are still missing after two and a half minutes, or a library still lists an old file name, it sends the server a library scan of the series' folder.
+1. It asks the media server about the series every five seconds, until the server lists each file under its new name, no library of the server lists a file under the name it had before, and the server gives the same answer several times in a row. If the files are still missing after two and a half minutes, or a library still lists an old file name, it sends the server a library scan of the series' folder. A server that Tabularr cannot ask for that library scan is not waited for, as [A server that Tabularr cannot ask for a library scan](#a-server-that-tabularr-cannot-ask-for-a-library-scan) says.
 2. It compares each account's marks with the ones saved before the change, file by file.
 3. It writes what differs. A mark on a file that did not have one before is removed, but only in the run's own series.
 4. It reads each change back and names anything the server did not keep.
@@ -65,7 +65,20 @@ A run that stops because Tabularr stopped, as for an update or a restart, is not
 
 ### A server that does not list the files
 
-It waits 30 minutes for a server that does not answer or does not list the files. Then the task ends and is tried again, three times in all. The usual cause is a server whose library does not include the folder, or one that was switched off. Restore the save from {page:Settings.Backups} once the server lists the files.
+It waits 30 minutes for a server that does not answer, or that Tabularr asked for a library scan and that does not list the files. Then the task ends and is tried again, three times in all. The usual cause is a server that was switched off. Restore the save from {page:Settings.Backups} once the server lists the files.
+
+### A server that Tabularr cannot ask for a library scan
+
+Sometimes Tabularr does not ask a server to scan the renamed files. That is so when:
+
+- *Scan Requests* is set to *Off* in the server's connection, or the connection is turned off.
+- The library path in Tabularr that holds the files does not use that server.
+- The series' folder is a whole library on the server. Tabularr never starts the scan of a whole library there by itself.
+- No library on the server holds the folder, or the server refused the library scan.
+
+The task does not wait for such a server. If the server lists the renamed files already, its marks are put back as on any other server. If it does not, the task puts back the marks on the other servers, and the closing line names the server it left out, says why, and says that the watch history is saved.
+
+Scan the library in that server. Tabularr looks every 15 minutes whether the server lists the files, and then starts this task again by itself to put the marks back.
 
 ### A file the server no longer lists
 
@@ -93,6 +106,12 @@ The line names each server once, however many runs left marks for it, and the ta
 
 ```text title="Closing line"
 Plex: Restored 34 marks for 2 accounts. 12 marks are already so. Jellyfin: Restored 8 marks for 1 account.
+```
+
+When Tabularr could not ask a server to scan the files, the line says what to do.
+
+```text title="Closing line with a server left out"
+Plex: Restored 5 marks for 1 account. Jellyfin does not list the renamed files of Bluey, because the folder is a whole library there, which Tabularr does not scan on its own. The watch history is saved. Scan the library in Jellyfin, and Tabularr puts the watch history back once the files are listed.
 ```
 
 When two libraries show a series in two episode orders, the line says so after the counts.

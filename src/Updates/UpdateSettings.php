@@ -155,11 +155,11 @@ final readonly class UpdateSettings
     {
         $choices = [
             ['value' => '', 'label' => 'Automatic', 'description' => sprintf('Follows the %s channel, which this build of Tabularr came from.', ucfirst($own))],
-            ['value' => $own, 'label' => ucfirst($own), 'description' => sprintf('Follows the %s channel by its name, even after this build of Tabularr stops coming from it.', ucfirst($own))],
+            ['value' => $own, 'label' => ucfirst($own), 'description' => sprintf('Stays on the %s channel, even after you install a version from another channel.', ucfirst($own))],
         ];
 
         if ($pin !== '' && !in_array($pin, array_column($choices, 'value'), true)) {
-            $choices[] = ['value' => $pin, 'label' => ucfirst($pin), 'description' => sprintf('Follows the %s channel, which this build of Tabularr has no name for.', ucfirst($pin))];
+            $choices[] = ['value' => $pin, 'label' => ucfirst($pin), 'description' => sprintf('Follows the %s channel, which is not the one this build of Tabularr came from.', ucfirst($pin))];
         }
 
         return $choices;

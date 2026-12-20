@@ -43,8 +43,8 @@ final class ColumnPresetSelectTest extends TestCase
     }
 
     /**
-     * With no presets saved the entry is the built-in Default, which no row of ui_presets stands
-     * for. A fresh install has none seeded, and the Posters view has no preset of its own.
+     * With no presets saved the entry is Built-In Columns, which no row of ui_presets stands for.
+     * A fresh install has none seeded, and the Posters view has no preset of its own.
      */
     public function testRendersWithTheBuiltInDefaultWhenNoState(): void
     {
@@ -52,7 +52,7 @@ final class ColumnPresetSelectTest extends TestCase
 
         $this->assertSame('__none__', $result['config']['value']);
         $this->assertSame(['__none__'], array_column($result['config']['options'], 'value'));
-        $this->assertSame('Default', $result['config']['options'][0]['label']);
+        $this->assertSame('Built-In Columns', $result['config']['options'][0]['label']);
         $this->assertSame('combobox-option--system', $result['config']['options'][0]['optClass']);
     }
 
@@ -94,7 +94,7 @@ final class ColumnPresetSelectTest extends TestCase
         $result = $this->renderPartial([], $presets);
 
         $labels = array_column($result['config']['options'], 'label');
-        $this->assertSame('Default', $labels[0]);
+        $this->assertSame('Built-In Columns', $labels[0]);
         $this->assertSame('A Columns', $labels[1]);
         $this->assertSame('Z Columns', $labels[2]);
     }

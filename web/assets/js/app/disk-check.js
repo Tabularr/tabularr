@@ -13,7 +13,7 @@
  * a folder deleted outside the app reads true again. A row keeps its mark until the new answer
  * comes. When a check answers, the next asks only about the rows in view that still have no
  * answer. A row the share did not answer in time is asked again once the reader scrolls and
- * stops. The server queues Auto-scan Folders with Changed Files from the same answers. Nothing
+ * stops. The server queues Auto-Scan Folders with Changed Files from the same answers. Nothing
  * polls.
  */
 

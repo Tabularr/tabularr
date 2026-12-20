@@ -8,6 +8,7 @@ use App\Config\AppSettingsRepository;
 use App\Config\Config;
 use App\Config\Registry\ProviderAvailability;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Servarr\Clients\ServarrNamingConfigClient;
 use App\Connections\Servarr\Models\ServarrNamingConfig;
@@ -17,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -117,7 +119,32 @@ final class FilenameLayoutPullerTest extends TestCase
             ->fetch('sonarr');
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('No usable sonarr connection', $result->getMessage());
+        self::assertSame('No usable Sonarr connection.', $result->getMessage());
+    }
+
+    /**
+     * The File Naming page shows the message, so it names the connection, its address, and why it
+     * could not be read, and carries the kind for the maintenance run's own sentence.
+     *
+     * @return iterable<string, array{ConnectionFailure, string}>
+     */
+    public static function failures(): iterable
+    {
+        yield 'a stopped service' => [ConnectionFailure::Refused, 'Lab TV did not answer at 10.0.0.5:8989; nothing is accepting connections there.'];
+        yield 'a service that sends nothing back' => [ConnectionFailure::Silent, 'Lab TV did not answer at 10.0.0.5:8989 in time; it accepted the connection and sent nothing back.'];
+        yield 'a refused key' => [ConnectionFailure::CredentialRefused, 'Lab TV at 10.0.0.5:8989 refused the API key.'];
+    }
+
+    #[DataProvider('failures')]
+    public function testAFailedReadSaysWhy(ConnectionFailure $failure, string $expected): void
+    {
+        $this->namingClient->method('fetch')->willReturn(
+            Result::commandFailure('Could not read naming config from Lab TV (http://10.0.0.5:8989/api/v3/config/naming).', LogLevel::Debug)->withFailureReason($failure),
+        );
+
+        $result = $this->puller(self::connection('sonarr_tv', 'Lab TV', address: '10.0.0.5'))->fetch('sonarr');
+
+        self::assertSame([true, $expected, $failure], [$result->isFailure(), $result->getMessage(), ConnectionFailure::of($result)]);
     }
 
     /** Same rule on the maintenance path, where it is a no-op rather than a failure. */

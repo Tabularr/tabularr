@@ -24,7 +24,7 @@ final class TitleCase
     ];
 
     /** Prefixes that cannot stand alone, after which the next part of a hyphenated word stays lowercase. */
-    private const array PREFIXES = ['anti', 'auto', 'co', 'de', 'multi', 'non', 'post', 'pre', 're', 'semi', 'sub', 'un'];
+    private const array PREFIXES = ['anti', 'co', 'de', 'multi', 'non', 'post', 'pre', 're', 'semi', 'sub', 'un'];
 
     /** A word: letters, marks and digits, with inner apostrophes. */
     private const string WORD_PATTERN = "/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’][\p{L}\p{M}\p{N}]+)*/u";

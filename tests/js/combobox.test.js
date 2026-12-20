@@ -1776,6 +1776,19 @@ describe('the mark and the search threshold', () => {
             }
         });
 
+        it('reads to a screen reader as separate words: the name, Default, and the description', () => {
+            const cb = build({
+                options: [
+                    { value: 'a', label: 'Automatic', description: 'Follows the disk.' },
+                    { value: 'b', label: 'Never' },
+                ],
+                defaultValues: ['a', 'b'],
+            });
+            cb.open();
+            const words = [...container.querySelectorAll('.combobox-option')].map((option) => option.textContent.replace(/\s+/g, ' ').trim());
+            expect(words).toEqual(['Automatic Default Follows the disk.', 'Never Default']);
+        });
+
         it("keeps a described option's badge at the end of the row in a menu that stands for no setting", () => {
             const cb = build({ options: [{ value: 'a', label: 'A', description: 'Does a.', badge: 'Removes Tracks' }] });
             cb.open();
@@ -2036,7 +2049,7 @@ describe('the message for a list with no options, and an option hint', () => {
         expect(hint?.classList.contains('menu-item-meta--value')).toBe(true);
         expect(hint?.getAttribute('title')).toBe('@video');
         expect(button.querySelector('.menu-item-label').compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        expect(button.textContent).toContain('Video@video');
+        expect(button.textContent).toContain('Video @video');
     });
 
     it('escapes a hint', () => {

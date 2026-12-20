@@ -19,6 +19,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\Repositories\MediaServerAnotherWorkRepository;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MediaServer\Repositories\MediaServerFileRepository;
+use App\MediaServer\Repositories\MediaServerLeftFolderRepository;
 use App\MediaServer\Repositories\MediaServerTargetRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaServer\Repositories\MediaServerVolumeRepository;
@@ -78,6 +79,7 @@ final class MediaServerSatelliteWriter
         private readonly ResultHandler               $resultHandler,
         private readonly LoggerInterface             $logger,
         private readonly KeptOrderRepository         $keptOrders,
+        private readonly MediaServerLeftFolderRepository $leftFolders,
         private readonly MonotonicClock              $clock = new SystemMonotonicClock(),
         ?\Closure                                    $sleeper = null,
     ) {
@@ -114,6 +116,7 @@ final class MediaServerSatelliteWriter
             $target = $served === [] ? null : $this->targetRepository->resolveFileTargetAmong($served);
             if ($target === null) {
                 $run->stats->incrementUnmatchedFiles();
+                $this->noteLeftFolder($run, $served);
                 continue;
             }
             // A file under a served path admits its title, so writeTitle() asks no query.
@@ -132,6 +135,24 @@ final class MediaServerSatelliteWriter
         }
 
         return $targets;
+    }
+
+    /**
+     * Notes that the server still lists a file at a folder a title left when Tabularr moved it whole,
+     * so the background runner has the server drop that path.
+     *
+     * @param list<string> $paths the local paths of a file Tabularr does not track
+     */
+    private function noteLeftFolder(MediaServerSyncRun $run, array $paths): void
+    {
+        $folder = $run->leftFolders->folderOf($paths, function () use ($run): array {
+            $folders = $this->leftFolders->unseen($run->connectionId)->log($this->resultHandler, __METHOD__);
+
+            return $folders->isSuccess() ? $folders->getValue() : [];
+        });
+        if ($folder !== null) {
+            $this->leftFolders->noteListed($run->connectionId, $folder)->log($this->resultHandler, __METHOD__);
+        }
     }
 
     /**

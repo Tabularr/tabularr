@@ -31,7 +31,7 @@ const PANEL_HTML = `
                     <input type="hidden" name="memory.auto_release_enabled" value="1">
                     <input type="checkbox" id="auto-release-toggle" checked>
                     <span class="switch-track"><span class="switch-thumb"></span></span>
-                    <span class="mem-auto-release-label">Auto-release</span>
+                    <span class="mem-auto-release-label">Auto-Release</span>
                 </label>
             </form>
         </div>

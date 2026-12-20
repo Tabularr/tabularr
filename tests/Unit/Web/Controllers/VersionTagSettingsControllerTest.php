@@ -78,7 +78,7 @@ final class VersionTagSettingsControllerTest extends TestCase
     /** @return iterable<string, array{bool, string, string}> */
     public static function layouts(): iterable
     {
-        yield 'success' => [true, 'Pulled from TV.', 'success'];
+        yield 'success' => [true, 'Copied from TV.', 'success'];
         yield 'failure' => [false, 'Connection refused.', 'danger'];
     }
 

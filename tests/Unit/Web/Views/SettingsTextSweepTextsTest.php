@@ -142,10 +142,30 @@ final class SettingsTextSweepTextsTest extends TestCase
             'Folder rows stand apart from file rows in this style in every view.</span>',
             'Folder rows stand apart from file rows in this style in every view. The style changes only folder rows.\'',
         ];
-        yield 'Leads with the effect instead of Whether; the menu is called Styles, not Style, and the page is called Media T' => [
+        yield 'The menu describes its three options, so the row says only what the setting decides' => [
             'partials/settings/media-table/section-presets.php',
-            'A menu of presets shows each preset\'s description under its name under Show, and hides it under Hide. Automatic hides the descriptions in the Styles, Columns, and Filters menus of the Media Table page and in the Preset menus of the column, filter, and style builders, whose presets explain themselves, and shows them in every other menu of presets, such as the menus of task presets. A hidden description appears when you hover over the preset.',
-            'Whether a menu of presets shows each preset\'s description under its name. Automatic hides the descriptions in the Style, Columns, and Filters menus of the Media page and in the Preset menus of the column, filter, and style builders, whose presets explain themselves, and shows them in every other menu of presets, such as Task Presets. A hidden description appears when you hover over the preset.',
+            'A menu of presets shows each preset\'s description under its name.</span>',
+            'A menu of presets shows each preset\'s description under its name under Show, and hides it under Hide.',
+        ];
+        yield 'The header says what a scan does in words the page uses, because enriches named nothing a person sees' => [
+            'pages/settings/scanning.php',
+            'What a library scan indexes, reads, matches, and reports.',
+            'What a library scan indexes, enriches, and reports.',
+        ];
+        yield 'The setting is named after what it does, because enrichment named nothing a person sees' => [
+            'partials/settings/scanning/section-performance.php',
+            'Read Connections While Reading MediaInfo</strong>',
+            'Parallel Enrichment</strong>',
+        ];
+        yield 'The setting is named after what its number counts' => [
+            'partials/settings/scanning/section-performance.php',
+            'Connections Read at Once</strong>',
+            'Parallel Enrichment Processes</strong>',
+        ];
+        yield 'Each part of a hyphenated name takes a capital' => [
+            'partials/settings/media-table/section-file-checks.php',
+            'Auto-Scan Folders with Changed Files</strong>',
+            'Auto-scan Folders with Changed Files</strong>',
         ];
         yield 'Owner: the second line was bare text in settings-row-extra, so it showed at the page\'s body size. Its two exam' => [
             'partials/settings/media-table/section-path-translation.php',
