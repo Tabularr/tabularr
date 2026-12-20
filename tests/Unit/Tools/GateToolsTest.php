@@ -54,15 +54,17 @@ final class GateToolsTest extends TestCase
      * The tests of the package-php group run a second time with each child under the Linux
      * package's PHP when the machine names it, and a machine that names none says so in the report,
      * because a run that did not happen must not read as one that passed. A test that only writes the
-     * attribute in a text is not of the group, because a run of it alone would find no test to run.
+     * attribute in a text is not of the group, because a run of it alone would find no test to run,
+     * while one that names the group by its value, as ChildPhp's docblock writes it, or names it
+     * after another attribute in the same list, is of the group.
      */
     public function testThePackagePhpGroupRunsWhenTheMachineNamesThePackagesPhp(): void
     {
-        foreach (['tests/Unit/AFatalTest.php' => "#[Group(ChildPhp::GROUP)]\nfinal class AFatalTest {}", 'tests/Unit/PlainTest.php' => 'final class PlainTest {}', 'tests/Unit/AboutFatalTest.php' => 'final class AboutFatalTest { const string WRITES = "#[Group(ChildPhp::GROUP)]"; }'] as $path => $text) {
+        foreach (['tests/Unit/AFatalTest.php' => "#[Group(ChildPhp::GROUP)]\nfinal class AFatalTest {}", 'tests/Unit/PlainTest.php' => 'final class PlainTest {}', 'tests/Unit/AboutFatalTest.php' => 'final class AboutFatalTest { const string WRITES = "#[Group(ChildPhp::GROUP)]"; }', 'tests/Unit/NamedFatalTest.php' => "#[Group('package-php')]\nfinal class NamedFatalTest {}", 'tests/Unit/ListedFatalTest.php' => "#[CoversNothing, Group(ChildPhp::GROUP)]\nfinal class ListedFatalTest {}"] as $path => $text) {
             @mkdir(dirname($this->tree . '/' . $path), 0o777, true);
             file_put_contents($this->tree . '/' . $path, $text);
         }
-        $files = ['tests/Unit/AFatalTest.php', 'tests/Unit/PlainTest.php', 'tests/Unit/AboutFatalTest.php'];
+        $files = ['tests/Unit/AFatalTest.php', 'tests/Unit/PlainTest.php', 'tests/Unit/AboutFatalTest.php', 'tests/Unit/NamedFatalTest.php', 'tests/Unit/ListedFatalTest.php'];
         $runtime = $this->tree . '/frankenphp-linux-x86_64';
         file_put_contents($runtime, '');
         $base = new \ReflectionProperty(\GateEnvironment::class, 'base');
@@ -71,7 +73,7 @@ final class GateToolsTest extends TestCase
             $base->setValue(null, ['PATH' => (string) getenv('PATH')]);
             $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
             self::assertNull($tools->packagePhp($files));
-            self::assertSame(['The 1 test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.'], $tools->notSetUp($files));
+            self::assertSame(['The 3 test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.'], $tools->notSetUp($files));
 
             $base->setValue(null, ['PATH' => (string) getenv('PATH'), 'GATE_PACKAGE_PHP' => $runtime, 'GATE_PACKAGE_PHP_WSL' => 'Debian']);
             $tools = new \GateTools($this->tree, $this->tree . '/work', $this->tree . '/state');
@@ -79,7 +81,7 @@ final class GateToolsTest extends TestCase
 
             self::assertNotNull($unit);
             self::assertSame(\GateTools::PACKAGE_PHP, $unit->name);
-            self::assertSame(['tests/Unit/AFatalTest.php'], $unit->files);
+            self::assertSame(['tests/Unit/AFatalTest.php', 'tests/Unit/NamedFatalTest.php', 'tests/Unit/ListedFatalTest.php'], $unit->files);
             self::assertContains('package-php', $unit->command);
             self::assertSame([$runtime, 'Debian'], [$unit->environment['TABULARR_TEST_CHILD_PHP'], $unit->environment['TABULARR_TEST_CHILD_PHP_WSL']]);
             self::assertSame([], $tools->notSetUp($files));

@@ -311,12 +311,17 @@ final class GateTools
     }
 
     /**
-     * Whether a test file carries the package-php group. The attribute begins its line, so a test
-     * that only writes it in a text, as the gate's own does, is not of the group.
+     * Whether a test file carries the package-php group. The group is named in an attribute list
+     * that begins its line, by the constant or by its value, as ChildPhp's docblock writes it, and
+     * after other attributes of the same list too, so a test that only writes the attribute in a
+     * text, as the gate's own does, is not of the group, and no test of the group is left out.
      */
     private function isOfPackagePhp(string $file): bool
     {
-        return preg_match('/^\s*#\[Group\(ChildPhp::GROUP\)\]/m', (string) file_get_contents($this->tree . '/' . $file)) === 1;
+        return preg_match(
+            '/^\h*#\[(?:[^\]\n]*,\h*)?Group\(\h*(?:[\w\\\\]*ChildPhp::GROUP|([\'"])package-php\g{1})\h*\)/m',
+            (string) file_get_contents($this->tree . '/' . $file),
+        ) === 1;
     }
 
     /** Whether `$name` is a run of grouped tests under another PHP than the gate's own. */
