@@ -628,6 +628,36 @@ describe('the Edit Subtitles modal', () => {
         expect(cues().scrollTop).toBe(50);
     });
 
+    it('folds the list and opens the options before it scrolls the cues back, whose rows are as high as their width makes them', async () => {
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><div class="sm-step"><div class="sm-step-list"><div class="sm-si"></div></div>
+                <div data-step-layout><button data-action="subtitles.diff-options">Options</button><div class="sm-step-scroll"></div>
+                <div class="sm-step-options" data-step-options hidden></div></div></div>
+                <button data-action="subtitles.step-refresh">Again</button></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('.sm-step-scroll')).not.toBeNull());
+        modal.querySelector('[data-action="subtitles.diff-options"]').click();
+        const first = modal.querySelector('.sm-step-scroll');
+        /** @type {any[]} */
+        const placed = [];
+        const own = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
+        Object.defineProperty(Element.prototype, 'scrollTop', {...own, set(/** @type {number} */ value) {
+            if (this.matches('.sm-step-scroll')) {
+                placed.push([this.closest('.sm-step').classList.contains('is-list-folded'), this.closest('[data-step-layout]').hasAttribute('data-options-open')]);
+            }
+            own.set.call(this, value);
+        }});
+        modal.querySelector('[data-action="subtitles.step-refresh"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('.sm-step-scroll')).not.toBe(first));
+        Object.defineProperty(Element.prototype, 'scrollTop', own);
+
+        expect(placed.length).toBeGreaterThan(0);
+        expect(placed.every(([folded, options]) => folded && options)).toBe(true);
+    });
+
     it('keeps the video in the page for another subtitle of its file, and draws a new one for another file', async () => {
         const schema = JSON.stringify({fields: [{key: 'remove_hi', type: 'checkbox', label: 'Remove Hearing Impaired Text'}], values: {remove_hi: true}});
         let [source, videoId] = ['external:5:/tv/a.srt', 5];

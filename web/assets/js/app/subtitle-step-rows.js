@@ -50,11 +50,11 @@ import {glidingTo, scrolledByPage} from "app/subtitle-step-cue-list";
  * @typedef {{list: HTMLElement, body: HTMLElement, cues: Item[], maker: Maker, rows: Map<number, HTMLElement>,
  *   from: number, to: number, heights: Float64Array, share: number, tops: Float64Array | null, at: Place, look: Look | null,
  *   lines: WeakMap<Item, number>, measured: WeakMap<Item, number>, dragged: WeakMap<Item, string>,
- *   byLines: Map<string, Map<number, number>>, gaps: HTMLElement[], size: ResizeObserver | null, pushed: number}} Drawn `from` and `to` are the
+ *   byLines: Map<string, Map<number, number>>, gaps: HTMLElement[], size: ResizeObserver | null, set: number, scrolling: boolean, pushed: number}} Drawn `from` and `to` are the
  *   first row of the stretch around the screen and the one after its last, `tops` where each row starts, and
  *   `share` the part of its height a row that is not in the page takes, which is less than 1 in a list
- *   higher than a browser can show, and `pushed` how far the rows measured since the last scroll ended
- *   have moved the list
+ *   higher than a browser can show, `set` where the page last scrolled the list to, `scrolling` whether a
+ *   person scrolls it now, and `pushed` how far the rows measured during that scroll have moved the list
  */
 
 /** The longest list of the Edit step that is in the page whole, so a short subtitle is drawn as it always was. */
@@ -110,13 +110,14 @@ export function drawCues(list, body, cues, maker, place = null) {
         drawn?.size?.disconnect();
         drawn = {
             list, body, cues, maker, rows: new Map(), from: 0, to: 0, heights: new Float64Array(0), share: 1, tops: null, at: {index: 0, within: 0}, look: null,
-            lines: new WeakMap(), measured: new WeakMap(), dragged: new WeakMap(), byLines: new Map(), gaps: [], size: null, pushed: 0,
+            lines: new WeakMap(), measured: new WeakMap(), dragged: new WeakMap(), byLines: new Map(), gaps: [], size: null, set: -1, scrolling: false, pushed: 0,
         };
         if (!lists.has(list)) {
             let rests = 0;
             list.addEventListener("scroll", () => {
                 const now = lists.get(list);
                 if (now) {
+                    now.scrolling ||= Math.abs(list.scrollTop - now.set) > 1;
                     follow(now);
                 }
                 clearTimeout(rests);
@@ -167,8 +168,8 @@ export function drawCues(list, body, cues, maker, place = null) {
 }
 
 /**
- * Ends a scroll at the top that stopped just below it. The Home key scrolls over several frames, and the
- * browser moves the end of that scroll along with what the rows measured on the way push the list by.
+ * Ends a scroll at the top that stopped within the first row. The Home key scrolls over several frames, and
+ * the browser moves the end of that scroll along with what the rows measured on the way push the list by.
  *
  * @param {HTMLElement} list
  */
@@ -177,9 +178,10 @@ function rest(list) {
     if (!drawn) {
         return;
     }
-    if (!isWhole(drawn) && list.scrollTop > 0 && list.scrollTop <= drawn.pushed + 1) {
+    if (!isWhole(drawn) && list.scrollTop > 0 && list.scrollTop <= Math.min(drawn.pushed + 1, drawn.heights[0])) {
         list.scrollTop = 0;
     }
+    drawn.scrolling = false;
     drawn.pushed = 0;
 }
 
@@ -351,7 +353,8 @@ function render(drawn, match, also = []) {
     const before = list.scrollTop;
     if (Math.abs(wantedTop - before) > 0.5) {
         list.scrollTop = wantedTop;
-        drawn.pushed += list.scrollTop - before;
+        drawn.set = list.scrollTop;
+        drawn.pushed += drawn.scrolling ? list.scrollTop - before : 0;
         scrolledByPage(list, list.scrollTop - before);
     }
 }

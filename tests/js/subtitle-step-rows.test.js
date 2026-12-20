@@ -115,10 +115,9 @@ describe('a long list the server writes', () => {
         high = (node) => (Number(node.dataset.pos) < 95 ? 37 : 30);
         list().scrollTop = 1200;
         list().dispatchEvent(new Event('scroll'));
-        const pushed = list().scrollTop - 1200;
-        expect(pushed).toBeGreaterThan(0);
+        expect(list().scrollTop - 1200).toBeGreaterThan(20);
 
-        list().scrollTop = pushed;
+        list().scrollTop = 20;
         list().dispatchEvent(new Event('scroll'));
         await new Promise((resolve) => setTimeout(resolve, 200));
         expect(list().scrollTop).toBe(0);
@@ -126,6 +125,23 @@ describe('a long list the server writes', () => {
         scroll(20);
         await new Promise((resolve) => setTimeout(resolve, 200));
         expect(list().scrollTop).toBe(20);
+    });
+
+    it('stays where it was once the server has drawn it again, in its middle and within its first row', async () => {
+        for (const at of [3000 * 30 + 12, 15]) {
+            paintListRows(write(10_000));
+            scroll(at);
+            const place = listPlace(list());
+            const again = write(10_000);
+            openListAt(list(), place);
+            // The browser cannot scroll a list that holds no rows yet.
+            list().scrollTop = 0;
+            paintListRows(again);
+            list().dispatchEvent(new Event('scroll'));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+
+            expect(list().scrollTop).toBe(at);
+        }
     });
 
     it('covers the screen at once with rows much lower than a row is taken for', () => {

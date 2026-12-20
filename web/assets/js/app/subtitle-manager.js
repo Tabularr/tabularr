@@ -35,8 +35,8 @@ import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle
 import {paintLostEdits, setLostEditsAside} from "app/subtitle-step-lost";
 import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
-import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
-import {paintOptions, resetOptions} from "app/subtitle-step-options";
+import {autoScroll, paintAutoScroll, paintFold, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
+import {openOptions, paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
 import {carryVideo, dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
@@ -666,9 +666,12 @@ function placeStep(root, html) {
     goOnUnderNewKeys(root, template.content);
     setLostEditsAside(template.content, editModule?.changesAsText ?? null);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
-    // frame in which neither switch shows one. The frame arrives at its size, because a list that
-    // scrolls to a row as it is drawn needs the height it keeps.
+    // frame in which neither switch shows one. The frame arrives at its size, with the list on the left
+    // folded and the options open as they were, because a list that scrolls to a row as it is drawn needs
+    // the height and the width it keeps.
     paintSizes(template.content, videoSize(root));
+    paintFold(template.content);
+    openOptions(template.content);
     const layout = template.content.querySelector("[data-step-layout]");
     if (layout instanceof HTMLElement) {
         layout.dataset.videoSize = layout.classList.contains("is-empty") ? "hidden" : videoSize(root);
