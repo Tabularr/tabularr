@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Processors;
 
 use App\Core\Models\Result;
+use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\RingStop;
 use App\Tasks\Batch\Results\TaskSkip;
@@ -28,4 +30,21 @@ final readonly class RingTurn
         public \Closure $stopped,
         public \Closure $settle,
     ) {}
+
+    /**
+     * What the file at `$path`, the item of this batch that is worked on, reports when `$stop` keeps its
+     * ring from trading names. The file that stops them says why itself, in its own words where the task
+     * has some or with `$own`, and every other one names it with `$others`.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    public function kept(string $path, RingStop $stop, TaskSkip $own, TaskSkip $others): Result
+    {
+        $why = FileReportDetail::text($stop->why);
+        if ($stop->path === $path && $stop->inUse === null) {
+            return $stop->own ?? ItemResult::skippedReason($own->withDetail($why));
+        }
+
+        return ($this->stopped)($stop, $others->withDetail($why));
+    }
 }

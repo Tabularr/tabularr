@@ -55,7 +55,7 @@ final class EpisodeRenameStopWords
         if ($stop->state === null) {
             return SentenceEnd::of($stop->reason);
         }
-        $number = ($plan->inState(EpisodeRenameState::Conflict)[0] ?? null)?->newNumber() ?? '';
+        $number = $plan->sharedNumber();
 
         return match ($stop->state) {
             EpisodeRenameState::NotHeld      => 'This order has no episode for a file of this series.',
@@ -65,7 +65,6 @@ final class EpisodeRenameStopWords
             EpisodeRenameState::NoNumber     => 'A file\'s name holds no episode number the rename can change.',
             EpisodeRenameState::FolderNumber => 'A file is in a folder named after its episode.',
             EpisodeRenameState::TooLong      => 'A new name would be longer than the folder allows.',
-            EpisodeRenameState::TradesNames  => 'Two files would take each other\'s names.',
             EpisodeRenameState::NotInRun     => 'A file of this series is in use, protected, or left out by a filter.',
             default                          => 'Another file already has one of the new names.',
         };

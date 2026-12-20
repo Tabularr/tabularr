@@ -166,7 +166,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new FollowingSidecars($this->sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler($this->logger), FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNames(),
-            \Tests\Support\Library\OwedNameTradesFactory::service(),
+            (new \Tests\Support\Library\OwedNameTradesFactory())->recorded(),
         );
     }
 

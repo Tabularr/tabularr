@@ -25,9 +25,6 @@ use App\Core\Utils\VisibleText;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\FilenameTemplate;
 use App\Library\Rename\FilenameTemplateEngine;
-use App\Library\Rename\NameTradeEnd;
-use App\Library\Rename\NameTradeMember;
-use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\RenameEditEngine;
 use App\Library\Rename\RenameTargetName;
@@ -77,8 +74,10 @@ use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\User\Rename\EpisodeRenameRun;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use App\Tasks\User\Rename\RecordedTrades;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameReport;
+use App\Tasks\User\Rename\TradingFile;
 
 /**
  * Renames files in place, keeping them in the same directory.
@@ -373,7 +372,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         private readonly FollowingSidecars $followingSidecars,
         private readonly SearchMatchHolds $searchMatchHolds,
         private readonly ShortenedFileNameRepository $shortenedNames,
-        private readonly NameTrades       $nameTrades,
+        private readonly RecordedTrades   $trades,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -554,7 +553,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             $out = array_filter(
                 $turns->rings === [] ? [] : array_merge(...$turns->rings),
                 fn(string $path): bool => !is_file(WindowsLongPath::forPhp($path))
-                    || ($plan->numberConflicts && !isset($moves[$moves[$path]]) && $this->isTaken($path, $moves[$path])),
+                    || ($plan->numberConflicts && !isset($moves[$moves[$path]]) && $this->trades->isTaken($path, $moves[$path])),
             );
             if ($out === []) {
                 return $turns;
@@ -735,6 +734,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             if (is_array($prepared) && $stop === null && $this->runOptions->isDryRun()) {
                 foreach ($prepared as $path => $one) {
                     $this->traded[$path] = $this->wouldRename($plan, $one, $presetName, $logCategory);
+                    $this->leftPaths += SidecarFiles::heldKeys([$path, ...array_map(static fn(SidecarMove $move): string => $move->oldPath, $one->sidecars)]);
                 }
             } elseif (is_array($prepared) && $stop === null) {
                 if ($plan->mode === RenamePlan::MODE_TEMPLATE && $this->ringContextsChanged($plan, $prepared)) {
@@ -751,7 +751,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             $this->stoppedRings += array_fill_keys($ring->paths(), $stop);
         }
 
-        return $this->keptInRing($ringTurn, $this->stoppedRings[$current], $current)->withCategory($logCategory);
+        return $this->keptInRing($ringTurn, $this->stoppedRings[$current], $current, $logCategory);
     }
 
     /**
@@ -759,13 +759,9 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
      *
      * @return Result<ProcessOutcome>
      */
-    private function keptInRing(RingTurn $ringTurn, RingStop $stop, string $path): Result
+    private function keptInRing(RingTurn $ringTurn, RingStop $stop, string $path, string $logCategory): Result
     {
-        if ($stop->path === $path && $stop->inUse === null) {
-            return $stop->own ?? ItemResult::skippedReason(TaskSkip::of(self::NOT_RENAMED)->withDetail(FileReportDetail::text($stop->why)));
-        }
-
-        return ($ringTurn->stopped)($stop, TaskSkip::of(self::TRADE_STOPPED, file: basename($stop->path))->withDetail(FileReportDetail::text($stop->why)));
+        return $ringTurn->kept($path, $stop, TaskSkip::of(self::NOT_RENAMED), TaskSkip::of(self::TRADE_STOPPED, file: basename($stop->path)))->withCategory($logCategory);
     }
 
     /**
@@ -809,62 +805,51 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
     private function preparedRing(RenamePlan $plan, RenameRing $ring, string $logCategory): array|RingStop
     {
         $prepared = [];
-        $freed = [];
         foreach ($ring->paths() as $path) {
             $entry = $this->taskPlanRegistry->entryForPath($path);
             if (!$entry instanceof RenameEntry) {
-                return self::stoppedBy($path, ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY)));
+                return RingStop::by($path, ItemResult::skippedReason(TaskSkip::of(self::NO_PLAN_ENTRY)));
             }
             $named = $this->named($plan, $entry, $path, $logCategory);
             if ($named instanceof Result) {
-                return self::stoppedBy($path, $named);
+                return RingStop::by($path, $named);
             }
             if (!isset($ring->along[$path])) {
                 $beside = $this->besideInRing($plan, $named, $ring, $logCategory);
                 if ($beside->isFailure()) {
-                    return self::stoppedBy($path, $beside);
+                    return RingStop::by($path, $beside);
                 }
                 $named = $named->to($named->requestedName, $named->newName, $beside->getValue());
             }
             $prepared[$path] = $named;
-            $freed += SidecarFiles::heldKeys([$path, ...array_map(static fn(SidecarMove $move): string => $move->oldPath, $named->sidecars)]);
         }
-        foreach ($prepared as $path => $one) {
-            $path = (string) $path;
-            if (!isset($freed[PathNormalizer::onDiskKey($one->newPath())]) && $this->isTaken($path, $one->newPath())) {
-                return self::stoppedBy($path, ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN)));
-            }
-            foreach ($one->sidecars as $move) {
-                if (!isset($freed[PathNormalizer::onDiskKey($move->newPath)]) && $this->sidecarFiles->isTaken($move)) {
-                    $this->logger->debug('Sidecar target: ' . LogText::path($move->newPath), $logCategory);
-
-                    return self::stoppedBy($path, ItemResult::skippedReason(TaskSkip::of(self::SIDECAR_TAKEN, name: basename($move->newPath))));
-                }
-                if ($move->isFolder && dirname($move->oldPath) !== dirname($move->newPath) && !$this->fileTransfer->mayRenameFolderInto($move->oldPath, dirname($move->newPath))) {
-                    return self::stoppedBy($path, ItemResult::skippedReason(TaskSkip::of(self::FOLDER_ON_ANOTHER_DRIVE, folder: SidecarFiles::shownName($move, old: true))));
-                }
-            }
+        $problem = $this->trades->problem(self::tradingFiles($ring, $prepared));
+        if ($problem?->sidecar !== null) {
+            $this->logger->debug('Sidecar target: ' . LogText::path($problem->sidecar->newPath), $logCategory);
         }
 
-        return $prepared;
+        return match (true) {
+            $problem === null          => $prepared,
+            $problem->sidecar === null => RingStop::by($problem->path, ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))),
+            $problem->onAnotherDrive   => RingStop::by($problem->path, ItemResult::skippedReason(TaskSkip::of(self::FOLDER_ON_ANOTHER_DRIVE, folder: SidecarFiles::shownName($problem->sidecar, old: true)))),
+            default                    => RingStop::by($problem->path, ItemResult::skippedReason(TaskSkip::of(self::SIDECAR_TAKEN, name: basename($problem->sidecar->newPath)))),
+        };
     }
 
     /**
-     * The stop a file causes with the result it has of its own.
-     *
-     * @param Result<mixed> $own
+     * @param array<string, PreparedRename> $prepared
+     * @param array<string, int> $items
+     * @param array<string, array<string, string>> $lines
+     * @return list<TradingFile>
      */
-    private static function stoppedBy(string $path, Result $own): RingStop
+    private static function tradingFiles(RenameRing $ring, array $prepared, array $items = [], array $lines = []): array
     {
-        $outcome = $own->isSuccess() ? $own->getValue() : null;
-        $report = $outcome instanceof ProcessOutcome ? $outcome->report : null;
-        $why = $report === null ? ReaderMessage::of($own) : implode('. ', array_map(
-            static fn(string $text): string => rtrim($text, '.'),
-            array_filter([$report->summary, ...array_map(static fn(FileReportDetail $detail): string => $detail->text, $report->details)], static fn(string $text): bool => $text !== ''),
-        ));
+        $files = [];
+        foreach ($prepared as $path => $one) {
+            $files[] = new TradingFile($path, $one->newPath(), $one->sidecars, $one->entry->mediaFileId, $items[$path] ?? 0, $lines[$path] ?? [], $ring->along[$path] ?? '');
+        }
 
-        /** @var Result<ProcessOutcome> $own A failure, or the skip the task answered with. */
-        return new RingStop($path, $why, own: $own);
+        return $files;
     }
 
     /**
@@ -884,7 +869,12 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         }
         $listing->remember($folder, array_values(array_filter(
             $listed->getValue(),
-            fn(string $name): bool => !isset($this->arrived[PathNormalizer::onDiskKey($folder . '/' . $name)]),
+            function (string $name) use ($folder): bool {
+                $key = PathNormalizer::onDiskKey($folder . '/' . $name);
+
+                // A dry run moves nothing, so a file that went along in it is still listed where it was.
+                return !isset($this->arrived[$key]) && !($this->runOptions->isDryRun() && isset($this->leftPaths[$key]));
+            },
         )));
         $moves = [];
         if ($plan->undoOf > 0) {
@@ -921,124 +911,67 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         foreach ($prepared as $path => $one) {
             $stop = $this->renumberStop($renumberRun, $one->entry);
             if ($stop !== null) {
-                return self::stoppedBy((string) $path, $stop);
+                return RingStop::by((string) $path, $stop);
             }
             $item = $renumberRun?->itemOf($one->entry->mediaFileId)->log($this->resultHandler, __METHOD__);
             if ($item?->isFailure() === true) {
-                return self::stoppedBy((string) $path, self::itemNotRead($item, $logCategory));
+                return RingStop::by((string) $path, self::itemNotRead($item, $logCategory));
             }
             $items[$path] = $item?->getValue() ?? 0;
             $titlePath = $renumberRun === null ? '' : $this->titlePathResolver->getTitlePath($one->entry->path);
             $places[$path] = array_intersect_key($titlePath === '' ? [] : $renumberRun?->plexmatch($titlePath)['places'] ?? [], [$path => true] + $one->entry->plexPlaces);
         }
-        $members = [];
-        foreach ($ring->members as $path) {
-            $beside = $prepared[$path]->sidecars;
-            foreach (array_keys($ring->along, $path, true) as $along) {
-                $beside[] = new SidecarMove((string) $along, $prepared[$along]->newPath());
-            }
-            $members[] = new NameTradeMember($path, $prepared[$path]->newPath(), true, $beside, $prepared[$path]->entry->mediaFileId);
-        }
-        $planned = array_map(static fn(PreparedRename $one): string => $one->newPath(), $prepared);
-        if ($renumberRun !== null && !$renumberRun->trading($planned)) {
-            return self::stoppedBy($taskRunFile->getRealPath(), Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory));
-        }
-        // Written first, because the process may end right after a rename, and a process that finishes the
-        // trade corrects the list by what it finds.
-        $written = 0;
-        foreach ($planned as $path => $newPath) {
-            if (!RenameMoveList::record($resultRecorder, (string) $path, $newPath, $items[$path], $places[$path])) {
-                self::dropWritten($resultRecorder, $written);
-                $renumberRun?->stayed();
-
-                return self::stoppedBy($taskRunFile->getRealPath(), Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory));
-            }
-            $written++;
-        }
-        $isTold = false;
-        $traded = $this->nameTrades->carryOut(
-            $members,
-            fn(int $place): Result => $this->renamed($taskRunFile, $members[$place]->oldPath, $members[$place]->newPath),
-            jobId: $resultRecorder?->jobId() ?? 0,
-            landed: function (NameTradeEnd $end) use (&$isTold, $plan, $ring, $prepared, $ringTurn, $resultRecorder, $markNeedsUpdate, $logCategory, $presetName, $renumberRun, $items, $places): void {
-                $isTold = true;
-                $this->landTrade($end, $plan, $ring, $prepared, $ringTurn, $resultRecorder, $markNeedsUpdate, $logCategory, $presetName, $renumberRun, $items, $places);
+        $traded = $this->trades->carryOut(
+            self::tradingFiles($ring, $prepared, $items, $places),
+            fn(TradingFile $file): Result => $this->renamed($taskRunFile, $file->path, $file->newPath),
+            $resultRecorder,
+            $renumberRun,
+            function (array $at, array $sidecars, ?Result $failure) use ($plan, $prepared, $ringTurn, $markNeedsUpdate, $logCategory, $presetName, $renumberRun): void {
+                $this->landTrade($at, $sidecars, $failure, $plan, $prepared, $ringTurn, $markNeedsUpdate, $logCategory, $presetName, $renumberRun);
             },
         )->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {
-            self::dropWritten($resultRecorder, $written);
-            $renumberRun?->stayed();
-
-            return self::stoppedBy($taskRunFile->getRealPath(), Result::fileSystemFailure('Could not rename the file')->withCause($traded)->withCategory($logCategory));
+            return RingStop::by($taskRunFile->getRealPath(), $traded);
         }
-        if (!$isTold) {
-            $why = $traded->getValue()->why ?? '';
-            $skip = TaskSkip::of(self::TRADE_UNFINISHED)->withDetail(FileReportDetail::text($why));
+        if ($traded->getValue() !== '') {
+            $skip = TaskSkip::of(self::TRADE_UNFINISHED)->withDetail(FileReportDetail::text($traded->getValue()));
             $this->traded += array_fill_keys($ring->paths(), ItemResult::skippedReason($skip)->withCategory($logCategory));
         }
 
         return null;
     }
 
-    /** Takes the moves recorded last back, because they were not made. */
-    private static function dropWritten(?TaskResultRecorder $resultRecorder, int $count): void
-    {
-        for ($dropped = 0; $dropped < $count; $dropped++) {
-            RenameMoveList::dropLast($resultRecorder);
-        }
-    }
-
     /**
-     * Writes down where each file of a ring ended, for Undo, the library, the media servers, and the report.
+     * Has the library, the episode numbers, and the report of each file follow the trade that ended.
      *
+     * @param array<string, string> $at Where each file is now, by the path it had.
+     * @param array<string, list<SidecarMove>> $sidecars What went along with each.
+     * @param Result<mixed>|null $failure
      * @param array<string, PreparedRename> $prepared
-     * @param array<string, int> $items
-     * @param array<string, array<string, string>> $places
      */
-    private function landTrade(NameTradeEnd $end, RenamePlan $plan, RenameRing $ring, array $prepared, RingTurn $ringTurn, ?TaskResultRecorder $resultRecorder, bool $markNeedsUpdate, string $logCategory, string $presetName, ?EpisodeRenameRun $renumberRun, array $items, array $places): void
+    private function landTrade(array $at, array $sidecars, ?Result $failure, RenamePlan $plan, array $prepared, RingTurn $ringTurn, bool $markNeedsUpdate, string $logCategory, string $presetName, ?EpisodeRenameRun $renumberRun): void
     {
-        $at = [];
-        $sidecars = [];
-        foreach ($ring->members as $place => $path) {
-            $at[$path] = $end->at[$place] ?? $path;
-            $sidecars[$path] = $end->sidecars[$place] ?? [];
-        }
-        foreach ($ring->along as $path => $member) {
-            $at[$path] = array_find($sidecars[$member], static fn(SidecarMove $move): bool => $move->oldPath === $path)->newPath ?? $path;
-        }
-        $moved = array_filter($at, static fn(string $newPath, string $path): bool => $newPath !== $path, ARRAY_FILTER_USE_BOTH);
-        if (array_any($at, static fn(string $newPath, string $path): bool => $newPath !== $prepared[$path]->newPath())) {
-            self::dropWritten($resultRecorder, count($prepared));
-            foreach ($moved as $path => $newPath) {
-                RenameMoveList::record($resultRecorder, $path, $newPath, $items[$path], $places[$path]);
-            }
-        }
-        $moved === [] ? $renumberRun?->stayed() : $renumberRun?->traded();
         if ($plan->undoOf > 0) {
-            $this->shortenedNames->putBackTogether($moved)->log($this->resultHandler, __METHOD__);
+            $this->shortenedNames->putBackTogether(array_filter($at, static fn(string $newPath, string $path): bool => $newPath !== $path, ARRAY_FILTER_USE_BOTH))->log($this->resultHandler, __METHOD__);
         }
         // What the run listed of the folders before the trade names the same files, so it is read again.
         $this->heldPlan = null;
         $outcomes = [];
         foreach ($at as $path => $newPath) {
             if ($newPath === $path) {
-                $this->traded[$path] = $end->failure === null
+                $this->traded[$path] = $failure === null
                     ? Result::fileSystemFailure('Could not rename the file')->withCategory($logCategory)
-                    : Result::fileSystemFailure('Could not rename the file')->withCause($end->failure)->withCategory($logCategory);
+                    : Result::fileSystemFailure('Could not rename the file')->withCause($failure)->withCategory($logCategory);
                 continue;
             }
             $one = $prepared[$path];
             $this->logger->info('Renamed ' . LogText::path($path) . ' to ' . LogText::name(basename($newPath)), $logCategory);
-            if ($renumberRun !== null && $newPath !== $one->newPath()) {
-                $renumberRun->moving($one->newPath(), $newPath);
-            }
             $renumberRun?->moved($path, $newPath, $one->entry->mediaFileId, versionsFollow: $plan->undoOf > 0);
             $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $path, 'newPath' => $newPath];
             $this->noteMoved($path, $newPath);
-            $went = array_values(array_filter($sidecars[$path] ?? [], static fn(SidecarMove $move): bool => !isset($ring->along[$move->oldPath]) && $move->oldPath !== $move->newPath));
+            $went = $sidecars[$path] ?? [];
             foreach ($went as $move) {
                 $this->logger->info('Renamed sidecar ' . LogText::path($move->oldPath) . ' to ' . LogText::name(basename($move->newPath)), $logCategory);
-                RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
                 $this->noteMoved($move->oldPath, $move->newPath);
             }
             $builder = (new ProcessOutcomeBuilder())->markChanged();
@@ -1068,12 +1001,6 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
     {
         $this->leftPaths[PathNormalizer::onDiskKey($oldPath)] = true;
         $this->arrived[PathNormalizer::onDiskKey($newPath)] = true;
-    }
-
-    private function isTaken(string $path, string $newPath): bool
-    {
-        return (file_exists(WindowsLongPath::forPhp($newPath)) || is_link(WindowsLongPath::forPhp($newPath)))
-            && !$this->fileTransfer->sameFileUnderAnotherCase($path, $newPath);
     }
 
     /**
@@ -1123,7 +1050,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         if ($named instanceof Result) {
             return $named;
         }
-        if ($this->isTaken($realPath, $named->newPath())) {
+        if ($this->trades->isTaken($realPath, $named->newPath())) {
             if (!$plan->numberConflicts) {
                 $this->logger->info('The target name is already in use, so the file is skipped.', $logCategory);
                 $this->logger->debug('Target: ' . LogText::path($named->newPath()), $logCategory);
@@ -1132,7 +1059,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
                 $stop = $runRing === null ? null : ($ringTurn->stop)($runRing->paths(), []);
 
                 return $stop !== null && $stop->path !== $realPath
-                    ? $this->keptInRing($ringTurn, $stop, $realPath)->withCategory($logCategory)
+                    ? $this->keptInRing($ringTurn, $stop, $realPath, $logCategory)
                     : ItemResult::skippedReason(TaskSkip::of(self::NAME_TAKEN))->withCategory($logCategory);
             }
             $sidecarsAsked = $named->sidecars;

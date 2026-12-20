@@ -17,6 +17,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\EpisodeNumberRewriter;
 use App\Library\Rename\RenamedNameFitter;
+use App\Library\Rename\RenameTurns;
 use App\Library\Rename\SeasonFolderNames;
 use App\Library\Rename\SidecarFolderListing;
 use App\Library\Scanner\MediaPartParser;
@@ -124,9 +125,7 @@ class EpisodeRenamePlanner
         // Each file left in place can keep another from its number, so this ends when none does.
         while (true) {
             $clashes = $this->clashes($placed);
-            foreach ($clashes as $path => $state) {
-                $placed[$path] = $placed[$path]->as($state);
-            }
+            $placed = [...$placed, ...$clashes];
             if ($clashes === []) {
                 break;
             }
@@ -139,9 +138,9 @@ class EpisodeRenamePlanner
                 LogLevel::Debug,
             );
         }
-        [$moves, $after] = self::ordered($placed);
+        [$moves, $after, $rings] = self::ordered($placed);
 
-        return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, null, $placed, $moves, $after, $service), 'Series planned.', LogLevel::Debug);
+        return Result::successWithObject(new SeriesRenamePlan($titleId, $name, $titlePath, $label, null, $placed, $moves, $after, $service, $rings), 'Series planned.', LogLevel::Debug);
     }
 
     /**
@@ -468,7 +467,7 @@ class EpisodeRenamePlanner
      * same episodes today are versions of one and may share a number.
      *
      * @param array<string, EpisodeRenameFile> $files
-     * @return array<string, EpisodeRenameState> By path, empty when every rename is free.
+     * @return array<string, EpisodeRenameFile> By path, each in the state that keeps its name, empty when every rename is free.
      */
     private function clashes(array $files): array
     {
@@ -480,10 +479,19 @@ class EpisodeRenamePlanner
         }
         $clashes = array_fill_keys(self::sharingNumbers($files), EpisodeRenameState::Conflict);
         $leaving = [];
+        $staying = [];
+        $numbers = [];
+        $keptBy = [];
         foreach ($files as $path => $file) {
             if ($file->state === EpisodeRenameState::Rename) {
                 $leaving[PathNormalizer::onDiskKey($path)] = true;
+            } elseif ($file->state->stops()) {
+                $staying[PathNormalizer::onDiskKey($path)] = (string) $path;
+                $numbers += array_fill_keys($file->placesNow(), (string) $path);
             }
+        }
+        foreach (array_keys($clashes) as $path) {
+            $keptBy[$path] = array_find(array_map(static fn(string $place): string => $numbers[$place] ?? '', $files[$path]->placesAfter()), static fn(string $holder): bool => $holder !== '') ?? '';
         }
         foreach ($targets as $key => $paths) {
             foreach ($paths as $path) {
@@ -493,11 +501,15 @@ class EpisodeRenamePlanner
                 $taken = count($paths) > 1 || (!isset($leaving[$key]) && $this->isTaken($path, $files[$path]->newPath));
                 if ($taken) {
                     $clashes[$path] = EpisodeRenameState::NameTaken;
+                    $keptBy[$path] = $staying[$key] ?? '';
                 }
             }
         }
 
-        return $clashes !== [] ? $clashes : self::tradingNames($files);
+        return array_map(
+            static fn(string $path): EpisodeRenameFile => $files[$path]->as($clashes[$path], $keptBy[$path] ?? ''),
+            array_combine(array_keys($clashes), array_map(strval(...), array_keys($clashes))),
+        );
     }
 
     /**
@@ -534,51 +546,22 @@ class EpisodeRenamePlanner
     }
 
     /**
-     * The files whose new names are each other's. No order of renames frees the first of them.
-     *
-     * @param array<string, EpisodeRenameFile> $files
-     * @return array<string, EpisodeRenameState>
-     */
-    private static function tradingNames(array $files): array
-    {
-        $waitsFor = [];
-        $byKey = [];
-        foreach ($files as $path => $file) {
-            $byKey[PathNormalizer::onDiskKey($path)] = $path;
-        }
-        foreach ($files as $path => $file) {
-            $holder = $file->state === EpisodeRenameState::Rename ? $byKey[PathNormalizer::onDiskKey($file->newPath)] ?? null : null;
-            if ($holder !== null && $holder !== $path) {
-                $waitsFor[$path] = $holder;
-            }
-        }
-        $trading = [];
-        foreach (array_keys($waitsFor) as $start) {
-            $start = (string) $start;
-            $seen = [];
-            $at = $start;
-            while (isset($waitsFor[$at]) && !isset($seen[$at])) {
-                $seen[$at] = true;
-                $at = $waitsFor[$at];
-            }
-            if ($at === $start) {
-                $trading[$start] = EpisodeRenameState::TradesNames;
-            }
-        }
-
-        return $trading;
-    }
-
-    /**
      * The renames in an order in which each name is free when its turn comes, and each number too
-     * where the numbers allow it, with the files each of them waits for.
+     * where the numbers allow it, with the files each of them waits for, and the files that trade
+     * names. No order frees the first name of those, so they go one after the other as one step, and
+     * each of them waits for what any of them waits for.
      *
      * @param array<string, EpisodeRenameFile> $files
-     * @return array{0: list<string>, 1: array<string, list<string>>}
+     * @return array{0: list<string>, 1: array<string, list<string>>, 2: list<non-empty-list<string>>}
      */
     private static function ordered(array $files): array
     {
         $open = array_filter($files, static fn(EpisodeRenameFile $file): bool => $file->state === EpisodeRenameState::Rename);
+        $rings = RenameTurns::of(array_map(static fn(EpisodeRenameFile $file): string => $file->newPath, $open))->rings;
+        $together = [];
+        foreach ($rings as $ring) {
+            $together += array_fill_keys($ring, $ring);
+        }
         $byName = [];
         $byPlace = [];
         foreach ($open as $path => $file) {
@@ -602,6 +585,15 @@ class EpisodeRenamePlanner
                 $waits[$path][$holder] = true;
             }
         }
+        foreach ($rings as $ring) {
+            $ofAll = [];
+            foreach ($ring as $path) {
+                foreach (array_diff_key($waits[$path] ?? [], array_fill_keys($ring, true)) as $other => $forName) {
+                    $ofAll[$other] = $forName || ($ofAll[$other] ?? false);
+                }
+            }
+            $waits = [...$waits, ...array_fill_keys($ring, $ofAll)];
+        }
         $moves = [];
         while ($open !== []) {
             $held = static fn(string $path): array => array_intersect_key($waits[$path] ?? [], $open);
@@ -609,8 +601,9 @@ class EpisodeRenamePlanner
             $next = array_find($paths, static fn(string $path): bool => $held($path) === [])
                 ?? array_find($paths, static fn(string $path): bool => !in_array(true, $held($path), true))
                 ?? $paths[0];
-            $moves[] = $next;
-            unset($open[$next]);
+            $step = $together[$next] ?? [$next];
+            array_push($moves, ...$step);
+            $open = array_diff_key($open, array_fill_keys($step, true));
         }
         $turns = array_flip($moves);
         $after = [];
@@ -622,17 +615,18 @@ class EpisodeRenamePlanner
             }
         }
 
-        return [$moves, $after];
+        return [$moves, $after, $rings];
     }
 
     /**
-     * The cause a series is skipped for, the first of these any file has.
+     * The cause a series is skipped for, the first of these any file has. A file that only waits for
+     * another one which keeps its number or name is no cause, see {@see EpisodeRenameFile::$detail}.
      *
      * @param non-empty-list<EpisodeRenameFile> $files
      */
     private static function firstCause(array $files): EpisodeRenameState
     {
-        $states = array_map(static fn(EpisodeRenameFile $file): EpisodeRenameState => $file->state, $files);
+        $states = array_map(static fn(EpisodeRenameFile $file): EpisodeRenameState => $file->state, array_filter($files, static fn(EpisodeRenameFile $file): bool => !$file->waits()));
 
         return array_find([
             EpisodeRenameState::NotHeld,
@@ -643,7 +637,6 @@ class EpisodeRenamePlanner
             EpisodeRenameState::NoNumber,
             EpisodeRenameState::FolderNumber,
             EpisodeRenameState::TooLong,
-            EpisodeRenameState::TradesNames,
         ], static fn(EpisodeRenameState $state): bool => in_array($state, $states, true)) ?? EpisodeRenameState::NameTaken;
     }
 }

@@ -16,6 +16,7 @@ use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedNameTrades;
+use App\Tasks\User\Rename\RecordedTrades;
 use PHPUnit\Framework\Assert;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -51,6 +52,14 @@ final class OwedNameTradesFactory
         $logger ??= new SpyLogger();
 
         return new NameTrades($fileTransfer ?? FileTransferFactory::sameDevice(), FileTransferFactory::sidecarFiles(), $this->repository, new ResultHandler($logger), $logger);
+    }
+
+    /** The service that writes the moves of these trades down for Undo. */
+    public function recorded(?FileTransfer $fileTransfer = null): RecordedTrades
+    {
+        $fileTransfer ??= FileTransferFactory::sameDevice();
+
+        return new RecordedTrades($this->trades($fileTransfer), $fileTransfer, FileTransferFactory::sidecarFiles(), new ResultHandler(new SpyLogger()));
     }
 
     /** A service of its own, for a test that does not read what was written down. */

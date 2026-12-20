@@ -1074,7 +1074,7 @@ final class RenameFilesTest extends TestCase
     /** @return list<string> */
     private static function outputNames(?ProcessOutcome $outcome): array
     {
-        return array_map(static fn(\App\Tasks\Batch\Results\OutputFile $output): string => basename($output->path), $outcome->outputs ?? []);
+        return array_values(array_map(static fn(\App\Tasks\Batch\Results\OutputFile $output): string => basename($output->path), $outcome->outputs ?? []));
     }
 
     public function testNumberedCollisionUsesTheFirstFreeSuffixBeforeTheExtension(): void
@@ -1539,7 +1539,7 @@ final class RenameFilesTest extends TestCase
             new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
-            ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->trades($guarded),
+            ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->recorded($guarded),
         );
     }
 

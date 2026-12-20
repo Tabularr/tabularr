@@ -736,7 +736,7 @@ final class RenameFromTemplateTest extends TestCase
             new \App\Tasks\User\Manage\FollowingSidecars(FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), new ResultHandler(FileTransferFactory::silentLogger()), \Tests\Support\Config\FixedLongNameConfig::policy()),
             \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             self::shortenedNamesThatPutBack(),
-            \Tests\Support\Library\OwedNameTradesFactory::service(),
+            (new \Tests\Support\Library\OwedNameTradesFactory())->recorded(),
         );
 
         if ($presets === null) {
