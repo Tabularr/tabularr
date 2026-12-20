@@ -521,8 +521,12 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // the file's row why a cut is where it is.
         if ($leftWhole) {
             $skip = TaskSkip::of(self::NO_BREAK_FOUND, times: self::positions($plan->missing));
-            // What the search could not look for says why nothing was found, so it comes before
-            // what the person can do.
+            // A nearly black screen that was not taken, and what the search could not look for,
+            // say why nothing was found, so they come before what the person can do.
+            $overSound = $plan->blacksOverSoundNote();
+            if ($overSound !== null) {
+                $skip = $skip->withDetail(FileReportDetail::text($overSound));
+            }
             foreach ($plan->notes as $note) {
                 $skip = $skip->withDetail(FileReportDetail::text($note));
             }
