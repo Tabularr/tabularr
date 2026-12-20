@@ -22,9 +22,12 @@ use App\MediaServer\Notify\MediaServerUpdateType;
  * scan, never a metadata refresh, through {@see LibraryFolderGuard}, so none of them scans a whole
  * library except the one library scan of a whole library a run sends at its end.
  *
- * Jellyfin and Emby scan the folder a path names, and a library's own folder, or a folder that holds
- * one, is the whole library, so such a path is left out of {@see send()} unless a person asked for
- * the rescan, and the path and the work that asked are logged. {@see sendWholeLibrary()} sends the
+ * Jellyfin and Emby scan the folder a path names, and a library's own folder is the whole library, so
+ * such a path is left out of {@see send()} unless a person asked for the rescan, and the path and the
+ * work that asked are logged. A title folder that holds another library's folder, as a series whose
+ * season folder is a library of its own, is sent, because these servers read it as that one title in
+ * the library that holds it, and a folder that holds a library's folder and lies in no library is
+ * left out, because no library holds a title there ({@see LibraryFolderGuard::wholeLibraryAt()}). {@see sendWholeLibrary()} sends the
  * folders of one library, and only {@see JellyfinFamilyNotifyClient} calls it, for the request it
  * holds for the end of a run. The folders are the `Locations` of `/Library/VirtualFolders`, kept for
  * {@see KEEP_SECONDS}. When the server does not list them, nothing can be checked, so no path is
@@ -49,7 +52,7 @@ final class JellyfinFamilyMediaUpdates
     ) {}
 
     /**
-     * Tells the server the paths changed, without those that are or hold a library folder.
+     * Tells the server the paths changed, without those that would scan a whole library.
      *
      * @param list<array{path: string, type: MediaServerUpdateType}> $updates
      * @return Result<null>
@@ -84,8 +87,9 @@ final class JellyfinFamilyMediaUpdates
     }
 
     /**
-     * The updates without those whose path is or holds a library folder, each of which is logged
-     * with its path and the work that asked.
+     * The updates without those whose path would scan a whole library, a library's own folder or a
+     * folder in no library that holds one, each of which is logged with its path and the work that
+     * asked.
      *
      * @param list<array{path: string, type: MediaServerUpdateType}> $updates
      * @return Result<list<array{path: string, type: MediaServerUpdateType}>>
@@ -102,7 +106,7 @@ final class JellyfinFamilyMediaUpdates
         $folders = array_merge(...$libraries->getValue());
         $kept = [];
         foreach ($updates as $update) {
-            if (LibraryFolderGuard::folderAt($update['path'], $folders) === null) {
+            if (LibraryFolderGuard::wholeLibraryAt($update['path'], $folders) === null) {
                 $kept[] = $update;
                 continue;
             }
