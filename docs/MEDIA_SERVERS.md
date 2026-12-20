@@ -1059,6 +1059,10 @@ evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-
 | Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
 | Lidarr 3.1.0 | Manual Import of the hidden folder itself | Offered | Not offered |
 
+The media servers gave the same answers for the same libraries on an NFS 4.2 share, whose files were
+written on the computer that serves it. Only Emby's own monitoring is not measured there, because it
+had not listed the file in the title's folder after 151 s either. An SMB share is not measured.
+
 None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
 staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
 characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under

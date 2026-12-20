@@ -105,9 +105,9 @@ class SubtitleTrackText
             if ($extracted->isFailure()) {
                 return self::unreadable($ordinal, $extracted);
             }
-            $file = WindowsLongPath::forPhp($extracted->getValue());
-            $bytes = is_file($file) ? (int) @filesize($file) : 0;
-            $text = $bytes > SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES ? false : @file_get_contents($file);
+            $file = $extracted->getValue();
+            $bytes = is_file(WindowsLongPath::forPhp($file)) ? (int) @filesize(WindowsLongPath::forPhp($file)) : 0;
+            $text = $bytes > SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES ? false : @file_get_contents(WindowsLongPath::forPhp($file));
 
             return $text === false ? self::unreadable($ordinal) : Result::successWithString($text);
         } finally {

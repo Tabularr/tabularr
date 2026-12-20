@@ -71,8 +71,8 @@ final class SubtitleTrackTextTest extends TestCase
     public function testTwoReadsAtOnceNeverWriteToOneFile(): void
     {
         $reader = $this->reader();
-        $reader->read('/tv/.tmp/copy.mkv', 2, 'srt');
-        $reader->read('/tv/.tmp/other.mkv', 2, 'srt');
+        self::assertTrue($reader->read('/tv/.tmp/copy.mkv', 2, 'srt')->isSuccess());
+        self::assertTrue($reader->read('/tv/.tmp/other.mkv', 2, 'srt')->isSuccess());
 
         $outputs = array_map(static fn(array $argv): string => explode(':', $argv[3], 2)[1], $this->trackCommands);
         self::assertCount(2, $outputs);
