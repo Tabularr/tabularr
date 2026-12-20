@@ -49,7 +49,7 @@ import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
-import {drawCues, reachRow, settleRows, tableGap, WHOLE} from "app/subtitle-step-rows";
+import {afterHold, drawCues, reachRow, settleRows, tableGap, WHOLE} from "app/subtitle-step-rows";
 import {cueDirection} from "app/subtitle-diff";
 import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
@@ -784,10 +784,11 @@ function paintTable(root, key, scrolled = 0) {
             const row = target.closest("[data-edit-row]");
             if (!(row instanceof HTMLElement)) {
                 target.scrollIntoView({block: "nearest"});
-            } else if (show || !isFollowing(root)) {
+            } else if (show) {
                 // The cue a button made or changed takes the cursor, so its row comes into view, as the
-                // cue of a click does. The focus a change only gives back to a row never pulls the list
-                // away from the video.
+                // cue of a click does, and so does a row a typed time moved off the screen. The focus a
+                // change only gives back to a row never pulls the list away from the video, or from
+                // where a person scrolled it.
                 revealRow(root, host, row);
             }
         }
@@ -1460,7 +1461,8 @@ function paintHistory(root, model) {
  * A box gives its change as it loses the focus, so the table is drawn again a moment later, once the
  * focus has moved, and the redraw gives it back to where the person moved it. Whatever a person does
  * before that has the table drawn first, through {@link context}, because the rows still have the
- * numbers of the list before the change. Every other change is drawn at once.
+ * numbers of the list before the change. While a button is held on the list, the table waits for its
+ * release, as {@link afterHold} says. Every other change is drawn at once.
  *
  * @param {HTMLElement} root
  * @param {EditedCue[]} next
@@ -1513,7 +1515,7 @@ function commit(root, next, focus, {history = true, later = false} = {}) {
         return;
     }
     clearTimeout(waiting?.timer);
-    waiting = {root, key, turned: turned || waiting?.turned === true, timer: setTimeout(() => drawNow(root), 0)};
+    waiting = {root, key, turned: turned || waiting?.turned === true, timer: setTimeout(() => afterHold(() => drawNow(root)), 0)};
 }
 
 /**
@@ -1532,13 +1534,30 @@ function drawChange(root, key, turned, focus) {
         const target = focus ?? focusedField(root, model);
         if (target !== null) {
             model.current = Math.max(0, Math.min(target.index < 0 ? model.current : target.index, listOf(key).length - 1));
-            focusAfterPaint = {index: model.current, field: target.field, show: focus !== null};
+            focusAfterPaint = {index: model.current, field: target.field, show: focus !== null || (!isFollowing(root) && isOnScreen(root, document.activeElement))};
         }
         paintTable(root, key);
     }
     if (turned) {
         requestStepRender();
     }
+}
+
+/**
+ * Whether the row an element stands in is in the part of the list a person sees.
+ *
+ * @param {HTMLElement} root
+ * @param {Element | null} element
+ * @returns {boolean}
+ */
+function isOnScreen(root, element) {
+    const row = element?.closest("[data-edit-row]");
+    const list = row?.closest("[data-edit-table]");
+    if (!row || !list || !root.contains(list)) {
+        return false;
+    }
+    const [view, own] = [list.getBoundingClientRect(), row.getBoundingClientRect()];
+    return own.bottom > view.top && own.top < view.bottom;
 }
 
 /**

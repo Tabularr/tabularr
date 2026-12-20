@@ -183,6 +183,30 @@ describe('the cue a person is in', () => {
         expect([...root.querySelectorAll('[data-edit-row].is-selected textarea')].map((text) => text.value)).toEqual(['Cue 5']);
     });
 
+    it('is selected by a click that holds the button while the typed time is taken', async () => {
+        const {root} = panel();
+        const start = rowOf(root, 'Cue 3').querySelector('[data-edit-field="start"]');
+        start.focus();
+        start.value = '0:01:00.500';
+        const pressed = rowOf(root, 'Cue 5');
+        const cell = pressed.querySelector('[data-edit-measure]');
+        cell.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true, button: 0, buttons: 1}));
+        start.dispatchEvent(new Event('change', {bubbles: true}));
+        start.blur();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        // The row under the pointer stays where it was pressed until the button is let go.
+        expect(texts(root).slice(0, 5)).toEqual(['Cue 1', 'Cue 2', 'Cue 3', 'Cue 4', 'Cue 5']);
+        cell.dispatchEvent(new MouseEvent('pointerup', {bubbles: true, button: 0}));
+        cell.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1}));
+        await tick();
+
+        expect(texts(root).slice(0, 5)).toEqual(['Cue 1', 'Cue 2', 'Cue 4', 'Cue 5', 'Cue 6']);
+        expect([...root.querySelectorAll('[data-edit-row].is-selected textarea')].map((text) => text.value)).toEqual(['Cue 5']);
+        // Merge with Next joins the clicked cue, so it is the cue the person is in.
+        press(root, 'merge');
+        expect(texts(root)[3]).toBe('Cue 5\nCue 6');
+    });
+
     it('takes the change of its own box when two boxes give theirs before either is drawn', async () => {
         const {root} = panel();
         const start = rowOf(root, 'Cue 2').querySelector('[data-edit-field="start"]');
@@ -244,6 +268,26 @@ describe('the cue a person is in', () => {
         expect(document.activeElement.value).toBe('Two');
         expect(list(root).scrollTop).toBe(900);
         expect(isFollowing(root)).toBe(true);
+    });
+
+    it('stays off the screen where a person scrolled away from it, and comes along when its typed time moves it', async () => {
+        const {root} = panel();
+        const text = rowOf(root, 'Cue 2').querySelector('textarea');
+        text.focus();
+        text.value = 'Two';
+        list(root).scrollTop = 600;
+        text.dispatchEvent(new Event('change', {bubbles: true}));
+        await tick();
+        expect(list(root).scrollTop).toBe(600);
+
+        list(root).scrollTop = 0;
+        const start = rowOf(root, 'Two').querySelector('[data-edit-field="start"]');
+        start.focus();
+        start.value = '0:01:40.000';
+        start.dispatchEvent(new Event('change', {bubbles: true}));
+        await tick();
+        const row = rowOf(root, 'Two').getBoundingClientRect();
+        expect([row.top >= ROW, row.bottom <= LIST]).toEqual([true, true]);
     });
 
     it('keeps the box and the letters a person types while the change before it draws the table again', async () => {

@@ -3,7 +3,7 @@
  * rows near the screen become elements.
  */
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {drawCues, isLongList, listPlace, openListAt, paintListRows, reachListRow, rowsOf, settleRows, wrappedLines} from 'app/subtitle-step-rows';
+import {afterHold, drawCues, isLongList, listPlace, openListAt, paintListRows, reachListRow, rowsOf, settleRows, wrappedLines} from 'app/subtitle-step-rows';
 
 const VIEW = 600;
 const HEAD = 40;
@@ -301,5 +301,65 @@ describe('how many lines a text wraps to', () => {
         ['', 50, 1],
     ])('%s in %d pixels takes %d', (text, room, lines) => {
         expect(wrappedLines(text, room, wide)).toBe(lines);
+    });
+});
+
+describe('a list that is drawn again while a person holds something', () => {
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const drawn = [];
+    const ask = (name) => afterHold(() => drawn.push(name));
+
+    beforeEach(() => {
+        drawn.length = 0;
+        document.body.innerHTML = '<div id="subtitle-manager"><button>Undo</button><input><div data-edit-table><div class="row">1</div></div></div><input id="search">';
+    });
+
+    const send = (target, type, init = {}) => document.querySelector(target).dispatchEvent(new MouseEvent(type, {bubbles: true, ...init}));
+
+    it('waits for the end of a press on the list, and the click comes first', async () => {
+        ask('before');
+        send('.row', 'pointerdown', {buttons: 1});
+        ask('held');
+        expect(drawn).toEqual(['before']);
+        send('.row', 'pointerup');
+        document.querySelector('.row').addEventListener('click', () => drawn.push('click'));
+        send('.row', 'click');
+        await tick();
+        expect(drawn).toEqual(['before', 'click', 'held']);
+
+        send('#subtitle-manager > button', 'pointerdown', {buttons: 1});
+        ask('a press on a button holds nothing');
+        expect(drawn).toHaveLength(4);
+    });
+
+    it('goes on once the pointer comes back with no button, or the browser takes the press', async () => {
+        send('.row', 'pointerdown', {buttons: 1});
+        ask('outside');
+        send('#subtitle-manager', 'pointermove', {buttons: 1});
+        await tick();
+        expect(drawn).toEqual([]);
+        send('#subtitle-manager', 'pointermove', {buttons: 0});
+        await tick();
+        send('.row', 'pointerdown', {buttons: 1});
+        ask('scrolled by touch');
+        send('.row', 'pointercancel');
+        await tick();
+        expect(drawn).toEqual(['outside', 'scrolled by touch']);
+    });
+
+    it('waits for the end of a composition of letters in the dialog alone', async () => {
+        const compose = (target, type) => document.querySelector(target).dispatchEvent(new CompositionEvent(type, {bubbles: true}));
+        compose('#search', 'compositionstart');
+        ask('elsewhere');
+        expect(drawn).toEqual(['elsewhere']);
+        compose('#subtitle-manager > input', 'compositionstart');
+        send('.row', 'pointerdown', {buttons: 1});
+        ask('both');
+        compose('#subtitle-manager > input', 'compositionend');
+        await tick();
+        expect(drawn).toEqual(['elsewhere']);
+        send('.row', 'pointerup');
+        await tick();
+        expect(drawn).toEqual(['elsewhere', 'both']);
     });
 });

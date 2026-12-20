@@ -79,7 +79,7 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
-import {listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
+import {afterHold, listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -553,6 +553,8 @@ async function renderStep() {
     } catch {
         failed = true;
     }
+    // A step placed while a button is held on its list, or while letters are composed, would take them from the person.
+    await new Promise((resolve) => afterHold(() => resolve(undefined)));
     if (sequence !== stepSequence || stepAction() !== action) {
         return;
     }

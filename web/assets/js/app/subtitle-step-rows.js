@@ -1139,3 +1139,57 @@ function startOf(scroller, rows) {
     const index = rows.findIndex((row, position) => Number(row.data.pos ?? position) >= start.row);
     return index < 0 ? {scrolled: 0} : {index, within: start.within};
 }
+
+/** @type {Array<() => void>} what waits until nothing is held */
+const held = [];
+
+/** What a person holds: a press on a list of cues, or the letters an input method composes. @type {Set<"press" | "letters">} */
+const holds = new Set();
+
+/**
+ * Runs `draw` at once, or when the press on a list of cues or the composition of letters ends. A browser
+ * sends a click only to a row that stayed in its place from the press to the release, and it ends a
+ * composition when the box moves in the page, so a list that is drawn again meanwhile loses either.
+ *
+ * @param {() => void} draw
+ */
+export function afterHold(draw) {
+    if (holds.size > 0) {
+        held.push(draw);
+    } else {
+        draw();
+    }
+}
+
+/** @param {"press" | "letters"} hold */
+function letGo(hold) {
+    if (holds.delete(hold) && holds.size === 0) {
+        // The click comes right after the release and is taken before anything moves.
+        setTimeout(() => held.splice(0).forEach(afterHold), 0);
+    }
+}
+
+/** @param {Event} event @param {string} selector */
+const isIn = (event, selector) => event.target instanceof Element && event.target.closest(selector) !== null;
+
+document.addEventListener("pointerdown", (event) => {
+    if (isIn(event, "#subtitle-manager [data-edit-table], #subtitle-manager .sm-step-scroll")) {
+        holds.add("press");
+    }
+}, true);
+document.addEventListener("pointerup", () => letGo("press"), true);
+document.addEventListener("pointercancel", () => letGo("press"), true);
+// A release outside the window is not told, and the next move of the pointer holds no button.
+document.addEventListener("pointermove", (event) => {
+    if (event.buttons === 0) {
+        letGo("press");
+    }
+}, true);
+document.addEventListener("compositionstart", (event) => {
+    if (isIn(event, "#subtitle-manager")) {
+        holds.add("letters");
+    }
+}, true);
+document.addEventListener("compositionend", () => letGo("letters"), true);
+// A box that leaves the page or loses the focus ends its composition, which not every browser tells.
+document.addEventListener("focusout", () => letGo("letters"), true);
