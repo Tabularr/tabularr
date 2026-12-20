@@ -122,7 +122,11 @@ final class SubtitleStepSpeechViewTest extends TestCase
     public function testALongTableIsWrittenAsTextWithEveryRow(): void
     {
         $panel = self::panel();
-        $rows = static fn(int $count): array => array_map(static fn(int $n): array => [...$panel['rows'][0], 'n' => $n], range(1, $count));
+        $first = $panel['rows'];
+        self::assertIsArray($first);
+        self::assertIsArray($first[0]);
+        $row = $first[0];
+        $rows = static fn(int $count): array => array_map(static fn(int $n): array => [...$row, 'n' => $n], range(1, $count));
 
         $short = self::render([...$panel, 'rows' => $rows(LongList::SYNC_ROWS)]);
         $long = self::render([...$panel, 'rows' => $rows(LongList::SYNC_ROWS + 1)]);
