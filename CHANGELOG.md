@@ -1391,6 +1391,10 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
   few helper files beside the new one, named after it with an ending more. For such a name the
   helper's name was too long for the disk, so the task failed.
+- **Subtitles — *Edit* opens a subtitle track of a waiting video every time.** On Staged Files, *Edit*
+  beside a subtitle track of a waiting MKV sometimes said that the track could not be read, because
+  the dialog asks for the track twice at once and one answer took the other's file away. The same
+  could give one track the text of another when two videos were read at the same moment.
 - **Tasks — The Staged button counts every waiting file while a run still works.** A file that waited
   for your approval was left out of the number in the top bar until its run ended, and the number on
   the Staged Files page counted a file that a split or a join was still putting in place. The button,
