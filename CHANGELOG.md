@@ -75,8 +75,8 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Split Multi-Episode Files splits files it left whole before.** It now also cuts at
   a nearly black screen and at a scene change during a silence, and such a cut can lie inside an
   episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
-  before. If a preset, a schedule, or a trigger of yours runs this task with Install, set it to Wait
-  When Unsure to check these parts before they replace the original.
+  before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
+  to Wait When Unsure to check these parts before they replace the original.
 
 ### Added
 
@@ -682,8 +682,8 @@ All notable changes to this project are documented here. The format follows
   says how to cut the file yourself.
 - **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
   whether a file in which the task finds no break is split into equal parts, such as in half for two
-  episodes. It is off by default, and every preset, schedule, trigger, and settings file that had it
-  on keeps it on. Scripts that call the API still name it `allow_unconfirmed_cuts`.
+  episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
+  it on. Scripts that call the API still name it `allow_unconfirmed_cuts`.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
