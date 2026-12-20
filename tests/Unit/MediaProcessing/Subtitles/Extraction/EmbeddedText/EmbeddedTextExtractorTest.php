@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
+use App\Core\Files\PageReadEnd;
+use App\Core\Files\PageReads;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
@@ -20,6 +22,7 @@ use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\PageReadsFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 
@@ -51,6 +54,9 @@ final class EmbeddedTextExtractorTest extends TestCase
     private string $mkvmergeJson = '';
     private int $toolExitCode = 0;
     private bool $skipWrites = false;
+
+    /** The reads a move asks to end, or null for a test in which nothing moves. */
+    private ?PageReads $pageReads = null;
 
     /** The tool that is not installed, or null when every tool is. */
     private ?ExternalTool $missing = null;
@@ -311,6 +317,22 @@ final class EmbeddedTextExtractorTest extends TestCase
         self::assertStringContainsString('it wrote more than', $result->getMessage());
     }
 
+    /**
+     * Windows refuses to move a video while a program reads its subtitles, so a move ends the read,
+     * and the failure says so rather than that the video could not be read.
+     */
+    public function testAMoveOfTheVideoEndsTheReadAndSaysSo(): void
+    {
+        $this->ffprobeStreams = [['index' => 2, 'codec_type' => 'subtitle', 'codec_name' => 'subrip']];
+        $this->pageReads = self::createStub(PageReads::class);
+        $this->pageReads->method('during')->willReturnCallback(static fn(string $path, \Closure $read): mixed => $read(static fn(): bool => $path === '/lib/Movie.mp4'));
+
+        $result = $this->extractor()->extract('/lib/Movie.mp4', $this->output);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(PageReadEnd::FileMoves, $result->getFailureReason());
+    }
+
     private function extractor(int $maxImageBytes = 1 << 20, int $maxBytes = 1 << 30, string $start = '0.000000'): EmbeddedTextExtractor
     {
         $logger = self::createStub(LoggerInterface::class);
@@ -324,6 +346,7 @@ final class EmbeddedTextExtractorTest extends TestCase
             $logger,
             self::sourceProbe('{"format":{"start_time":"' . $start . '"},"streams":[{"codec_type":"video","codec_name":"h264"}]}'),
             new SubtitleRetimer(),
+            $this->pageReads ?? PageReadsFactory::none(),
             $maxImageBytes,
             $maxBytes,
         );

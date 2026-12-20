@@ -1,6 +1,7 @@
 /**
  * Core utilities shared across the app: the shared constants, HTML escaping, the preset and
- * error helpers, the debug logging bridge, and the unauthenticated-response guard.
+ * error helpers, the debug logging bridge, the address a player plays a file from, and the
+ * unauthenticated-response guard.
  */
 
 import {appState} from "app/state";
@@ -695,6 +696,20 @@ export function handleUnauthenticatedResponse(response) {
     window.location.assign(header || "/login");
 
     return true;
+}
+
+/**
+ * The address a media element plays a file from, with no conversion.
+ *
+ * `play=1` tells the server that the player asks for the next part by itself, so on Windows it sends
+ * the file in parts and holds it open for none of the time between them. `App\Web\Http\PlayedFile`
+ * has the reason. A download link of the same file goes without it.
+ *
+ * @param {string} serveUrl
+ * @returns {string}
+ */
+export function playedUrl(serveUrl) {
+    return serveUrl + (serveUrl.includes("?") ? "&" : "?") + "play=1";
 }
 
 /**

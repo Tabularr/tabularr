@@ -12,6 +12,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -67,11 +68,11 @@ class SubtitleExtractorUsingFfmpeg
     }
 
     /**
-     * An MP4 text track is converted to SubRip, because ffmpeg's SRT muxer refuses a
-     * `mov_text` stream copy. Every other track is copied as it is.
+     * The timed text of an MP4, an M4V, or a MOV is converted to SubRip, because ffmpeg's SRT muxer
+     * refuses a copy of it. Every other track is copied as it is.
      */
     private function outputCodec(SubtitleTrack $track): string
     {
-        return strtoupper($track->getCodecId()) === 'TX3G' ? 'srt' : 'copy';
+        return SubtitleFormat::isTimedText($track->getCodecId()) ? 'srt' : 'copy';
     }
 }

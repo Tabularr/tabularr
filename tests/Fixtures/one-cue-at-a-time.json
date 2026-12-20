@@ -1,0 +1,334 @@
+[
+    {
+        "name": "three cues at one start become one",
+        "cues": [
+            {
+                "start": 1000,
+                "end": 2000,
+                "text": "A"
+            },
+            {
+                "start": 1000,
+                "end": 5000,
+                "text": "B"
+            },
+            {
+                "start": 1000,
+                "end": 3000,
+                "text": "C"
+            },
+            {
+                "start": 6000,
+                "end": 7000,
+                "text": "D"
+            }
+        ],
+        "saved": [
+            {
+                "start": 1000,
+                "end": 5000,
+                "text": "A\nB\nC"
+            },
+            {
+                "start": 6000,
+                "end": 7000,
+                "text": "D"
+            }
+        ]
+    },
+    {
+        "name": "joined cues end where the next one starts",
+        "cues": [
+            {
+                "start": 1000,
+                "end": 9000,
+                "text": "A"
+            },
+            {
+                "start": 1000,
+                "end": 2000,
+                "text": "B"
+            },
+            {
+                "start": 4000,
+                "end": 5000,
+                "text": "C"
+            }
+        ],
+        "saved": [
+            {
+                "start": 1000,
+                "end": 4000,
+                "text": "A\nB"
+            },
+            {
+                "start": 4000,
+                "end": 5000,
+                "text": "C"
+            }
+        ]
+    },
+    {
+        "name": "a long cue over many short ones",
+        "cues": [
+            {
+                "start": 0,
+                "end": 10000,
+                "text": "Long"
+            },
+            {
+                "start": 2000,
+                "end": 3000,
+                "text": "x"
+            },
+            {
+                "start": 3000,
+                "end": 4000,
+                "text": "y"
+            },
+            {
+                "start": 5000,
+                "end": 6000,
+                "text": "z"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 2000,
+                "text": "Long"
+            },
+            {
+                "start": 2000,
+                "end": 3000,
+                "text": "x"
+            },
+            {
+                "start": 3000,
+                "end": 4000,
+                "text": "y"
+            },
+            {
+                "start": 5000,
+                "end": 6000,
+                "text": "z"
+            }
+        ]
+    },
+    {
+        "name": "a cue that ends before it starts",
+        "cues": [
+            {
+                "start": 3000,
+                "end": 1000,
+                "text": "Back"
+            },
+            {
+                "start": 4000,
+                "end": 5000,
+                "text": "On"
+            }
+        ],
+        "saved": [
+            {
+                "start": 3000,
+                "end": 1000,
+                "text": "Back"
+            },
+            {
+                "start": 4000,
+                "end": 5000,
+                "text": "On"
+            }
+        ]
+    },
+    {
+        "name": "a cue of no length beside one of some",
+        "cues": [
+            {
+                "start": 2000,
+                "end": 2000,
+                "text": "None"
+            },
+            {
+                "start": 2000,
+                "end": 4000,
+                "text": "Some"
+            },
+            {
+                "start": 4000,
+                "end": 4000,
+                "text": "Last"
+            }
+        ],
+        "saved": [
+            {
+                "start": 2000,
+                "end": 4000,
+                "text": "None\nSome"
+            },
+            {
+                "start": 4000,
+                "end": 4000,
+                "text": "Last"
+            }
+        ]
+    },
+    {
+        "name": "the cue at the top comes first",
+        "cues": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "Below"
+            },
+            {
+                "start": 0,
+                "end": 2000,
+                "text": "{\\an8}Above"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 2000,
+                "text": "Above\nBelow"
+            }
+        ]
+    },
+    {
+        "name": "two cues at the top stay there",
+        "cues": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "{\\an8}One"
+            },
+            {
+                "start": 0,
+                "end": 2000,
+                "text": "{\\an8}Two"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 2000,
+                "text": "{\\an8}One\nTwo"
+            }
+        ]
+    },
+    {
+        "name": "the top, the bottom, and the top again",
+        "cues": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "{\\an8}One"
+            },
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "Two"
+            },
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "{\\an8}Three"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "Three\nOne\nTwo"
+            }
+        ]
+    },
+    {
+        "name": "a cue without text neither joins nor shortens",
+        "cues": [
+            {
+                "start": 0,
+                "end": 3000,
+                "text": "A"
+            },
+            {
+                "start": 0,
+                "end": 9000,
+                "text": " \n"
+            },
+            {
+                "start": 2000,
+                "end": 4000,
+                "text": ""
+            },
+            {
+                "start": 2500,
+                "end": 3500,
+                "text": "B"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 2500,
+                "text": "A"
+            },
+            {
+                "start": 2500,
+                "end": 3500,
+                "text": "B"
+            }
+        ]
+    },
+    {
+        "name": "spaces around a joined text are left out",
+        "cues": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": " A \n"
+            },
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "\n B"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "A\nB"
+            }
+        ]
+    },
+    {
+        "name": "cues that only touch stay as they are",
+        "cues": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "A"
+            },
+            {
+                "start": 1000,
+                "end": 2000,
+                "text": "B"
+            }
+        ],
+        "saved": [
+            {
+                "start": 0,
+                "end": 1000,
+                "text": "A"
+            },
+            {
+                "start": 1000,
+                "end": 2000,
+                "text": "B"
+            }
+        ]
+    }
+]

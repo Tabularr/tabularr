@@ -52,7 +52,7 @@ final class SubtitlePreviewControllerTest extends TestCase
         self::assertStringContainsString('data-video-id="' . $this->videoId . '"', $html);
         self::assertStringContainsString('data-player-kind="text"', $html);
         self::assertStringContainsString('<tr data-start="1000" data-end="2500">', $html);
-        self::assertStringContainsString('<td class="sp-text is-italic"><span class="sp-cue-line">The tide table says</span></td>', $html);
+        self::assertStringContainsString('<td class="sp-text is-italic"><span class="sp-cue-line" dir="auto">The tide table says</span></td>', $html);
         self::assertStringContainsString('00:00:01,000', $html);
         self::assertStringContainsString('1.5s', $html);
         self::assertStringContainsString('&amp;download=1', $html);

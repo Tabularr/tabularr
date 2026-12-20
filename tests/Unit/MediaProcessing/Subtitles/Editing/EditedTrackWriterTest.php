@@ -73,6 +73,23 @@ final class EditedTrackWriterTest extends TestCase
         self::assertSame("1\n00:00:01,000 --> 00:00:03,000\nOne\n\n2\n00:00:03,000 --> 00:00:06,000\nTwo\nThree\n", file_get_contents($mov->paths[0]));
     }
 
+    /** A track holds no cue that ends before it starts, and a video can lose an SRT cue of no length, so both keep their text in the track. */
+    public function testACueThatEndsBeforeItStartsEndsWhereItStarts(): void
+    {
+        $srt = $this->cues(self::SRT, 'srt');
+        $vtt = $this->cues(self::VTT, 'vtt');
+
+        $mkv = $this->write('/tv/Show.mkv', [
+            new EditedTrack(0, 'srt', [self::with($srt[0], end: 500), self::with($srt[1], end: 3000), $srt[2]], TrackRewrite::atStreamIndex(2, '22')),
+            new EditedTrack(1, 'vtt', [$vtt[0], self::with($vtt[1], end: 1)], TrackRewrite::atStreamIndex(3, '33')),
+        ], [self::SRT, self::VTT]);
+        $mp4 = $this->write('/tv/Show.mp4', [new EditedTrack(0, 'srt', [self::with($srt[0], end: 500), $srt[1], $srt[2]], TrackRewrite::atStreamIndex(2, '22'))], [self::SRT]);
+
+        self::assertSame(str_replace(['00:00:02,000', '00:00:04,000'], ['00:00:01,001', '00:00:03,001'], self::SRT), file_get_contents($mkv->paths[0]));
+        self::assertSame(str_replace('00:04.000', '00:03.000', self::VTT), file_get_contents($mkv->paths[1]));
+        self::assertSame(str_replace('00:00:02,000', '00:00:01,001', self::SRT), file_get_contents($mp4->paths[0]));
+    }
+
     /** The cues of a video whose clock starts late are joined on the video's own clock. */
     public function testCuesAreShortenedOnTheClockTheTrackKeeps(): void
     {

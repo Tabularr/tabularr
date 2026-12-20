@@ -19,6 +19,21 @@ final readonly class EditedCue
         public string $from = '',
     ) {}
 
+    /**
+     * Whether the cue shows any text. A cue of spaces alone has none, and the Edit step warns of it by
+     * the same rule, which is the one the browser's `trim()` follows.
+     */
+    public function hasText(): bool
+    {
+        return !self::isBlank($this->text);
+    }
+
+    /** Whether a cue's text shows nothing, because it is empty or holds only spaces. */
+    public static function isBlank(string $text): bool
+    {
+        return mb_trim($text, JoinedCueText::SPACES) === '';
+    }
+
     /** @return array{start: int, end: int, text: string, from: string} the cue as a plan writes it */
     public function toArray(): array
     {

@@ -6,6 +6,8 @@ namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Config\SettingsRegistry;
 use App\Core\Files\FolderListing;
+use App\Core\Files\PageReadEnd;
+use App\Core\Files\PageReads;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -77,6 +79,7 @@ class EmbeddedTextExtractor
         private readonly LoggerInterface  $logger,
         private readonly SourceProbe      $sourceProbe,
         private readonly SubtitleRetimer  $retimer,
+        private readonly PageReads        $pageReads,
         private readonly int              $maxImageBytes = SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES,
         private readonly int              $maxBytes = SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES,
     ) {}
@@ -146,8 +149,9 @@ class EmbeddedTextExtractor
     }
 
     /**
-     * A failure that says which tool is not installed when that is why the one it comes from, or
-     * one of its causes, failed, so the caller can tell it from a video no tool can read.
+     * A failure that says which tool is not installed, or that a task moved the video, when that is
+     * why the one it comes from, or one of its causes, failed, so the caller can tell it from a video
+     * no tool can read.
      *
      * @param Result<mixed> $from
      * @return Result<never>
@@ -156,7 +160,7 @@ class EmbeddedTextExtractor
     {
         for ($cause = $from; $cause !== null; $cause = $cause->getCause()) {
             $reason = $cause->getFailureReason();
-            if ($reason instanceof ExternalTool) {
+            if ($reason instanceof ExternalTool || $reason instanceof PageReadEnd) {
                 return Result::commandFailure($message)->withFailureReason($reason);
             }
         }
@@ -263,7 +267,7 @@ class EmbeddedTextExtractor
                 $command = $command->with($step['track']->streamOrder . ':' . $outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName);
             }
 
-            $result = $this->runInto($outputDirectory, $command);
+            $result = $this->runInto($videoPath, $outputDirectory, $command);
             if ($result->isFailure()) {
                 $result->log($this->resultHandler, __METHOD__);
 
@@ -310,21 +314,29 @@ class EmbeddedTextExtractor
     /**
      * Runs a tool that writes into `$outputDirectory`, and stops it once what it wrote is past
      * {@see SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES}. A track stored compressed can
-     * be a thousand times larger than the video it comes from.
+     * be a thousand times larger than the video it comes from. It stops for a task that moves the
+     * video on Windows too, which {@see PageReadEnd::FileMoves} says.
      *
      * @return Result<null>
      */
-    private function runInto(string $outputDirectory, CommandLine $command): Result
+    private function runInto(string $videoPath, string $outputDirectory, CommandLine $command): Result
     {
         $wroteTooMuch = false;
-        $result = $this->runner->runWatched(
-            $command,
-            SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_TIMEOUT_SECONDS,
-            static function (string $stdout, string $stderr): void {},
-            function () use ($outputDirectory, &$wroteTooMuch): bool {
-                return $wroteTooMuch = $this->bytesIn($outputDirectory) > $this->maxBytes;
-            },
-        );
+        $moved = false;
+        $result = $this->pageReads->during($videoPath, function (\Closure $moves) use ($command, $outputDirectory, &$wroteTooMuch, &$moved): Result {
+            return $this->runner->runWatched(
+                $command,
+                SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_TIMEOUT_SECONDS,
+                static function (string $stdout, string $stderr): void {},
+                function () use ($outputDirectory, $moves, &$wroteTooMuch, &$moved): bool {
+                    return ($moved = $moves()) || ($wroteTooMuch = $this->bytesIn($outputDirectory) > $this->maxBytes);
+                },
+            );
+        });
+        if ($moved) {
+            return Result::fileSystemFailure('a task moved the video while its subtitles were read.', LogLevel::Notice)->withFailureReason(PageReadEnd::FileMoves)
+                ->withCategory(LogCategory::forClass(self::class));
+        }
 
         if ($wroteTooMuch || $result->isFailureOrNoOp()) {
             return $wroteTooMuch
@@ -375,7 +387,7 @@ class EmbeddedTextExtractor
             );
         }
 
-        $result = $this->runInto($outputDirectory, $command);
+        $result = $this->runInto($videoPath, $outputDirectory, $command);
         if ($result->isFailure()) {
             $result->log($this->resultHandler, __METHOD__);
 

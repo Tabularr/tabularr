@@ -42,7 +42,6 @@ use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\HeldOutput;
 use App\MediaProcessing\Pipeline\Models\PlannedName;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\Streaming\HlsSessionStopper;
 
 /**
  * The single sanctioned choke point for installing a processed output into a library
@@ -82,7 +81,6 @@ class FileInstaller
         private readonly FileTransfer              $fileTransfer,
         private readonly OutputTempPathProvider    $outputTempPathProvider,
         private readonly LongNamePolicy            $longNamePolicy,
-        private readonly HlsSessionStopper         $playback,
         private readonly UniquePathBuilder         $uniquePathBuilder = new UniquePathBuilder(),
     ) {}
 
@@ -428,10 +426,6 @@ class FileInstaller
             $this->trashPathProvider->forgetMove($trashFile);
 
             return Result::fileSystemFailure($owed->getMessage());
-        }
-        $mediaFileId = $taskRunFile->getMediaFileId();
-        if ($mediaFileId !== null) {
-            $this->playback->freeForReplacement($mediaFileId);
         }
         try {
 

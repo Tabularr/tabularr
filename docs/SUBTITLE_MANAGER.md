@@ -611,7 +611,9 @@ as they were is written with the bytes it had, and a WebVTT header, `STYLE`, `RE
 block and the script info and styles of an ASS or SSA subtitle stay in their places. A changed cue
 starts from the cue it came from, so an ASS or SSA cue keeps its style and fields and a WebVTT cue
 its settings and identifier. An inserted cue and the second half of a split cue take the style or
-the settings of the cue they come from and no identifier. A cue with no text is left out.
+the settings of the cue they come from and no identifier. A cue whose text the person emptied is left
+out, and a cue the subtitle already held with no text keeps its bytes. A list with no text left is
+refused, by the step before Save and by the plan, because Move to Trash is what removes a subtitle.
 `WebVttCueText` turns a WebVTT cue's text into what the text box shows and back, so an ampersand, a
 less-than sign, an arrow, or an empty line a person types never ends the cue or the file, and
 `app/subtitle-cue-text` does the same in the page for the video that shows the unsaved edits. Both
@@ -626,13 +628,20 @@ video's subtitles are being read while the cache holds none, and `/subtitles/emb
 draws the step again when they are ready. Edit Embedded Subtitles writes every edited track of a
 video in one pass. `EditedTrackWriter` reads each track out of the video on the video's own clock,
 writes the person's cues into it, and hands the tracks to `EmbeddedTrackRewriter`, and Edit Subtitle
-Tracks in Staged Files writes a waiting copy through the same class.
+Tracks in Staged Files writes a waiting copy through the same class. It ends a cue that ends before
+it starts where the cue starts, and gives an SRT cue at least a millisecond, because mkvmerge leaves
+such a cue out without a word and ffmpeg refuses the whole MP4.
+
+Save closes the step before its runs end, so `keepEdits()` of `subtitle-step-table` holds the list of
+each subtitle it sent. `GET /ui/subtitles/changed` answers which of them the runs wrote, and
+`settleEdits()` drops those and keeps the rest for the next time the step opens.
 
 A text track of an MP4, M4V, or MOV video shows one cue at a time, and ffmpeg gives an overlapping
 cue no time of its own: with two cues that start together, the first is written with a duration of 0.
 So `OneCueAtATime` ends a cue that overlaps the next one where the next one starts, and joins cues
 that start at the same time with `JoinedCueText`, as the overlap step of Fix Embedded Subtitles joins
-them. The step warns of both before Save, and only for a track that goes into such a video.
+them. The step warns of both before Save, and only for a track that goes into such a video. The page
+counts them with rules of its own, and both are tested against `tests/Fixtures/one-cue-at-a-time.json`.
 
 A row of the Edit step is selected as a row of the Media table is, by a click, a Ctrl-click, or a
 Shift-click from the row clicked last, which `clickSelection()` of `subtitle-step-table` decides for

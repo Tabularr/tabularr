@@ -53,6 +53,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use Tests\Support\BuildsHardLinkGuard;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\PageReadsFactory;
 use Tests\Support\Subtitles\StyledAssCheckFactory;
 use Tests\Support\Subtitles\SubtitleSourceBuilder;
 use Tests\Support\Tasks\TaskKeys;
@@ -75,7 +76,7 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
             'S_TEXT/SSA' => 'ass', 'S_TEXT/ASS' => 'ass', 'S_SSA' => 'ass', 'S_ASS' => 'ass',
             'S_TEXT/UTF8' => 'srt', 'S_TEXT/ASCII' => 'srt', 'S_VOBSUB' => 'idx',
             'S_TEXT/USF' => 'usf', 'S_TEXT/WEBVTT' => 'vtt', 'D_WEBVTT/SUBTITLES' => 'vtt',
-            'S_WEBVTT' => 'vtt', 'TX3G' => 'srt', 'V_WEBVTT' => 'vtt',
+            'S_WEBVTT' => 'vtt', 'TX3G' => 'srt', 'TEXT' => 'srt', 'MOV_TEXT' => 'srt', 'V_WEBVTT' => 'vtt',
         ];
         $formats = [
             'ass' => 'ass', 'ssa' => 'ass', 'subrip' => 'srt', 'webvtt' => 'vtt',
@@ -179,7 +180,7 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
         $runner->method('run')->willReturn(Result::success());
         $runner->method('output')->willReturn((string) json_encode(['tracks' => $rows]));
         $logger = self::createStub(LoggerInterface::class);
-        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger, self::sourceProbe(), new \App\MediaProcessing\Subtitles\Timing\SubtitleRetimer());
+        $extractor = new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), new ResultHandler($logger), $logger, self::sourceProbe(), new \App\MediaProcessing\Subtitles\Timing\SubtitleRetimer(), PageReadsFactory::none());
         /** @var Result<list<array{track: EmbeddedTextTrack, tool: string, codec: string}>> $result */
         $result = (new ReflectionMethod(EmbeddedTextExtractor::class, 'planMatroska'))->invoke($extractor, '/media/Video.mkv');
         self::assertTrue($result->isSuccess());

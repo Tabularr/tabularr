@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -155,16 +156,18 @@ final class SubtitleExtractorUsingFfmpegTest extends TestCase
     }
 
     /**
-     * An MP4 text track is converted to SubRip, because ffmpeg's SRT muxer refuses a
-     * `mov_text` stream copy with "Unsupported subtitles codec: mov_text".
+     * The timed text of an MP4 and of a MOV, which MediaInfo calls `tx3g` in one and `text` in the
+     * other, is converted to SubRip, because ffmpeg's SRT muxer refuses a copy of it.
      */
-    public function testAnMp4TextTrackIsConvertedToSubRipAndOtherTracksAreCopied(): void
+    #[TestWith(['tx3g'])]
+    #[TestWith(['text'])]
+    public function testTimedTextIsConvertedToSubRipAndOtherTracksAreCopied(string $timedText): void
     {
         /** @var TaskRunFile&MockObject $taskRunFile */
         $taskRunFile = self::createStub(TaskRunFile::class);
         $taskRunFile->method('getRealPath')->willReturn('/media/video.mp4');
         $movText = $this->createTrack('/tmp/sub_en.srt', 0);
-        $movText->setCodecId('tx3g');
+        $movText->setCodecId($timedText);
         $copied = $this->createTrack('/tmp/sub_fr.ass', 1);
         $copied->setCodecId('S_TEXT/ASS');
 

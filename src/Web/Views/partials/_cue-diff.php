@@ -51,7 +51,7 @@ $markupHtml = static function (string $line): string {
     $html = '';
     foreach ($parts === false ? [$line] : $parts as $part) {
         $tag = str_starts_with($part, '{') || str_starts_with($part, '<');
-        $html .= $tag ? '<span class="cue-diff__tag">' . ViewEscape::escape($part) . '</span>' : ViewEscape::escape($part);
+        $html .= $tag ? '<span class="cue-diff__tag" dir="ltr">' . ViewEscape::escape($part) . '</span>' : ViewEscape::escape($part);
     }
 
     return $html;
@@ -87,7 +87,7 @@ $rows = $diff->rows;
                         <div class="cue-diff__cue<?= $side === 'after' && $pencilHtml($row) !== '' ? ' has-edit' : '' ?>">
                             <span class="cue-diff__n"><?= (int) $cue->n ?></span>
                             <span class="cue-diff__t"><?= ViewEscape::escape($cue->time) ?><?php if ($cue->hasTiming()): ?><span class="cue-diff__timing"><?php if ($cue->startDeltaMs !== 0): ?><span>Start <?= ViewEscape::escape(sprintf('%+d ms', $cue->startDeltaMs)) ?></span><?php endif; ?><?php if ($cue->endDeltaMs !== 0): ?><span>End <?= ViewEscape::escape(sprintf('%+d ms', $cue->endDeltaMs)) ?></span><?php endif; ?><?php if ($cue->mark !== ''): ?><span class="cue-diff__mark"><?= ViewEscape::escape($cue->mark) ?></span><?php endif; ?></span><?php endif; ?></span>
-                            <span class="cue-diff__x<?= $cue->class !== '' ? ' ' . ViewEscape::escape($cue->class) : '' ?>"><?php if ($cue->top): ?><span class="cue-diff__top" role="img" aria-label="Top aligned" data-tooltip="Displayed at the top of the video"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span> <?php endif; ?><?php if ($cue->empty): ?><span class="cue-diff__empty">Empty</span><?php elseif ($cue->words !== []): ?><?php foreach ($cue->words as $word): ?><?php foreach (explode("
+                            <span class="cue-diff__x<?= $cue->class !== '' ? ' ' . ViewEscape::escape($cue->class) : '' ?>" dir="auto"><?php if ($cue->top): ?><span class="cue-diff__top" role="img" aria-label="Top aligned" data-tooltip="Displayed at the top of the video"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i></span> <?php endif; ?><?php if ($cue->empty): ?><span class="cue-diff__empty">Empty</span><?php elseif ($cue->words !== []): ?><?php foreach ($cue->words as $word): ?><?php foreach (explode("
 ", $word['text']) as $wordLine => $wordText): ?><?= $wordLine > 0 ? '<br>' : '' ?><?php if ($word['changed'] && trim($wordText) !== ''): ?><?= $side === 'before' ? '<del>' : '<ins>' ?><?= ViewEscape::escape($wordText) ?><?= $side === 'before' ? '</del>' : '</ins>' ?><?php else: ?><?= ViewEscape::escape($wordText) ?><?php endif; ?><?php endforeach; ?><?php endforeach; ?><?php else: ?><?php foreach ($cue->lines as $lineNumber => $line): ?><?= $lineNumber > 0 ? '<br>' : '' ?><?= $cue->markup ? $markupHtml($line) : ViewEscape::escape($line) ?><?php endforeach; ?><?php endif; ?></span><?= $side === 'after' ? $pencilHtml($row) : '' ?>
                         </div>
                     <?php endforeach; ?>

@@ -14,7 +14,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
  * Writes the cues a person left in the Edit step into the text of a video's subtitle tracks, each in
@@ -24,7 +26,8 @@ use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
  *
  * A track is read as the step read it. The step shows its cues on the clock the player shows, so for
  * a video whose clock starts far from 0 they are written on the video's own clock, where the track
- * keeps them. A video that shows one cue at a time gets the cues {@see OneCueAtATime} gives it.
+ * keeps them. A video that shows one cue at a time gets the cues {@see OneCueAtATime} gives it, and
+ * no video gets a cue that ends before it starts, which {@see withEnds()} ends where it starts.
  */
 final readonly class EditedTrackWriter
 {
@@ -38,7 +41,8 @@ final readonly class EditedTrackWriter
     ) {}
 
     /**
-     * The tracks whose text the person changed. `$outputFor` is the video whose output folder takes
+     * The tracks whose text the person changed, with each track that is not written named apart, so the
+     * run can say why. `$outputFor` is the video whose output folder takes
      * the files for the mux, and a dry run writes no file.
      *
      * @param list<EditedTrack> $tracks
@@ -49,10 +53,14 @@ final readonly class EditedTrackWriter
         $written = new WrittenTracks();
         $oneAtATime = OneCueAtATime::isShownBy(pathinfo($video, PATHINFO_EXTENSION));
         foreach ($tracks as $track) {
-            if ($track->cues === []) {
+            if (!SubtitleFormat::fromExtension($track->format)->canEdit()) {
+                $written = $written->withUnwritable($track);
                 continue;
             }
-            $cues = $oneAtATime ? OneCueAtATime::of($track->cues) : count($track->cues);
+            // A cue with no text is written in no file, so the report does not count it.
+            $cues = $oneAtATime
+                ? OneCueAtATime::of($track->cues)
+                : count(array_filter($track->cues, static fn(EditedCue $cue): bool => $cue->hasText()));
             $text = $this->editedText($video, $track, $oneAtATime);
             if ($text->isFailure()) {
                 $this->release($written);
@@ -60,6 +68,7 @@ final readonly class EditedTrackWriter
                 return $text;
             }
             if (!$text->getValue()['changed']) {
+                $written = $written->withSame($track);
                 continue;
             }
             if ($dryRun) {
@@ -121,8 +130,9 @@ final readonly class EditedTrackWriter
         }
         // Cues the person left alone are compared before any is shortened or joined, so a track
         // nobody edited stays as it is.
-        if ($written->getValue()['changed'] && $oneAtATime) {
-            $written = $this->cueEditor->write($text->getValue(), $name, OneCueAtATime::of($cues)->cues)->log($this->resultHandler, __METHOD__);
+        $stored = self::withEnds($oneAtATime ? OneCueAtATime::of($cues)->cues : $cues, $track->format);
+        if ($written->getValue()['changed'] && $stored !== $cues) {
+            $written = $this->cueEditor->write($text->getValue(), $name, $stored)->log($this->resultHandler, __METHOD__);
             if ($written->isFailure()) {
                 return self::notWritten($track, $written);
             }
@@ -130,6 +140,26 @@ final readonly class EditedTrackWriter
         ['bytes' => $bytes, 'changed' => $changed] = $written->getValue();
 
         return Result::successWithArray(['bytes' => $bytes, 'changed' => $changed && $bytes !== $text->getValue()]);
+    }
+
+    /**
+     * The cues with no end before its start. A track holds how long a cue shows, which is never less
+     * than nothing: mkvmerge leaves such a cue out without a word, and FFmpeg shows it until the next
+     * cue or refuses the whole video. mkvmerge also leaves out an SRT cue that shows for no time, and
+     * FFmpeg leaves out the last one of an MP4, so an SRT cue shows for at least a thousandth of a
+     * second, which keeps its text in the track.
+     *
+     * @param list<EditedCue> $cues
+     * @return list<EditedCue>
+     */
+    private static function withEnds(array $cues, string $format): array
+    {
+        $least = SubtitleFormat::fromExtension($format) === SubtitleFormat::Srt ? 1 : 0;
+
+        return array_map(
+            static fn(EditedCue $cue): EditedCue => $cue->endMs >= $cue->startMs + $least ? $cue : new EditedCue($cue->startMs, $cue->startMs + $least, $cue->text, $cue->from),
+            $cues,
+        );
     }
 
     /**

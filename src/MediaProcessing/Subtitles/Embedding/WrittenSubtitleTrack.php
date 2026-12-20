@@ -101,10 +101,7 @@ final readonly class WrittenSubtitleTrack
      */
     public static function textFormatOf(ContainerTrack $track): string
     {
-        // ffprobe names an MP4 text track `mov_text`, which ffmpeg reads as SRT.
-        $codec = strtolower($track->codecId) === 'mov_text' ? 'tx3g' : $track->codecId;
-
-        return self::textExtension(SubtitleFormat::resolveExtension($codec, $codec));
+        return self::textExtension(SubtitleFormat::resolveExtension($track->codecId, $track->codecId));
     }
 
     /** @return array{track: int, title: string, format: string, before?: int, before_format?: string, before_in_source?: true} */

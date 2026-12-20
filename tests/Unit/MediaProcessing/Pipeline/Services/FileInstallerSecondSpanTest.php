@@ -19,7 +19,6 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\Streaming\HlsSessionStopper;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -78,7 +77,6 @@ final class FileInstallerSecondSpanTest extends TestCase
             $transfer,
             new LedgeredOutputTempPaths('unused'),
             $policy,
-            self::createStub(HlsSessionStopper::class),
         );
         $item = new TaskRunFile($original);
 

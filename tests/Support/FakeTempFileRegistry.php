@@ -32,8 +32,9 @@ final class FakeTempFileRegistry extends TempFileRegistry
      * @param array<string, int> $issued What {@see issuedFor()} answers, as `path => pid`.
      * @param bool $losesFolder Whether the first path it remembers loses its empty folder, as when
      *                          another run that shares the `.tmp/` ends between its making and its use.
+     * @param bool $losesFolderAbove Whether the empty folder above it goes with it, as with a share that is gone.
      */
-    public function __construct(private readonly array $issued = [], private bool $losesFolder = false) {}
+    public function __construct(private readonly array $issued = [], private bool $losesFolder = false, private readonly bool $losesFolderAbove = false) {}
 
     public function remember(string $path, string $sourcePath): Result
     {
@@ -42,6 +43,9 @@ final class FakeTempFileRegistry extends TempFileRegistry
         if ($this->losesFolder) {
             $this->losesFolder = false;
             rmdir(dirname($path));
+            if ($this->losesFolderAbove) {
+                rmdir(dirname($path, 2));
+            }
         }
 
         return Result::success('remembered');

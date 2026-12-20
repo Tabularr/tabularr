@@ -803,6 +803,26 @@ Hello.
         self::assertSame([1, 1], array_map(static fn($track): int => count($track->editedCues), $plan->getValue()->entries()[0]->tracks));
     }
 
+    /** A person who deletes every cue, or takes the text out of each, is told why that subtitle is not saved, and the others are. */
+    public function testAnEditThatLeavesNoCueWithTextIsRefusedWithItsReasonAndTheOthersAreSaved(): void
+    {
+        $file = $this->key($this->pilot, '.en.srt');
+        $tracks = ['embedded:' . $this->tideTable . ':uid:333', 'embedded:' . $this->tideTable . ':uid:444'];
+
+        $routing = $this->apply(SubtitleApplyAction::Edit, [
+            ['key' => $file, 'cues' => []],
+            ['key' => $tracks[0], 'cues' => [['start' => 0, 'end' => 900, 'text' => " \u{a0}\n", 'from' => 'c1']]],
+            ['key' => $tracks[1], 'cues' => [['start' => 1000, 'end' => 2500, 'text' => 'The lamp is lit, friend.', 'from' => 'c1']]],
+        ]);
+
+        self::assertSame([
+            ['key' => $file, 'reason' => SubtitleApplyRouter::REASON_NO_CUE_LEFT],
+            ['key' => $tracks[0], 'reason' => SubtitleApplyRouter::REASON_NO_CUE_LEFT],
+        ], $routing->refused);
+        self::assertSame([[$tracks[1]]], array_column($routing->routes, 'sourceKeys'));
+        self::assertSame([], $routing->unchanged);
+    }
+
     /**
      * An Edit of a track a run wrote into a copy that waits in Staged Files goes to Edit Subtitle
      * Tracks in Staged Files, with the copy dated as the Edit step read it and the track named by its

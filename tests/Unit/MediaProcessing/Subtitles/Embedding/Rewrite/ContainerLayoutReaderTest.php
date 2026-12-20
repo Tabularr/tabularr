@@ -29,7 +29,7 @@ final class ContainerLayoutReaderTest extends TestCase
 
                 return Result::success();
             });
-        $runner->method('output')->willReturnOnConsecutiveCalls(
+        $runner->method('stdout')->willReturnOnConsecutiveCalls(
             TrackRewriteFixtures::text('mkv-interleaved.before'),
             self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle']),
         );
@@ -76,7 +76,7 @@ final class ContainerLayoutReaderTest extends TestCase
 
             return Result::success();
         });
-        $runner->method('output')->willReturnOnConsecutiveCalls(
+        $runner->method('stdout')->willReturnOnConsecutiveCalls(
             TrackRewriteFixtures::text('mkv-interleaved.before'),
             self::streams(['video', 'subtitle', 'subtitle', 'audio', 'audio', 'subtitle', 'subtitle']),
             TrackRewriteFixtures::text('mkv-dvb-ffprobe.before'),
@@ -117,7 +117,7 @@ final class ContainerLayoutReaderTest extends TestCase
     {
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturnOnConsecutiveCalls(Result::success(), Result::commandFailure('Command failed with return code: 1'));
-        $runner->method('output')->willReturnOnConsecutiveCalls(TrackRewriteFixtures::text('mkv-interleaved.before'), 'Invalid data found when processing input');
+        $runner->method('stdout')->willReturnOnConsecutiveCalls(TrackRewriteFixtures::text('mkv-interleaved.before'), 'Invalid data found when processing input');
 
         $result = self::reader($runner)->read('/media/film.mkv', ContainerFormat::Matroska);
 
@@ -132,12 +132,22 @@ final class ContainerLayoutReaderTest extends TestCase
             ->with($this->callback(static fn(CommandLine $command): bool => $command->argv()
                 === ['ffprobe', '-v', 'error', '-show_streams', '-show_chapters', '-of', 'json', '/media/film.mp4']), null, true)
             ->willReturn(Result::success());
-        $runner->method('output')->willReturn(TrackRewriteFixtures::text('mp4-mov-text.before'));
+        $runner->method('stdout')->willReturn(TrackRewriteFixtures::text('mp4-mov-text.before'));
 
         $result = self::reader($runner)->read('/media/film.mp4', ContainerFormat::Mp4);
 
         $this->assertTrue($result->isSuccess());
         $this->assertSame(ContainerFormat::Mp4, $result->getValue()->format);
+    }
+
+    /** ffprobe 9.1 names a chapter track it cannot find on stderr, and lists every track all the same. */
+    public function testWhatFfprobeSaysBesideTheListingIsNoPartOfIt(): void
+    {
+        $runner = self::runner(Result::success(), TrackRewriteFixtures::text('mp4-mov-text.before'), "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x1] Referenced QT chapter track not found\n");
+
+        $result = self::reader($runner)->read('/media/film.mp4', ContainerFormat::Mp4);
+
+        $this->assertTrue($result->isSuccess(), $result->getMessage());
     }
 
     public function testAnMp4TrackTakesTheNameMediaInfoReads(): void
@@ -188,7 +198,7 @@ final class ContainerLayoutReaderTest extends TestCase
     {
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturn(Result::success());
-        $runner->method('output')->willReturnOnConsecutiveCalls($first, $second);
+        $runner->method('stdout')->willReturnOnConsecutiveCalls($first, $second);
 
         return $runner;
     }
@@ -209,11 +219,12 @@ final class ContainerLayoutReaderTest extends TestCase
     }
 
     /** @param Result<null> $run */
-    private static function runner(Result $run, string $output): CommandRunner&Stub
+    private static function runner(Result $run, string $output, string $said = ''): CommandRunner&Stub
     {
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturn($run);
-        $runner->method('output')->willReturn($output);
+        $runner->method('output')->willReturn($said . $output);
+        $runner->method('stdout')->willReturn($output);
 
         return $runner;
     }

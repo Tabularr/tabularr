@@ -21,6 +21,14 @@ use App\MediaProcessing\Subtitles\SubtitleFile;
  */
 class SrtParsingRule implements SubtitleParsingRule
 {
+    /**
+     * One cue and the whitespace after it. An index begins where a run of digits does. Tried at each
+     * digit of the run, a run of a million holds the scan for minutes, and no PCRE limit counts it.
+     */
+    public const string CUE = '/(?:(?<!\d)(?P<Index>\d++)\h*+(?:\r\n?|\n))?'
+        . CueTime::NAMED_TIMES
+        . '(?P<Style>' . CueTime::REST_OF_LINE . ')(?:\r\n?|\n)(?P<Text>' . CueTime::TEXT . '/s';
+
     /** Longest run of digits still read as a cue's own index; beyond it, `(int)` saturates. */
     private const int MAX_INDEX_DIGITS = 9;
 
@@ -51,12 +59,7 @@ class SrtParsingRule implements SubtitleParsingRule
             return Result::parsingFailure('Too many cues in ' . LogText::name($subtitleFile->getBaseName()) . '.');
         }
 
-        // An index begins where a run of digits does. Tried at each digit of the run, a run of a
-        // million holds the scan for minutes, and no PCRE limit counts it.
-        $regex = '(?:(?<!\d)(?P<Index>\d++)\h*+(?:\r\n?|\n))?'
-            . CueTime::NAMED_TIMES
-            . '(?P<Style>' . CueTime::REST_OF_LINE . ')(?:\r\n?|\n)(?P<Text>' . CueTime::TEXT;
-        $matched = preg_match_all('/' . $regex . '/s', $subtitleFile->getContents(), $parsedLines, PREG_SET_ORDER);
+        $matched = preg_match_all(self::CUE, $subtitleFile->getContents(), $parsedLines, PREG_SET_ORDER);
 
         // PCRE gives up on a pathological subject by returning false and leaving
         // $parsedLines empty. A 10 MB cue with no terminator blows the backtrack limit that
@@ -115,7 +118,7 @@ class SrtParsingRule implements SubtitleParsingRule
         // The header is the text before the first cue, which is where the first match of the cue
         // pattern starts. Finding it by that offset reads the text once, at any length, where a
         // pattern that stretches over the text met PCRE's backtrack limit at about a megabyte.
-        if ($parsedLines !== [] && preg_match('/' . $regex . '/s', $subtitleFile->getContents(), $first, PREG_OFFSET_CAPTURE) === 1 && $first[0][1] > 0) {
+        if ($parsedLines !== [] && preg_match(self::CUE, $subtitleFile->getContents(), $first, PREG_OFFSET_CAPTURE) === 1 && $first[0][1] > 0) {
             $subtitleFile->setHeader(substr($subtitleFile->getContents(), 0, $first[0][1]));
         }
 

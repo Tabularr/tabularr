@@ -347,7 +347,7 @@ describe('the Media page player', () => {
         openPreviewModal(5, 'flac', 'Track.flac');
 
         await vi.waitFor(() => expect(document.querySelector('audio.aplayer-media')).not.toBeNull());
-        expect(document.querySelector('audio.aplayer-media')?.getAttribute('src')).toBe('/ui/files/5/serve');
+        expect(document.querySelector('audio.aplayer-media')?.getAttribute('src')).toBe('/ui/files/5/serve?play=1');
         expect(convertAudioInto).not.toHaveBeenCalled();
     });
 
@@ -396,7 +396,7 @@ describe('the Media page player', () => {
         ]});
 
         openPreviewModal(5, 'mka', 'Two.mka');
-        await vi.waitFor(() => expect(document.querySelector('audio.aplayer-media')?.getAttribute('src')).toBe('/ui/files/5/serve'));
+        await vi.waitFor(() => expect(document.querySelector('audio.aplayer-media')?.getAttribute('src')).toBe('/ui/files/5/serve?play=1'));
         expect(/** @type {HTMLElement} */ (document.querySelector('[data-conversion-note]')).hidden).toBe(true);
 
         const combo = /** @type {HTMLElement} */ (document.querySelector('.preview-audio-combo'));

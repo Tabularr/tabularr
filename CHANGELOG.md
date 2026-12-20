@@ -80,12 +80,14 @@ All notable changes to this project are documented here. The format follows
   place, every other track, attachment, and chapter stays as it was, and the original video goes to
   the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
   save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
-  together.
+  together. When a save fails or is stopped, Edit shows your edits again the next time you open the
+  subtitle. A subtitle with no text left is not saved, because Move to Trash is what removes one.
 - **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
   beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
   format, and everything you did not change stays as it was, such as the styles, the notes, and each
   cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
-  cue shows in the player as you typed it.
+  cue shows in the player as you typed it. While an edit of an ASS or SSA subtitle is not saved yet,
+  the video beside the cues shows it with the subtitle's styles, as the saved file will.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -1383,10 +1385,27 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
   A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
   off to mean a dub. A rewritten track now names only the flags it had.
-- **Processing — On Windows, a task replaces a video that plays in Tabularr's own player.** Windows
-  does not move a file that is being read, so fixing, retiming, or editing the subtitles of a video
-  could fail with "being used by another process" while its preview was converting. The preview now
-  stops just before the video is replaced.
+- **Processing — On Windows, a video that plays in Tabularr's own player can be replaced, moved,
+  renamed, deleted, and restored.** Windows does not move a file that is being read, so a task, Move,
+  Rename, Move to Trash, or Restore could fail with "being used by another process" while the video
+  played, or while Tabularr read its subtitles or its waveform for a page. Tabularr now ends its own
+  reads of a file just before it moves the file. The player goes on with the video it opened, after a
+  short pause when Tabularr converts it.
+- **UI — A video goes on playing after a task replaced it.** A video the browser plays without a
+  conversion stopped without a word once its next part was read, and one that Tabularr converts
+  waited about 30 seconds. Both now go on where they were, and a video that can no longer be played
+  says why.
+- **Processing — The text subtitles of a MOV video are read.** Extract Subtitles, Fix, Clean, and
+  Retime Embedded Subtitles, Remove ASS Tags from Embedded SRT, and Check Actual Subtitle Language
+  failed on them or passed them by, because a MOV names its text tracks in another way than an MP4.
+- **Processing — An MP4 with chapters keeps its chapter track with FFmpeg 9.1.** With that version, a
+  task that wrote a subtitle track into an MP4, M4V, or MOV video with chapters of more than about six
+  minutes failed with "The track listing is not JSON", or left the chapter track out.
+- **Processing — Fix, Clean, and Convert read every cue of a WebVTT subtitle.** Text after a line that
+  holds only spaces was lost, and a cue that follows another with no empty line between them was read
+  as text of the one before it.
+- **Tasks — A stopped run leaves no track file behind.** A run that writes a subtitle track into an MKV
+  and was stopped during the write left a small file in the folder `.tmp` beside the video.
 - **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
   The task that finished first could remove the temporary folder that both use just before the other
   wrote its file there, and the other then failed with "Failed to open stream".

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Speech;
 
+use App\Core\Files\PageReadEnd;
+use App\Core\Files\PageReads;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -36,6 +38,7 @@ class SpeechProfileReader
         private readonly LanguageUtils $languages,
         private readonly ResultHandler $resultHandler,
         private readonly SourceProbe $sourceProbe,
+        private readonly PageReads $pageReads,
     ) {}
 
     /**
@@ -59,8 +62,9 @@ class SpeechProfileReader
 
     /**
      * The speech profile of this track of the file. It answers a no-op when `$shouldStop` said
-     * yes while FFmpeg ran, which ends FFmpeg. FFmpeg runs at low priority, so the read gives way
-     * to playback and to everything else on the machine.
+     * yes while FFmpeg ran, and a failure with {@see PageReadEnd::FileMoves} when a task moves the
+     * file on Windows, and both end FFmpeg. FFmpeg runs at low priority, so the read gives way to
+     * playback and to everything else on the machine.
      *
      * FFmpeg writes a value for each hundredth of a second of the track, from time 0 of the clock the
      * player shows the file on, as it reads,
@@ -75,19 +79,27 @@ class SpeechProfileReader
     {
         $command = SpeechProfileCommand::build($this->toolPaths->commandLine(ExternalTool::Ffmpeg), $path, $track, $this->sourceProbe->read($path)->shift());
         $power = '';
-        $ran = $this->runner->runWatched(
-            $command,
-            null,
-            static function (string $stdout) use (&$power, $onRead): void {
-                $power .= $stdout;
-                if ($onRead !== null) {
-                    $onRead(intdiv(strlen($power), SpeechProfileCommand::BYTES_PER_VALUE) / SpeechProfileCommand::VALUES_PER_SECOND);
-                }
-            },
-            $shouldStop,
-            priority: ProcessPriority::Low,
-        )->log($this->resultHandler, __METHOD__);
+        $moved = false;
+        $ran = $this->pageReads->during($path, function (Closure $moves) use ($command, $shouldStop, $onRead, &$power, &$moved): Result {
+            return $this->runner->runWatched(
+                $command,
+                null,
+                static function (string $stdout) use (&$power, $onRead): void {
+                    $power .= $stdout;
+                    if ($onRead !== null) {
+                        $onRead(intdiv(strlen($power), SpeechProfileCommand::BYTES_PER_VALUE) / SpeechProfileCommand::VALUES_PER_SECOND);
+                    }
+                },
+                static function () use ($shouldStop, $moves, &$moved): bool {
+                    return ($moved = $moves()) || $shouldStop();
+                },
+                priority: ProcessPriority::Low,
+            );
+        })->log($this->resultHandler, __METHOD__);
         $this->runner->clearOutput();
+        if ($moved) {
+            return Result::fileSystemFailure('A task moved ' . LogText::path($path) . ' while its speech was read.', LogLevel::Notice)->withFailureReason(PageReadEnd::FileMoves)->withCategory(self::category());
+        }
         if ($ran->isNoOp()) {
             return Result::noOp('The speech profile read of ' . LogText::path($path) . ' was stopped.', LogLevel::Info)->withCategory(self::category());
         }

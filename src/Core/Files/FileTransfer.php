@@ -66,6 +66,12 @@ use App\Core\Utils\UnicodeLower;
  * only renamed keeps its own. A group or mode that cannot be set is named in the report and
  * never fails the hop.
  *
+ * Windows refuses to take a file away while a program reads it, so right before each hop that
+ * renames, replaces, or deletes a file or a folder the engine asks {@see OwnFileReaders} to end what
+ * Tabularr itself reads it for, such as the conversion a player plays. It is asked here rather than
+ * in each task because every move of the app passes through these few calls, and because a move that
+ * was refused before them, or that a dry run only named, then ends nothing.
+ *
  * The invariant: at no point are there two complete live copies under real names, and at
  * no point are there zero. A staging file is not a real name, and a source is the file of
  * record until its bytes are verified elsewhere. Every failure path below leaves the
@@ -136,6 +142,8 @@ class FileTransfer
      * @param (callable(int): void)|null                     $sleeper     Waits out the retry backoff.
      * @param ?HoldingShare                                 $holdingShare The shares of this machine when null.
      * @param ?OutputRoom                                   $outputRoom  The disks' own free space when null.
+     * @param ?OwnFileReaders                               $readers     Tabularr's own programs that read a file for a
+     *                                                                   page, which the container always hands over.
      */
     public function __construct(
         private readonly DeviceIdentity  $deviceIdentity,
@@ -154,6 +162,7 @@ class FileTransfer
         ?HoldingShare                    $holdingShare = null,
         ?NetworkShareLookup              $shares = null,
         ?OutputRoom                      $outputRoom = null,
+        private readonly ?OwnFileReaders $readers = null,
     ) {
         $this->holdingShare = $holdingShare ?? new HoldingShare();
         $this->shares = $shares ?? new NetworkShareLookup();
@@ -273,6 +282,7 @@ class FileTransfer
                 return Result::fileSystemFailure(sprintf('%s: the copy at %s could not be synced to disk (%s), so %s stays.', LogText::name($options->label), $destination, $unsynced, $source))
                     ->withCategory(LogCategory::forClass(self::class));
             }
+            $this->readers?->letGoOf($source);
             error_clear_last();
             if (!@unlink($phpSource) && FileStamp::ofWithoutEdges($source) !== null) {
                 return Result::fileSystemFailure(sprintf('%s: copied %s to %s but could not remove the source (%s).', LogText::name($options->label), $source, $destination, $this->lastErrorMessage()))
@@ -348,6 +358,7 @@ class FileTransfer
         // Recorded before the rename and for the copy, so that a process that ends before the
         // delete leaves a row from which the sweep can ask whether that copy is whole.
         $this->rememberStaging($aside, $destination);
+        $this->readers?->letGoOf($source);
         error_clear_last();
         if (!@rename(WindowsLongPath::forPhp($source), WindowsLongPath::forPhp($aside))) {
             $this->forgetStaging($aside);
@@ -737,6 +748,7 @@ class FileTransfer
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
+        $this->readers?->letGoOf($folder);
         error_clear_last();
         if (!@rename(WindowsLongPath::forPhp($folder), WindowsLongPath::forPhp($destination))) {
             return Result::fileSystemFailure(sprintf('%s: rename failed: %s to %s (%s).', LogText::name($options->label), LogText::path($folder), $destination, $this->lastErrorMessage()))
@@ -2081,6 +2093,10 @@ class FileTransfer
         // A file out of a `.tmp/` folder is an output or a staged copy, which never has a second
         // real name, so it takes its name without replacing one that arrived since the guard.
         $notPlaced = null;
+        $this->readers?->letGoOf($source);
+        if ($options->overwrite && !$caseOnly) {
+            $this->readers?->letGoOf($destination);
+        }
         error_clear_last();
         if (!$options->overwrite && !$caseOnly && TempDirectoryNames::isOutputTempDirectory(\dirname($source)) && !is_link(WindowsLongPath::forPhp($source))) {
             $notPlaced = $this->placeWithoutReplacing($source, $destination);
@@ -2832,6 +2848,9 @@ class FileTransfer
         $destinationExisted = $options->overwrite
             && (file_exists(WindowsLongPath::forPhp($destination)) || is_link(WindowsLongPath::forPhp($destination)));
 
+        if ($options->overwrite) {
+            $this->readers?->letGoOf($destination);
+        }
         error_clear_last();
         $notPlaced = $options->overwrite
             ? (@rename(WindowsLongPath::forPhp($stagingPath), WindowsLongPath::forPhp($destination)) ? null : $this->lastErrorMessage())
@@ -2894,6 +2913,7 @@ class FileTransfer
                 ));
             }
 
+            $this->readers?->letGoOf($source);
             error_clear_last();
             if ($this->removeSource($source)) {
                 return null;

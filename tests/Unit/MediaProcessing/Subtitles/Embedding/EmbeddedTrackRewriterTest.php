@@ -72,7 +72,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
             new RewriteVerifier(),
             UnreadSourceFactory::reading(),
             new SubtitleInsertionPlanFactory(),
-            new MatroskaCovers($this->runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
+            new MatroskaCovers($this->runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->tempPaths),
         );
     }
 
@@ -168,6 +168,9 @@ final class EmbeddedTrackRewriterTest extends TestCase
             ->willReturn(Result::successWithString($this->outputPath));
         $this->helper->expects($this->once())->method('addTempFile')->with($this->outputPath);
         $this->helper->expects($this->once())->method('writePlaceholderIfEmpty')->with($this->contentPath)->willReturn(Result::success());
+        // A run stopped by a signal removes only what is recorded, so the track file is while it is there.
+        $this->tempPaths->expects($this->once())->method('recordWritten')->with($this->contentPath . '.track.mkv', '/media/film.mkv');
+        $this->tempPaths->expects($this->once())->method('release')->with($this->contentPath . '.track.mkv');
         $programs = [];
         $this->runner->expects($this->exactly(3))->method('run')
             ->willReturnCallback(function (CommandLine $command) use (&$programs): Result {
@@ -227,7 +230,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $layout = TrackRewriteFixtures::layout($extension === 'mkv' ? 'mkv-interleaved.before' : 'mp4-mov-text.before');
         $this->reader->expects($this->once())->method('read')->willReturn(Result::successWithObject($layout));
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $released = $this->releasedPaths();
         $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $this->writeOutputs($command);
             file_put_contents($this->outputPath, 'half of the film');
@@ -241,6 +244,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isFailure());
         $this->assertStringContainsString('could not be read to its end', $result->getMessage());
         $this->assertFileDoesNotExist($this->outputPath);
+        $this->assertSame($extension === 'mkv' ? [$this->contentPath . '.track.mkv', $this->outputPath] : [$this->outputPath], $released->getArrayCopy());
     }
 
     public function testAFailedRemuxDiscardsTheOutputAndTheTrackFile(): void
@@ -248,7 +252,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
         $this->reader->method('read')->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-interleaved.before')));
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $released = $this->releasedPaths();
         $this->runner->method('returnCode')->willReturn(2);
         $this->runner->method('output')->willReturn('Error: no space left');
         $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
@@ -262,6 +266,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertSame(ResultSubtype::CommandFailure, $result->getSubtype());
         $this->assertStringContainsString('Writing the rewritten file failed: mkvmerge failed with exit code 2: Error: no space left', $result->getMessage());
         $this->assertFileDoesNotExist($this->outputPath);
+        $this->assertSame([$this->contentPath . '.track.mkv', $this->outputPath], $released->getArrayCopy());
         $this->assertFileDoesNotExist($this->contentPath . '.track.mkv');
     }
 
@@ -270,7 +275,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
         $this->readBeforeThenAfter('mkv-interleaved', 'mkv-ass-first.after');
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $released = $this->releasedPaths();
         $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $this->writeOutputs($command);
             return Result::success();
@@ -281,6 +286,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isFailure());
         $this->assertSame(ResultSubtype::UnexpectedValueFailure, $result->getSubtype());
         $this->assertFileDoesNotExist($this->outputPath);
+        $this->assertSame([$this->contentPath . '.track.mkv', $this->outputPath], $released->getArrayCopy());
     }
 
     public function testAnMp4RewriteIsOneFfmpegRunIntoAnOutputOfTheSameContainer(): void
@@ -317,6 +323,8 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->reader->expects($this->once())->method('readWithFfprobe')->with($this->outputPath)
             ->willReturn(Result::successWithObject(TrackRewriteFixtures::layout('mkv-dvb-ffprobe.after')));
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
+        $this->tempPaths->expects($this->once())->method('recordWritten')->with($this->outputPath . '.cover0.jpg', '/media/film.mkv');
+        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath . '.cover0.jpg');
         $muxes = [];
         $this->runner->expects($this->exactly(2))->method('run')
             ->willReturnCallback(function (CommandLine $command) use (&$muxes): Result {
@@ -397,7 +405,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->helper->method('writePlaceholderIfEmpty')->willReturn(Result::success());
         $this->readBeforeThenAfter('mkv-interleaved', 'mkv-interleaved.before');
         $this->tempPaths->method('forSource')->willReturn(Result::successWithString($this->outputPath));
-        $this->tempPaths->expects($this->once())->method('release')->with($this->outputPath);
+        $released = $this->releasedPaths();
         $this->runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
             $this->writeOutputs($command);
 
@@ -411,6 +419,7 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $this->assertTrue($result->isFailure());
         $this->assertSame(ResultSubtype::UnexpectedValueFailure, $result->getSubtype());
         $this->assertFileDoesNotExist($this->outputPath);
+        $this->assertSame([$this->outputPath], $released->getArrayCopy());
     }
 
     public function testAnAdditionWithNothingToAddIsANoOp(): void
@@ -464,6 +473,21 @@ final class EmbeddedTrackRewriterTest extends TestCase
         $json['tracks'] = $tracks;
 
         return TrackRewriteFixtures::parse($json);
+    }
+
+    /**
+     * The names the run gave back, in their order.
+     *
+     * @return \ArrayObject<int, string>
+     */
+    private function releasedPaths(): \ArrayObject
+    {
+        $released = new \ArrayObject();
+        $this->tempPaths->method('release')->willReturnCallback(static function (string $path) use ($released): void {
+            $released->append($path);
+        });
+
+        return $released;
     }
 
     private static function subtitleChange(string $contentPath): TrackRewrite

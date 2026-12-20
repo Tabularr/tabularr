@@ -1,0 +1,216 @@
+[
+    {
+        "name": "one changed cue leaves every other line as it was",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "start": 1000,
+                "end": 3000,
+                "text": "{\\i1}Hush{\\i0}, the \nstreet is dark"
+            },
+            {
+                "from": 1,
+                "start": 2000,
+                "end": 2500,
+                "text": "a note, with a comma"
+            },
+            {
+                "from": 2,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nCLOSED",
+                "start": 5000,
+                "end": 8000
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nCLOSED\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "a comment stays hidden, and a time changes only the time",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "end": 3500,
+                "start": 1000,
+                "text": "{\\i1}Hush{\\i0}, the \nstreet is dark"
+            },
+            {
+                "from": 1,
+                "start": 2000,
+                "end": 2500,
+                "text": "a note, with a comma"
+            },
+            {
+                "from": 2,
+                "start": 5000,
+                "end": 8000,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nOPEN"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.50,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "an inserted cue takes the style of the last shown cue before it",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "start": 1000,
+                "end": 3000,
+                "text": "{\\i1}Hush{\\i0}, the \nstreet is dark"
+            },
+            {
+                "from": 1,
+                "start": 2000,
+                "end": 2500,
+                "text": "a note, with a comma"
+            },
+            {
+                "from": null,
+                "start": 3200,
+                "end": 4200,
+                "text": "New\n<i>words</i>"
+            },
+            {
+                "from": 2,
+                "start": 5000,
+                "end": 8000,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nOPEN"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 0,0:00:03.20,0:00:04.20,Default,Ann,0,0,0,,New\\N{\\i1}words{\\i0}\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "an inserted cue after the last one takes its style without its tags",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "start": 1000,
+                "end": 3000,
+                "text": "{\\i1}Hush{\\i0}, the \nstreet is dark"
+            },
+            {
+                "from": 1,
+                "start": 2000,
+                "end": 2500,
+                "text": "a note, with a comma"
+            },
+            {
+                "from": 2,
+                "start": 5000,
+                "end": 8000,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nOPEN"
+            },
+            {
+                "from": null,
+                "start": 9000,
+                "end": 10000,
+                "text": "After"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\nDialogue: 1,0:00:09.00,0:00:10.00,Sign,,10,10,40,Banner;5,After\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "a split cue keeps its style in both halves",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "end": 2000,
+                "text": "{\\i1}Hush{\\i0}, the",
+                "start": 1000
+            },
+            {
+                "from": 0,
+                "start": 2000,
+                "text": "street is dark",
+                "end": 3000
+            },
+            {
+                "from": 1,
+                "start": 2000,
+                "end": 2500,
+                "text": "a note, with a comma"
+            },
+            {
+                "from": 2,
+                "start": 5000,
+                "end": 8000,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nOPEN"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:02.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 0,0:00:02.00,0:00:03.00,Default,Ann,0,0,0,,street is dark\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "a deleted cue and an emptied one are left out",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": 0,
+                "text": " ",
+                "start": 1000,
+                "end": 3000
+            },
+            {
+                "from": 2,
+                "start": 5000,
+                "end": 8000,
+                "text": "{\\fad(200,200)\\pos(960,80)}POST OFFICE\nOPEN"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "every cue deleted but an inserted one",
+        "extension": "ass",
+        "file": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:01.00,0:00:03.00,Default,Ann,0,0,0,,{\\i1}Hush{\\i0}, the \\Nstreet is dark\nComment: 0,0:00:02.00,0:00:02.50,Default,,0,0,0,,a note, with a comma\nDialogue: 1,0:00:05.00,0:00:08.00,Sign,,10,10,40,Banner;5,{\\fad(200,200)\\pos(960,80)}POST OFFICE\\nOPEN\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n",
+        "cues": [
+            {
+                "from": null,
+                "start": 500,
+                "end": 900,
+                "text": "Only this"
+            }
+        ],
+        "written": "[Script Info]\n; Made by hand\nScriptType: v4.00+\nWrapStyle: 2\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize\nStyle: Default,Arial,20\nStyle: Sign,Impact,30\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: 0,0:00:00.50,0:00:00.90,Default,Ann,0,0,0,,Only this\n\n[Fonts]\nfontname: a_0.ttf\n[!!#=V4+\n]!\"$%&\n"
+    },
+    {
+        "name": "an SSA file stays an SSA file with its line endings and no last line break",
+        "extension": "ssa",
+        "file": "[Script Info]\r\nScriptType: v4.00\r\n\r\n[V4 Styles]\r\nFormat: Name, Fontname, Fontsize\r\nStyle: Default,Arial,20\r\n\r\n[Events]\r\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,NTP,0000,0000,0000,!Effect,First\r\nDialogue: Marked=0,0:00:04.00,0:00:05.00,Default,NTP,0000,0000,0000,!Effect,Second",
+        "cues": [
+            {
+                "from": 0,
+                "text": "Erste",
+                "start": 1000,
+                "end": 2000
+            },
+            {
+                "from": null,
+                "start": 2500,
+                "end": 3500,
+                "text": "Between"
+            },
+            {
+                "from": 1,
+                "start": 4000,
+                "end": 5000,
+                "text": "Second"
+            },
+            {
+                "from": null,
+                "start": 6000,
+                "end": 7000,
+                "text": "Last"
+            }
+        ],
+        "written": "[Script Info]\r\nScriptType: v4.00\r\n\r\n[V4 Styles]\r\nFormat: Name, Fontname, Fontsize\r\nStyle: Default,Arial,20\r\n\r\n[Events]\r\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\r\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,NTP,0000,0000,0000,!Effect,Erste\r\nDialogue: Marked=0,0:00:02.50,0:00:03.50,Default,NTP,0000,0000,0000,!Effect,Between\r\nDialogue: Marked=0,0:00:04.00,0:00:05.00,Default,NTP,0000,0000,0000,!Effect,Second\r\nDialogue: Marked=0,0:00:06.00,0:00:07.00,Default,NTP,0000,0000,0000,!Effect,Last"
+    }
+]

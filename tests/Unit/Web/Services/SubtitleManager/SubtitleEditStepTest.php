@@ -18,6 +18,7 @@ use App\MediaProcessing\Subtitles\Inventory\VideoSubtitles;
 use App\MediaProcessing\Subtitles\Inventory\WaitingVideoTrack;
 use App\Realtime\Mercure\MercureSettings;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
+use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 use App\Web\Services\SubtitleManager\SubtitleEditStep;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -65,6 +66,18 @@ final class SubtitleEditStepTest extends TestCase
         self::assertStringContainsString('Track 2, SRT', $ready['name']);
     }
 
+    /** A subtitle whose cues a person took away stays open, and says that no cue is left, so the person can bring one back. */
+    public function testASubtitleWithNoCueLeftStaysInTheStep(): void
+    {
+        $key = $this->externalKey('.en.srt');
+        $video = $this->locator()->locate($key)->getValue()->video;
+        $answer = $this->answerOf($key, new SubtitleInventory([$video], [], [], false), ['cues' => []], [['key' => $key, 'reason' => SubtitleApplyRouter::REASON_NO_CUE_LEFT]]);
+
+        self::assertSame('ready', $answer['panel']['state']);
+        self::assertSame([['text' => 'No Cue Left', 'kind' => 'warn']], $answer['results'][$key]['chips']);
+        self::assertFalse($answer['results'][$key]['changed']);
+    }
+
     /** The warnings of an MP4 are drawn only for a subtitle that goes into one. */
     public function testOnlyATrackInsideAnMp4ShowsOneCueAtATime(): void
     {
@@ -101,6 +114,16 @@ final class SubtitleEditStepTest extends TestCase
     /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>} */
     private function panelOf(string $key, SubtitleInventory $inventory): array
     {
+        return $this->answerOf($key, $inventory)['panel'];
+    }
+
+    /**
+     * @param array<string, mixed> $choices what the page sends beside the subtitle's key
+     * @param list<array{key: string, reason: string}> $refused
+     * @return array{panel: array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>}, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}>, focus: string}
+     */
+    private function answerOf(string $key, SubtitleInventory $inventory, array $choices = [], array $refused = []): array
+    {
         $trackText = self::createStub(SubtitleTrackText::class);
         $trackText->method('read')->willReturn(Result::successWithString(self::SRT_TEXT));
         $logger = self::createStub(LoggerInterface::class);
@@ -112,9 +135,9 @@ final class SubtitleEditStepTest extends TestCase
             new MercureSettings('http://hub.test/.well-known/mercure', null, null, true, 'http://hub.test/.well-known/mercure'),
             new LanguageUtils(),
         );
-        $request = SubtitleApplyRequest::fromArray(['action' => 'edit', 'sources' => [['key' => $key]], 'options' => []]);
+        $request = SubtitleApplyRequest::fromArray(['action' => 'edit', 'sources' => [['key' => $key, ...$choices]], 'options' => []]);
         self::assertTrue($request->isSuccess(), $request->getMessage());
 
-        return $step->panel($request->getValue(), new SubtitleApplyRouting([], []), $inventory, [], $key)['panel'];
+        return $step->panel($request->getValue(), new SubtitleApplyRouting([], $refused), $inventory, [], $key);
     }
 }

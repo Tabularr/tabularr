@@ -428,12 +428,12 @@ final class SubtitleManagerControllerTest extends TestCase
         $cues = self::section($one, 'Cues');
         self::assertStringContainsString('<span class="sm-fname"><bdi>Harbor Lights - S01E01 - Pilot Light.en.srt</bdi></span>', $cues);
         self::assertStringContainsString('2 cues', $cues);
-        self::assertStringContainsString('<td class="data-table__num">1</td><td class="data-table__num">00:00:01,000</td><td class="sm-sync-text "><span class="sm-sync-line">One</span></td>', $cues);
-        self::assertStringContainsString('<td class="data-table__num">2</td><td class="data-table__num">00:00:03,000</td><td class="sm-sync-text "><span class="sm-sync-line">Two</span></td>', $cues);
+        self::assertStringContainsString('<td class="data-table__num">1</td><td class="data-table__num">00:00:01,000</td><td class="sm-sync-text "><span class="sm-sync-line" dir="auto">One</span></td>', $cues);
+        self::assertStringContainsString('<td class="data-table__num">2</td><td class="data-table__num">00:00:03,000</td><td class="sm-sync-text "><span class="sm-sync-line" dir="auto">Two</span></td>', $cues);
         self::assertStringNotContainsString('Click a row to show its cues.', $cues);
         self::assertDoesNotMatchRegularExpression('/<(input|button|select|textarea)\b/', $cues);
         self::assertStringContainsString('data-step-focus="' . htmlspecialchars($this->externalKey()) . '"', self::section($picked, 'Cues'));
-        self::assertStringContainsString('<span class="sm-sync-line">One</span>', self::section($picked, 'Cues'));
+        self::assertStringContainsString('<span class="sm-sync-line" dir="auto">One</span>', self::section($picked, 'Cues'));
         self::assertStringContainsString('Click a row to show its cues.', self::section($picked, 'Cues'));
         self::assertStringContainsString('data-step-focus="' . $embedded . '"', self::section($first, 'Cues'));
     }
@@ -577,7 +577,7 @@ final class SubtitleManagerControllerTest extends TestCase
         self::assertStringContainsString('type="application/json" data-step-after-text', $html);
         self::assertStringContainsString('id="sm-convert-options"', $html);
         self::assertStringContainsString('data-step-options hidden', $html);
-        self::assertStringContainsString('<span class="cue-diff__tag">&lt;i&gt;</span>One<span class="cue-diff__tag">&lt;/i&gt;</span>', $html, 'A markup cue sets its tags apart.');
+        self::assertStringContainsString('<span class="cue-diff__tag" dir="ltr">&lt;i&gt;</span>One<span class="cue-diff__tag" dir="ltr">&lt;/i&gt;</span>', $html, 'A markup cue sets its tags apart.');
     }
 
     /** The switch ends the title row and the options sit in the video's column. */

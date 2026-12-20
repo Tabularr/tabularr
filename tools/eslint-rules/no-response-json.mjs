@@ -12,7 +12,7 @@ export const RAW_RESPONSE_READERS = {
     // Launch feedback accepts an existing Response or an HTMX XMLHttpRequest.
     "web/assets/js/app/media-table-scan.js": ["reportScanLaunch"],
     // Stream probes read JSON errors and leave the successful stream body unread.
-    "web/assets/js/app/player-mount.js": ["probeStream"],
+    "web/assets/js/app/player-mount.js": ["refusalOf"],
     // A setup step's save accepts any success, such as the General page's HTML, and reads a JSON refusal.
     "web/assets/js/app/setup.js": ["refusalOf"],
     // Restart recovery accepts any HTTP success, or the app's own 503, as evidence that the server answers.

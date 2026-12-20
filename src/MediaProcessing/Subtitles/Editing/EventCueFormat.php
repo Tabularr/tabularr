@@ -61,11 +61,41 @@ final readonly class EventCueFormat implements CueFileFormat
         return CueTime::ofEvent(max(0, (int) round($ms / 10)));
     }
 
-    /** Each line of the cue is joined to the next by `\N`, and an SRT italic tag becomes the override tag. */
+    /**
+     * Each line of the cue is joined to the next by the break the cue had there, and by `\N` where the
+     * person made the break, because a player shows `\n`, the soft break, as a space unless the file's
+     * wrap style says otherwise. An SRT italic tag becomes the override tag.
+     */
     #[\Override]
-    public function text(string $shown, string $before, string $lineEnding): string
+    public function text(string $shown, ?CueFileCue $was, string $lineEnding): string
     {
-        $text = str_replace(["\r\n", "\r", "\n"], '\N', trim($shown, "\r\n"));
+        $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", $shown));
+        $breaks = [];
+        $before = [''];
+        if ($was !== null) {
+            $before = explode("\n", $was->text);
+            preg_match_all('/\\\\[Nn]/', $was->parts[$was->textAt], $found);
+            $breaks = $found[0];
+        }
+        // An empty line at either end of a cue is the person's own only where the cue had one, which
+        // lifts the text off the edge of the picture.
+        while (count($lines) > 1 && $lines[0] === '' && $before[0] !== '') {
+            array_shift($lines);
+        }
+        while (count($lines) > 1 && array_last($lines) === '' && array_last($before) !== '') {
+            array_pop($lines);
+        }
+        $text = $lines[0];
+        $change = count($lines) - count($before);
+        foreach (array_slice($lines, 1) as $index => $line) {
+            $isSameFromStart = $change === 0 || array_slice($lines, 0, $index + 1) === array_slice($before, 0, $index + 1);
+            $isSameToEnd = array_slice($lines, $index + 1) === array_slice($before, $index + 1 - $change);
+            $text .= match (true) {
+                $isSameFromStart => $breaks[$index] ?? '\N',
+                $isSameToEnd => $breaks[$index - $change] ?? '\N',
+                default => '\N',
+            } . $line;
+        }
 
         return preg_replace('/<i>(.*?)<\/i>/', '{\i1}\1{\i0}', $text) ?? $text;
     }
@@ -80,6 +110,12 @@ final readonly class EventCueFormat implements CueFileFormat
     public function keepsStartOrder(): bool
     {
         return false;
+    }
+
+    #[\Override]
+    public function number(int $number, string $lineEnding): ?string
+    {
+        return null;
     }
 
     /** @param list<string> $fields */

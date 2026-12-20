@@ -5,7 +5,7 @@
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
 import {postJson} from 'app/csrf';
-import {clearResults, NOTHING_TO_APPLY, paintStep, resetDiff, shownStepBoxes, STEP_DIFF_SCOPE} from 'app/subtitle-diff';
+import {clearResults, cueDirection, NOTHING_TO_APPLY, paintStep, resetDiff, shownStepBoxes, STEP_DIFF_SCOPE} from 'app/subtitle-diff';
 import {diffState} from 'app/diff-view';
 import {beginStep, endStep, focusKey, setFocus, STEP_RENDER_EVENT, stepOptions, stepRequest} from 'app/subtitle-step-table';
 import {toast} from 'app/toast';
@@ -442,5 +442,17 @@ describe('the diff of a step 2 preview', () => {
         expect(listener).toHaveBeenCalledTimes(1);
         expect(stepRequest().sources[0].cue_edits).toEqual({'id-0': 'Dialogue.'});
         document.removeEventListener(STEP_RENDER_EVENT, listener);
+    });
+});
+
+describe('the direction of a text box', () => {
+    it('is found by the browser for words alone, and from the words where tags stand before them', () => {
+        expect(cueDirection('مرحبا.')).toBe('auto');
+        expect(cueDirection('Hello, مرحبا')).toBe('auto');
+        expect(cueDirection('<i>مرحبا.</i>')).toBe('rtl');
+        expect(cueDirection('{\\an8\\i1}שלום (hi).')).toBe('rtl');
+        expect(cueDirection('<i>Hello</i> مرحبا')).toBe('ltr');
+        expect(cueDirection('&lrm;مرحبا')).toBe('rtl');
+        expect(cueDirection('{\\an8}...')).toBe('auto');
     });
 });

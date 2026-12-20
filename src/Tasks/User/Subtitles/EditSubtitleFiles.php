@@ -25,6 +25,7 @@ use App\Library\Cleanup\TrashPathProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Inventory\WaitingSubtitleFiles;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
@@ -198,14 +199,16 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
         if (!$changed || $bytes === $before->getValue()) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
         }
+        // A cue with no text is written in no file, so the report does not count it.
+        $count = count(array_filter($cues, static fn(EditedCue $cue): bool => $cue->hasText()));
         $report = static fn(bool $dryRun): FileReport => FileReport::summary(
-            ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun(count($cues), 'cue', 'cues') . ' as they were edited',
+            ($dryRun ? 'Would write ' : 'Wrote ') . CountFormatter::withNoun($count, 'cue as it was', 'cues as they were') . ' edited',
         );
 
         // A file that waits in Staged Files is new, so it takes the cues where it stands, with no
         // copy in the trash and nothing in File History, and keeps waiting for Accept.
         if ($this->waitingFiles->at($realPath) !== null) {
-            return $this->writeWaiting($realPath, $bytes, count($cues));
+            return $this->writeWaiting($realPath, $bytes, $count);
         }
 
         $claim = $this->claimFileForMutation($taskRunFile);
@@ -258,7 +261,7 @@ class EditSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInt
     private function writeWaiting(string $realPath, string $bytes, int $cues): Result
     {
         $verb = $this->runOptions->isDryRun() ? 'Would write ' : 'Wrote ';
-        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue', 'cues') . NameMark::fromStars(' as they were edited into the file that waits in *Staged Files*'));
+        $report = FileReport::summary($verb . CountFormatter::withNoun($cues, 'cue as it was', 'cues as they were') . NameMark::fromStars(' edited into the file that waits in *Staged Files*'));
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }

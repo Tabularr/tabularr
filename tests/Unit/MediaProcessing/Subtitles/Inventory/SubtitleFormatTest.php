@@ -187,7 +187,7 @@ final class SubtitleFormatTest extends TestCase
     public function testCodecIdsResolvingToAnExtension(): void
     {
         self::assertSame(
-            ['S_TEXT/SSA', 'S_TEXT/ASS', 'S_SSA', 'S_ASS', 'S_TEXT/UTF8', 'S_TEXT/ASCII', 'TX3G'],
+            ['S_TEXT/SSA', 'S_TEXT/ASS', 'S_SSA', 'S_ASS', 'S_TEXT/UTF8', 'S_TEXT/ASCII', 'TX3G', 'TEXT', 'MOV_TEXT'],
             SubtitleFormat::codecIdsResolvingTo(['SRT', ' ass ']),
         );
         self::assertSame(['S_HDMV/PGS'], SubtitleFormat::codecIdsResolvingTo(['sup']));

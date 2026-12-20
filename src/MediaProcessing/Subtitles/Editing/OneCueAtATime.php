@@ -39,7 +39,7 @@ final readonly class OneCueAtATime
     /** @param list<EditedCue> $edited */
     public static function of(array $edited): self
     {
-        $edited = array_values(array_filter($edited, static fn(EditedCue $cue): bool => trim($cue->text) !== ''));
+        $edited = array_values(array_filter($edited, static fn(EditedCue $cue): bool => $cue->hasText()));
         usort($edited, static fn(EditedCue $a, EditedCue $b): int => $a->startMs <=> $b->startMs);
         /** @var list<EditedCue> $cues */
         $cues = [];

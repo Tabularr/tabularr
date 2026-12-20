@@ -156,10 +156,11 @@ final readonly class SubtitleApplyRequest
         if ($undone->isFailure()) {
             return $undone;
         }
-        $cues = SubtitlePlanValidation::editedCues($raw['cues'] ?? null, $at);
+        $cues = SubtitlePlanValidation::cueList($raw['cues'] ?? [], $at);
         if ($cues->isFailure()) {
             return $cues;
         }
+        $editedCues = ($raw['cues'] ?? null) === null ? null : $cues->getValue();
 
         $nameChange = null;
         if (($raw['name'] ?? null) !== null) {
@@ -173,7 +174,7 @@ final readonly class SubtitleApplyRequest
             $nameChange = $parsedName->getValue();
         }
 
-        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue(), $cues->getValue()));
+        return Result::successWithObject(new SubtitleApplySelection($key, $videoId, $size, $mtime, $overrides->getValue(), $nameChange, $edits->getValue(), $undone->getValue(), $editedCues));
     }
 
     /** @param array<array-key, mixed> $raw */

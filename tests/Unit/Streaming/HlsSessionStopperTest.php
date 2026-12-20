@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Streaming\HlsProcessSupervisor;
+use App\Streaming\HlsSessionManager;
 use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -86,25 +87,41 @@ final class HlsSessionStopperTest extends TestCase
     /** Windows refuses to move a video that ffmpeg still reads, so its conversions end before a task replaces it. */
     public function testOnWindowsAVideoIsFreedBeforeItsNewVersionTakesItsPlace(): void
     {
-        $mine = $this->session('5_0_f_snone_bfull');
-        $others = [$this->session('55_0_a_snone_bfull'), $this->session('st5o0_0_b_snone_bfull')];
+        $mine = [$this->session('5_0_f_snone_bfull', '/tv/Show/one.mkv'), $this->session('5_1_g_snone_bfull', '/tv/Show/one.mkv')];
+        $others = [$this->session('55_0_a_snone_bfull', '/tv/Show/one.mkv.bak'), $this->session('6_0_b_snone_bfull', '/tv/Show/two.mkv'), $this->session('7_0_c_snone_bfull')];
 
-        $this->stopper(HostPlatform::Windows)->freeForReplacement(5);
+        $this->stopper(HostPlatform::Windows)->freeForReplacement('/tv/Show/one.mkv');
 
-        self::assertFileExists($mine . '/' . HlsProcessSupervisor::CANCELLATION_FILE);
-        self::assertFileDoesNotExist($mine . '/seg_00000.ts');
+        foreach ($mine as $dir) {
+            self::assertFileExists($dir . '/' . HlsProcessSupervisor::CANCELLATION_FILE);
+            self::assertFileDoesNotExist($dir . '/seg_00000.ts');
+        }
         foreach ($others as $dir) {
             self::assertFileExists($dir . '/seg_00000.ts', $dir);
         }
     }
 
+    /** A folder that is renamed or moved whole takes the videos inside it along, so the conversions of each end. */
+    public function testAFolderThatMovesEndsTheConversionsOfTheVideosInsideIt(): void
+    {
+        $inside = [$this->session('5_0_a_snone_bfull', '/tv/Show/Season 01/one.mkv'), $this->session('st5o0_0_b_snone_bfull', '/tv/Show/Season 01/.tmp/two.mkv')];
+        $outside = $this->session('6_0_c_snone_bfull', '/tv/Show 2/Season 01/one.mkv');
+
+        $this->stopper(HostPlatform::Windows)->freeForReplacement('/tv/Show');
+
+        foreach ($inside as $dir) {
+            self::assertFileDoesNotExist($dir . '/seg_00000.ts', $dir);
+        }
+        self::assertFileExists($outside . '/seg_00000.ts');
+    }
+
     /** Linux and macOS move a file that is being read, so the player goes on there. */
     public function testOnLinuxAndMacOsThePlayerGoesOn(): void
     {
-        $dir = $this->session('5_0_f_snone_bfull');
+        $dir = $this->session('5_0_f_snone_bfull', '/tv/Show/one.mkv');
 
-        $this->stopper(HostPlatform::Linux)->freeForReplacement(5);
-        $this->stopper(HostPlatform::MacOs)->freeForReplacement(5);
+        $this->stopper(HostPlatform::Linux)->freeForReplacement('/tv/Show/one.mkv');
+        $this->stopper(HostPlatform::MacOs)->freeForReplacement('/tv/Show/one.mkv');
 
         self::assertFileExists($dir . '/seg_00000.ts');
         self::assertFileDoesNotExist($dir . '/' . HlsProcessSupervisor::CANCELLATION_FILE);
@@ -123,12 +140,16 @@ final class HlsSessionStopperTest extends TestCase
         return new HlsProcessSupervisor(new ResultHandler(self::createStub(LoggerInterface::class)));
     }
 
-    private function session(string $name): string
+    /** @param string $source The file the session reads, or empty for a session that names none. */
+    private function session(string $name, string $source = ''): string
     {
         $dir = $this->root . '/' . $name;
         mkdir($dir);
         file_put_contents($dir . '/seg_00000.ts', 'segment');
         file_put_contents($dir . '/playlist.m3u8', '#EXTM3U');
+        if ($source !== '') {
+            file_put_contents($dir . '/' . HlsSessionManager::SOURCE_PATH_FILE, $source);
+        }
 
         return $dir;
     }

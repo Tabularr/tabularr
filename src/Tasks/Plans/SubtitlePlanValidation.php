@@ -161,16 +161,31 @@ final class SubtitlePlanValidation
     public const int EDITED_CUES_MAX = 50_000;
 
     /**
-     * The whole cue list a person left in the Edit step. Absent means none. A cue whose end is
-     * before its start, or whose text is empty, is the person's word, so it is taken as it is.
+     * The whole cue list a plan holds for one subtitle. Absent means that the plan edits no cue of
+     * it. A list with no cue that has text is refused, because a save would leave an empty subtitle,
+     * and a run that passed the subtitle by would leave the person's edit out without a word.
      *
      * @return Result<list<EditedCue>>
      */
     public static function editedCues(mixed $raw, string $at): Result
     {
-        if ($raw === null || $raw === []) {
-            return Result::successWithArray([], 'No edited cues.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_PLAN);
+        $cues = self::cueList($raw ?? [], $at);
+        if ($raw !== null && $cues->isSuccess() && !array_any($cues->getValue(), static fn(EditedCue $cue): bool => $cue->hasText())) {
+            return self::refuse('The cues at ' . $at . ' have no text, and a subtitle needs at least one cue with text.');
         }
+
+        return $cues;
+    }
+
+    /**
+     * The whole cue list a person left in the Edit step, which is empty when the person deleted every
+     * cue. A cue whose end is before its start, or whose text is empty, is the person's word, so it is
+     * taken as it is.
+     *
+     * @return Result<list<EditedCue>>
+     */
+    public static function cueList(mixed $raw, string $at): Result
+    {
         if (!is_array($raw) || !array_is_list($raw)) {
             return self::refuse('The cues at ' . $at . ' must be a list.');
         }
