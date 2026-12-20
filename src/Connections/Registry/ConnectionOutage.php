@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Registry;
 
 /**
- * A connection the monitor holds unavailable: when it stopped answering, and the failure its
+ * A connection the monitor holds unavailable: when it became unavailable, and the failure its
  * latest probe returned, which is '' when none was recorded.
  */
 final readonly class ConnectionOutage

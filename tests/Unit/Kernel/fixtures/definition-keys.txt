@@ -45,6 +45,7 @@ App\Connections\Plex\Clients\PlexApiClient
 App\Connections\Plex\Probes\PlexPlaybackProbe
 App\Connections\Plex\ProviderSetup\PlexMetadataAgentClient
 App\Connections\Registry\ConnectionAnswerObserver
+App\Connections\Registry\ConnectionCheckObserver
 App\Connections\Registry\ConnectionDataPurge
 App\Connections\Registry\ConnectionLibraryFileCountsRegistry
 App\Connections\Registry\ConnectionMonitoringDuty

@@ -7,14 +7,17 @@ namespace App\Tasks\System;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\ImageCache\ArtworkCacheStore;
@@ -76,8 +79,11 @@ final class SavePostersSystemTask implements ExecutableTask
     /** @var array<string, true> the connections the run asks no more, by their ids */
     private array $down = [];
 
-    /** @var array<string, true> the connections that left a poster unfetched, by name, with '' for one not known */
+    /** @var array<string, true> the connections that left a poster unfetched, by their ids, with '' for one not known */
     private array $missed = [];
+
+    /** @var array<string, string|null> when the first request to each connection reached nothing, by its id, or null once one failed another way */
+    private array $silentSince = [];
 
     /** @var array<string, true> the connections the monitor was asked about since the last look, by their ids */
     private array $askedMonitor = [];
@@ -114,7 +120,7 @@ final class SavePostersSystemTask implements ExecutableTask
         if ($this->runOptions->isDryRun()) {
             return Result::dryRunNoOp(NameMark::fromStars('*Save Posters* saves nothing during a dry run.'));
         }
-        $this->connections = $this->unanswered = $this->down = $this->askedMonitor = $this->missed = [];
+        $this->connections = $this->unanswered = $this->down = $this->askedMonitor = $this->missed = $this->silentSince = [];
         $notRead = $this->reach->notRead();
         $owed = $this->owed->owed();
         $ages = $this->ages->newestFirst();
@@ -200,8 +206,8 @@ final class SavePostersSystemTask implements ExecutableTask
 
         // A look that was ended knows no whole, so its run counts nothing.
         $count = $stopped !== '' && $total === 0 ? null : new SystemTaskCount($counts['saved'], $total, 'poster', 'posters', 'saved', $counts['unanswered']);
-        $onlyUnavailable = $errors && $stopped !== 'disk' && $stopped !== 'kept' && $this->missedOnlyThose($notRead) && $this->reach->namesOnlyUnavailable($notRead);
-        $outcome = new SystemTaskOutcome($message, $notable, $errors, count: $count, onlyUnavailableConnections: $onlyUnavailable);
+        $onlyOutages = $stopped !== 'disk' && $stopped !== 'kept' ? $this->onlyOutages($notRead) : null;
+        $outcome = new SystemTaskOutcome($message, $notable, $errors, count: $count, onlyOutages: $onlyOutages);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $notable ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -288,32 +294,52 @@ final class SavePostersSystemTask implements ExecutableTask
         return isset($this->down[$connection->id]);
     }
 
-    /** Keeps which connections left a poster unfetched, by name, with '' for one no connection is known for. */
+    /** Keeps which connections left a poster unfetched, with '' for one no connection is known for. */
     private function noteMissed(PosterSave $save): void
     {
         if ($save->outcome !== PosterSaveOutcome::Unanswered) {
             return;
         }
-        $missed = array_map($this->registry->getConnection(...), $save->unanswered);
-        foreach ($missed !== [] ? $missed : [$save->connection === null ? null : $this->connection($save->connection)] as $connection) {
-            $this->missed[$connection === null ? '' : ($connection->name !== '' ? $connection->name : $connection->id)] = true;
+        $first = $save->connection === null ? null : $this->connection($save->connection);
+        foreach ($save->unanswered !== [] ? array_keys($save->unanswered) : [$first->id ?? ''] as $id) {
+            $this->missed[$id] = true;
         }
     }
 
-    /** Whether every poster that could not be fetched was missed for a connection the run names as not read. */
-    private function missedOnlyThose(ConnectionsNotRead $notRead): bool
+    /**
+     * The run's problem when every poster it could not fetch was missed for a connection that gave
+     * it nothing to read, else null. A connection with a few such posters has no sentence of its
+     * own, and it is judged here as one the run names is.
+     */
+    private function onlyOutages(ConnectionsNotRead $notRead): ?OnlyConnectionOutages
     {
-        return array_all(array_keys($this->missed), static fn(string|int $name): bool => $notRead->has((string) $name));
+        $asked = $this->reach->notRead();
+        foreach ([...array_keys($this->missed), ...array_column(array_column($notRead->failures() ?? [], 'connection'), 'id')] as $id) {
+            $connection = $this->registry->getConnection((string) $id);
+            if ($connection === null) {
+                return null;
+            }
+            if (!$notRead->wasLeftOut($connection->id)) {
+                $metAt = $this->silentSince[$id] ?? null;
+                $asked->failed($connection, $metAt === null ? null : ConnectionFailure::NoAnswer, $metAt);
+            }
+        }
+        if (!$asked->isEmpty()) {
+            return $this->reach->onlyOutages($asked);
+        }
+
+        return $notRead->isEmpty() ? null : new OnlyConnectionOutages();
     }
 
     /** Counts the requests in a row a connection left unanswered, and gives it up at the most. */
     private function noteAnswers(PosterSave $save, ConnectionsNotRead $notRead): void
     {
         $first = $save->connection === null ? null : $this->connection($save->connection);
-        if ($first !== null && $save->outcome !== PosterSaveOutcome::Unanswered && !in_array($first->id, $save->unanswered, true)) {
+        if ($first !== null && $save->outcome !== PosterSaveOutcome::Unanswered && !isset($save->unanswered[$first->id])) {
             unset($this->unanswered[$first->id]);
         }
-        foreach ($save->unanswered as $id) {
+        foreach ($save->unanswered as $id => $reachedNothing) {
+            $this->silentSince[$id] = $reachedNothing ? (array_key_exists($id, $this->silentSince) ? $this->silentSince[$id] : DbClock::now()) : null;
             $this->unanswered[$id] = ($this->unanswered[$id] ?? 0) + 1;
             $connection = $this->registry->getConnection($id);
             if ($this->unanswered[$id] >= SettingsRegistry::SAVE_POSTERS_UNANSWERED_MAX && $connection !== null) {

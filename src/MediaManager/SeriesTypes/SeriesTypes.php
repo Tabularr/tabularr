@@ -96,7 +96,7 @@ class SeriesTypes
         foreach ($owing->getValue() as $key => $connectionId) {
             $connection = $this->connections->getConnection((string) $key);
             $source = $connection === null ? null : $this->sources->forType($connection->type);
-            if ($connection === null || $source === null || $already->has($connection->name) || $reach->heldUnavailable($connection, $notRead)) {
+            if ($connection === null || $source === null || $already->has($connection->id) || $reach->heldUnavailable($connection, $notRead)) {
                 continue;
             }
             $read = $source->typesOfAllSeries($connection)->log($this->resultHandler, __METHOD__);

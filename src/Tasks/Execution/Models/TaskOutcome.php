@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
-use App\Core\Models\FailureCause;
+use App\Connections\Registry\OnlyConnectionOutages;
 
 /**
  * What a task hands back to the worker, so the worker, as the single lifecycle authority,
@@ -35,10 +35,11 @@ interface TaskOutcome
     public function terminalMessage(): string;
 
     /**
-     * Why a run ended with errors when the cause lies outside this machine and nothing else went
-     * wrong, or null. Settings → Status reads it, as {@see FailureCause} says.
+     * The problem of a run that ended with errors only because it could not read some connections,
+     * or null when it met none or another one. Settings → Status does not count such a run once
+     * the connection monitor holds every one of them unavailable.
      */
-    public function failureCause(): ?FailureCause;
+    public function onlyOutages(): ?OnlyConnectionOutages;
 
     /**
      * Whether this run is worth an entry in the event history.

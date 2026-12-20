@@ -91,6 +91,10 @@ final class GateCommands
             throw new GateRefusal($repository->target . ' already holds ' . $request['branch'] . '.');
         }
         $request['docs_reviewed'] = self::reviewDocs($repository, $sourceTree, $request);
+        $unread = GateChecked::unread($repository, $request['branch'], $request['tip']);
+        if ($unread !== null) {
+            echo $unread, "\n";
+        }
 
         return self::inTurn($repository, $request);
     }

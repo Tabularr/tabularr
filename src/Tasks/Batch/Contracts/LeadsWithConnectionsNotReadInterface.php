@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Contracts;
 
+use App\Connections\Registry\OnlyConnectionOutages;
+
 /**
  * A processor that reads connections, such as one that asks Sonarr, Radarr, or Lidarr to rescan
  * the files it changed, and names the connections it could not read before everything else in the
@@ -16,6 +18,9 @@ interface LeadsWithConnectionsNotReadInterface
     /** The sentence that names the connections the run could not read, or '' when it read them all. */
     public function connectionsNotReadLead(): string;
 
-    /** Whether that sentence names only connections the connection monitor holds unavailable. */
-    public function leadNamesOnlyUnavailable(): bool;
+    /**
+     * The problem that sentence names when it is only connections the run could not read, as
+     * {@see \App\Connections\Registry\ConnectionReach::onlyOutages()} answers it, else null.
+     */
+    public function leadOnlyOutages(): ?OnlyConnectionOutages;
 }

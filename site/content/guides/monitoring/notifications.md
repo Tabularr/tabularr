@@ -40,7 +40,7 @@ A target is a place Tabularr sends its events, such as a Discord channel or your
 | *File Changed by Task* | A task renames, rewrites, moves, or trashes one file |
 | *Title Added* | A scan finds a new movie, series, or artist, up to 100 a scan, from a library's second scan on |
 | *Scan Finished* | A library scan completes |
-| *Health Alert* | {page:Settings.Status} lists a problem, once for each, within about a minute. A reminder, such as no password set, is never sent |
+| *Health Alert* | {page:Settings.Status} lists a problem, once for each, within about a minute. Each connection that becomes unavailable counts as one of its own, and nothing is sent when it is back. A reminder, such as no password set, is never sent |
 | *Media Server Shows the Wrong Episode* | A media server has shown files as another episode or with no match for an hour, at the end of a scan or a sync, once for each file. With no media server connected, it says “Needs a media server” and cannot be checked |
 | *Update Available* | *Check for Updates* finds a newer release |
 

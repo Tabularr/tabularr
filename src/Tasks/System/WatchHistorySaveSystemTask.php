@@ -105,7 +105,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             // A server the connection monitor holds unavailable is asked nothing, because no
             // request can succeed, and the message says since when and why.
             if ($this->reach->heldUnavailable($connection, $notRead)) {
-                $steps->failed(self::notSaved($notRead->briefly($connection->name)));
+                $steps->failed(self::notSaved($notRead->briefly($connection->id)));
                 continue;
             }
             $saved = $this->saver->save(
@@ -125,7 +125,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
                 $failure = ConnectionFailure::of($saved);
                 if ($failure !== null) {
                     $notRead->failed($connection, $failure);
-                    $steps->failed(self::notSaved($notRead->briefly($connection->name)));
+                    $steps->failed(self::notSaved($notRead->briefly($connection->id)));
                 } else {
                     $problems[] = $connection->name . ' was not saved. ' . ReaderMessage::of($saved);
                     $steps->failed(ReaderMessage::of($saved));
@@ -169,7 +169,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             $message = 'Nothing was saved.';
         }
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== [] || !$notRead->isEmpty(), onlyUnavailableConnections: $problems === [] && $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== [] || !$notRead->isEmpty(), onlyOutages: $problems === [] ? $this->reach->onlyOutages($notRead) : null), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function sentence(WatchHistorySave $save): string

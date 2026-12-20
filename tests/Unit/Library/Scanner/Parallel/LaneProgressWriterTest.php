@@ -128,7 +128,7 @@ final class LaneProgressWriterTest extends TestCase
     public function testTheSummaryCarriesTheConnectionsTheLaneCouldNotRead(): void
     {
         $notRead = new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter());
-        $notRead->failedAt('Lab Radarr', '192.168.1.201:7878', \App\Connections\Registry\ConnectionFailure::Refused, 'API key');
+        $notRead->failed(new \App\Connections\Registry\Connection('lab_radarr', 'Lab Radarr', 'radarr', true, '192.168.1.201', 7878, false, '', 'key', ''), \App\Connections\Registry\ConnectionFailure::Refused);
         $writer = new LaneProgressWriter($this->file, ScanPhases::of('radarr'), new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class)));
         $writer->summary([], true, notRead: $notRead->toArray());
         $writer->summary([], true, notRead: (new \App\Connections\Registry\ConnectionsNotRead(new \App\Core\Utils\DateFormatter()))->toArray());

@@ -128,12 +128,12 @@ final class TasksThatReadConnectionsTest extends TestCase
                 continue;
             }
             $source = (string) file_get_contents((string) $reflection->getFileName());
-            if (!str_contains($source, 'onlyUnavailable')) {
+            if (!str_contains($source, 'onlyOutages')) {
                 $silent[] = $class;
             }
         }
 
-        self::assertSame([], $silent, 'The task hands `onlyUnavailableConnections` to its SystemTaskOutcome, from ConnectionReach::namesOnlyUnavailable().');
+        self::assertSame([], $silent, 'The task hands `onlyOutages` to its SystemTaskOutcome, from ConnectionReach::onlyOutages().');
     }
 
     /**

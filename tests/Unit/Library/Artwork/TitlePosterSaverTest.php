@@ -112,7 +112,7 @@ final class TitlePosterSaverTest extends ArtworkTest
         $down = $this->save();
 
         self::assertSame(PosterSaveOutcome::Unanswered, $down->outcome);
-        self::assertSame(['connection_1'], $down->unanswered);
+        self::assertSame(['connection_1' => false], $down->unanswered, 'It answered with an error, so it is not out of reach.');
         self::assertNull($this->store->read(MetadataProviderImageKeys::TITLE_PREFIX . '1_poster'));
 
         $this->store->deleteKeysUnder(['v' . CachedTitleArtwork::SOURCE_POLICY_VERSION . '_1_']);

@@ -30,6 +30,12 @@ final readonly class MediaManagerPathRouter
         return $this->pathContexts->contextFor($path)?->displayName() ?? 'the media manager';
     }
 
+    /** The config key of the connection that routes this path, or '' when none does. */
+    public function connectionKey(string $path): string
+    {
+        return $this->pathContexts->contextFor($path)->connectionKey ?? '';
+    }
+
     /**
      * The service `$registry` holds for the media manager that covers `$path`, or null when no
      * media manager covers it or its type has no service.

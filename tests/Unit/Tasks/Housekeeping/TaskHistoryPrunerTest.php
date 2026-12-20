@@ -196,6 +196,7 @@ final class TaskHistoryPrunerTest extends TestCase
         // Run data pointing at a job id that no longer exists.
         $this->insertJobFile(6, 999, 500, 'success');
         $this->insertJobLog(999, 'orphan log');
+        $this->db->exec("INSERT INTO runtime.job_awaited_outages (job_id, connection_config_key, fingerprint, met_at) VALUES (999, 'sonarr', 'print', '2026-12-19')");
 
         $pruner = $this->createPrunerWithDefaults();
         $ref = new ReflectionMethod($pruner, 'prune');
@@ -203,6 +204,7 @@ final class TaskHistoryPrunerTest extends TestCase
 
         $this->assertNull($this->getJobFileStatus(6));
         $this->assertSame(0, $this->countRows('"runtime"."job_logs"', 'job_id = 999'));
+        $this->assertSame(0, $this->countRows('runtime.job_awaited_outages', '1 = 1'));
     }
 
     public function testPruneWithAgeDaysZeroUsesDefaultAndStillPrunes(): void

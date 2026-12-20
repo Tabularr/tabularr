@@ -136,6 +136,7 @@ final class FailedTaskHealthCheck implements HealthCheck
             actionLabel : 'Show Errors',
             dismissable : true,
             fingerprint : (string) $snapshot['max_id'],
+            newestNumber: true,
         );
     }
 

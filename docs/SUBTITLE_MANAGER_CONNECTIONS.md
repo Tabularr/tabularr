@@ -151,8 +151,8 @@ the background runner, is the only reader.
 - A scan that lists a subtitle Bazarr downloaded raises the same toast the trigger raises, through
   `LibraryScanner::takeBazarrArrivals()`, because Bazarr 1.5 names only the video's folder when it
   calls, so the subtitle is first found by the scan its trigger runs.
-- While a subtitle manager connection does not answer, the Health item of the lost connection says
-  that New Subtitles gets no provider or score and that the requests below fail until it answers.
+- While a subtitle manager connection is unavailable, the Health item that names it says
+  that New Subtitles gets no provider or score and that the requests below fail until it is available again.
 - Deleting the connection deletes its rows, through `SubtitleDownloadDataPurge`. The connection
   has no Clear Data, because its rows are read once and nothing reads them again.
 

@@ -73,24 +73,41 @@ class ConnectionReach
     }
 
     /**
-     * Whether these lists name connections, and every one of them is a connection the monitor
-     * holds unavailable, which Settings → Status then names in its own row. A connection a request
-     * failed to read is looked up now, at the end of the run, because the monitor can find it down
-     * while the run still works. An account its server could not give makes the answer no, because
-     * that server answers.
+     * The run's problem when these lists name it whole: connections that gave the run nothing to
+     * read. Null when they name none, and when they name another problem, which is a connection
+     * that answered with an error the monitor does not hold it unavailable for, one whose failure
+     * has no known kind, and an account its server could not give, because that server answers.
+     *
+     * A connection a request failed to read is looked up now, at the end of the run, because the
+     * monitor can find it down while the run still works. One the monitor does not hold then is
+     * answered as waiting, since the monitor may not have found the outage yet. A refused API key
+     * waits too, because the monitor's own probe is refused the same way.
      */
-    public function namesOnlyUnavailable(ConnectionsNotRead ...$lists): bool
+    public function onlyOutages(ConnectionsNotRead ...$lists): ?OnlyConnectionOutages
     {
+        $only = new OnlyConnectionOutages();
         $named = 0;
         foreach ($lists as $list) {
-            $failed = $list->failedConnections();
-            if ($failed === null || $list->accountsNotRead() > 0 || count($this->outages($failed)) < count($failed)) {
-                return false;
+            $failures = $list->failures();
+            if ($failures === null || $list->accountsNotRead() > 0) {
+                return null;
             }
+            $outages = $this->outages(array_column($failures, 'connection'));
+            $waiting = [];
+            foreach ($failures as ['connection' => $connection, 'failure' => $failure, 'metAt' => $metAt]) {
+                if (isset($outages[$connection->id])) {
+                    continue;
+                }
+                if ($failure?->gaveNothing() !== true) {
+                    return null;
+                }
+                $waiting[] = new UnreadConnection($connection->id, ConnectionHealthLedger::fingerprint($connection), $metAt);
+            }
+            $only = OnlyConnectionOutages::both($only, new OnlyConnectionOutages($waiting));
             $named += $list->count();
         }
 
-        return $named > 0;
+        return $named > 0 ? $only : null;
     }
 
     /**

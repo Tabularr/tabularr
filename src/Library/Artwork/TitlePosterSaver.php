@@ -54,7 +54,7 @@ class TitlePosterSaver
         }
         $diagnostics = new ArtworkFetchDiagnostics(quiet: true);
         $image = $this->artwork->savePoster($mediaTitleId, $source, $diagnostics);
-        $unanswered = array_map(strval(...), array_keys($diagnostics->unansweredConnections));
+        $unanswered = $diagnostics->unansweredConnections;
         if ($image === null) {
             return new PosterSave($diagnostics->errors === [] ? PosterSaveOutcome::NoPoster : PosterSaveOutcome::Unanswered, connection: $connection, unanswered: $unanswered);
         }

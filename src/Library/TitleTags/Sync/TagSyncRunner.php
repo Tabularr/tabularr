@@ -7,12 +7,14 @@ namespace App\Library\TitleTags\Sync;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\Remote\TitleTagRemoteRefresher;
+use App\Library\TitleTags\State\UnansweredSends;
 
 /**
  * The per-connection half of a reconcile: read each connection's tags, sync the new ones, and
@@ -99,18 +101,30 @@ final class TagSyncRunner
     }
 
     /**
-     * Whether the connection monitor holds every one of these connections unavailable, by their
-     * row ids, so what waits to be sent to them waits for nothing else.
+     * Why tag changes wait for these connections, by their row ids, when the one reason is that the
+     * connections gave the run nothing to read, else null. `$sends` holds what the run's sends met,
+     * and `$notRead` the connections whose tags the run could not read, which the caller judges.
      *
      * @param list<int> $connectionIds
      */
-    public function areUnavailable(array $connectionIds): bool
+    public function outagesOf(array $connectionIds, UnansweredSends $sends, ConnectionsNotRead $notRead): ?OnlyConnectionOutages
     {
-        return $this->reach !== null && array_all($connectionIds, function (int $id): bool {
+        if ($this->reach === null) {
+            return null;
+        }
+        $unsent = $this->reach->notRead();
+        foreach ($connectionIds as $id) {
             $connection = $this->refresher->registryConnection($id);
+            if ($connection === null) {
+                return null;
+            }
+            if (!$notRead->has($connection->id)) {
+                $metAt = $sends->metAt($id);
+                $unsent->failed($connection, $metAt === null ? null : ConnectionFailure::NoAnswer, $metAt);
+            }
+        }
 
-            return $connection !== null && $this->reach->outages([$connection]) !== [];
-        });
+        return $unsent->isEmpty() ? new OnlyConnectionOutages() : $this->reach->onlyOutages($unsent);
     }
 
     private function syncOne(TagSyncConnection $connection, bool $dryRun, ?ConnectionsNotRead $notRead): TagSyncConnectionOutcome

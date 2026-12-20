@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
-use App\Core\Models\FailureCause;
+use App\Connections\Registry\OnlyConnectionOutages;
 
 /**
  * The {@see TaskOutcome} for a system task: its count, which the Task Dashboard writes under the
@@ -36,9 +36,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
      * @param bool $news true for a run that brings news a person acts on, such as a new version,
      *        which raises a desktop notification even when nobody started the run.
      * @param SystemTaskCount|null $count What the run counted, which the bar shows.
-     * @param bool $onlyUnavailableConnections Whether the only errors are connections the
-     *        connection monitor holds unavailable, as
-     *        {@see \App\Connections\Registry\ConnectionReach::namesOnlyUnavailable()} answers.
+     * @param OnlyConnectionOutages|null $onlyOutages The run's problem when it is only connections
+     *        the run could not read, as
+     *        {@see \App\Connections\Registry\ConnectionReach::onlyOutages()} answers it.
      */
     public function __construct(
         public string $message,
@@ -46,7 +46,7 @@ final readonly class SystemTaskOutcome implements TaskOutcome
         public bool $withErrors = false,
         public bool $news = false,
         public ?SystemTaskCount $count = null,
-        public bool $onlyUnavailableConnections = false,
+        public ?OnlyConnectionOutages $onlyOutages = null,
     ) {}
 
     /** @inheritDoc */
@@ -76,9 +76,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
     }
 
     /** @inheritDoc */
-    public function failureCause(): ?FailureCause
+    public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->withErrors && $this->onlyUnavailableConnections ? FailureCause::UnavailableConnection : null;
+        return $this->withErrors ? $this->onlyOutages : null;
     }
 
     /** @inheritDoc */

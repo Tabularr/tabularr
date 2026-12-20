@@ -855,7 +855,7 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertSame(LockResultKind::Refused, $locked->kind);
         self::assertSame(\App\MediaServer\MetadataLocks\LockRefusal::NotAsked, $locked->refusal);
         self::assertSame([UnbrokenTimes::in('Plex has been unavailable since 2026-12-10 09:00:00.')], $locked->details);
-        self::assertTrue($run->notRead()?->wasLeftOut('Plex'));
+        self::assertTrue($run->notRead()?->wasLeftOut('plex-1'));
     }
 
     public function testTheLocksOfATitleAreCountedForEachServer(): void

@@ -6,12 +6,17 @@ namespace Tests\Integration\Notifications;
 
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionAvailabilityHealthCheck;
+use App\Connections\Registry\ConnectionHealthLedger;
+use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Events\EventFlusher;
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthIssue;
 use App\Core\Health\HealthSeverity;
 use App\Core\Health\SystemHealthService;
 use App\Core\Notices\NoticeKind;
+use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
 use App\Library\Models\ScanStats;
@@ -292,7 +297,125 @@ final class NotificationRaiseSitesTest extends ControllerDatabaseTest
             ['tool.ffmpeg', 'tasks.failed', 'tasks.failed'],
             array_map(fn(NotificationDelivery $d): mixed => $this->field($d, 'data', 'issue', 'key'), $deliveries),
         );
+
+        // The newest run left the count, as one does once Status names the connection it met, and nothing new failed.
+        $runs = static fn(string $newest): array => [new HealthIssue('tasks.failed', HealthSeverity::Warning, 'A task failed', 'Open the task.', dismissable: true, fingerprint: $newest, newestNumber: true)];
+        foreach (['100', '99', '100'] as $newest) {
+            $check->issues = $runs($newest);
+            $pass();
+        }
+        self::assertCount(4, $this->deliveries(), 'Run 100 alone is new.');
+        $check->issues = $runs('101');
+        $pass();
+        self::assertCount(5, $this->deliveries());
         self::assertSame(SettingsPath::Status->value . ' lists an issue: FFmpeg is missing.', $this->field($deliveries[0], 'message'));
+    }
+
+    /**
+     * An unavailable connection is announced by itself, once per outage: not again beside a second
+     * one, nor when another comes back, nor after a restart, a rename, or a check that could not
+     * read, and again when it goes down anew.
+     */
+    public function testEachConnectionThatBecomesUnavailableIsAnnouncedOnce(): void
+    {
+        [$down, $up, $pass, $names] = $this->connectionAlerts();
+
+        $down('lidarr_main', '2026-12-20 04:00:00');
+        self::assertSame(['Lidarr is unavailable'], $pass());
+        self::assertSame([], $pass(), 'The same outage.');
+        self::assertSame([], $pass(true), 'A restart.');
+
+        $down('bazarr_main', '2026-12-20 04:10:00');
+        self::assertSame(['Bazarr is unavailable'], $pass());
+        $names['bazarr_main'] = 'Subtitles';
+        self::assertSame([], $pass(true), 'A rename.');
+
+        self::assertTrue($this->db->exec('ALTER TABLE "runtime"."connection_health_states" RENAME TO "kept"'));
+        self::assertSame([], $pass(), 'A row that could not be read is no problem.');
+        self::assertTrue($this->db->exec('ALTER TABLE "runtime"."kept" RENAME TO "connection_health_states"'));
+        self::assertSame([], $pass(), 'The check reads again.');
+
+        $up('lidarr_main', '2026-12-20 04:20:00');
+        self::assertSame([], $pass(), 'One came back.');
+        $down('lidarr_main', '2026-12-20 04:30:00');
+        self::assertSame(['Lidarr is unavailable'], $pass(), 'A new outage.');
+
+        $up('lidarr_main', '2026-12-20 04:40:00');
+        $up('bazarr_main', '2026-12-20 04:40:00');
+        self::assertSame([], $pass());
+        $down('lidarr_main', '2026-12-20 04:50:00');
+        $down('bazarr_main', '2026-12-20 04:50:10');
+        self::assertSame(['Lidarr and Subtitles are unavailable'], $pass(), 'Two in one pass share one alert.');
+        $down('7', '2026-12-20 04:55:00');
+        self::assertSame(['Seven is unavailable'], $pass(), 'A key that is a number.');
+    }
+
+    /** The version before this one kept only that it had announced the issue, so what began by then is not sent again. */
+    public function testAnUpdateAnnouncesOnlyAConnectionThatWentDownSinceTheLastAlert(): void
+    {
+        [$down, , $pass] = $this->connectionAlerts();
+        $down('lidarr_main', '2026-12-20 04:00:00');
+        $this->insert('runtime.notification_seen_health_issues', ['issue_key' => 'connections.unavailable', 'fingerprint' => '', 'seen_at' => '2026-12-20 04:00:40']);
+        $down('bazarr_main', '2026-12-20 04:10:00');
+
+        self::assertSame(['Bazarr is unavailable'], $pass());
+        self::assertSame([], $pass());
+    }
+
+    /**
+     * The duty over the real check and the real ledger, with three connections and their names. The
+     * third closure makes one pass, with true after a restart, and returns the titles it sent.
+     *
+     * @return array{\Closure(string, string): void, \Closure(string, string): void, \Closure(bool=): list<mixed>, \ArrayObject<array-key, string>}
+     */
+    private function connectionAlerts(): array
+    {
+        $names = new \ArrayObject(['lidarr_main' => 'Lidarr', 'bazarr_main' => 'Bazarr', '7' => 'Seven']);
+        $connections = static fn(): array => array_map(
+            static fn(int|string $id, string $name): Connection => new Connection((string) $id, $name, $id === 'bazarr_main' ? 'bazarr' : 'lidarr', true, 'host', 80, false, '', 'key', ''),
+            array_keys($names->getArrayCopy()),
+            $names->getArrayCopy(),
+        );
+        $registry = self::createStub(ConnectionRegistry::class);
+        $registry->method('getEnabledConnections')->willReturnCallback($connections);
+        $ledger = $this->service(ConnectionHealthLedger::class);
+        $observe = static function (string $id, ?string $failure, string $at) use ($ledger, $connections): void {
+            $connection = array_find($connections(), static fn(Connection $connection): bool => $connection->id === $id);
+            self::assertNotNull($connection);
+            self::assertTrue($ledger->observe($id, ConnectionHealthLedger::fingerprint($connection), $failure, $at, 1)->isSuccess());
+        };
+        $clock = new SettableMonotonicClock();
+        $make = fn(): HealthNotificationDuty => new HealthNotificationDuty(
+            $clock,
+            new SystemHealthService([new ConnectionAvailabilityHealthCheck($registry, $ledger, $this->service(DateFormatterFactory::class), $this->service(ResultHandler::class))], new InMemoryNoticeRepository(), $this->service(ResultHandler::class)),
+            $this->service(NotificationSeenHealthIssueRepository::class),
+            $this->service(NotificationOutbox::class),
+            $this->service(\App\Config\Loading\ConfigSettingsHydrator::class),
+            $this->config,
+            $this->service(ResultHandler::class),
+        );
+        $duty = $make();
+        $told = 0;
+
+        return [
+            static function (string $id, string $at) use ($observe): void {
+                $observe($id, null, substr($at, 0, -2) . '00');
+                $observe($id, 'The service refused its API key.', $at);
+            },
+            static fn(string $id, string $at) => $observe($id, null, $at),
+            function (bool $restarted = false) use (&$duty, &$told, $make, $clock): array {
+                $duty = $restarted ? $make() : $duty;
+                self::assertTrue($duty->tick()->isSuccess());
+                $this->service(EventFlusher::class)->flush();
+                $clock->advance(SettingsRegistry::NOTIFICATIONS_HEALTH_INTERVAL_SECONDS);
+                $titles = array_map(fn(NotificationDelivery $d): mixed => $this->field($d, 'data', 'issue', 'title'), $this->deliveries());
+                $new = array_slice($titles, $told);
+                $told = count($titles);
+
+                return $new;
+            },
+            $names,
+        ];
     }
 
     private function remux(): \App\Tasks\Execution\Models\TaskDefinition

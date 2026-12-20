@@ -52,9 +52,9 @@ final class RecentChangesOutcome
     public int $serverWaitsRead = 0;
 
     /**
-     * @var array<string, int> the media servers that did not answer some of the requests for the
-     *      titles the run read by themselves after the last connection, by name, each with the
-     *      number of those requests, whose titles the next run reads again
+     * @var array<string, array{name: string, requests: int}> the media servers that did not answer
+     *      some of the requests for the titles the run read by themselves after the last connection,
+     *      by config key, each with the number of those requests, whose titles the next run reads again
      */
     public array $unansweredTitleReads = [];
 
@@ -117,11 +117,11 @@ final class RecentChangesOutcome
 
     /**
      * Puts a media server that did not answer `$requests` of the requests for the titles the run
-     * read by themselves in the outcome.
+     * read by themselves in the outcome, by its config key and the name the sentence gives it.
      */
-    public function titleReadsNotAnswered(string $connection, int $requests): void
+    public function titleReadsNotAnswered(string $key, string $name, int $requests): void
     {
-        $this->unansweredTitleReads[$connection] = ($this->unansweredTitleReads[$connection] ?? 0) + $requests;
+        $this->unansweredTitleReads[$key] = ['name' => $name, 'requests' => ($this->unansweredTitleReads[$key]['requests'] ?? 0) + $requests];
     }
 
     /**
@@ -176,7 +176,7 @@ final class RecentChangesOutcome
                 $this->serverWaitsRead === 1 ? 'its' : 'their',
             );
         }
-        foreach ($this->unansweredTitleReads as $connection => $requests) {
+        foreach ($this->unansweredTitleReads as ['name' => $connection, 'requests' => $requests]) {
             $parts[] = sprintf(
                 '%s did not answer %s of the requests for the titles it read by themselves, so the next run reads those titles again.',
                 $connection,

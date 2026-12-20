@@ -120,7 +120,7 @@ final class RuntimeDatabaseTest extends TestCase
         $info->finalize();
 
         $this->assertSame(
-            ['connection_config_key', 'fingerprint', 'status', 'consecutive_failures', 'last_checked_at', 'state_changed_at', 'failure_message'],
+            ['connection_config_key', 'fingerprint', 'status', 'consecutive_failures', 'last_checked_at', 'state_changed_at', 'failure_message', 'last_answered_at'],
             $columns,
         );
         $main->close();

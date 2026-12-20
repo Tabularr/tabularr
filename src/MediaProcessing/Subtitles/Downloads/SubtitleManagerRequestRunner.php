@@ -9,6 +9,7 @@ use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Files\FileStamp;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
@@ -101,7 +102,7 @@ class SubtitleManagerRequestRunner
      *
      * @param list<int> $requestIds
      * @param callable(int): bool $wait waits this many seconds, and answers false when the run is to stop
-     * @return Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: ConnectionsNotRead, onlyUnavailable: bool}> `onlyUnavailable` says whether every request that did not end done failed for a subtitle manager the connection monitor holds unavailable
+     * @return Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: ConnectionsNotRead, onlyOutages: ?OnlyConnectionOutages}> `onlyOutages` is the run's problem when every request that did not end done failed for a subtitle manager that gave it nothing to read, as {@see ConnectionReach::onlyOutages()} answers it
      */
     public function run(array $requestIds, callable $wait): Result
     {
@@ -147,7 +148,7 @@ class SubtitleManagerRequestRunner
                 $byManager => $declined++,
                 default => $failed++,
             };
-            if ($state !== SubtitleManagerRequestState::Done && !$byManager && is_array($target) && $notRead->has($target['connection']->name)) {
+            if ($state !== SubtitleManagerRequestState::Done && !$byManager && is_array($target) && $notRead->has($target['connection']->id)) {
                 $unreached++;
             }
             $stopped = $stop;
@@ -156,7 +157,7 @@ class SubtitleManagerRequestRunner
             $this->notifier->requestsEnded($sent, self::endedSentence($action, array_keys($names), $done, count($sent), $messages), $done === count($sent));
         }
 
-        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyUnavailable' => $declined === 0 && $failed > 0 && $failed === $unreached && $this->reach->namesOnlyUnavailable($notRead)], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
+        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyOutages' => $declined === 0 && $failed > 0 && $failed === $unreached ? $this->reach->onlyOutages($notRead) : null], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
     }
 
     /**
@@ -335,14 +336,14 @@ class SubtitleManagerRequestRunner
     {
         // A subtitle manager left out for an earlier request is still the one the monitor holds,
         // so its later requests say so too, rather than that it did not answer, which it was never asked.
-        if ($notRead->wasLeftOut($connection->name) || !$notRead->has($connection->name) && $this->reach->heldUnavailable($connection, $notRead)) {
-            $since = rtrim($notRead->briefly($connection->name), '.');
+        if ($notRead->wasLeftOut($connection->id) || !$notRead->has($connection->id) && $this->reach->heldUnavailable($connection, $notRead)) {
+            $since = rtrim($notRead->briefly($connection->id), '.');
             $because = ' was not sent, because ' . ($since !== '' ? $since : $connection->name . ' is unavailable')
                 . '. Check ' . $connection->name . NameMark::fromStars(' on the *Connections* page of *Settings*, and try again once it is available.');
 
             return SubtitleRequestSentence::named('The request' . $because, $name, 'The request about ' . $name . $because);
         }
-        if ($notRead->has($connection->name)) {
+        if ($notRead->has($connection->id)) {
             return SubtitleRequestSentence::named($connection->name . ' did not answer an earlier request of this run, so Tabularr did not send this one.', $name, $connection->name . ' did not answer an earlier request of this run, so Tabularr did not send the request about ' . $name . '.');
         }
 

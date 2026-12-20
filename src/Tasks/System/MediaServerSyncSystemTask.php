@@ -234,8 +234,8 @@ final class MediaServerSyncSystemTask implements ExecutableTask
             ->log($this->resultHandler, __METHOD__);
         $message = trim($notRead->sentences('nothing was read from it', 'nothing was read from them') . ' ' . $message);
         // A server read in part, and a paused one, answer, so Settings → Status names neither.
-        $onlyUnavailable = $failedConnections > 0 && $partlyRead === 0 && $paused === [] && $this->reach->namesOnlyUnavailable($notRead);
-        $outcome = new SystemTaskOutcome($message, $titles > 0 || $files > 0 || $failedConnections > 0, $failedConnections > 0, count: $count, onlyUnavailableConnections: $onlyUnavailable);
+        $onlyOutages = $partlyRead === 0 && $paused === [] ? $this->reach->onlyOutages($notRead) : null;
+        $outcome = new SystemTaskOutcome($message, $titles > 0 || $files > 0 || $failedConnections > 0, $failedConnections > 0, count: $count, onlyOutages: $onlyOutages);
         $this->logger->debug($outcome->terminalMessage(), LogCategory::forClass(self::class));
 
         return Result::successWithObject(
