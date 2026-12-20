@@ -191,6 +191,10 @@ final class TempDirectoryNamesTest extends TestCase
     {
         yield 'a remux' => ['Movie.a1b2c3d4.mkv', ['Movie.mkv', 'Other.mkv'], ['Movie.mkv']];
         yield 'a conversion' => ['Movie.a1b2c3d4.mp4', ['Movie.mkv'], ['Movie.mkv']];
+        yield 'a waiting remux' => ['.Movie.a1b2c3d4.mkv', ['Movie.mkv', 'Other.mkv'], ['Movie.mkv']];
+        yield 'a waiting output of a name with an underscore' => ['.-_Movie.a1b2c3d4.mkv', ['_Movie.mkv', 'Movie.mkv'], ['_Movie.mkv']];
+        yield 'a waiting output of a name with a dot' => ['..Movie.a1b2c3d4.mkv', ['.Movie.mkv'], ['.Movie.mkv']];
+        yield 'a waiting output with no file to be made from' => ['.Show - S01E02.7be41a0c.mp4', ['Show - S01E03.mkv'], []];
         yield 'no file to be made from' => ['Show - S01E02.7be41a0c.mp4', ['Show - S01E03.mkv'], []];
         yield 'no segment' => ['Movie.mkv', ['Movie.mkv'], []];
         yield 'a staged copy' => ['Movie.mkv.a1b2c3d4', ['Movie.mkv'], ['Movie.mkv']];
@@ -200,7 +204,37 @@ final class TempDirectoryNamesTest extends TestCase
         yield 'two segments, an output' => ['Clip.deadbeef.a1b2c3d4', ['Clip.mkv'], ['Clip.mkv']];
         $long = str_repeat('x', 250);
         yield 'cut to fit' => [FittedFileName::fit('', $long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
+        yield 'a waiting name cut to fit' => [TempDirectoryNames::waitingName($long, '.a1b2c3d4.mkv'), [$long . '.mkv', str_repeat('x', 249) . '.mkv'], [$long . '.mkv']];
         yield 'a staged copy cut to fit' => [FittedFileName::fit('', $long . '.mkv', '.a1b2c3d4'), [$long . '.mkv'], [$long . '.mkv']];
+    }
+
+    /** @return iterable<string, array{string, string, string}> The stem, the rest of the name, and the waiting name. */
+    public static function waitingNames(): iterable
+    {
+        yield 'an output' => ['Movie.2020', '.a1b2c3d4.mkv', '.Movie.2020.a1b2c3d4.mkv'];
+        yield 'a name that starts with a dot' => ['.Movie', '.a1b2c3d4.mkv', '..Movie.a1b2c3d4.mkv'];
+        // Samba refuses every name that starts with "._" where its Mac support is on.
+        yield 'a name that starts with an underscore' => ['_Movie', '.a1b2c3d4.mkv', '.-_Movie.a1b2c3d4.mkv'];
+    }
+
+    /**
+     * Plex reads each file of a folder that a library scan names, a hidden folder included, unless the
+     * file's own name starts with a dot.
+     */
+    #[DataProvider('waitingNames')]
+    public function testAWaitingNameStartsWithADotAndKeepsItsExtensionLast(string $stem, string $rest, string $expected): void
+    {
+        self::assertSame($expected, TempDirectoryNames::waitingName($stem, $rest));
+    }
+
+    public function testAWaitingNameNearTheLimitStillFitsAndKeepsItsExtension(): void
+    {
+        foreach (['n', '_', 'é'] as $letter) {
+            $name = TempDirectoryNames::waitingName(str_repeat($letter, 251), '.a1b2c3d4.mkv');
+
+            self::assertLessThanOrEqual(255, strlen($name));
+            self::assertMatchesRegularExpression('/^\.[^_].*~[0-9a-f]{8}\.a1b2c3d4\.mkv$/', $name);
+        }
     }
 
     /** Files wait in this folder while files trade names, and no scan may take one for an episode. */

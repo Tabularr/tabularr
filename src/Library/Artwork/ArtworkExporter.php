@@ -315,7 +315,7 @@ final readonly class ArtworkExporter
     private function install(string $path, array $existing, string $body, string $prefix, ArtworkExportProgress $progress): bool
     {
         $tempDir = TempDirectoryNames::outputTempDirectoryFor(dirname($path));
-        $tempImage = $tempDir . '/' . basename($path);
+        $tempImage = $tempDir . '/' . TempDirectoryNames::waitingNameOf($path);
         $failed = static function (string $text) use ($progress, $prefix): bool {
             $progress->details[] = ['text' => $prefix . $text, 'action' => 'fact'];
 

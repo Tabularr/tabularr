@@ -15,8 +15,9 @@ namespace App\Core\Files;
  *
  * The name is `.tmp` rather than a product-branded one, because the app's release name is
  * not settled and a directory in the user's library is the last place to bake a guess
- * into. The leading dot is what makes the directory hidden on Samba and skipped by Plex,
- * Sonarr, Radarr, Lidarr, Jellyfin and Emby.
+ * into. The leading dot hides the directory on Samba, on Linux, and on a Mac. It does not keep
+ * Plex from a file in it when a library scan names the directory itself, so a file that waits in
+ * it also takes a {@see waitingName()} or an ending that no media server reads.
  */
 final class TempDirectoryNames
 {
@@ -53,12 +54,18 @@ final class TempDirectoryNames
 
     /**
      * The end of the name of the hidden folder a person's files wait in while files trade names, see
-     * {@see \App\Library\Rename\NameTrades}. Each file keeps its own name in it. The folder is hidden
+     * {@see \App\Library\Rename\NameTrades}. Each file has its own {@see waitingName()} in it. The folder is hidden
      * because Sonarr's library scan takes any other file for an extra of an episode when the episode is in
      * its name, whatever its ending. The owed work ledger says which name each file takes, so nothing
      * removes one of these folders by its name while it holds a file.
      */
     public const string TRADING_NAMES_SUFFIX = '.trading-names';
+
+    /** The start of the name of a file that waits in a hidden folder, see {@see waitingName()}. */
+    private const string WAITING_PREFIX = '.';
+
+    /** What {@see WAITING_PREFIX} is before a name that starts with an underscore. */
+    private const string BEFORE_UNDERSCORE = '.-';
 
     /**
      * True when any segment of the path is the output temp directory.
@@ -114,6 +121,33 @@ final class TempDirectoryNames
         return $segment;
     }
 
+    /**
+     * The name a file waits under in a hidden folder until it takes its place: a dot, `$stem`, and
+     * `$rest`, which ends with the file's own extension, cut to fit one file name.
+     *
+     * The folder alone hides nothing from Plex. A library scan of a folder above skips a hidden
+     * folder, but a library scan that names the hidden folder itself reads it, and a program that
+     * watches a library for Plex names the folder of every file that appears. Plex leaves out a file
+     * whose own name starts with a dot in either scan. docs/MEDIA_SERVERS.md "What each app reads in a
+     * hidden folder" has the measurements. The extension stays last because FFmpeg chooses the
+     * container by it, and because another program opens the file by it.
+     *
+     * A stem that starts with an underscore takes a hyphen after the dot, because Samba refuses a name
+     * that starts with `._` where its support for Macs is on.
+     */
+    public static function waitingName(string $stem, string $rest): string
+    {
+        return FittedFileName::fit(str_starts_with($stem, '_') ? self::BEFORE_UNDERSCORE : self::WAITING_PREFIX, $stem, $rest);
+    }
+
+    /** The {@see waitingName()} of the file or folder at `$path`, whose own name it keeps after the dot. */
+    public static function waitingNameOf(string $path): string
+    {
+        $extension = pathinfo($path, PATHINFO_EXTENSION);
+
+        return self::waitingName(pathinfo($path, PATHINFO_FILENAME), $extension === '' ? '' : '.' . $extension);
+    }
+
     /** True when a file name holds a {@see uniqueSegment()}, as every file the app writes into an output temp directory does. */
     public static function isAppOutputName(string $name): bool
     {
@@ -147,27 +181,48 @@ final class TempDirectoryNames
         }
         $byName = array_fill_keys($names, true);
         $sources = [];
-        foreach ($segments[0] as [, $offset]) {
-            $stem = substr($candidate, 0, $offset);
-            $suffix = substr($candidate, $offset);
-            $staged = strlen($suffix) === 9;
-            $sources = [...$sources, ...($byStem[$stem] ?? [])];
-            if ($staged && isset($byName[$stem])) {
-                $sources[] = $stem;
-            }
-            // A name cut to fit ends its stem with a tilde and eight hex of the whole stem's hash,
-            // so only the names that fit to the candidate are its sources.
-            if (preg_match('/~[0-9a-f]{8}$/', $stem) === 1) {
-                foreach ($names as $name) {
-                    if (FittedFileName::fit('', pathinfo($name, PATHINFO_FILENAME), $suffix) === $candidate
-                        || ($staged && FittedFileName::fit('', $name, $suffix) === $candidate)) {
-                        $sources[] = $name;
+        foreach (self::waitingStarts($candidate) as $prefix) {
+            foreach ($segments[0] as [, $offset]) {
+                $stem = substr($candidate, strlen($prefix), $offset - strlen($prefix));
+                $suffix = substr($candidate, $offset);
+                $staged = strlen($suffix) === 9;
+                $sources = [...$sources, ...($byStem[$stem] ?? [])];
+                if ($staged && isset($byName[$stem])) {
+                    $sources[] = $stem;
+                }
+                // A name cut to fit ends its stem with a tilde and eight hex of the whole stem's hash,
+                // so only the names that fit to the candidate are its sources.
+                if (preg_match('/~[0-9a-f]{8}$/', $stem) === 1) {
+                    foreach ($names as $name) {
+                        if (FittedFileName::fit($prefix, pathinfo($name, PATHINFO_FILENAME), $suffix) === $candidate
+                            || ($staged && FittedFileName::fit($prefix, $name, $suffix) === $candidate)) {
+                            $sources[] = $name;
+                        }
                     }
                 }
             }
         }
 
         return array_values(array_unique($sources));
+    }
+
+    /**
+     * What may stand before the stem in an output's name: nothing, as in the outputs of earlier
+     * versions and in a staged copy, and what {@see waitingName()} puts there.
+     *
+     * @return list<string>
+     */
+    private static function waitingStarts(string $name): array
+    {
+        $starts = [''];
+        if (str_starts_with($name, self::WAITING_PREFIX)) {
+            $starts[] = self::WAITING_PREFIX;
+        }
+        if (str_starts_with($name, self::BEFORE_UNDERSCORE . '_')) {
+            $starts[] = self::BEFORE_UNDERSCORE;
+        }
+
+        return $starts;
     }
 
     /** True when a name is one a copy to another disk is staged under, which ends with a {@see uniqueSegment()}. */
