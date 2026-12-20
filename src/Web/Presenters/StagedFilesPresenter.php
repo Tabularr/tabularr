@@ -34,9 +34,9 @@ use App\Web\Config\Icon;
  * The Staged Files page's view model: its totals, the task pills, the run menu, and one row
  * per original waiting for a decision on the page a {@see StagedFilesQuery} asks for. A row
  * whose task was unsure of its output carries the reason, and the Needs a look pill counts
- * those rows. A row whose own run is putting its output in place right now reads Installing, is
- * not counted under Needs a look, and takes no decision until its run ends. The totals, pills and
- * runs cover every waiting row, from a {@see WaitingRowsSummary} the database sums, and only the
+ * those rows. A row whose own run is putting its output in place right now reads Installing and
+ * takes no decision until its run ends, so the page lists it and no count holds it. The totals,
+ * pills and runs cover every waiting row, from a {@see WaitingRowsSummary} the database sums, and only the
  * page's rows are read and presented, because presenting one reads its outputs' sizes from disk.
  *
  * Every row carries what its Outputs panel shows, because that comes from the row itself. A
@@ -47,9 +47,10 @@ use App\Web\Config\Icon;
  *
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
- * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, taskIcon: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
+ *     installing: int,
  *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
  *     needsLook: int,
  *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
@@ -66,6 +67,9 @@ final class StagedFilesPresenter
 
     /** Within this fraction of the original, an output reads as the same size. */
     private const float SAME_SIZE_TOLERANCE = 0.005;
+
+    /** A row shows the bar and the percentage once its size changed by more than one part in this many, which is 1 percent. */
+    private const int SHOWN_CHANGE_DIVISOR = 100;
 
     public function __construct(
         private readonly TaskRegistry  $taskRegistry,
@@ -112,8 +116,8 @@ final class StagedFilesPresenter
             if ($row->report !== null) {
                 $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
             }
-            [$label, $icon] = $this->task($row->taskKey);
-            $presented[] = $this->row($row, $label, $icon, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
+            [$label] = $this->task($row->taskKey);
+            $presented[] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
         // Originals, Outputs, and Change count only the rows that replace a file, and the files
@@ -133,6 +137,9 @@ final class StagedFilesPresenter
                 'replaces'  => $replaces,
                 'added'     => $summary->addedBytes > 0 ? '+' . $this->bytes->format($summary->addedBytes) : '',
             ],
+            // The rows being installed count as waiting nowhere, so the page is told of them apart,
+            // and still draws its list when they are all it has.
+            'installing' => count($beingInstalled),
             'pills'  => $pills,
             'needsLook' => $summary->needsLook,
             'runs'   => array_values($runs),
@@ -219,8 +226,17 @@ final class StagedFilesPresenter
         return $output < $original ? 'smaller' : 'larger';
     }
 
+    /**
+     * Whether the output's size differs from the original's by more than 1 percent, decided from
+     * the exact sizes, because a percentage rounded to a whole number is off by up to half of one.
+     */
+    private static function sizeChanged(int $output, int $original): bool
+    {
+        return $original > 0 && abs($output - $original) * self::SHOWN_CHANGE_DIVISOR > $original;
+    }
+
     /** @return StagedRowView */
-    private function row(StagedOutput $row, string $label, string $icon, bool $accepting, bool $trashed, bool $installing = false): array
+    private function row(StagedOutput $row, string $label, bool $accepting, bool $trashed, bool $installing = false): array
     {
         $outputs = [];
         $partSubtitles = [];
@@ -276,7 +292,6 @@ final class StagedFilesPresenter
             'jobId'        => $row->jobId,
             'taskKey'       => $row->taskKey,
             'taskLabel'    => $label,
-            'taskIcon'     => $icon,
             'stagedAt'     => $row->stagedAt,
             'mediaFileId'  => $row->mediaFileId,
             'fileName'     => $sourceName,
@@ -288,6 +303,7 @@ final class StagedFilesPresenter
             'outputBytes'  => $row->bytes,
             'size'         => [
                 'added'    => $adds,
+                'changed'  => self::sizeChanged($row->bytes, $replaced),
                 'original' => $this->bytes->format($replaced),
                 'output'   => $this->bytes->format($row->bytes),
                 'percent'  => self::percent($row->bytes, $replaced),
@@ -367,8 +383,8 @@ final class StagedFilesPresenter
 
     /**
      * The report's sentences, which the task monitor shows below the file, such as why a split's
-     * cut is where it is. The reason a look is asked for is left out, because the row's warn line
-     * gives it.
+     * cut is where it is. The reason a look is asked for is left out, because the row's own warning
+     * line gives it.
      *
      * @return list<string>
      */
@@ -537,8 +553,8 @@ final class StagedFilesPresenter
     }
 
     /**
-     * The subtitle files that go to the trash whole, without those the Needs a look line at the top
-     * of Outputs already names, so the panel says it once. The line names them as the split wrote
+     * The subtitle files that go to the trash whole, without those the Needs a look line of the row
+     * already names, so the row says it once. The line names them as the split wrote
      * it, "The subtitle file A cannot be cut", or "The subtitle files A, B, and C cannot be cut",
      * so a file counts as named only where a whole entry of that list is its file name, and a file
      * whose file name merely ends like a named one keeps its sentence.
