@@ -368,6 +368,57 @@ final class StagedOutputRepositoryTest extends TestCase
     }
 
     /**
+     * The top bar, the page's totals, chips, and menu of runs, the history's count of a run, and
+     * the size warning all count the same rows: every row that waits for a decision, with or
+     * without a reason to look at it, while its run works and after it. Only a row its own run is
+     * putting in place is left out of them all, because it waits for nobody until that run ends.
+     */
+    public function testEveryReadCountsTheSameWaitingRowsWhileTheirRunWorksAndAfterIt(): void
+    {
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, plan_json TEXT)');
+        $split = TaskKeys::of(SplitMultiEpisodeFile::class);
+        $convert = TaskKeys::of(ConvertToMkv::class);
+        $this->db->exec("INSERT INTO jobs VALUES (12, '{$split}', 'running', NULL), (13, '{$convert}', 'completed', NULL), (14, '{$convert}', 'cancel_requested', NULL)");
+        $repository = $this->repository();
+        $bytes = 1;
+        foreach ([
+            [12, $split, null], [12, $split, 'The cut is unsure.'], [12, $split, StagedOutputRepository::INSTALL_UNFINISHED],
+            [13, $convert, null], [13, $convert, 'A subtitle was left out.'], [13, $convert, StagedOutputRepository::INSTALL_UNFINISHED],
+            [14, $convert, StagedOutputRepository::INSTALL_UNFINISHED],
+        ] as $at => [$job, $task, $reason]) {
+            $file = '/tv/' . $at . '.mkv';
+            self::assertSucceeded($repository->stage($job, $task, 40 + $at, $file, 1000, 1, [new StagedFile('/tv/.tmp/' . $at . '.mkv', $file, StagedFileRole::Replacement)], null, $bytes, $reason));
+            $bytes *= 10;
+        }
+        $counted = static function () use ($repository): array {
+            $summary = self::assertSucceeded($repository->waitingSummary(self::assertSucceeded($repository->idsBeingInstalled())));
+
+            return [
+                'top bar' => self::assertSucceeded($repository->countWaiting()),
+                'page' => $summary->count,
+                'needs a look' => $summary->needsLook,
+                'originals' => $summary->originalBytes,
+                'outputs' => $summary->outputBytes,
+                'chips' => array_column($summary->tasks, 'count', 'taskKey'),
+                'menu of runs' => array_column($summary->runs, 'count', 'jobId'),
+                'history' => self::assertSucceeded($repository->countsByJob([12, 13, 14])),
+                'size warning' => self::assertSucceeded($repository->totalBytes()),
+            ];
+        };
+
+        self::assertEquals([
+            'top bar' => 5, 'page' => 5, 'needs a look' => 3, 'originals' => 5000, 'outputs' => 111_011,
+            'chips' => [$split => 2, $convert => 3], 'menu of runs' => [12 => 2, 13 => 3], 'history' => [12 => 2, 13 => 3], 'size warning' => 111_011,
+        ], $counted(), 'while runs 12 and 14 work, the two rows they are putting in place wait for nobody');
+
+        $this->db->exec("UPDATE jobs SET status = 'canceled' WHERE id IN (12, 14)");
+        self::assertEquals([
+            'top bar' => 7, 'page' => 7, 'needs a look' => 5, 'originals' => 7000, 'outputs' => 1_111_111,
+            'chips' => [$split => 3, $convert => 4], 'menu of runs' => [12 => 3, 13 => 3, 14 => 1], 'history' => [12 => 3, 13 => 3, 14 => 1], 'size warning' => 1_111_111,
+        ], $counted(), 'an install whose run ended waits for Accept or Reject like any other row');
+    }
+
+    /**
      * The rows an unfinished Accept run covers come from its plan. A finished run, another
      * task's plan and a row id no plan names are not among them.
      */
