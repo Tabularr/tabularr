@@ -237,6 +237,20 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * A conversion's sentence about the sizes before and after repeats what the row's sizes show,
+     * so the row leaves it out, while the task monitor, which shows no sizes, keeps it.
+     */
+    public function testARowLeavesOutTheReportsSentenceAboutTheSizesItShows(): void
+    {
+        $report = \App\Tasks\User\Convert\ConversionReport::of('/tv/Show/ep.mp4', '/tv/Show/.tmp/ep.1a2b3c4d.mkv', 4_820_000_000, 4_800_000_000)
+            ->withDetail(FileReportDetail::text('Another sentence of the run.'));
+        $row = new StagedOutput(1, 12, TaskKeys::of(\App\Tasks\User\Convert\ConvertToMkv::class), 41, '/tv/Show/ep.mp4', 4_820_000_000, 1, [], 4_800_000_000, '2026-09-24 10:00:00', $report);
+
+        self::assertSame(['Another sentence of the run.'], $this->present($this->presenter(), [$row], [])['rows'][0]['notes']);
+        self::assertSame('4.49 GB to 4.47 GB, about the same size', $report->details[0]->text);
+    }
+
+    /**
      * A row says what the task monitor says below the file: the report's sentences, such as why a
      * split's cut is where it is, apart from the reason a look is asked for, which the row's warn
      * line already gives.

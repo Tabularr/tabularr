@@ -21,6 +21,22 @@ final class ConversionReportTest extends TestCase
         self::assertSame('3.73 GB to 3.35 GB, 10% smaller', $report->details[0]->text);
     }
 
+    /**
+     * The sentence about the sizes says that it states them, which a stored report keeps, so a
+     * page that shows the sizes beside the report can leave it out.
+     */
+    public function testTheSizeSentenceSaysItStatesTheSizes(): void
+    {
+        $report = ConversionReport::of('/tv/Show/ep.mp4', '/tv/Show/.tmp/ep.1a2b3c4d.mkv', 4_000_000_000, 3_600_000_000);
+
+        self::assertTrue($report->details[0]->sizes);
+        $stored = \App\Tasks\Batch\Results\FileReport::fromJson($report->toJson(), $problem);
+        self::assertNull($problem);
+        self::assertTrue($stored?->details[0]->sizes);
+        self::assertFalse(\App\Tasks\Batch\Results\FileReportDetail::text('Another sentence.')->sizes);
+        self::assertTrue($stored?->details[0]->withFormats([['kind' => 'video', 'format' => 'AVC']])->withWordsMapped(static fn(string $text): string => $text)->sizes);
+    }
+
     public function testARemuxKeepsItsContainer(): void
     {
         $report = ConversionReport::of('/tv/Show/ep.mkv', '/tv/Show/.tmp/ep.1a2b3c4d.mkv', 1_000, 1_001);
