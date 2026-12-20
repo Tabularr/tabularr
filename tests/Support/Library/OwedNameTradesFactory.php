@@ -8,14 +8,21 @@ use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\VolumeIdentity;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
+use App\Core\Process\RuntimeProcessContext;
 use App\Core\Utils\ResultHandler;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedNameTradeRepository;
+use App\Library\Rename\OwedRenameRows;
+use App\Library\Rename\ShortenedFileNameRepository;
+use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Processors\StoppedNameTrades;
+use App\Tasks\Batch\Processors\StoppedRenameFolders;
+use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\User\Rename\RecordedTrades;
 use PHPUnit\Framework\Assert;
 use Tests\Support\FileTransferFactory;
@@ -28,9 +35,13 @@ final class OwedNameTradesFactory
     public readonly SqliteConnection $db;
     public readonly OwedNameTradeRepository $repository;
 
+    /** The run a row written here is of. */
+    public readonly RuntimeProcessContext $process;
+
     public function __construct()
     {
         $this->db = new SqliteConnection(':memory:');
+        $this->process = new RuntimeProcessContext();
         Assert::assertTrue($this->db->exec("ATTACH DATABASE ':memory:' AS runtime"));
         RuntimeOwedWorkViews::createWithLedger($this->db);
         $database = new class ($this->db) extends MainDatabase {
@@ -43,7 +54,7 @@ final class OwedNameTradesFactory
                 return $this->connection;
             }
         };
-        $this->repository = new OwedNameTradeRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()));
+        $this->repository = new OwedNameTradeRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $this->process, new VolumeIdentity()));
     }
 
     /** The service over these trades, which moves files with `$fileTransfer`. */
@@ -71,13 +82,19 @@ final class OwedNameTradesFactory
     /**
      * The step that finishes the trades of a stopped run, whose library rows `$libraryRows` has follow.
      *
-     * @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf
+     * @param \Closure(ProcessIdentity): ProcessPresence $presenceOf
      */
-    public function stopped(StoppedMoveLibraryRows $libraryRows, ?SpyLogger $logger = null, ?\Closure $presenceOf = null): StoppedNameTrades
-    {
-        $logger ??= new SpyLogger();
-
-        return new StoppedNameTrades($this->repository, $this->trades(logger: $logger), $libraryRows, new ResultHandler($logger), $logger, $presenceOf);
+    public function stopped(
+        StoppedMoveLibraryRows $libraryRows,
+        SpyLogger $logger,
+        \Closure $presenceOf,
+        StoppedRunRecord $runRecord,
+        UnfinishedManagerRenames $managerRenames,
+        StoppedRenameFolders $folders,
+        ShortenedFileNameRepository $shortenedNames,
+        ?FileTransfer $fileTransfer = null,
+    ): StoppedNameTrades {
+        return new StoppedNameTrades($this->repository, $this->trades($fileTransfer, $logger), $libraryRows, $folders, $managerRenames, $runRecord, $shortenedNames, new ResultHandler($logger), $logger, $presenceOf);
     }
 
     public function count(): int

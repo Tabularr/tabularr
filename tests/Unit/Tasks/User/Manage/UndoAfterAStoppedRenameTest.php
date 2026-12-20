@@ -9,7 +9,6 @@ use App\Config\Config;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
-use App\Core\Process\ProcessPresence;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -24,10 +23,13 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
@@ -49,6 +51,7 @@ use Tests\Support\Tasks\CreatesMigratedJobDatabase;
  */
 final class UndoAfterAStoppedRenameTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use CreatesMigratedJobDatabase;
 
     /** The stopped rename is job 1 of the migrated database and the Undo is job 2. */
@@ -63,7 +66,8 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     protected function setUp(): void
     {
         $this->createJobDatabase();
-        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()));
+        $this->db->exec("UPDATE jobs SET task_key = 'ee3206ea', status = 'canceled' WHERE id = " . self::STOPPED_JOB);
+        $this->owed = new OwedSidecarMoveRepository($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Library\Owed\OwedWorkLedger($this->library, $this->logger, new SqliteRunnerFactory()), new \App\Library\Rename\OwedRenameRows($this->library, $this->logger, new SqliteRunnerFactory(), new \App\Core\Process\RuntimeProcessContext(), new \App\Core\Files\VolumeIdentity()));
         $this->results = new TaskResultRepository($this->library, new SqliteRunnerFactory(), $this->logger, new JobListedFileRepository($this->library, new SqliteRunnerFactory(), $this->logger));
         $this->folder = $this->createTemporaryDirectory('undo-stopped-rename');
     }
@@ -172,17 +176,11 @@ final class UndoAfterAStoppedRenameTest extends TestCase
 
     private function recovery(): StoppedSidecarMoves
     {
-        return new StoppedSidecarMoves(
+        return self::stoppedRenames(
             $this->owed,
-            $this->sidecarFiles(),
-            FileTransferFactory::sameDevice(),
-            $this->results,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
-            new ResultHandler($this->logger),
-            $this->logger,
-            self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
-            (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class)),
-            static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === 0 ? ProcessPresence::Gone : ProcessPresence::Running,
+            results: $this->results,
+            runRecord: new StoppedRunRecord($this->results, new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), new TaskRegistry()), new TaskRegistry(), new ResultHandler($this->logger)),
+            logger: $this->logger,
         );
     }
 

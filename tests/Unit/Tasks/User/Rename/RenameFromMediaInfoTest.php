@@ -25,12 +25,10 @@ use App\MediaProcessing\Metadata\VersionTagStyle;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
-use App\Tasks\Batch\Processors\StoppedSidecarMoves;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
-use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\AudioLanguageTag;
 use App\Tasks\User\Rename\RenameFromMediaInfo;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +49,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  */
 final class RenameFromMediaInfoTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
@@ -523,10 +522,7 @@ final class RenameFromMediaInfoTest extends TestCase
 
         // The worker that wrote the row is gone, as one a person ends is.
         self::assertTrue($owed->db->exec('UPDATE owed_sidecar_moves SET worker_pid = 0'));
-        $results = self::createStub(TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
         self::assertSame(3, $moved);
         foreach (['-thumb.jpg', '.en.srt', '.nfo'] as $suffix) {

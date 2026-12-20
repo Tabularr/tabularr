@@ -694,9 +694,10 @@ class SidecarFiles
      *
      * @param list<string> $held Sidecars that stay, because the caller archives them.
      * @param (\Closure(string): string)|null $ownEnding
+     * @param bool $byMediaManager Whether Sonarr or Radarr renames the video, which it may still do after the run ended.
      * @return Result<int>
      */
-    public function writeDown(string $oldVideoPath, string $newVideoPath, ?LongNameMode $override = null, array $held = [], ?\Closure $ownEnding = null): Result
+    public function writeDown(string $oldVideoPath, string $newVideoPath, ?LongNameMode $override = null, array $held = [], ?\Closure $ownEnding = null, bool $byMediaManager = false): Result
     {
         if (PathNormalizer::normalize($oldVideoPath) === PathNormalizer::normalize($newVideoPath)) {
             return Result::successWithInt(0, 'The video keeps its path, so no sidecar is left behind.', LogLevel::Debug)
@@ -705,7 +706,7 @@ class SidecarFiles
         // The rename that follows logs each sidecar that stays at the level a person reads.
         $planned = $this->freeMoves($oldVideoPath, $newVideoPath, $override, $held, LogLevel::Debug, $ownEnding)->log($this->resultHandler, __METHOD__);
 
-        return $this->writeDownMoves($oldVideoPath, $newVideoPath, $planned->isSuccess() ? $planned->getValue() : []);
+        return $this->writeDownMoves($oldVideoPath, $newVideoPath, $planned->isSuccess() ? $planned->getValue() : [], $byMediaManager);
     }
 
     /**
@@ -716,13 +717,13 @@ class SidecarFiles
      * @param list<SidecarMove> $moves
      * @return Result<int>
      */
-    public function writeDownMoves(string $oldVideoPath, string $newVideoPath, array $moves): Result
+    public function writeDownMoves(string $oldVideoPath, string $newVideoPath, array $moves, bool $byMediaManager = false): Result
     {
         if ($moves === []) {
             return Result::successWithInt(0, 'No sidecar follows ' . LogText::name(basename($newVideoPath)) . ', so none is written down.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $written = $this->owedMoves->write($oldVideoPath, $newVideoPath, $moves, ProcessIdentity::current(), time());
+        $written = $this->owedMoves->write($oldVideoPath, $newVideoPath, $moves, ProcessIdentity::current(), time(), $byMediaManager);
         if ($written->isFailure()) {
             return Result::databaseFailure('The sidecars of ' . LogText::name(basename($oldVideoPath)) . ' could not be written down before the rename')
                 ->withCause($written)->withCategory(LogCategory::forClass(self::class));
@@ -837,7 +838,7 @@ class SidecarFiles
     {
         unset($this->open[$owed]);
         if ($owed > 0) {
-            $this->owedMoves->delete($owed)->log($this->resultHandler, __METHOD__);
+            $this->owedMoves->rows->delete($owed)->log($this->resultHandler, __METHOD__);
         }
     }
 

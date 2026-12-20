@@ -24,6 +24,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Library\References\ReferenceDirectory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Execution\DryRunFoundFiles;
@@ -71,6 +72,7 @@ use App\Web\Models\TaskJobActions;
 use App\Web\Models\TaskMonitorMode;
 use App\Web\Models\TaskRunLinks;
 use App\Web\Presenters\ActiveNowCards;
+use App\Web\Presenters\FinishedAfterStop;
 use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
@@ -1085,6 +1087,7 @@ class TaskPartialsController
             'undoPruned'       => $jobActions->undoRenamePruned($id),
             'undoDetail'       => $jobActions->undoRenameDetail($id),
             'undoMoves'        => $jobActions->undoMoves($id),
+            'finishedAfter'    => $this->finishedAfter($id),
             'renumbered'       => self::renumberedNote($this->seriesRenames($id, $job->taskKey ?? '')),
             'undoLocks'        => $jobActions->undoLocks($id),
             'staysOpen'        => $definition?->getClassName() === LockMetadataInPlex::class ? LockMetadataInPlex::STAYS_OPEN : '',
@@ -1281,6 +1284,14 @@ class TaskPartialsController
         )->log($this->resultHandler, __METHOD__);
 
         return ApiResponder::ok(['notices' => $notices->isSuccess() ? $notices->getValue() : []]);
+    }
+
+    /** The files Tabularr finished after the run was stopped in the middle of a rename. */
+    private function finishedAfter(int $jobId): ?FinishedAfterStop
+    {
+        $group = $this->taskResults->findGroupValues($jobId, StoppedRunRecord::GROUP_KEY)->log($this->resultHandler, __METHOD__);
+
+        return $group->isSuccess() ? FinishedAfterStop::of($group->getValue()) : null;
     }
 
     /**

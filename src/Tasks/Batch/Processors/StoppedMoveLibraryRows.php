@@ -90,7 +90,28 @@ class StoppedMoveLibraryRows
             return null;
         }
 
-        return $this->relocate($oldId, $oldPath, $newPath);
+        $fact = $this->relocate($oldId, $oldPath, $newPath);
+        $this->afterRenumber($fact === null ? [] : [$fact]);
+
+        return $fact;
+    }
+
+    /**
+     * Has what belongs to an episode follow the files that took other numbers, all at once, because the
+     * files of a trade take each other's.
+     *
+     * @param list<MediaMutationFact> $facts
+     */
+    private function afterRenumber(array $facts): void
+    {
+        $rows = [];
+        foreach ($facts as $fact) {
+            $rows[$fact->sourceMediaFileId ?? 0] = $fact->newMediaFileIds[0] ?? 0;
+        }
+        unset($rows[0]);
+        if ($rows !== []) {
+            $this->renumberedFiles->after($rows);
+        }
     }
 
     /** Records that the file of the row `$oldId` is at `$newPath` now, with all the row holds. */
@@ -108,7 +129,6 @@ class StoppedMoveLibraryRows
         $this->mediaManagerSatellites->carryOverFile($oldId, $newId, $now)->log($this->resultHandler, __METHOD__);
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
-        $this->renumberedFiles->after([$oldId => $newId]);
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
@@ -143,6 +163,7 @@ class StoppedMoveLibraryRows
         foreach ($rows as $oldPath => $id) {
             $facts[] = $this->relocate($id, (string) $oldPath, $moves[$oldPath]);
         }
+        $this->afterRenumber(array_values(array_filter($facts)));
         foreach (array_diff_key($moves, $traded) as $oldPath => $newPath) {
             $facts[] = $this->follow((string) $oldPath, $newPath);
         }

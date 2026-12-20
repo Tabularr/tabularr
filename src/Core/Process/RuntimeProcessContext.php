@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Core\Process;
 
 /**
- * Holds the mutable per-run state shared across services within one process, which today is
- * the name of the task or processor driving the current batch run.
+ * Holds the mutable per-run state shared across services within one process, which is the name of
+ * the task or processor driving the current batch run, the run's number, and whether it asks
+ * connections to rescan.
  *
  * {@see \App\Tasks\Batch\Processors\BatchProcessor} sets the name at the start of a run, and
  * {@see \App\Library\Cleanup\TrashPathProvider} reads it for {@see \App\Library\Cleanup\TrashFolder::ofTheRun()}, so the services a
@@ -16,6 +17,10 @@ namespace App\Core\Process;
  * {@see \App\Config\Config}, which would make an otherwise immutable config object a runtime
  * message bus.
  *
+ * The number and the choice are written down with what a rename leaves unfinished, see
+ * {@see \App\Library\Rename\OwedRenameNote}, so what finishes it later names the run and asks
+ * connections as the run would have. Outside a batch run the number is 0.
+ *
  * The DI container resolves it as a shared instance, so the writer and the reader see the
  * same value within a process.
  */
@@ -23,7 +28,33 @@ final class RuntimeProcessContext
 {
     private string $mainProcessName = '';
 
+    private int $jobId = 0;
+
+    private bool $asksConnections = true;
+
     private ?string $processToken = null;
+
+    /** Begins the batch run `$jobId`, 0 for one without a job, which asks connections to rescan or does not. */
+    public function beginRun(int $jobId, bool $asksConnections): void
+    {
+        $this->jobId = $jobId;
+        $this->asksConnections = $asksConnections;
+    }
+
+    public function endRun(): void
+    {
+        $this->beginRun(0, true);
+    }
+
+    public function jobId(): int
+    {
+        return $this->jobId;
+    }
+
+    public function asksConnections(): bool
+    {
+        return $this->asksConnections;
+    }
 
     public function getMainProcessName(): string
     {

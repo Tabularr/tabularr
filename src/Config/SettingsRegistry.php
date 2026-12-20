@@ -2740,6 +2740,12 @@ final class SettingsRegistry
     public const int OWED_TRASH_RECORD_LOOK_SECONDS = 15;
     /** How old an owed trash record of no run is before its move is taken as over, for a web process that lives on. */
     public const int OWED_TRASH_RECORD_UNOWNED_SECONDS = 3600;
+    /** How often the background runner looks for renames whose run ended before it finished them. */
+    public const int STOPPED_RENAME_LOOK_SECONDS = 15;
+    /** A file that takes its name in a folder on another disk is copied, however long that takes, so Finish Stopped Renames has no limit. */
+    public const int STOPPED_RENAME_RUN_TIME_LIMIT_SECONDS = 0;
+    /** How many unfinished renames of stopped runs the Status page names before it counts the rest. */
+    public const int STOPPED_RENAME_HEALTH_LIMIT = 5;
     /** Record Trash Moves stats files and puts a stopped Delete Title's files back. */
     public const int OWED_TRASH_RECORD_RUN_TIME_LIMIT_SECONDS = 21600;
     /** How many expired MediaInfo snapshots one delete statement of the history sweep removes. */

@@ -187,6 +187,16 @@ class TrashLocations
     }
 
     /**
+     * The state of any folder of the library, not only a trash root, as {@see TrashRootJudgment::state()}
+     * reads it: there, away with its disk or share, or gone for good. `$volume` is the volume the folder
+     * was on when it was written down, or '' when that was not read, and a missing folder is then away.
+     */
+    public function stateOfFolder(string $folder, string $volume): string
+    {
+        return $this->judgment->state($folder, false, $this->configuredFolders(), $volume === '' ? null : $volume);
+    }
+
+    /**
      * The volume an existing trash root is on, as {@see TrashRootJudgment::volumeOf()} reads it,
      * or null. A worker asks it only of a root that has just answered.
      */

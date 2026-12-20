@@ -54,6 +54,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class RenameFilesInMediaManagerTest extends TestCase
 {
+    use \Tests\Support\Library\FinishesStoppedRenames;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
     use CreatesTemporaryDirectories;
@@ -402,10 +403,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         rename($file->getRealPath(), $new . '.mkv');
         $owed = $this->owed;
         self::assertNotNull($owed);
-        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
         self::assertSame(1, $moved);
         self::assertSame('subtitle', file_get_contents($new . '.en.srt'));
@@ -430,10 +428,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         rename($file->getRealPath(), $new . '.mkv');
         $owed = $this->owed;
         self::assertNotNull($owed);
-        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
-        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
-        $logger = new SpyLogger();
-        $moved = (new \App\Tasks\Batch\Processors\StoppedSidecarMoves($owed->repository, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $results, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class), new ResultHandler($logger), $logger, self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
+        $moved = self::followed(self::stoppedRenames($owed->repository)->finish());
 
         self::assertSame(1, $moved);
         self::assertSame('subtitle', file_get_contents($new . '.en.srt'));

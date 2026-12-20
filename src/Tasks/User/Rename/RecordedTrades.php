@@ -83,9 +83,10 @@ final readonly class RecordedTrades
      *     and the last that of the first, and the files of the run that go along with one of them.
      * @param \Closure(TradingFile): Result<mixed> $rename Renames one file of the ring itself.
      * @param \Closure(array<string, string>, array<string, list<SidecarMove>>, Result<mixed>|null): void $landed
+     * @param bool $restores Whether the trade gives the files back the names they had, as an undo does.
      * @return Result<string>
      */
-    public function carryOut(array $files, \Closure $rename, ?TaskResultRecorder $recorder, ?EpisodeRenameRun $run, \Closure $landed): Result
+    public function carryOut(array $files, \Closure $rename, ?TaskResultRecorder $recorder, ?EpisodeRenameRun $run, \Closure $landed, bool $restores = false): Result
     {
         $ring = array_values(array_filter($files, static fn(TradingFile $file): bool => $file->along === ''));
         $along = array_values(array_filter($files, static fn(TradingFile $file): bool => $file->along !== ''));
@@ -110,11 +111,11 @@ final readonly class RecordedTrades
         $traded = $this->trades->carryOut(
             $members,
             static fn(int $place): Result => $rename($ring[$place]),
-            jobId: $recorder?->jobId() ?? 0,
             landed: static function (NameTradeEnd $end) use (&$isTold, $files, $ring, $recorder, $run, $landed): void {
                 $isTold = true;
                 self::land($end, $files, $ring, $recorder, $run, $landed);
             },
+            restores: $restores,
         )->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {
             $this->takeBack($recorder, $run, count($files));

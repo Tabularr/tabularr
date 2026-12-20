@@ -210,6 +210,36 @@ class TaskResultRepository
     }
 
     /**
+     * Writes the item of a group's list at `$position` anew, or takes it away when `$item` is null, for
+     * what a stopped run had written down before it happened and that came out otherwise.
+     *
+     * @param array<string, mixed>|null $item
+     * @return Result<int>
+     */
+    public function rewriteGroupListItem(int $jobId, string $groupKey, string $listKey, int $position, ?array $item): Result
+    {
+        $itemJson = $item === null ? '' : Json::encodeStored($item);
+        if ($itemJson === null) {
+            return Result::invalidJsonFailure('Could not encode runtime.job_data_group_items.item_json as JSON: ' . json_last_error_msg());
+        }
+
+        return $this->sqliteStatementRunner->execute(
+            ($item === null
+                ? 'DELETE FROM "runtime"."job_data_group_items"'
+                : 'UPDATE "runtime"."job_data_group_items" SET item_json = :item')
+                . ' WHERE group_key = :group_key AND list_key = :list_key AND job_id = :job_id AND position = :position',
+            [
+                ':job_id'    => [$jobId, SQLITE3_INTEGER],
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+                ':list_key'  => [$listKey, SQLITE3_TEXT],
+                ':position'  => [$position, SQLITE3_INTEGER],
+            ] + ($item === null ? [] : [':item' => [$itemJson, SQLITE3_TEXT]]),
+            'rewriteGroupListItem',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * The decoded values of one group, with each of its lists after them in the order the lists were
      * begun, or an empty array when the job has no such group. A list whose every item was taken
      * away is not among them.

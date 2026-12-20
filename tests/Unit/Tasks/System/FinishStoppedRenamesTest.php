@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\System;
+
+use App\Config\SettingsRegistry;
+use App\Core\Models\Result;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\NameTradeMember;
+use App\Library\Rename\SidecarMove;
+use App\Library\Rename\StoppedRename;
+use App\MediaServer\Notify\LibraryChangeBroadcaster;
+use App\Tasks\Batch\Processors\StoppedSidecarMoves;
+use App\Tasks\Execution\Context\TaskExecutionContext;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
+use App\Tasks\Execution\Support\TaskProgressReporter;
+use App\Tasks\Execution\TaskHandler;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\System\FinishStoppedRenamesSystemTask;
+use App\Tasks\System\StoppedRenamesDuty;
+use App\Tasks\System\StoppedRenameSentences;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\Library\OwedNameTradesFactory;
+use Tests\Support\Library\OwedSidecarMovesFactory;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Tasks\TaskKeys;
+
+/** A run that ended in the middle of a rename is finished with nobody starting anything. */
+final class FinishStoppedRenamesTest extends TestCase
+{
+    /** The process number the tests take for one that ended. */
+    private const int GONE = 99;
+
+    /**
+     * The task starts once for a row whose process ended, at the first look after a start of Tabularr and
+     * at a later one, and never for a run that still works, a row whose next attempt is not due, or while
+     * one is queued or runs.
+     */
+    public function testTheDutyStartsTheTaskOnceAnUnfinishedRenameIsDue(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $trades = new OwedNameTradesFactory();
+        $sidecars = new OwedSidecarMovesFactory();
+        $active = 0;
+        $launches = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$launches): Result {
+            $launches[] = $request;
+
+            return Result::successWithInt(7);
+        });
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('countActiveByTaskKey')->willReturnCallback(static function () use (&$active): Result {
+            return Result::successWithInt($active);
+        });
+        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
+        $look = static function () use ($duty, $clock, &$launches): int {
+            $launches = [];
+            self::assertNotNull($duty->tick());
+            self::assertTrue($duty->tick()->isNoOp(), 'a second look comes later');
+            $clock->advance(SettingsRegistry::STOPPED_RENAME_LOOK_SECONDS);
+
+            return count($launches);
+        };
+        self::assertSame(0, $look(), 'no run left anything');
+
+        $id = $trades->repository->write([new NameTradeMember('/a', '/b', true), new NameTradeMember('/b', '/a', true)], new ProcessIdentity(1, 'live'), 1)->getValue();
+        self::assertSame(0, $look(), 'the run is still at work');
+
+        self::assertTrue($trades->repository->rows->takeOver($id, new ProcessIdentity(1, 'live'), new ProcessIdentity(self::GONE, ''))->getValue());
+        self::assertSame(1, $look());
+        self::assertSame([['task_key' => TaskKeys::of(FinishStoppedRenamesSystemTask::class), 'trigger_source' => 'auto']], $launches);
+        $active = 1;
+        self::assertSame(0, $look(), 'one that is queued or runs is enough');
+        $active = 0;
+
+        self::assertTrue($trades->repository->rows->waits($id, new \App\Library\Rename\OwedRenameNote(), 'the disk is away', time())->isSuccess());
+        self::assertSame(0, $look(), 'the next attempt is not due yet');
+        self::assertTrue($sidecars->repository->write('/a.mkv', '/b.mkv', [new SidecarMove('/a.srt', '/b.srt')], new ProcessIdentity(self::GONE, ''), 1)->isSuccess());
+        self::assertSame(1, $look(), 'the files beside a video are finished the same way');
+    }
+
+    /**
+     * The closing line names the run that ended and its files, and the problem of one that waits is told
+     * once, so a disk that is away for days does not report an error each time.
+     *
+     * @param list<StoppedRename> $renames
+     */
+    #[DataProvider('passes')]
+    public function testTheClosingLineSaysWhatBecameOfEachStoppedRun(array $renames, string $message, bool $notable, bool $withErrors): void
+    {
+        $moves = $this->createMock(StoppedSidecarMoves::class);
+        $moves->expects(self::once())->method('finish')->with(31, true)->willReturn($renames);
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('beginRun');
+        $broadcaster->expects(self::once())->method('endRun');
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::fileNotFoundFailure('pruned'));
+
+        $ran = (new FinishStoppedRenamesSystemTask($moves, $broadcaster, $jobs, new TaskRegistry()))
+            ->execute(new TaskExecutionContext(31, TaskKeys::of(FinishStoppedRenamesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class));
+
+        self::assertTrue($ran->isSuccess());
+        $outcome = $ran->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame([$message, $notable, $withErrors], [$outcome->message, $outcome->notable, $outcome->withErrors]);
+    }
+
+    /** @return iterable<string, array{list<StoppedRename>, string, bool, bool}> */
+    public static function passes(): iterable
+    {
+        yield 'nothing was left' => [[], 'No stopped run left a file without its file name.', false, false];
+        yield 'a trade is finished' => [
+            [new StoppedRename(0, ['/s/E01.mkv' => '/s/E02.mkv', '/s/E02.mkv' => '/s/E01.mkv'], 2, null, true, true)],
+            'A task ended while 2 files were trading file names. Tabularr finished the trade: E01.mkv is E02.mkv now, E02.mkv is E01.mkv now.',
+            true,
+            false,
+        ];
+        yield 'a new reason to wait' => [
+            [new StoppedRename(0, ['/s/E01.mkv' => '/s/E01.mkv', '/s/E02.mkv' => '/s/E01.mkv'], 0, 'the folder /s is not there now', true, true)],
+            'A task ended while files were trading file names, and they do not have them yet, because the folder /s is not there now. Tabularr tries again by itself: E01.mkv, E02.mkv.',
+            true,
+            true,
+        ];
+        yield 'a reason that was told' => [
+            [new StoppedRename(0, ['/s/E01.mkv' => '/s/E02.mkv'], 0, 'the folder /s is not there now', false, true)],
+            'The files of a stopped run still wait for their file names, for the reason the Status page shows.',
+            false,
+            false,
+        ];
+    }
+
+    public function testTheSentencesOfOneRunTellWhatWasRenamedWhatKeptItsNameAndWhatFollowed(): void
+    {
+        $sentences = StoppedRenameSentences::of('Rename Files #12', [
+            new StoppedRename(12, ['/s/E01.mkv' => '/s/E01.mkv', '/s/E02.mkv' => '/s/E02.mkv'], 0, null, true, true),
+            new StoppedRename(12, ['/s/Old.mkv' => '/s/New.mkv'], 3, null, true, false),
+        ]);
+
+        self::assertSame([
+            'Rename Files #12 ended while 2 files were trading file names. No file was renamed yet, so each has its old file name: E01.mkv, E02.mkv.',
+            'Rename Files #12 ended before the subtitles and other files of a video had their new file names. Tabularr renamed them: 3 files are beside New.mkv.',
+        ], $sentences);
+    }
+
+    public function testALongRingNamesThreeFilesAndCountsTheRest(): void
+    {
+        $videos = [];
+        foreach (range(1, 5) as $number) {
+            $videos['/s/E0' . $number . '.mkv'] = '/s/E0' . ($number % 5 + 1) . '.mkv';
+        }
+
+        self::assertSame(
+            ['Rename Files #12 ended while 5 files were trading file names. Tabularr finished the trade: E01.mkv is E02.mkv now, E02.mkv is E03.mkv now, E03.mkv is E04.mkv now, and 2 more.'],
+            StoppedRenameSentences::of('Rename Files #12', [new StoppedRename(12, $videos, 0, null, true, true)]),
+        );
+    }
+}

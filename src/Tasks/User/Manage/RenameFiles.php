@@ -929,6 +929,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             function (array $at, array $sidecars, ?Result $failure) use ($plan, $prepared, $ringTurn, $markNeedsUpdate, $logCategory, $presetName, $renumberRun): void {
                 $this->landTrade($at, $sidecars, $failure, $plan, $prepared, $ringTurn, $markNeedsUpdate, $logCategory, $presetName, $renumberRun);
             },
+            $plan->undoOf > 0,
         )->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {
             return RingStop::by($taskRunFile->getRealPath(), $traded);

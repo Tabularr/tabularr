@@ -328,6 +328,7 @@ final class LibraryDefinitions
             \App\Library\Health\MissingLibraryRootHealthCheck::class => autowire(),
             // Counts the live files no library path claims, which only a purge removes.
             \App\Library\Health\OutsideLibraryFilesHealthCheck::class => autowire(),
+            \App\Library\Health\StoppedRenamesHealthCheck::class => autowire(),
             // Says that an upgrade left refreshes owed, which Settings → Libraries runs.
             \App\Library\Health\OwedRefreshHealthCheck::class => autowire(),
             // Migration steps declare owed refreshes, and so do the connection types, whose

@@ -12,13 +12,12 @@ use App\Core\Utils\RowCast;
 /**
  * A trade of names as one `name-trade` row of the owed work ledger holds it: the members in the order
  * in which each takes the name of the next, what the trade put aside, the process that wrote the row,
- * when, as a Unix time, and since when a run could not finish it, as a Unix time, or 0 while no run
- * found that.
+ * when, as a Unix time, and what {@see OwedRenameNote} says of the run that began it.
  *
- * It also names the run that began the trade, so what a later run finishes is written down with that
- * run's renames, the member whose file is on its way to another folder, because such a move can be a
+ * It also names the member whose file is on its way to another folder, because such a move can be a
  * copy that a stop leaves at both ends, and where every file ended, from the moment each has a name of
- * its own until the library lists it there.
+ * its own until the library lists it there, and before that the path each gets, once every file but
+ * those that wait is renamed.
  */
 final readonly class OwedNameTrade
 {
@@ -26,9 +25,10 @@ final readonly class OwedNameTrade
      * @param list<NameTradeMember> $members
      * @param list<NameTradeAside> $asides
      * @param array<int, string> $back The path each member's video was given back, or was about to be, by member.
-     * @param int $jobId The run that began the trade, or 0 for one without a job.
      * @param int $moving The member whose file was last about to go to another folder, or -1.
      * @param NameTradeEnd|null $ended Where the files ended, or null while the trade goes on.
+     * @param array<int, string> $planned The path each member gets, empty until that is decided.
+     * @param bool $restores Whether the trade gives the files back the names they had, as an undo does.
      */
     public function __construct(
         public int $id,
@@ -37,10 +37,11 @@ final readonly class OwedNameTrade
         public array $back,
         public ProcessIdentity $writer,
         public int $writtenAt,
-        public int $unfinishedSince = 0,
-        public int $jobId = 0,
+        public OwedRenameNote $note = new OwedRenameNote(),
         public int $moving = -1,
         public ?NameTradeEnd $ended = null,
+        public array $planned = [],
+        public bool $restores = false,
     ) {}
 
     /**
@@ -52,7 +53,7 @@ final readonly class OwedNameTrade
      */
     public function with(array $asides, array $back, ?int $moving = null): self
     {
-        return new self($this->id, $this->members, $asides, $back, $this->writer, $this->writtenAt, $this->unfinishedSince, $this->jobId, $moving ?? $this->moving, $this->ended);
+        return new self($this->id, $this->members, $asides, $back, $this->writer, $this->writtenAt, $this->note, $moving ?? $this->moving, $this->ended, $this->planned, $this->restores);
     }
 
     /** @param array<string, mixed> $row */
@@ -69,6 +70,7 @@ final readonly class OwedNameTrade
                 is_array($member) && Cast::toBool($member['by_app'] ?? false),
                 is_array($member) && is_array($member['beside'] ?? null) ? self::movesFrom($member['beside']) : null,
                 is_array($member) ? Cast::toInt($member['media_file_id'] ?? 0) : 0,
+                is_array($member) && is_array($member['expected'] ?? null) ? self::movesFrom($member['expected']) : [],
             );
         }
         $asides = [];
@@ -83,25 +85,35 @@ final readonly class OwedNameTrade
                 $asides[] = new NameTradeAside($member, $home, $at, Cast::toString($aside['video_home'] ?? ''), Cast::toBool($aside['folder'] ?? false));
             }
         }
-        $back = [];
-        foreach (is_array($detail['back'] ?? null) ? $detail['back'] : [] as $member => $path) {
-            if (isset($members[(int) $member])) {
-                $back[(int) $member] = Cast::toString($path);
-            }
-        }
-
         return new self(
             RowCast::int($row['id'] ?? 0),
             $members,
             $asides,
-            $back,
+            self::pathsFrom($detail['back'] ?? null, $members),
             new ProcessIdentity(Cast::toInt($detail['worker_pid'] ?? 0), Cast::toString($detail['worker_start_mark'] ?? '')),
             Cast::toInt($detail['written_at'] ?? 0),
-            Cast::toInt($detail['unfinished_since'] ?? 0),
-            Cast::toInt($detail['job_id'] ?? 0),
+            OwedRenameNote::from($detail),
             Cast::toInt($detail['moving'] ?? -1, -1),
             is_array($detail['ended'] ?? null) ? self::endFrom($detail['ended'], $members) : null,
+            self::pathsFrom($detail['planned'] ?? null, $members),
+            Cast::toBool($detail['restores'] ?? false),
         );
+    }
+
+    /**
+     * @param list<NameTradeMember> $members
+     * @return array<int, string>
+     */
+    private static function pathsFrom(mixed $stored, array $members): array
+    {
+        $paths = [];
+        foreach (is_array($stored) ? $stored : [] as $member => $path) {
+            if (isset($members[(int) $member])) {
+                $paths[(int) $member] = Cast::toString($path);
+            }
+        }
+
+        return $paths;
     }
 
     /**
@@ -162,7 +174,7 @@ final readonly class OwedNameTrade
      * @param list<NameTradeMember> $members
      * @param list<NameTradeAside> $asides
      * @param array<int, string> $back
-     * @return array{members: list<array{old_path: string, new_path: string, by_app: bool, media_file_id: int, beside: list<array{old_path: string, new_path: string, folder: bool}>|null}>, asides: list<array{member: int, home: string, aside: string, video_home: string, folder: bool}>, back: \stdClass}
+     * @return array{members: list<array{old_path: string, new_path: string, by_app: bool, media_file_id: int, beside: list<array{old_path: string, new_path: string, folder: bool}>|null, expected: list<array{old_path: string, new_path: string, folder: bool}>}>, asides: list<array{member: int, home: string, aside: string, video_home: string, folder: bool}>, back: \stdClass}
      */
     public static function stored(array $members, array $asides, array $back): array
     {
@@ -173,6 +185,7 @@ final readonly class OwedNameTrade
                 'by_app' => $member->byApp,
                 'media_file_id' => $member->mediaFileId,
                 'beside' => $member->beside === null ? null : self::storedMoves($member->beside),
+                'expected' => self::storedMoves($member->expected),
             ], $members),
             'asides' => array_map(static fn(NameTradeAside $aside): array => [
                 'member' => $aside->member,

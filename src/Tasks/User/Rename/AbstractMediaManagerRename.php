@@ -505,7 +505,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($this->renamer === null || $this->title === null) {
             return Result::invalidArgumentFailure('No media manager owns this title.');
         }
-        $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
+        $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override, byMediaManager: !$planned->byApp)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
@@ -573,7 +573,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
      */
     private function tradeNames(array $ring): void
     {
-        $members = array_map(fn(string $path): NameTradeMember => new NameTradeMember($path, $this->planned[$path]->rename->newPath, $this->planned[$path]->byApp), $ring);
+        $members = array_map(function (string $path): NameTradeMember {
+            $rename = $this->planned[$path]->rename;
+            $beside = $this->sidecarFiles->wouldRenameWith($path, $rename->newPath, $this->longNameOverride());
+
+            return new NameTradeMember($path, $rename->newPath, $this->planned[$path]->byApp, expected: $beside->isSuccess() ? $beside->getValue() : []);
+        }, $ring);
         $moved = [];
         $elsewhere = [];
         $traded = $this->nameTrades->carryOut($members, function (int $place) use ($ring, &$moved, &$elsewhere): Result {
@@ -584,7 +589,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             }
 
             return $renamed;
-        }, $this->held, $this->getResultRecorder()?->jobId() ?? 0, function (NameTradeEnd $end) use ($ring, &$moved, &$elsewhere): void {
+        }, $this->held, function (NameTradeEnd $end) use ($ring, &$moved, &$elsewhere): void {
             $this->landTrade($ring, $end, $moved, $elsewhere);
         })->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {

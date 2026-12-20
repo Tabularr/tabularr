@@ -68,16 +68,16 @@ class NameTrades
      * @param non-empty-list<NameTradeMember> $members Each takes the name of the next, and the last that of the first.
      * @param \Closure(int): Result<mixed> $rename
      * @param HeldSidecars|null $held What waits beside the members already, which the trade gives their new names.
-     * @param int $jobId The run the trade belongs to, or 0 for one without a job.
      * @param (\Closure(NameTradeEnd): void)|null $landed
+     * @param bool $restores Whether the trade gives the files back the names they had, as an undo does.
      * @return Result<NameTradeEnd>
      */
-    public function carryOut(array $members, \Closure $rename, ?HeldSidecars $held = null, int $jobId = 0, ?\Closure $landed = null): Result
+    public function carryOut(array $members, \Closure $rename, ?HeldSidecars $held = null, ?\Closure $landed = null, bool $restores = false): Result
     {
         $count = count($members);
         $offset = array_find_key($members, static fn(NameTradeMember $member): bool => $member->byApp) ?? 0;
         $turned = [...array_slice($members, $offset), ...array_slice($members, 0, $offset)];
-        $written = $this->owedTrades->write($turned, ProcessIdentity::current(), time(), $jobId)->log($this->resultHandler, __METHOD__);
+        $written = $this->owedTrades->write($turned, ProcessIdentity::current(), time(), $restores)->log($this->resultHandler, __METHOD__);
         if ($written->isFailure()) {
             return Result::databaseFailure('The trade of names could not be written down, so no file was renamed')->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
@@ -85,7 +85,7 @@ class NameTrades
         $trade = new OwedNameTrade($id, $turned, [], [], ProcessIdentity::none(), 0);
         $taken = $held === null ? null : $this->takeOver($trade, $held)->log($this->resultHandler, __METHOD__);
         if ($taken?->isFailure() === true) {
-            $this->owedTrades->delete($id)->log($this->resultHandler, __METHOD__);
+            $this->owedTrades->rows->delete($id)->log($this->resultHandler, __METHOD__);
 
             return Result::databaseFailure('The trade of names could not be written down, so no file was renamed')->withCause($taken)->withCategory(LogCategory::forClass(self::class));
         }
@@ -101,7 +101,12 @@ class NameTrades
                 $failure = $this->steps($trade, $sidecars, static fn(int $place): Result => $rename($placed($place)));
                 $done = true;
             } finally {
-                $end = $this->withSidecars($this->finish($trade), $sidecars);
+                // Every file has its new name when each step was made and nothing waits, so only a trade that
+                // was stopped reads the folders again.
+                $end = $done && $failure === null && $this->waiting($trade) === []
+                    ? new NameTradeEnd(array_map(static fn(NameTradeMember $member): string => $member->newPath, $turned))
+                    : $this->finish($trade);
+                $end = $this->withSidecars($end, $sidecars);
                 $unchanged = array_all($turned, static fn(NameTradeMember $member, int $place): bool => $end->at[$place] === $member->oldPath);
                 if ($end->finished) {
                     $this->owedTrades->ended($id, $end)->log($this->resultHandler, __METHOD__);
@@ -119,7 +124,7 @@ class NameTrades
             // A trade that ended in an error before the caller heard of it stays written down, so its files
             // still reach the library, unless each of them is where it was.
             $isDone = $end !== null && $end->finished && ($landed === null ? $done || $unchanged : $isTold);
-            $isDone ? $this->owedTrades->delete($id)->log($this->resultHandler, __METHOD__) : $this->leaveToNextRun($trade, $end);
+            $isDone ? $this->owedTrades->rows->delete($id)->log($this->resultHandler, __METHOD__) : $this->leaveToNextRun($trade, $end);
         }
 
         return Result::successWithObject($end, 'A trade of ' . $count . ' names ended.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -422,7 +427,7 @@ class NameTrades
     private function keepOrDrop(HeldSidecars $held): void
     {
         $trade = $held->trade;
-        ($trade->asides === [] ? $this->owedTrades->delete($trade->id) : $this->owedTrades->update($trade->id, $trade->asides, $trade->back))->log($this->resultHandler, __METHOD__);
+        ($trade->asides === [] ? $this->owedTrades->rows->delete($trade->id) : $this->owedTrades->update($trade->id, $trade->asides, $trade->back))->log($this->resultHandler, __METHOD__);
     }
 
     /** Gives every file that waits beside a video a name and ends its row, or leaves it to the next run. */
@@ -431,13 +436,16 @@ class NameTrades
         $end = $hold
             ? new NameTradeEnd(array_map(static fn(NameTradeMember $member): string => $member->oldPath, $trade->members), finished: false, why: 'the media manager may still move the files')
             : $this->finish($trade);
-        $end->finished ? $this->owedTrades->delete($trade->id)->log($this->resultHandler, __METHOD__) : $this->leaveToNextRun($trade, $end);
+        $end->finished ? $this->owedTrades->rows->delete($trade->id)->log($this->resultHandler, __METHOD__) : $this->leaveToNextRun($trade, $end);
     }
 
     /** Leaves the row to the process that finishes the trades of stopped runs, and names what waits. */
     private function leaveToNextRun(OwedNameTrade $trade, ?NameTradeEnd $end): void
     {
-        $this->owedTrades->takeOver($trade->id, ProcessIdentity::current(), ProcessIdentity::none())->log($this->resultHandler, __METHOD__);
+        if ($end?->why !== null) {
+            $this->owedTrades->rows->waits($trade->id, $trade->note, $end->why, time())->log($this->resultHandler, __METHOD__);
+        }
+        $this->owedTrades->rows->takeOver($trade->id, ProcessIdentity::current(), ProcessIdentity::none())->log($this->resultHandler, __METHOD__);
         $waiting = $this->waiting($trade);
         if ($waiting !== []) {
             $this->logger->info(sprintf(
@@ -485,7 +493,10 @@ class NameTrades
         $isTaken = fn(int $slot): bool => $this->fileTransfer->isThere($members[$slot]->oldPath) || $this->fileTransfer->isThere($members[$slot === 0 ? $last : $slot - 1]->newPath);
         $forward = [];
         $sidecars = [];
-        if ($waits === []) {
+        if ($trade->planned !== []) {
+            // An earlier attempt renamed every file but those that wait.
+            $at = $trade->planned + $at;
+        } elseif ($waits === []) {
             // Nothing waits but files beside the videos, so every video is where the trade left it, or, for
             // files that only waited for their videos, at the name it was about to get when one is there.
             if ($trade->isHoldAlone()) {
@@ -518,15 +529,23 @@ class NameTrades
             $movedByApp[] = $place;
             $sidecars[$place] = $this->followed($members[$place]);
         }
+        foreach (array_keys($waits) as $place) {
+            $at[$place] = $this->freeName($at[$place], false);
+        }
+        if ($waits !== []) {
+            $planned = $this->owedTrades->planned($trade->id, $at)->log($this->resultHandler, __METHOD__);
+            if ($planned->isFailure()) {
+                return new NameTradeEnd($at, $sidecars, $movedByApp, finished: false, why: 'the database did not answer');
+            }
+        }
         $why = null;
         foreach ($waits as $place => $aside) {
-            $target = $this->freeName($at[$place], false);
+            $target = $at[$place];
             $moved = $this->move($aside->aside, $target, false)->log($this->resultHandler, __METHOD__);
             if ($moved->isFailure()) {
                 $why ??= self::whyNot($aside->home, $moved);
                 continue;
             }
-            $at[$place] = $target;
             if ($target !== $members[$place]->oldPath) {
                 $movedByApp[] = $place;
             }
@@ -544,6 +563,13 @@ class NameTrades
             $sidecars[$aside->member][] = new SidecarMove($aside->home, $target, $aside->isFolder);
         }
         // What went along before the run stopped is at its new path already, so the library hears of it here.
+        foreach ($trade->asides as $aside) {
+            $target = self::targetOf($trade, $aside, $at[$aside->member]);
+            if (!$aside->isVideo() && $target !== $aside->home && !$this->fileTransfer->isThere($aside->aside)
+                && !array_any($sidecars[$aside->member] ?? [], static fn(SidecarMove $made): bool => $made->oldPath === $aside->home) && $this->fileTransfer->isThere($target)) {
+                $sidecars[$aside->member][] = new SidecarMove($aside->home, $target, $aside->isFolder);
+            }
+        }
         foreach ($members as $place => $member) {
             foreach ($at[$place] === $member->newPath ? $member->beside ?? [] : [] as $move) {
                 if (!array_any($sidecars[$place] ?? [], static fn(SidecarMove $made): bool => $made->oldPath === $move->oldPath) && $this->fileTransfer->isThere($move->newPath)) {
@@ -559,6 +585,12 @@ class NameTrades
         )));
 
         return new NameTradeEnd($at, $sidecars, array_values(array_unique($movedByApp)), finished: $why === null, why: $why);
+    }
+
+    /** Whether a file or folder that was to go along with its video is at the path it was to get. */
+    public function isMade(SidecarMove $move): bool
+    {
+        return $this->fileTransfer->isThere($move->newPath);
     }
 
     /**
@@ -582,7 +614,7 @@ class NameTrades
         $member = $trade->members[$trade->moving] ?? null;
         $ends = $member === null ? [] : [[$member->oldPath, $member->newPath]];
         foreach ($trade->asides as $aside) {
-            $videoPath = $trade->back[$aside->member] ?? null;
+            $videoPath = $trade->planned[$aside->member] ?? $trade->back[$aside->member] ?? null;
             if ($videoPath !== null && !$aside->isFolder) {
                 $ends[] = [$aside->aside, self::targetOf($trade, $aside, $videoPath)];
             }

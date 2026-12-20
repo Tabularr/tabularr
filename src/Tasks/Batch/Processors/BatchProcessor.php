@@ -157,6 +157,7 @@ class BatchProcessor
         $this->presenter->beginRun();
         $this->deadline->beginBatchRun($this->runOptions->getRunTimeLimitSeconds(), $this->runOptions->getFileTimeLimitSeconds());
         $this->libraryChangeBroadcaster->beginRun();
+        $this->runtimeProcessContext->beginRun($jobId, $this->runOptions->isAskConnectionsToRescan());
         try {
 
             // Keep the current main processor class name available to TrashPathProvider, which
@@ -185,7 +186,7 @@ class BatchProcessor
                 if ($this->runOptions->isDryRun()) {
                     $this->stoppedSidecarMoves->wouldFinish();
                 } else {
-                    $this->stoppedSidecarMoves->finish($this->runOptions->isAskConnectionsToRescan(), $jobId);
+                    $this->stoppedSidecarMoves->finish($jobId);
                 }
                 $leftOut = $this->stoppedSidecarMoves->leftOut();
             }
@@ -338,6 +339,7 @@ class BatchProcessor
                 $this->processState->markRunTimeLimitReached($this->deadline->runLimitSeconds());
             }
             $this->deadline->endRun();
+            $this->runtimeProcessContext->endRun();
             // A batch that throws leaves what the run removed before it and in it. A canceled
             // worker is ended with its process, and the background runner sends what it owed.
             $this->libraryChangeBroadcaster->endRun();

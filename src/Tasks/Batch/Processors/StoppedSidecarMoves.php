@@ -20,13 +20,13 @@ use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
-use App\Tasks\Batch\Results\MediaMutationFact;
+use App\Library\Rename\StoppedRename;
+use App\MediaManager\UnfinishedManagerRenames;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\RenameMoveList;
 
 /**
- * Brings the sidecars of a run that ended between a video and its sidecars to the video, at the
- * start of the next run of a task that writes files.
+ * Finishes the renames and moves of runs that were stopped in the middle of one.
  *
  * A task writes a video's sidecar moves down before the video moves, see
  * {@see SidecarFiles::writeDown()}, and deletes them once the sidecars followed. A row whose
@@ -34,33 +34,29 @@ use App\Tasks\User\Rename\RenameMoveList;
  * each sidecar still at its old name moves to the name the row gives it, unless another file has
  * that name, which nothing ever overwrites. A video that is not at its new name never moved, or
  * moved again since, so its sidecars are left where they are, and so are sidecars whose old name
- * a video has again, because they are that video's now. A run that recorded the video's move for
- * Undo gets the sidecar moves recorded with it, so Undo brings the sidecars back with the video,
- * and the library rows of the video and the sidecars follow them, see {@see StoppedMoveLibraryRows}.
+ * a video has again, because they are that video's now. The stopped run's list for Undo gets what
+ * was moved, see {@see StoppedRunRecord}, so Undo brings the sidecars back with the video, and the
+ * library rows of the video and the sidecars follow them, see {@see StoppedMoveLibraryRows}. The files
+ * a stopped run left trading names get their names after that, see {@see StoppedNameTrades}.
  *
- * A row that cannot be finished now stays for a later run: its folder cannot be listed, as on a
- * share that is away, a sidecar could not be moved, as one that another program holds open on
- * Windows cannot, or a media manager may still move the video of a row a run handed over. The
- * first run that finds this notes the time, and a row that stayed unfinished for
- * {@see GIVE_UP_DAYS} days is dropped with a warning that names the sidecars it leaves.
+ * {@see \App\Tasks\System\FinishStoppedRenamesSystemTask} runs it within seconds of the stop. A run
+ * of a task that writes files runs it too before it finds its files, so a sidecar is back with its
+ * video before the run decides which files are sidecars. The row names its process, so only one of
+ * them finishes it.
  *
- * It runs before the run finds its files, so a sidecar is back with its video before the run
- * decides which files are sidecars. The files that a stopped run left trading names get their names
- * after the sidecars followed, see {@see StoppedNameTrades}.
+ * A row that cannot be finished now stays for a later attempt: its folder is away, as with a share
+ * that is not connected, a sidecar could not be moved, as one that another program holds open on
+ * Windows cannot, or a media manager may still rename the video. Nothing is given up on.
  */
 class StoppedSidecarMoves
 {
-    /** How many days a row that cannot be finished stays, so one whose folder is gone for good does not stay forever. */
-    public const int GIVE_UP_DAYS = 30;
-
     /** @var array<string, list<string>|null> The names in each folder this pass listed, null for one it could not list. */
     private array $listed = [];
 
-    /** @var list<string> The paths the last pass leaves out of the run's own files, see {@see leftOut()}. */
-    private array $leftOut = [];
+    private StoppedRenamePass $pass;
 
     /**
-     * @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf Reads whether the process that wrote a row runs, {@see ProcessIdentity::presence()} by default.
+     * @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf Reads whether the process that wrote a row runs.
      * @param ?\Closure(): int $now The Unix time now, {@see time()} by default.
      */
     public function __construct(
@@ -68,77 +64,92 @@ class StoppedSidecarMoves
         private readonly SidecarFiles              $sidecarFiles,
         private readonly FileTransfer              $fileTransfer,
         private readonly TaskResultRepository      $taskResults,
+        private readonly StoppedRunRecord          $runRecord,
         private readonly StoppedMoveLibraryRows    $libraryRows,
+        private readonly StoppedRenameFolders      $folders,
+        private readonly UnfinishedManagerRenames  $managerRenames,
         private readonly ResultHandler             $resultHandler,
         private readonly LoggerInterface           $logger,
         private readonly StoppedMoveUpdates        $updates,
         private readonly StoppedNameTrades         $nameTrades,
         private readonly ?\Closure                 $presenceOf = null,
         private readonly ?\Closure                 $now = null,
-    ) {}
+    ) {
+        $this->pass = new StoppedRenamePass(0);
+    }
 
     /**
-     * Makes the moves of every stopped run, and gives how many sidecars it moved. The media servers
-     * hear of what moved when `$askMediaServers` says so, and an open Media Table hears of each
-     * library row that followed its file, as for the run `$jobId`, as a finished rename tells them.
-     * {@see leftOut()} then names the files this run leaves out of its own.
+     * Finishes what every stopped run left, and gives what became of each rename. The media managers
+     * and the media servers of a stopped run that asks connections to rescan hear of what moved, as
+     * they would have from that run, and an open Media Table hears of each library row that followed
+     * its file, as for the run `$jobId`. {@see leftOut()} then names the files this run leaves out of
+     * its own. `$dueOnly` leaves a row alone whose next attempt is not due yet.
+     *
+     * @return list<StoppedRename>
      */
-    public function finish(bool $askMediaServers = false, int $jobId = 0): int
+    public function finish(int $jobId = 0, bool $dueOnly = false): array
     {
-        $this->leftOut = [];
-        $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         $this->listed = [];
+        $pass = $this->pass = $this->newPass($dueOnly);
         $self = null;
-        $moved = 0;
-        $changes = [];
-        $facts = [];
+        $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         foreach ($rows->isSuccess() ? $rows->getValue() : [] as $owed) {
             // A run that is still at work moves its own sidecars, so this run leaves its files be.
             if (!$this->isGone($owed)) {
                 $this->leaveHeldOut($owed);
                 continue;
             }
+            $sidecars = array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves);
+            if ($dueOnly && !$owed->note->isDue($pass->now)) {
+                $pass->leaveOut($sidecars);
+                continue;
+            }
             $self ??= ProcessIdentity::current();
-            $taken = $this->owedMoves->takeOver($owed->id, $owed->writer, $self)->log($this->resultHandler, __METHOD__);
+            $taken = $this->owedMoves->rows->takeOver($owed->id, $owed->writer, $self)->log($this->resultHandler, __METHOD__);
             if ($taken->isFailure() || !$taken->getValue()) {
                 // Another run that started at the same moment took the row and moves them now.
                 $this->leaveHeldOut($owed);
                 continue;
             }
-            $landed = $this->carryOn($owed);
-            $moved += $landed['moved'];
-            $changes = [...$changes, ...$landed['changes']];
-            $facts = [...$facts, ...$landed['facts']];
-            if ($landed['finished'] || $this->givenUp($owed)) {
-                $this->owedMoves->delete($owed->id)->log($this->resultHandler, __METHOD__);
+            $why = $this->carryOn($owed);
+            if ($why === null) {
+                $pass->ends[] = function () use ($owed): void {
+                    $this->owedMoves->rows->delete($owed->id)->log($this->resultHandler, __METHOD__);
+                };
                 continue;
             }
             // The sidecars still owed a move are no files of this run, as a waiting row's are not.
-            $this->leaveOut(array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves));
-            if ($landed['why'] !== null && $owed->unfinishedSince < 1) {
+            $isNews = $why !== $owed->note->why;
+            $pass->leaveOut($sidecars);
+            $pass->renames[] = new StoppedRename($owed->note->jobId, [$owed->videoPath => $owed->newVideoPath], 0, $why, $isNews, false);
+            if ($isNews) {
                 $this->logger->info(sprintf(
-                    'The sidecars of %s did not reach the video at %s yet, because %s, so a later run of a task that changes files moves them, for up to %d days: %s.',
+                    'The sidecars of %s did not reach the video at %s yet, because %s. Tabularr tries again by itself: %s.',
                     LogText::path($owed->videoPath),
                     LogText::path($owed->newVideoPath),
-                    $landed['why'],
-                    self::GIVE_UP_DAYS,
-                    implode(', ', array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves)),
+                    $why,
+                    implode(', ', $sidecars),
                 ), LogCategory::forClass(self::class));
             }
-            // The row goes back to the process that wrote it, which has ended, so the next run takes
+            // The row goes back to the process that wrote it, which has ended, so the next attempt takes
             // it over again, and a row a run handed over stays one.
-            $this->owedMoves->markUnfinished($owed->id, $this->now())->log($this->resultHandler, __METHOD__);
-            $this->owedMoves->takeOver($owed->id, $self, $owed->writer)->log($this->resultHandler, __METHOD__);
+            $this->owedMoves->rows->waits($owed->id, $owed->note, $why, $pass->now)->log($this->resultHandler, __METHOD__);
+            $this->owedMoves->rows->takeOver($owed->id, $self, $owed->writer)->log($this->resultHandler, __METHOD__);
         }
-        $traded = $this->nameTrades->finish();
-        $this->leaveOut($this->nameTrades->leftOut());
-        $changes = [...$changes, ...$traded['changes']];
-        $facts = [...$facts, ...$traded['facts']];
-        if ($changes !== [] || $facts !== []) {
-            $this->updates->send($changes, $facts, $askMediaServers, $jobId);
+        $this->nameTrades->finish($pass);
+        if ($pass->changes !== [] || $pass->facts !== []) {
+            $this->updates->send($pass->changes, $pass->facts, $jobId);
+        }
+        foreach ($pass->ends as $end) {
+            $end();
         }
 
-        return $moved;
+        return $pass->renames;
+    }
+
+    private function newPass(bool $dueOnly): StoppedRenamePass
+    {
+        return new StoppedRenamePass($this->now !== null ? ($this->now)() : time(), $dueOnly);
     }
 
     /**
@@ -149,8 +160,8 @@ class StoppedSidecarMoves
      */
     public function wouldFinish(): void
     {
-        $this->nameTrades->wouldFinish();
-        $this->leftOut = $this->nameTrades->leftOut();
+        $pass = $this->pass = $this->newPass(false);
+        $this->nameTrades->wouldFinish($pass);
         $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         if ($rows->isFailure()) {
             return;
@@ -161,20 +172,20 @@ class StoppedSidecarMoves
                 $this->leaveHeldOut($owed);
                 continue;
             }
-            $state = $this->stateOf($owed);
+            $state = $this->stateOf($owed, false);
             if ($state['state'] === 'stay') {
                 continue;
             }
             foreach ($owed->moves as $move) {
                 if ($state['state'] === 'wait' || !$this->isAt($move->oldPath, $move->isFolder)) {
-                    $this->leaveOut($state['state'] === 'wait' ? [$move->oldPath] : []);
+                    $pass->leaveOut($state['state'] === 'wait' ? [$move->oldPath] : []);
                     continue;
                 }
                 if ($this->sidecarFiles->isTaken($move)) {
                     continue;
                 }
                 $this->logger->info('Would move ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video, before this run\'s own files.', LogCategory::forClass(self::class));
-                $this->leaveOut([$move->oldPath]);
+                $pass->leaveOut([$move->oldPath]);
             }
         }
     }
@@ -188,13 +199,7 @@ class StoppedSidecarMoves
      */
     public function leftOut(): array
     {
-        return array_values(array_unique($this->leftOut));
-    }
-
-    /** @param list<string> $paths */
-    private function leaveOut(array $paths): void
-    {
-        $this->leftOut = [...$this->leftOut, ...$paths];
+        return $this->pass->leftOut;
     }
 
     /**
@@ -203,7 +208,7 @@ class StoppedSidecarMoves
      */
     private function leaveHeldOut(OwedSidecarMoves $owed): void
     {
-        $this->leaveOut(self::pathsOf($owed));
+        $this->pass->leaveOut(self::pathsOf($owed));
         $this->logger->info(sprintf(
             'Another run is moving the sidecars of %s that a stopped run left at %s, so this run leaves the video and those sidecars out of its own files.',
             LogText::path($owed->newVideoPath),
@@ -231,87 +236,65 @@ class StoppedSidecarMoves
     /** Whether the process that wrote the row has ended, so no run moves its sidecars now. */
     private function isGone(OwedSidecarMoves $owed): bool
     {
-        return ($this->presenceOf ?? static fn(ProcessIdentity $writer): ProcessPresence => $writer->presence())($owed->writer) === ProcessPresence::Gone;
+        return ($this->presenceOf ?? StoppedWriters::presenceOf(...))($owed->writer) === ProcessPresence::Gone;
     }
 
     /**
-     * Whether a row that cannot be finished now stayed unfinished for {@see GIVE_UP_DAYS} days, in
-     * which case it is logged with the sidecars it leaves at the old name of their video.
-     */
-    private function givenUp(OwedSidecarMoves $owed): bool
-    {
-        if ($owed->unfinishedSince < 1 || $this->now() - $owed->unfinishedSince < self::GIVE_UP_DAYS * 86_400) {
-            return false;
-        }
-        $this->logger->warning(sprintf(
-            'Tabularr stopped trying to move the sidecars of %s beside the video at %s, because it could not move them for %d days, so they stay where they are: %s.',
-            LogText::path($owed->videoPath),
-            LogText::path($owed->newVideoPath),
-            self::GIVE_UP_DAYS,
-            implode(', ', array_map(static fn(SidecarMove $move): string => $move->oldPath, $owed->moves)),
-        ), LogCategory::forClass(self::class));
-
-        return true;
-    }
-
-    private function now(): int
-    {
-        return $this->now !== null ? ($this->now)() : time();
-    }
-
-    /**
-     * What a row needs now: `wait` while a folder cannot be read now, or while a media manager may
-     * still move the video of a row a run handed over, `stay` when the video never moved or a video
-     * has its old name again, so its sidecars are left where they are, and `move` when the video is
-     * at its new name. The reason is null for the media manager's wait, which is no fault a person
-     * needs to read about.
+     * What a row needs now: `wait` while a folder is away, or while a media manager may still rename
+     * the video, `stay` when the video never moved or a video has its old name again, so its sidecars
+     * are left where they are, and `move` when the video is at its new name. A dry run does not ask the
+     * media manager, so such a video waits there.
      *
-     * @return array{state: 'wait'|'stay'|'move', why: ?string}
+     * @return array{state: 'wait'|'stay'|'move', why: string}
      */
-    private function stateOf(OwedSidecarMoves $owed): array
+    private function stateOf(OwedSidecarMoves $owed, bool $asksMediaManager = true): array
     {
-        $videoNames = $this->names(dirname($owed->newVideoPath));
-        $oldNames = $this->names(dirname($owed->videoPath));
-        // A video's old folder that is gone, as a move that emptied it removes it, holds no sidecar.
-        if ($videoNames === null || ($oldNames === null && is_dir(WindowsLongPath::forPhp(dirname($owed->videoPath))))) {
-            return ['state' => 'wait', 'why' => 'the folder ' . dirname($videoNames === null ? $owed->newVideoPath : $owed->videoPath) . ' cannot be read now'];
+        $away = $this->folders->whyAway([dirname($owed->videoPath), dirname($owed->newVideoPath)], $owed->note, self::pathsOf($owed));
+        if ($away !== null) {
+            return ['state' => 'wait', 'why' => $away];
         }
-        $oldNames ??= [];
-        $atNewName = in_array(basename($owed->newVideoPath), $videoNames, true);
-        $atOldName = in_array(basename($owed->videoPath), $oldNames, true);
-        if ($owed->isHandedOver() && $atOldName && !$atNewName) {
-            $this->logger->debug('The sidecars of ' . LogText::path($owed->videoPath) . ' wait, because the media manager may still rename the video to ' . LogText::path($owed->newVideoPath) . '.', LogCategory::forClass(self::class));
-
-            return ['state' => 'wait', 'why' => null];
+        foreach ([$owed->newVideoPath, $owed->videoPath] as $path) {
+            if ($this->names(dirname($path)) === null && is_dir(WindowsLongPath::forPhp(dirname($path)))) {
+                return ['state' => 'wait', 'why' => 'the folder ' . LogText::path(dirname($path)) . ' cannot be read now'];
+            }
+        }
+        $atNewName = $this->isAt($owed->newVideoPath, false);
+        $atOldName = $this->isAt($owed->videoPath, false);
+        if ($owed->mayStillMove() && $atOldName && !$atNewName) {
+            $why = $asksMediaManager ? $this->managerRenames->whyWait($owed->videoPath) : 'the media manager may still rename the video';
+            if ($why !== null) {
+                return ['state' => 'wait', 'why' => $why];
+            }
+            // The media manager may have made its last rename between the listing and its answer.
+            $this->listed = [];
+            $atNewName = $this->isAt($owed->newVideoPath, false);
+            $atOldName = $this->isAt($owed->videoPath, false);
         }
         if (!$atNewName || $atOldName) {
             $this->logger->debug('The sidecars of ' . LogText::path($owed->videoPath) . ' stay, because the video is not at ' . LogText::path($owed->newVideoPath) . ' or a video has its old name again.', LogCategory::forClass(self::class));
 
-            return ['state' => 'stay', 'why' => null];
+            return ['state' => 'stay', 'why' => ''];
         }
 
-        return ['state' => 'move', 'why' => null];
+        return ['state' => 'move', 'why' => ''];
     }
 
     /**
-     * Moves the sidecars of one row that are still owed a move, and gives how many moved, whether
-     * the row is finished, why not, the path changes a media server hears of, and the library rows
-     * that followed. A row is not finished when it waits, as {@see stateOf()} says, or when a
-     * sidecar could not be moved, so the row stays for a later run.
-     *
-     * @return array{moved: int, finished: bool, why: ?string, changes: list<array{kind: string, oldPath: string, newPath: string}>, facts: list<MediaMutationFact>}
+     * Moves the sidecars of one row that are still owed a move, and has the library, the run's own
+     * records, and the connections follow. Gives why the row is not finished, or null when it is. It is
+     * not when it waits, as {@see stateOf()} says, or when a sidecar could not be moved.
      */
-    private function carryOn(OwedSidecarMoves $owed): array
+    private function carryOn(OwedSidecarMoves $owed): ?string
     {
         $state = $this->stateOf($owed);
         if ($state['state'] !== 'move') {
-            return ['moved' => 0, 'finished' => $state['state'] === 'stay', 'why' => $state['why'], 'changes' => [], 'facts' => []];
+            return $state['state'] === 'stay' ? null : $state['why'];
         }
-        $facts = array_values(array_filter([$this->libraryRows->follow($owed->videoPath, $owed->newVideoPath)]));
-
-        $landed = [];
+        $fact = $this->libraryRows->follow($owed->videoPath, $owed->newVideoPath);
+        $facts = $fact === null ? [] : [$fact];
         $made = [];
-        $failed = false;
+        $landed = 0;
+        $why = null;
         foreach ($owed->moves as $move) {
             if (!$this->isAt($move->oldPath, $move->isFolder)) {
                 // The stopped run moved it before it ended, so only Undo's list and the library may lack it.
@@ -320,22 +303,28 @@ class StoppedSidecarMoves
                 }
                 continue;
             }
-            if ($this->sidecarFiles->isTaken($move)) {
+            // A move to another disk that was stopped leaves the file at both paths.
+            $isHalfMoved = !$move->isFolder && dirname($move->oldPath) !== dirname($move->newPath) && $this->fileTransfer->isStoppedMove($move->oldPath, $move->newPath);
+            if (!$isHalfMoved && $this->sidecarFiles->isTaken($move)) {
                 $this->logger->warning('The sidecar ' . LogText::path($move->oldPath) . ' stays, because ' . LogText::path($move->newPath) . ' is taken.', LogCategory::forClass(self::class));
                 continue;
             }
-            if ($this->transfer($move)->log($this->resultHandler, __METHOD__)->isFailure()) {
-                // A file another program holds open, or a share that went away, may let go by the next run.
-                $failed = true;
+            $moved = ($isHalfMoved
+                ? $this->fileTransfer->finishStoppedMove($move->oldPath, $move->newPath, self::transferOptions())
+                : $this->transfer($move))->log($this->resultHandler, __METHOD__);
+            if ($moved->isFailure()) {
+                // A file another program holds open, or a share that went away, may let go by the next attempt.
+                $why ??= LogText::path($move->oldPath) . ' could not be moved now. ' . $moved->getMessage();
                 continue;
             }
             $this->logger->info('Moved ' . LogText::path($move->oldPath) . ', which a stopped run left at the old name of its video, to ' . LogText::path($move->newPath) . ' beside the video.', LogCategory::forClass(self::class));
-            $landed[] = $move;
+            $made[] = $move;
+            $landed++;
         }
-        $this->recordForUndo($owed, [...$made, ...$landed]);
-        // The stopped run told no media server of the video's move, nor of any sidecar's.
+        $this->recordForUndo($owed, $made);
+        // The stopped run told no connection of the video's move, nor of any sidecar's.
         $changes = [['kind' => 'file', 'oldPath' => $owed->videoPath, 'newPath' => $owed->newVideoPath]];
-        foreach ([...$made, ...$landed] as $move) {
+        foreach ($made as $move) {
             $changes[] = ['kind' => $move->isFolder ? 'folder' : 'file', 'oldPath' => $move->oldPath, 'newPath' => $move->newPath];
             // A folder's files have library rows of their own, as the subtitles in a folder in Subs do.
             foreach ($move->isFolder ? SidecarFiles::filesOf($move) : [$move->oldPath => $move->newPath] as $oldPath => $newPath) {
@@ -345,8 +334,15 @@ class StoppedSidecarMoves
                 }
             }
         }
+        array_push($this->pass->facts, ...$facts);
+        if ($owed->note->asks) {
+            array_push($this->pass->changes, ...$changes);
+        }
+        if ($landed > 0 || $facts !== []) {
+            $this->pass->renames[] = new StoppedRename($owed->note->jobId, [$owed->videoPath => $owed->newVideoPath], count($made), null, true, false);
+        }
 
-        return ['moved' => count($landed), 'finished' => !$failed, 'why' => $failed ? 'a sidecar could not be moved now' : null, 'changes' => $changes, 'facts' => $facts];
+        return $why;
     }
 
     /** @return Result<mixed> */
@@ -362,53 +358,41 @@ class StoppedSidecarMoves
 
         return $move->isFolder
             ? $this->fileTransfer->renameFolder($move->oldPath, $move->newPath)
-            : $this->fileTransfer->move($move->oldPath, $move->newPath, new TransferOptions(preserveMtime: true, label: 'move-sidecar'));
+            : $this->fileTransfer->move($move->oldPath, $move->newPath, self::transferOptions());
+    }
+
+    private static function transferOptions(): TransferOptions
+    {
+        return new TransferOptions(preserveMtime: true, label: 'move-sidecar');
     }
 
     /**
-     * Records the sidecar moves in the Undo list of the run that recorded the video's move, so
-     * Undo moves them back with the video. A move that list already names is not recorded again.
+     * Writes the moves down with the run that moved the video, so its Undo moves the sidecars back with
+     * the video. A row of an earlier version of Tabularr names no run, and the one whose list names the
+     * video's move is the one that made it.
      *
      * @param list<SidecarMove> $moves
      */
     private function recordForUndo(OwedSidecarMoves $owed, array $moves): void
     {
-        if ($moves === []) {
-            return;
-        }
-        $items = $this->taskResults->groupListItemsStartingWith(RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, 'old_path', $owed->videoPath)->log($this->resultHandler, __METHOD__);
-        if ($items->isFailure()) {
-            return;
-        }
-        $video = null;
-        foreach ($items->getValue() as $row) {
-            if (Cast::toString($row['item']['old_path'] ?? '') === $owed->videoPath && Cast::toString($row['item']['new_path'] ?? '') === $owed->newVideoPath
-                && !isset($row['item'][RenameMoveList::SIDECAR_OF_KEY])) {
-                $video = $row;
+        $jobId = $owed->note->jobId;
+        if ($jobId < 1) {
+            $items = $this->taskResults->groupListItemsStartingWith(RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, 'old_path', $owed->videoPath)->log($this->resultHandler, __METHOD__);
+            foreach ($items->isSuccess() ? $items->getValue() : [] as $row) {
+                if (Cast::toString($row['item']['old_path'] ?? '') === $owed->videoPath && Cast::toString($row['item']['new_path'] ?? '') === $owed->newVideoPath
+                    && !isset($row['item'][RenameMoveList::SIDECAR_OF_KEY])) {
+                    $jobId = $row['job_id'];
+                }
             }
         }
-        if ($video === null) {
-            return;
-        }
-        foreach ($moves as $move) {
-            $recorded = $this->taskResults->groupListItemsStartingWith(RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, 'old_path', $move->oldPath)->log($this->resultHandler, __METHOD__);
-            if ($recorded->isFailure() || array_any($recorded->getValue(), static fn(array $row): bool => $row['job_id'] === $video['job_id']
-                && Cast::toString($row['item']['new_path'] ?? '') === $move->newPath && Cast::toString($row['item'][RenameMoveList::SIDECAR_OF_KEY] ?? '') === $owed->newVideoPath)) {
-                continue;
-            }
-            $this->taskResults->appendToGroupList($video['job_id'], RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, [
-                'old_path' => $move->oldPath,
-                'new_path' => $move->newPath,
-                RenameMoveList::SIDECAR_OF_KEY => $owed->newVideoPath,
-            ])->log($this->resultHandler, __METHOD__);
-        }
+        $this->runRecord->write($jobId, $owed->note, [$owed->videoPath => $owed->newVideoPath], [$owed->videoPath => $moves], false);
     }
 
     /** Whether the folder lists the file or folder by exactly this name, so a name another case of it answers for does not count. */
     private function isAt(string $path, bool $isFolder): bool
     {
         if ($isFolder) {
-            return is_dir(WindowsLongPath::forPhp($path)) && !is_link(WindowsLongPath::forPhp($path));
+            return !is_link(WindowsLongPath::forPhp($path)) && $this->fileTransfer->isThere($path);
         }
 
         return in_array(basename($path), $this->names(dirname($path)) ?? [], true);
@@ -420,7 +404,7 @@ class StoppedSidecarMoves
         $folder = PathNormalizer::normalize($folder);
         if (!array_key_exists($folder, $this->listed)) {
             // A folder that is not there, as on a share that is not mounted now, or that cannot be
-            // listed is asked again by a later run.
+            // listed is asked again by a later attempt.
             $names = is_dir(WindowsLongPath::forPhp($folder)) ? $this->sidecarFiles->folderNames($folder)->log($this->resultHandler, __METHOD__) : null;
             $this->listed[$folder] = $names !== null && $names->isSuccess() ? $names->getValue() : null;
         }

@@ -34,26 +34,27 @@ final class OwedNameTradeRepository
         LoggerInterface $logger,
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly OwedWorkLedger $ledger,
+        public readonly OwedRenameRows $rows,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
-     * Writes a trade of `$members` down, by the process `$writer` for the run `$jobId`, and gives the row's id.
+     * Writes a trade of `$members` down, by the process `$writer` for the run it is in, and gives the row's id.
      *
      * @param list<NameTradeMember> $members
+     * @param bool $restores Whether the trade gives the files back the names they had, as an undo does.
      * @return Result<int>
      */
-    public function write(array $members, ProcessIdentity $writer, int $now, int $jobId = 0): Result
+    public function write(array $members, ProcessIdentity $writer, int $now, bool $restores = false): Result
     {
         $category = LogCategory::forClass(self::class);
         $json = Json::encodeStored(OwedNameTrade::stored($members, [], []) + [
             'worker_pid' => $writer->pid,
             'worker_start_mark' => $writer->startMark,
             'written_at' => $now,
-            'unfinished_since' => 0,
-            'job_id' => $jobId,
-        ]);
+            'restores' => $restores,
+        ] + $this->rows->noteOf(array_map(static fn(NameTradeMember $member): string => dirname($member->oldPath), $members))->stored());
         if ($json === null) {
             return Result::invalidJsonFailure('The trade of names could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
@@ -169,23 +170,19 @@ final class OwedNameTradeRepository
     }
 
     /**
-     * Deletes a row once every file of the trade has a name of its own.
+     * Writes down the path each member gets, before the first file that waits is given one, so a stop
+     * after the last of them leaves where every file is.
      *
+     * @param array<int, string> $at
      * @return Result<null>
      */
-    public function delete(int $id): Result
+    public function planned(int $id, array $at): Result
     {
-        $deleted = $this->runner->execute(
-            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :id',
-            [':reason' => [OwedWorkLedger::NAME_TRADE, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER]],
-            'delete a finished trade of names',
-            LogCategory::forClass(self::class),
-        );
-        if ($deleted->isFailure()) {
-            return $deleted;
-        }
+        $json = Json::encodeStored((object) $at);
 
-        return Result::success('The trade of names of row ' . $id . ' is done.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return $json === null
+            ? Result::invalidJsonFailure('The paths the files of a trade of names get could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class))
+            : $this->set($id, '$.planned', $json, 'write down the paths the files of a trade of names get');
     }
 
     /**
@@ -208,58 +205,5 @@ final class OwedNameTradeRepository
 
         return Result::successWithArray(array_map(OwedNameTrade::fromRow(...), $rows->getValue()), 'The unfinished trades of names are read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Takes a row over for the process `$taker` while it still names the process `$from`, and says
-     * whether it did, so of two runs that start at once only one finishes the trade.
-     *
-     * @return Result<bool>
-     */
-    public function takeOver(int $id, ProcessIdentity $from, ProcessIdentity $taker): Result
-    {
-        $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', :pid, '$.worker_start_mark', :mark)
-              WHERE reason = :reason AND subject_id = :id
-                AND json_extract(detail, '$.worker_pid') = :from_pid AND json_extract(detail, '$.worker_start_mark') = :from_mark",
-            [
-                ':reason'    => [OwedWorkLedger::NAME_TRADE, SQLITE3_TEXT],
-                ':pid'       => [$taker->pid, SQLITE3_INTEGER],
-                ':mark'      => [$taker->startMark, SQLITE3_TEXT],
-                ':id'        => [$id, SQLITE3_INTEGER],
-                ':from_pid'  => [$from->pid, SQLITE3_INTEGER],
-                ':from_mark' => [$from->startMark, SQLITE3_TEXT],
-            ],
-            'take over the trade of names of a stopped run',
-            LogCategory::forClass(self::class),
-        );
-        if ($changed->isFailure()) {
-            return $changed;
-        }
-
-        return Result::successWithBool($changed->getValue() === 1, 'Row ' . $id . ($changed->getValue() === 1 ? ' taken over.' : ' was taken over by another run.'), LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Notes `$now`, a Unix time, as the time at which a run first could not finish the trade, unless
-     * an earlier run noted one.
-     *
-     * @return Result<null>
-     */
-    public function markUnfinished(int $id, int $now): Result
-    {
-        $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.unfinished_since', :now)
-              WHERE reason = :reason AND subject_id = :id AND json_extract(detail, '$.unfinished_since') = 0",
-            [':reason' => [OwedWorkLedger::NAME_TRADE, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_INTEGER]],
-            'note since when a trade of names could not be finished',
-            LogCategory::forClass(self::class),
-        );
-        if ($changed->isFailure()) {
-            return $changed;
-        }
-
-        return Result::success('The trade of names of row ' . $id . ' waits for a later run.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

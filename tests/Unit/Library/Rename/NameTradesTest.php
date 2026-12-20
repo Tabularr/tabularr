@@ -242,8 +242,7 @@ final class NameTradesTest extends TestCase
 
         self::assertTrue($end->isSuccess());
         self::assertNull($end->getValue()->failure);
-        // The media manager's stand-in moved what is beside the first file itself, once it was back at its old name.
-        self::assertSame([0, 4, 4], array_map(static fn(array $moves): int => count(array_filter($moves, static fn(\App\Library\Rename\SidecarMove $move): bool => $move->oldPath !== $move->newPath)), $end->getValue()->sidecars));
+        self::assertSame([4, 4, 4], array_map(static fn(array $moves): int => count(array_filter($moves, static fn(\App\Library\Rename\SidecarMove $move): bool => $move->oldPath !== $move->newPath)), $end->getValue()->sidecars));
         self::assertFalse($held->holds($this->path(1)));
         $this->assertTraded(3, true);
         self::assertSame(0, $this->owed->count());
@@ -316,7 +315,7 @@ final class NameTradesTest extends TestCase
         ];
 
         $end = $this->owed->trades()->carryOut($members, function (int $place) use ($members): Result {
-            self::assertFileDoesNotExist($members[$place]->beside[0]->oldPath, 'What goes along left the name before its video does.');
+            self::assertFileDoesNotExist($members[$place]->beside[0]->oldPath ?? '', 'What goes along left the name before its video does.');
             rename($members[$place]->oldPath, $members[$place]->newPath);
 
             return Result::success();
@@ -348,7 +347,7 @@ final class NameTradesTest extends TestCase
         $transfer = FileTransferFactory::stoppingAfterMoves($moves);
         $stopped = false;
         try {
-            $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath));
+            self::assertTrue($this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath))->isSuccess());
             // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
         } catch (\RuntimeException) {
             $stopped = true;
@@ -425,9 +424,10 @@ final class NameTradesTest extends TestCase
         $landed = false;
         $stopped = false;
         try {
-            $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->move($members[$place]->oldPath, $members[$place]->newPath, new TransferOptions(preserveMtime: true)), landed: static function () use (&$landed): void {
+            $carried = $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->move($members[$place]->oldPath, $members[$place]->newPath, new TransferOptions(preserveMtime: true)), landed: static function () use (&$landed): void {
                 $landed = true;
             });
+            self::assertTrue($carried->isSuccess());
             // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
         } catch (\RuntimeException) {
             $stopped = true;
@@ -449,28 +449,35 @@ final class NameTradesTest extends TestCase
     {
         $members = $this->ring(3, 1);
         $rowsWhenLanded = null;
-        $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), landed: function (NameTradeEnd $end) use (&$rowsWhenLanded): void {
-            $rowsWhenLanded = $this->waiting();
+        $carried = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), landed: function (NameTradeEnd $end) use (&$rowsWhenLanded): void {
+            $rowsWhenLanded = array_map(static fn(OwedNameTrade $row): array => $row->ended->at ?? [], $this->waiting());
             self::assertTrue($end->finished);
         });
 
-        self::assertCount(1, (array) $rowsWhenLanded);
-        self::assertSame([$this->path(2), $this->path(3), $this->path(1)], $rowsWhenLanded[0]->ended?->at);
+        self::assertTrue($carried->isSuccess());
+        self::assertSame([[$this->path(2), $this->path(3), $this->path(1)]], $rowsWhenLanded);
         self::assertSame(0, $this->owed->count());
     }
 
     public function testATradeWhoseCallerStoppedSaysWhereItsFilesAre(): void
     {
         $members = $this->ring(2, 1);
+        $this->owed->process->beginRun(41, true);
+        $stopped = '';
         try {
-            $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), jobId: 41, landed: static fn(): never => throw new \RuntimeException('The run stopped.'));
-            self::fail('The stop goes on to the caller.');
-        } catch (\RuntimeException $e) {
-            self::assertSame('The run stopped.', $e->getMessage());
+            $carried = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), landed: static function (): never {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                throw new \RuntimeException('The run stopped.');
+            });
+            self::assertTrue($carried->isFailure());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            $stopped = $stop->getMessage();
         }
+        self::assertSame('The run stopped.', $stopped, 'The stop goes on to the caller.');
         $waiting = $this->waiting();
         self::assertCount(1, $waiting);
-        self::assertSame(41, $waiting[0]->jobId);
+        self::assertSame(41, $waiting[0]->note->jobId);
 
         $end = $this->owed->trades()->finish($waiting[0]);
 

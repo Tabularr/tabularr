@@ -197,6 +197,7 @@ App\Library\Files\TrashedWithMoves
 App\Library\Health\LibraryWritabilityHealthCheck
 App\Library\Health\MissingLibraryRootHealthCheck
 App\Library\Health\OutsideLibraryFilesHealthCheck
+App\Library\Health\StoppedRenamesHealthCheck
 App\Library\Health\OwedRefreshHealthCheck
 App\Library\Identity\FilmPartStacks
 App\Library\Libraries\LibraryEditLock

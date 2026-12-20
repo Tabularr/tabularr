@@ -1,0 +1,101 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Library\Health;
+
+use App\Config\SettingsRegistry;
+use App\Core\Health\HealthCheck;
+use App\Core\Health\HealthIssue;
+use App\Core\Health\HealthSeverity;
+use App\Core\Utils\CountFormatter;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\NameTradeAside;
+use App\Library\Rename\NameTradeMember;
+use App\Library\Rename\OwedNameTrade;
+use App\Library\Rename\OwedNameTradeRepository;
+use App\Library\Rename\OwedSidecarMoveRepository;
+use App\Library\Rename\OwedSidecarMoves;
+use Override;
+
+/**
+ * Names each file that has no name of its own because a run was stopped in the middle of a rename and
+ * Tabularr could not finish it yet: the hidden folder the file waits in, why, and what a person can do.
+ *
+ * Tabularr tries again by itself, and the row goes once the file has its name. A rename that was not
+ * tried yet is no fault, because its first attempt comes seconds after the run ended.
+ */
+final class StoppedRenamesHealthCheck implements HealthCheck
+{
+    public const string KEY = 'library.stopped_renames';
+
+    /** The title of a trade of names that waits. */
+    private const string TRADE_TITLE = 'A file waits in a hidden folder for its file name';
+
+    /** The title of a video whose subtitles and other files wait. */
+    private const string SIDECAR_TITLE = 'Subtitles and other files do not have the file name of their video yet';
+
+    private const string WHAT_TO_DO = 'Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
+
+    public function __construct(
+        private readonly OwedNameTradeRepository   $trades,
+        private readonly OwedSidecarMoveRepository $sidecarMoves,
+        private readonly ResultHandler             $resultHandler,
+    ) {}
+
+    /** @return list<HealthIssue> */
+    #[Override]
+    public function issues(): array
+    {
+        $trades = $this->trades->all()->log($this->resultHandler, __METHOD__);
+        $sidecarMoves = $this->sidecarMoves->all()->log($this->resultHandler, __METHOD__);
+        if ($trades->isFailure() || $sidecarMoves->isFailure()) {
+            return [HealthIssue::notChecked(self::KEY, 'Could not check for files that a stopped task left without their file names', 'the renames in its database', 'any file waits for its file name')];
+        }
+        $issues = [
+            ...array_map(self::trade(...), array_values(array_filter($trades->getValue(), static fn(OwedNameTrade $trade): bool => $trade->note->why !== ''))),
+            ...array_map(self::sidecars(...), array_values(array_filter($sidecarMoves->getValue(), static fn(OwedSidecarMoves $owed): bool => $owed->note->why !== ''))),
+        ];
+        $more = count($issues) - SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;
+        if ($more < 1) {
+            return $issues;
+        }
+
+        return [
+            ...array_slice($issues, 0, SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT),
+            new HealthIssue(self::KEY . '.more', HealthSeverity::Warning, 'More files wait for their file names', sprintf('Tabularr could not finish the names that %s of stopped tasks left either.', CountFormatter::withNoun($more, 'more rename', 'more renames'))),
+        ];
+    }
+
+    private static function trade(OwedNameTrade $trade): HealthIssue
+    {
+        $waiting = array_values(array_filter($trade->asides, static fn(NameTradeAside $aside): bool => $aside->isVideo()));
+        $aside = $waiting[0] ?? $trade->asides[0] ?? null;
+        $names = array_map(static fn(NameTradeMember $member): string => basename($member->oldPath), $trade->members);
+        $what = $aside === null
+            ? 'A task was stopped while ' . implode(' and ', array_slice($names, 0, 2)) . ' traded file names. They do not have them yet'
+            : sprintf('A task was stopped in the middle of a rename, and %s waits in the hidden folder %s', basename($aside->home), PathNormalizer::forDisplay(dirname($aside->aside)));
+
+        return self::issue('trade.' . $trade->id, self::TRADE_TITLE, $what, $trade->note->why);
+    }
+
+    private static function sidecars(OwedSidecarMoves $owed): HealthIssue
+    {
+        $count = count($owed->moves);
+
+        return self::issue('sidecars.' . $owed->id, self::SIDECAR_TITLE, sprintf(
+            'A task was stopped after it renamed %s to %s, and %s beside it in %s still %s the old file name',
+            basename($owed->videoPath),
+            basename($owed->newVideoPath),
+            CountFormatter::withNoun($count, 'file', 'files'),
+            PathNormalizer::forDisplay(dirname($owed->videoPath)),
+            $count === 1 ? 'has' : 'have',
+        ), $owed->note->why);
+    }
+
+    private static function issue(string $key, string $title, string $what, string $why): HealthIssue
+    {
+        return new HealthIssue(self::KEY . '.' . $key, HealthSeverity::Warning, $title, $what . ', because ' . rtrim($why, '.') . '. ' . self::WHAT_TO_DO);
+    }
+}

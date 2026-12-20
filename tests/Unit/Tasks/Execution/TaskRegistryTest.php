@@ -417,6 +417,9 @@ final class TaskRegistryTest extends TestCase
             // The background runner, after a run that moved files to the trash ended before it
             // recorded them. Out of pickerSystemKeys(): it has work only while such a move is owed.
             TaskKeys::of(\App\Tasks\System\RecordTrashMovesSystemTask::class),
+            // The background runner, after a run ended in the middle of a rename. Out of
+            // pickerSystemKeys(): it has work only while such a rename is owed.
+            TaskKeys::of(\App\Tasks\System\FinishStoppedRenamesSystemTask::class),
             // Run Task, which lists by default and records or deletes when its option asks.
             TaskKeys::of(\App\Tasks\System\FindUnrecordedTrashSystemTask::class),
             // Run Task on the Media page, with the table's view as its target.

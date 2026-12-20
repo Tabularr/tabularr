@@ -13,6 +13,8 @@ final readonly class NameTradeMember
      *     it takes, or null when the trade reads them from the folder, as it does for a media manager,
      *     which renames some of them itself.
      * @param int $mediaFileId The library's ID of the file, or 0 when the caller does not name it.
+     * @param list<SidecarMove> $expected What goes with the file when `$beside` is null, as far as the names
+     *     say before the trade, so a stopped trade can have the library follow what went along.
      */
     public function __construct(
         public string $oldPath,
@@ -20,5 +22,6 @@ final readonly class NameTradeMember
         public bool $byApp = false,
         public ?array $beside = null,
         public int $mediaFileId = 0,
+        public array $expected = [],
     ) {}
 }
