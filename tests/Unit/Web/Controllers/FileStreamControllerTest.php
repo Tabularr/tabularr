@@ -1200,6 +1200,10 @@ final class FileStreamControllerTest extends TestCase
         );
 
         self::assertSame(200, $response->getStatusCode());
+        self::assertFileExists($this->hlsTmp . '/st5o0_0_closing_snone_bfull/seg_00000.ts', 'Nobody waits for the segments to be deleted.');
+        foreach ($response->afterSendWork() as $work) {
+            $work();
+        }
         self::assertFileDoesNotExist($this->hlsTmp . '/st5o0_0_closing_snone_bfull/seg_00000.ts');
         self::assertFileExists($this->hlsTmp . '/st5o0_0_closing_snone_bfull/' . HlsProcessSupervisor::CANCELLATION_FILE);
         self::assertFileExists($this->hlsTmp . '/5_0_closing_snone_bfull/seg_00000.ts');

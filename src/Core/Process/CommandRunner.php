@@ -1140,12 +1140,11 @@ class CommandRunner
      */
     private function terminate($process): void
     {
-        proc_terminate($process);
-        usleep(200000);
-        $statusAfterTerminate = proc_get_status($process);
-        if ($statusAfterTerminate['running']) {
-            proc_terminate($process, 9); // SIGKILL
-        }
+        PosixStop::end(
+            static fn(int $signal): bool => proc_terminate($process, $signal),
+            static fn(): bool => proc_get_status($process)['running'],
+            $this->monotonicClock,
+        );
     }
 
     /**

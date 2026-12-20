@@ -708,7 +708,8 @@ final class FileStreamController
      * /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
      *
      * It names the session by its key alone and never looks for the file, because a player
-     * closes after its file is gone too.
+     * closes after its file is gone too. The segments are deleted once the answer is sent, because
+     * the session is over by then and nobody waits for its files to go.
      */
     public function hlsStop(Request $request, PlaybackSource $source = PlaybackSource::LibraryFile): Response
     {
@@ -717,7 +718,8 @@ final class FileStreamController
             return $hlsDir;
         }
 
-        return ApiResponder::ok(['stopped' => $this->stopper->stop($hlsDir)]);
+        return ApiResponder::ok(['stopped' => $this->stopper->end($hlsDir)])
+            ->afterSend(fn() => $this->stopper->deleteSessionFiles($hlsDir));
     }
 
     /**

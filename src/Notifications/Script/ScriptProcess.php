@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
+use App\Core\Process\PosixStop;
 use App\Core\Process\ProcessEnvironment;
 use App\Core\Process\ToolOutputExcerpt;
 use App\Core\Process\WindowsProcessTree;
@@ -168,11 +169,11 @@ final class ScriptProcess
             return;
         }
 
-        proc_terminate($process);
-        usleep(200000);
-        if (proc_get_status($process)['running']) {
-            proc_terminate($process, 9);
-        }
+        PosixStop::end(
+            static fn(int $signal): bool => proc_terminate($process, $signal),
+            static fn(): bool => proc_get_status($process)['running'],
+            $this->clock,
+        );
     }
 
     /** The last {@see TAIL_BYTES} of a stream file as valid UTF-8, or '' when it cannot be read. */
