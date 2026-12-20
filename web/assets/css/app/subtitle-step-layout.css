@@ -229,10 +229,44 @@
     border-top: 1px solid var(--border-muted);
 }
 
+/* The waveform beside the list moves with every frame while the video plays. The list keeps its
+   painting to itself, so the browser does not go through each of its rows again for every one. */
+.sm-vl--edit .sm-vl-cues {
+    contain: paint;
+}
+
+/* Edit beside a Large video: its buttons start at the video's upper edge, and the waveform takes
+   the height they leave. A row that can grow no further than its content, `minmax(min-content, 0)`,
+   leaves the rest of the video's height to the waveform's. */
+.sm-vl--edit[data-video-size="large"] {
+    grid-template:
+        "file file" auto
+        "slot controls" minmax(min-content, 0)
+        "slot notes" minmax(min-content, 0)
+        "slot kinds" auto
+        "cues cues" minmax(var(--sm-vl-cues), 1fr)
+        / auto minmax(0, 1fr);
+}
+
+.sm-vl--edit[data-video-size="large"] .sm-vl-kinds {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+}
+
+.sm-vl--edit[data-video-size="large"] .sm-wave:not([hidden]) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.sm-vl--edit[data-video-size="large"] .sm-wave-view {
+    flex: 1 0 var(--sm-wave-height, 101px);
+    height: auto;
+}
+
 /* Small: a column for the video, the controls and the options. The video stays in view while
-   the rest of the column scrolls. Edit's toolbar is its kinds row, so it stays above the cues it
-   acts on, while the options of Fix and Clean, which set a pass over the whole file, go under
-   the video; `_subtitle-step-edit.php` says why they stay apart. */
+   the rest of the column scrolls. */
 
 @container sm-vl (width >= 900px) {
     .sm-vl[data-video-size="small"],

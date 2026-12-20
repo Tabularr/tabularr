@@ -106,11 +106,11 @@ A save writes a file only while its size and modified time are what the dialog r
 
 *Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
 
-Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row to move the video to the start of its cue, or click the cue's number to play the video from it.
+Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row, outside its boxes, to play the video from the start of its cue, as a click on the cue's number does.
 
 Beside the times, *Duration* is how long the cue shows, *Gap* is the time until the next cue starts, and *Chars/sec* is the cue's reading speed, its characters with the spaces divided by its seconds on screen. Each changes as you type, and each is tinted past a limit of [Netflix's Timed Text Style Guide](https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements): a cue that shows for less than five sixths of a second or for more than 7 seconds, a gap shorter than two frames of a video at 24 frames a second, 0.083 seconds, or a cue that asks for more than 20 characters a second. Point at a tinted value to see which limit it passes.
 
-The buttons above the table act on the selected cues, or on the cue you are in:
+The buttons are beside the video, so the cues and the waveform keep the height of the dialog: under a *Small* video, and from the upper edge of a *Large* one. With the video *Hidden* they are above the cues. They act on the selected cues, or on the cue you are in:
 
 | Button | What it does |
 |---|---|
@@ -124,16 +124,28 @@ The buttons above the table act on the selected cues, or on the cue you are in:
 | *Find Next* and *Replace All* | Find the next cue that holds the text, and replace it in every cue |
 | *Download* | Downloads the file as it was last saved, under the name the list shows, a file that waits in [Staged Files](/manual/tasks/staged-files) included. Edits you have not saved are not in it |
 | *Show Waveform* and *Hide Waveform* | Show or hide the waveform of the video above the table, described below |
+| *Auto Scroll* | Scrolls the waveform and the cues to the cue you click, and along with the video while it plays, described below. It is on until you turn it off, and Tabularr remembers it |
 
 #### The waveform
 
 *Show Waveform* draws the sound of the video as a strip above the table, with a box for each cue at its times, so you can see where speech starts and stops. The first time for a video, Tabularr reads its sound, which takes a few seconds for an episode and up to a minute and a half for a long film with lossless sound, and keeps it, so it shows at once the next time. It reads the audio track in the subtitle's language, or the video's default audio track when none is in that language, or its first. While it reads, the strip says how many of the video's minutes it has read. *Stop*, *Hide Waveform*, closing the dialog, or leaving the page stops the read and keeps nothing of it, but a read that another tab waits for goes on for that tab. It keeps it under {setting:speech_profiles.keep_days} and {setting:speech_profiles.max_mb}, with the speech it reads for [Sync to Audio](#sync-to-audio). The strip stays shown for every file until you press *Hide Waveform* or close the page.
 
 - Drag the left or right edge of a cue's box to change its start or end, or drag its middle to move the whole cue. The row's times change as you drag, and each drag is one change for *Undo*.
-- Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A red line shows the video's time.
-- A cue that starts before the one before it ends sits on a second row, so both boxes stay whole and you can drag either.
-- The strip moves only when you scroll it with the mouse wheel, zoom it with Ctrl and the mouse wheel or its *Zoom in* and *Zoom out* buttons, from 3 to 60 seconds, or drag the frame on the line under it, which shows the whole video. A drag and the playing video leave it where it is.
+- Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A blue line shows the video's time.
+- Drag past the left or right edge of the strip to reach a time that is out of view. The strip scrolls under the box while you hold it there, faster the further out the pointer is, and stops when you bring the pointer back or let go.
+- The boxes are on one row. In a subtitle with cues that overlap, a cue that starts before the one before it ends sits on a second row, so both boxes stay whole and you can drag either.
+- Scroll the strip with the mouse wheel, zoom it with Ctrl and the mouse wheel or its *Zoom in* and *Zoom out* buttons, from 3 to 60 seconds, or drag the frame on the line under it, which shows the whole video.
 - With the strip focused, the left and right arrow keys scroll it and the plus and minus keys zoom it. With one cue selected, Shift and an arrow key moves the cue, Ctrl and an arrow key moves its start, and Ctrl, Shift, and an arrow key move its end, each by a tenth of a second.
+
+#### Follow the video
+
+While the video plays, the number of the cue being spoken is blue and its box on the waveform has a blue line under it. When several cues are spoken at once, each has the mark. It says only where the video is, and never changes which rows are selected.
+
+With *Auto Scroll* on, the waveform and the table follow the video while it plays. The blue line stays at the center of the waveform and the sound moves under it, and the table keeps the cue being spoken at its center. When you scroll the waveform or the table yourself, or click a cue whose row or box is out of view, they stop following, so you can look at another place while the video plays on. They follow again when you press *Play* or move the video. Nothing scrolls while you drag a box or while the cursor is in a box of a row.
+
+*Auto Scroll* also brings a cue you click into view. A click on a row centers its box on the waveform, and a click on a box centers its row in the table, when it is out of view or partly out of view.
+
+With *Auto Scroll* off, the waveform moves only when you move it, and a click on a box scrolls the table only as far as its row needs.
 
 A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
 
@@ -155,13 +167,11 @@ An SRT file that {task:38fe7369} read from pictures waits in [Staged Files](/man
 | *Small* | The video in a column at the right, with its controls and the options under it |
 | *Large* | The video above the cues, with its controls beside it |
 
-At every size, the buttons of *Edit* stay above its cues, because they act on the rows under them, while the options of *Clean* and *Fix*, which apply to the whole file, go under a *Small* video.
-
 When fewer than four cues would fit, the video starts *Hidden* until you choose a size, and the counts fit on one scrolling line. *Cover Burned-in Subtitles* always keeps its video. The size is remembered, and *Cover Burned-in Subtitles* remembers its own, because you drag its box on the video. *Convert* shows a sample cue until you press its play button.
 
 A video with more than one audio track has an *Audio* menu under the player, here and in the preview panel beside the list, which names each track by its language, format, and channels, as the player of the {page:MediaTable} does. It starts on the audio in the subtitle's language, because you check the timing of a subtitle against the speech it writes down, and on the video's default audio when no track has that language. In the *Sync to Audio* step it starts on the track the check listened to instead, so you hear the speech the lines were compared with. Choosing another track keeps playing from the same moment. The track you choose stays chosen for that video while the dialog is open, in every step and for every subtitle of the video, and a new dialog starts over.
 
-Double-clicking a cue plays the video from the start of that cue, and in *Edit* it moves the video there without playing it. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
+Double-clicking a cue plays the video from the start of that cue. Some files, such as a TS or an FLV, hold no list of the points their picture can start at. The video then usually plays from the cue as well. When it cannot, it goes on from a later or an earlier moment, and the player names both times for a few seconds. [File Preview](the-detail-panel.md) says which files those are.
 
 With one subtitle selected, or in a narrow window, the list on the left starts folded to a narrow strip. The arrow on the strip opens it.
 

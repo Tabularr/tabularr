@@ -362,6 +362,11 @@
     --modified-text: var(--accent-highlight-text);
     --modified-bg: color-mix(in oklab, var(--elevated-bg-mix) 84%, var(--accent-highlight) 16%);
 
+    /* Where the video is in Edit Cues: the line on the waveform, and the number and the box of the
+       cue being spoken. It is the blue, because the teal there is the selection and the red an error. */
+    --playhead: var(--info);
+    --playhead-content: var(--accent-content);
+
     /* The categorical series colors the parts of one whole, such as a composition
        bar or a legend. They are analogous hues rotated off the accent rather than a
        second palette, so a chart reads as the same system in both themes and follows

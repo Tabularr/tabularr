@@ -255,13 +255,13 @@ describe('the table', () => {
         expect(applySources()[0].cues.map((edited) => edited.text)).toEqual(['Two']);
     });
 
-    it('moves the video to the start of a cue whose row is double-clicked', () => {
+    it('plays the video from the start of a cue whose row is double-clicked', () => {
         const root = panel(three);
 
         row(root, 1).querySelector('[data-edit-measure="gap"]').dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
 
         expect(player.seek).toHaveBeenCalledWith(3);
-        expect(player.play).not.toHaveBeenCalled();
+        expect(player.play).toHaveBeenCalledTimes(1);
     });
 
     it('sets the start and the end of the one selected cue to the video\'s time, and only then', () => {

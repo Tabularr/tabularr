@@ -519,7 +519,7 @@ describe('the Edit Subtitles modal', () => {
         /** @type {MutationRecord[]} */
         const records = [];
         const observer = new MutationObserver((found) => records.push(...found));
-        observer.observe(modal, {subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-pressed', 'class']});
+        observer.observe(modal, {subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['aria-pressed', 'class', 'data-video-size']});
 
         await vi.waitFor(() => expect(modal.querySelector('[data-size="hidden"]')?.getAttribute('aria-pressed')).toBe('true'));
         await Promise.resolve();
@@ -528,6 +528,8 @@ describe('the Edit Subtitles modal', () => {
         const chosen = /** @type {HTMLElement} */ (modal.querySelector('[data-size="hidden"]'));
         const repainted = records.filter((record) => record.target === chosen && (record.attributeName === 'aria-pressed' ? record.oldValue === 'false' : !String(record.oldValue).includes('is-active')));
         expect(repainted).toEqual([]);
+        // The frame arrives at its size as well, so a list that scrolls to a row as it is drawn has its height.
+        expect(records.filter((record) => record.attributeName === 'data-video-size' && record.oldValue === null)).toEqual([]);
     });
 
     it('opens on the tree when no speed is named', async () => {

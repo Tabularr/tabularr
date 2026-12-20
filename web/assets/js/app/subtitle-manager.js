@@ -33,7 +33,7 @@ import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
 import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
-import {paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
+import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
@@ -547,7 +547,7 @@ async function renderStep() {
 }
 
 /** The list of subtitles and the cues, which scroll on their own in step 2. */
-const LIST_SCROLLERS = [".sm-step-list", ".sm-step-scroll"];
+const LIST_SCROLLERS = [".sm-step-list", ".sm-step-scroll", ".sm-vl--edit .sm-vl-side"];
 
 /** The options panel, which a redraw after each option change would otherwise send to its top. */
 const OPTIONS_SCROLLER = ".sm-step-options";
@@ -585,8 +585,14 @@ function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
-    // frame in which neither switch shows one.
+    // frame in which neither switch shows one. The frame arrives at its size, because a list that
+    // scrolls to a row as it is drawn needs the height it keeps.
     paintSizes(template.content, videoSize(root));
+    const layout = template.content.querySelector("[data-step-layout]");
+    if (layout instanceof HTMLElement) {
+        layout.dataset.videoSize = layout.classList.contains("is-empty") ? "hidden" : videoSize(root);
+    }
+    paintAutoScroll(template.content, autoScroll(root));
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const focused = document.activeElement;
@@ -621,12 +627,13 @@ function placeStep(root, html) {
     paintOptions(root);
     paintConvert(root);
     paintCover(root);
+    const cuesAt = scrolled[STEP_SCROLLERS.indexOf(".sm-step-scroll")] ?? 0;
     if (editModule !== null) {
-        editModule.paintEdit(root);
+        editModule.paintEdit(root, cuesAt);
     } else if (root.querySelector("[data-edit-table]") !== null) {
         void import("app/subtitle-step-edit").then((module) => {
             editModule = module;
-            module.paintEdit(root);
+            module.paintEdit(root, cuesAt);
         });
     }
     paintSync(root);
