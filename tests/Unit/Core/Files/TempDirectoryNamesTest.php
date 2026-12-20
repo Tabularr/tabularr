@@ -232,7 +232,10 @@ final class TempDirectoryNamesTest extends TestCase
         foreach (['n', '_', 'é'] as $letter) {
             $name = TempDirectoryNames::waitingName(str_repeat($letter, 251), '.a1b2c3d4.mkv');
 
-            self::assertLessThanOrEqual(255, strlen($name));
+            // The longest endings tools add: FFmpeg's segment list, the joiner's chapters, and a picture.
+            foreach (['_segments.csv', '.chapters.xml', '.cover12.jpeg', '.track.mkv'] as $added) {
+                self::assertLessThanOrEqual(255, strlen($name . $added));
+            }
             self::assertMatchesRegularExpression('/^\.[^_].*~[0-9a-f]{8}\.a1b2c3d4\.mkv$/', $name);
         }
     }

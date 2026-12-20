@@ -68,6 +68,13 @@ final class TempDirectoryNames
     private const string BEFORE_UNDERSCORE = '.-';
 
     /**
+     * How many bytes of a {@see waitingName()} stay free for what a tool adds to it, of which the
+     * longest are the splitter's `_segments.csv`, the joiner's `.chapters.xml`, and the
+     * `.cover<n>.<ext>` of an attached picture.
+     */
+    public const int SPARE_BYTES = 16;
+
+    /**
      * True when any segment of the path is the output temp directory.
      *
      * The comparison is segment-wise rather than `str_contains`, because a title folder
@@ -123,7 +130,8 @@ final class TempDirectoryNames
 
     /**
      * The name a file waits under in a hidden folder until it takes its place: a dot, `$stem`, and
-     * `$rest`, which ends with the file's own extension, cut to fit one file name.
+     * `$rest`, which ends with the file's own extension, cut to fit one file name with
+     * {@see SPARE_BYTES} to spare.
      *
      * The folder alone hides nothing from Plex. A library scan of a folder above skips a hidden
      * folder, but a library scan that names the hidden folder itself reads it, and a program that
@@ -137,7 +145,7 @@ final class TempDirectoryNames
      */
     public static function waitingName(string $stem, string $rest): string
     {
-        return FittedFileName::fit(str_starts_with($stem, '_') ? self::BEFORE_UNDERSCORE : self::WAITING_PREFIX, $stem, $rest);
+        return FittedFileName::fit(str_starts_with($stem, '_') ? self::BEFORE_UNDERSCORE : self::WAITING_PREFIX, $stem, $rest, self::SPARE_BYTES);
     }
 
     /** The {@see waitingName()} of the file or folder at `$path`, whose own name it keeps after the dot. */
@@ -160,7 +168,7 @@ final class TempDirectoryNames
      * {@see OutputTempPathProvider} does: the file's name without its extension, a
      * {@see uniqueSegment()}, and the rest, such as the output's extension. A copy to another disk
      * is staged under the file's whole name and a segment, as {@see FileTransfer} stages it. Both
-     * are cut to fit as {@see FittedFileName::fit()} cuts them. A person's file named the same way
+     * are cut to fit as {@see FittedFileName::fit()} cuts them, see {@see waitingName()}. A person's file named the same way
      * matches only when a file in `$names` has the name it would be made from. A segment followed by
      * more than one extension is part of a file's own name, and a name whose last two parts could
      * both be a segment is tried both ways.
@@ -194,8 +202,9 @@ final class TempDirectoryNames
                 // so only the names that fit to the candidate are its sources.
                 if (preg_match('/~[0-9a-f]{8}$/', $stem) === 1) {
                     foreach ($names as $name) {
-                        if (FittedFileName::fit($prefix, pathinfo($name, PATHINFO_FILENAME), $suffix) === $candidate
-                            || ($staged && FittedFileName::fit($prefix, $name, $suffix) === $candidate)) {
+                        $spare = $prefix === '' ? 0 : self::SPARE_BYTES;
+                        if (FittedFileName::fit($prefix, pathinfo($name, PATHINFO_FILENAME), $suffix, $spare) === $candidate
+                            || ($staged && FittedFileName::fit($prefix, $name, $suffix, $spare) === $candidate)) {
                             $sources[] = $name;
                         }
                     }
