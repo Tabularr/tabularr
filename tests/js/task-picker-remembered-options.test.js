@@ -175,6 +175,20 @@ describe('restoring the remembered options', () => {
         expect(loadRememberedPickerOptions(split)).toEqual({allow_unconfirmed_cuts: true, audio_bitrate_kbps: 448});
     });
 
+    it('drops a remembered Search for Weaker Signs and keeps the even split', () => {
+        const split = {
+            key: '0dd0c39e',
+            options_schema: [{key: 'allow_unconfirmed_cuts', type: 'checkbox'}],
+            default_options: {allow_unconfirmed_cuts: false},
+        };
+        localStorage.setItem('media_ui_task_options_0dd0c39e', JSON.stringify({version: 3, options: {allow_unconfirmed_cuts: true, search_for_weaker_signs: true}}));
+
+        expect(loadRememberedPickerOptions(split)).toEqual({allow_unconfirmed_cuts: true});
+
+        saveRememberedPickerOptions(split, {allow_unconfirmed_cuts: true});
+        expect(JSON.parse(localStorage.getItem('media_ui_task_options_0dd0c39e')).options).toEqual({allow_unconfirmed_cuts: true});
+    });
+
     it('reads unparsable storage as empty', () => {
         localStorage.setItem(KEY, 'not-json');
 

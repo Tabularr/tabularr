@@ -267,7 +267,7 @@ final class TimelineAdjustmentTest extends TestCase
         $history->method('latestTimelineSkipped')->willReturn(Result::successWithBool($latestSkipped));
         $history->method('findFileReport')->willReturn(Result::successWithArray([
             'path' => '/tv/Show/old name.mkv',
-            'report' => FileReport::summary('Nothing confirms the cut')->withAdjustment($skipTimeline),
+            'report' => FileReport::summary('No break between the episodes was found near 22:30, so the file is not split')->withAdjustment($skipTimeline),
         ]));
         $job = self::assertSucceeded(TaskJob::fromRow([
             'id' => 9, 'task_key' => TaskKeys::of(SplitMultiEpisodeFile::class), 'status' => 'completed',

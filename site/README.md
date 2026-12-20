@@ -283,7 +283,7 @@ declares them, the block lists them and the prose says only what a table row can
 
 <!-- task:overrides 0dd0c39e -->
 
-What Allow Unconfirmed Cuts means, on a task that reads it, and the settings outside the option order that change it.
+The settings outside the option order that change what the task does, and what each one changes.
 
 ## Pitfalls and quirks
 

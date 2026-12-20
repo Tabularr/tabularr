@@ -41,6 +41,7 @@ final class FaintCutDetector
 
     private const string RE_BLACK = '/black_start:(\S+).black_end:(\S+).black_duration:\S+/';
     private const string RE_SCENE = '/lavfi\.scd\.score:\s*([0-9.]+),\s*lavfi\.scd\.time:\s*([0-9.]+)/';
+    private const string RE_NO_SCENE_FILTER = "/No such filter: '?scdet/";
     private const string RE_SILENCE = '/silence_(start|end):\s*(-?[0-9.]+)/';
 
     public function __construct(
@@ -83,7 +84,11 @@ final class FaintCutDetector
 
         $run = $this->execCommand->run($cmd)->log($this->resultHandler, __METHOD__);
         if ($run->isFailure()) {
-            return Result::commandFailure('The search for nearly black screens and scene changes failed: ' . $run->getMessage())->withCause($run);
+            $message = 'The search for nearly black screens and scene changes failed: ' . $run->getMessage();
+
+            return preg_match(self::RE_NO_SCENE_FILTER, $this->execCommand->output()) === 1
+                ? Result::commandFailure($message)->withCause($run)->withFailureReason(FaintSearchFailure::NoSceneFilter)
+                : Result::commandFailure($message)->withCause($run);
         }
         $output = $this->execCommand->output();
 

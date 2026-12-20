@@ -12,7 +12,8 @@ namespace App\Tasks\Execution;
  *
  * - `earlier_keys`, each name it was stored under before, with how a value stored there reads
  *   now: {@see SAME} when it is the same value, {@see NONE} when no value carries over, or
- *   `['on' => <value>, 'off' => <value>]` when a switch became a choice.
+ *   `['on' => <value>, 'off' => <value>]` when a switch became a choice. An option that went
+ *   away is declared with NONE on an option that stays, so a saved set is read without it.
  * - `earlier_values`, each value it no longer takes, with the value it reads as now.
  * - `earlier_defaults`, each default it had, as `['version' => <n>, 'value' => <old default>,
  *   'saved' => FOLLOW or KEEP]`, where `version` is the first {@see VERSION} with the new default.
