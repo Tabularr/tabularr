@@ -842,7 +842,10 @@ class ConnectionChangeProbe
      */
     private static function countedRowsOf(array|false $reads, string $text): array|false
     {
-        foreach (array_keys($reads === false ? [] : $reads) as $table) {
+        if ($reads === false) {
+            return false;
+        }
+        foreach (array_keys($reads) as $table) {
             if (!TableChangeCounts::readsOnlyCountedRows(substr($table, (int) strpos($table, '.') + 1), $text)) {
                 $reads[$table]['(another row)'] = true;
             }

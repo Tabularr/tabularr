@@ -479,7 +479,11 @@ final class MediaServerNotifierTest extends TestCase
         $plex = $this->createMock(PlexApiClient::class);
         $jellyfin = $this->createMock(JellyfinFamilyApiClient::class);
         $sleeper = new RecordingSleeper();
-        $jellyfin->method('getLibraries')->willReturn(Result::successWithArray(array_map(static fn(array $folders): array => ['Name' => 'Media', 'Locations' => $folders], is_array($jellyfinFolders[0] ?? null) ? $jellyfinFolders : array_filter([$jellyfinFolders]))));
+        $listed = [];
+        foreach ($jellyfinFolders === [] || is_array($jellyfinFolders[0]) ? $jellyfinFolders : [$jellyfinFolders] as $folders) {
+            $listed[] = ['Name' => 'Media', 'Locations' => $folders];
+        }
+        $jellyfin->method('getLibraries')->willReturn(Result::successWithArray($listed));
         $jellyfinClient = new JellyfinFamilyNotifyClient(new \App\Connections\Jellyfin\Notify\JellyfinFamilyMediaUpdates($jellyfin, $this->spyLogger, new \Tests\Support\Clock\SettableMonotonicClock()), self::createStub(ResultHandler::class), $runWatch);
         $notifier = new MediaServerNotifier(
             $config,

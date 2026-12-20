@@ -42,6 +42,7 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
     {
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $data): Result {
+            /** @var array<string, mixed> $data */
             if ($this->launchFails) {
                 return Result::databaseFailure('The queue is locked.');
             }
@@ -133,7 +134,7 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
         $fresh = $this->container()->make(HeldFolderDuty::class);
         self::assertInstanceOf(HeldFolderDuty::class, $fresh);
         $this->launchFails = true;
-        $fresh->tick();
+        self::assertFalse($fresh->tick()->isNoOp());
         self::assertSame(2, $this->number('SELECT COUNT(*) FROM job_held_folders'), 'A scan that could not be queued stays owed.');
         $this->launchFails = false;
         $again = $this->container()->make(HeldFolderDuty::class);

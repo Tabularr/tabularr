@@ -251,16 +251,11 @@ final class LidarrUpdateProcessorTest extends TestCase
     #[DataProvider('localFailureStages')]
     public function testLocalFailureStopsRemoteWrites(string $stage): void
     {
-        $failure = Result::databaseFailure('The read failed.');
-        $none = Result::success('No title.');
-        $none->log(self::createStub(ResultHandler::class), __METHOD__);
-        $this->media->method('findTitleByPath')->willReturnOnConsecutiveCalls(
-            $stage === 'old title' ? $failure : $none,
-            $stage === 'new title' ? $failure : $none,
-        );
+        $read = static fn(string $name, Result $answer): Result => $stage === $name ? Result::databaseFailure('The read failed.') : $answer;
+        $this->media->method('findTitleByPath')->willReturnOnConsecutiveCalls($read('old title', Result::success('No title.')), $read('new title', Result::success('No title.')));
         $this->media->method('findAlbumTitlePathsUnderFolder')->willReturnOnConsecutiveCalls(
-            $stage === 'old children' ? $failure : Result::successWithArray([]),
-            $stage === 'new children' ? $failure : Result::successWithArray([]),
+            $read('old children', Result::successWithArray([])),
+            $read('new children', Result::successWithArray([])),
         );
         $fixture = new ConnectionHttpFixture(self::createStub(HttpClient::class), [ConnectionHttpFixture::response()]);
 

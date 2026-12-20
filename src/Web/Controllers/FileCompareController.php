@@ -134,7 +134,7 @@ final class FileCompareController
             ? $this->mediaTableService->fetchFileHistory($beforeId)->log($this->resultHandler, __METHOD__)
             : null;
         if ($history !== null && $history->isSuccess()) {
-            $rows = $this->historyRows($history);
+            $rows = $this->historyRows($history->getValue());
             $beforeRow = $rows[$beforeId] ?? null;
             $afterRow = $rows[$afterId] ?? null;
             if ($beforeRow !== null && $afterRow === null) {
@@ -417,13 +417,13 @@ final class FileCompareController
     /**
      * The versions of a file's history by id, as File History shows them.
      *
-     * @param Result<array<string, mixed>> $history
+     * @param mixed $history The history {@see MediaTableService::fetchFileHistory()} read.
      * @return array<int, array<string, mixed>>
      */
-    private function historyRows(Result $history): array
+    private function historyRows(mixed $history): array
     {
         /** @var array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null}>, task_rows: array<int, array{media_file_id: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload */
-        $payload = $history->getValue();
+        $payload = $history;
         $model = $this->historyPresenter->buildFileHistoryViewModel($payload);
         $rows = [];
         foreach (is_array($model['history_rows'] ?? null) ? $model['history_rows'] : [] as $row) {
@@ -443,7 +443,7 @@ final class FileCompareController
     private function readFrom(int $mediaFileId): int
     {
         $history = $this->mediaTableService->fetchFileHistory($mediaFileId)->log($this->resultHandler, __METHOD__);
-        $row = $history->isSuccess() ? ($this->historyRows($history)[$mediaFileId] ?? []) : [];
+        $row = $history->isSuccess() ? ($this->historyRows($history->getValue())[$mediaFileId] ?? []) : [];
 
         return Cast::toInt($row['compare_from'] ?? 0) ?: $mediaFileId;
     }

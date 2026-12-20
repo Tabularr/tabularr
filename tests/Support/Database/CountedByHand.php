@@ -393,8 +393,8 @@ final class CountedByHand
     {
         $types = array_column($this->rows('SELECT id, type FROM connections WHERE enabled = 1 AND deleted_at IS NULL'), 'type', 'id');
         $credits = $this->rows('SELECT * FROM media_title_people WHERE media_title_id = ' . $title);
-        $shown = array_values(array_filter($credits, static fn(array $credit): bool => (int) $credit['provider_connection_id'] === 0
-            && ($credit['server_connection_id'] === null || isset($types[$credit['server_connection_id']]))));
+        $shown = array_values(array_filter($credits, static fn(array $credit): bool => RowCast::int($credit['provider_connection_id']) === 0
+            && ($credit['server_connection_id'] === null || isset($types[RowCast::int($credit['server_connection_id'])]))));
         foreach ($shown as $credit) {
             if ($credit['provider_connection_id'] === null) {
                 return $shown;
@@ -405,14 +405,14 @@ final class CountedByHand
         $first = $this->rows('SELECT first_source FROM media_title_metadata_choices WHERE media_title_id = ' . $title)[0]['first_source'] ?? null;
         $main = null;
         foreach ($credits as $credit) {
-            $provider = (int) $credit['provider_connection_id'];
+            $provider = RowCast::int($credit['provider_connection_id']);
             if ($provider > 0 && isset($types[$provider])) {
                 $place = [$types[$provider] === $first ? -1 : (int) array_search($types[$provider], $order, true), $provider];
                 $main = $main === null || $place < $main ? $place : $main;
             }
         }
 
-        return [...$shown, ...array_filter($credits, static fn(array $credit): bool => $main !== null && (int) $credit['provider_connection_id'] === $main[1])];
+        return [...$shown, ...array_filter($credits, static fn(array $credit): bool => $main !== null && RowCast::int($credit['provider_connection_id']) === $main[1])];
     }
 
     /**

@@ -155,7 +155,6 @@ abstract class EpisodeRenameDatabaseTest extends LibraryMutationDatabaseTest
                 $this->logger,
             ),
             $this->transaction,
-            new \App\MediaProcessing\Subtitles\Checks\SubtitleCheckRepository($this->main, $this->logger, $this->factory),
         );
     }
 

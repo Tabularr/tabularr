@@ -18,8 +18,10 @@ use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteConnectionFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\Cast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
+use App\Library\Identity\RenumberedItems;
 use App\Library\Scanner\LibraryScanner;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
@@ -36,13 +38,12 @@ use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * 825-WHAT-IS-LEFT-OF-ONE-IDENTITY-DISCOVERY, evidence that never lands: each case is a list of steps
- * on the disk with a real library scan after each step, and the lines, the links, the subtitle checks,
- * the New Subtitles rows, and the History after each, written to the folder TABULARR_825_OUT names.
- * A physical file is named F1, F2, and so on, in the order the case makes them, so the dump says whose
- * version each row is.
+ * A file keeps its line of versions through every rename, move, swap, upgrade, and return that a
+ * library scan finds on the disk, as docs/MEDIA_IDENTITY.md "A line per file" says. Each case is a list
+ * of steps on the disk with a library scan after each step, and it names the physical files F1, F2, and
+ * so on in the order it makes them, so a fault says whose versions stand on which line.
  */
-final class LeftOfOneIdentityTest extends TestCase
+final class FileKeepsItsLineTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
@@ -50,13 +51,21 @@ final class LeftOfOneIdentityTest extends TestCase
     private const string O = 'Shows/Other/Season 01/Other - ';
     private const string M = 'Movies/Film (2001)/';
 
+    /**
+     * A file that is renamed to another episode and given other bytes between two scans, where nothing
+     * shows that it is the same file, so it starts a line as a new file does.
+     */
+    private const array UNSEEN = ['R25' => ['F1 is on lines 13 and 15', 'History of F1 lacks its own rows 13']];
+
+    /** The bytes of a database of the current schema, made once, because making the schema takes longer than a case. */
+    private static string $emptyDatabase = '';
+
     private string $root = '';
     private ?Container $container = null;
     private ?SqliteConnection $db = null;
     private string|false $previousDataDir = false;
     private int $serial = 0;
     private int $made = 0;
-    private string $out = '';
 
     /** @var array<string, string> The physical file at each path. */
     private array $physical = [];
@@ -346,7 +355,7 @@ final class LeftOfOneIdentityTest extends TestCase
             for ($n = 1; $n <= 6; $n++) {
                 $path = $this->root . '/' . sprintf($pattern, $n);
                 $this->folderOf($path);
-                file_put_contents($path, $path . str_repeat('f', 70 + $n));
+                $this->write($path, $path . str_repeat('f', 70 + $n));
             }
         }
         foreach ($steps as $index => $commands) {
@@ -357,17 +366,9 @@ final class LeftOfOneIdentityTest extends TestCase
             if ($index === 0) {
                 $this->markChecks();
             }
-            $words = array_map(static fn(array $c): string => implode(' ', array_map(basename(...), $c)), $commands);
-            $this->dump('step ' . ($index + 1) . ': ' . implode('; ', $words), $index === count($steps) - 1);
         }
-        $faults = $this->faults();
-        $this->out .= "\nJUDGED: " . ($faults === [] ? 'no fault' : implode(' | ', $faults)) . "\n";
-        $folder = getenv('TABULARR_825_OUT');
-        if ($folder !== false && $folder !== '') {
-            file_put_contents($folder . '/' . trim((string) preg_replace('/[^A-Za-z0-9]+/', '-', $name), '-') . '.txt', "CASE $name\n" . $this->out);
-            file_put_contents($folder . '/judged.tsv', $name . "\t" . ($faults === [] ? 'no fault' : implode(' | ', $faults)) . "\n", FILE_APPEND);
-        }
-        self::assertNotSame('', $this->out);
+
+        self::assertSame(self::UNSEEN[strtok($name, ' ')] ?? [], $this->faults());
     }
 
     /** @var array<string, array{string, int, string}> */
@@ -386,7 +387,7 @@ final class LeftOfOneIdentityTest extends TestCase
             case 'upg':
             case 'copyof':
                 $bytes = $command[0] === 'copyof' ? $command[2] . str_repeat('=', 90) : $command[1] . '#' . (++$this->serial) . str_repeat('.', 64 + $this->serial);
-                file_put_contents($from, $bytes);
+                $this->write($from, $bytes);
                 if ($command[0] !== 'upg') {
                     $this->physical[$from] = 'F' . (++$this->made);
                 }
@@ -405,9 +406,9 @@ final class LeftOfOneIdentityTest extends TestCase
                 break;
             case 'place':
                 $row = $this->rows("SELECT id FROM media_files WHERE deleted_at IS NULL AND file_path = '" . $from . "'");
-                $items = $this->container()->get(\App\Library\Identity\RenumberedItems::class);
-                self::assertTrue($items->place((int) $row[0]['id'], 1, array_map(intval(...), explode(',', $command[2])))->isSuccess());
-                $this->dump('placed by Sonarr', false);
+                $items = $this->container()->get(RenumberedItems::class);
+                self::assertInstanceOf(RenumberedItems::class, $items);
+                self::assertTrue($items->place(Cast::toInt($row[0]['id']), 1, array_map(intval(...), explode(',', $command[2])))->isSuccess());
                 break;
             case 'only':
                 $this->only = [$from];
@@ -432,6 +433,13 @@ final class LeftOfOneIdentityTest extends TestCase
     /** @var list<string> The folders the next scan reads, or none for the whole library. */
     private array $only = [];
 
+    /** Writes a file that was last changed two hours ago, so the scan asks no media tool whether it is still being written. */
+    private function write(string $path, string $bytes): void
+    {
+        file_put_contents($path, $bytes);
+        touch($path, time() - 7200);
+    }
+
     private function folderOf(string $path): void
     {
         if (!is_dir(dirname($path))) {
@@ -447,14 +455,11 @@ final class LeftOfOneIdentityTest extends TestCase
         $this->only = [];
         $scanner = $this->container()->get(LibraryScanner::class);
         self::assertInstanceOf(LibraryScanner::class, $scanner);
-        $this->scanStarted = gmdate('Y-m-d H:i:s');
         $result = $scanner->scan(new ScanGates(reconcileFiles: true), ScanStart::Person);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         foreach ($this->rows('SELECT id, file_path FROM media_files WHERE deleted_at IS NULL') as $row) {
-            $this->owner[(int) $row['id']] = $this->physical[(string) $row['file_path']] ?? '?';
+            $this->owner[Cast::toInt($row['id'])] = $this->physical[Cast::toString($row['file_path'])] ?? '?';
         }
-        // The rows of two scans never share a second, as two scans of a person never do.
-        usleep(1_100_000);
     }
 
     /** A person marks every subtitle of the first scan checked, as New Subtitles does. */
@@ -464,117 +469,25 @@ final class LeftOfOneIdentityTest extends TestCase
         self::assertInstanceOf(SubtitleChecks::class, $checks);
         $listed = $checks->listLibrary(1);
         self::assertTrue($listed->isSuccess(), $listed->getMessage());
-        $ids = array_map(static fn(array $r): int => (int) $r['id'], $this->rows('SELECT id FROM media_new_subtitles'));
+        $ids = array_map(static fn(array $r): int => Cast::toInt($r['id']), $this->rows('SELECT id FROM media_new_subtitles'));
         if ($ids !== []) {
             $marked = $checks->markChecked($ids, SubtitleCheckKind::Marked);
             self::assertTrue($marked->isSuccess(), $marked->getMessage());
         }
     }
 
-    private function dump(string $label, bool $history): void
-    {
-        $this->out .= "\n== $label\n";
-        $numbers = static fn(string $table): string => "(SELECT group_concat('S' || v.number || 'E' || e.number, '+') FROM (SELECT * FROM {$table} x WHERE x.media_item_id = i.id ORDER BY x.position) l
-            JOIN media_entries e ON e.id = l.media_entry_id JOIN media_volumes v ON v.id = e.media_volume_id)";
-        $rows = $this->rows("SELECT f.id, CASE WHEN f.deleted_at IS NULL THEN 'live' ELSE f.deleted_reason END AS state, f.media_item_id AS line, i.kind, i.video_item_id AS video,
-                i.part_number AS part, i.extra_key, {$numbers('media_entry_items')} AS entries, {$numbers('media_entry_item_spans')} AS held, t.title, f.filename
-            FROM media_files f LEFT JOIN media_items i ON i.id = f.media_item_id LEFT JOIN media_titles t ON t.id = i.media_title_id WHERE f.filename NOT LIKE 'Filler%' ORDER BY f.id");
-        foreach ($rows as $r) {
-            $this->out .= sprintf(
-                "  row %-3s %-3s %-8s line %-3s %-9s video %-3s part %s holds %-12s held %-10s %s | %s%s\n",
-                $r['id'],
-                $this->owner[(int) $r['id']] ?? '?',
-                $r['state'],
-                $r['line'],
-                $r['kind'],
-                $r['video'] ?? '-',
-                $r['part'],
-                $r['entries'] ?? '-',
-                $r['held'] ?? '-',
-                $r['title'],
-                $r['filename'],
-                $r['extra_key'] !== null ? ' | extra ' . $r['extra_key'] : '',
-            );
-        }
-        foreach ($this->rows('SELECT id, media_item_id, check_kind, subtitle_hash FROM media_subtitle_checks ORDER BY id') as $r) {
-            $this->out .= "  check {$r['id']} {$r['check_kind']} of {$r['subtitle_hash']} on line {$r['media_item_id']}\n";
-        }
-        foreach ($this->rows('SELECT id, media_item_id, media_file_id, checked_at IS NOT NULL AS checked, media_subtitle_check_id AS c FROM media_new_subtitles ORDER BY id') as $r) {
-            $this->out .= "  new subtitle {$r['id']} of row {$r['media_file_id']} on line {$r['media_item_id']}, " . ((int) $r['checked'] === 1 ? 'checked' : 'waiting') . ', check ' . ($r['c'] ?? '-') . "\n";
-        }
-        if (!$history) {
-            return;
-        }
-        $this->readers();
-        $named = fn(array $ids): string => implode(', ', array_map(fn(int $id): string => $id . ' ' . ($this->owner[$id] ?? '?'), $ids));
-        foreach ($this->histories() as $id => $read) {
-            $this->out .= '  History of row ' . $id . ' (' . $this->owner[$id] . '): its own versions ' . $named($read['own']) . "\n";
-            foreach ($read['others'] as $key => $files) {
-                $this->out .= '      ' . $key . ': ' . $named($files) . "\n";
-            }
-        }
-    }
-
-    /** What each reader that asks about episodes says now. */
-    private string $scanStarted = '2000-01-01 00:00:00';
-
-    private function readers(): void
-    {
-        $this->db?->exec('INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size) SELECT f.id, f.file_mtime, f.file_size FROM media_files f WHERE f.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM mediainfo_general_tracks g WHERE g.media_file_id = f.id)');
-        $this->db?->exec('UPDATE mediainfo_general_tracks SET duration = 20 * MAX(1, (SELECT COUNT(*) FROM media_entry_items l JOIN media_files f ON f.media_item_id = l.media_item_id WHERE f.id = mediainfo_general_tracks.media_file_id))');
-        $history = $this->container()->get(\App\Library\History\LibraryHistoryRepository::class);
-        $removed = [];
-        $history->streamRemovedAfter(null, \App\Library\History\HistoryScope::everyLibrary(), static function ($f) use (&$removed): bool {
-            $removed[] = $f->filename . ' (' . $f->removal?->reason . ')';
-
-            return true;
-        });
-        $this->out .= '  List Library Files says removed: ' . ($removed === [] ? 'none' : implode(', ', $removed)) . "\n";
-        $missing = $this->container()->get(\App\Library\Files\RecentlyMissingFileRepository::class)->countStillMissing($this->scanStarted, '2100-01-01 00:00:00', static fn(string $a, string $b): bool => !str_contains($b, 'Filler'));
-        $this->out .= '  the missing files guard counts missing: ' . $missing->getValue() . "\n";
-        $files = $this->rows("SELECT id, media_item_id, filename, file_path FROM media_files WHERE deleted_at IS NULL AND media_item_id IS NOT NULL AND filename NOT LIKE 'Filler%' ORDER BY id");
-        $repository = $this->container()->get(\App\Library\Files\MediaFileRepository::class);
-        foreach ($files as $f) {
-            $same = array_map(static fn(array $o): string => basename($o['file_path']), array_filter($repository->findLiveFilesOfIdentity((int) $f['media_item_id'])->getValue(), static fn(array $o): bool => $o['id'] !== (int) $f['id']));
-            $values = [];
-            foreach (['calc_file.item_file_count' => 'Files on This Item', 'calc_title.item_count' => 'Items in Title', 'calc_title.total_duration' => 'Title Total Duration', 'calc_volume.total_file_size' => 'Season / Disc Total Size', 'calc_volume.avg_duration' => 'Season / Disc Avg Duration', 'calc_entry.media_file_count' => 'Media Files on This Entry'] as $key => $label) {
-                $values[] = $label . ' ' . $this->calculated($key, (int) $f['id']);
-            }
-            $this->out .= '  ' . $f['filename'] . ': other files of its episodes ' . ($same === [] ? 'none' : implode(', ', $same)) . ' | ' . implode(' | ', $values) . "\n";
-        }
-        $this->out .= '  season size by its files: ' . $this->rows("SELECT SUM(file_size) AS s FROM media_files f WHERE f.deleted_at IS NULL AND f.media_item_id IN (SELECT l.media_item_id FROM media_entry_items l JOIN media_entries e ON e.id = l.media_entry_id JOIN media_titles t ON t.id = e.media_title_id WHERE t.title = 'Show')")[0]['s'] . "\n";
-    }
-
-    private function calculated(string $key, int $fileId): string
-    {
-        [$source, $field] = explode('.', $key);
-        $sql = \App\MediaTable\Fields\CalculatedFieldCatalog::expression($source, $field);
-        $joins = \App\MediaTable\Fields\CalculatedFieldCatalog::derivedJoins(\App\MediaTable\Fields\CalculatedFieldCatalog::derivedTablesFor($source, $field));
-        $row = $this->rows('SELECT ' . $sql . ' AS v FROM media_files mf LEFT JOIN media_items mi ON mi.id = mf.media_item_id LEFT JOIN media_entry_items mei_primary ON mei_primary.media_item_id = mi.id AND mei_primary.position = 1 LEFT JOIN media_entries me ON me.id = mei_primary.media_entry_id ' . implode(' ', $joins) . ' WHERE mf.id = ' . $fileId);
-
-        return (string) ($row[0]['v'] ?? '-');
-    }
-
-    /** @return array<int, array{own: list<int>, others: array<string, list<int>>}> */
+    /** @return array<int, list<int>> The rows that each live file's History lists as its own versions. */
     private function histories(): array
     {
         $history = $this->container()->get(FileHistoryRepository::class);
         self::assertInstanceOf(FileHistoryRepository::class, $history);
         $all = [];
-        foreach ($this->rows('SELECT id FROM media_files WHERE deleted_at IS NULL AND media_item_id IS NOT NULL AND filename NOT LIKE \'Filler%\' ORDER BY id') as $row) {
-            $read = $history->fetchFileHistoryByMediaFileId((int) $row['id'])->getValue();
-            $own = [];
-            foreach ($read['files'] as $file) {
-                if ($file['line'] === 'own') {
-                    $own[] = $file['id'];
-                }
-            }
-            $others = [];
-            foreach ($read['identities'] as $identity) {
-                $others[$identity['kind'] . ' ' . ($identity['volume'] ?? '') . 'x' . ($identity['number'] ?? '') . ($identity['held_before'] ? ' held before' : '')] = $identity['file_ids'];
-            }
+        foreach ($this->rows("SELECT id FROM media_files WHERE deleted_at IS NULL AND media_item_id IS NOT NULL AND filename NOT LIKE 'Filler%' ORDER BY id") as $row) {
+            $read = $history->fetchFileHistoryByMediaFileId(Cast::toInt($row['id']));
+            self::assertTrue($read->isSuccess(), $read->getMessage());
+            $own = array_column(array_filter($read->getValue()['files'], static fn(array $file): bool => $file['line'] === 'own'), 'id');
             sort($own);
-            $all[(int) $row['id']] = ['own' => $own, 'others' => $others];
+            $all[Cast::toInt($row['id'])] = $own;
         }
 
         return $all;
@@ -591,13 +504,13 @@ final class LeftOfOneIdentityTest extends TestCase
         $lines = [];
         $of = [];
         foreach ($this->rows("SELECT id, media_item_id FROM media_files WHERE filename NOT LIKE 'Filler%' ORDER BY id") as $r) {
-            $file = $this->owner[(int) $r['id']] ?? '?';
-            $lines[(int) $r['media_item_id']][$file] = true;
-            $of[$file][(int) $r['media_item_id']] = true;
+            $file = $this->owner[Cast::toInt($r['id'])] ?? '?';
+            $lines[Cast::toInt($r['media_item_id'])][$file] = true;
+            $of[$file][Cast::toInt($r['media_item_id'])] = true;
         }
         $live = [];
         foreach ($this->rows('SELECT id, media_item_id FROM media_files WHERE deleted_at IS NULL') as $r) {
-            $live[$this->owner[(int) $r['id']] ?? '?'] = (int) $r['media_item_id'];
+            $live[$this->owner[Cast::toInt($r['id'])] ?? '?'] = Cast::toInt($r['media_item_id']);
         }
         // A file may continue the line of one file that is gone, as an upgrade does, when neither has
         // a row on another line and only one of them is there.
@@ -622,7 +535,7 @@ final class LeftOfOneIdentityTest extends TestCase
         foreach ($this->histories() as $id => $read) {
             $mine = $this->owner[$id];
             $foreign = [];
-            foreach ($read['own'] as $o) {
+            foreach ($read as $o) {
                 if (($this->owner[$o] ?? '?') !== $mine && !in_array($this->owner[$o] ?? '?', $upgrade[$mine] ?? [], true)) {
                     $foreign[$this->owner[$o] ?? '?'] = true;
                 }
@@ -630,14 +543,14 @@ final class LeftOfOneIdentityTest extends TestCase
             if ($foreign !== []) {
                 $faults[] = "History of $mine lists " . implode(' and ', array_keys($foreign)) . ' as its own';
             }
-            $missing = array_diff(array_keys($this->owner, $mine, true), $read['own']);
+            $missing = array_diff(array_keys($this->owner, $mine, true), $read);
             if ($missing !== []) {
                 $faults[] = "History of $mine lacks its own rows " . implode(' ', $missing);
             }
         }
         foreach ($this->rows('SELECT f.id, n.media_item_id AS line, COALESCE(i.video_item_id, i.id) AS should FROM media_new_subtitles n
             JOIN media_files f ON f.id = n.media_file_id JOIN media_items i ON i.id = f.media_item_id WHERE n.media_item_id <> COALESCE(i.video_item_id, i.id)') as $r) {
-            $faults[] = "the New Subtitles row of row {$r['id']} is on line {$r['line']}, not {$r['should']}";
+            $faults[] = sprintf('the New Subtitles row of row %d is on line %d, not %d', Cast::toInt($r['id']), Cast::toInt($r['line']), Cast::toInt($r['should']));
         }
 
         return $faults;
@@ -645,7 +558,7 @@ final class LeftOfOneIdentityTest extends TestCase
 
     private function openLibrary(): void
     {
-        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('left-of-one'));
+        $this->root = str_replace('\\', '/', $this->createTemporaryDirectory('file-line'));
         foreach (['Shows', 'Movies', 'Music', 'trash'] as $folder) {
             mkdir($this->root . '/' . $folder);
         }
@@ -657,6 +570,9 @@ final class LeftOfOneIdentityTest extends TestCase
             'libraries'      => [],
             'connections'    => [],
         ], JSON_THROW_ON_ERROR) . "\n");
+        if (self::$emptyDatabase !== '') {
+            file_put_contents($this->root . '/tabularr.db', self::$emptyDatabase);
+        }
         $this->db = new SqliteConnection($this->root . '/tabularr.db');
         (new SqliteConnectionFactory())->configure($this->db, self::createStub(LoggerInterface::class));
         $logger = new SpyLogger();
@@ -669,6 +585,10 @@ final class LeftOfOneIdentityTest extends TestCase
             new MigrationState($this->root . '/migration.json'),
             new MigrationLock($this->root . '/migration.lock'),
         ))->migrate();
+        if (self::$emptyDatabase === '') {
+            $this->db->exec("VACUUM INTO '" . $this->root . "/empty.db'");
+            self::$emptyDatabase = (string) file_get_contents($this->root . '/empty.db');
+        }
         $this->db->exec("INSERT INTO libraries (id, config_key, name) VALUES (1, 'library', 'Library')");
         $paths = [
             new LibraryPath($this->root . '/Shows', 'series', 1, null, false),

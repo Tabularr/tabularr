@@ -199,9 +199,10 @@ final class V368FileKeepsItsLineTest extends TestCase
     /** Runs the step, and a second time, which changes nothing. */
     private function assertApplies(): void
     {
-        self::assertSame('The versions of each file are together.', $this->apply());
+        $messages = [$this->apply()];
         $state = $this->state();
-        self::assertSame('The versions of each file are together.', $this->apply());
+        $messages[] = $this->apply();
+        self::assertSame(['The versions of each file are together.', 'The versions of each file are together.'], $messages);
         self::assertSame($state, $this->state(), 'a second run changes nothing');
         self::assertSame([], $this->rows('PRAGMA foreign_key_check'));
         self::assertSame([], $this->rows("SELECT name FROM sqlite_temp_master WHERE name LIKE '%v368%'"), 'the work tables are gone');

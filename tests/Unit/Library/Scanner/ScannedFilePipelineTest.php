@@ -129,8 +129,6 @@ final class ScannedFilePipelineTest extends TestCase
     private MediaItemIdentityResolver&MockObject $identityResolver;
     private \App\Library\Identity\MediaIdentityRepository&MockObject $identityRepository;
     private \App\Library\Identity\MediaIdentityPurgeRepository&Stub $identityPurgeRepository;
-    /** @var list<int> The titles the run's relocated rows resolve to; a test sets it. */
-    private array $titleIdsOfRelocatedFiles = [];
     /** How many of those titles the identity repository reports as emptied; a test sets it. */
     private int $titlesEmptiedByMoves = 0;
     private LiveFileSnapshotRepository&MockObject $snapshotRepository;

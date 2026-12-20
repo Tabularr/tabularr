@@ -2228,7 +2228,7 @@ class MediaIdentityRepository
             LogCategory::forClass(self::class),
         );
         $sides = $rows->isFailure() ? $rows : $this->sqliteStatementRunner->fetchAll(
-            'SELECT c.id, (SELECT MIN(f.id) FROM media_files f WHERE f.media_item_id = c.id) AS first_row,
+            'SELECT /* bulk-read-allow: the side files of one file */ c.id, (SELECT MIN(f.id) FROM media_files f WHERE f.media_item_id = c.id) AS first_row,
                     (SELECT f.file_path FROM media_files f WHERE f.media_item_id = c.id ORDER BY f.deleted_at IS NULL DESC, f.id DESC LIMIT 1) AS file_path
                FROM media_items c WHERE c.video_item_id = :from',
             [':from' => $from],
