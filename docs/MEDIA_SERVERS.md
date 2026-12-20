@@ -1062,7 +1062,7 @@ reader, which hold it for the end of a run.
   (lab guest 1547, 2026-12-19). So a title folder that is another section's own folder is sent to
   every section that holds it below its own folder, whichever work asked, and the section over the
   folder itself gets the one library scan of its folder at the run's end. Each library then lists the
-  title's new names, and no other title changes (lab guest 1580, 2026-12-20).
+  title's new files, and no other title changes (lab guest 1580, 2026-12-20).
 - A title's folder that is a library's own folder, while another library of the server holds it as one
   title among others, as a library over one series' folder beside the library over every series, is
   sent to Jellyfin and Emby, because the library that holds the title reads that title alone. So is a
@@ -1082,8 +1082,10 @@ reader, which hold it for the end of a run.
   folder alone, because both servers then read that one title: for a library over the folders of
   Andor and of 12 other series, and one over the folders of Brick and of 12 other movies, each server
   refreshed the folder asked for, opened no folder of another title, and changed no other item. The
-  same holds for a movie, and for a title that is new to the server or gone (Jellyfin 10.11.11 and
-  Emby 4.9.5, lab guest 1580, 2026-12-20).
+  same holds for a movie (Jellyfin 10.11.11 and Emby 4.9.5, lab guest 1580, 2026-12-20). Where the
+  title's folder is gone from the disk, Plex, Jellyfin, and Emby each went on listing the title in
+  the library whose own folder it was, as they do for a drive that is away, while every other library
+  that held the title took it away.
 - A Plex section whose own folder lies inside a changed title folder, as a library over one season
   folder of a series, is reached by no library scan of the title folder, because Plex reads that scan
   in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own

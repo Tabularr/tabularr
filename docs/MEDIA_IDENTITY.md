@@ -862,7 +862,7 @@ title gets the folder that the kept title leaves, `MediaLocationMoveRepository::
 - A library scan after the rename finds the live files at the kept title's folder, so it splits
   nothing. A file that comes back at the folder left splits the merge, as it does for any merged title.
 - Split Apart and Merge Again give both titles back as before, because each reads the file rows and
-  the titles by their ids. After Split Apart the kept title has the folder on the disk, and the merged
+  the titles by their IDs. After Split Apart the kept title has the folder on the disk, and the merged
   one the gone folder it was given, with its own file rows, whose stored paths keep the folder the
   files had.
 - The Title History has one folder row for each of the two. The kept title's says that its folder was
