@@ -117,6 +117,46 @@ final class TrayAsksOnAScreenTest extends TestCase
     }
 
     /**
+     * A person who signs out, or whose icon is closed, while the installer is offered leaves no claim,
+     * so another person's icon asks at once. Once an icon started Setup, no other asks, though Setup
+     * closes that icon.
+     */
+    public function testAnIconThatEndsLetsAnotherAskUntilSetupStarted(): void
+    {
+        $root = $this->createTemporaryDirectory('tray-ends');
+        $folder = $root . '\\runtime\\updates\\tray';
+        $token = '0123456789abcdef0123456789abcdef';
+        $look = <<<'PS1'
+            $updates = Join-Path $env:ROOT 'runtime\updates'
+            $folder = Join-Path $updates 'tray'
+            $program = Join-Path $env:ROOT 'runtime\frankenphp'
+            New-Item -ItemType Directory -Force $folder, $program | Out-Null
+            if (-not (Test-Path "$program\php.exe")) { Add-Type -OutputType ConsoleApplication -OutputAssembly "$program\php.exe" -TypeDefinition 'public static class Check { public static int Main() { return 0; } }' }
+            Add-Type -TypeDefinition 'public static class Seen { public static int Offers; public static void Offer(string version) { Offers++; } public static void Withdraw() { } }'
+            [IO.File]::WriteAllText("$updates\Tabularr-setup.exe", 'not started')
+            [IO.File]::WriteAllText("$folder\request.txt", "$env:TOKEN`n0.2.0.1-beta`nbeta`nhttps://updates.example.test/updates.json`nTabularr-setup.exe`nsetup-outcome-1.txt`n")
+            [void] (Invoke-Internal TrayUpdate Look @($env:ROOT, $env:ROOT, $true, [Delegate]::CreateDelegate([Action[string]], [Seen], 'Offer'), [Delegate]::CreateDelegate([Action], [Seen], 'Withdraw')))
+            for ($i = 0; $i -lt 60 -and [Seen]::Offers -lt 1; $i++) { Start-Sleep -Milliseconds 50 }
+            [Console]::Out.WriteLine("offered $([Seen]::Offers), claimed $(Test-Path -LiteralPath "$folder\claim-$env:TOKEN.txt")")
+            [Console]::Out.Flush()
+            [Diagnostics.Process]::GetCurrentProcess().Kill()
+            PS1;
+        $icon = function () use ($look, $root, $token): string {
+            $process = $this->trayProcess($look, ['ROOT' => $root, 'TOKEN' => $token]);
+            $process->run();
+
+            return trim($process->getOutput());
+        };
+
+        self::assertSame('offered 1, claimed True', $icon());
+        self::assertFileDoesNotExist($folder . '\\claim-' . $token . '.txt', 'The icon was ended with its offer open.');
+        self::assertSame('offered 1, claimed True', $icon(), 'The next icon asks.');
+
+        file_put_contents($folder . '\\answer-' . $token . '-9-S-1-5-21-1.txt', "started\nalex\n\n");
+        self::assertSame('offered 0, claimed False', $icon(), 'Setup runs.');
+    }
+
+    /**
      * A click starts Setup only while the service still asks, and it says that Windows' prompt opens
      * before it looks, so the service never says that nobody answered while Setup starts. A program that
      * writes a file stands in for Setup, with no administrator prompt.
@@ -166,28 +206,32 @@ final class TrayAsksOnAScreenTest extends TestCase
 
     /**
      * A session is on a screen when Windows reads it as active, which a remote session that is connected
-     * is, or when it is the session at the computer's own screen. A disconnected session is not. A state
-     * Windows did not give counts as on a screen, so nobody goes unasked because the question failed.
+     * is, or when it is the session at the computer's own screen. A disconnected session is not, and
+     * neither is a locked one, whose person would miss the notification. A state Windows did not give
+     * counts as on a screen, so nobody goes unasked because the question failed.
      */
     public function testASessionIsOnAScreenWhenItIsActiveOrAtTheComputersScreen(): void
     {
         $cases = [
-            'active, a remote session that is connected' => [0, 2, 1, 'True'],
-            'disconnected' => [4, 2, 1, 'False'],
-            'connected with nobody signed in' => [1, 2, 1, 'False'],
-            'the session at the computer\'s own screen' => [4, 1, 1, 'True'],
-            'a state Windows did not give' => [-1, 2, 1, 'True'],
+            'active, a remote session that is connected' => [0, 1, 2, 1, 'True'],
+            'disconnected' => [4, 1, 2, 1, 'False'],
+            'connected with nobody signed in' => [1, 1, 2, 1, 'False'],
+            'the session at the computer\'s own screen' => [4, 1, 1, 1, 'True'],
+            'a state Windows did not give' => [-1, 1, 2, 1, 'True'],
+            'a remote session that is locked' => [0, 0, 2, 1, 'False'],
+            'the computer\'s own screen, locked' => [0, 0, 1, 1, 'False'],
+            'a lock Windows did not tell of' => [0, -1, 1, 1, 'True'],
         ];
         $lines = '';
-        foreach ($cases as [$state, $session, $console]) {
-            $lines .= "\"\$(Invoke-Internal Native IsOnAScreen @([int] {$state}, [int] {$session}, [uint32] {$console}))\"\n";
+        foreach ($cases as [$state, $flags, $session, $console]) {
+            $lines .= "\"\$(Invoke-Internal Native IsOnAScreen @([int] {$state}, [int] {$flags}, [int] {$session}, [uint32] {$console}))\"\n";
         }
 
         $lines .= '"$(Invoke-Internal Native SessionIsOnAScreen @())"';
         $answers = explode("\n", $this->trayCode($lines));
 
         self::assertSame(
-            array_values(array_map(static fn(array $case): string => $case[3], $cases)),
+            array_values(array_map(static fn(array $case): string => $case[4], $cases)),
             array_slice($answers, 0, count($cases)),
             implode(', ', array_keys($cases)),
         );
