@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Facts;
 
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
 use App\MediaManager\MediaManagerFileReaders;
@@ -29,12 +30,26 @@ final readonly class MediaManagerFiles
         private MediaManagerPathRouter   $router,
         private MediaManagerFileReaders  $readers,
         private MediaManagerPathContexts $pathContexts,
+        /** The run's watch of its connections. Optional for the tests that build this class without one, and the container names it. */
+        private ?ConnectionRunWatch      $runWatch = null,
     ) {}
 
     /** The name of the media manager connection that covers the path, or null when none does. */
     public function managerName(string $path): ?string
     {
         return $this->pathContexts->contextFor($path)?->displayName();
+    }
+
+    /**
+     * Whether the media manager that covers the path is a connection the run could not read, which
+     * the run's message names. A file that failed for that reason alone says so in its report with
+     * {@see \App\Tasks\Batch\Results\FileReport::causedByConnection()}.
+     */
+    public function runCouldNotRead(string $path): bool
+    {
+        $manager = $this->managerName($path);
+
+        return $manager !== null && $this->runWatch?->couldNotRead($manager) === true;
     }
 
     /**

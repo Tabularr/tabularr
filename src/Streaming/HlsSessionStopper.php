@@ -27,13 +27,24 @@ class HlsSessionStopper
         private readonly HlsProcessSupervisor $processSupervisor,
     ) {}
 
-    /** Ends one session, and says whether a running ffmpeg was stopped. */
+    /** Ends one session and deletes its files, and says whether a running ffmpeg was stopped. */
     public function stop(string $sessionDir): bool
     {
-        $stopped = $this->processSupervisor->cancelSession($sessionDir);
+        $stopped = $this->end($sessionDir);
         $this->deleteSessionFiles($sessionDir);
 
         return $stopped;
+    }
+
+    /**
+     * Ends one session and leaves its files, for a caller that deletes them with
+     * {@see deleteSessionFiles()} once it has answered, because the segments of a film of 60 Mbit/s
+     * fill 2 GB, which took 80 to 110 ms to delete on a lab guest. Says whether a running ffmpeg
+     * was stopped.
+     */
+    public function end(string $sessionDir): bool
+    {
+        return $this->processSupervisor->cancelSession($sessionDir);
     }
 
     /** Ends every session, and says how many running ffmpeg processes were stopped. */
@@ -95,7 +106,7 @@ class HlsSessionStopper
     }
 
     /** Deletes a session's segments and playlists, keeping its cancellation marker and its lock. */
-    private function deleteSessionFiles(string $sessionDir): void
+    public function deleteSessionFiles(string $sessionDir): void
     {
         foreach ((array) glob($sessionDir . DIRECTORY_SEPARATOR . '*') as $path) {
             $path = Cast::toString($path);

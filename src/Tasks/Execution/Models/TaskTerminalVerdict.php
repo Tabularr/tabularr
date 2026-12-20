@@ -55,6 +55,7 @@ final readonly class TaskTerminalVerdict
                 || $status === JobLifecycle::CompletedWithErrors->value
                 || $unfinished
                 || $scopeIncomplete,
+            $outcome?->failureCause(),
             messageIsFailureCount: $outcome instanceof TaskRunSummary && $outcome->messageIsFailureCount(),
         );
     }

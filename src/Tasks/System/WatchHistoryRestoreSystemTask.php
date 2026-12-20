@@ -102,11 +102,11 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
         // libraries' agents, because no request can succeed, and the message says since when and why.
         $notRead = $this->reach->notRead();
         if ($this->reach->heldUnavailable($connection, $notRead)) {
-            return self::notRead($notRead, $request->dryRun);
+            return $this->notRead($notRead, $request->dryRun);
         }
         $waits = $request->dryRun ? '' : $this->waitsForTheAgent($connection, $notRead);
         if (!$notRead->isEmpty()) {
-            return self::notRead($notRead, $request->dryRun);
+            return $this->notRead($notRead, $request->dryRun);
         }
         if ($waits !== '') {
             return self::refused($waits);
@@ -142,7 +142,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
             if ($failure !== null) {
                 $notRead->failed($connection, $failure);
 
-                return self::notRead($notRead, $request->dryRun);
+                return $this->notRead($notRead, $request->dryRun);
             }
 
             return Result::runtimeFailure(ReaderMessage::of($restored))->withCategory(LogCategory::forClass(self::class));
@@ -218,11 +218,11 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
      *
      * @return Result<TaskOutcome|null>
      */
-    private static function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
+    private function notRead(ConnectionsNotRead $notRead, bool $dryRun): Result
     {
         $message = $notRead->sentences($dryRun ? 'its watch history was not compared' : 'its watch history was not restored', $dryRun ? 'their watch history was not compared' : 'their watch history was not restored');
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false, true), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyUnavailableConnections: $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return list<array{label: string, value: int}> */

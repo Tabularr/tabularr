@@ -15,4 +15,7 @@ interface LeadsWithConnectionsNotReadInterface
 {
     /** The sentence that names the connections the run could not read, or '' when it read them all. */
     public function connectionsNotReadLead(): string;
+
+    /** Whether that sentence names only connections the connection monitor holds unavailable. */
+    public function leadNamesOnlyUnavailable(): bool;
 }

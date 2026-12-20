@@ -202,6 +202,18 @@ class RecentChangesSync
     }
 
     /**
+     * Whether the errors of the run are only connections the connection monitor holds unavailable.
+     * A title read that a media server did not answer is part of the same problem when the run
+     * names that server already.
+     */
+    public function namesOnlyUnavailable(RecentChangesOutcome $outcome): bool
+    {
+        return $outcome->failed === []
+            && array_diff(array_map(strval(...), array_keys($outcome->unansweredTitleReads)), $outcome->notRead->names()) === []
+            && $this->reach->namesOnlyUnavailable($outcome->notRead);
+    }
+
+    /**
      * Owes a read of each connection of the run that gave it no answer, asked and reaching nothing
      * or left out because the connection monitor holds it unavailable, so a run reads it once the
      * monitor sees it answer again, through {@see OwedRecentChangesReads}, and no folder its changes

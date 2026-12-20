@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Models\FailureCause;
+
 /**
  * What a task hands back to the worker, so the worker, as the single lifecycle authority,
  * can close the job: the terminal lifecycle status, and the one human sentence describing
@@ -31,6 +33,12 @@ interface TaskOutcome
 
     /** One user-facing sentence describing what the run did. */
     public function terminalMessage(): string;
+
+    /**
+     * Why a run ended with errors when the cause lies outside this machine and nothing else went
+     * wrong, or null. Settings → Status reads it, as {@see FailureCause} says.
+     */
+    public function failureCause(): ?FailureCause;
 
     /**
      * Whether this run is worth an entry in the event history.

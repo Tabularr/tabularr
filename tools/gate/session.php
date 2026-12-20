@@ -9,8 +9,12 @@ final class GateSession
     private const int AT_ONCE = 2;
     /** How many processes a check runs at once. */
     private const int PROCESSES = 4;
-    /** A change that more test files name than this runs the guards and its own tests. The landing runs the rest. */
+    /** A change that more test files name than this runs only those that name it most closely, see {@see closest()}. */
     private const int NAMED_FILES = 200;
+    /** How long those may take together on a quiet machine, which is a minute in the processes of a check. */
+    private const float CLOSEST_SECONDS = 60.0 * self::PROCESSES;
+    /** What a class counts as whose time is not known. */
+    private const float UNKNOWN_SECONDS = 0.5;
     /** A query that lists every table of a database, and not one table by its name. */
     private const string LISTS_TABLES = "/sqlite_master\"?\\s+WHERE\\s+type\\s*=\\s*'table'(?!\\s+AND\\s+name\\s*=)/i";
     /** Its tests start one fixer process for each processor, over the whole tree. The check asks the fixer itself. */
@@ -307,12 +311,13 @@ final class GateSession
         $loaders = self::handLoaders($tree, $paths);
         $loaderNames = $loaders === [] ? null : self::names($loaders);
         $counts = ['changed' => [], 'guard' => [], 'named' => []];
+        $texts = [];
         foreach ($tests->files() as $file) {
             $seconds = $tests->seconds($file);
             $text = (string) file_get_contents($tree . '/' . $file);
             $kind = match (true) {
                 isset($changes[$file]) => 'changed',
-                isset($wide[$file]), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
+                isset($wide[$file]), $tests->rejectedLately($file), $tests->isGuard($file) && ($seconds === null || $seconds < GateTests::SLOW_SECONDS) => 'guard',
                 self::readsAChangedFolder(self::declaredFolders($text), $paths) => 'guard',
                 self::readsAChangedConstant(self::declaredConstants($text), $sources) => 'guard',
                 self::listsEveryTable($paths, $text) => 'guard',
@@ -322,17 +327,66 @@ final class GateSession
             };
             if ($kind !== null && ($file !== self::STYLE_TEST || $kind === 'changed' || isset($changes['.php-cs-fixer.dist.php']))) {
                 $counts[$kind][] = $file;
+                if ($kind === 'named') {
+                    $texts[$file] = $text;
+                }
             }
         }
         $of = count($counts['changed']) . ' changed, ' . count($counts['guard']) . ' guards, ';
         if (count($counts['named']) > $most) {
-            $of .= 'and not the ' . count($counts['named']) . ' that name what changed, because that is more than ' . $most . ', and a landing runs them';
-            $counts['named'] = [];
+            $closest = self::closest($paths, $texts, static fn(string $file): float => $tests->seconds($file) ?? self::UNKNOWN_SECONDS, self::CLOSEST_SECONDS);
+            $of .= count($closest) . ' of the ' . count($counts['named']) . ' that name what changed, those that name it most closely, because that is more than ' . $most . ', and a landing runs the rest';
+            $counts['named'] = $closest;
         } else {
             $of .= count($counts['named']) . ' that name what changed';
         }
 
         return [array_merge(...array_values($counts)), $of];
+    }
+
+    /**
+     * The test files that name a change most closely, as many as the seconds allow.
+     *
+     * A changed file that three tests name is what those three are about, and one that a thousand name,
+     * such as the settings registry, says little of any of them. So the files of the change are taken
+     * in the order of how few tests name them, and their tests with them, while each still fits in the seconds.
+     *
+     * @param list<string> $paths the changed paths
+     * @param array<string,string> $texts the text of each test file that names one of them
+     * @param Closure(string): float $seconds how long a test file takes
+     * @return list<string>
+     */
+    public static function closest(array $paths, array $texts, Closure $seconds, float $most): array
+    {
+        $naming = [];
+        foreach ($paths as $path) {
+            $names = self::names([$path]);
+            $stem = basename($path, '.php');
+            $files = array_keys(array_filter(
+                $texts,
+                // Every pattern holds the stem, and a search for plain text is many times as fast.
+                static fn(string $text, string $file): bool => str_contains($text, $stem) && self::isNamed($names, $file, $text),
+                ARRAY_FILTER_USE_BOTH,
+            ));
+            if ($files !== []) {
+                $naming[] = $files;
+            }
+        }
+        usort($naming, static fn(array $one, array $other): int => count($one) <=> count($other));
+        $closest = [];
+        $used = 0.0;
+        foreach (array_merge(...$naming) as $file) {
+            if (isset($closest[$file])) {
+                continue;
+            }
+            $takes = $seconds($file);
+            if ($used + $takes <= $most) {
+                $used += $takes;
+                $closest[$file] = true;
+            }
+        }
+
+        return array_keys($closest);
     }
 
     /**

@@ -427,6 +427,7 @@ App\Tasks\Execution\TaskStallDuty
 App\Tasks\Execution\TaskWorkerLauncher
 App\Tasks\Execution\TaskWorkerRunner
 App\Tasks\Execution\WorkerMemoryLimit
+App\Tasks\Facts\MediaManagerFiles
 App\Tasks\Jobs\TaskJobLifecycleRepository
 App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
@@ -441,6 +442,7 @@ App\Tasks\TrackEdit\TrackSnapshotService
 App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
 App\Tasks\User\Manage\AskConnectionsToRescan
+App\Tasks\User\Manage\UpdateMediaManagerFileLanguages
 App\Tools\Provisioning\ArchiveExtractor
 App\Tools\Provisioning\HostPackageManager
 App\Tools\Provisioning\ToolDownloader

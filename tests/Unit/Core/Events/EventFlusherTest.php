@@ -399,7 +399,7 @@ final class EventFlusherTest extends TestCase
     public function testAFlushBetweenRequestsKeepsTheEventsAfterAShortWaitWhileAnotherProcessHoldsRuntimeDatabase(): void
     {
         $buffer = new EventBuffer();
-        $buffer->write(new LogRecord(LogLevel::Warning, 'A page took longer than expected to respond.', 't', 's', 1));
+        $buffer->write(new LogRecord(LogLevel::Warning, 'Starting the video player took longer than expected.', 't', 's', 1));
         $clock = new SettableMonotonicClock();
         $flusher = $this->flusher($buffer, $this->realRepository(), self::createStub(OutboxFlush::class), $clock);
         $holder = $this->runtimeHolder();
@@ -414,7 +414,7 @@ final class EventFlusherTest extends TestCase
 
         $clock->advance(SettingsRegistry::EVENTS_BUSY_RETRY_SECONDS);
         $flusher->flushBetweenRequests();
-        self::assertSame(1, $this->db()->querySingle("SELECT COUNT(*) FROM runtime.events WHERE message = 'A page took longer than expected to respond.'"));
+        self::assertSame(1, $this->db()->querySingle("SELECT COUNT(*) FROM runtime.events WHERE message = 'Starting the video player took longer than expected.'"));
         $holder->close();
     }
 
@@ -426,7 +426,7 @@ final class EventFlusherTest extends TestCase
     public function testFlushesBetweenRequestsLeaveTheEventsAloneForAFewSecondsAfterRuntimeDatabaseWasHeld(): void
     {
         $buffer = new EventBuffer();
-        $buffer->write(new LogRecord(LogLevel::Warning, 'A page took longer than expected to respond.', 't', 's', 1));
+        $buffer->write(new LogRecord(LogLevel::Warning, 'Starting the video player took longer than expected.', 't', 's', 1));
         $clock = new SettableMonotonicClock();
         $flusher = $this->flusher($buffer, $this->realRepository(), self::createStub(OutboxFlush::class), $clock);
         $holder = $this->runtimeHolder();

@@ -227,7 +227,7 @@ abstract class ArtworkTest extends TestCase
             return $this->embeddedCover === null || !$this->ffmpegStarts || $this->ffmpegTimesOut || $this->ffmpegOutputTooLarge ? Result::commandFailure('ffmpeg failed: ' . $this->ffmpegError) : Result::success();
         });
         $runner->method('stdout')->willReturnCallback(fn(): string => $this->embeddedCover ?? '');
-        $runner->method('output')->willReturnCallback(fn(): string => $this->embeddedCover === null ? $this->ffmpegError : '');
+        $runner->method('stderr')->willReturnCallback(fn(): string => $this->embeddedCover === null ? $this->ffmpegError : '');
         $runner->method('programRan')->willReturnCallback(fn(): bool => $this->ffmpegStarts && !$this->ffmpegTimesOut && !$this->ffmpegOutputTooLarge);
         $runner->method('outputLimitReached')->willReturnCallback(function () use (&$ended): bool {
             return $ended && $this->ffmpegOutputTooLarge;

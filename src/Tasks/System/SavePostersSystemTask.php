@@ -76,6 +76,9 @@ final class SavePostersSystemTask implements ExecutableTask
     /** @var array<string, true> the connections the run asks no more, by their ids */
     private array $down = [];
 
+    /** @var array<string, true> the connections that left a poster unfetched, by name, with '' for one not known */
+    private array $missed = [];
+
     /** @var array<string, true> the connections the monitor was asked about since the last look, by their ids */
     private array $askedMonitor = [];
 
@@ -111,7 +114,7 @@ final class SavePostersSystemTask implements ExecutableTask
         if ($this->runOptions->isDryRun()) {
             return Result::dryRunNoOp(NameMark::fromStars('*Save Posters* saves nothing during a dry run.'));
         }
-        $this->connections = $this->unanswered = $this->down = $this->askedMonitor = [];
+        $this->connections = $this->unanswered = $this->down = $this->askedMonitor = $this->missed = [];
         $notRead = $this->reach->notRead();
         $owed = $this->owed->owed();
         $ages = $this->ages->newestFirst();
@@ -155,6 +158,7 @@ final class SavePostersSystemTask implements ExecutableTask
             }
             $save = $this->saver->save($titleId, fn(int $connection, ArtworkFrom $source): bool => $this->isDown($connection, $source, $notRead));
             $this->noteAnswers($save, $notRead);
+            $this->noteMissed($save);
             if ($save->outcome === PosterSaveOutcome::NotKept) {
                 $stopped = $this->cache->hasNearlyFullDisk() ? 'disk' : 'kept';
                 break;
@@ -196,7 +200,8 @@ final class SavePostersSystemTask implements ExecutableTask
 
         // A look that was ended knows no whole, so its run counts nothing.
         $count = $stopped !== '' && $total === 0 ? null : new SystemTaskCount($counts['saved'], $total, 'poster', 'posters', 'saved', $counts['unanswered']);
-        $outcome = new SystemTaskOutcome($message, $notable, $errors, count: $count);
+        $onlyUnavailable = $errors && $stopped !== 'disk' && $stopped !== 'kept' && $this->missedOnlyThose($notRead) && $this->reach->namesOnlyUnavailable($notRead);
+        $outcome = new SystemTaskOutcome($message, $notable, $errors, count: $count, onlyUnavailableConnections: $onlyUnavailable);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage(), $notable ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
@@ -281,6 +286,24 @@ final class SavePostersSystemTask implements ExecutableTask
         }
 
         return isset($this->down[$connection->id]);
+    }
+
+    /** Keeps which connections left a poster unfetched, by name, with '' for one no connection is known for. */
+    private function noteMissed(PosterSave $save): void
+    {
+        if ($save->outcome !== PosterSaveOutcome::Unanswered) {
+            return;
+        }
+        $missed = array_map($this->registry->getConnection(...), $save->unanswered);
+        foreach ($missed !== [] ? $missed : [$save->connection === null ? null : $this->connection($save->connection)] as $connection) {
+            $this->missed[$connection === null ? '' : ($connection->name !== '' ? $connection->name : $connection->id)] = true;
+        }
+    }
+
+    /** Whether every poster that could not be fetched was missed for a connection the run names as not read. */
+    private function missedOnlyThose(ConnectionsNotRead $notRead): bool
+    {
+        return array_all(array_keys($this->missed), static fn(string|int $name): bool => $notRead->has((string) $name));
     }
 
     /** Counts the requests in a row a connection left unanswered, and gives it up at the most. */

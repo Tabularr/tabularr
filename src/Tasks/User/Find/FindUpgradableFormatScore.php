@@ -218,7 +218,8 @@ class FindUpgradableFormatScore extends AbstractBatchProcessor implements RunCom
         $qualityProfile = $this->mediaManagerFiles->qualityCutoff($titlePath);
         if ($qualityProfile === null) {
             foreach ($taskRunFiles as $mi) {
-                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary(sprintf(self::PROFILE_NOT_READ, $manager))));
+                $batch->setOutcome($mi, ProcessOutcome::failed()->withReport(FileReport::summary(sprintf(self::PROFILE_NOT_READ, $manager))
+                    ->causedByConnection($this->mediaManagerFiles->runCouldNotRead($titlePath))));
             }
             $batch->stopBatch();
             return;

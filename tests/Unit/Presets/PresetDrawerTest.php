@@ -38,6 +38,22 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class PresetDrawerTest extends TestCase
 {
     use CreatesTemporaryDirectories;
+    /** The folders under src/ whose classes a preset's drawing loads, which are all the host of the presets site holds. */
+    private const array DRAWING_FOLDERS = [
+        'Config', 'Config/Model', 'Connections/Bazarr', 'Connections/FileFlows', 'Connections/Jellyfin',
+        'Connections/Plex', 'Connections/Registry', 'Connections/Servarr', 'Connections/Tdarr', 'Connections/Tmdb',
+        'Connections/Tvdb', 'Connections/Unmanic', 'Core', 'Core/Database', 'Core/Database/Migration',
+        'Core/Diagnostics', 'Core/Files', 'Core/Http', 'Core/Lifecycle', 'Core/Logging', 'Core/Models', 'Core/Net',
+        'Core/Process', 'Core/Utils', 'Kernel/Definitions', 'Library/Exclusions', 'Library/Extensions',
+        'Library/Files', 'Library/Identity', 'Library/Libraries', 'Library/Merge', 'Library/MetadataChoices',
+        'Library/References', 'Library/Release', 'Library/Scanner', 'Library/Statistics', 'Library/TitleNames',
+        'Library/TitleTags', 'Library/TitleTags/Models', 'Library/TitleTags/TagSets', 'MediaInfo',
+        'MediaInfo/Display', 'MediaManager', 'MediaManager/Models', 'MediaManager/Repositories', 'MediaServer',
+        'MediaServer/Support', 'MediaTable/Fields', 'MediaTable/Presets', 'MetadataProvider/Details',
+        'MetadataProvider/EpisodeMap', 'MetadataProvider/Models', 'MetadataProvider/NextEpisode',
+        'MetadataProvider/Support', 'Nfo/Source', 'Web/Models', 'Web/Presenters', 'Web/PresetPreview', 'Web/Query',
+        'Web/Repositories', 'Web/Services',
+    ];
 
     private string $tree;
 
@@ -374,14 +390,11 @@ final class PresetDrawerTest extends TestCase
         self::assertContains('src/MediaTable/Presets/FilterValueCheck.php', $record['files']);
         self::assertContains('src/Library/Exclusions/ExtensionListParser.php', $record['files'], 'A tag set whose rule names its files, as the starter rules that come with Tabularr do, cannot be drawn on the host.');
         self::assertContains('src/Core/Database/LikePattern.php', $record['files'], 'A filter rule escapes the text it matches through the one LIKE helper.');
-        // 260 is the 259 files a drawing loaded before the LIKE helper, which the filter rules use, and that
-        // helper, and 262 adds the two that give a Bitrate cell the tooltip that says where its figure comes from.
-        // 265 adds the three that let a drawn filter, tag set, and cell treat a value Tabularr works out
-        // again as the table does: WaitingMediaInfo, the MediaInfoDerivation it reads the versions from,
-        // and the LIMIT clause of the tag rules' test of whether any file waits. 266 adds SameIdentitySql,
-        // through which the copy and duplicate fields read the other files of a file's episode or film.
-        // 267 adds NameMark, which ViewEscape::escape() reads to take a name's marks out of a text.
-        self::assertLessThan(268, count($record['files']), 'A drawing loads much more of the app than it did.');
+        // One more helper beside those a drawing loads changes nothing the host must not hold, so the
+        // folders are held by name, and the count only to a bound that a whole new part of the app passes.
+        $folders = array_values(array_unique(array_map(static fn(string $file): string => substr(dirname($file), strlen('src/')), array_filter($record['files'], is_string(...)))));
+        self::assertSame([], array_values(array_diff($folders, self::DRAWING_FOLDERS)), 'A drawing loads a part of the app it did not load before. Add its folder to DRAWING_FOLDERS when a preset needs it on the host.');
+        self::assertLessThan(400, count($record['files']), 'A drawing loads much more of the app than it did.');
         self::assertIsArray($record['refused']);
         self::assertSame(
             ['Rule 1: “file.file_size” has no value.', 'Rule 1: “file.file_mtime” cannot read its value, because “1080p” is not a date.'],

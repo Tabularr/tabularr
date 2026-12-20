@@ -48,6 +48,12 @@ class LockServers
         return $this->notRead ??= $this->reach?->notRead();
     }
 
+    /** Whether the servers this run could not read are all ones the connection monitor holds unavailable. */
+    public function namesOnlyUnavailable(): bool
+    {
+        return $this->notRead !== null && $this->reach?->namesOnlyUnavailable($this->notRead) === true;
+    }
+
     /** The name a person gave the connection by this config key, or the key when it has none. */
     public function nameOf(string $key): string
     {

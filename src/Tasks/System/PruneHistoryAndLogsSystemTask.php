@@ -264,7 +264,7 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
         $message = trim($connections . ' ' . $cleaned);
 
         return Result::successWithObject(
-            new SystemTaskOutcome($message, $did !== [] || !$allRead, withErrors: !$allRead),
+            new SystemTaskOutcome($message, $did !== [] || !$allRead, withErrors: !$allRead, onlyUnavailableConnections: !$allRead && $this->reach->namesOnlyUnavailable($notRead, $typesNotRead)),
             $message,
             $did !== [] || !$allRead ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
