@@ -31,8 +31,11 @@ enum LibraryScanAnswer
     /** The title's folder is no longer on the disk. */
     case FolderGone;
 
-    /** {@see LibraryFolderGuard} left the request out, because the server would scan a whole library. */
-    case WholeLibrary;
+    /**
+     * {@see LibraryFolderGuard} left the request out, because a folder of the same library lies inside
+     * the title's folder, as in a Plex library with one folder inside another.
+     */
+    case HoldsLibraryFolder;
 
     /** No library of the server holds the folder. */
     case NoLibrary;
@@ -56,7 +59,7 @@ enum LibraryScanAnswer
             self::ScanRequestsOff  => NameMark::fromStars('*Scan Requests* is set to *Off* in its connection'),
             self::NotOnLibraryPath => 'the library path that holds the folder does not use that media server',
             self::FolderGone       => 'the folder is no longer there',
-            self::WholeLibrary     => 'the folder is a whole library there, which Tabularr does not scan on its own',
+            self::HoldsLibraryFolder => 'another folder of the same library lies inside the series folder, and Tabularr does not ask for a library scan of such a folder',
             self::NoLibrary        => 'none of its libraries holds the folder',
             self::Refused          => 'it refused the library scan that Tabularr asked for',
         };

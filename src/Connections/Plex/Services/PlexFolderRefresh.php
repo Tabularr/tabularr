@@ -21,12 +21,12 @@ use App\MediaServer\Notify\MediaServerSender;
  * Every request is a library scan of the folder, never `force=1`, which Plex turns into a metadata
  * refresh of every item in the section. The folders are the locations {@see PlexSectionIndex} reads for
  * every section of the server. A scan of a path that is or holds a folder of the section it is sent
- * to, or that is the folder of another section, is not sent unless a person asked for the rescan, or
- * it is a library scan of a library's own folder through {@see refreshLibraryFolder()}. A path that
- * holds another section's folder is sent, because Plex reads a library scan in the section it is
- * sent to alone: a scan of a series' folder in one section read that section's copy of the series
- * in about 2 seconds and nothing of a section over one of the series' season folders (Plex
- * 1.43.6.11212, lab guest 1547, 2026-12-19).
+ * to is not sent unless a person asked for the rescan, or it is a library scan of a library's own
+ * folder through {@see refreshLibraryFolder()}. A path that is or holds another section's folder is
+ * sent, because Plex reads a library scan in the section it is sent to alone: a scan of a series'
+ * folder in one section read that section's copy of the series and nothing of a section over the
+ * series' own folder or over one of its season folders (Plex 1.43.6.11212, lab guests 1547 and
+ * 1580, 2026-12-20).
  * Each request left out is logged with its path and the work that asked for it. A client that builds its requests before it sends them asks
  * {@see leavesOut()} first, so the work that asked does not count one left out as sent. When Plex
  * does not list its sections, nothing can be checked, so the request is not sent either.
@@ -84,21 +84,14 @@ final readonly class PlexFolderRefresh
 
     /**
      * Whether the request to the section is left out, because the path is or holds a folder of that
-     * section, or is the folder of another section, which is logged with the path and the work that
-     * asked.
+     * section, which is logged with the path and the work that asked.
      *
      * @param list<array{key: string, locations: list<string>}> $sections
      */
     public function leavesOut(Connection $connection, array $sections, string $sectionKey, string $serverPath, MediaServerSender $sender): bool
     {
-        $locations = [];
-        foreach ($sections as $section) {
-            $locations = [...$locations, ...array_filter(
-                $section['locations'],
-                static fn(string $location): bool => $section['key'] === $sectionKey || LibraryFolderGuard::isFolder($serverPath, $location),
-            )];
-        }
-        if (LibraryFolderGuard::folderAt($serverPath, $locations) === null || LibraryFolderGuard::sends($sender)) {
+        $asked = array_find($sections, static fn(array $section): bool => $section['key'] === $sectionKey);
+        if (LibraryFolderGuard::folderAt($serverPath, $asked['locations'] ?? []) === null || LibraryFolderGuard::sends($sender)) {
             return false;
         }
         $this->logger->info(LibraryFolderGuard::leftOut($connection->name, $serverPath, $sender), LogCategory::forClass(self::class));

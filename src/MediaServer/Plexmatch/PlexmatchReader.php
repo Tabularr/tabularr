@@ -23,8 +23,8 @@ interface PlexmatchReader extends ConnectionPort
     /**
      * Asks the server for a library scan of the series folder, which reads the folder again, its
      * `.plexmatch` with it, and puts the episodes at the numbers the file gives. The answer comes
-     * before the work is done. A series folder that is a library's own folder, or holds one, is
-     * not asked for, because that library scan would read the whole library.
+     * before the work is done. A series folder that is one of this library's own folders, or holds
+     * one, is not asked for, because that library scan would read the whole library.
      *
      * @return Result<bool> whether the server was asked
      */

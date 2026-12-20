@@ -19,7 +19,8 @@ use Tests\Support\Logging\SpyLogger;
 
 /**
  * Every request that Plex scan a folder passes the root guard: a scan of a path that is or holds a
- * library's folder is sent only for a rescan a person asked for. No request is forced.
+ * folder of the library it is sent to is sent only for a rescan a person asked for, while one that is
+ * or holds another library's folder is sent. No request is forced.
  */
 final class PlexFolderRefreshTest extends TestCase
 {
@@ -54,19 +55,22 @@ final class PlexFolderRefreshTest extends TestCase
         yield 'a neighbor whose name starts the same' => [$tv, '/srv/tv2', MediaServerSender::Plexmatch, true];
         yield 'the second folder of a section' => [[['key' => '7', 'Location' => [['path' => '/srv/tv'], ['path' => '/mnt/more tv']]]], '/mnt/more tv', MediaServerSender::Copy, false];
         yield 'a title in the second folder of a section' => [[['key' => '7', 'Location' => [['path' => '/srv/tv'], ['path' => '/mnt/more tv']]]], '/mnt/more tv/Show', MediaServerSender::Plexmatch, true];
-        yield 'the folder of another section' => [[['key' => '7', 'Location' => [['path' => '/srv']]], ['key' => '8', 'Location' => [['path' => '/srv/anime']]]], '/srv/anime', MediaServerSender::MoveOrRename, false];
+        // Plex reads a library scan by the folders of the library it is sent to, so a folder that is
+        // or holds another library's folder is read in the library asked alone, and the other
+        // library not at all (Plex 1.43.6, lab guests 1547 and 1580, 2026-12-20).
+        $inner = [['key' => '7', 'Location' => [['path' => '/srv/tv']]], ['key' => '8', 'Location' => [['path' => '/srv/tv/Show']]]];
+        foreach ([MediaServerSender::MoveOrRename, MediaServerSender::Renumber, MediaServerSender::Copy, MediaServerSender::ChangeInPlace, MediaServerSender::Deletion, MediaServerSender::LibraryScan, MediaServerSender::FollowUpRead, MediaServerSender::MatchDecision, MediaServerSender::NfoRead, MediaServerSender::Plexmatch] as $sender) {
+            yield 'a title folder that is the folder of another section, from ' . $sender->value => [$inner, '/srv/tv/Show', $sender, true];
+        }
         yield 'a Windows server in another letter case' => [[['key' => '7', 'Location' => [['path' => 'D:\\TV']]]], 'd:/tv', MediaServerSender::Plexmatch, false];
         yield 'a Windows server, a title folder' => [[['key' => '7', 'Location' => [['path' => 'D:\\TV']]]], 'd:/tv/Show', MediaServerSender::Plexmatch, true];
         yield 'a Windows server, the drive' => [[['key' => '7', 'Location' => [['path' => 'D:\\']]]], 'D:/', MediaServerSender::Copy, false];
         yield 'a Windows share' => [[['key' => '7', 'Location' => [['path' => '\\\\nas\\TV']]]], '//NAS/tv/', MediaServerSender::NfoRead, false];
         yield 'a Linux server in another letter case' => [$tv, '/srv/TV', MediaServerSender::Plexmatch, true];
-        // Plex reads a library scan by the folders of the library it is sent to, so a title folder
-        // that holds another library's folder is read in the library asked alone, and the other
-        // library not at all (Plex 1.43.6, lab guest 1547, 2026-12-19).
         $nested = [['key' => '7', 'Location' => [['path' => '/srv/tv']]], ['key' => '8', 'Location' => [['path' => '/srv/tv/Show/Season 01']]]];
         yield 'a title folder that holds the folder of another section' => [$nested, '/srv/tv/Show', MediaServerSender::MoveOrRename, true];
         yield 'a title folder that holds the folder of another section, from a follow-up read' => [$nested, '/srv/tv/Show', MediaServerSender::FollowUpRead, true];
-        yield 'the folder of another section inside a title folder' => [$nested, '/srv/tv/Show/Season 01', MediaServerSender::MoveOrRename, false];
+        yield 'the folder of another section inside a title folder' => [$nested, '/srv/tv/Show/Season 01', MediaServerSender::MoveOrRename, true];
         yield 'the library folder that holds the folder of another section' => [$nested, '/srv/tv', MediaServerSender::MoveOrRename, false];
         yield 'a folder that holds the folder of the section asked' => [[['key' => '7', 'Location' => [['path' => '/srv/tv/Show/Season 01']]]], '/srv/tv/Show', MediaServerSender::MoveOrRename, false];
     }
