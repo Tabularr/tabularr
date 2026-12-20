@@ -37,10 +37,27 @@ final class EpisodeLabelResolverTest extends TestCase
         $db->prepareCount = 0;
         $labels = $resolver->labelsFor($items);
 
-        self::assertSame([10 => '2.3', 11 => '2.4'], $labels);
+        self::assertSame([10 => [2, 3], 11 => [2, 4]], $labels);
         self::assertSame(1, $db->prepareCount, 'One statement for the whole batch.');
-        self::assertSame('2.3', $resolver->label($labels, $items[0], 'NULL'));
-        self::assertSame('2.4', $resolver->label($labels, $items[1], 'NULL'));
+        self::assertSame('S02E03', $resolver->label($labels, $items[0], 'NULL'));
+        self::assertSame('S02E04', $resolver->label($labels, $items[1], 'NULL'));
+    }
+
+    /** A file of several episodes is named by all of them, still in one statement. */
+    public function testAFileOfSeveralEpisodesIsNamedByAllOfThem(): void
+    {
+        $db = $this->database();
+        $db->exec('INSERT INTO media_volumes (id, number) VALUES (1, 2)');
+        $db->exec('INSERT INTO media_entries (id, media_volume_id, number) VALUES (10, 1, 3), (11, 1, 4), (12, 1, 6)');
+        $resolver = new EpisodeLabelResolver(self::libraryLookups(mediaIdentityRepository: $this->repository($db)));
+        $items = [$this->item(10, 11), $this->item(11, 12)];
+
+        $db->prepareCount = 0;
+        $labels = $resolver->labelsFor($items);
+
+        self::assertSame(1, $db->prepareCount);
+        self::assertSame('S02E03-E04', $resolver->label($labels, $items[0], 'NULL'));
+        self::assertSame('S02E04, E06', $resolver->label($labels, $items[1], 'NULL'));
     }
 
     public function testAnEntryWithNoVolumeNumberFallsBack(): void
@@ -74,13 +91,13 @@ final class EpisodeLabelResolverTest extends TestCase
 
         $resolver = new EpisodeLabelResolver(self::libraryLookups(mediaIdentityRepository: $this->repository($db)));
 
-        self::assertSame([10 => '1.1'], $resolver->labelsFor([$this->item(10), $this->item(10)]));
+        self::assertSame([10 => [1, 1]], $resolver->labelsFor([$this->item(10), $this->item(10)]));
     }
 
-    private function item(int $entryId): TaskRunFile
+    private function item(int ...$entryIds): TaskRunFile
     {
-        $item = new TaskRunFile('/media/entry-' . $entryId . '.mkv');
-        $item->setDbIdentityResolver(static fn(): array => ['media_entry_ids' => [$entryId]]);
+        $item = new TaskRunFile('/media/entry-' . implode('-', $entryIds) . '.mkv');
+        $item->setDbIdentityResolver(static fn(): array => ['media_entry_ids' => array_values($entryIds)]);
 
         return $item;
     }

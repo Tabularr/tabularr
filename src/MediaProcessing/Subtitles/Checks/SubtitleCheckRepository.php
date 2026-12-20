@@ -89,7 +89,14 @@ class SubtitleCheckRepository
     {
         return 'n.id, n.media_file_id, n.track_number, n.source_kind, n.reason_kind, n.listed_at, n.checked_at, n.language,
                     n.ignored_at, mf.filename, mf.file_path, t.id AS title_id, t.title, ' . ShownTitleIdentity::titleYearSql('t') . ' AS release_year, t.kind AS title_kind,
-                    v.number AS season, e.number AS episode';
+                    v.number AS season, e.number AS episode,
+                    (SELECT json_group_array(json_array(held.season, held.episode))
+                       FROM (SELECT hv.number AS season, he.number AS episode
+                               FROM media_entry_items hi
+                               JOIN media_entries he ON he.id = hi.media_entry_id
+                               JOIN media_volumes hv ON hv.id = he.media_volume_id
+                              WHERE hi.media_item_id = i.id AND he.number IS NOT NULL AND hv.number IS NOT NULL
+                              ORDER BY hi.position) held) AS episodes';
     }
 
     /**
@@ -101,7 +108,7 @@ class SubtitleCheckRepository
                JOIN media_items i ON i.id = n.media_item_id
                JOIN media_titles t ON t.id = i.media_title_id';
 
-    /** The episode and the season of a row, which the page shows and groups by. */
+    /** The season a row is grouped by and the first episode its video holds, which the page orders by. */
     private const string EPISODE_JOINS = 'LEFT JOIN media_entry_items ei ON ei.media_item_id = i.id AND ei.position = 1
                LEFT JOIN media_entries e ON e.id = ei.media_entry_id
                LEFT JOIN media_volumes v ON v.id = e.media_volume_id';

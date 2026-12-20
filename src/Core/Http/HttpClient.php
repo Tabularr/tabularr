@@ -59,6 +59,7 @@ class HttpClient
         private readonly LoggerInterface $logger,
         private readonly TlsVerificationPolicy $tlsVerificationPolicy,
         private readonly OutboundDestinationPolicy $destinationPolicy,
+        private readonly ?HttpAnswerListener $answers = null,
     ) {
         $this->limits = new \WeakMap();
     }
@@ -539,7 +540,10 @@ class HttpClient
      */
     public function request(string $method, string $url, #[\SensitiveParameter] array $headers = [], #[\SensitiveParameter] array|string|null $jsonBody = null, array $options = []): array
     {
-        return $this->send($method, $url, $headers, $jsonBody, $options, self::MAX_REDIRECTS);
+        $response = $this->send($method, $url, $headers, $jsonBody, $options, self::MAX_REDIRECTS);
+        $this->answers?->heard(strtoupper($method), $url, $headers, $response);
+
+        return $response;
     }
 
     /**
@@ -892,6 +896,7 @@ class HttpClient
         $ordered = [];
         foreach ($keys as $key) {
             $ordered[$key] = $responses[$key] ?? $this->failureResponse('Request was not completed');
+            $this->answers?->heard($method, $urls[$key], $headersByKey[$key] ?? [], $ordered[$key]);
         }
 
         return $ordered;
@@ -923,7 +928,10 @@ class HttpClient
      */
     public function getToStream(string $url, $sink, #[\SensitiveParameter] array $headers = [], array $options = []): array
     {
-        return $this->stream($url, $sink, $headers, $options, self::MAX_REDIRECTS);
+        $response = $this->stream($url, $sink, $headers, $options, self::MAX_REDIRECTS);
+        $this->answers?->heard('GET', $url, $headers, $response, $sink);
+
+        return $response;
     }
 
     /**

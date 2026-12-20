@@ -17,13 +17,7 @@ final class BazarrArrivalSentence
     public static function of(NewSubtitleListing $listing, string $languageName): string
     {
         $what = $languageName === '' ? 'subtitles' : $languageName . ' subtitles';
-        $where = TitleYear::name($listing->title, $listing->year);
-        if ($listing->season !== null) {
-            $where .= ', Season ' . $listing->season;
-            if ($listing->episode !== null) {
-                $where .= ', Episode ' . $listing->episode;
-            }
-        }
+        $where = TitleYear::name($listing->title, $listing->year) . $listing->placeInTitle();
 
         return 'Bazarr downloaded ' . $what . ' for ' . $where . '.';
     }

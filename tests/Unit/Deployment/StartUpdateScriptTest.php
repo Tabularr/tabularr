@@ -75,6 +75,6 @@ final class StartUpdateScriptTest extends TestCase
     {
         $script = self::script();
 
-        self::assertMatchesRegularExpression('/if \(\$code -eq 1223\) \{\s+Write-TabularrUpdateRefusal \'You answered No when Windows asked to allow the installer, so nothing was installed.\'/', $script);
+        self::assertMatchesRegularExpression('/if \(\$code -eq 1223\) \{\s+Write-TabularrUpdateRefusal \'You did not allow the installer when Windows asked, so nothing was installed.\'/', $script);
     }
 }

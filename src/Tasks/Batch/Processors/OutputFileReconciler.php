@@ -124,6 +124,7 @@ class OutputFileReconciler
         $renames = [];
         /** @var array<int, int> $relocated The row each moved file has now, by the row it had. */
         $relocated = [];
+        $takenOver = $this->rowsOfNamesTakenOver($taskRunFiles, $batchContext);
         foreach ($taskRunFiles as $taskRunFile) {
             /** @var string|null $originalPathRaw */
             $originalPathRaw = $taskRunFile->getItemDataValue('__originalPath');
@@ -322,7 +323,7 @@ class OutputFileReconciler
             // Auxiliary moves: each tracked sidecar's row follows it to its new path. An
             // untracked sidecar has no row to move.
             foreach ($auxiliaryMoves as $auxiliaryMove) {
-                $applied = $this->applyAuxiliaryMove($auxiliaryMove, $mediaFileIdsToRepopulate);
+                $applied = $this->applyAuxiliaryMove($auxiliaryMove, $takenOver, $mediaFileIdsToRepopulate);
                 if ($applied->isFailure()) {
                     $this->markDatabaseSilent($taskRunFile, $batchContext, $auxiliaryMove->fromPath ?? $auxiliaryMove->path, $originalPath);
                     continue;
@@ -713,19 +714,53 @@ class OutputFileReconciler
     }
 
     /**
+     * The library rows of the files whose old name another file of the batch has now, as files that trade
+     * names do, by that old path. They are read before any row moves, because a row is looked up by the
+     * path it had, and the other file's row holds that path once it moved.
+     *
+     * @param array<TaskRunFile> $taskRunFiles
+     * @return array<string, Result<array<string, mixed>|null>>
+     */
+    private function rowsOfNamesTakenOver(array $taskRunFiles, BatchContext $batchContext): array
+    {
+        $taken = [];
+        $left = [];
+        foreach ($taskRunFiles as $taskRunFile) {
+            foreach ($batchContext->getOutcome($taskRunFile)->outputs ?? [] as $output) {
+                if ($output->kind === OutputKind::Move || $output->kind === OutputKind::MoveAuxiliary) {
+                    $taken[$output->path] = true;
+                    $left[$output->kind === OutputKind::Move ? $taskRunFile->getRealPath() : $output->fromPath ?? ''] = $output->kind === OutputKind::Move ? $taskRunFile : null;
+                }
+            }
+        }
+        $rows = [];
+        foreach (array_intersect_key($left, $taken) as $path => $movedItself) {
+            if ($movedItself !== null) {
+                // The row of a file of the run is read once, by the path the file had.
+                $movedItself->getMediaFileId();
+                continue;
+            }
+            $rows[$path] = $this->mediaFileRepository->findLiveFileByPath($path)->log($this->resultHandler, __METHOD__);
+        }
+
+        return $rows;
+    }
+
+    /**
      * Move the live row of an auxiliary file the item's rename took along, declared through
      * {@see OutputKind::MoveAuxiliary}, from its `fromPath` to its declared path. An
      * untracked file, or one no longer at the declared path, is logged and moves no row. A read
      * of the row the database did not answer is a failure, because taking it for an untracked
      * file would leave the row at the path the file left with no word of it.
      *
+     * @param array<string, Result<array<string, mixed>|null>> $takenOver The rows {@see rowsOfNamesTakenOver()} read.
      * @param int[] $mediaFileIdsToRepopulate
      * @return Result<MediaMutationFact|null>
      */
-    private function applyAuxiliaryMove(OutputFile $output, array &$mediaFileIdsToRepopulate): Result
+    private function applyAuxiliaryMove(OutputFile $output, array $takenOver, array &$mediaFileIdsToRepopulate): Result
     {
         $fromPath = $output->fromPath ?? '';
-        $row = $fromPath === '' ? null : $this->mediaFileRepository->findLiveFileByPath($fromPath)->log($this->resultHandler, __METHOD__);
+        $row = $fromPath === '' ? null : ($takenOver[$fromPath] ?? $this->mediaFileRepository->findLiveFileByPath($fromPath)->log($this->resultHandler, __METHOD__));
         if ($row?->isFailure() === true) {
             return $row;
         }

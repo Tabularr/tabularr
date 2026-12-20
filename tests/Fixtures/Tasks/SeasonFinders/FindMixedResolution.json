@@ -13,9 +13,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF."
+        "Episode S01E02 has resolution 1080p, release group NTb, and platform NF."
       ]
     },
     "engine": {
@@ -47,9 +47,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     },
     "engine": {
@@ -66,9 +66,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     }
   },
@@ -93,11 +93,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E03 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -116,11 +116,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E03 has resolution unknown, release group NULL, and platform N/A."
       ]
     }
   },
@@ -145,11 +145,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E03 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -168,11 +168,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF.",
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Episode 1.3 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E03 has resolution unknown, release group NULL, and platform N/A."
       ]
     }
   },
@@ -190,9 +190,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E02 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -224,9 +224,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E02 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -243,9 +243,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E02 has resolution unknown, release group NULL, and platform N/A."
       ]
     }
   },
@@ -263,9 +263,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01.mkv",
-        "Episode 1.1 has resolution unknown, release group NULL, and platform N/A.",
+        "Episode S01E01 has resolution unknown, release group NULL, and platform N/A.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E02 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -293,9 +293,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01.mkv",
-        "Episode 1.1 has resolution unknown, release group NULL, and platform N/A.",
+        "Episode S01E01 has resolution unknown, release group NULL, and platform N/A.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Episode 1.2 has resolution unknown, release group NULL, and platform N/A."
+        "Episode S01E02 has resolution unknown, release group NULL, and platform N/A."
       ]
     },
     "engine": {
@@ -330,11 +330,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E02 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.3 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E03 has resolution 720p, release group OTHER, and platform NF."
       ]
     },
     "engine": {
@@ -353,11 +353,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.2 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E02 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.3 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E03 has resolution 720p, release group OTHER, and platform NF."
       ]
     }
   },
@@ -378,9 +378,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     },
     "engine": {
@@ -396,9 +396,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     }
   },
@@ -461,10 +461,10 @@
         "recordGroup failed: Group write unavailable",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     },
     "engine": {
@@ -483,10 +483,10 @@
         "recordGroup failed: Group write unavailable",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Episode 1.1 has resolution 1080p, release group NTb, and platform NF.",
+        "Episode S01E01 has resolution 1080p, release group NTb, and platform NF.",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Episode 1.2 has resolution 720p, release group OTHER, and platform NF."
+        "Episode S01E02 has resolution 720p, release group OTHER, and platform NF."
       ]
     }
   }

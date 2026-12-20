@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Core\Utils\Cast;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -114,6 +115,33 @@ final class SubtitleStepEditViewTest extends TestCase
         }
     }
 
+    /** The host's value is the same for every subtitle of a video, so the video plays on when another one is chosen. */
+    public function testTheVideoStaysForEverySubtitleOfItsFile(): void
+    {
+        $kept = [];
+        foreach (['external:41:/tv/Show/Show S01E01.en.srt', 'embedded:41:3'] as $focus) {
+            $xpath = new \DOMXPath($this->document($this->render($focus)));
+            $kept[] = $xpath->evaluate('string(//*[@data-step-player][@data-step-keep-always]/@data-step-keep)');
+        }
+
+        self::assertSame(['player:41', 'player:41'], $kept);
+    }
+
+    /** A page that holds the cues already is told so in place of getting them again. */
+    public function testTheCuesThePageHoldsAreNamedAndNotSent(): void
+    {
+        $focus = 'external:41:/tv/Show/Show S01E01.en.srt';
+        $script = '//script[@data-edit-cues]';
+
+        $sent = new \DOMXPath($this->document($this->render($focus)));
+        self::assertSame(0.0, $sent->evaluate('count(' . $script . '[@data-edit-held])'));
+        self::assertStringContainsString('"Hi"', Cast::toString($sent->evaluate('string(' . $script . ')')));
+
+        $held = new \DOMXPath($this->document($this->render($focus, extra: ['cues' => [], 'cuesHeld' => true])));
+        self::assertSame(1.0, $held->evaluate('count(' . $script . '[@data-edit-held])'));
+        self::assertStringNotContainsString('"Hi"', Cast::toString($held->evaluate('string(' . $script . ')')));
+    }
+
     public function testAutoScrollIsOnAndSaysWhatItDoes(): void
     {
         $html = $this->render('external:41:/tv/Show/Show S01E01.en.srt');
@@ -132,10 +160,11 @@ final class SubtitleStepEditViewTest extends TestCase
         return $document;
     }
 
-    private function render(string $focus, string $language = 'en'): string
+    /** @param array{cues?: list<array{key: string, start: int, end: int, text: string}>, cuesHeld?: bool} $extra what differs from the panel of one cue */
+    private function render(string $focus, string $language = 'en', array $extra = []): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-step-edit.php', [
-            'panel' => [
+            'panel' => $extra + [
                 'focus' => $focus, 'videoName' => 'S01E01', 'name' => 'Show S01E01.en.srt', 'position' => 1, 'total' => 1,
                 'previous' => '', 'next' => '', 'state' => 'ready', 'reason' => '', 'videoId' => 41, 'language' => $language,
                 'cues' => [['key' => '1000:a', 'start' => 1000, 'end' => 2000, 'text' => 'Hi']],

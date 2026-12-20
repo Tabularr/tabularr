@@ -481,6 +481,7 @@ final class SidecarFilesTest extends TestCase
             new ResultHandler($logger),
             $logger,
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveUpdates::class),
+            (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class)),
         );
         self::assertSame(1, $recovered->finish());
         self::assertFileExists($dir . '/Film.en.srt');

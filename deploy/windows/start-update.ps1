@@ -105,11 +105,12 @@ $info.UseShellExecute = $true
 try {
     $process = [System.Diagnostics.Process]::Start($info)
 } catch {
-    # ERROR_CANCELLED, 1223, is the person's No. Anything else is Windows' own reason.
+    # ERROR_CANCELLED, 1223, is the person's No, and also a prompt nobody answered, which Windows closes
+    # by itself. Anything else is Windows' own reason.
     $code = $_.Exception.InnerException.NativeErrorCode
     if ($null -eq $code) { $code = $_.Exception.NativeErrorCode }
     if ($code -eq 1223) {
-        Write-TabularrUpdateRefusal 'You answered No when Windows asked to allow the installer, so nothing was installed.'
+        Write-TabularrUpdateRefusal 'You did not allow the installer when Windows asked, so nothing was installed.'
     } else {
         Write-TabularrUpdateRefusal ('Windows did not start the installer: ' + $_.Exception.Message)
     }

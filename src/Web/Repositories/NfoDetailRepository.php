@@ -53,7 +53,9 @@ class NfoDetailRepository
     }
 
     /**
-     * The NFO file of a series' video, with the numbers of a block that are not the video's.
+     * The NFO file of a series' video. `blocks` holds each block's season, episode, last episode,
+     * whether the video holds it, and the entry it speaks of, and `episodes` holds the season, the
+     * number, and the entry of each episode of the video, both as JSON lists in order.
      *
      * @return Result<array<string, mixed>|null>
      */
@@ -62,14 +64,18 @@ class NfoDetailRepository
         return $this->runner->fetchOne(
             /* sql-identifier: NfoWinningRow builds the subquery from the alias alone */
             "SELECT f.file_name, f.status_json, f.state_kind, f.problem_kind, f.problem_line,
-                    e.volume_number, e.entry_number, mv.number AS video_volume, me.number AS video_entry, me.id AS media_entry_id
+                    (SELECT json_group_array(json_array(b.volume_number, b.entry_number, b.last_entry_number, b.numbers_fit, b.media_entry_id))
+                       FROM (SELECT e.* FROM nfo_entries e WHERE e.nfo_file_id = f.id ORDER BY e.position) b) AS blocks,
+                    (SELECT json_group_array(json_array(h.season, h.number, h.id))
+                       FROM (SELECT mv.number AS season, me.number, me.id
+                               FROM media_entry_items mei
+                               JOIN media_entries me ON me.id = mei.media_entry_id
+                               JOIN media_volumes mv ON mv.id = me.media_volume_id
+                              WHERE mei.media_item_id = mf.media_item_id
+                              ORDER BY mei.position) h) AS episodes
                FROM media_files mf
                JOIN nfo_files f ON f.id = " . NfoWinningRow::fileIdSubquery('mf') . "
-               LEFT JOIN nfo_entries e ON e.nfo_file_id = f.id AND e.numbers_fit = 0
-               LEFT JOIN media_entry_items mei ON mei.media_item_id = mf.media_item_id AND mei.position = 1
-               LEFT JOIN media_entries me ON me.id = mei.media_entry_id
-               LEFT JOIN media_volumes mv ON mv.id = me.media_volume_id
-              WHERE mf.id = :id AND f.role_kind = 'episode' AND f.state_kind <> 'not_nfo' ORDER BY e.position",
+              WHERE mf.id = :id AND f.role_kind = 'episode' AND f.state_kind <> 'not_nfo'",
             [':id' => [$mediaFileId, SQLITE3_INTEGER]],
             'nfoEpisodeFile',
             LogCategory::forClass(self::class),

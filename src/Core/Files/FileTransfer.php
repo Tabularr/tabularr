@@ -1868,6 +1868,43 @@ class FileTransfer
     }
 
     /**
+     * Whether a file or folder has this name now, for a run that decides from the names on the disk
+     * what a stopped run had done.
+     *
+     * A process that is killed while it renames a file on an NFS share leaves the share's client
+     * with the name the file no longer has. `file_exists()` and `stat()` find the file at both
+     * names, and an open of the old one succeeds, for more than a minute (Linux 6.8, NFS 4.2,
+     * 2026-12-20), while a listing of the folder is right at once. So a name the listing does not
+     * show is renamed to a hidden one. The server refuses that, because nothing has the name,
+     * and the client then forgets it, so a file can be given the name again. Were the listing
+     * wrong, the rename would work, and the file gets its name back. On Windows a name can stand for
+     * a file the listing shows under another, such as a short name, so there the file is there.
+     */
+    public function isThere(string $path): bool
+    {
+        $phpPath = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $phpPath);
+        if (!file_exists($phpPath) && !is_link($phpPath)) {
+            return false;
+        }
+        if (HostPlatform::current() === HostPlatform::Windows || $this->listingShows($path)) {
+            return true;
+        }
+        $entries = @FolderListing::scan(WindowsLongPath::forPhp(\dirname($path)));
+        $name = FolderCase::key(basename($path), true);
+        if ($entries === false || array_any($entries, static fn(string $entry): bool => FolderCase::key($entry, true) === $name)) {
+            return true;
+        }
+        $hidden = WindowsLongPath::forPhp(TempDirectoryNames::tradingNamesFolder(\dirname($path), TempDirectoryNames::uniqueSegment()));
+        if (@rename($phpPath, $hidden)) {
+            return @rename($hidden, $phpPath) || file_exists($phpPath);
+        }
+        clearstatcache(true, $phpPath);
+
+        return false;
+    }
+
+    /**
      * Does the parent directory really list this exact spelling?
      *
      * scandir() is the only witness a case-only rename has. Lookup on a case-insensitive

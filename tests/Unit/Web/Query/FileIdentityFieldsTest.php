@@ -14,6 +14,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatterFactory;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Files\MediaFileRepository;
 use App\Library\Identity\SameIdentitySql;
 use App\Library\Restore\TrashSourceResolver;
 use App\MediaTable\Fields\CalculatedFieldCatalog;
@@ -22,9 +23,12 @@ use App\Tasks\TrackEdit\TrackPropertyReverter;
 use App\Tasks\TrackEdit\TrackRevertCheck;
 use App\Web\Models\MediaQueryState;
 use App\Web\Presenters\MediaHistoryPresenter;
+use App\Web\Query\FolderColumnValues;
 use App\Web\Query\MediaTableQueryBuilder;
+use App\Web\Query\TitleColumnValues;
 use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FileHistoryRepository;
+use App\Web\Repositories\TitleDetailsRepository;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Database\IdentityLibrary;
@@ -164,6 +168,144 @@ final class FileIdentityFieldsTest extends TestCase
         self::assertSame(['Show - S01E01.de.srt', 'Show - S01E08.en.srt'], $this->names($this->rows((new MediaTableQueryBuilder())->buildDataQuery(MediaQueryState::forFilterRules($stray), ['file.filename']))));
     }
 
+    /** A file of several episodes of one season adds its size once, and a file of two seasons adds it to both. */
+    public function testASeasonAddsEachOfItsFilesOnce(): void
+    {
+        $sizes = [];
+        foreach ($this->rows(new BuiltQuery('SELECT filename, file_size FROM media_files WHERE deleted_at IS NULL', [])) as $row) {
+            $sizes[RowCast::string($row['filename'])] = RowCast::int($row['file_size']);
+        }
+        $videos = [
+            'Show - S01E01 - 1080p.mkv', 'Show - S01E01 - 720p.mkv', 'Show - S01E02-E03 - 1080p.mkv', 'Show - S01E02-E03 - 720p.mkv', 'Show - S01E03-E02.mkv',
+            'Show - S01E02.mkv', 'Show - S01E04E06.mkv', 'Show - S01E24-S02E01.mkv', 'Show - S01E07 - part1.mkv', 'Show - S01E07 - part2.mkv', 'Show - S01E07 - 1080p.mkv',
+        ];
+        $side = [
+            'Show - S01E01 - 1080p.en.srt', 'Show - S01E01 - 1080p.nfo', 'Show - S01E01.de.srt', 'Show - S01E02-E03 - 1080p.en.srt',
+            'Show - S01E07 - part1.en.srt', 'Show - S01E07 - part2.en.srt', 'Show - S01E08.en.srt',
+        ];
+        $videoSize = $this->sizeOf($sizes, $videos);
+
+        $this->assertValues('calc_volume.file_count', ['Show - S01E01 - 1080p.mkv' => 18, 'Show - S01E02-E03 - 1080p.mkv' => 18, 'Album.flac' => 4]);
+        $this->assertValues('calc_volume.total_file_size', ['Show - S01E01 - 1080p.mkv' => $videoSize + $this->sizeOf($sizes, $side), 'Album.flac' => $this->sizeOf($sizes, ['1-01.flac', '1-01.mp3', '1-02.flac', 'Album.flac'])]);
+        $this->assertValues('calc_volume.avg_file_size', ['Show - S01E01 - 1080p.mkv' => $videoSize / count($videos)]);
+        $size = $sizes['Show - S01E04E06.mkv'];
+        $this->assertValues('calc_volume.file_size_deviation_pct', ['Show - S01E04E06.mkv' => ($size - $videoSize / 11) * 100.0 / ($videoSize / 11)]);
+
+        $this->readTracks(['Show - S01E01 - 1080p.mkv' => [10.0, 1000], 'Show - S01E02-E03 - 1080p.mkv' => [40.0, 4000]]);
+        $this->assertValues('calc_volume.avg_duration', ['Show - S01E01 - 1080p.mkv' => 25.0]);
+        $this->assertValues('calc_volume.avg_bit_rate', ['Show - S01E01 - 1080p.mkv' => 2500.0]);
+    }
+
+    /**
+     * Each episode's time counts once, by its longest copy, and a file of several episodes gives each of
+     * them an equal share of its time, so a double beside the files of its episodes is not added again.
+     */
+    public function testATitlesTimeAddsEachEpisodeOnce(): void
+    {
+        $this->readTracks([
+            // Two copies of one episode, of which the longer counts.
+            'Show - S01E01 - 1080p.mkv' => [100.0, 1], 'Show - S01E01 - 720p.mkv' => [90.0, 1],
+            // Doubles of 2 and 3 beside a file of 2, where 2 is longest alone and 3 in the longer double.
+            'Show - S01E02-E03 - 1080p.mkv' => [60.0, 1], 'Show - S01E02-E03 - 720p.mkv' => [50.0, 1], 'Show - S01E02.mkv' => [35.0, 1],
+            'Show - S01E04E06.mkv' => [80.0, 1],
+            // Two parts, which add up, and a file no episode was found for.
+            'Show - S01E07 - part1.mkv' => [20.0, 1], 'Show - S01E07 - part2.mkv' => [25.0, 1],
+            'unknown one.mkv' => [7.0, 1],
+            // A trailer is no time of the film, and its parts add up.
+            'Film cd1.mkv' => [40.0, 1], 'Film cd2.mkv' => [41.0, 1], 'Film-trailer.mkv' => [3.0, 1],
+            // An album in one file beside two of its songs.
+            'Album.flac' => [600.0, 1], '1-01.flac' => [101.5, 1], '1-01.mp3' => [99.0, 1], '1-02.flac' => [98.0, 1],
+        ]);
+        $expected = [
+            'Show - S01E01 - 1080p.mkv' => 100.0 + 35.0 + 30.0 + 80.0 + 45.0 + 7.0,
+            'Film cd1.mkv'              => 81.0,
+            'Album.flac'                => 601.5,
+        ];
+
+        $this->assertValues('calc_title.total_duration', $expected);
+        // The Posters view reads the same number for each title at once.
+        $titles = array_column($this->rows(new BuiltQuery((string) TitleColumnValues::sql('calc_title.total_duration', '(' . TitleColumnValues::countedFilesSql() . ')'), [])), 'v', 'id');
+        foreach ($expected as $name => $seconds) {
+            $title = Cast::toInt($this->library->db->querySingle('SELECT i.media_title_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.id = ' . $this->library->files[$name]));
+            self::assertSame($seconds, $titles[$title] ?? null, $name);
+            // A folder of Folder view that holds the whole title gives the same number, without the video
+            // no name identified, which a folder counts as an extra, and lists each file once.
+            $listed = 'SELECT f.id, f.media_item_id AS item, 1 AS d, f.file_size AS size, f.file_extension FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND i.media_title_id = ' . $title;
+            self::assertSame(
+                [['d' => 1, 'cnt' => $this->library->db->querySingle("SELECT COUNT(*) FROM ($listed)"), 'v' => $seconds - ($name === 'Show - S01E01 - 1080p.mkv' ? 7.0 : 0.0)]],
+                $this->rows(new BuiltQuery(FolderColumnValues::sql('general.duration', $listed, true), [])),
+                $name,
+            );
+            // And so does the page of the title.
+            self::assertSame($seconds, $this->titleRuntime($title), $name);
+        }
+    }
+
+    /** What a title has a file of now: not an episode whose file is gone, nor a picture or a subtitle. */
+    public function testATitlesItemsAreTheOnesWithAFile(): void
+    {
+        $this->assertValues('calc_title.item_count', [
+            // Episodes 1, 2, 3, 4, 6, and 24, season 2's first, the two parts of 7, and two videos no name identified.
+            'Show - S01E01 - 1080p.mkv' => 11,
+            // Two parts and a trailer, a part alone, and a part whose other part is gone.
+            'Film cd1.mkv'              => 3,
+            'Alone cd2.mkv'             => 1,
+            'Left cd1.mkv'              => 1,
+            'never replaced.mkv'        => 1,
+            // Six songs, whichever files hold them, and no cover.
+            'Album.flac'                => 6,
+        ]);
+    }
+
+    /** A file of several episodes counts the files of all of them, each once. */
+    public function testAFileOfSeveralEpisodesCountsTheFilesOfAllOfThem(): void
+    {
+        $files = [
+            'Show - S01E01 - 1080p.mkv'        => [5, 2, 1],
+            'Show - S01E02.mkv'                => [5, 4, 3],
+            'Show - S01E02-E03 - 1080p.mkv'    => [5, 4, 3],
+            'Show - S01E02-E03 - 1080p.en.srt' => [5, 4, 3],
+            // Its first episode is the third, which the file of the second alone does not hold.
+            'Show - S01E03-E02.mkv'            => [5, 4, 3],
+            'Show - S01E04E06.mkv'             => [1, 1, 1],
+            'Show - S01E24-S02E01.mkv'         => [1, 1, 1],
+            '1-02.flac'                        => [2, 2, 2],
+            'Album.flac'                       => [4, 4, 3],
+            'Film cd1.mkv'                     => [0, 0, 0],
+        ];
+        foreach (['calc_entry.file_count', 'calc_entry.media_file_count', 'calc_entry.item_count'] as $column => $key) {
+            $this->assertValues($key, array_map(static fn(array $counts): int => $counts[$column], $files));
+        }
+        self::assertContains('Album.flac', $this->found('calc_entry', 'file_count', 'eq', '4'));
+        self::assertNotContains('Album.flac', $this->found('calc_entry', 'file_count', 'eq', '3'));
+        self::assertSame(5, $this->values('calc_entry.file_count')[$this->library->files[$this->sorted('calc_entry.file_count', 'desc')[0]]]);
+    }
+
+    /**
+     * @param array<string, int> $sizes
+     * @param list<string> $names
+     */
+    private function sizeOf(array $sizes, array $names): int
+    {
+        return array_sum(array_map(static fn(string $name): int => $sizes[$name], $names));
+    }
+
+    private function titleRuntime(int $titleId): float
+    {
+        $summary = new TitleDetailsRepository($this->library->database, self::createStub(LoggerInterface::class), new SqliteRunnerFactory())->fetchSummary($titleId);
+        self::assertTrue($summary->isSuccess(), $summary->getMessage());
+
+        return $summary->getValue()->totalDuration;
+    }
+
+    /** @param array<string, array{float, int}> $read The seconds and the bit rate MediaInfo read of each file. */
+    private function readTracks(array $read): void
+    {
+        foreach ($read as $name => [$seconds, $bitRate]) {
+            self::assertTrue($this->library->db->exec('INSERT INTO mediainfo_general_tracks (media_file_id, duration, overall_bit_rate, source_mtime, source_size) VALUES (' . $this->library->files[$name] . ", $seconds, $bitRate, 1, 1)"), $this->library->db->lastErrorMsg());
+        }
+    }
+
     /** A page's rollup, which reads a few files another way, gives each file the library's value. */
     public function testAPageGivesTheLibrarysValues(): void
     {
@@ -200,7 +342,7 @@ final class FileIdentityFieldsTest extends TestCase
         self::assertSame(array_column($searched, 'lines', 'id'), array_column($keyed, 'lines', 'id'));
     }
 
-    /** @param array<string, int|string|null> $expected The value of each file, by its name. */
+    /** @param array<string, int|float|string|null> $expected The value of each file, by its name. */
     private function assertValues(string $key, array $expected): void
     {
         $values = $this->values($key);
@@ -297,5 +439,30 @@ final class FileIdentityFieldsTest extends TestCase
             $reverter,
             \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
+    }
+
+    /** What {@see \App\Library\Files\MediaFileRepository::findLiveFilesOfIdentity()} gives for a file: every file that holds one of its episodes. */
+    public function testTheOtherFilesOfAFileHoldAnyOfItsEpisodes(): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $repository = new MediaFileRepository($this->library->database, $logger, new SqliteRunnerFactory());
+        foreach ([
+            'Show - S01E02.mkv' => ['Show - S01E02-E03 - 1080p.en.srt' => 1, 'Show - S01E02-E03 - 1080p.mkv' => 1, 'Show - S01E02-E03 - 720p.mkv' => 1, 'Show - S01E02.mkv' => 1, 'Show - S01E03-E02.mkv' => 1],
+            'Show - S01E03-E02.mkv' => ['Show - S01E02-E03 - 1080p.en.srt' => 2, 'Show - S01E02-E03 - 1080p.mkv' => 2, 'Show - S01E02-E03 - 720p.mkv' => 2, 'Show - S01E02.mkv' => 1, 'Show - S01E03-E02.mkv' => 2],
+            'Show - S01E07 - part2.mkv' => ['Show - S01E07 - part2.en.srt' => 1, 'Show - S01E07 - part2.mkv' => 1],
+            'Film cd2.mkv' => ['Film cd2.mkv' => 0],
+            '1-02.flac' => ['1-02.flac' => 1, 'Album.flac' => 1],
+        ] as $name => $expected) {
+            $item = $this->library->db->querySingle('SELECT media_item_id FROM media_files WHERE id = ' . $this->library->files[$name]);
+            self::assertIsInt($item);
+            $read = $repository->findLiveFilesOfIdentity($item);
+            self::assertTrue($read->isSuccess(), $read->getMessage());
+            $found = [];
+            foreach ($read->getValue() as $file) {
+                $found[basename($file['file_path'])] = count($file['entry_ids']);
+            }
+            ksort($found);
+            self::assertSame($expected, $found, $name);
+        }
     }
 }

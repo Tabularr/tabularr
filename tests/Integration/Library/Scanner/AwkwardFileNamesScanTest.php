@@ -214,7 +214,6 @@ final class AwkwardFileNamesScanTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             new DirectoryNameIndex(),
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
     }
 

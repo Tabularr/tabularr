@@ -11,13 +11,16 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Library\History\FileHistoryStatus;
 use App\Library\History\HistoryFile;
 use App\Library\History\HistoryScope;
 use App\Library\History\HistoryTitle;
 use App\Library\History\LibraryHistoryRepository;
 use App\Library\History\TitleHistoryStatus;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 
@@ -144,9 +147,7 @@ final class LibraryHistoryRepositoryTest extends TestCase
 
         self::assertNull($converted->removal);
         self::assertSame(1500, $converted->size);
-        self::assertSame(1, $converted->volumeNumber);
-        self::assertSame(2, $converted->entryNumber);
-        self::assertNull($converted->lastEntryNumber);
+        self::assertSame([[1, 2]], $converted->episodes);
     }
 
     public function testATrashedFileCarriesItsTaskItsTrashCopyAndItsEntries(): void
@@ -160,8 +161,7 @@ final class LibraryHistoryRepositoryTest extends TestCase
         self::assertSame('trashed', $trashed->removal->reason);
         self::assertSame('abcd1234', $trashed->removal->taskKey);
         self::assertTrue($trashed->removal->inTrash);
-        self::assertSame(3, $trashed->entryNumber);
-        self::assertSame(4, $trashed->lastEntryNumber);
+        self::assertSame([[1, 3], [1, 4]], $trashed->episodes);
         self::assertSame('Alpha', $trashed->title->title);
         self::assertSame(MediaKind::Series, $trashed->title->kind);
         self::assertSame(100, $trashed->title->tvdbId);
@@ -316,6 +316,109 @@ final class LibraryHistoryRepositoryTest extends TestCase
         $this->file($this->item($show, [2, 3]), $this->shows, '/shows/K/S01E02-E03.mkv', 10, self::EARLY, '2026-10-01 00:00:00', 'missing');
 
         self::assertSame(['/shows/K/S01E02 1080p.mkv', '/shows/K/S01E02-E03.mkv'], $this->removedAfter(null));
+    }
+
+    /**
+     * A file is removed only while one of its episodes has no file now. Each case lists its files as
+     * the episodes they hold, when each arrived and left, and whether it is a side file, and what each
+     * list says: the removed files with the episodes still missing where others of the file are back,
+     * and the files of the date with what became of them.
+     *
+     * @param list<array{0: string, 1: list<int>, 2?: string|null, 3?: string|null, 4?: array<string, mixed>}> $files
+     * @param array<string, list<array{int|null, int}>> $removed
+     * @param array<string, string> $atDate Each file of the date as `here`, or as when it was removed.
+     */
+    #[DataProvider('episodesOfFiles')]
+    public function testAFileIsRemovedOnlyWhileOneOfItsEpisodesHasNoFile(string $kind, array $files, array $removed, array $atDate): void
+    {
+        $title = $this->title('M', $kind, $kind === 'series' ? 1400 : null, 1401, null);
+        $videos = [];
+        foreach ($files as $file) {
+            [$name, $episodes] = $file;
+            $item = $this->item($title, $episodes, RowCast::int($file[4]['part'] ?? 1));
+            if (isset($file[4]['beside']) || isset($file[4]['side'])) {
+                $video = $videos[RowCast::string($file[4]['beside'] ?? null)] ?? 'NULL';
+                $this->db->exec("UPDATE media_items SET kind = 'companion', video_item_id = $video WHERE id = $item");
+            }
+            $videos[$name] = $item;
+            $this->file($item, $this->shows, '/shows/M/' . $name, 10, $file[2] ?? self::EARLY, $file[3] ?? null, isset($file[3]) ? 'missing' : null);
+        }
+
+        $after = $this->listed(fn(\Closure $onFile): Result => $this->repository->streamRemovedAfter(null, HistoryScope::everyLibrary(), $onFile));
+        self::assertSame($removed, array_map(static fn(HistoryFile $file): array => $file->missingEpisodes, $after), 'The removed files, and which of their episodes are missing where others are back.');
+
+        $date = RowCast::int(strtotime(self::DATE . ' UTC'));
+        $then = array_map(
+            static fn(HistoryFile $file): string => $file->removal === null ? 'here' : substr($file->removal->removedAt, 0, 10),
+            $this->listed(fn(\Closure $onFile): Result => $this->repository->streamFilesAt($date, HistoryScope::everyLibrary(), false, $onFile)),
+        );
+        ksort($then);
+        self::assertSame($atDate, $then, 'The files of the date.');
+
+        $lost = array_keys($this->listed(fn(\Closure $onFile): Result => $this->repository->streamFilesAt($date, HistoryScope::everyLibrary(), true, $onFile)));
+        sort($lost);
+        self::assertSame(array_keys(array_filter($then, static fn(string $says): bool => $says !== 'here')), $lost, 'The removed files of the date alone are the ones the whole list marks.');
+        self::assertSame($removed === [], $lost === [], 'Both lists know a removal, or neither does.');
+    }
+
+    /**
+     * The files a stream of the history gives, by file name.
+     *
+     * @param \Closure(\Closure(HistoryFile): bool): Result<int> $stream
+     * @return array<string, HistoryFile>
+     */
+    private function listed(\Closure $stream): array
+    {
+        $listed = [];
+        self::assertSucceeded($stream(static function (HistoryFile $file) use (&$listed): bool {
+            $listed[basename($file->path)] = $file;
+
+            return true;
+        }));
+
+        return $listed;
+    }
+
+    /** @return iterable<string, array{string, list<array<int, mixed>>, array<string, list<array{int|null, int}>>, array<string, string>}> */
+    public static function episodesOfFiles(): iterable
+    {
+        $gone = '2026-10-01 00:00:00';
+        $late = '2026-10-02 00:00:00';
+        $later = '2026-10-03 00:00:00';
+
+        yield 'a double replaced by two singles' => ['series', [['E1-E2.mkv', [1, 2], null, $gone], ['E1.mkv', [1], $gone], ['E2.mkv', [2], $gone]], [], ['E1-E2.mkv' => 'here']];
+        yield 'two singles replaced by a double' => ['series', [['E1.mkv', [1], null, $gone], ['E2.mkv', [2], null, $gone], ['E1-E2.mkv', [1, 2], $gone]], [], ['E1.mkv' => 'here', 'E2.mkv' => 'here']];
+        yield 'a double of which one episode is back' => ['series', [['E1-E2.mkv', [1, 2], null, $gone], ['E1.mkv', [1], $gone]], ['E1-E2.mkv' => [[1, 2]]], ['E1-E2.mkv' => '2026-10-01']];
+        yield 'a double of which the later single left' => [
+            'series',
+            [['E1-E2.mkv', [1, 2], null, $gone], ['E1.mkv', [1], $gone], ['E2.mkv', [2], $gone, $late]],
+            ['E2.mkv' => []],
+            ['E1-E2.mkv' => '2026-10-02'],
+        ];
+        yield 'a double, and then a single of one of its episodes, gone' => [
+            'series',
+            [['E1-E2.mkv', [1, 2], null, $gone], ['E1.mkv', [1], $gone, $late]],
+            ['E1-E2.mkv' => [], 'E1.mkv' => []],
+            ['E1-E2.mkv' => '2026-10-01'],
+        ];
+        yield 'a double gone whole' => ['series', [['E1-E2.mkv', [1, 2], null, $gone]], ['E1-E2.mkv' => []], ['E1-E2.mkv' => '2026-10-01']];
+        yield 'three episodes of which the first and the last are missing' => ['series', [['E1-E3.mkv', [1, 2, 3], null, $gone], ['E2.mkv', [2], $gone]], ['E1-E3.mkv' => [[1, 1], [1, 3]]], ['E1-E3.mkv' => '2026-10-01']];
+        yield 'one copy of two left' => ['series', [['a.mkv', [1], null, $gone], ['b.mkv', [1]]], [], ['a.mkv' => 'here', 'b.mkv' => 'here']];
+        yield 'both copies left, the one that left last is listed' => ['series', [['a.mkv', [1], null, $gone], ['b.mkv', [1], null, $late]], ['b.mkv' => []], ['a.mkv' => '2026-10-02', 'b.mkv' => '2026-10-02']];
+        yield 'a copy that came after the date left too' => ['series', [['a.mkv', [1], null, $gone], ['b.mkv', [1], $gone, $later]], ['b.mkv' => []], ['a.mkv' => '2026-10-03']];
+        yield 'the second part of an episode' => ['series', [['cd1.mkv', [1]], ['cd2.mkv', [1], null, $gone, ['part' => 2]]], ['cd2.mkv' => []], ['cd1.mkv' => 'here', 'cd2.mkv' => '2026-10-01']];
+        yield 'the second part of a film' => ['movie', [['cd1.mkv', []], ['cd2.mkv', [], null, $gone, ['part' => 2]]], ['cd2.mkv' => []], ['cd1.mkv' => 'here', 'cd2.mkv' => '2026-10-01']];
+        yield 'a copy of a film' => ['movie', [['a.mkv', [], null, $gone], ['b.mkv', []]], [], ['a.mkv' => 'here', 'b.mkv' => 'here']];
+        yield 'a song, and an album in one file of which one song is back' => ['music', [['album.flac', [1, 2], null, $gone], ['02.flac', [2], $gone]], ['album.flac' => [[1, 1]]], ['album.flac' => '2026-10-01']];
+        yield 'a video and its subtitle gone together' => [
+            'series',
+            [['E1.mkv', [1], null, $gone], ['E1.srt', [1], null, $gone, ['beside' => 'E1.mkv']]],
+            ['E1.mkv' => []],
+            ['E1.mkv' => '2026-10-01', 'E1.srt' => '2026-10-01'],
+        ];
+        yield 'a video whose subtitle stays' => ['series', [['E1.mkv', [1], null, $gone], ['E1.srt', [1], null, null, ['beside' => 'E1.mkv']]], ['E1.mkv' => []], ['E1.mkv' => '2026-10-01', 'E1.srt' => 'here']];
+        yield 'a film whose poster stays' => ['movie', [['film.mkv', [], null, $gone], ['poster.jpg', [], null, null, ['side' => true]]], ['film.mkv' => []], ['film.mkv' => '2026-10-01', 'poster.jpg' => 'here']];
+        yield 'a subtitle whose video stays' => ['series', [['E1.mkv', [1]], ['E1.srt', [1], null, $gone, ['beside' => 'E1.mkv']]], [], ['E1.mkv' => 'here', 'E1.srt' => 'here']];
     }
 
     public function testTitlesAtADateRollUpTheirFilesThenAndNow(): void

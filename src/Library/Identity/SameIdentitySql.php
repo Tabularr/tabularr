@@ -60,6 +60,26 @@ final class SameIdentitySql
     }
 
     /**
+     * A subquery for `IN (...)` that lists the ids of the lines holding any episode or track the line
+     * aliased `$item` holds, at its part, that line included, for a reader that asks about an episode
+     * and not about a set of them: a file of two episodes and a file of one of them both hold that one.
+     * A line that links nothing, as a film's or an extra's, goes by {@see itemIds()}. It reads the
+     * links of the line and of its entries, so it is for one line or a few and never for a library.
+     */
+    public static function itemIdsOfItsEntries(string $item, string $prefix = '_se'): SqlFragment
+    {
+        $own = "{$prefix}_own";
+        $link = "{$prefix}_link";
+        $other = "{$prefix}_other";
+
+        return SqlFragment::raw("SELECT {$other}.id FROM media_entry_items {$own}"
+            . " CROSS JOIN media_entry_items {$link} ON {$link}.media_entry_id = {$own}.media_entry_id"
+            . " CROSS JOIN media_items {$other} ON {$other}.id = {$link}.media_item_id"
+            . " WHERE {$own}.media_item_id = {$item}.id AND {$other}.part_number = {$item}.part_number"
+            . ' UNION ALL ' . self::itemIds($item, $prefix . '_same')->sql);
+    }
+
+    /**
      * A derived table of every line with its title, its kind, its extra, and the {@see key()} two lines
      * share exactly when they hold the same identity, for a reader that groups many lines by identity
      * at once. Its columns are `title_id`, `id`, `kind`, `extra_id`, and `identity_key`. It is a plain
@@ -97,6 +117,28 @@ final class SameIdentitySql
             . " {$item}.part_number || ':' || (SELECT GROUP_CONCAT({$link}.position || '=' || {$link}.media_entry_id, ',' ORDER BY {$link}.position) {$links}) || ':' || {$extra},"
             . ' CASE WHEN ' . self::ownLineOfNoLinks($item, $prefix) . " THEN 'item:' || COALESCE({$item}.video_item_id, {$item}.id)"
             . " ELSE {$item}.part_number || '::' || {$extra} END)");
+    }
+
+    /**
+     * The key of what the line aliased `$item` holds at its link `$link`, a `media_entry_items` row left
+     * joined to it: the part and the entry, or the line's {@see key()} where it links none. A file of two
+     * episodes holds two things, each of which it shares with the files of that episode, so a reader that
+     * groups by this key counts an episode once however the files hold it. Two titles can share a key.
+     */
+    public static function heldKey(string $item, string $link, string $prefix = '_sk'): SqlFragment
+    {
+        return SqlFragment::raw("CASE WHEN {$link}.media_entry_id IS NULL THEN " . self::key($item, $prefix)->sql
+            . " ELSE {$item}.part_number || ':' || {$link}.media_entry_id END");
+    }
+
+    /**
+     * The share of the file's `$value` that its link `$link` takes: an equal one for each entry of the line
+     * aliased `$item`, because nothing says where one episode of a file ends, or all of it where it links none.
+     */
+    public static function shareOfEach(string $value, string $item, string $link, string $prefix = '_sk'): SqlFragment
+    {
+        return SqlFragment::raw("{$value} / CASE WHEN {$link}.position IS NULL THEN 1"
+            . " ELSE (SELECT COUNT(*) FROM media_entry_items {$prefix}_all WHERE {$prefix}_all.media_item_id = {$item}.id) END");
     }
 
     /**

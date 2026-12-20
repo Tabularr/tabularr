@@ -131,7 +131,9 @@ class RecentlyMissingFileRepository
      *
      * A file is not missing when a live row has its path, when it was moved, or when another
      * file replaced it. A row with a trash copy, and one a task run replaced, left by that run.
-     * A newer live row stands in for one missing file at most.
+     * A newer live row with the content of a missing file stands in for that file alone. A newer
+     * live row that holds an episode of it stands in for that episode once, so a file of two
+     * episodes is replaced only once a new file holds each of them.
      *
      * @param \Closure(string, string): bool $counts Asked of each row's `deleted_at` and path.
      * @return Result<int>
@@ -155,8 +157,8 @@ class RecentlyMissingFileRepository
         }
 
         $missing = 0;
-        /** @var array<int, true> $usedStandIns */
-        $usedStandIns = [];
+        /** @var array<int, true|array<int, true>> $used Each live row used for its content, or the entries it was used for. */
+        $used = [];
         foreach (array_chunk($gone->getValue(), SettingsRegistry::RECENTLY_MISSING_FILE_CHUNK) as $chunk) {
             $ids = SqlFragment::placeholders($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             // A row no newer file could stand in for, which is every hashed row of a share that is
@@ -170,7 +172,7 @@ class RecentlyMissingFileRepository
                                  WHERE a.edge_hash = g.edge_hash AND a.file_size = g.file_size AND a.deleted_at IS NULL AND (a.id > g.id OR a.deleted_reason = :restored))
                      OR ' . self::PAIRED_BY_SIZE_AND_DATE . '
                      OR EXISTS (SELECT 1 FROM media_items gi CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id
-                                 WHERE gi.id = g.media_item_id AND a.media_item_id IN (' . SameIdentitySql::itemIds('gi')->sql . ')
+                                 WHERE gi.id = g.media_item_id AND a.media_item_id IN (' . SameIdentitySql::itemIdsOfItsEntries('gi')->sql . ')
                                    AND a.deleted_at IS NULL AND a.id > g.id) AS followed
                    FROM media_files g
                   WHERE g.id IN (' . $ids->sql . ')
@@ -210,15 +212,29 @@ class RecentlyMissingFileRepository
             if ($standIns->isFailure()) {
                 return $standIns;
             }
-            foreach (array_keys($extensions) as $id) {
-                $free = array_values(array_filter(
-                    $standIns->getValue()[$id] ?? [],
-                    static fn(int $liveId): bool => !isset($usedStandIns[$liveId]),
-                ));
-                if ($free === []) {
+            foreach ($standIns->getValue() as ['moved' => $moved, 'entries' => $entries]) {
+                $free = array_values(array_filter($moved, static fn(int $liveId): bool => !isset($used[$liveId])));
+                if ($free !== []) {
+                    $used[$free[0]] = true;
+                    continue;
+                }
+                $chosen = [];
+                foreach ($entries as $entryId => $liveIds) {
+                    foreach ($liveIds as $liveId) {
+                        $usedFor = $used[$liveId] ?? [];
+                        if ($usedFor !== true && !isset($usedFor[$entryId])) {
+                            $chosen[$entryId] = $liveId;
+                            break;
+                        }
+                    }
+                }
+                if ($entries === [] || count($chosen) < count($entries)) {
                     $missing++;
-                } else {
-                    $usedStandIns[$free[0]] = true;
+                    continue;
+                }
+                foreach ($chosen as $entryId => $liveId) {
+                    $usedFor = $used[$liveId] ?? [];
+                    $used[$liveId] = ($usedFor === true ? [] : $usedFor) + [$entryId => true];
                 }
             }
         }
@@ -228,13 +244,14 @@ class RecentlyMissingFileRepository
     }
 
     /**
-     * The newer live rows that can stand in for each missing file: the ones with its content
-     * first, as the scan's classifier recognizes a move, then the ones of its kind that hold its
-     * episodes, film, or extra, as an upgrade leaves them, whichever line of versions they are on.
-     * Each arrived at most a day before the file went.
+     * The newer live rows that can stand in for each missing file: `moved` the ones with its content,
+     * as the scan's classifier recognizes a move, and `entries` the ones of its kind that hold each of
+     * its episodes or tracks, by entry id, as an upgrade leaves them, whichever line of versions they
+     * are on. A film, an extra, or a file nothing identified holds one thing, under the key 0. Each row
+     * arrived at most a day before the file went.
      *
      * @param non-empty-array<int, string> $extensions Each missing row's extension, by its id.
-     * @return Result<array<int, list<int>>>
+     * @return Result<array<int, array{moved: list<int>, entries: array<int, list<int>>}>>
      */
     private function standInsFor(array $extensions): Result
     {
@@ -254,8 +271,22 @@ class RecentlyMissingFileRepository
             return $bySizeAndDate;
         }
 
-        /** @var array<int, list<int>> $standIns */
-        $standIns = [];
+        $held = $this->runner->fetchAll(
+            'SELECT g.id AS gone_id, l.media_entry_id AS entry_id FROM media_files g LEFT JOIN media_entry_items l ON l.media_item_id = g.media_item_id WHERE g.id IN (' . $ids->sql . ') ORDER BY g.id, l.position',
+            $ids->bindings,
+            'standInsFor',
+            LogCategory::forClass(self::class),
+        );
+        if ($held->isFailure()) {
+            return $held;
+        }
+        $standIns = array_fill_keys(array_keys($extensions), ['moved' => [], 'entries' => []]);
+        foreach ($held->getValue() as $row) {
+            $goneId = RowCast::int($row['gone_id']);
+            if (isset($standIns[$goneId])) {
+                $standIns[$goneId]['entries'][RowCast::int($row['entry_id'])] = [];
+            }
+        }
         foreach ([
             'SELECT g.id AS gone_id, a.id AS live_id FROM media_files g
                CROSS JOIN media_files a INDEXED BY idx_media_files_edge_live
@@ -265,8 +296,15 @@ class RecentlyMissingFileRepository
                 static fn(array $chosen): array => [...$chosen, ':lead' => $movedBindings[':lead'], ':restored' => $movedBindings[':restored']],
                 $bySizeAndDate->getValue(),
             ),
-            'SELECT g.id AS gone_id, a.id AS live_id, a.file_extension FROM media_files g
+            'SELECT g.id AS gone_id, a.id AS live_id, a.file_extension, own.media_entry_id AS entry_id FROM media_files g
                CROSS JOIN media_items gi ON gi.id = g.media_item_id
+               CROSS JOIN media_entry_items own ON own.media_item_id = gi.id
+               CROSS JOIN media_entry_items held ON held.media_entry_id = own.media_entry_id
+               CROSS JOIN media_items hi ON hi.id = held.media_item_id AND hi.part_number = gi.part_number
+               CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id ON a.media_item_id = hi.id
+              WHERE ' . $live . $newer . ' ORDER BY g.id, a.id' => $bindings,
+            'SELECT g.id AS gone_id, a.id AS live_id, a.file_extension, 0 AS entry_id FROM media_files g
+               CROSS JOIN media_items gi ON gi.id = g.media_item_id AND NOT EXISTS (SELECT 1 FROM media_entry_items n WHERE n.media_item_id = gi.id)
                CROSS JOIN media_files a INDEXED BY idx_media_files_media_item_id ON a.media_item_id IN (' . SameIdentitySql::itemIds('gi')->sql . ')
               WHERE ' . $live . $newer . ' ORDER BY g.id, a.id' => $bindings,
         ] as $sql => $sqlBindings) {
@@ -277,11 +315,15 @@ class RecentlyMissingFileRepository
             }
             foreach ($read->getValue() as $row) {
                 $goneId = RowCast::int($row['gone_id']);
-                if (isset($row['file_extension'])
-                    && self::kindOf(RowCast::string($row['file_extension'])) !== self::kindOf($extensions[$goneId] ?? '')) {
+                $liveId = RowCast::int($row['live_id']);
+                if (!isset($standIns[$goneId])) {
                     continue;
                 }
-                $standIns[$goneId][] = RowCast::int($row['live_id']);
+                if (!isset($row['file_extension'])) {
+                    $standIns[$goneId]['moved'][] = $liveId;
+                } elseif (self::kindOf(RowCast::string($row['file_extension'])) === self::kindOf($extensions[$goneId] ?? '')) {
+                    $standIns[$goneId]['entries'][RowCast::int($row['entry_id'])][] = $liveId;
+                }
             }
         }
 

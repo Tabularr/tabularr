@@ -743,6 +743,17 @@ row end the wait the same way.
   name, hands its written-down sidecar moves to the next run of a task that writes files, which
   waits while the video has its old name and moves the sidecars once it has the new one, see
   [TASK_ENGINE.md](TASK_ENGINE.md).
+- Files that trade names are renamed by `NameTrades`, because Sonarr gives no file a name another
+  file has and answers the `RenameFiles` command as if it had. `RenameTurns` first puts the renames
+  in the order that frees each name before another file takes it, so files that only follow each other need
+  nothing more, and finds the rings of two or more. In a ring the first file waits in the hidden folder
+  `TempDirectoryNames::tradingNamesFolder()` names, the others are renamed from the last one on,
+  and each file Sonarr renames is at the path its record names while Sonarr does, so the record
+  keeps its ID and gets one `episodeFileRenamed`. Each step is written down in a `name-trade` row
+  of the owed work ledger before it is made, see [TASK_ENGINE.md](TASK_ENGINE.md). A name that a file
+  outside the run's renames has is not asked for: the file is skipped with `NAME_TAKEN`. The order,
+  the rings, and the refusal are in `AbstractMediaManagerRename`, so Radarr's renames and Rename
+  Temporary Episode Titles have them too.
 - Lidarr has no rename suggestion here.
 
 Rename in Media Managers, `rename_in_media_manager`, is a run option that depends on Ask
@@ -775,7 +786,12 @@ file of a swap and of a rotation where it is with its name, and a Manual Import 
 `move` keeps the names of files already in the series' folder too, so the rename after it is what
 gives the new names. `PUT /episodeFile/bulk` answers 202 and ignores `episodeIds`. Two files sent
 to one episode keep the last and drop the other from Sonarr with no warning, so the dialog asks
-first, and the move refuses such a pair. After the batch, `RenumberedItems::place()` puts each
+first, and the move refuses such a pair. A Manual Import deletes the subtitles, the NFO files, and the
+images Sonarr recorded beside each file it moves, permanently and whether or not it writes metadata,
+and the library scan that follows gives a subtitle to the video whose episode its name names. So
+`NameTrades::hold()` puts the files beside every moved video in the hidden folder before the import, and
+`release()` gives them back once the video has its final name. The rescan of Rescan Titles First
+comes before the import, because Sonarr writes its own metadata files anew in a rescan. After the batch, `RenumberedItems::place()` puts each
 moved file's item on its new episode, because an item keeps its episode through a scan, and the
 title is read from Sonarr again. With Rename Episodes unchecked, Sonarr's rename preview is empty,
 so the files keep their names.

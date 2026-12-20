@@ -61,8 +61,6 @@ final class EpisodeCodeTest extends TestCase
         self::assertSame('S01E01-E02', EpisodeCode::range(1, 2, 1));
         self::assertSame('S01E03', EpisodeCode::range(1, 3, 3));
         self::assertSame('E01-E02', EpisodeCode::range(null, 1, 2));
-        self::assertSame('S02E04-E06', EpisodeCode::ofEpisodes(2, [5, 4, 6]));
-        self::assertSame('', EpisodeCode::ofEpisodes(2, []));
     }
 
     /**

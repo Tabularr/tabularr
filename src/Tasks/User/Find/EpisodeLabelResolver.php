@@ -23,14 +23,13 @@ final class EpisodeLabelResolver
      * The keys are ignored, so a batch's own item array is passed straight in.
      *
      * @param array<array-key, TaskRunFile> $items
-     * @return array<int, string> Entry id to `season.episode`.
+     * @return array<int, array{int, int}> Entry id to its season and its episode number.
      */
     public function labelsFor(array $items): array
     {
         $entryIds = [];
         foreach ($items as $item) {
-            $entryId = $item->getPrimaryMediaEntryId();
-            if ($entryId !== null) {
+            foreach ($item->getMediaEntryIds() as $entryId) {
                 $entryIds[$entryId] = $entryId;
             }
         }
@@ -38,19 +37,18 @@ final class EpisodeLabelResolver
             return [];
         }
 
-        return $this->libraryLookups->episodeLabels(array_values($entryIds));
+        return $this->libraryLookups->episodeNumbers(array_values($entryIds));
     }
 
     /**
-     * @param array<int, string> $labels From {@see labelsFor()}.
+     * The episodes a file holds, such as `S01E02` or `S01E02-E03`.
+     *
+     * @param array<int, array{int, int}> $labels From {@see labelsFor()}.
      */
     public function label(array $labels, TaskRunFile $item, string $fallback): string
     {
-        $entryId = $item->getPrimaryMediaEntryId();
-        if ($entryId === null) {
-            return $fallback;
-        }
+        $code = $this->libraryLookups->episodeCode(array_values(array_intersect_key($labels, array_flip($item->getMediaEntryIds()))));
 
-        return $labels[$entryId] ?? $fallback;
+        return $code === '' ? $fallback : $code;
     }
 }

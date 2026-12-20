@@ -12,10 +12,16 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\HeldSidecars;
+use App\Library\Rename\NameTradeMember;
+use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
+use App\Library\Rename\RenameTurns;
 use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\SidecarMove;
 use App\MediaManager\MediaManagerFileRenamer;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
@@ -24,6 +30,7 @@ use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaManager\Models\MediaManagerTitle;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -38,6 +45,7 @@ use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
+use App\Tasks\User\Manage\MovedAlong;
 
 /**
  * Renames the files of one Sonarr series or Radarr movie to the names it suggests.
@@ -55,6 +63,11 @@ use App\Tasks\Batch\Results\TaskSkip;
  * A task that fits long names has each suggested name fitted through
  * {@see RenamedNameFitter}. A name the fit shortens is written by the app, as an adjusted one
  * is, and a name it refuses skips the file.
+ *
+ * Sonarr and Radarr give a file no name that another file has, and say nothing of it. So every new
+ * name is worked out before the first rename, a file that gives a name up is renamed before the file
+ * that takes it, and files that trade names in a ring do so through {@see NameTrades}. A file whose
+ * new name still belongs to another file when its turn comes is skipped without asking.
  */
 abstract class AbstractMediaManagerRename extends AbstractBatchProcessor implements CarriesSidecarsInterface
 {
@@ -91,8 +104,11 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[SkipReason(when: 'The name the file has is the one the suggestion becomes once it is shortened.')]
     private const string ALREADY_SHORTENED = 'The file already has the shortened name {manager} suggests';
 
-    #[SkipReason(when: 'Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file.', blocked: true)]
+    #[SkipReason(when: 'Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file. Files of one run that trade names with each other keep their names when the trade could not be made, and the cause follows the reason.', blocked: true)]
     private const string RENAME_UNFINISHED = 'The rename did not finish';
+
+    #[SkipReason(when: 'Another file has the new name and keeps it, as a copy that Sonarr or Radarr does not manage does, so Sonarr or Radarr is not asked, because it gives no file a name that another file has. Files of one run that trade names with each other are renamed.', blocked: true)]
+    private const string NAME_TAKEN = 'Another file is named {name}, so both files keep their names';
 
     private ?MediaManagerTitle $title = null;
     private ?MediaManagerFileRenamer $renamer = null;
@@ -101,6 +117,26 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
     /** @var array<string, MediaManagerFileRename> */
     private array $plan = [];
+
+    /** @var array<string, PlannedMediaManagerRename> What the run does with each file of the plan, by path. */
+    private array $planned = [];
+
+    /** @var array<string, non-empty-list<string>> The ring of files a file trades names in, by path. */
+    private array $rings = [];
+
+    /** @var array<string, Result<ProcessOutcome>> What became of each file of a ring that traded names, by path. */
+    private array $traded = [];
+
+    /** The files beside the batch's videos that wait until each video has its name, from {@see holdSidecars()}. */
+    private ?HeldSidecars $held = null;
+
+    /**
+     * The names a dry run's renames would free, by key, with true, and those they would take, with
+     * false, because a dry run moves nothing.
+     *
+     * @var array<string, bool>
+     */
+    private array $dryNames = [];
 
     private bool $renamedAny = false;
     private bool $adjustedAny = false;
@@ -117,6 +153,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         private readonly RemoteRenameWait         $remoteRenameWait,
         private readonly RenamedNameFitter        $renamedNameFitter,
         private readonly StoppedMoveLibraryRows   $libraryRows,
+        private readonly NameTrades               $nameTrades,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -194,11 +231,16 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[\Override]
     protected function beforeBatch(BatchContext $batch): void
     {
+        $this->releaseHeldSidecars();
         $this->title = null;
         $this->renamer = null;
         $this->titlePath = '';
         $this->titleSkipReport = null;
         $this->plan = [];
+        $this->planned = [];
+        $this->rings = [];
+        $this->traded = [];
+        $this->dryNames = [];
         $this->renamedAny = false;
         $this->adjustedAny = false;
 
@@ -224,12 +266,8 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             return;
         }
 
-        $before = $this->beforePlanning($this->title, $this->renamer, $files);
-        if ($before !== null) {
-            $this->titleSkipReport = $before;
-            return;
-        }
-
+        // The rescan comes before anything that moves files to other episodes, because Sonarr writes its own
+        // metadata files anew in a rescan, where the old ones wait for their videos' new names.
         $rescanFirst = $this->rescanFirst();
         if ($rescanFirst) {
             $rescanned = $this->rescan();
@@ -237,6 +275,12 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
                 $this->titleSkipReport = $rescanned;
                 return;
             }
+        }
+
+        $before = $this->beforePlanning($this->title, $this->renamer, $files);
+        if ($before !== null) {
+            $this->titleSkipReport = $before;
+            return;
         }
 
         $planned = $this->renamer
@@ -253,6 +297,59 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $files)),
             $this->partGroups($files),
         );
+        $this->takeTurns($batch, $files);
+    }
+
+    /**
+     * Works out what the run does with each file, and puts the files in the order in which each new
+     * name is free when its turn comes. The files of a ring trade names when the first of them comes.
+     *
+     * @param list<TaskRunFile> $files
+     */
+    private function takeTurns(BatchContext $batch, array $files): void
+    {
+        $moves = [];
+        foreach ($files as $file) {
+            $path = $file->getRealPath();
+            $rename = $this->plan[$path] ?? null;
+            if ($rename === null) {
+                continue;
+            }
+            $this->planned[$path] = $this->plannedFor($file, $rename);
+            if ($this->planned[$path]->isMade()) {
+                $moves[$path] = $this->planned[$path]->rename->newPath;
+            }
+        }
+        $turns = RenameTurns::of($moves);
+        foreach ($turns->rings as $ring) {
+            $this->rings += array_fill_keys($ring, $ring);
+        }
+        $order = array_flip($turns->order);
+        $batchFiles = array_values($batch->getTaskRunFiles());
+        usort($batchFiles, static fn(TaskRunFile $a, TaskRunFile $b): int => ($order[$a->getRealPath()] ?? PHP_INT_MAX) <=> ($order[$b->getRealPath()] ?? PHP_INT_MAX));
+        $batch->setTaskRunFiles($batchFiles);
+    }
+
+    /** What the run does with a file the media manager suggests a name for: the name it gets, or why it keeps the one it has. */
+    private function plannedFor(TaskRunFile $taskRunFile, MediaManagerFileRename $rename): PlannedMediaManagerRename
+    {
+        $kept = $this->keepsItsName($taskRunFile, $rename);
+        if ($kept !== null || $rename->skipReason !== null) {
+            return new PlannedMediaManagerRename($rename, basename($rename->newPath), false, $kept);
+        }
+        $requestedName = basename($rename->newPath);
+        // A name with a part ending, and a part Sonarr does not manage, are the app's to write.
+        $byApp = $this->adjustments()->any() || $rename->writtenByApp;
+        if (!$this->fitsLongNames()) {
+            return new PlannedMediaManagerRename($rename, $requestedName, $byApp);
+        }
+        $fitted = $this->renamedNameFitter->fit($rename->oldPath, $rename->newPath, true, $this->longNameOverride());
+        if ($fitted->isSuccess() && $fitted->getValue() !== $rename->newPath) {
+            $rename = MediaManagerFileRename::rename($rename->fileId, $rename->oldPath, $fitted->getValue());
+            $byApp = true;
+        }
+
+        return new PlannedMediaManagerRename($rename, $requestedName, $byApp, null, $fitted);
     }
 
     /**
@@ -282,52 +379,52 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             return ItemResult::skipped(TaskSkip::of(self::NO_MEDIA_MANAGER));
         }
 
-        $rename = $this->plan[$taskRunFile->getRealPath()] ?? null;
-        if ($rename === null) {
+        $planned = $this->planned[$taskRunFile->getRealPath()] ?? null;
+        if ($planned === null) {
             return ItemResult::unchanged($this->keptNameSkip($taskRunFile));
         }
-        $kept = $this->keepsItsName($taskRunFile, $rename);
-        if ($kept !== null) {
-            return ItemResult::unchanged($kept);
+        if ($planned->kept !== null) {
+            return ItemResult::unchanged($planned->kept);
         }
+        $rename = $planned->rename;
         if ($rename->skipReason !== null) {
             $this->logger->warning($rename->skipReason);
             $skip = $rename->leavesTitleFolder ? TaskSkip::of(self::LEAVES_TITLE_FOLDER) : TaskSkip::of(self::STALE_NAME);
             return ItemResult::skipped($skip->withDetail(FileReportDetail::text($rename->skipReason)));
         }
-
-        $requestedName = basename($rename->newPath);
-        // A name with a part ending, and a part Sonarr does not manage, are the app's to write.
-        $renameInApp = $this->adjustments()->any() || $rename->writtenByApp;
-        $override = $this->longNameOverride();
-        if ($this->fitsLongNames()) {
-            $fitted = $this->renamedNameFitter->fit($rename->oldPath, $rename->newPath, true, $override)->log($this->resultHandler, __METHOD__);
-            if ($fitted->isFailure()) {
-                return ItemResult::skipped(TaskSkip::of(self::TOO_LONG)->withDetail(FileReportDetail::text($fitted->getMessage())), 'Skipped: ' . $fitted->getMessage());
-            }
-            if ($fitted->getValue() !== $rename->newPath) {
-                $rename = MediaManagerFileRename::rename($rename->fileId, $rename->oldPath, $fitted->getValue());
-                $renameInApp = true;
-            }
+        $planned->fitted?->log($this->resultHandler, __METHOD__);
+        if ($planned->fitted?->isFailure() === true) {
+            return ItemResult::skipped(TaskSkip::of(self::TOO_LONG)->withDetail(FileReportDetail::text($planned->fitted->getMessage())), 'Skipped: ' . $planned->fitted->getMessage());
         }
-        $newName = basename($rename->newPath);
         if ($rename->newPath === $rename->oldPath) {
             return ItemResult::unchanged(TaskSkip::of(self::ALREADY_SHORTENED, manager: $this->source()));
         }
+        $ring = $this->rings[$rename->oldPath] ?? [];
+        if ($ring !== [] && !$this->runOptions->isDryRun()) {
+            if (!isset($this->traded[$rename->oldPath])) {
+                $claim = $this->claimFileForMutation($taskRunFile, $this->alongInRing($taskRunFile->getRealPath(), $ring));
+                if ($claim->isFailureOrNoOp()) {
+                    return $claim;
+                }
+                $this->tradeNames($ring);
+            }
+
+            return $this->traded[$rename->oldPath];
+        }
+        // Sonarr and Radarr give a file no name another file has, and answer as if they had.
+        if ($ring === [] && $this->isNameTaken($rename)) {
+            return ItemResult::skipped(TaskSkip::of(self::NAME_TAKEN, name: basename($rename->newPath)));
+        }
 
         if ($this->runOptions->isDryRun()) {
+            $this->dryNames[PathNormalizer::onDiskKey($rename->oldPath)] = true;
+            $this->dryNames[PathNormalizer::onDiskKey($rename->newPath)] = false;
             // Sonarr or Radarr renames the extra files it knows of itself, and the app renames
             // the rest after it, so every sidecar under the old name ends under the new one.
-            $sidecars = $this->sidecarFiles->wouldRenameWith($taskRunFile->getRealPath(), $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
+            $sidecars = $this->sidecarFiles->wouldRenameWith($rename->oldPath, $rename->newPath, $this->longNameOverride())->log($this->resultHandler, __METHOD__);
 
             return Result::successWithObject(
-                (new ProcessOutcomeBuilder())
-                    ->markWouldChange()
-                    ->report(RenameReport::withSidecars(
-                        ShortenedNameReport::withShortened($this->report($newName, true), $requestedName, $newName, $override),
-                        $sidecars->isSuccess() ? $sidecars->getValue() : [],
-                    ))
-                    ->build(),
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, true, $sidecars->isSuccess() ? $sidecars->getValue() : []))->build(),
                 'Dry run: the file would be renamed.',
                 LogLevel::Verbose,
             );
@@ -337,30 +434,98 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
+        $renamed = $this->renameOne($planned, inRing: false);
+        if ($renamed->isRuntimeFailure()) {
+            return ItemResult::skipped(TaskSkip::of(self::RENAME_UNFINISHED)->withDetail(FileReportDetail::output((string) $renamed->getCause()?->getMessage())));
+        }
+        if ($renamed->isFailure()) {
+            return $renamed;
+        }
+        $this->renamedAny = true;
+        $this->followMadeElsewhere($renamed->getValue()['elsewhere'], $rename->newPath);
 
-        // Written down before the video moves, so a run stopped in between leaves the sidecars
-        // for the next run to move rather than at a name no video has. The ones Sonarr or Radarr
-        // renames itself are gone from the old name by then, so the next run leaves them be.
-        $owed = $this->sidecarFiles->writeDown($taskRunFile->getRealPath(), $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
+        return $this->changed($planned, $rename->newPath, $renamed->getValue()['moved']);
+    }
+
+    /**
+     * Puts the files beside the videos at `$videoPaths` aside until each video has its name in the end,
+     * see {@see NameTrades::hold()}.
+     *
+     * @param list<string> $videoPaths
+     * @return Result<HeldSidecars|null>
+     */
+    protected function holdSidecars(array $videoPaths): Result
+    {
+        $held = $this->nameTrades->hold($videoPaths);
+        $this->held = $held->isSuccess() ? $held->getValue() : null;
+
+        return $held;
+    }
+
+    /** Gives the files that still wait beside the batch's videos their names back, or leaves them to the next run. */
+    protected function releaseHeldSidecars(bool $toTheNextRun = false): void
+    {
+        $held = $this->held;
+        $this->held = null;
+        if ($held !== null) {
+            $this->nameTrades->releaseRest($held, $toTheNextRun);
+        }
+    }
+
+    /** Whether another file has the new name, or would have it once a dry run's renames were made. */
+    private function isNameTaken(MediaManagerFileRename $rename): bool
+    {
+        $dry = $this->dryNames[PathNormalizer::onDiskKey($rename->newPath)] ?? null;
+        if ($dry !== null) {
+            return !$dry;
+        }
+
+        return $this->fileTransfer->isThere($rename->newPath) && !$this->fileTransfer->sameFileUnderAnotherCase($rename->oldPath, $rename->newPath);
+    }
+
+    /**
+     * Renames one file, in Sonarr or Radarr or in the app, and the sidecars they left behind, and gives
+     * the sidecars the app moved and the ones they moved. The sidecars are written down before the video
+     * moves, so a run stopped in between leaves them for the next run to move rather than at a name no
+     * video has. The ones Sonarr or Radarr renames itself are gone from the old name by then, so the
+     * next run leaves them be.
+     *
+     * A runtime failure means that Sonarr or Radarr may still rename the file. The sidecars then go to
+     * the next run, which moves them only when the video has its new name by then. In a ring they go
+     * nowhere, because the trade gives every file its name back or goes on at once, and a name that is
+     * taken again is one Sonarr and Radarr give no file.
+     *
+     * @return Result<array{moved: list<SidecarMove>, elsewhere: list<SidecarMove>}>
+     */
+    private function renameOne(PlannedMediaManagerRename $planned, bool $inRing): Result
+    {
+        $rename = $planned->rename;
+        $override = $this->longNameOverride();
+        if ($this->renamer === null || $this->title === null) {
+            return Result::invalidArgumentFailure('No media manager owns this title.');
+        }
+        $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
+        $held = $this->held?->holds($rename->oldPath) === true ? $this->held : null;
+        $aimed = $held === null ? null : $this->nameTrades->aim($held, $rename->oldPath, $rename->newPath);
+        if ($aimed?->isFailure() === true) {
+            $this->sidecarFiles->settle($owed->getValue());
+
+            return Result::fileSystemFailure('Could not rename the file')->withCause($aimed);
+        }
         try {
-            $renamed = $renameInApp
+            $renamed = $planned->byApp
                 ? $this->renameInApp($rename)
                 : $this->renameInMediaManager($this->renamer, $this->title, $rename);
-            if ($renamed->isRuntimeFailure()) {
-                $renamed->log($this->resultHandler, __METHOD__);
-                // A rename the media manager did not finish may still finish, so the moves go to the
-                // next run, which moves the sidecars only when the video has its new name by then.
-                $this->sidecarFiles->handOver($owed->getValue());
-
-                return ItemResult::skipped(TaskSkip::of(self::RENAME_UNFINISHED)->withDetail(FileReportDetail::output((string) $renamed->getCause()?->getMessage())));
-            }
             if ($renamed->isFailure()) {
+                if ($renamed->isRuntimeFailure()) {
+                    $renamed->log($this->resultHandler, __METHOD__);
+                }
                 // A media manager that says it renamed the video, which this host does not see yet, hands
-                // the sidecars to the next run, which moves them once it does.
-                if ($renamed->isFileNotFoundFailure()) {
+                // the sidecars to the next run too, which moves them once it does.
+                if (!$inRing && ($renamed->isRuntimeFailure() || $renamed->isFileNotFoundFailure())) {
                     $this->sidecarFiles->handOver($owed->getValue());
                 } else {
                     $this->sidecarFiles->settle($owed->getValue());
@@ -368,44 +533,129 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
                 return $renamed;
             }
-
-            $this->renamedAny = true;
-            $this->followMadeElsewhere($owed->getValue());
-            $sidecars = $this->sidecarFiles->renameWith($taskRunFile->getRealPath(), $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
+            $elsewhere = $this->sidecarFiles->madeElsewhere($owed->getValue());
+            $sidecars = $this->sidecarFiles->renameWith($rename->oldPath, $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
             $this->sidecarFiles->followed($owed->getValue());
-            $moved = $sidecars->isSuccess() ? $sidecars->getValue() : [];
+            $released = $held === null ? [] : $this->nameTrades->release($held, $rename->oldPath, $rename->newPath);
 
-            return Result::successWithObject(
-                (new ProcessOutcomeBuilder())
-                    ->markChanged()
-                    ->markNeedsUpdate()
-                    ->withOutputs([
-                        new OutputFile($rename->newPath, OutputKind::Move),
-                        ...OutputFile::movedSidecars($moved),
-                    ])
-                    ->report(RenameReport::withSidecars(
-                        ShortenedNameReport::withShortened($this->report($newName, false), $requestedName, $newName, $override),
-                        $moved,
-                    ))
-                    ->build(),
-            );
+            return Result::successWithArray(['moved' => [...$released, ...$sidecars->isSuccess() ? $sidecars->getValue() : []], 'elsewhere' => $elsewhere], 'The file has its new name.', LogLevel::Debug);
         } finally {
             // A step that threw leaves no row under this worker, which may go on to other jobs.
-            $this->sidecarFiles->release($owed->getValue(), mayStillMove: !$renameInApp);
+            $this->sidecarFiles->release($owed->getValue(), mayStillMove: !$planned->byApp);
         }
+    }
+
+    /**
+     * The files a trade of names changes beside the one whose turn it is: the others of the ring and
+     * every sidecar, which its claim holds too.
+     *
+     * @param non-empty-list<string> $ring
+     * @return list<string>
+     */
+    private function alongInRing(string $current, array $ring): array
+    {
+        $along = [];
+        foreach ($ring as $path) {
+            $sidecars = $this->sidecarFiles->wouldRenameWith($path, $this->planned[$path]->rename->newPath, $this->longNameOverride());
+            $along = [...$along, ...($path === $current ? [] : [$path]), ...MovedAlong::ofSidecars($sidecars->isSuccess() ? $sidecars->getValue() : [])];
+        }
+
+        return array_values(array_unique($along));
+    }
+
+    /**
+     * Has the files of a ring trade names under the claim of the first of them, and writes down what
+     * became of each.
+     *
+     * @param non-empty-list<string> $ring
+     */
+    private function tradeNames(array $ring): void
+    {
+        $members = array_map(fn(string $path): NameTradeMember => new NameTradeMember($path, $this->planned[$path]->rename->newPath, $this->planned[$path]->byApp), $ring);
+        $moved = [];
+        $elsewhere = [];
+        $traded = $this->nameTrades->carryOut($members, function (int $place) use ($ring, &$moved, &$elsewhere): Result {
+            $renamed = $this->renameOne($this->planned[$ring[$place]], inRing: true);
+            if ($renamed->isSuccess()) {
+                $moved[$place] = $renamed->getValue()['moved'];
+                $elsewhere[$place] = $renamed->getValue()['elsewhere'];
+            }
+
+            return $renamed;
+        }, $this->held)->log($this->resultHandler, __METHOD__);
+        if ($traded->isFailure()) {
+            foreach ($ring as $path) {
+                $this->traded[$path] = Result::databaseFailure('Could not rename the file')->withCause($traded);
+            }
+
+            return;
+        }
+        $end = $traded->getValue();
+        $end->failure?->log($this->resultHandler, __METHOD__);
+        foreach ($ring as $place => $path) {
+            $planned = $this->planned[$path];
+            $at = $end->at[$place] ?? $path;
+            if ($at === $path) {
+                $cause = $end->failure?->getCause()?->getMessage() ?? $end->failure?->getMessage() ?? '';
+                $skip = TaskSkip::of(self::RENAME_UNFINISHED);
+                $this->traded[$path] = ItemResult::skipped($cause === '' ? $skip : $skip->withDetail(FileReportDetail::output($cause)));
+                continue;
+            }
+            $this->renamedAny = true;
+            // Sonarr or Radarr has not seen a name the app gave the file, so they scan the title for it.
+            $this->adjustedAny = $this->adjustedAny || in_array($place, $end->movedByApp, true);
+            // One library row follows each old name, the file that waited first, when Sonarr wrote a file of
+            // its own at that name meanwhile.
+            $sidecars = [];
+            foreach ([...$end->sidecars[$place] ?? [], ...$moved[$place] ?? []] as $move) {
+                if ($move->oldPath !== $move->newPath) {
+                    $sidecars[$move->oldPath] ??= $move;
+                }
+            }
+            $this->traded[$path] = $this->changed($planned, $at, array_values($sidecars), $elsewhere[$place] ?? []);
+        }
+    }
+
+    /**
+     * The outcome of a file that has its new name, with the sidecars the app moved, which its report
+     * names, and the ones Sonarr or Radarr moved, whose library rows follow with the file's.
+     *
+     * @param list<SidecarMove> $sidecars
+     * @param list<SidecarMove> $elsewhere
+     * @return Result<ProcessOutcome>
+     */
+    private function changed(PlannedMediaManagerRename $planned, string $newPath, array $sidecars, array $elsewhere = []): Result
+    {
+        return Result::successWithObject(
+            (new ProcessOutcomeBuilder())
+                ->markChanged()
+                ->markNeedsUpdate()
+                ->withOutputs([
+                    new OutputFile($newPath, OutputKind::Move),
+                    ...OutputFile::movedSidecars([...$sidecars, ...$elsewhere]),
+                ])
+                ->report($this->report($planned, false, $sidecars))
+                ->build(),
+        );
     }
 
     /**
      * Has the library row of each sidecar that Sonarr or Radarr renamed with the video follow it,
      * as the recovery of a stopped run has them follow, because Sonarr renames every file named
      * after the video that it knows of, and the next library scan would otherwise count each one
-     * as missing. The sidecars the task renames itself are outputs of the rename instead.
+     * as missing. The sidecars the task renames itself are outputs of the rename instead, and a run
+     * that offers Undo writes these down for it here.
+     *
+     * @param list<SidecarMove> $elsewhere
      */
-    private function followMadeElsewhere(int $owed): void
+    private function followMadeElsewhere(array $elsewhere, string $videoPath): void
     {
-        foreach ($this->sidecarFiles->madeElsewhere($owed) as $made) {
+        foreach ($elsewhere as $made) {
             foreach ($made->isFolder ? SidecarFiles::filesOf($made) : [$made->oldPath => $made->newPath] as $oldPath => $newPath) {
                 $this->libraryRows->follow($oldPath, $newPath);
+            }
+            if ($this instanceof RecordsMovesForUndoInterface) {
+                RenameMoveList::recordSidecar($this->getResultRecorder(), $made->oldPath, $made->newPath, $videoPath);
             }
         }
     }
@@ -419,6 +669,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {
+        $this->releaseHeldSidecars();
         if (!$this->renamedAny) {
             return;
         }
@@ -502,17 +753,25 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         return $this->title->displayName();
     }
 
-    /** "Renamed to the name Sonarr suggests", with "adjusted" when an adjustment is on. */
-    private function report(string $newName, bool $dryRun): FileReport
+    /**
+     * "Renamed to the name Sonarr suggests", with "adjusted" when an adjustment is on, and the sidecars
+     * that followed.
+     *
+     * @param list<SidecarMove> $sidecars
+     */
+    private function report(PlannedMediaManagerRename $planned, bool $dryRun, array $sidecars): FileReport
     {
-        $source = $this->source();
+        $newName = basename($planned->rename->newPath);
         $summary = sprintf(
             '%s to the %sname %s suggests',
             $dryRun ? 'Would rename' : 'Renamed',
             $this->adjustments()->any() ? 'adjusted ' : '',
-            $source,
+            $this->source(),
         );
 
-        return RenameReport::withNewName(FileReport::summary($summary), $dryRun, $newName);
+        return RenameReport::withSidecars(
+            ShortenedNameReport::withShortened(RenameReport::withNewName(FileReport::summary($summary), $dryRun, $newName), $planned->requestedName, $newName, $this->longNameOverride()),
+            $sidecars,
+        );
     }
 }

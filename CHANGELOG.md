@@ -674,6 +674,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
+  of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
+  typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
+  the waveform, and the warnings work on every cue as before, while the browser's own search finds only
+  the rows near the screen, so use Find Next to search the whole subtitle. In every step of Edit
+  Subtitles that shows a video, another subtitle of the same video now shows on the video where it
+  stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
+  converted for the player is not converted again.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
@@ -1367,6 +1375,45 @@ All notable changes to this project are documented here. The format follows
   icon while the old version of the server went on running, until you opened a window. The app now
   starts its own server in both cases. Opening an app you moved or renamed also points Open in the
   Menu Bar When I Sign In at its new place right away.
+- **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
+  gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
+  the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
+  Update, the folder watcher, and a restart, until Sonarr moves it.
+- **Processing — Reorder Files renames files that trade names.** When two files each took the name
+  the other one had, Sonarr renamed neither, and Rename Files in Media Manager waited a minute for
+  each and left both with their old names. Files that trade names, two or more, are now each renamed
+  once through Sonarr or Radarr, and their subtitles and other sidecars stay with their videos. The
+  subtitles, NFO files, and images that Sonarr deletes when it moves a file to another episode are
+  kept. When a file outside the run has the name, the task says so and waits for nothing, and when a
+  run is stopped in the middle, the next run of a task that changes files gives each file its name.
+  Rename Files in Media Manager has Undo Rename now.
+- **Library — An episode counts as removed only while no file holds it.** When a file of two episodes
+  was replaced by a file of one of them, List Library File History and the exported library list
+  no longer listed the other episode, and when both came back in a file each, they still listed the
+  old file. A removed file is now listed until every episode it held has a file, and the list says
+  which episode is still missing. Find Untracked Episode Files names the files Sonarr tracks only
+  when they hold each episode of the file, and the check that stops a library scan or a cleanup when
+  many files are missing counts a file as replaced only when each of its episodes has one.
+- **UI — The totals of a season and of a title count each file and each episode once.** The total
+  size and the averages of a season or a disc added a file of two episodes twice. Title Total
+  Duration added an episode again for each file that held it together with others, Items in Title
+  counted episodes whose files are gone, and the three counts of Calc: Episode / Track read only the
+  first episode of a file that holds several. Folder View's total duration of a folder counted two
+  copies of an episode twice, and the total runtime of a title's panel added every copy and extra.
+- **UI — Every text names each episode of a file that holds several.** New Subtitles, Edit
+  Subtitles, the messages of subtitle downloads, the chat notifications, the sentence of a title that
+  waits for a file, the logs of the Find Mixed tasks, and the sentence about an episode's NFO file
+  named only the first episode, or wrote S01E04-E06 for a file of episodes 4 and 6. Set File Titles
+  from Media Titles writes the number of each episode too. When only the second episode in an NFO file
+  has a wrong number, the sentence compares it with the second episode of the video.
+- **UI — The options button of the library band is as high as Explore Library beside it.**
+- **Connections — A run names a connection that answered only with errors.** A run in which Sonarr,
+  Radarr, Lidarr, Plex, Jellyfin, or Emby answered every request with an error of its own, or with
+  an answer that Tabularr cannot read, ended as Completed. It now names that connection first, with
+  the reason, and ends Completed with errors, as it does for one that did not answer at all.
+- **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
+  closes its prompt by itself after about two minutes, and Settings > Status then said that you had
+  answered No. It now says that the installer was not allowed.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
@@ -1589,9 +1636,10 @@ All notable changes to this project are documented here. The format follows
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
 - **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
   Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
-  again at its new path, though the bytes are the same. In a move of 6,004 files on a test server
-  that read took most of the time of each file, and the run now takes about a tenth of the time. A
-  file whose size or time is not what Tabularr holds is read as before.
+  again at its new path, though the bytes are the same. In a move of short test videos on a test
+  server that read and what followed it took two thirds of the time of each file, so the run now
+  takes about a third of the time. A file whose size or time is not what Tabularr holds is read as
+  before.
 - **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
   that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
   each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped

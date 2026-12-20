@@ -12,6 +12,7 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
 use App\Library\Rename\SidecarFiles;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\Library\OwedNameTradesFactory;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -46,6 +48,7 @@ final class StoppedSidecarMovesTest extends TestCase
     private string $folder;
     private OwedSidecarMoveRepository $owed;
     private TaskResultRepository $results;
+    private ?OwedNameTradesFactory $trades = null;
 
     #[\Override]
     protected function setUp(): void
@@ -82,7 +85,7 @@ final class StoppedSidecarMovesTest extends TestCase
         // This process wrote it and runs, as a run between its video and its sidecars does.
         $this->writtenDown('Show - S01E01 Old', 'Show - S01E01 New', ['.en.srt'], ProcessIdentity::current());
 
-        $moved = (new StoppedSidecarMoves($this->owed, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $this->results, self::createStub(StoppedMoveLibraryRows::class), new ResultHandler($this->logger), $this->logger, self::createStub(StoppedMoveUpdates::class)))->finish();
+        $moved = (new StoppedSidecarMoves($this->owed, FileTransferFactory::sidecarFiles(), FileTransferFactory::sameDevice(), $this->results, self::createStub(StoppedMoveLibraryRows::class), new ResultHandler($this->logger), $this->logger, self::createStub(StoppedMoveUpdates::class), (new \Tests\Support\Library\OwedNameTradesFactory())->stopped(self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class))))->finish();
 
         self::assertSame(0, $moved);
         self::assertSame(['Show - S01E01 New.mkv', 'Show - S01E01 Old.en.srt'], $this->names());
@@ -468,6 +471,45 @@ final class StoppedSidecarMovesTest extends TestCase
         $this->recovery(libraryRows: $rows)->finish();
     }
 
+    /**
+     * A run stopped while two files trade names leaves one under a name no app reads. The next run gives
+     * each file a name, and the library rows and the media servers hear of each move once.
+     */
+    public function testTheNextRunFinishesATradeOfNamesAStoppedRunLeft(): void
+    {
+        $this->files(['Show - S01E01.mkv', 'Show - S01E01.en.srt', 'Show - S01E02.mkv']);
+        $path = fn(int $number): string => $this->folder . '/Show - S01E0' . $number . '.mkv';
+        $this->trades = new OwedNameTradesFactory();
+        $transfer = FileTransferFactory::stoppingAfterMoves(3);
+        try {
+            // The first file and its subtitle are aside, the second has the first one's name, and the run ends.
+            $stopped = $this->trades->trades($transfer)->carryOut(
+                [new NameTradeMember($path(1), $path(2), false), new NameTradeMember($path(2), $path(1), false)],
+                static fn(): Result => $transfer->rename($path(2), $path(1)),
+            )->getMessage();
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $e) {
+            $stopped = $e->getMessage();
+        }
+        self::assertStringContainsString('The run stopped', $stopped);
+        self::assertSame(1, $this->trades->count());
+        self::assertTrue($this->trades->db->exec("UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', 0) WHERE reason = 'name-trade'"));
+        $rows = self::createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::once())->method('followAll')->with([
+            $path(1) => $path(2),
+            $path(2) => $path(1),
+            $this->folder . '/Show - S01E01.en.srt' => $this->folder . '/Show - S01E02.en.srt',
+        ])->willReturn([]);
+        $updates = self::createMock(StoppedMoveUpdates::class);
+        $updates->expects(self::once())->method('send');
+
+        $this->recovery(libraryRows: $rows, updates: $updates)->finish();
+
+        self::assertSame(['Show - S01E01.mkv', 'Show - S01E02.en.srt', 'Show - S01E02.mkv'], $this->names());
+        self::assertSame('Show - S01E01.mkv', file_get_contents($path(2)));
+        self::assertSame(0, $this->trades->count());
+    }
+
     /** The time the tests start at, as a Unix time. */
     private const int NOW = 1_800_000_000;
 
@@ -482,6 +524,7 @@ final class StoppedSidecarMovesTest extends TestCase
             new ResultHandler($this->logger),
             $this->logger,
             $updates ?? self::createStub(StoppedMoveUpdates::class),
+            ($this->trades ??= new OwedNameTradesFactory())->stopped($libraryRows ?? self::createStub(StoppedMoveLibraryRows::class), $this->logger),
             static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running,
             static fn(): int => $now,
         );
