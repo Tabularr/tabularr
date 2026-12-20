@@ -1422,6 +1422,10 @@ All notable changes to this project are documented here. The format follows
   renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
   Rename marks only a real conflict, and List mode gives such files the names you typed, without a
   number, while Auto Resolve Conflicting Names is on.
+- **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
+  had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
+  episode in the subtitle's file name, so the subtitle ended beside another video. The files beside
+  such videos now wait until Sonarr has renamed the videos, and then get the new names.
 - **Tasks — A rename that stopped in the middle finishes by itself.** When Tabularr, its service, or
   the computer stopped while files traded names, or between a video and its subtitles, a video could
   wait in a hidden folder, missing in Sonarr, Radarr, and every media server, until you ran a task

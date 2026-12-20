@@ -526,6 +526,10 @@ names it, and every file of the ring keeps its name and says which one stopped i
 A video waits only after everything beside it waits, and takes its new name before anything beside it
 does. No subtitle or NFO file is therefore ever at the name of a video that is not there, which matters
 because a library scan of Sonarr or Radarr that finds a video gone deletes the files it knows beside it.
+With each rename Sonarr makes, it also renames every subtitle it knows of in the series after the video that
+has the episode in the subtitle's name, which here is another file's video. What is beside the videos that get
+another number in a run of *Rename Files in Media Manager* therefore waits until Sonarr has renamed its video,
+and in a trade until Sonarr has renamed the last one.
 A library scan of Tabularr leaves the files of an unfinished trade as they are, see
 [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#files-that-trade-names-are-left-as-they-are).
 

@@ -112,7 +112,7 @@ When one of the files cannot be renamed, such as one that another program holds 
 
 {task:c5a94e17} finishes the trade when the run stops in the middle of it.
 
-Jellyfin then finds another file at each path, so about a minute after the trade it deletes the seek previews of those videos, which it keeps in their `.trickplay` folders. It makes them again the next time its scheduled task *Generate Trickplay Images* runs, which is every night at 03:00 unless you changed it.
+Jellyfin then finds another file at each path, so about a minute after the trade it deletes the seek previews of those videos, which it keeps in their `.trickplay` folders. It makes them again the next time its scheduled task Generate Trickplay Images runs, which is every night at 03:00 unless you changed it.
 
 ### A run stopped between a video and its subtitles
 

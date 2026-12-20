@@ -255,9 +255,8 @@ class NameTrades
         }
         if ($members[0]->byApp) {
             $back = $this->bringBack($trade, 0, $members[0]->newPath);
-            $sidecars[0] = $back->isSuccess() ? $back->getValue() : [];
 
-            return $back->isSuccess() ? null : $back;
+            return $back->isSuccess() ? $this->bringAllBesideBack($trade, $sidecars) : $back;
         }
         $aside = $this->putAside($trade, $last, $members[$last]->newPath);
         if ($aside->isFailure()) {
@@ -272,11 +271,34 @@ class NameTrades
             return $renamed;
         }
         $back = $this->bringBack($trade, $last, $members[$last]->newPath);
-        // The library follows each old name once, the file that waited first, when Sonarr wrote a file of
-        // its own at that name meanwhile.
-        $sidecars[$last] = [...$back->isSuccess() ? $back->getValue() : [], ...$sidecars[$last] ?? []];
 
-        return $back->isSuccess() ? null : $back;
+        return $back->isSuccess() ? $this->bringAllBesideBack($trade, $sidecars) : $back;
+    }
+
+    /**
+     * Gives the files that wait beside the members their names once every video has its own, because each
+     * rename Sonarr makes renames every file it knows of in the series after the video that has the episode
+     * in the file's name, which in a trade is another file's video.
+     *
+     * @param array<int, list<SidecarMove>> $sidecars
+     * @return Result<mixed>|null
+     */
+    private function bringAllBesideBack(OwedNameTrade &$trade, array &$sidecars): ?Result
+    {
+        foreach ($trade->members as $place => $member) {
+            if (!array_any($this->waiting($trade), static fn(NameTradeAside $aside): bool => $aside->member === $place)) {
+                continue;
+            }
+            $back = $this->bringBesideBack($trade, $place, $member->newPath);
+            if ($back->isFailure()) {
+                return $back;
+            }
+            // The library follows each old name once, the file that waited first, when Sonarr wrote a file of
+            // its own at that name meanwhile.
+            $sidecars[$place] = [...$back->getValue(), ...$sidecars[$place] ?? []];
+        }
+
+        return null;
     }
 
     /**
@@ -689,10 +711,9 @@ class NameTrades
     }
 
     /**
-     * Gives a member that waits the path `$videoPath`, then the files beside it, and returns their
-     * moves from the names they had. One that cannot follow now stays in the trade's row.
+     * Gives the video of a member that waits the path `$videoPath`. The files beside it go on waiting.
      *
-     * @return Result<list<SidecarMove>>
+     * @return Result<mixed>
      */
     private function bringBack(OwedNameTrade &$trade, int $place, string $videoPath): Result
     {
@@ -701,15 +722,10 @@ class NameTrades
             return $written;
         }
         $video = array_find($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place && $aside->isVideo());
-        if ($video === null) {
-            return Result::runtimeFailure('The file that waits is not written down.')->withCategory(LogCategory::forClass(self::class));
-        }
-        $moved = $this->move($video->aside, $videoPath, false);
-        if ($moved->isFailure()) {
-            return $moved;
-        }
 
-        return $this->bringBesideBack($trade, $place, $videoPath);
+        return $video === null
+            ? Result::runtimeFailure('The file that waits is not written down.')->withCategory(LogCategory::forClass(self::class))
+            : $this->move($video->aside, $videoPath, false);
     }
 
     /**

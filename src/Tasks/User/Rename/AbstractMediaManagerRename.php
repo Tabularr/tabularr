@@ -10,11 +10,13 @@ use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\EpisodeNumberRewriter;
 use App\Library\Rename\HeldSidecars;
 use App\Library\Rename\NameTradeEnd;
 use App\Library\Rename\NameTradeMember;
@@ -127,6 +129,15 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
     /** @var array<string, Result<ProcessOutcome>> What became of each file of a ring that traded names, by path. */
     private array $traded = [];
+
+    /** @var list<string> The files of {@see renumberedOf()}, until what is beside them waits. */
+    private array $renumbered = [];
+
+    /** @var Result<ProcessOutcome|null>|null Why those files keep their names, once one of them could not be claimed. */
+    private ?Result $notClaimed = null;
+
+    /** Whether Sonarr or Radarr may still rename a video of the batch, whose files then go on waiting. */
+    private bool $mayStillRename = false;
 
     /** The files beside the batch's videos that wait until each video has its name, from {@see holdSidecars()}. */
     private ?HeldSidecars $held = null;
@@ -241,6 +252,9 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         $this->planned = [];
         $this->rings = [];
         $this->traded = [];
+        $this->renumbered = [];
+        $this->notClaimed = null;
+        $this->mayStillRename = false;
         $this->dryNames = [];
         $this->renamedAny = false;
         $this->adjustedAny = false;
@@ -329,6 +343,64 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         $batchFiles = array_values($batch->getTaskRunFiles());
         usort($batchFiles, static fn(TaskRunFile $a, TaskRunFile $b): int => ($order[$a->getRealPath()] ?? PHP_INT_MAX) <=> ($order[$b->getRealPath()] ?? PHP_INT_MAX));
         $batch->setTaskRunFiles($batchFiles);
+        $this->renumbered = $this->renumberedOf($moves, $turns);
+    }
+
+    /**
+     * The files that get another episode's number, or a name another file of the run has now, when Sonarr
+     * or Radarr renames one of the run's files. Sonarr counts a subtitle or another file it finds as one of
+     * the episode its name numbers, and with each rename it makes, it renames those of every episode of the
+     * series after that episode's video, so it would give what is beside one of these files to another video.
+     *
+     * @param array<string, string> $moves The new path of each file the run renames, by its path now.
+     * @return list<string>
+     */
+    private function renumberedOf(array $moves, RenameTurns $turns): array
+    {
+        if ($this->held !== null || $this->runOptions->isDryRun() || !array_any($this->planned, static fn(PlannedMediaManagerRename $planned): bool => $planned->isMade() && !$planned->byApp)) {
+            return [];
+        }
+        $taken = array_fill_keys($turns->waitsFor, true);
+
+        return array_values(array_filter(
+            array_map(strval(...), array_keys($moves)),
+            static fn(string $path): bool => isset($turns->waitsFor[$path]) || isset($taken[$path]) || EpisodeNumberRewriter::changesNumber(basename($path), basename($moves[$path])),
+        ));
+    }
+
+    /**
+     * Claims the file with the others of its ring. The first of the files {@see renumberedOf()} gives is
+     * claimed with all of them, and what is beside each is then put aside until its video is renamed. While
+     * one of them cannot be claimed, as a file another run has in work, all of them keep their names.
+     *
+     * @param list<string> $ring
+     * @return Result<ProcessOutcome|null>
+     */
+    private function claimWithOthers(TaskRunFile $taskRunFile, array $ring): Result
+    {
+        $path = $taskRunFile->getRealPath();
+        if (!in_array($path, $this->renumbered, true)) {
+            return $this->claimFileForMutation($taskRunFile, $this->alongWith($path, $ring));
+        }
+        if ($this->notClaimed !== null) {
+            return $this->notClaimed;
+        }
+        $claim = $this->claimFileForMutation($taskRunFile, $this->alongWith($path, array_values(array_unique([...$ring, ...$this->renumbered]))));
+        if ($claim->isFailureOrNoOp()) {
+            // Each file would wait as long again for the one that another run has in work.
+            $this->notClaimed = $claim->isFailure() ? $claim : null;
+
+            return $claim;
+        }
+        $held = $this->holdSidecars($this->renumbered);
+        if ($held->isFailure()) {
+            $this->notClaimed = Result::fileSystemFailure('Could not rename the file')->withCause($held)->withCategory(LogCategory::forClass(self::class));
+
+            return $this->notClaimed;
+        }
+        $this->renumbered = [];
+
+        return $claim;
     }
 
     /** What the run does with a file the media manager suggests a name for: the name it gets, or why it keeps the one it has. */
@@ -403,7 +475,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         $ring = $this->rings[$rename->oldPath] ?? [];
         if ($ring !== [] && !$this->runOptions->isDryRun()) {
             if (!isset($this->traded[$rename->oldPath])) {
-                $claim = $this->claimFileForMutation($taskRunFile, $this->alongInRing($taskRunFile->getRealPath(), $ring));
+                $claim = $this->claimWithOthers($taskRunFile, $ring);
                 if ($claim->isFailureOrNoOp()) {
                     return $claim;
                 }
@@ -431,7 +503,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             );
         }
 
-        $claim = $this->claimFileForMutation($taskRunFile);
+        $claim = $this->claimWithOthers($taskRunFile, []);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
@@ -527,6 +599,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
                 // A media manager that says it renamed the video, which this host does not see yet, hands
                 // the sidecars to the next run too, which moves them once it does.
                 if (!$inRing && ($renamed->isRuntimeFailure() || $renamed->isFileNotFoundFailure())) {
+                    $this->mayStillRename = $this->mayStillRename || $held !== null;
                     $this->sidecarFiles->handOver($owed->getValue());
                 } else {
                     $this->sidecarFiles->settle($owed->getValue());
@@ -547,16 +620,16 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     }
 
     /**
-     * The files a trade of names changes beside the one whose turn it is: the others of the ring and
-     * every sidecar, which its claim holds too.
+     * The files a claim of `$current` holds too: the others of `$paths`, which are renamed with it, and
+     * every sidecar of each.
      *
-     * @param non-empty-list<string> $ring
+     * @param list<string> $paths
      * @return list<string>
      */
-    private function alongInRing(string $current, array $ring): array
+    private function alongWith(string $current, array $paths): array
     {
         $along = [];
-        foreach ($ring as $path) {
+        foreach ($paths as $path) {
             $sidecars = $this->sidecarFiles->wouldRenameWith($path, $this->planned[$path]->rename->newPath, $this->longNameOverride());
             $along = [...$along, ...($path === $current ? [] : [$path]), ...MovedAlong::ofSidecars($sidecars->isSuccess() ? $sidecars->getValue() : [])];
         }
@@ -707,7 +780,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[\Override]
     protected function afterBatch(BatchContext $batch): void
     {
-        $this->releaseHeldSidecars();
+        $this->releaseHeldSidecars($this->mayStillRename);
         if (!$this->renamedAny) {
             return;
         }

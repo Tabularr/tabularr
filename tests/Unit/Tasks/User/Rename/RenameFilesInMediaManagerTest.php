@@ -14,6 +14,7 @@ use App\Connections\Servarr\Updates\ServarrFileRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\RowCast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -34,6 +35,7 @@ use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
@@ -914,6 +916,74 @@ final class RenameFilesInMediaManagerTest extends TestCase
         sort($ids);
         self::assertSame($options === [] ? array_map(static fn(int $index): int => 100 + $index, array_keys($targets)) : [], $ids, 'Sonarr is asked once for each file it names');
         self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
+     * Sonarr counts each subtitle it finds as one of the episode its name numbers, and with each rename it
+     * makes it renames those of every episode of the series after that episode's video, here the video of
+     * another file, so what is beside the files waits until Sonarr has renamed their videos.
+     *
+     * @param array<int, int> $targets The episode Sonarr has each file on, by the number in the file's name.
+     */
+    #[TestWith([[1 => 2, 2 => 1]])]
+    #[TestWith([[1 => 2, 2 => 3, 3 => 1]])]
+    #[TestWith([[1 => 2, 2 => 3, 3 => 4]])]
+    #[TestWith([[1 => 2, 2 => 1, 3 => 4, 4 => 5]])]
+    #[TestWith([[1 => 2, 2 => 1, 3 => 4, 4 => 3]])]
+    public function testNoSubtitleGoesWithTheVideoSonarrCountsItFor(array $targets): void
+    {
+        $path = fn(int $number): string => $this->titlePath . '/Season 01/Show - S01E0' . $number;
+        $files = [];
+        $plan = [];
+        $videos = [];
+        foreach ($targets as $number => $target) {
+            $files[$number] = $this->episode('Show - S01E0' . $number . '.mkv');
+            file_put_contents($path($number) . '.mkv', 'video ' . $number);
+            file_put_contents($path($number) . '.en.srt', 'subtitle ' . $number);
+            $plan[$path($number) . '.mkv'] = MediaManagerFileRename::rename($number, $path($number) . '.mkv', $path($target) . '.mkv');
+            $videos[$target] = $path($number);
+        }
+        $this->plan($plan);
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(static function (ServarrContext $context, int $itemId, array $fileIds) use ($path, $targets, &$videos): Result {
+            $target = $targets[RowCast::int($fileIds[0] ?? 0)] ?? 0;
+            if (is_file($videos[$target] . '.mkv') && !file_exists($path($target) . '.mkv')) {
+                rename($videos[$target] . '.mkv', $path($target) . '.mkv');
+                $videos[$target] = $path($target);
+            }
+            foreach ($videos as $episode => $video) {
+                if (is_file($path($episode) . '.en.srt') && !file_exists($video . '.en.srt')) {
+                    rename($path($episode) . '.en.srt', $video . '.en.srt');
+                }
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+        $this->commands->method('rescanAndWait')->willReturn(Result::successWithObject(ServarrCommandStatus::Completed));
+
+        $batch = $this->runBatch(array_values($files), ['rescan_first' => false]);
+
+        foreach ($targets as $number => $target) {
+            self::assertSame('video ' . $number, file_get_contents($path($target) . '.mkv'));
+            self::assertSame('subtitle ' . $number, @file_get_contents($path($target) . '.en.srt'));
+            self::assertSame([$path($target) . '.mkv', $path($target) . '.en.srt'], array_map(static fn(\App\Tasks\Batch\Results\OutputFile $output): string => $output->path, self::outcome($batch, $files[$number])->outputs));
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** Sonarr may still rename a video it gave no answer about, so what is beside it waits for the next run. */
+    public function testWhatIsBesideAVideoSonarrMayStillRenameGoesOnWaiting(): void
+    {
+        $file = $this->episode('Show - S01E01.mkv');
+        $subtitle = $this->titlePath . '/Season 01/Show - S01E01.en.srt';
+        file_put_contents($subtitle, 'subtitle');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E02.mkv')]);
+        $this->commands->method('renameFilesAndWait')->willReturn(Result::runtimeFailure('Sonarr gave no answer'));
+
+        $this->runBatch([$file], ['rescan_first' => false]);
+
+        self::assertFileDoesNotExist($subtitle);
+        self::assertSame(1, $this->trades?->count());
+        self::assertTrue($this->trades->repository->all()->getValue()[0]->isHoldAlone());
     }
 
     /** A file whose new name a file outside the run has keeps its name, says whose name it is, and Sonarr is not asked. */
