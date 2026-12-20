@@ -315,6 +315,22 @@ final class ExecutableSearch
     }
 
     /**
+     * Every folder a search for a bare name looks in, along `PATH` and then in the given ones.
+     *
+     * @param list<string> $directories Absolute directories, where a `%VAR%` placeholder is allowed.
+     * @return list<string>
+     */
+    public function searchedFolders(array $directories): array
+    {
+        $expanded = array_map($this->expandEnvironmentPlaceholders(...), $directories);
+
+        return array_values(array_unique([
+            ...$this->searchPath(),
+            ...array_filter($expanded, static fn(?string $directory): bool => $directory !== null && $directory !== ''),
+        ]));
+    }
+
+    /**
      * The first of these candidates, each expanded across PATHEXT, that will run, or the
      * first that will draw a window when `$gui` is set.
      *

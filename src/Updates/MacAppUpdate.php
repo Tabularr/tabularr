@@ -16,7 +16,8 @@ use App\Core\Utils\PathNormalizer;
  *
  * The Mac app's server runs from a copy beside the app's settings, and `deploy/macos/tabularr-agent.sh`
  * writes the app the copy came from into the copy's `app-location` file, its folder on the first
- * line. Install Update downloads the release's disk image, checks its SHA-256 against the signed
+ * line and its device and inode numbers on the second. An app that was moved or renamed since is
+ * found by those numbers. Install Update downloads the release's disk image, checks its SHA-256 against the signed
  * feed, and starts `deploy/macos/update-app.sh` from the copy, which checks the app's signature and
  * notarization, swaps the two app folders, and opens the new app. The Homebrew server is no app,
  * so it updates through `brew upgrade` and never here.
@@ -33,10 +34,12 @@ final readonly class MacAppUpdate
     /**
      * @param string|null $programRoot The server's copy, or null for this one.
      * @param bool|null $macApp Whether this server is the Mac app's, or null to ask this host.
+     * @param string $volumes The folder macOS answers a device and an inode number in.
      */
     public function __construct(
         private ?string $programRoot = null,
         private ?bool $macApp = null,
+        private string $volumes = '/.vol',
     ) {}
 
     /** Whether this is the Mac app's server, with an app to replace and the script to replace it. */
@@ -47,13 +50,36 @@ final readonly class MacAppUpdate
         return $isMacApp && $this->appFolder() !== null && is_file($this->script());
     }
 
-    /** The app this server's copy came from, or null when the copy names none that exists. */
+    /**
+     * The app this server's copy came from, or null when the copy names none that exists.
+     *
+     * An app that is no longer in the folder the copy names is answered as its device and inode
+     * numbers under {@see $volumes}, which update-app.sh turns into the app's folder.
+     */
     public function appFolder(): ?string
     {
         $text = @file_get_contents($this->root() . '/app-location');
-        $app = $text === false ? '' : trim(strtok($text, "\n") ?: '');
+        [$app, $numbers] = array_map(trim(...), explode("\n", (string) $text, 3)) + ['', ''];
+        if (!PathNormalizer::isAbsolute($app) || !str_ends_with($app, '.app')) {
+            return null;
+        }
 
-        return PathNormalizer::isAbsolute($app) && str_ends_with($app, '.app') && is_dir($app . '/Contents') ? $app : null;
+        return is_dir($app . '/Contents') ? $app : $this->movedApp($numbers);
+    }
+
+    /** The app that carries these device and inode numbers, unless it is in the Trash. */
+    private function movedApp(string $numbers): ?string
+    {
+        if (preg_match('/^(\d+) (\d+)$/', $numbers, $number) !== 1) {
+            return null;
+        }
+        $moved = $this->volumes . '/' . $number[1] . '/' . $number[2];
+        $inTrash = array_any(
+            glob((string) getenv('HOME') . '/.Trash/*.app', GLOB_ONLYDIR) ?: [],
+            static fn(string $app): bool => (string) @fileinode($app) === $number[2],
+        );
+
+        return is_dir($moved . '/Contents') && !$inTrash ? $moved : null;
     }
 
     /**

@@ -920,4 +920,26 @@ final class SidecarFilesTest extends TestCase
 
         return $dir;
     }
+
+    /**
+     * A folder that ignores letter case can pair a sidecar whose spelling of the video's name has
+     * another length in bytes, as an accent written as a mark of its own has, so the ending starts
+     * where that spelling ends.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('spellingsOfAnotherLength')]
+    public function testASidecarSpelledAtAnotherLengthKeepsItsWholeEnding(string $video, string $sidecar): void
+    {
+        self::assertSame('New (2002).en.srt', SidecarFiles::targetName($sidecar, $video, 'New (2002).mkv'));
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function spellingsOfAnotherLength(): iterable
+    {
+        $composed = "Am\u{E9}lie \u{DC}ber (2001)";
+        $decomposed = "Ame\u{301}lie U\u{308}ber (2001)";
+        yield 'a decomposed subtitle of a composed video' => [$composed . '.mkv', $decomposed . '.en.srt'];
+        yield 'a composed subtitle of a decomposed video' => [$decomposed . '.mkv', $composed . '.en.srt'];
+        yield 'a capital letter of more bytes' => ["Stra\u{DF}e (2001).mkv", "STRA\u{1E9E}E (2001).en.srt"];
+        yield 'another letter case of one length' => ['Movie (2001).mkv', 'MOVIE (2001).en.srt'];
+    }
 }
