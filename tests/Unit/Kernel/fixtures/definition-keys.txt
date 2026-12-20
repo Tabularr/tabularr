@@ -295,6 +295,7 @@ App\Library\Watch\WatchDuty
 App\Library\Watch\WatchScopeCounter
 App\MediaInfo\Worker\FfprobeCommandRunner
 App\MediaInfo\Worker\MediaInfoReadCommand
+App\MediaManager\FileRecords\KeptFileRecords
 App\MediaManager\FileRecords\MediaManagerFileRecordPorts
 App\MediaManager\MediaManagerArtworkSources
 App\MediaManager\MediaManagerChangeSink
