@@ -824,7 +824,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 <i class="<?= Icon::Undo->classes() ?>" aria-hidden="true"></i> Allow Again
             </button>
         <?php endif; ?>
-        <?php // A skip that left a timeline, such as a split nothing confirmed a cut of, opens it to set the cuts by hand.?>
+        <?php // A skip that left a timeline, such as a split that found no break for a cut, opens it to set the cuts by hand.?>
         <?php $skipTimeline = $status === 'skipped' && $origFileId > 0 && $report !== null && ($report->adjustment['kind'] ?? null) === 'timeline' ? Cast::toString($report->adjustment['label'] ?? '') : ''; ?>
         <?php if ($skipTimeline !== ''): ?>
             <button class="btn btn--sm btn--quiet" type="button" data-action="timeline.open-skipped" data-job-id="<?= $jobId ?>" data-file-id="<?= $origFileId ?>"

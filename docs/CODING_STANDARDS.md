@@ -2952,6 +2952,9 @@ declaration words `TaskOptionHistory` names:
 - An option that takes a new name declares the old one in `earlier_keys`, as `SAME` when the value
   carries over, `NONE` when it means nothing now, or `['on' => <value>, 'off' => <value>]` when a
   switch becomes a choice, as Finished Output declares the Auto-accept Output switch.
+- An option that goes away is declared with `NONE` in the `earlier_keys` of an option that stays, so
+  a saved set that holds it is read without it, and no preset or settings file that holds it lists a
+  problem. Split Evenly When No Break Is Found declares Search for Weaker Signs this way.
 - An option that stops taking a value declares it in `earlier_values` with the value it reads as now.
 - An option whose default changes raises `TaskOptionHistory::VERSION` and declares the old default in
   `earlier_defaults` with that version and with `FOLLOW` or `KEEP`. A value a person chose is never

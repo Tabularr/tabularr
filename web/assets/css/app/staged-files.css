@@ -669,6 +669,12 @@
    search window, the black screens and chapter marks found in it, and the cuts. A second strip
    shows the selected cut's stretch with its keyframes, and the parts table ends the body. */
 
+/* The dialog opens from a row of the task monitor too, so it lies over the monitor, which it
+ * closes back to. */
+.tla-backdrop {
+    z-index: var(--z-task-monitor-stack);
+}
+
 .tla-file {
     margin: 0;
     color: var(--text-emphasis);

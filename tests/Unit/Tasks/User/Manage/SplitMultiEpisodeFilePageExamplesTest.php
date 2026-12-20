@@ -10,6 +10,7 @@ use App\Config\Config;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
@@ -41,7 +42,7 @@ use Tests\Support\TrashPathProviderFactory;
 
 /**
  * Holds the Examples of the task's manual page to the task: each Before block, split with
- * the task's defaults and the options its Options line turns on, gives the parts, the note,
+ * the task's defaults and the options its Options line turns on, gives the parts, the notes,
  * and the doubt its After block names.
  *
  * The task, the splitter and the namer are the real ones. FFmpeg is scripted: black detection
@@ -65,7 +66,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
     private const string NOTE = 'Note: ';
 
     /** The options a Before block's Options line may turn on, by label, with their keys. */
-    private const array OPTIONS = ['Allow Unconfirmed Cuts' => 'allow_unconfirmed_cuts'];
+    private const array OPTIONS = ['Split Evenly When No Break Is Found' => SplitMultiEpisodeFile::SPLIT_EVENLY];
 
     /** @return iterable<string, array{string, string}> */
     public static function examples(): iterable
@@ -94,14 +95,14 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
 
         $expectedParts = [];
         $expectedDoubt = null;
-        $expectedNote = null;
+        $expectedNotes = [];
         foreach (array_filter(explode("\n", trim($after))) as $line) {
             if (str_starts_with($line, self::DOUBT)) {
                 $expectedDoubt = substr($line, strlen(self::DOUBT));
                 continue;
             }
             if (str_starts_with($line, self::NOTE)) {
-                $expectedNote = substr($line, strlen(self::NOTE));
+                $expectedNotes[] = substr($line, strlen(self::NOTE));
                 continue;
             }
             if (preg_match('/^(.+?\.\w+)\s{2,}(Starts at .+)$/', $line, $part) !== 1) {
@@ -138,10 +139,10 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
         $notes = [];
         foreach ($outcome->report->details as $detail) {
             if ($detail->kind === FileReportDetail::TEXT && $detail->text !== $outcome->reviewReason) {
-                $notes[] = $detail->text;
+                $notes[] = NameMark::plain($detail->text);
             }
         }
-        self::assertSame($expectedNote === null ? [] : [$expectedNote], $notes, 'The task monitor shows the note below the parts.');
+        self::assertSame($expectedNotes, $notes, 'The task monitor shows each note below the parts.');
     }
 
     /**

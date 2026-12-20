@@ -64,7 +64,7 @@ Nothing. The new file waits as long as you leave it, and the original stays in u
 
 These tasks have a measure of their own:
 
-- {task:0dd0c39e}: a split waits when a cut has nothing to confirm it or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says.
+- {task:0dd0c39e}: a split waits when a cut is at a nearly black screen, at a scene change during a silence, or where no break was found, or lies far from where it was expected, as [its page](../manage-tasks/split-multi-episode-files.md#when-a-split-is-unsure) says.
 - {task:5819ec84}: a join waits when one part is a fifth of the longest part or shorter, because such a part may be a sample or an extra.
 - {task:0add3a7e}: a fixed file waits when only one of mkvmerge and MediaInfo reads the delay of an audio track.
 - {task:e40c0c9c}: a new MP4 waits when it leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling.
@@ -98,7 +98,7 @@ The page keeps up with a run while you work on it. A file a run stages appears a
 
 Each row starts with the file name of the original. Under it stand the task, its run, and what the task changed, such as "2 parts", and the run's number shows only the files of that run. *Needs a look* marks a file the task was unsure of, and its reason stands on a line of its own below. Then come the size before and after, with the difference under it, when the file was staged, and the buttons. A file whose size changed by more than 1 percent also shows the new size as a percentage of the old one, with a bar. A row whose task only adds a file beside the original, such as an SRT file that {task:38fe7369} adds beside its video, shows the size it adds, such as +69.35 KB marked *Added*, because the original stays where it is.
 
-At the top, *Originals*, *Outputs*, and *Change* count only the rows whose *Accept* replaces a file, and *Added* counts the new files apart. Below the task, a row says what the [task monitor](task-monitor.md) says below the same file, such as a split cut at a chapter mark or at the exact half, so you can tell which split to check before you open it. When the drive that holds a new file does not answer, such as a network share that has gone to sleep, its size reads *Drive not answering* until the drive answers, and the row offers no player for it.
+At the top, *Originals*, *Outputs*, and *Change* count only the rows whose *Accept* replaces a file, and *Added* counts the new files apart. Below the task, a row says what the [task monitor](task-monitor.md) says below the same file, such as that a split was cut at a chapter mark or at half of the file's length, so you can tell which split to check before you open it. When the drive that holds a new file does not answer, such as a network share that has gone to sleep, its size reads *Drive not answering* until the drive answers, and the row offers no player for it.
 
 | Control | Does |
 |---|---|
