@@ -403,7 +403,7 @@ final class MetadataLockTasksTest extends TestCase
         ];
         yield 'two servers of one kind with one reason' => [
             [new ServerRefusal(LockRefusal::NotAllowed, 'Attic'), new ServerRefusal(LockRefusal::AnotherWork, 'Emby'), new ServerRefusal(LockRefusal::AnotherWork, 'Plex')],
-            ['Emby: One more thing.', 'Attic: ' . $off . '. Turn it on.'],
+            ['Emby: One more thing.', 'Emby: An Emby library shows it as another series or movie, and is skipped.', 'Attic: ' . $off . '. Turn it on.'],
             'Its 3 media servers stay as they are, for 2 reasons',
             ['Attic: ' . $off . '. Turn it on.', 'Emby and Plex: A media server shows it as another series or movie.', 'Emby: One more thing.'],
         ];

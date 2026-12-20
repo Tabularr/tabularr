@@ -1372,6 +1372,8 @@ All notable changes to this project are documented here. The format follows
   in the same pass.** After an update, the background runner works out the new values of every file.
   A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
   later, so a filter or a sort by such a value left the file out until then.
+  Read Detailed MediaInfo also reads a file later when a task moved it during the read, where it gave a
+  warning that MediaInfo could not read the file.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &

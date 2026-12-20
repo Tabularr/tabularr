@@ -23,8 +23,10 @@ use App\MediaServer\MetadataLocks\LockField;
 use App\MediaServer\MetadataLocks\LockRefusal;
 use App\MediaServer\MetadataLocks\LockResult;
 use App\MediaServer\MetadataLocks\LockResultKind;
+use App\MediaServer\MetadataLocks\LockText;
 use App\MediaServer\MetadataLocks\MetadataLockRun;
 use App\MediaServer\MetadataLocks\MetadataLockRunFactory;
+use App\MediaServer\MetadataLocks\ServerRefusal;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -354,6 +356,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         }
         $details = self::details($result);
         if (count($reasons) > 1) {
+            // The line of the reason says that the server shows another series or movie, so its own line does not.
+            $another = array_map(static fn(ServerRefusal $refusal): string => $refusal->server . ': ', array_filter($result->refusals, static fn(ServerRefusal $refusal): bool => $refusal->refusal === LockRefusal::AnotherWork));
+            $details = array_filter($details, static fn(FileReportDetail $detail): bool => !str_ends_with($detail->text, LockText::SHOWN_AS_ANOTHER_WORK) || !array_any($another, static fn(string $server): bool => str_starts_with($detail->text, $server)));
             $notes = [];
             foreach ($reasons as $text => $reason) {
                 $line = ListWords::joined($servers[$text]) . ': ' . $text;

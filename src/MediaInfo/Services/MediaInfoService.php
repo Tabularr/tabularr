@@ -3139,6 +3139,12 @@ class MediaInfoService
             return Result::commandFailure($message . ' Its folder did not answer, so it is read again later.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
         }
+        // A file that a task moved or renamed while it was read answered nothing at the place it left.
+        // Its stored MediaInfo follows it, so a mark would keep it from being read at its new place.
+        if ($this->readSourceStats($filePath)->isFileNotFoundFailure()) {
+            return Result::fileNotFoundFailure(LogText::path($filePath) . ' was moved, replaced, or removed while its MediaInfo was read.')
+                ->withCategory(LogCategory::forClass(self::LOG_CATEGORY));
+        }
         $this->mediainfoRepository->markDetailedUnreadable($readFrom)->log($this->resultHandler, __METHOD__);
         $message .= NameMark::fromStars(' It is read again when the file changes, or when *Read Detailed MediaInfo* is run on it.');
 
