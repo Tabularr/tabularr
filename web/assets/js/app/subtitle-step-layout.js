@@ -6,7 +6,8 @@
  * is dragged on the picture. Until a size is picked each action opens at the size it suits. A
  * panel with room for fewer than four cues opens Hidden, except Cover, and its counts take one
  * line.
- * The modal's root holds both sizes and the server remembers them. The list opens folded when
+ * The modal's root holds both sizes and the server remembers them, as it does Auto Scroll, the Edit
+ * step's switch for following the video, which is on until a person turns it off. The list opens folded when
  * it holds one subtitle or the window is narrow, and a fold the user makes holds across the
  * redraws of one step 2.
  */
@@ -24,6 +25,9 @@ import {stepAction} from "app/subtitle-step-table";
  * buttons need the video, such as Set In in Edit, turns them on or off.
  */
 export const VIDEO_SIZE_EVENT = "subtitles:video-size";
+
+/** The event the modal receives once Auto Scroll of the Edit step was turned on or off. */
+export const AUTO_SCROLL_EVENT = "subtitles:auto-scroll";
 
 /** The size each action with a video opens at until a size is picked. @type {Record<string, VideoSize>} */
 const OPENING_SIZES = {clean: "hidden", fix: "small", edit: "small", sync: "hidden", convert: "small", cover: "large"};
@@ -151,6 +155,31 @@ export function paintSizes(scope, size) {
     });
 }
 
+/**
+ * Whether the waveform and the list of the Edit step scroll to what a person clicks and to the
+ * playing video.
+ *
+ * @param {HTMLElement} root the modal
+ * @returns {boolean}
+ */
+export function autoScroll(root) {
+    return root.dataset.autoScroll !== "0";
+}
+
+/**
+ * Draws the Auto Scroll switch, which step 2 also does before a drawn step enters the page, as it
+ * does with the size switch.
+ *
+ * @param {ParentNode} scope
+ * @param {boolean} on
+ */
+export function paintAutoScroll(scope, on) {
+    const toggle = scope.querySelector("[data-auto-scroll-toggle]");
+    if (toggle instanceof HTMLInputElement) {
+        toggle.checked = on;
+    }
+}
+
 /** @param {ParentNode} root */
 function paintFold(root) {
     const step = root.querySelector(".sm-step");
@@ -179,6 +208,15 @@ addEventListener("resize", () => {
 });
 
 registerActions({
+    "subtitles.auto-scroll": (element) => {
+        const root = element.closest("#subtitle-manager");
+        if (root instanceof HTMLElement && element instanceof HTMLInputElement) {
+            const value = element.checked ? "1" : "0";
+            root.dataset.autoScroll = value;
+            root.dispatchEvent(new CustomEvent(AUTO_SCROLL_EVENT));
+            void postForm("/ui/subtitles/view", {field: "auto_scroll", value}).catch(() => {});
+        }
+    },
     "subtitles.video-size": (element) => {
         const root = element.closest("#subtitle-manager");
         const size = element.dataset.size;

@@ -27,13 +27,13 @@ use App\Web\Services\SubtitleManager\SubtitleViewState;
  * region alone to refresh it, with the header's count swapped out of band.
  *
  * @var SubtitleTree $tree
- * @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState
+ * @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, auto_scroll: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState
  * @var bool $outOfBand
  * @var string $iconHtml A kind filter's icon, from `Icon::html()` or a fixed glyph.
  */
 
 /** @var SubtitleTree $tree */
-/** @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState */
+/** @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, auto_scroll: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState */
 $outOfBand = (bool) ($outOfBand ?? false);
 
 $languageOptions = [
