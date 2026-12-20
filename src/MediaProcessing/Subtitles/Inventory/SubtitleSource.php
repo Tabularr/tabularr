@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Inventory;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\LanguageUtils;
+use App\MediaInfo\Models\MediaInfoText;
 
 /**
  * One subtitle a video has, external or embedded, as every layer of the subtitle manager
@@ -129,6 +130,21 @@ final readonly class SubtitleSource
         return $this->uniqueId !== null
             ? 'embedded:' . $this->videoId . ':uid:' . $this->uniqueId
             : 'embedded:' . $this->videoId . ':order:' . ($this->streamOrder ?? -1);
+    }
+
+    /** The part of {@see key()} that names a track within its video: `uid:9876`, or `order:3` for a track with no UID. */
+    public static function trackKey(MediaInfoText $track): string
+    {
+        $uid = self::uidOf($track);
+
+        return $uid !== null ? 'uid:' . $uid : 'order:' . ($track->streamOrder ?? -1);
+    }
+
+    public static function uidOf(MediaInfoText $track): ?string
+    {
+        $uid = trim((string) $track->uniqueId);
+
+        return $uid === '' ? null : $uid;
     }
 
     public function isExternal(): bool

@@ -418,6 +418,7 @@ final class SubtitleInventoryServiceTest extends TestCase
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
             new \Tests\Support\Subtitles\WaitingTracks($waitingTracks),
+            \Tests\Support\Subtitles\ReplacedVideosFactory::over($this->openLibraryDatabase(), self::createStub(\App\Config\Config::class)),
         );
     }
 

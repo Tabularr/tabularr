@@ -1582,6 +1582,7 @@ final class FileRestoreServiceTest extends TestCase
             new EdgeHashReader(new \App\Library\Scanner\EdgeHashProcessor($logger), $resultHandler),
             $this->nfoFiles ?? self::createStub(\App\Library\Restore\RestoredNfoFiles::class),
             $this->waitingOutputs ?? self::createStub(WaitingOutputs::class),
+            new \App\Library\Files\LiveFileFinder($files ?? new MediaFileRepository($mainDatabase, $logger, $runnerFactory), new MediaFileEventRepository($mainDatabase, $runnerFactory, $logger), $logger),
         );
     }
 

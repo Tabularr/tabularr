@@ -962,6 +962,7 @@ Hello.
             new VobSubLanguages(new LanguageUtils()),
             new \Tests\Support\Subtitles\WaitingFiles(),
             new \Tests\Support\Subtitles\WaitingTracks($this->waitingTracks),
+            \Tests\Support\Subtitles\ReplacedVideosFactory::over($this->openLibraryDatabase(), self::createStub(\App\Config\Config::class)),
         );
     }
 }
