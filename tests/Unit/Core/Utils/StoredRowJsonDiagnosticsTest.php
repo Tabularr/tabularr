@@ -39,7 +39,7 @@ final class StoredRowJsonDiagnosticsTest extends TestCase
         self::assertSame([], $result->getValue()->options);
         self::assertSame([], $result->getValue()->targetPaths);
         self::assertSame([
-            'jobs.target_paths_json of row 812 is not valid JSON (Expected an array or object.); read as no target paths. '
+            'job_inputs.target_paths_json of row 812 is not valid JSON (Expected an array or object.); read as no target paths. '
             . 'jobs.options_json of row 812 is not valid JSON (' . JsonErrorText::of('{broken') . '); read as no options.',
         ], $logger->messagesAt(LogLevel::Warning));
         $result->log($handler, __METHOD__);

@@ -11,6 +11,7 @@ use App\Tasks\Scripts\ScriptTaskLoader;
 use App\Tasks\Scripts\ScriptTaskProbe;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
+use Tests\Support\Tasks\StoredRuns;
 
 /**
  * A switched-on script through a real `bin/task-worker.php` on a temporary data root: the run
@@ -216,9 +217,12 @@ final class ScriptTaskLoadingTest extends TestCase
 
     private function queue(string $taskKey, string $status = 'starting'): int
     {
-        $this->sql("INSERT INTO jobs (task_key, status, target_paths_json) VALUES ('" . $taskKey . "', '" . $status . "', '" . \SQLite3::escapeString(json_encode([$this->library], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR)) . "')");
+        $this->sql("INSERT INTO jobs (task_key, status) VALUES ('" . $taskKey . "', '" . $status . "')");
         $id = $this->row('SELECT MAX(id) FROM jobs')[0];
         self::assertIsInt($id);
+        $db = $this->open();
+        StoredRuns::giveTargets($db, $id, json_encode([$this->library], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+        $db->close();
 
         return $id;
     }

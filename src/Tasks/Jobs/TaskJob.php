@@ -6,6 +6,7 @@ namespace App\Tasks\Jobs;
 
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
+use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\Cast;
@@ -19,9 +20,10 @@ use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\TaskResultSnapshot;
 
 /**
- * Typed model for a row in the jobs table (main DB).
+ * Typed model for a run: its row in the jobs table (main DB), and its list of files and its plan, which
+ * are in `job_inputs` and are read when a reader first asks, see {@see JobInputs}.
  */
-final readonly class TaskJob
+final class TaskJob
 {
     /**
      * The option that holds the files a watcher's events named, which a library scan reads the
@@ -102,56 +104,80 @@ final readonly class TaskJob
      * every launch the app makes, and the route's own source for a launch whose caller picks
      * its label, so `triggerSource` stays a label for filtering. A row without one takes its label.
      */
-    public string $origin;
+    public readonly string $origin;
 
-    /** @param list<string> $targetPaths decoded from target_paths_json */
+    /**
+     * The files or folders the run was launched on. A run read from its row reads them from
+     * `job_inputs` when they are first asked for, see {@see JobInputs}, and lists none when that read
+     * fails, so a caller that acts on them asks {@see readInputs()} first.
+     *
+     * @var list<string>
+     */
+    public array $targetPaths {
+        get => $this->listedPaths ??= $this->storedTargetPaths();
+    }
+
+    /** @var list<string>|null the run's list once it was read */
+    private ?array $listedPaths;
+
+    /** @var array<string, mixed>|string|null the plan, its JSON text, or null until it is asked for */
+    private array|string|null $plan;
+
+    /** How many files or folders the run was launched on, which its row holds. */
+    public readonly int $targetCount;
+
+    /** Whether the run was launched with a plan, which its row holds, so the question reads no plan. */
+    public readonly bool $hasPlan;
+
+    /**
+     * @param list<string>|null         $targetPaths the run's list, or null to read it from `$inputs` when it is asked for
+     * @param array<string, mixed>|null $plan        the structured per-file plan, or null to read it from `$inputs` when it is asked for
+     */
     public function __construct(
-        public int     $id,
-        public string  $taskKey,
-        public string  $status,
-        public int     $percent,
-        /** @var list<string> */
-        public array   $targetPaths,
-        public string  $triggerSource,
-        public ?string $latestLogLine,
-        public ?string $errorMessage,
-        public int     $resultTotal,
-        public int     $resultEvaluated,
-        public int     $resultFailed,
-        public int     $resultSkipped,
-        public int     $resultChanged,
+        public readonly int     $id,
+        public readonly string  $taskKey,
+        public readonly string  $status,
+        public readonly int     $percent,
+        ?array         $targetPaths,
+        public readonly string  $triggerSource,
+        public readonly ?string $latestLogLine,
+        public readonly ?string $errorMessage,
+        public readonly int     $resultTotal,
+        public readonly int     $resultEvaluated,
+        public readonly int     $resultFailed,
+        public readonly int     $resultSkipped,
+        public readonly int     $resultChanged,
         /** @var array<string, mixed> per-run option overrides decoded from options_json */
-        public array   $options,
-        /** @var array<string, mixed>|string the structured per-file plan, or the text of plan_json, which {@see plan()} decodes */
-        private array|string $plan,
-        public ?int    $workerPid,
-        public ?string $cancelRequestedAt,
-        public ?string $canceledAt,
-        public string  $queuedAt,
-        public ?string $startedAt,
-        public ?string $finishedAt,
-        public string  $createdAt,
-        public string  $updatedAt,
-        public int     $resultMatched = 0,
-        public int     $resultWouldChange = 0,
+        public readonly array   $options,
+        ?array         $plan,
+        public readonly ?int    $workerPid,
+        public readonly ?string $cancelRequestedAt,
+        public readonly ?string $canceledAt,
+        public readonly string  $queuedAt,
+        public readonly ?string $startedAt,
+        public readonly ?string $finishedAt,
+        public readonly string  $createdAt,
+        public readonly string  $updatedAt,
+        public readonly int     $resultMatched = 0,
+        public readonly int     $resultWouldChange = 0,
         /**
          * Per-job snapshot of the task's result columns, decoded from result_columns_json.
          * It is [] for a task that declares none until a generic Find run records its own.
          *
          * @var array<int, array{key: string, label: string, type: string, scope: string}>
          */
-        public array   $resultColumns = [],
+        public readonly array   $resultColumns = [],
         /** @var list<string> immutable source preset names captured at launch */
-        public array   $presetNames = [],
+        public readonly array   $presetNames = [],
         /** Regular files found in the requested paths before task input rules. */
-        public int     $scopeFileCount = 0,
+        public readonly int     $scopeFileCount = 0,
         /**
          * Whether the caller that launched this job had finished writing the paths it
          * named. {@see \App\Library\FileUse\WriterHandoverRegistry} reads it to veto
          * the mtime probe's recency inference for those paths. It is false for every
          * internal launch, and for any query that does not select the column.
          */
-        public bool    $writerHandover = false,
+        public readonly bool    $writerHandover = false,
         /**
          * The earliest this queued job may be claimed, or null for now.
          *
@@ -160,43 +186,51 @@ final readonly class TaskJob
          * the file the notification was about is old enough for the mtime probe to allow
          * by the time the run starts.
          */
-        public ?string $notBefore = null,
-        public ?int $deadlineClock = null,
-        public ?string $deadlineReason = null,
-        public ?string $targetSummary = null,
+        public readonly ?string $notBefore = null,
+        public readonly ?int $deadlineClock = null,
+        public readonly ?string $deadlineReason = null,
+        public readonly ?string $targetSummary = null,
         /** When the run was marked reviewed, in DbClock UTC, or null while it is unreviewed. */
-        public ?string $reviewedAt = null,
-        public ?ReviewSource $reviewSource = null,
+        public readonly ?string $reviewedAt = null,
+        public readonly ?ReviewSource $reviewSource = null,
         /** The run this one retries, or null for a run that is not a retry. */
-        public ?int    $retryOfJobId = null,
+        public readonly ?int    $retryOfJobId = null,
         /** The file the run is processing, or null between files and once the run is over. */
-        public ?int    $currentMediaFileId = null,
-        public int $resultDeferred = 0,
+        public readonly ?int    $currentMediaFileId = null,
+        public readonly int $resultDeferred = 0,
         /** The result profile, words and layout stored at launch, or null for a run from before them. */
-        public ?TaskResultSnapshot $resultSnapshot = null,
+        public readonly ?TaskResultSnapshot $resultSnapshot = null,
         string $origin = '',
         /** The dry run this run carries out for real, or null for a run Run for Real did not start. */
-        public ?int    $realRunOfJobId = null,
+        public readonly ?int    $realRunOfJobId = null,
         /** @var list<string|null> the uid of each preset in {@see $presetNames}, null for one deleted since */
-        public array   $presetUids = [],
+        public readonly array   $presetUids = [],
         /** The start mark of the worker in {@see $workerPid}, as {@see ProcessIdentity} keeps it. */
-        public string  $workerStartMark = '',
+        public readonly string  $workerStartMark = '',
         /** What one row of the run's report stands for, stamped when the run started, File for a run before units. */
-        public ReportUnit $reportUnit = ReportUnit::File,
+        public readonly ReportUnit $reportUnit = ReportUnit::File,
         /** How many of a season or title run's units ended in each tab, empty for a file run. */
-        public OutcomeTally $unitCounts = new OutcomeTally(),
+        public readonly OutcomeTally $unitCounts = new OutcomeTally(),
         /**
          * The version of the options {@see $options} was saved in, as `options_version` holds it,
          * or null for a query that does not read it. See {@see \App\Tasks\Execution\TaskOptionHistory}.
          */
-        public ?int $optionsVersion = null,
+        public readonly ?int $optionsVersion = null,
         /**
          * Whether {@see $errorMessage} is the failure count sentence alone, which the Task Dashboard
          * shows the run's leading failure reason in place of. False for a query that does not read it.
          */
-        public bool $messageIsFailureCount = false,
+        public readonly bool $messageIsFailureCount = false,
+        /** Where the list and the plan are read from, for a run read from its row. */
+        private readonly ?JobInputs $inputs = null,
+        ?int $targetCount = null,
+        ?bool $hasPlan = null,
     ) {
         $this->origin = $origin !== '' ? $origin : $triggerSource;
+        $this->listedPaths = $targetPaths;
+        $this->plan = $plan;
+        $this->targetCount = $targetCount ?? count($targetPaths ?? []);
+        $this->hasPlan = $hasPlan ?? ($plan !== null && $plan !== []);
     }
 
     /**
@@ -220,37 +254,119 @@ final readonly class TaskJob
     }
 
     /**
-     * The structured per-file plan, or an empty array when the run has none.
+     * The structured per-file plan, or an empty array when the run has none, or none that can be read,
+     * so a caller that acts on it asks {@see readInputs()} first.
      *
-     * A run read from its row keeps the plan's text and decodes it here, because most readers of a run
-     * never ask for it. The plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once
-     * decoded, and the background runner, which reads the running jobs again and again, has 128 MB in all.
+     * A run read from its row keeps the plan's text and decodes it here. The plan of a move of 50,000
+     * files is 21 MB of text and takes 48 MB more once decoded.
      *
      * @return array<string, mixed>
      */
     public function plan(): array
     {
+        if ($this->plan === null) {
+            $read = $this->hasPlan ? $this->inputs?->plan($this->id) : null;
+            $this->plan = $read !== null && $read->isSuccess() ? $read->getValue() : [];
+        }
+
         return is_array($this->plan) ? $this->plan : self::decodeOptions($this->plan, $problem);
     }
 
     /**
-     * @param array<string, mixed> $row raw SQLite ASSOC row
+     * Reads what the run was launched on, and fails when its row says that it has a list or a plan that
+     * the database does not give or that is missing or damaged. Whoever runs, repeats, or undoes a run asks this first,
+     * because a run without its list would work on its task's whole scope.
+     *
+     * @return Result<null>
+     */
+    public function readInputs(): Result
+    {
+        $missing = null;
+        $unread = match (true) {
+            $this->targetPathsUnread()                => $this->inputs?->targetPaths($this->id),
+            $this->hasPlan && $this->plan() === []    => $this->inputs?->plan($this->id),
+            default                                   => null,
+        };
+        if ($unread !== null && $unread->isFailure()) {
+            return $unread;
+        }
+        if ($this->targetCount > 0 && $this->targetPaths === []) {
+            $missing = 'The list of files of task #' . $this->id . ' is missing or damaged, so no file was changed. Start the task again on the same files or folders.';
+        } elseif ($this->hasPlan && $this->plan() === []) {
+            $missing = 'The plan of task #' . $this->id . ' is missing or damaged, so no file was changed. Select the files and start the task again.';
+        }
+
+        return $missing === null
+            ? Result::success('The list and the plan of the run were read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : Result::databaseFailure($missing)->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Whether the database did not give the run's list, so {@see $targetPaths} lists none for want of
+     * an answer. Whoever decides by the list which runs may work at once waits for the next time.
+     */
+    public function targetPathsUnread(): bool
+    {
+        return $this->targetCount > 0 && $this->targetPaths === [] && ($this->inputs?->targetPaths($this->id)->isFailure() ?? false);
+    }
+
+    /**
+     * The plan without its entries: the choices of the dialog that hold for every file. A list of runs
+     * reads them for all its runs with one query, so a page that shows what a run was asked to do reads
+     * no plan.
+     *
+     * @return array<string, mixed>
+     */
+    public function planChoices(): array
+    {
+        if (!$this->hasPlan) {
+            return [];
+        }
+        if ($this->plan !== null || $this->inputs === null) {
+            $plan = $this->plan();
+            unset($plan['entries']);
+
+            return $plan;
+        }
+        $read = $this->inputs->planChoices($this->id);
+
+        return $read->isSuccess() ? self::decodeOptions($read->getValue(), $problem) : [];
+    }
+
+    /** @return list<string> */
+    private function storedTargetPaths(): array
+    {
+        $read = $this->inputs?->targetPaths($this->id);
+
+        return $read !== null && $read->isSuccess() ? self::decodeTargetPaths($read->getValue(), $problem) : [];
+    }
+
+    /**
+     * @param array<string, mixed> $row raw SQLite ASSOC row, whose `target_paths_json` and `plan_json` the run
+     *                                  takes as its list and its plan when the query read them
+     * @param JobInputs|null $inputs What the runs of the same read were given, which the run asks for its list and plan
      * @return Result<self>
      */
-    public static function fromRow(array $row): Result
+    public static function fromRow(array $row, ?JobInputs $inputs = null): Result
     {
         $problems = [];
-        $targetPaths = self::decodeTargetPaths($row['target_paths_json'] ?? null, $problem);
-        if ($problem !== null) {
-            $problems[] = StoredJsonProblem::row('jobs', 'target_paths_json', RowCast::int($row['id'] ?? null), $problem, 'no target paths');
+        $targetPaths = null;
+        if ($inputs === null || array_key_exists('target_paths_json', $row)) {
+            $targetPaths = self::decodeTargetPaths($row['target_paths_json'] ?? null, $problem);
+            if ($problem !== null) {
+                $problems[] = StoredJsonProblem::row('job_inputs', 'target_paths_json', RowCast::int($row['id'] ?? null), $problem, 'no target paths');
+            }
+        }
+        $plan = null;
+        if ($inputs === null || array_key_exists('plan_json', $row)) {
+            $plan = self::decodeOptions($row['plan_json'] ?? null, $problem);
+            if ($problem !== null) {
+                $problems[] = StoredJsonProblem::row('job_inputs', 'plan_json', RowCast::int($row['id'] ?? null), $problem, 'no plan');
+            }
         }
         $options = self::decodeOptions($row['options_json'] ?? null, $problem);
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('jobs', 'options_json', RowCast::int($row['id'] ?? null), $problem, 'no options');
-        }
-        $plan = self::storedPlan($row['plan_json'] ?? null, $problem);
-        if ($problem !== null) {
-            $problems[] = StoredJsonProblem::row('jobs', 'plan_json', RowCast::int($row['id'] ?? null), $problem, 'no plan');
         }
         $resultColumns = self::decodeResultColumns($row['result_columns_json'] ?? null, $problem);
         if ($problem !== null) {
@@ -312,6 +428,9 @@ final readonly class TaskJob
             unitCounts       : OutcomeTally::fromStored($row['unit_counts_json'] ?? null),
             optionsVersion   : array_key_exists('options_version', $row) ? RowCast::int($row['options_version']) : null,
             messageIsFailureCount: RowCast::bool($row['message_is_failure_count'] ?? null),
+            inputs           : $inputs,
+            targetCount      : array_key_exists('target_count', $row) ? RowCast::int($row['target_count']) : null,
+            hasPlan          : array_key_exists('has_plan', $row) ? RowCast::bool($row['has_plan']) : null,
         );
         return Result::successWithObject($model, implode(' ', $problems), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
     }
@@ -685,20 +804,6 @@ final readonly class TaskJob
             ];
         }
         return $columns;
-    }
-
-    /**
-     * The text of a stored plan that decodes to a list or an object, or what {@see decodeOptions()}
-     * makes of any other value, with its problem.
-     *
-     * @return array<string, mixed>|string
-     */
-    private static function storedPlan(mixed $value, ?string &$problem): array|string
-    {
-        $problem = null;
-        $text = is_string($value) ? ltrim($value) : '';
-
-        return $text !== '' && in_array($text[0], ['{', '['], true) && json_validate($text) ? $text : self::decodeOptions($value, $problem);
     }
 
     /**

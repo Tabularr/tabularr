@@ -49,27 +49,19 @@ use App\Tasks\Execution\TaskRegistry;
 class TaskJobRepository
 {
     /**
-     * The job's options without the files a watcher's events named, {@see TaskJob::WATCHED_FILES_OPTION}.
-     * A watch scan that waits behind a long scan gathers the files of every folder change, and
-     * one held 73,717 of them, 14 MB of JSON, which every read of the queue decoded. Only the
-     * worker that runs the scan needs them, and it reads them through {@see watchedFiles()}.
-     * Options that are not valid JSON are passed on as they are, so the row still reads and
-     * {@see TaskJob::fromRow()} names the problem.
+     * The job's target paths, for a query that reads them with the row: its own list, and for a queued
+     * scan whose folders wait in `scan_owed_folders` those folders, in the order they were asked for.
+     * Such a job holds none of its own until its worker takes them, see
+     * {@see ScanFoldersOwedRepository::takeForRun()}, and every reader of a job sees what it will scan.
      */
-    public const string OPTIONS_COLUMN = "CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') ELSE options_json END AS options_json";
+    public const string TARGET_PATHS_COLUMN = 'COALESCE((SELECT i.target_paths_json FROM job_inputs i WHERE i.job_id = jobs.id),'
+        . ' (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))) AS target_paths_json';
 
     /**
-     * The job's target paths, which for a queued scan whose folders wait in `scan_owed_folders` are
-     * those folders, in the order they were asked for. Such a job holds none of its own until its
-     * worker takes them, see {@see ScanFoldersOwedRepository::takeForRun()}, and every reader of a
-     * job sees what it will scan.
+     * Every stored column used to build a TaskJob. What the run was launched on, its list of files and
+     * its plan, is in `job_inputs`, which the run reads when it is asked for them, see {@see JobInputs}.
      */
-    public const string TARGET_PATHS_COLUMN = "CASE WHEN target_paths_json = '[]' AND EXISTS (SELECT 1 FROM scan_owed_folders o WHERE o.job_id = jobs.id)"
-        . ' THEN (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))'
-        . ' ELSE target_paths_json END AS target_paths_json';
-
-    /** Every stored column used to build a TaskJob, with the target paths as {@see TARGET_PATHS_COLUMN} and the options as {@see OPTIONS_COLUMN} read them. */
-    public const string JOB_COLUMNS = 'id, task_key, status, percent, ' . self::TARGET_PATHS_COLUMN . ', trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, ' . self::OPTIONS_COLUMN . ', plan_json, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json, options_version, message_is_failure_count';
+    public const string JOB_COLUMNS = 'id, task_key, status, percent, trigger_source, origin, writer_handover, not_before, target_summary, latest_log_line, error_message, scope_file_count, result_total, result_evaluated, result_failed, result_skipped, result_deferred, result_changed, result_matched, result_would_change, options_json, target_count, has_plan, result_columns_json, result_snapshot_json, worker_pid, worker_start_mark, cancel_requested_at, canceled_at, queued_at, started_at, finished_at, created_at, updated_at, deadline_clock, deadline_reason, reviewed_at, review_source, retry_of_job_id, current_media_file_id, real_run_of_job_id, report_unit, unit_counts_json, options_version, message_is_failure_count';
 
     /**
      * @param float $cutoff A reading of the steady clock the deadlines are stored on.
@@ -88,8 +80,9 @@ class TaskJobRepository
             return $rows;
         }
         $decodedRows = [];
+        $inputs = $this->inputs->ofOneRead($rows->getValue(), $this->resultHandler);
         foreach ($rows->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -115,8 +108,9 @@ class TaskJobRepository
             return $rows;
         }
         $decodedRows = [];
+        $inputs = $this->inputs->ofOneRead($rows->getValue(), $this->resultHandler);
         foreach ($rows->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -254,27 +248,29 @@ class TaskJobRepository
      *
      * A row's paths compare through `replace()`, which turns JSON-escaped backslashes into
      * forward slashes and drops a separator before a closing quote. No paths compare as ''.
-     * It walks the jobs after the oldest page row once by rowid. The row-value `IN` filters
+     * It walks the jobs after the oldest page row once by rowid. A job that names another number of
+     * paths is passed by before its list is read. The row-value `IN` filters
      * them through an ephemeral index on the page, whatever the statistics say, and only the
      * matches meet the page rows. The unary `+` keeps `idx_jobs_status` out of both status
      * tests, which the planner otherwise picks and then walks every completed run.
      */
     private const string LATER_SUCCESS_SQL = <<<'SQL'
         WITH page AS MATERIALIZED (
-            SELECT j.id, j.task_key,
-                   COALESCE(replace(replace(j.target_paths_json, '\\', '/'), '/"', '"'), '') AS paths_key
-              FROM json_each(:ids) AS p JOIN "jobs" AS j ON j.id = p.value
+            SELECT j.id, j.task_key, j.target_count,
+                   COALESCE(replace(replace(i.target_paths_json, '\\', '/'), '/"', '"'), '') AS paths_key
+              FROM json_each(:ids) AS p JOIN "jobs" AS j ON j.id = p.value LEFT JOIN job_inputs AS i ON i.job_id = j.id
              WHERE +j.status IN ('failed', 'completed_with_errors') AND j.reviewed_at IS NULL
         )
         SELECT page.id AS job_id, MIN(later.id) AS success_id
           FROM (
             SELECT c.id, c.task_key,
-                   COALESCE(replace(replace(c.target_paths_json, '\\', '/'), '/"', '"'), '') AS paths_key
-              FROM "jobs" AS c
+                   COALESCE(replace(replace(i.target_paths_json, '\\', '/'), '/"', '"'), '') AS paths_key
+              FROM "jobs" AS c LEFT JOIN job_inputs AS i ON i.job_id = c.id
              WHERE c.id > (SELECT MIN(id) FROM page)
                AND +c.status = 'completed' AND c.error_message IS NULL
                AND COALESCE(json_extract(c.options_json, '$.dry_run'), 0) = 0
-               AND (c.task_key, COALESCE(replace(replace(c.target_paths_json, '\\', '/'), '/"', '"'), ''))
+               AND (c.task_key, c.target_count) IN (SELECT task_key, target_count FROM page)
+               AND (c.task_key, COALESCE(replace(replace(i.target_paths_json, '\\', '/'), '/"', '"'), ''))
                    IN (SELECT task_key, paths_key FROM page)
           ) AS later CROSS JOIN page
          WHERE later.task_key = page.task_key AND later.paths_key = page.paths_key AND later.id > page.id
@@ -284,6 +280,7 @@ class TaskJobRepository
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly SqliteTransactionRunner $transactionRunner;
+    private readonly JobInputRepository $inputs;
 
     public function __construct(
         private readonly MonotonicClock $monotonicClock,
@@ -296,36 +293,18 @@ class TaskJobRepository
         $this->db = $mainDatabase->getDb();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
         $this->transactionRunner = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->inputs = JobInputRepository::on($this->sqliteStatementRunner);
     }
 
     /**
-     * The files a watcher's events named on the job, each once and in the order the events came,
-     * read one row at a time so the list never passes through a JSON decode. A job without them,
-     * and a row whose options are not valid JSON, name none.
+     * The files a watcher's events named on the job, each once and in the order the events came. A
+     * job without them names none. See {@see JobInputRepository::watchedFiles()}.
      *
      * @return Result<list<string>>
      */
     public function watchedFiles(int $jobId): Result
     {
-        $rows = $this->sqliteStatementRunner->fetchAll(
-            "SELECT watched.value AS file FROM jobs, json_each(jobs.options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') AS watched"
-            . " WHERE jobs.id = :id AND json_valid(jobs.options_json) AND watched.type = 'text' ORDER BY watched.key",
-            [':id' => [$jobId, SQLITE3_INTEGER]],
-            'watchedFiles',
-            LogCategory::forClass(self::class),
-        );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-        $files = [];
-        foreach ($rows->getValue() as $row) {
-            $file = RowCast::string($row['file'] ?? null);
-            if ($file !== '') {
-                $files[$file] = true;
-            }
-        }
-
-        return Result::successWithArray(array_map(strval(...), array_keys($files)), 'Read the watched files.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return $this->inputs->watchedFiles([$jobId]);
     }
 
     /** @return Result<TaskJob> */
@@ -348,7 +327,7 @@ class TaskJobRepository
             return Result::fileNotFoundFailure('Task run not found: ' . $jobId, LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $decoded = $this->decodeWithSnapshots($row);
+        $decoded = $this->decodeWithSnapshots($row, $this->inputs->ofOneRead([$row], $this->resultHandler));
         if ($decoded->isFailure()) {
             return $decoded;
         }
@@ -476,8 +455,9 @@ class TaskJobRepository
 
         /** @var list<TaskJob> $rows */
         $rows = [];
+        $inputs = $this->inputs->ofOneRead($fetchResult->getValue(), $this->resultHandler);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->decodeWithSnapshots($row);
+            $decoded = $this->decodeWithSnapshots($row, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -650,7 +630,7 @@ class TaskJobRepository
      * @param array<string, mixed> $row
      * @return Result<TaskJob>
      */
-    private function decodeWithSnapshots(array $row): Result
+    private function decodeWithSnapshots(array $row, JobInputs $inputs): Result
     {
         $result = $this->sqliteStatementRunner->fetchAll(
             'SELECT s.preset_name, p.uid FROM job_preset_snapshots s
@@ -676,7 +656,7 @@ class TaskJobRepository
         if ($row['preset_names_json'] === null) {
             return Result::invalidJsonFailure('Could not encode task preset names.');
         }
-        $decoded = $this->readJob($row, __METHOD__);
+        $decoded = $this->readJob($row, __METHOD__, $inputs);
 
         return $decoded->isFailure() ? $decoded : Result::successWithObject($decoded->getValue()->withPresetUids($uids));
     }
@@ -938,7 +918,7 @@ class TaskJobRepository
             $params[$like] = [LikePattern::contains($word), SQLITE3_TEXT];
             $params[$idLike] = [LikePattern::contains(ltrim($word, '#')), SQLITE3_TEXT];
             $matches = ['CAST(id AS TEXT) LIKE ' . $idLike . " ESCAPE '\\'"];
-            $text = "concat_ws(char(10), task_key, error_message, latest_log_line, target_paths_json, target_summary, failure_cause, deadline_reason, trigger_source, replace(status, '_', ' '), review_source)";
+            $text = "concat_ws(char(10), task_key, error_message, latest_log_line, (SELECT i.target_paths_json FROM job_inputs i WHERE i.job_id = jobs.id), target_summary, failure_cause, deadline_reason, trigger_source, replace(status, '_', ' '), review_source)";
             $matches[] = $text . ' LIKE ' . $like . " ESCAPE '\\'";
             if (preg_match('/[0-9]/', $word) === 1) {
                 $matches[] = 'concat_ws(char(10), created_at, updated_at, started_at, finished_at, not_before) LIKE ' . $like . " ESCAPE '\\'";
@@ -1480,8 +1460,9 @@ class TaskJobRepository
             return $fetched;
         }
         $jobs = [];
+        $inputs = $this->inputs->ofOneRead($fetched->getValue(), $this->resultHandler);
         foreach ($fetched->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -1504,7 +1485,7 @@ class TaskJobRepository
     {
         $in = SqlFragment::placeholders($taskKeys, new SqlPlaceholderAllocator(), SQLITE3_TEXT);
         $fetched = $this->sqliteStatementRunner->fetchAll(
-            'SELECT id, created_at, target_paths_json FROM "jobs"
+            'SELECT id, created_at, ' . self::TARGET_PATHS_COLUMN . ' FROM "jobs"
               WHERE finished_at IS NOT NULL
                 AND task_key IN (' . $in->sql . ')
                 AND (:working_at IS NULL OR (started_at <= :working_at AND finished_at >= :working_at))
@@ -1517,8 +1498,9 @@ class TaskJobRepository
             return $fetched;
         }
         $runs = [];
+        $inputs = $this->inputs->ofOneRead($fetched->getValue(), $this->resultHandler);
         foreach ($fetched->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2221,8 +2203,9 @@ class TaskJobRepository
         }
 
         $jobs = [];
+        $inputs = $this->inputs->ofOneRead($fetchResult->getValue(), $this->resultHandler);
         foreach ($fetchResult->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 return $decoded;
             }
@@ -2244,7 +2227,7 @@ class TaskJobRepository
         $beforeId = PHP_INT_MAX;
         do {
             $fetched = $this->sqliteStatementRunner->fetchAll(
-                "SELECT id, task_key, target_paths_json FROM jobs
+                'SELECT id, task_key, ' . self::TARGET_PATHS_COLUMN . " FROM jobs
                  WHERE id > :job_id AND id < :before_id AND task_key = :task_key
                    AND status IN ('completed', 'completed_with_errors')
                  ORDER BY id DESC LIMIT :page_size",
@@ -2261,8 +2244,9 @@ class TaskJobRepository
                 return $fetched;
             }
             $rows = $fetched->getValue();
+            $inputs = $this->inputs->ofOneRead($rows, $this->resultHandler);
             foreach ($rows as $row) {
-                $decoded = $this->readJob($row, __METHOD__);
+                $decoded = $this->readJob($row, __METHOD__, $inputs);
                 if ($decoded->isFailure()) {
                     return $decoded;
                 }
@@ -2458,9 +2442,9 @@ class TaskJobRepository
      * @param array<string, mixed> $row
      * @return Result<TaskJob>
      */
-    private function readJob(array $row, string $context): Result
+    private function readJob(array $row, string $context, JobInputs $inputs): Result
     {
-        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        $decoded = TaskJob::fromRow($row, $inputs)->log($this->resultHandler, $context);
         if ($decoded->isFailure()) {
             return $decoded;
         }

@@ -46,6 +46,7 @@ use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\ToolAvailabilityFactory;
 
@@ -126,8 +127,9 @@ final class TaskHandlerScanJoinTest extends TestCase
         );
 
         // The first scan after a purge, running for hours with this process as its worker.
+        StoredRuns::open($this->db);
         self::assertTrue($this->db->exec(sprintf(
-            "INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json, worker_pid, started_at)
+            "INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json, worker_pid, started_at)
              VALUES (%d, '%s', 'running', '[\"/media/Movies\",\"/media/Series\"]', 'scan-all', 'scan-all', '{\"scan_gates\":\"scan\"}', %d, CURRENT_TIMESTAMP)",
             self::RUNNING,
             TaskKeys::scan('scan'),

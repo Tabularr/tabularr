@@ -843,10 +843,10 @@ class StagedOutputRepository implements HeldOutputTemps
         /* sql-identifier: JobLifecycle::terminalSqlList() spells its own enum cases as literals */
         $listResult = $this->sqliteStatementRunner->fetchColumnList(
             "SELECT DISTINCT CAST(json_extract(e.value, '$.staged_id') AS INTEGER)
-               FROM jobs j, json_each(j.plan_json, '$.entries') e
+               FROM jobs j CROSS JOIN job_inputs i ON i.job_id = j.id, json_each(i.plan_json, '$.entries') e
               WHERE j.status NOT IN (" . JobLifecycle::terminalSqlList() . ")
                 AND j.task_key = :task
-                AND json_valid(j.plan_json)
+                AND json_valid(i.plan_json)
              UNION
              SELECT s.id
                FROM staged_outputs s

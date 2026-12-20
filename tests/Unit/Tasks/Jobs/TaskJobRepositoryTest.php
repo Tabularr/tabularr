@@ -25,6 +25,7 @@ use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Tasks\ListsSeededJobFiles;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -63,7 +64,7 @@ final class TaskJobRepositoryTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             schedule_id INTEGER,
             latest_log_line TEXT, error_message TEXT,
@@ -72,11 +73,12 @@ final class TaskJobRepositoryTest extends TestCase
             result_changed INTEGER NOT NULL DEFAULT 0, result_failed INTEGER NOT NULL DEFAULT 0,
             result_skipped INTEGER NOT NULL DEFAULT 0, result_deferred INTEGER NOT NULL DEFAULT 0, result_matched INTEGER NOT NULL DEFAULT 0,
             result_would_change INTEGER NOT NULL DEFAULT 0,
-            deadline_clock INTEGER, deadline_reason TEXT, failure_cause TEXT, options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '', report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
+            deadline_clock INTEGER, deadline_reason TEXT, failure_cause TEXT, options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '', report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
         // The folders waiting scans owe, which every read of a job's target paths names.
         foreach (\App\Core\Database\Schema\CurrentSchema::owedWorkStatements() as $statement) {
             $this->db->exec($statement);
@@ -255,8 +257,9 @@ final class TaskJobRepositoryTest extends TestCase
         $job = self::assertSucceeded(TaskJob::fromRow([
             'id' => 1, 'task_key' => 'test-task', 'target_paths_json' => '["/tv/","C:\\\\Shows"]',
         ]));
+        StoredRuns::open($this->db);
         $this->db->exec(<<<'SQL'
-            INSERT INTO jobs (id, task_key, status, target_paths_json) VALUES
+            INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES
             (2, 'test-task', 'completed', '["C:/Shows","/tv"]'),
             (3, 'test-task', 'completed_with_errors', '["/tv","C:/Shows","/tv"]'),
             (4, 'another-task', 'completed', '["/tv","C:/Shows"]'),
@@ -273,9 +276,10 @@ final class TaskJobRepositoryTest extends TestCase
         $job = self::assertSucceeded(TaskJob::fromRow([
             'id' => 1, 'task_key' => 'test-task', 'target_paths_json' => '["/tv"]',
         ]));
+        StoredRuns::open($this->db);
         $this->db->exec(<<<'SQL'
             WITH RECURSIVE ids(id) AS (SELECT 2 UNION ALL SELECT id + 1 FROM ids WHERE id < 103)
-            INSERT INTO jobs (id, task_key, status, target_paths_json)
+            INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             SELECT id, 'test-task', 'completed', CASE WHEN id = 2 THEN '["/tv"]' ELSE '["/movies"]' END FROM ids
             SQL);
         self::assertSame(2, self::assertSucceeded($this->repo->newerCompletedForScope($job)));
@@ -965,7 +969,8 @@ final class TaskJobRepositoryTest extends TestCase
     public function testResultMenuIncludesEmptyFindersAndKeepsEveryTaskWithinItsOwnLimit(): void
     {
         $finder = TaskKeys::of(\App\Tasks\User\Find\FindUntrackedEpisodeFiles::class);
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, finished_at, target_paths_json) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, finished_at, target_paths_json) VALUES
             (10, '{$finder}', 'completed', '2026-10-01 10:00:00', '[\"/tv\"]'),
             (11, '{$finder}', 'completed_with_errors', '2026-10-01 11:00:00', '[\"/anime\"]'),
             (12, '{$finder}', 'completed', '2026-10-01 11:00:00', '[\"/tv\"]'),

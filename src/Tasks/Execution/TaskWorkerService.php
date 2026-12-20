@@ -477,6 +477,16 @@ class TaskWorkerService
             $this->runEvents->started($job->id, $job->origin, $definition, array_values($jobTargetPaths));
         }
 
+        // A run without its list of files would work on its task's whole scope, and one without its plan
+        // on files nobody chose, so a run whose stored list or plan cannot be read ends here.
+        $given = $job->readInputs()->log($this->resultHandler, __METHOD__);
+        if ($given->isFailure()) {
+            $this->taskJobLifecycleRepository->markFinished($jobId, 'failed', ReaderMessage::of($given))->log($this->resultHandler, __METHOD__);
+            $this->runEvents->finished($job->id, $job->origin, $definition, JobLifecycle::Failed->value, ReaderMessage::of($given), null);
+
+            return Result::commandFailure(ReaderMessage::of($given))->withCause($given);
+        }
+
         $options = $definition->getDefaultOptions();
         /** @var array<string, mixed> $options */
         // TaskHandler resolves the preset options into the immutable job options before
@@ -491,9 +501,9 @@ class TaskWorkerService
         if ($jobTargetPaths !== []) {
             $options['target_paths'] = $jobTargetPaths;
         }
-        // A job read leaves out the files a watcher's events named, because the list can grow
-        // to many megabytes while the scan waits, so a scan reads them here on their own. See
-        // TaskJobRepository::OPTIONS_COLUMN.
+        // The files a watcher's events named are stored apart from the options, because the list can
+        // grow to many megabytes while the scan waits, so a scan reads them here on their own. See
+        // JobInputRepository.
         if ($this->taskRegistry->isScanFamily($taskKey)) {
             $watched = $this->taskJobRepository->watchedFiles($jobId)->log($this->resultHandler, __METHOD__);
             if ($watched->isSuccess() && $watched->getValue() !== []) {

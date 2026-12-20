@@ -407,6 +407,11 @@ services:
                 - App\Core\Database\Migration\Steps\V359SongIdentities
                 - App\Core\Database\Migration\Steps\V360MusicEditions
                 - App\Core\Database\Migration\Steps\V362LyricsFilesOnTheirSongsLines
+                # What a run was given is read and written on the statement runner of the repository
+                # that asks, so a write belongs to that repository's transaction. JobInputRepository::on()
+                # takes the runner, and JobInputs::from() makes what the runs of one read share.
+                - App\Tasks\Jobs\JobInputRepository
+                - App\Tasks\Jobs\JobInputs
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

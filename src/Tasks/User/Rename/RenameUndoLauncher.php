@@ -325,10 +325,10 @@ final readonly class RenameUndoLauncher
         // A run that wrote down whether it asked connections is followed, because a run that took the
         // choice from its option tiers stores it nowhere else. An older run of Rename Files carries
         // the choice in its plan, and of any other task in its options.
-        $choices = ['ask_connections_to_rescan' => $asked ?? Cast::toBool($job->plan()['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
+        $choices = ['ask_connections_to_rescan' => $asked ?? Cast::toBool($job->planChoices()['ask_connections_to_rescan'] ?? $job->options['ask_connections_to_rescan'] ?? false)];
 
-        return Cast::toBool($job->plan()['renumbers'] ?? false)
-            ? $choices + ['renumbers' => true, 'put_watch_history_back' => Cast::toBool($job->plan()['put_watch_history_back'] ?? false)]
+        return Cast::toBool($job->planChoices()['renumbers'] ?? false)
+            ? $choices + ['renumbers' => true, 'put_watch_history_back' => Cast::toBool($job->planChoices()['put_watch_history_back'] ?? false)]
             : $choices;
     }
 }

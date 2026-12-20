@@ -52,6 +52,7 @@ use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Files\HeldPathAnswerProbe;
 use Tests\Support\FileUse\CompletenessInspectors;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /** Runs worker lifecycle boundaries in process with disposable migrated job rows. */
@@ -363,7 +364,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     public function testATargetOnASilentShareIsWaitedForBeforeTheTaskTouchesIt(): void
     {
         $target = '/media/silent-share/Show/episode.mkv';
-        $this->db->exec("UPDATE jobs SET target_paths_json = '" . json_encode([$target]) . "' WHERE id = 1");
+        StoredRuns::giveTargets($this->db, 1, (string) json_encode([$target]));
         $this->probe = new HeldPathAnswerProbe([$target => 2]);
         $this->buildWorker('waits');
 
@@ -378,6 +379,27 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         self::assertTrue($started < $waiting && $waiting < $answered && $answered < $validated, implode(' | ', $this->messages));
         self::assertSame(1, $this->executions);
         self::assertSame([$target], $this->probe->answered);
+    }
+
+    /**
+     * A run whose stored list or plan is damaged ends as failed with the reason, and its task is never
+     * reached, because without the list the task would work on its whole scope.
+     */
+    public function testARunWhoseListOrPlanIsDamagedEndsBeforeItsTask(): void
+    {
+        StoredRuns::giveTargets($this->db, 1, '["/media/a.mkv"]');
+        $this->db->exec("UPDATE job_inputs SET target_paths_json = '[\"/media/a.mkv\"'");
+        $this->buildWorker('success');
+
+        $result = $this->worker->runJob(1);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame([], $this->messages);
+        self::assertSame(0, $this->executions);
+        self::assertSame(
+            '["failed","The list of files of task #1 is missing or damaged, so no file was changed. Start the task again on the same files or folders."]',
+            $this->db->querySingle('SELECT json_array(status, error_message) FROM jobs WHERE id = 1'),
+        );
     }
 
     /** @return iterable<string, array{string, int}> */

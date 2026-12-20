@@ -135,11 +135,26 @@ account, is named and counts as a failed file, and the run goes on with the othe
 not a failed one. Neither is a file another program is using, a name with a backslash, or a folder a
 scan could not read, so such a run exits 0 and says what it left.
 
+What a run was given to work on is in `job_inputs`, one row for each run that has any of it: its
+list of files or folders, the files a folder watcher's events named, and its plan. It is apart from
+the run's row in `jobs`, because SQLite writes a row whole for each change of one column, and a run's
+progress changes its row several times a second. A move of 50,000 files has a list and a plan of 30 MB,
+which each of those updates would write again. `jobs.target_count` and `jobs.has_plan` say what a run
+has there, and the launch writes both rows in one transaction.
+
+A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
+every run of the same read with one query when the first of them is asked, `planChoices()` does the
+same for the plans without their entries, and `plan()` reads the one plan that is asked for, so a page
+of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs,
+repeats, or undoes a run asks `readInputs()` first. It fails when the run's row says that it has a list
+or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
+worker that meets such a run ends it as failed before it changes a file.
+
 Data lands in two places, with different lifetimes:
 
-- The main database holds the `jobs` metadata, `job_path_locks`, `job_settings`, and the
+- The main database holds the `jobs` metadata, `job_inputs`, `job_path_locks`, `job_settings`, and the
   durable `media_file_events` change log and `task_processed_files` memory. A job's
-  settings and locks go with it through their foreign keys, the change log and the memory
+  inputs, settings, and locks go with it through their foreign keys, the change log and the memory
   keep their rows with the job cleared, and a job that still holds a staged output cannot
   be deleted. Pruning skips such a job, and the task history's Delete keeps it and says
   how many it kept until each of its staged files is accepted or rejected. A rejected
@@ -1231,7 +1246,7 @@ scope.
 
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
-`TaskHandler` validates the plan once at launch and stores it in `jobs.plan_json`, so an
+`TaskHandler` validates the plan once at launch and stores it in `job_inputs.plan_json`, so an
 invalid plan never creates a job. `TaskJob` keeps that text and decodes it only in `plan()`, because
 the plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once decoded, and the
 background runner, which reads the running jobs again and again, has 128 MB in all. A plan with no explicit targets supplies them. In the

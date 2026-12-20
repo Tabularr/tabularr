@@ -66,6 +66,7 @@ final readonly class BackupStaging
      */
     public const array OTHER_JSON_PATH_COLUMNS = [
         ['jobs', 'target_paths_json'],
+        ['job_inputs', 'target_paths_json'],
         ['api_tokens', 'path_mappings_json'],
         ['notification_targets', 'path_mappings_json'],
         ['system_backups', 'config_json'],

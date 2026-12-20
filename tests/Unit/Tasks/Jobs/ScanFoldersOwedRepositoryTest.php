@@ -34,6 +34,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\FakeSameFileOnDisk;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -75,7 +76,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(90, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Two'])));
 
         self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->foldersOf(90));
-        self::assertSame('[]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 90'), 'The waiting scan holds no paths of its own.');
+        self::assertNull($this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 90'), 'The waiting scan holds no paths of its own.');
         self::assertSame(['watch' => 1], $this->requestsOf(90), 'The launch that queued the scan is its own trigger source, and each join counts.');
     }
 
@@ -92,7 +93,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(90, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Two'])));
 
         $options = $this->optionsOf(90);
-        self::assertSame(['/media/Movies/One/a.mkv', '/media/Series/Two/b.mkv'], $options[TaskJob::WATCHED_FILES_OPTION] ?? null);
+        self::assertSame(['/media/Movies/One/a.mkv', '/media/Series/Two/b.mkv'], self::assertSucceeded($this->runs()->watchedFiles(90)));
         self::assertSame('scan', $options['scan_gates'] ?? null);
         self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->foldersOf(90));
         $read = self::assertSucceeded($this->owed->foldersWithin(['/media/Movies'], 0));
@@ -120,8 +121,8 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         $grew = memory_get_peak_usage() - $before;
 
         self::assertLessThan(4 * 1024 * 1024, $grew, 'The join decoded the held list.');
-        self::assertSame(100_001, $this->db->querySingle("SELECT json_array_length(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') FROM jobs WHERE id = 90"));
-        self::assertSame('/media/Series/New/new.mkv', $this->db->querySingle("SELECT json_extract(options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "[#-1]') FROM jobs WHERE id = 90"));
+        self::assertSame(100_001, $this->db->querySingle('SELECT json_array_length(watched_files_json) FROM job_inputs WHERE job_id = 90'));
+        self::assertSame('/media/Series/New/new.mkv', $this->db->querySingle("SELECT json_extract(watched_files_json, '$[#-1]') FROM job_inputs WHERE job_id = 90"));
     }
 
     /**
@@ -187,7 +188,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
             'jellyfin_main' => ['/media/Movies/One' => ['a1', 'a2']],
             'emby_main'     => ['/media/Series/Two' => ['77']],
         ], TaskJob::feedItemIdsOf($options));
-        self::assertSame(['/media/Series/Two/b.mkv'], $options[TaskJob::WATCHED_FILES_OPTION] ?? null);
+        self::assertSame(['/media/Series/Two/b.mkv'], self::assertSucceeded($this->runs()->watchedFiles(95)));
         self::assertSame(['/media/Movies/One', '/media/Series/Two'], $this->foldersOf(95));
     }
 
@@ -207,12 +208,13 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     /** A scan a worker runs already takes no folder, and no person's waiting scan takes the app's. */
     public function testOnlyAWaitingScanOfTheAppTakesTheFolders(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (92, '" . TaskKeys::scan('scan') . "', 'running', '[\"/media/Movies/One\"]', 'watch', 'watch', '{\"scan_gates\":\"scan\"}')");
         $this->waitingScan(93, ['/media/Movies'], 'manual', origin: 'manual');
 
         self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Two'])));
-        self::assertSame('["/media/Movies/One"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 92'));
+        self::assertSame('["/media/Movies/One"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 92'));
         self::assertSame(['/media/Movies'], $this->foldersOf(93));
     }
 
@@ -272,12 +274,13 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
      */
     public function testAJobWithFoldersOfItsOwnTakesNoNewFolder(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (62, '" . TaskKeys::scan('scan') . "', 'queued', '[\"/media/Series/A\"]', 'auto', 'auto', '{\"scan_gates\":\"scan\"}')");
 
         self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/B'])));
         self::assertSame(62, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/A/Season 01'])), 'A folder its scope covers adds nothing to it.');
-        self::assertSame('["/media/Series/A"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 62'));
+        self::assertSame('["/media/Series/A"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 62'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
     }
 
@@ -291,7 +294,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(['/media/Movies/One', "/media/Movies/W\xE9", "/media/Movies/W\xE8"], $this->foldersOf(95));
         self::assertSame(3, self::assertSucceeded($this->owed->takeForRun(95)));
-        self::assertSame(['/media/Movies/One', "/media/Movies/W\xE9", "/media/Movies/W\xE8"], Json::decodeStored(Cast::toString($this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 95')), $error));
+        self::assertSame(['/media/Movies/One', "/media/Movies/W\xE9", "/media/Movies/W\xE8"], Json::decodeStored(Cast::toString($this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 95')), $error));
     }
 
     /** One folder under two spellings joins as one only where the disk says they are one. */
@@ -327,7 +330,8 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         $this->waitingScan(75, ['/media/Series/E'], 'auto', ['scan_gates' => 'force-mediainfo']);
         $this->waitingScan(76, ['/media/Series/F'], 'bazarr', ['run_all' => false]);
         $this->db->exec("UPDATE jobs SET not_before = '2099-01-01 00:00:00' WHERE id = 76");
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, schedule_id, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, schedule_id, options_json)
             VALUES (74, '" . TaskKeys::scan('scan') . "', 'queued', '[\"/media/Series\"]', 'schedule', 'schedule', 3, '{}')");
 
         $read = self::assertSucceeded($this->owed->foldersWithin(['/media/Series'], 9));
@@ -370,14 +374,15 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame('completed', $this->db->querySingle('SELECT status FROM jobs WHERE id = 80'));
         self::assertSame(100, $this->db->querySingle('SELECT percent FROM jobs WHERE id = 80'));
         self::assertSame('Scanned by the library scan that was already running, #7.', $this->db->querySingle('SELECT latest_log_line FROM jobs WHERE id = 80'));
-        self::assertSame('["/media/Music/Four"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 80'), 'The ended scan\'s record names the folder scanned for it.');
+        self::assertSame('["/media/Music/Four"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 80'), 'The ended scan\'s record names the folder scanned for it.');
     }
 
     /** A scan of every library reads every folder, and a scan of every library that waits stays. */
     public function testAScanOfEveryLibraryReadsEveryFolderButNotAWholeLibraryScan(): void
     {
         $this->waitingScan(84, ['/media/Movies/One']);
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json) VALUES
             (85, '" . TaskKeys::scan('scan') . "', 'queued', '[]', 'watch', 'watch', '{\"scan_gates\":\"scan\"}')");
 
         $read = self::assertSucceeded($this->owed->foldersWithin([], 0));
@@ -448,7 +453,8 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     public function testAWaitingScanWrittenDuringTheWalkShowsOnlyAsItsOwnScan(): void
     {
         $scan = TaskKeys::scan('scan');
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (7, '" . $scan . "', 'running', '[\"/media/Movies\"]', 'manual', 'manual', '{\"scan_gates\":\"scan\"}')");
         $this->waitingScan(90, ['/media/Movies/One']);
         $logger = self::createStub(LoggerInterface::class);
@@ -501,7 +507,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
 
         self::assertSame(1, self::assertSucceeded($this->owed->takeForRun(113)));
 
-        self::assertSame('["/media/Movies"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 113'));
+        self::assertSame('["/media/Movies"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 113'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
         self::assertFalse($this->job(113)->holdsOwedFolders());
         self::assertSame(['watch' => 1], $this->job(113)->scanRequests(), 'The run still says who asked for it.');
@@ -520,12 +526,13 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     /** A scan a worker claimed before its folders moved keeps them, because the worker runs it already. */
     public function testAScanClaimedBeforeItsFoldersMovedKeepsThem(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (115, '" . TaskKeys::scan('scan') . "', 'running', '[\"/media/Movies/One\"]', 'watch', 'watch', '{\"scan_gates\":\"scan\"}')");
 
         self::assertFalse(self::assertSucceeded($this->owed->holdFoldersOf(115, 'watch')));
 
-        self::assertSame('["/media/Movies/One"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 115'));
+        self::assertSame('["/media/Movies/One"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 115'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
     }
 
@@ -538,7 +545,7 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
         self::assertSame(0, self::assertSucceeded($this->owed->addAutomaticFolders(['/media/Series/Three'])));
 
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM scan_owed_folders'));
-        self::assertSame('["/media/Movies/One","/media/Movies/Two"]', $this->db->querySingle('SELECT target_paths_json FROM jobs WHERE id = 116'));
+        self::assertSame('["/media/Movies/One","/media/Movies/Two"]', $this->db->querySingle('SELECT target_paths_json FROM job_inputs WHERE job_id = 116'));
     }
 
     /** Every reader of a job sees a waiting scan's folders as its target paths. */
@@ -582,7 +589,8 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
      */
     private function waitingScan(int $id, array $folders, string $source = 'watch', array $options = ['scan_gates' => 'scan'], ?string $origin = null, bool $handsOver = false, ?ScanFoldersOwedRepository $owed = null): void
     {
-        $statement = $this->db->prepare("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, writer_handover, options_json)
+        StoredRuns::open($this->db);
+        $statement = $this->db->prepare("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, writer_handover, options_json)
             VALUES (:id, :task_key, 'queued', :paths, :source, :origin, :handover, :options)");
         self::assertNotFalse($statement);
         $statement->bindValue(':id', $id, SQLITE3_INTEGER);
@@ -626,14 +634,21 @@ final class ScanFoldersOwedRepositoryTest extends TestCase
     {
         $logger = self::createStub(LoggerInterface::class);
 
-        return self::assertSucceeded((new TaskJobRepository(new SystemMonotonicClock(), $this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger), new TaskRegistry()))->getById($jobId));
+        return self::assertSucceeded($this->runs()->getById($jobId));
+    }
+
+    private function runs(): TaskJobRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new TaskJobRepository(new SystemMonotonicClock(), $this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger), new TaskRegistry());
     }
 
     /** @return list<TaskJob> */
     private function activeJobs(): array
     {
         $jobs = [];
-        $rows = $this->db->query('SELECT ' . TaskJobRepository::JOB_COLUMNS . " FROM jobs WHERE status IN ('queued', 'running') ORDER BY id");
+        $rows = $this->db->query('SELECT ' . TaskJobRepository::JOB_COLUMNS . ', ' . TaskJobRepository::TARGET_PATHS_COLUMN . " FROM jobs WHERE status IN ('queued', 'running') ORDER BY id");
         self::assertNotFalse($rows);
         while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
             $jobs[] = self::assertSucceeded(TaskJob::fromRow($row));

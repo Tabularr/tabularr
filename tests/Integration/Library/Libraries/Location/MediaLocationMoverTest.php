@@ -39,6 +39,7 @@ use App\Library\Libraries\Location\MediaLocationSettingChange;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\MigrationStates;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** A media location move against a migrated database, a real config.json and real files. */
@@ -406,8 +407,9 @@ final class MediaLocationMoverTest extends TestCase
         $new = $this->newRoot;
         $this->insertRow('jobs', ['task_key' => 'f728f9a2', 'status' => 'running', 'options_json' => '{"old_prefix":"' . $old . '","new_prefix":"' . $new . '"}']);
         $runningId = (int) $this->db->lastInsertRowID();
-        $this->insertRow('jobs', ['task_key' => 'bb3ab062', 'status' => 'queued', 'target_paths_json' => '["' . $old . '/Music"]', 'options_json' => '{"output_dir":"' . $old . '/Music/out","limits":{}}', 'plan_json' => '[{"path":"' . $old . '/Music/Artist/01.mp3"}]']);
-        $this->insertRow('jobs', ['task_key' => 'bb3ab062', 'status' => 'completed', 'target_paths_json' => '["' . $old . '/Music"]']);
+        StoredRuns::open($this->db);
+        $this->insertRow('stored_runs', ['task_key' => 'bb3ab062', 'status' => 'queued', 'target_paths_json' => '["' . $old . '/Music"]', 'options_json' => '{"output_dir":"' . $old . '/Music/out","limits":{}}', 'plan_json' => '[{"path":"' . $old . '/Music/Artist/01.mp3"}]']);
+        $this->insertRow('stored_runs', ['task_key' => 'bb3ab062', 'status' => 'completed', 'target_paths_json' => '["' . $old . '/Music"]']);
         $this->insertRow('jobs', ['task_key' => 'f728f9a2', 'status' => 'queued', 'options_json' => '{"old_prefix":"' . $old . '","new_prefix":"/srv/other"}']);
 
         $report = self::assertSucceeded($this->mover()->move($this->move($old, $new), $runningId));
@@ -418,7 +420,7 @@ final class MediaLocationMoverTest extends TestCase
             ['queued', '["' . $new . '/Music"]', '{"output_dir":"' . $new . '/Music/out","limits":{}}', '[{"path":"' . $new . '/Music/Artist/01.mp3"}]'],
             ['completed', '["' . $old . '/Music"]', '{}', null],
             ['queued', null, '{"old_prefix":"' . $old . '","new_prefix":"/srv/other"}', null],
-        ], array_map(static fn(array $row): array => array_values($row), $this->rows('SELECT status, target_paths_json, options_json, plan_json FROM jobs ORDER BY id')));
+        ], array_map(static fn(array $row): array => array_values($row), $this->rows('SELECT status, target_paths_json, options_json, plan_json FROM stored_runs ORDER BY id')));
     }
 
     /** A saved path pattern that names the old location is listed and left as written. */

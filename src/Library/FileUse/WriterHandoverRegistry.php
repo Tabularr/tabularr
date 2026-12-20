@@ -21,9 +21,8 @@ use App\Core\Utils\PathNormalizer;
  *
  * A path is handed over when the launch declared that its caller had finished writing the
  * paths it named, the path is one of those, and the file's mtime is not later than the moment
- * the app recorded the launch. Every fact is on the `jobs` row, in `writer_handover`,
- * `target_paths_json` and `queued_at`, so the worker seeds this from the row it already
- * loaded.
+ * the app recorded the launch. The run holds every fact, in `writer_handover`, its list of
+ * files, and `queued_at`, so the worker seeds this from the run it already read.
  *
  * The declaration is stamped at launch rather than inferred from the trigger label.
  * Prefix-matching `trigger_source` against a list of Servarr labels makes enrolling a writer a
@@ -87,7 +86,7 @@ final class WriterHandoverRegistry
      * @param bool         $writerHandover `jobs.writer_handover`, meaning the launch
      *                                     recorded that its caller had finished writing
      *                                     these paths
-     * @param list<string> $targetPaths    `jobs.target_paths_json`, as launched
+     * @param list<string> $targetPaths    the run's list of files, as launched
      * @param string       $queuedAt       `jobs.queued_at` (canonical naive UTC)
      */
     public function initializeFromJob(bool $writerHandover, array $targetPaths, string $queuedAt): void

@@ -26,7 +26,7 @@ use App\Core\Utils\PathNormalizer;
  * ```
  *
  * `mode` is part of the plan rather than an option, because it changes what happens to the
- * user's source files and must stay visible in `jobs.plan_json` for as long as the job row
+ * user's source files and must stay visible in `job_inputs.plan_json` for as long as the job row
  * lives. An option resolves through five tiers: the engine baseline, `tasks.default_*`, the
  * `#[Task]` defaults, a preset and the per-run value. A task-specific key that reached the
  * task through any tier but the last would decide move against copy on the user's behalf,

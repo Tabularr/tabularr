@@ -33,6 +33,26 @@ use App\Core\Database\SqliteConnection;
 final class CurrentSchema
 {
     /**
+     * What each run was given to work on: its list of files or folders, the files a folder watcher's
+     * events named, and its plan. They are apart from the run's row, because SQLite writes a row whole
+     * for each change of one column, and the progress of a run changes its row several times a second.
+     * A run that was given none of them has no row, and the row goes with its run.
+     */
+    public const string JOB_INPUTS = 'CREATE TABLE IF NOT EXISTS job_inputs (
+        job_id             INTEGER PRIMARY KEY,
+        target_paths_json  TEXT,
+        watched_files_json TEXT,
+        plan_json          TEXT,
+        FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+    )';
+
+    /** The columns of `jobs` that say what a run has in {@see JOB_INPUTS}, so the question reads no list and no plan. */
+    public const array JOB_INPUT_MARKS = [
+        'target_count' => 'INTEGER NOT NULL DEFAULT 0',
+        'has_plan'     => 'INTEGER NOT NULL DEFAULT 0',
+    ];
+
+    /**
      * Orders finished runs by when they ended, for the summary endpoint's newest finished run.
      * Every finished run carries `finished_at`, a canceled one included.
      */
@@ -880,7 +900,6 @@ final class CurrentSchema
                 task_key             TEXT    NOT NULL,
                 status               TEXT    NOT NULL DEFAULT 'queued',
                 percent              INTEGER NOT NULL DEFAULT 0,
-                target_paths_json    TEXT,
                 trigger_source       TEXT    NOT NULL DEFAULT 'manual',
                 schedule_id          INTEGER,
                 writer_handover      INTEGER NOT NULL DEFAULT 0,
@@ -897,7 +916,6 @@ final class CurrentSchema
                 result_matched       INTEGER NOT NULL DEFAULT 0,
                 result_would_change  INTEGER NOT NULL DEFAULT 0,
                 options_json         TEXT    NOT NULL DEFAULT '{}',
-                plan_json            TEXT,
                 result_columns_json  TEXT,
                 worker_pid           INTEGER,
                 cancel_requested_at  TEXT,
@@ -928,6 +946,8 @@ final class CurrentSchema
                 FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE SET NULL
             )",
         );
+
+        $this->db->exec(self::JOB_INPUTS);
 
         // job_settings holds the option values a run took from a default, and which default
         // gave each one, as one JSON object per job. The task monitor and a staged output's
@@ -1621,6 +1641,11 @@ final class CurrentSchema
         // Whether a run's message is the sentence that counts its failures, and nothing else. See
         // V357JobMessageIsFailureCount.
         $this->ddl->addColumnIfMissing('jobs', 'message_is_failure_count', 'INTEGER NOT NULL DEFAULT 0');
+        // How many files or folders a run was launched on and whether it has a plan, which are in
+        // job_inputs. See V367RunInputs.
+        foreach (self::JOB_INPUT_MARKS as $column => $definition) {
+            $this->ddl->addColumnIfMissing('jobs', $column, $definition);
+        }
         // The edition of each disc, which tells apart two releases of an album that hold a song at
         // the same disc and number, and the unique key of a disc that names it. See V360MusicEditions.
         $this->ddl->addColumnIfMissing('media_volumes', 'edition', self::MEDIA_VOLUME_EDITION);

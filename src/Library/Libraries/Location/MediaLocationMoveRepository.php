@@ -751,7 +751,7 @@ class MediaLocationMoveRepository
     }
 
     /**
-     * Moves the targets, options and plan of every queued job, except those of the running
+     * Moves the targets, options, watched files, and plan of every queued job, except those of the running
      * move's own task, and returns how many jobs changed. The status is the engine's `queued`
      * value, spelled out here because this layer cannot name the task engine.
      *
@@ -760,7 +760,7 @@ class MediaLocationMoveRepository
     private function rewriteQueuedJobs(MediaLocationMove $move, ?int $runningJobId): Result
     {
         $rows = $this->runner->fetchAll(
-            "SELECT id, target_paths_json, options_json, plan_json FROM jobs WHERE status = 'queued'"
+            "SELECT id, options_json, target_paths_json, watched_files_json, plan_json FROM jobs LEFT JOIN job_inputs ON job_id = id WHERE status = 'queued'"
             . " AND task_key <> COALESCE((SELECT task_key FROM jobs WHERE id = :running), '')",
             [':running' => [$runningJobId ?? 0, SQLITE3_INTEGER]],
             'rewriteQueuedJobs read',
@@ -772,34 +772,37 @@ class MediaLocationMoveRepository
 
         $changed = 0;
         foreach ($rows->getValue() as $row) {
-            $moved = [];
-            foreach (['target_paths_json', 'options_json', 'plan_json'] as $column) {
-                $encoded = self::movedDocument(RowCast::string($row[$column] ?? ''), $move);
-                if ($encoded->isFailure()) {
-                    return $encoded;
+            $changedHere = false;
+            foreach (['jobs' => ['options_json'], 'job_inputs' => ['target_paths_json', 'watched_files_json', 'plan_json']] as $table => $columns) {
+                $bindings = [':id' => [RowCast::int($row['id'] ?? 0), SQLITE3_INTEGER]];
+                $assignments = [];
+                foreach ($columns as $column) {
+                    $encoded = self::movedDocument(RowCast::string($row[$column] ?? ''), $move);
+                    if ($encoded->isFailure()) {
+                        return $encoded;
+                    }
+                    if ($encoded->getValue() !== '') {
+                        $assignments[] = SqlIdentifier::quote($column) . ' = :' . $column;
+                        $bindings[':' . $column] = [$encoded->getValue(), SQLITE3_TEXT];
+                    }
                 }
-                if ($encoded->getValue() !== '') {
-                    $moved[$column] = $encoded->getValue();
+                if ($assignments === []) {
+                    continue;
                 }
+                $write = $this->runner->execute(
+                    /* sql-identifier: the table and each assignment's column are the fixed names above */
+                    'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . implode(', ', $assignments) . ' WHERE ' . ($table === 'jobs' ? 'id' : 'job_id') . ' = :id',
+                    $bindings,
+                    'rewriteQueuedJobs write',
+                    LogCategory::forClass(self::class),
+                );
+                if ($write->isFailure()) {
+                    return $write;
+                }
+                $changedHere = true;
             }
-            if ($moved === []) {
+            if (!$changedHere) {
                 continue;
-            }
-            $bindings = [':id' => [RowCast::int($row['id'] ?? 0), SQLITE3_INTEGER]];
-            $assignments = [];
-            foreach ($moved as $column => $document) {
-                $assignments[] = SqlIdentifier::quote($column) . ' = :' . $column;
-                $bindings[':' . $column] = [$document, SQLITE3_TEXT];
-            }
-            $write = $this->runner->execute(
-                /* sql-identifier: each assignment quotes one of the three fixed column names above */
-                'UPDATE jobs SET ' . implode(', ', $assignments) . ' WHERE id = :id',
-                $bindings,
-                'rewriteQueuedJobs write',
-                LogCategory::forClass(self::class),
-            );
-            if ($write->isFailure()) {
-                return $write;
             }
             $changed++;
         }
