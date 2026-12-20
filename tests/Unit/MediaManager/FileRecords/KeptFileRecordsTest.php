@@ -74,6 +74,40 @@ final class KeptFileRecordsTest extends TestCase
     }
 
     /**
+     * A task that installs its output at another path, as Convert to MKV installs an MP4 as an MKV, leaves the media
+     * manager a record at the old path and a new file at the new one, so the record is written down by the new
+     * file and given back to it once the title is scanned.
+     */
+    public function testAFileATaskInstalledAtAnotherPathGetsTheRecordOfTheFileItReplaced(): void
+    {
+        $old = $this->file('E01.mp4', 1);
+        $new = $this->title . '/E01.mkv';
+        $records = $this->records();
+        $records->beginRun();
+        unlink($old);
+        file_put_contents($new, 'the converted file');
+
+        self::assertTrue($records->keepReplaced($old, $new)->isSuccess());
+
+        self::assertTrue($records->waitsFor($this->title));
+        self::assertNull($records->settle($this->title));
+        self::assertSame([[1, $old, $new, RenamedFilePlace::Held]], $this->given(0));
+        self::assertFalse($this->manager->putBack[0][1][0]->isChanged, 'the converted file is the one written down, not a file that came after it');
+        self::assertSame(0, $this->owed->count());
+    }
+
+    /** A file a task replaced at its own path keeps its record there, so nothing is written down. */
+    public function testAFileReplacedAtItsOwnPathNeedsNothingWrittenDown(): void
+    {
+        $old = $this->file('E01.mkv', 1);
+        $records = $this->records();
+        $records->beginRun();
+
+        self::assertTrue($records->keepReplaced($old, $old)->isNoOp());
+        self::assertSame(0, $this->owed->count());
+    }
+
+    /**
      * A run keeps, with itself, what each file's record was before the rename and after it, and Undo Rename of
      * that run hands the media manager the earlier record of each file it renames back.
      */

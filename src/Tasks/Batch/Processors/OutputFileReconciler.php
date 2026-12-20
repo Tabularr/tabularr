@@ -25,6 +25,7 @@ use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchUpkeep;
@@ -98,6 +99,11 @@ class OutputFileReconciler
         private readonly PlexmatchUpkeep              $plexmatchUpkeep,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
         private readonly ?RenumberedFilesFollowUp   $renumberedFiles = null,
+        /**
+         * Keeps what Sonarr, Radarr, or Lidarr recorded for a file that a task replaced with its output at another path.
+         * Optional for the tests that need none, and the container names it.
+         */
+        private readonly ?KeptFileRecords           $fileRecords = null,
     ) {}
 
     /**
@@ -214,6 +220,11 @@ class OutputFileReconciler
                 $mediaFileIdsToRepopulate[] = $newId;
                 $fateHandled = true;
                 $renames[] = ['oldPath' => $originalPath, 'newPath' => $replacement->installedPath];
+                // The media manager still records the old path, and its library scan would make the new file a record
+                // of its own, so the new file is to have the record of the file it replaced.
+                if ($replacement->installedPath !== $originalPath) {
+                    $this->fileRecords?->keepReplaced($originalPath, $replacement->installedPath)->log($this->resultHandler, __METHOD__);
+                }
                 // A path change on the install means the file was renamed as well as
                 // rewritten. An identical path is an in-place content replacement.
                 $oldId = $runHistoryIds[spl_object_id($taskRunFile)]['inputId'] ?? null;

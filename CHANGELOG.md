@@ -1399,6 +1399,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
+  file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
+  Sonarr and Radarr made the new file a record of their own at their next library scan, and its
+  quality, revision, languages, release group, and edition were read from the new file name and the
+  picture. The new file now keeps the details and the episode or movie of the file it replaced, both
+  at Install and when you accept it in Staged Files.
 - **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
   file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
   Rename gave the old file name back while the file kept the detail the new name had stated. Undo

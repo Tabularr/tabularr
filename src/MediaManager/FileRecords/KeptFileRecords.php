@@ -78,6 +78,34 @@ class KeptFileRecords
      */
     public function keep(array $moves, RenamedFilePlace $place, int $undoes = 0): Result
     {
+        return $this->keepAll($moves, $place, $undoes, false);
+    }
+
+    /**
+     * Does the same as {@see keep()} for a file that a task replaced with its output at another path, once the
+     * output is in place: Convert to MKV installs an MP4 as an MKV, a version tag gives a remuxed file a new file
+     * name, and Join Video Parts installs the first part as the joined file. The media manager still records the
+     * old path, and its next library scan would make the new file a record of its own from its name and its
+     * picture, so the new file gets the details and the episode, the movie, or the tracks of the file it replaced.
+     *
+     * @return Result<null>
+     */
+    public function keepReplaced(string $oldPath, string $newPath): Result
+    {
+        if (PathNormalizer::onDiskKey($oldPath) === PathNormalizer::onDiskKey($newPath)) {
+            return Result::noOp('A file replaced at its own path keeps its record.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->keepAll([$oldPath => $newPath], RenamedFilePlace::Held, 0, true);
+    }
+
+    /**
+     * @param array<array-key, string> $moves
+     * @param bool $isInPlace Whether each file is at its new path already, as a task's output that replaced it is, which is then the one written down.
+     * @return Result<null>
+     */
+    private function keepAll(array $moves, RenamedFilePlace $place, int $undoes, bool $isInPlace): Result
+    {
         $rows = [];
         $titles = [];
         foreach ($moves as $oldPath => $newPath) {
@@ -95,7 +123,7 @@ class KeptFileRecords
             }
             $titlePath = $this->titlePaths->getTitlePath($newPath);
             $records = $titlePath === '' ? null : $this->recordsOf($titlePath);
-            $file = self::fileAt($oldPath);
+            $file = self::fileAt($isInPlace ? $newPath : $oldPath);
             if ($records === null || $records->isNoOp() || $file === null) {
                 // A file that goes where no media manager records it needs no earlier record either.
                 if ($row->id > 0) {

@@ -17,6 +17,7 @@ use App\Library\Services\LiveFileRegistrar;
 use App\Library\Services\ProcessedFileLineageService;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaProcessing\Pipeline\Models\FileReplacement;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Plexmatch\PlexmatchUpkeep;
@@ -86,7 +87,7 @@ final class OutputFileReconcilerTest extends TestCase
         return $upkeep;
     }
 
-    private function reconciler(?MediaFileRepository $mediaFileRepository = null): OutputFileReconciler
+    private function reconciler(?MediaFileRepository $mediaFileRepository = null, ?KeptFileRecords $fileRecords = null): OutputFileReconciler
     {
         $titlePathResolver = self::createStub(TitlePathResolver::class);
         $titlePathResolver->method('getTitlePath')->willReturn($this->titlePath);
@@ -137,6 +138,7 @@ final class OutputFileReconcilerTest extends TestCase
             $this->logger ?? self::createStub(LoggerInterface::class),
             $this->upkeep(),
             $releaseRepository,
+            fileRecords: $fileRecords,
         );
     }
 
@@ -927,6 +929,32 @@ final class OutputFileReconcilerTest extends TestCase
                 'new_name' => 'Episode [CMv1].mkv',
             ],
         ], $this->releaseCarryOvers);
+    }
+
+    /**
+     * A file a task installed at another path, as Convert to MKV installs an MP4 and a version tag names a remuxed
+     * file, keeps what Sonarr, Radarr, or Lidarr recorded for the file it replaced, and a file replaced at its own path
+     * keeps its record anyway.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['/library/Show/Episode.mkv', 1])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/library/Show/Episode [CMv1].mp4', 1])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/library/Show/Episode.mp4', 0])]
+    public function testAFileInstalledUnderAnotherPathHasTheRecordOfTheFileItReplacedKept(string $installed, int $kept): void
+    {
+        $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(Result::successWithInt(0));
+        $original = '/library/Show/Episode.mp4';
+        $item = $this->item($original);
+        $item->recordReplacement(FileReplacement::make($original, $installed, null))
+            ->log(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $ctx = new BatchContext([$item]);
+        $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()->build());
+        $this->lineage->method('recordProcessedReplacement')
+            ->willReturn(Result::successWithArray(['old_media_file_id' => 10, 'new_media_file_id' => 20]));
+        $records = $this->createMock(KeptFileRecords::class);
+        $records->expects($this->exactly($kept))->method('keepReplaced')->with($original, $installed)->willReturn(Result::success());
+
+        $runHistoryIds = [spl_object_id($item) => ['inputId' => 10, 'outputId' => null]];
+        $this->reconciler(fileRecords: $records)->reconcile([$item], $ctx, $runHistoryIds);
     }
 
     public function testReplacementInPlaceEmitsContentReplacedFact(): void
