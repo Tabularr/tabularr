@@ -217,7 +217,7 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
         if ($installed->isFailure()) {
             return Result::fileSystemFailure('Could not install the file with its new audio tracks')->withCause($installed);
         }
-        $report = $this->addedReport($choice['sources'], $added, false, $choice['unsure'])->withAdjustment($adjustment);
+        $report = $this->addedReport($choice['sources'], $added, false, $choice['unsure'], $review)->withAdjustment($adjustment);
         $outcome = (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate()->report($report)->build();
 
         return Result::successWithObject($review === null ? $outcome : $outcome->needingALook($review));
@@ -489,10 +489,13 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
     }
 
     /**
+     * A run that holds the file for a look gives its review reason as the sentence about the main
+     * track, because both say the same thing and Staged Files shows a sentence that is the reason once.
+     *
      * @param list<TrackSnapshot> $sources
      * @param list<AddedAudioTrack> $added
      */
-    private function addedReport(array $sources, array $added, bool $dryRun, ?string $unsure): FileReport
+    private function addedReport(array $sources, array $added, bool $dryRun, ?string $unsure, ?string $review = null): FileReport
     {
         $verb = $dryRun ? 'Would add' : 'Added';
         $items = [];
@@ -506,6 +509,6 @@ abstract class AbstractAddAudioTrackTask extends AbstractBatchProcessor
             ->withDetail(FileReportDetail::tags($verb, $items, FileReportTagTone::Added)->withFormats(TrackLabel::formats($sources)));
 
         // Each main track the sentence names is one of the sources.
-        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text('Tabularr is unsure of the main track, because ' . $unsure . '.')->withFormats(TrackLabel::formats($sources)));
+        return $unsure === null ? $report : $report->withDetail(FileReportDetail::text($review ?? 'Tabularr is unsure of the main track, because ' . $unsure . '.')->withFormats(TrackLabel::formats($sources)));
     }
 }

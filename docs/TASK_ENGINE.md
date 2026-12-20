@@ -1745,7 +1745,6 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
 | `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails and refuses a file staged beside the original, such as a cover, when a file took its name, the file at its name is gone, or that file changed since staging, saying which: every refusal carries a `StagedInstallRefusal`, so the run's row leads with a sentence of that kind that names no file and the failures box groups by it, and the installer's sentence that names the file is the cause, in the file's details. It writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
-| [Ask Connections to Rescan](../site/content/manual/connection-tasks/ask-connections-to-rescan.md) | `ask-connections-to-rescan` | `eb7dd9e5` | `AskConnectionsToRescan` |
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
@@ -1764,7 +1763,11 @@ putting in place now, so the page shows it with an Installing label through
 `StagedOutputRepository::idsBeingInstalled()`. Such a row waits for nobody, so every read that
 counts waiting rows leaves it out: `countWaiting()` for the top bar, `waitingSummary()` for the
 page's totals, its chips, and its menu of runs, `countsByJob()` for the count of a run on the Task
-Dashboard, and `totalBytes()` for the size warning. Every other row counts, with or without a
+Dashboard, and `totalBytes()` for the size warning. `waitingPage()` leaves it out of the list and the
+pager too, so each number stands over exactly that many rows, and gives it apart with the first page,
+which draws it under the heading Being installed now, above the rows under Waiting for approval. A
+filter on a task, a run, or a file name narrows both lists, and Needs a look shows no row that is
+being installed. Every other row counts, with or without a
 review reason, while its run works and after it. `review_reason` is NULL on most rows, so the
 condition compares it with `IS NOT`, because an `=` inside a NOT would leave those rows out while
 their run works.
@@ -1783,7 +1786,13 @@ file the install moves is named in the row with the path it moves to, and Accept
 and writes the list back with `StagedOutputRepository::replaceFiles()` before its first move. A
 run stopped partway through the install leaves that row, so the output waits on the Staged Files
 page, where Accept puts the rest in place, because `StagedOutputInstaller` passes over every move
-already made. A failed split install that placed nothing deletes the row and discards the parts,
+already made. Such a row starts to wait when its run ends, although no row changes then, so each
+write that ends a started run calls `StagedOutputNotifier::runsEnded()` after it, which publishes
+`StagedOutputsChangedEvent` once when the run left such a row and nothing for any other run. A
+service that stops ends its runs while the connection to the pages goes down too, so Staged Files and
+the top bar's counts also read again when a page's connection opens. A run
+whose install succeeds sends no message of its own, so a page that read the list during the install
+reads it again when the run's progress names another file or its end, which `staged-files.js` hears. A failed split install that placed nothing deletes the row and discards the parts,
 and one that placed a part keeps the row and the parts' temps. A failed join install puts every
 move back through `JoinedInstallUndo` and deletes the row, and keeps it only when a move could
 not be put back. `idsBeingAccepted()` also names a row with that reason while its run has not

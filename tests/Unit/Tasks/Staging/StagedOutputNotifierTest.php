@@ -45,6 +45,21 @@ final class StagedOutputNotifierTest extends TestCase
         self::assertSame([true, true], [$lookup->isHandled(), $publication->isHandled()]);
     }
 
+    /** A run that leaves no output partly in place ends without a message here. */
+    public function testOnlyTheEndOfARunThatLeftAnInstallUnfinishedIsPublished(): void
+    {
+        foreach ([[true, 1], [false, 0]] as [$left, $messages]) {
+            $repository = $this->createMock(StagedOutputRepository::class);
+            $repository->expects(self::once())->method('anyInstallLeftBy')->with([12, 13])->willReturn(Result::successWithBool($left));
+            $repository->method('countWaiting')->willReturn(Result::successWithInt(1));
+            $publisher = $this->createMock(MercurePublisher::class);
+            $publisher->expects(self::exactly($messages))->method('publishEvent')
+                ->with(MercureTopics::tasks(), self::isInstanceOf(StagedOutputsChangedEvent::class))->willReturn(Result::success('Published.'));
+
+            (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->runsEnded([12, 13]);
+        }
+    }
+
     public function testAFailedCountLookupIsLoggedAndPublishesNothing(): void
     {
         $lookup = Result::databaseFailure('Count unavailable.');

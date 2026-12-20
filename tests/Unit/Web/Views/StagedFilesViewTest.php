@@ -702,12 +702,46 @@ final class StagedFilesViewTest extends TestCase
             reviewReason: StagedOutputRepository::INSTALL_UNFINISHED,
         )], installing: [9 => true]);
 
-        self::assertStringNotContainsString('No files are waiting for approval.', $html);
-        self::assertStringContainsString('data-staged-row data-id="9"', $html);
+        self::assertMatchesRegularExpression('~id="staged-group-installing"[^>]*><span role="cell" aria-colspan="5">Being installed now</span></div>\s*<div class="sf-item is-accepting" data-staged-row data-id="9"~', $html);
+        self::assertStringContainsString('No files are waiting for approval.', $html, 'The list of the rows that wait is empty, as All 0 says.');
+        self::assertStringNotContainsString('staged-group-waiting', $html);
+        self::assertStringNotContainsString('staged-files-pagination', $html, 'The pager counts the rows that wait, and there are none.');
         self::assertStringContainsString('Installing', $html);
         self::assertMatchesRegularExpression('~All <b class="chip__count">0</b>~', $html);
         self::assertStringNotContainsString('<dt>Waiting</dt>', $html);
         self::assertStringNotContainsString('sf-warnline', $html, 'the reason says the run stopped, which is not true while it installs');
+    }
+
+    /** The rows that wait follow the rows being installed under a heading of their own, and every number counts the rows under that heading. */
+    public function testTheRowsThatWaitStandApartFromTheOneBeingInstalled(): void
+    {
+        $row = static fn(int $id, ?string $reason = null): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Show S01E0' . $id . '.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:0' . $id,
+            reviewReason: $reason,
+        );
+        $rows = [$row(1), $row(2, StagedOutputRepository::INSTALL_UNFINISHED), $row(3)];
+
+        $html = $this->render($rows, installing: [2 => true]);
+        preg_match_all('~<div class="sf-group" id="([a-z-]+)"|data-staged-row data-id="(\d+)"~', $html, $found, PREG_SET_ORDER);
+        self::assertSame(
+            ['staged-group-installing', '2', 'staged-group-waiting', '3', '1'],
+            array_map(static fn(array $match): string => $match[2] ?? $match[1] ?? '', $found),
+        );
+        self::assertMatchesRegularExpression('~All <b class="chip__count">2</b>~', $html);
+        self::assertStringContainsString('of 2 files', $html);
+
+        $searched = $this->render($rows, query: new StagedFilesQuery(search: 's01e02'), installing: [2 => true]);
+        self::assertStringContainsString('No other staged file matches this filter.', $searched);
+        self::assertStringNotContainsString('sf-group', $this->render($rows), 'With nothing being installed the list needs no headings.');
     }
 
     /** The folder is the file name's tooltip rather than a line of its own. */
@@ -820,7 +854,7 @@ final class StagedFilesViewTest extends TestCase
         $page = $table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)->getValue();
         self::assertInstanceOf(WaitingRowsSummary::class, $summary);
         self::assertIsArray($page);
-        /** @var array{total: int, page: int, rows: list<StagedOutput>} $page */
+        /** @var array{total: int, page: int, rows: list<StagedOutput>, installing: list<StagedOutput>} $page */
         $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($summary, $page, [], $beingAccepted, $query, $installing);
 
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['staged' => $staged]);
@@ -828,15 +862,101 @@ final class StagedFilesViewTest extends TestCase
 
     /**
      * The totals above the list, Waiting, Originals, Outputs, and Change, each stay on one line,
-     * and the sentence beside them gives way, because a total that wraps reads as two values.
+     * and the sentence beside them gives way, because a total that wraps reads as two values. A
+     * whole total goes to a second line only when the sentence has no more room to give.
      */
-    public function testTheTotalsNeverWrap(): void
+    public function testNoTotalBreaksInTwo(): void
     {
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/staged-files.css');
 
         self::assertMatchesRegularExpression('~
-\.sf-totals \{[^}]*flex: none;~s', $css, 'The totals keep their width beside the sentence.');
+\.sf-head > div \{[^}]*flex: 1 1 0;~s', $css, 'The sentence gives way to the totals.');
         self::assertMatchesRegularExpression('~
 \.sf-stat \{[^}]*white-space: nowrap;~s', $css, 'A total and its label stay on one line.');
+    }
+
+    /**
+     * Every cell of a row starts on the first line, whatever the row's height and however narrow
+     * the window is. Each text of that line is as tall as `--sf-first-line`, the checkbox stands in
+     * a box of that height, and the buttons, which are taller, start above it by half of what they
+     * are taller. Below 960 px the sizes, the date, and the buttons stand on a second line, which
+     * is as tall as the buttons, so there they need no lift.
+     */
+    public function testEveryCellOfARowStartsOnItsFirstLineAtEachWidth(): void
+    {
+        [$wide, $narrow] = self::stylesAtBothWidths();
+        foreach ([
+            ['.sf-row', 'align-items: start'], ['.sf-row', '--sf-first-line: 1.25rem'],
+            ['.sf-check-cell', 'height: var(--sf-first-line)'], ['.sf-check-cell', 'align-items: center'],
+            ['.sf-name', 'line-height: var(--sf-first-line)'], ['.sf-size-line', 'line-height: var(--sf-first-line)'],
+            ['.sf-date', 'line-height: var(--sf-first-line)'],
+            ['.sf-actions', 'margin-top: calc((var(--sf-first-line) - var(--ctl-height-sm)) / 2)'],
+        ] as [$selector, $declaration]) {
+            self::assertStringContainsString($declaration . ';', self::styleRule($wide, $selector), $selector);
+        }
+        foreach ([
+            ['.sf-row', '"check file file file"'], ['.sf-row', '".     size date actions"'],
+            ['.sf-check-cell', 'grid-area: check;'], ['.sf-file', 'grid-area: file;'], ['.sf-size', 'grid-area: size;'],
+            ['.sf-size', 'align-self: center;'], ['.sf-date', 'grid-area: date;'], ['.sf-date', 'align-self: center;'],
+            ['.sf-actions', 'grid-area: actions;'], ['.sf-actions', 'margin-top: 0;'],
+        ] as [$selector, $declaration]) {
+            self::assertStringContainsString($declaration, self::styleRule($narrow, $selector), $selector . ' below 960 px');
+        }
+    }
+
+    /**
+     * A long text stays inside its column and can be read whole: a reason and a note, and a task's
+     * name with no space in it, break where the line ends, the tags wrap, the file's column gives
+     * way before the others, and a chip is never wider than the page.
+     */
+    public function testALongTextStaysInsideItsColumn(): void
+    {
+        [$wide] = self::stylesAtBothWidths();
+        foreach ([
+            [".sf-noteline > span,\n.sf-warnline > span", 'min-width: 0;'], [".sf-noteline > span,\n.sf-warnline > span", 'overflow-wrap: anywhere;'],
+            ['.sf-task-name', 'min-width: 0;'], ['.sf-task-name', 'overflow-wrap: anywhere;'],
+            ['.sf-meta', 'flex-wrap: wrap;'], ['.sf-tags', 'flex-wrap: wrap;'], ['.sf-filters > .chip', 'max-width: 100%;'],
+            ['.sf-pill-name', 'text-overflow: ellipsis;'], ['.sf-totals', 'flex-wrap: wrap;'],
+            ['.sf-list', 'grid-template-columns: calc(var(--space-10) + 28px) minmax(0, 1fr) minmax(170px, max-content) minmax(100px, max-content) auto;'],
+        ] as [$selector, $declaration]) {
+            self::assertStringContainsString($declaration, self::styleRule($wide, $selector), $selector);
+        }
+        $name = str_repeat('EncodeEveryFilm', 8);
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('get')->willReturn(null);
+        $html = $this->render([new StagedOutput(1, 12, $name, 41, '/tv/a.mkv', 2000, 1, [], 1000, '2026-12-20 10:00:00')], registry: $registry);
+        self::assertMatchesRegularExpression('~<button [^>]*data-task="' . $name . '"[^>]*title[^>]*' . $name . '[^>]*>~', $html, 'The title of a chip gives the name its end is cut from.');
+    }
+
+    /** The size heading holds two sorts under one `aria-sort`, so the button that is applied says so. */
+    public function testAScreenReaderHearsWhichSortOfTheSizeHeadingIsAppliedAndWhichFileAcceptInstalls(): void
+    {
+        $rows = [new StagedOutput(1, 12, 'remux', 41, '/tv/a.mkv', 2000, 1, [], 1000, '2026-12-20 10:00:00')];
+        foreach (['size' => ['Size, sorted', '%, sorted'], 'percent' => ['%, sorted', 'Size, sorted']] as $sort => [$said, $silent]) {
+            $html = $this->render($rows, [], new StagedFilesQuery(sort: $sort));
+            self::assertStringContainsString('aria-label="' . $said . '"', $html);
+            self::assertStringNotContainsString('aria-label="' . $silent . '"', $html);
+        }
+        $html = $this->render($rows);
+        self::assertStringNotContainsString(', sorted"', $html, 'The heading of the date alone says its own order.');
+        self::assertStringContainsString('data-row-action="accept" aria-label="Accept a.mkv"', $html);
+    }
+
+    /** @return array{string, string} The page's styles at every width, and those below 960 px alone. */
+    private static function stylesAtBothWidths(): array
+    {
+        $css = str_replace("\r\n", "\n", (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/staged-files.css'));
+        self::assertSame(1, preg_match('~\n@media \(width < 960px\) \{\n(.*?)\n\}\n~s', $css, $narrow), 'The stacked layout starts below 960 px.');
+
+        return [(string) strstr($css, "\n@media", true), (string) preg_replace('~^ {4}~m', '', "\n" . ($narrow[1] ?? ''))];
+    }
+
+    /** The declarations of the rule whose selector list is exactly `$selector`. */
+    private static function styleRule(string $css, string $selector): string
+    {
+        $found = preg_match('~(?:^|\n)' . preg_quote($selector, '~') . ' \{\n(.*?)\n\}~s', $css, $rule);
+        self::assertSame(1, $found, $selector . ' has a rule.');
+
+        return $rule[1] ?? '';
     }
 }

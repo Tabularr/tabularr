@@ -696,7 +696,9 @@ All notable changes to this project are documented here. The format follows
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
   it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
-  the date has a column and a heading of its own.
+  the date has a column and a heading of its own. A file that a run is installing right now stands above
+  the list under Being installed now, so the number on each chip is the number of files under Waiting
+  for approval. A task's long name stays inside its column and its chip.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1450,6 +1452,24 @@ All notable changes to this project are documented here. The format follows
   for your approval was left out of the number in the top bar until its run ended, and the number on
   the Staged Files page counted a file that a split or a join was still putting in place. The button,
   the page, its chips, and the Task Dashboard now count the same files.
+- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a split
+  or a join was stopped, failed, or lost its worker while it put its parts in place, an open Staged
+  Files page could go on showing the file as being installed, with Accept and Reject turned off, and the
+  number on the Staged button was one short until the page was loaded again. Every open page now reads
+  again when such a run ends, after a restart of Tabularr too, so the row says why it waits and can be
+  accepted or rejected. A file that was installed well now also leaves an open page by itself.
+- **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
+  Runs, its question spoke of one task and one run whichever files were selected. It now says that
+  the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
+- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** With a
+  larger font set in the browser, the last totals ran past the right edge of a narrow window, where
+  nothing could show them. They now go to a second line when they do not fit beside the sentence.
+- **UI — A screen reader names the file that Accept installs and the sort that the size heading
+  applies.** In Staged Files, each row's Accept said only "Accept", and the heading that holds the
+  percentage and size sorts did not say which of the two was applied.
+- **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
+  gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
+  the button it was on and an open preview started over.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you
