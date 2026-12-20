@@ -112,6 +112,8 @@ When one of the files cannot be renamed, such as one that another program holds 
 
 {task:c5a94e17} finishes the trade when the run stops in the middle of it.
 
+Jellyfin then finds another file at each path, so about a minute after the trade it deletes the seek previews of those videos, which it keeps in their `.trickplay` folders. It makes them again the next time its scheduled task *Generate Trickplay Images* runs, which is at 3 in the morning unless you changed that.
+
 ### A run stopped between a video and its subtitles
 
 The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, {task:c5a94e17} gives those files the video's new name by itself within a minute, and *Undo Rename* of the stopped run puts them back with the video. [A run stopped between a video and its subtitles](../rename-tasks/rename-from-template.md#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.

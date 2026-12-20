@@ -115,6 +115,9 @@ class StoppedNameTrades
     private function follow(StoppedRenamePass $pass, OwedNameTrade $trade, NameTradeEnd $end): void
     {
         $videos = self::videosOf($trade, $end);
+        // The library still lists such a file at the path it was to get, so the next library scan finds it
+        // where it is now and it keeps its history, but nobody is told that it has that name.
+        $gone = array_filter($videos, $this->nameTrades->isGoneFrom(...));
         $renamed = array_filter($videos, static fn(string $now, string|int $before): bool => $now !== (string) $before, ARRAY_FILTER_USE_BOTH);
         $moves = $renamed;
         $beside = [];
@@ -132,7 +135,7 @@ class StoppedNameTrades
             if ($trade->restores) {
                 $this->shortenedNames->putBackTogether($renamed)->log($this->resultHandler, __METHOD__);
             }
-            $this->runRecord->write($trade->note->jobId, $trade->note, $trade->isHoldAlone() ? [] : $videos, $beside, !$trade->isHoldAlone());
+            $this->runRecord->write($trade->note->jobId, $trade->note, $trade->isHoldAlone() ? [] : array_diff_key($videos, $gone), $beside, !$trade->isHoldAlone());
             $this->owedTrades->rows->followed($trade->id)->log($this->resultHandler, __METHOD__);
         }
         if ($trade->note->asks) {
@@ -141,7 +144,7 @@ class StoppedNameTrades
             }
         }
         $this->logger->info('A stopped run left files that were trading names, and each has a name of its own now: ' . implode(', ', array_map(LogText::path(...), $end->at)) . '.', LogCategory::forClass(self::class));
-        $pass->renames[] = new StoppedRename($trade->note->jobId, $videos, array_sum(array_map(count(...), $beside)), null, true, !$trade->isHoldAlone());
+        $pass->renames[] = new StoppedRename($trade->note->jobId, array_diff_key($videos, $gone), array_sum(array_map(count(...), $beside)), null, true, !$trade->isHoldAlone(), array_map(strval(...), array_keys($gone)));
         $pass->ends[] = function () use ($trade): void {
             $this->owedTrades->rows->delete($trade->id)->log($this->resultHandler, __METHOD__);
         };

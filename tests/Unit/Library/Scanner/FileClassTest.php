@@ -20,10 +20,11 @@ final class FileClassTest extends TestCase
         self::assertSame('changed', FileClass::Changed->value);
         self::assertSame('new', FileClass::New->value);
         self::assertSame('unanswered', FileClass::Unanswered->value);
+        self::assertSame('in_trade', FileClass::InTrade->value);
     }
 
     public function testEnumCount(): void
     {
-        self::assertCount(9, FileClass::cases());
+        self::assertCount(10, FileClass::cases());
     }
 }

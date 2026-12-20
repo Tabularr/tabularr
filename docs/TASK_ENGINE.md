@@ -523,6 +523,12 @@ together at the moment they landed, so a canceled run, a run with several worker
 find the whole ring done or the whole ring left. Where one file of a ring cannot be renamed, `RingStop`
 names it, and every file of the ring keeps its name and says which one stopped it and why.
 
+A video waits only after everything beside it waits, and takes its new name before anything beside it
+does. No subtitle or NFO file is therefore ever at the name of a video that is not there, which matters
+because a library scan of Sonarr or Radarr that finds a video gone deletes the files it knows beside it.
+A library scan of Tabularr leaves the files of an unfinished trade as they are, see
+[LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#files-that-trade-names-are-left-as-they-are).
+
 `FileTransfer::isThere()` reads those names. An NFS client keeps showing the old name of a file for more
 than a minute after a process was killed in the middle of the rename, and finds the file at both names,
 while a listing of the folder is right at once, so a name counts only while the folder lists it. Undo,
@@ -2487,6 +2493,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Find Unrecorded Trash Files](../site/content/manual/system-tasks/find-unrecorded-trash-files.md) | `find-unrecorded-trash-files` | `ee46c31f` | `FindUnrecordedTrashSystemTask` |
 | [Finish Media Server Reads](../site/content/manual/system-tasks/finish-media-server-reads.md) | `finish-media-server-reads` | `aaae34bd` | `FinishMediaServerReadsSystemTask` |
 | [Finish Restores](../site/content/manual/system-tasks/finish-restores.md) | `finish-restores` | `8e1ef84d` | `FinishRestoresSystemTask` |
+| [Finish Stopped Renames](../site/content/manual/system-tasks/finish-stopped-renames.md) | `finish-stopped-renames` | `c5a94e17` | `FinishStoppedRenamesSystemTask` |
 | [Get Latest from All Emby Libraries](../site/content/manual/system-tasks/get-latest-from-all-emby-libraries.md) | `get-latest-from-all-emby-libraries` | `17fdcb5c` | `MediaServerSyncSystemTask` |
 | [Get Latest from All Jellyfin Libraries](../site/content/manual/system-tasks/get-latest-from-all-jellyfin-libraries.md) | `get-latest-from-all-jellyfin-libraries` | `506e6fc9` | `MediaServerSyncSystemTask` |
 | [Get Latest from All Plex Libraries](../site/content/manual/system-tasks/get-latest-from-all-plex-libraries.md) | `get-latest-from-all-plex-libraries` | `e2c0a608` | `MediaServerSyncSystemTask` |
@@ -2522,7 +2529,6 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Rebuild Title Metadata](../site/content/manual/system-tasks/rebuild-title-metadata.md) | `rebuild-title-metadata` | `ea85805a` | `RebuildTitleMetadataSystemTask` |
 | [Record Trash Drives](../site/content/manual/system-tasks/record-trash-drives.md) | `record-trash-drives` | `07c478db` | `FindTrashFoldersSystemTask` |
 | [Record Trash Moves](../site/content/manual/system-tasks/record-trash-moves.md) | `record-trash-moves` | `54415b89` | `RecordTrashMovesSystemTask` |
-| [Finish Stopped Renames](../site/content/manual/system-tasks/finish-stopped-renames.md) | `finish-stopped-renames` | `c5a94e17` | `FinishStoppedRenamesSystemTask` |
 | [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md) | `restore-backup-copy` | `7a631241` | `BackupCopyRestoreSystemTask` |
 | [Restore File Version](../site/content/manual/system-tasks/restore-file-version.md) | `restore-file-version` | `397a792f` | `FileRestoreSystemTask` |
 | [Restore Watch History](../site/content/manual/system-tasks/restore-watch-history.md) | `restore-watch-history` | `56b77da5` | `WatchHistoryRestoreSystemTask` |

@@ -593,6 +593,12 @@ class NameTrades
         return $this->fileTransfer->isThere($move->newPath);
     }
 
+    /** Whether something else took the file away from the path the trade gave it, while the folder is there. */
+    public function isGoneFrom(string $path): bool
+    {
+        return is_dir(WindowsLongPath::forPhp(dirname($path))) && !$this->fileTransfer->isThere($path);
+    }
+
     /**
      * Ends each move to another folder that a stopped run had copied and whose source it had not
      * removed yet, so the same file is not counted at both names. Only the file the row names as on

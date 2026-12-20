@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Library\Rename\StoppedRename;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
@@ -74,7 +75,7 @@ final class FinishStoppedRenamesSystemTask implements ExecutableTask
         $isNewWait = array_any($renames, static fn(StoppedRename $rename): bool => $rename->why !== null && $rename->isNews);
         $message = trim($notTold . ' ' . match (true) {
             $sentences !== [] => implode(' ', $sentences),
-            $waits            => 'The files of a stopped run still wait for their file names, for the reason the Status page shows.',
+            $waits            => NameMark::fromStars('The files of a stopped run still wait for their file names, for the reason the *Status* page shows.'),
             default           => 'No stopped run left a file without its file name.',
         });
 

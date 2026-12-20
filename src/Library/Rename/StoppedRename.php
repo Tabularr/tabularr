@@ -17,6 +17,7 @@ final readonly class StoppedRename
      * @param string|null $why Why it is not finished yet, as it reads after "because", or null when it is.
      * @param bool $isNews Whether nobody was told yet, as a person was when an earlier attempt failed for the same reason.
      * @param bool $isTrade Whether the videos traded names, rather than one whose subtitles and other files follow it.
+     * @param list<string> $gone The path before the run of each video that is at neither its name nor in its hidden folder, because something else moved it.
      */
     public function __construct(
         public int $jobId,
@@ -25,6 +26,7 @@ final readonly class StoppedRename
         public ?string $why,
         public bool $isNews,
         public bool $isTrade,
+        public array $gone = [],
     ) {}
 
     /** Whether each video has the path it had before the run. */

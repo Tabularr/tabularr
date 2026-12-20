@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Rename;
 
+use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 
 /**
@@ -15,12 +16,6 @@ use App\Core\Utils\Cast;
  */
 final readonly class OwedRenameNote
 {
-    /** The seconds until the next attempt after the first one that could not finish a row. */
-    private const int FIRST_RETRY_SECONDS = 30;
-
-    /** The longest time between two attempts, so a disk that is back or a file that was closed is noticed soon. */
-    private const int LONGEST_RETRY_SECONDS = 900;
-
     /**
      * @param int $jobId The run that wrote the row, or 0 for one without a job.
      * @param bool $asks Whether that run asks connections to rescan.
@@ -72,6 +67,6 @@ final readonly class OwedRenameNote
     /** The seconds between the attempt number `$tries` and the one after it. */
     public static function secondsAfter(int $tries): int
     {
-        return min(self::LONGEST_RETRY_SECONDS, self::FIRST_RETRY_SECONDS * 2 ** min(10, max(0, $tries - 1)));
+        return min(SettingsRegistry::STOPPED_RENAME_LONGEST_RETRY_SECONDS, SettingsRegistry::STOPPED_RENAME_FIRST_RETRY_SECONDS * 2 ** min(10, max(0, $tries - 1)));
     }
 }

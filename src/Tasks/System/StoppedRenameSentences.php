@@ -25,6 +25,7 @@ final class StoppedRenameSentences
     {
         $traded = [];
         $kept = [];
+        $gone = [];
         $followed = [];
         $sentences = [];
         foreach ($renames as $rename) {
@@ -36,6 +37,7 @@ final class StoppedRenameSentences
                 $followed[] = $rename;
                 continue;
             }
+            array_push($gone, ...array_map(basename(...), $rename->gone));
             foreach ($rename->videos as $before => $now) {
                 if ($now === (string) $before) {
                     $kept[] = basename($now);
@@ -44,8 +46,8 @@ final class StoppedRenameSentences
                 }
             }
         }
-        if ($traded !== [] || $kept !== []) {
-            $count = count($traded) + count($kept);
+        if ($traded !== [] || $kept !== [] || $gone !== []) {
+            $count = count($traded) + count($kept) + count($gone);
             array_unshift($sentences, sprintf(
                 '%s ended while %s were trading file names. %s',
                 $run,
@@ -53,6 +55,7 @@ final class StoppedRenameSentences
                 implode(' ', array_filter([
                     $traded === [] ? '' : 'Tabularr finished the trade: ' . self::some($traded) . '.',
                     $kept === [] ? '' : ($traded === [] ? 'No file was renamed yet, so each has its old file name: ' : 'These have their old file name: ') . self::some($kept) . '.',
+                    $gone === [] ? '' : 'Tabularr did not find these where it put them, and if you moved them, they stay where you put them: ' . self::some($gone) . '.',
                 ])),
             ));
         }

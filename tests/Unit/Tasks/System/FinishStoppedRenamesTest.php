@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\SidecarMove;
@@ -25,10 +26,10 @@ use App\Tasks\System\StoppedRenamesDuty;
 use App\Tasks\System\StoppedRenameSentences;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Library\OwedNameTradesFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
-use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Tasks\TaskKeys;
 
 /** A run that ended in the middle of a rename is finished with nobody starting anything. */
@@ -130,7 +131,7 @@ final class FinishStoppedRenamesTest extends TestCase
         ];
         yield 'a reason that was told' => [
             [new StoppedRename(0, ['/s/E01.mkv' => '/s/E02.mkv'], 0, 'the folder /s is not there now', false, true)],
-            'The files of a stopped run still wait for their file names, for the reason the Status page shows.',
+            NameMark::fromStars('The files of a stopped run still wait for their file names, for the reason the *Status* page shows.'),
             false,
             false,
         ];

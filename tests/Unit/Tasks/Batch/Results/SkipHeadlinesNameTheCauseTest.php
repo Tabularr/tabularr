@@ -43,6 +43,7 @@ final class SkipHeadlinesNameTheCauseTest extends TestCase
         'src/Tasks/User/Manage/SplitMultiEpisodeFile.php::processItem' => 'The reason names the cut nothing confirms, and the lines are the notes of the search for it.',
         'src/Tasks/User/Metadata/AbstractMetadataLockTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
         'src/Tasks/User/Metadata/AbstractPlexmatchTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
+        'src/Tasks/User/Rename/RenameToEpisodeOrder.php::notInRun' => 'The reason says that the run does not hold every file of the series, and the lines name those files and why each was left out.',
         'src/Tasks/User/Subtitles/EditedTracksReport.php::withTracksLeft' => 'The reason says that no cue was edited or that the format cannot be written, and each line names a track under its own cause.',
         'src/Tasks/User/Subtitles/EmbedSubtitles.php::processItem' => 'The reason says the video carries every subtitle already, and the lines name the files left out and why they stay.',
     ];

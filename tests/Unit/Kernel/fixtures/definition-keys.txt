@@ -197,8 +197,8 @@ App\Library\Files\TrashedWithMoves
 App\Library\Health\LibraryWritabilityHealthCheck
 App\Library\Health\MissingLibraryRootHealthCheck
 App\Library\Health\OutsideLibraryFilesHealthCheck
-App\Library\Health\StoppedRenamesHealthCheck
 App\Library\Health\OwedRefreshHealthCheck
+App\Library\Health\StoppedRenamesHealthCheck
 App\Library\Identity\FilmPartStacks
 App\Library\Libraries\LibraryEditLock
 App\Library\Libraries\LibraryFirstScans
@@ -216,6 +216,7 @@ App\Library\Rename\TemplateContextSource
 App\Library\Rename\TemplateFieldValueSource
 App\Library\Restore\RestoreCompletionQueue
 App\Library\Restore\WaitingOutputs
+App\Library\Scanner\FileChangeClassifier
 App\Library\Scanner\FileSearch
 App\Library\Scanner\FollowedLinkRecord
 App\Library\Scanner\LibraryRootWait
