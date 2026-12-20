@@ -21,6 +21,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
 use App\Tasks\Batch\Contracts\ComparesSeasonFilesInterface;
+use App\Tasks\Batch\Contracts\KeepsFilesTogetherInterface;
 use App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface;
 use App\Tasks\Batch\Contracts\LeavesScopeUncheckedInterface;
 use App\Tasks\Batch\Contracts\NarrowsFoundFilesInterface;
@@ -307,7 +308,7 @@ class BatchProcessor
             try {
                 $batches = $unitBatches
                     ? array_map(static fn(ReportUnitGroup $group): array => $group->batch($unit), $unitGroups)
-                    : $this->fileDiscoverer->buildBatches($files, $effectiveMode);
+                    : $this->keptTogether()->merged($this->fileDiscoverer->buildBatches($files, $effectiveMode));
                 foreach ($batches as $batch) {
                     // Stop is asked between batches, because the signal that ends the worker can
                     // come late or never. The files not reached keep no outcome, and the worker
@@ -624,6 +625,7 @@ class BatchProcessor
                 }
             }
 
+            $together = $this->keptTogether();
             $perfMark = PerfTrace::mark();
             try {
                 $after = 0;
@@ -644,7 +646,15 @@ class BatchProcessor
                     if ($rows === []) {
                         break;
                     }
-                    if (!$this->workPage($rows, $list, $total, $groupTracker, $unitTracker, $itemProcessor, $unit, $unitBatches, $effectiveMode)) {
+                    $rows = array_values(array_filter($rows, static fn(array $row): bool => $together->isLeft($row['path'])));
+                    $ahead = $together->takeAhead(array_map(static fn(array $row): string => $row['path'], $rows));
+                    $others = $ahead === [] ? null : $list->rowsOf($ahead);
+                    if ($others?->isFailure() === true) {
+                        $this->logger->error('The run stopped before its next files, because their list could not be read: ' . $others->getMessage(), LogCategory::forClass(self::class));
+                        break;
+                    }
+                    $rows = [...$rows, ...$others?->getValue() ?? []];
+                    if ($rows !== [] && !$this->workPage($rows, $list, $total, $groupTracker, $unitTracker, $itemProcessor, $unit, $unitBatches, $effectiveMode, $together)) {
                         break;
                     }
                 }
@@ -688,6 +698,7 @@ class BatchProcessor
         ReportUnit $unit,
         bool $unitBatches,
         string $effectiveMode,
+        FilesKeptTogether $together,
     ): bool {
         $paths = array_map(static fn(array $row): string => $row['path'], $rows);
         $totals = $list->titleTotals(array_map(static fn(array $row): string => $row['title'], $rows));
@@ -721,7 +732,7 @@ class BatchProcessor
                 $batches[] = new ReportUnitGroup($one['key'], $one['label'], $one['titlePath'], $one['seasonKey'], $unitPaths)->batch($unit);
             }
         } else {
-            $batches = $this->fileDiscoverer->buildBatches($paths, $effectiveMode);
+            $batches = $together->merged($this->fileDiscoverer->buildBatches($paths, $effectiveMode));
         }
         foreach ($batches as $batch) {
             if ($this->deadline->stopAsked()) {
@@ -874,7 +885,12 @@ class BatchProcessor
         return true;
     }
 
-    /** Stops the run before its first file, because its list of files could not be saved. */
+    /** The files the processor keeps in one batch, once it has its files in order. */
+    private function keptTogether(): FilesKeptTogether
+    {
+        return new FilesKeptTogether($this->processorInterface instanceof KeepsFilesTogetherInterface ? $this->processorInterface->filesKeptTogether() : []);
+    }
+
     /**
      * Stops the run before its first file when every file needs a tool or a model that cannot run
      * here, with the sentence that names it and where to install it, so the run opens no file to
@@ -921,6 +937,7 @@ class BatchProcessor
         }
     }
 
+    /** Stops the run before its first file, because its list of files could not be saved. */
     private function listNotWritten(string $why): void
     {
         $this->processState->markListNotWritten($why);

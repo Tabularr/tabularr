@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
+use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
 use App\Core\Process\ExternalTool;
@@ -47,6 +48,7 @@ use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ReportFormatNames;
+use App\Tasks\Batch\Results\RingStop;
 use App\Tasks\Batch\Results\ShortenedNameReport;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Batch\Results\WrittenSubtitleTracksReport;
@@ -788,6 +790,82 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Claims the item with the other files of the ring it trades names with, and gives what keeps them
+     * from it, or null once the item holds them all. The files of a ring get their new names together
+     * or not at all, so each one is asked what an item of its own would be asked: whether the batch
+     * holds it, whether it may be written, whether a safety policy protects it, and whether another
+     * program has it open. A dry run asks the same and claims nothing.
+     *
+     * @param non-empty-list<string> $ring The item's path among them.
+     * @param list<string> $alongside The subtitles and other files that go with the files of the ring.
+     */
+    protected function claimRing(TaskRunFile $taskRunFile, array $ring, array $alongside): ?RingStop
+    {
+        $batch = $this->currentBatch;
+        $present = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch?->getTaskRunFiles() ?? []);
+        $inspector = $this->runOptions->isCheckFileUse() ? $batch?->getFileUseInspector() : null;
+        foreach ([...$ring, ...$alongside] as $path) {
+            $verdict = $inspector?->inspect($path);
+            if ($verdict?->isInUse() === true) {
+                return new RingStop($path, $verdict->describe(), $verdict);
+            }
+        }
+        foreach ($ring as $path) {
+            $refusal = $this->readOnlyRefusalAt($path, $batch);
+            if ($refusal !== null) {
+                return new RingStop($path, $refusal);
+            }
+            $protected = $this->protectionAt($path, $batch);
+            if ($protected !== null) {
+                return new RingStop($path, $protected);
+            }
+            if ($batch !== null && !in_array($path, $present, true)) {
+                return new RingStop($path, $batch->whyLeftOut($path) ?? 'This run does not rename it.');
+            }
+        }
+        $claimed = $this->claimFileForMutation($taskRunFile, [...array_values(array_diff($ring, [$taskRunFile->getRealPath()])), ...$alongside]);
+
+        return $claimed->isFailureOrNoOp() ? new RingStop($taskRunFile->getRealPath(), ReaderMessage::of($claimed), $this->itemFileUseVerdict) : null;
+    }
+
+    /** Why a safety policy keeps the file at `$path` from this run's change, in words a person reads, or null. */
+    private function protectionAt(string $path, ?BatchContext $batch): ?string
+    {
+        $protection = $batch?->getTitleTagPolicies()?->protectionOf($path, $this->titleTagRunEffect())->log($this->resultHandler, __METHOD__);
+        if ($protection === null) {
+            return null;
+        }
+        if ($protection->isFailure()) {
+            return 'Could not read the safety policies';
+        }
+        $policy = $protection->getValue();
+
+        return $policy === null ? null : FileReport::protectedBy($policy->policyName)->summary;
+    }
+
+    /**
+     * What a file of a ring that cannot trade names reports: a deferral while another program has one
+     * of them open, so a later run takes them all, and `$skip` otherwise.
+     *
+     * @return Result<ProcessOutcome>
+     */
+    protected function stoppedRing(TaskRunFile $taskRunFile, RingStop $stop, TaskSkip $skip): Result
+    {
+        if ($stop->inUse === null) {
+            return ItemResult::skippedReason($skip);
+        }
+        $this->itemFileUseVerdict = $stop->path === $taskRunFile->getRealPath() ? $stop->inUse : FileUseVerdict::inUse(
+            $stop->inUse->source,
+            'it trades names with "' . basename($stop->path) . '": ' . $stop->inUse->reason,
+            $stop->inUse->cause,
+            $stop->inUse->connectionType,
+        );
+
+        return Result::fileInUseNoOp('Skipping the trade of names of "' . LogText::path($taskRunFile->getRealPath()) . '": ' . $this->itemFileUseVerdict->describe() . '.')
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Claims a folder the task is about to move and every file below it, so no other run changes a
      * file while the folder moves. The caller moves the folder only when {@see FolderClaim::isHeld()}
      * says so, and releases the claim with {@see releaseFolder()} in a `finally`, once the move
@@ -944,17 +1022,17 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      */
     private function readOnlyRefusal(TaskRunFile $taskRunFile, BatchContext $batch): ?string
     {
+        return $this->readOnlyRefusalAt($taskRunFile->getRealPath(), $batch);
+    }
+
+    private function readOnlyRefusalAt(string $path, ?BatchContext $batch): ?string
+    {
         if (!$this->taskWritesFiles() || $this->runOptions->isDryRun()) {
             return null;
         }
 
-        $policy = $batch->getWritePolicy();
-        if ($policy === null) {
-            return null;
-        }
-
-        $path = $taskRunFile->getRealPath();
-        if ($path === '') {
+        $policy = $batch?->getWritePolicy();
+        if ($policy === null || $path === '') {
             return null;
         }
 
@@ -1111,6 +1189,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     protected function currentDeadline(): ?TaskDeadline
     {
         return $this->currentBatch?->getDeadline();
+    }
+
+    /** The batch that runs, or null for an item processed outside one. */
+    protected function batchInWork(): ?BatchContext
+    {
+        return $this->currentBatch;
     }
 
     protected function getCurrentBatchContext(): BatchContext
