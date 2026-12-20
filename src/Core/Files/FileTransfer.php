@@ -1237,9 +1237,8 @@ class FileTransfer
             if ($handle !== false || $attempt === SettingsRegistry::TRANSFER_RETRY_ATTEMPTS) {
                 return $handle;
             }
-            $folderGone = str_contains($this->lastErrorMessage(), 'No such file or directory');
             clearstatcache();
-            if (!$folderGone || !is_dir(WindowsLongPath::forPhp(dirname($directory))) || $this->createDirectory($directory)->isFailure()) {
+            if (!is_dir(WindowsLongPath::forPhp(dirname($directory))) || $this->createDirectory($directory)->isFailure()) {
                 return false;
             }
         }
