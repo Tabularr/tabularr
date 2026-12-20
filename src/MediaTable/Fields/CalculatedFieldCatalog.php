@@ -290,6 +290,18 @@ final class CalculatedFieldCatalog
     /** The placeholder for the share of the file's running time the link `mei_c` takes, {@see SameIdentitySql::shareOfEach()}. */
     private const string DURATION_SHARE = '{{DURATION_SHARE}}';
 
+    /** The placeholder for the list of the lines of several entries, each with the key of its part and its set of entries. */
+    private const string LINES_OF_SEVERAL = '{{LINES_OF_SEVERAL}}';
+
+    /** The placeholder for each set of several entries with one line that holds it, read from that list. */
+    private const string SETS_OF_SEVERAL = '{{SETS_OF_SEVERAL}}';
+
+    /** The placeholder for the join that gives the count of an entry, `ec_c`, to each line that holds that entry alone. */
+    private const string LINES_OF_ONE = '{{LINES_OF_ONE}}';
+
+    /** The placeholder for the test that the line of the link `mei_c` has a file that is there. */
+    private const string ITEM_HAS_A_FILE = '{{ITEM_HAS_A_FILE}}';
+
     /** The placeholder for the quoted `media_items.kind` of a side file's line, which {@see MediaItemKind} spells. */
     private const string COMPANION_ITEM_KIND = '{{COMPANION_ITEM_KIND}}';
 
@@ -669,13 +681,35 @@ final class CalculatedFieldCatalog
         // Entry-grain groupings
         // One row for each line, over the files of every entry it holds, so a file of two episodes
         // counts the files of both. A file finds its row by its own line, which saves a filter the
-        // two joins to its first entry.
+        // two joins to its first entry. The files are counted once for each entry, whose count a line
+        // of one entry takes, and once for each set of several entries, because a line that read the
+        // other lines of its entries itself would make twice as many copies four times the work.
         // `file_count` counts every file on the entries, a subtitle named after the episode
         // included. `media_file_count` counts only the files that carry media, so two of them
         // mean two copies or versions of the episode or track.
         'entry_files'         => [
             'alias' => 'cef',
-            'sql'   => '(SELECT mep_c.media_item_id AS item_id,
+            'sql'   => '(WITH {{LINES_OF_SEVERAL}}, set_counts AS MATERIALIZED (
+                            SELECT st_c.set_key AS set_key,
+                                   COUNT(DISTINCT mf_c.id) AS file_count,
+                                   COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count
+                            FROM {{SETS_OF_SEVERAL}} st_c
+                            CROSS JOIN media_entry_items mep_c ON mep_c.media_item_id = st_c.first_item_id
+                            CROSS JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
+                            CROSS JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL
+                            GROUP BY st_c.set_key)
+                         SELECT mep_c.media_item_id AS item_id, ec_c.file_count AS file_count, ec_c.media_file_count AS media_file_count
+                         FROM (SELECT mei_c.media_entry_id AS entry_id,
+                                      COUNT(*) AS file_count,
+                                      COUNT(CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN 1 END) AS media_file_count
+                               FROM media_entry_items mei_c
+                               JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL
+                               GROUP BY mei_c.media_entry_id) ec_c
+                         {{LINES_OF_ONE}}
+                         UNION ALL
+                         SELECT ls_c.item_id, sc_c.file_count, sc_c.media_file_count
+                         FROM lines_of_several ls_c CROSS JOIN set_counts sc_c ON sc_c.set_key = ls_c.set_key)',
+            'page'  => '(SELECT mep_c.media_item_id AS item_id,
                                 COUNT(DISTINCT mf_c.id) AS file_count,
                                 COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count
                          FROM media_entry_items mep_c
@@ -692,13 +726,32 @@ final class CalculatedFieldCatalog
         // a group of its own, so a count of the files does not wait for the keys.
         'entry_items'         => [
             'alias' => 'cei',
-            'sql'   => '(SELECT mep_c.media_item_id AS item_id,
+            'sql'   => '(WITH {{LINES_OF_SEVERAL}}, set_counts AS MATERIALIZED (
+                            SELECT st_c.set_key AS set_key,
+                                   COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
+                            FROM {{SETS_OF_SEVERAL}} st_c
+                            CROSS JOIN media_entry_items mep_c ON mep_c.media_item_id = st_c.first_item_id
+                            CROSS JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
+                            CROSS JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
+                            WHERE {{ITEM_HAS_A_FILE}}
+                            GROUP BY st_c.set_key)
+                         SELECT mep_c.media_item_id AS item_id, ec_c.item_count AS item_count
+                         FROM (SELECT mei_c.media_entry_id AS entry_id,
+                                      COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
+                               FROM media_entry_items mei_c
+                               JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
+                               WHERE {{ITEM_HAS_A_FILE}}
+                               GROUP BY mei_c.media_entry_id) ec_c
+                         {{LINES_OF_ONE}}
+                         UNION ALL
+                         SELECT ls_c.item_id, sc_c.item_count
+                         FROM lines_of_several ls_c CROSS JOIN set_counts sc_c ON sc_c.set_key = ls_c.set_key)',
+            'page'  => '(SELECT mep_c.media_item_id AS item_id,
                                 COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
                          FROM media_entry_items mep_c
                          JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
                          JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
-                         WHERE EXISTS (SELECT 1 FROM media_files mf_c
-                                        WHERE mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL)
+                         WHERE {{ITEM_HAS_A_FILE}}
                          GROUP BY mep_c.media_item_id)',
             'on'    => 'cei.item_id = mf.media_item_id',
             'needs' => '',
@@ -1743,6 +1796,12 @@ final class CalculatedFieldCatalog
             self::KEYED_ITEMS => SameIdentitySql::keyedItems()->sql,
             self::HELD_KEY => SameIdentitySql::heldKey('mi_c', 'mei_c')->sql,
             self::DURATION_SHARE => SameIdentitySql::shareOfEach('mg_c.duration', 'mi_c', 'mei_c')->sql,
+            self::LINES_OF_SEVERAL => 'lines_of_several AS MATERIALIZED (SELECT mi_c.id AS item_id, ' . SameIdentitySql::key('mi_c')->sql . ' AS set_key'
+                . ' FROM media_items mi_c WHERE mi_c.id IN (SELECT media_item_id FROM media_entry_items WHERE position > 1))',
+            self::SETS_OF_SEVERAL => '(SELECT set_key, MIN(item_id) AS first_item_id FROM lines_of_several GROUP BY set_key)',
+            self::LINES_OF_ONE => 'CROSS JOIN media_entry_items mep_c ON mep_c.media_entry_id = ec_c.entry_id AND mep_c.position = 1'
+                . ' WHERE mep_c.media_item_id NOT IN (SELECT item_id FROM lines_of_several)',
+            self::ITEM_HAS_A_FILE => 'EXISTS (SELECT 1 FROM media_files mf_c WHERE mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL)',
             self::COMPANION_ITEM_KIND => "'" . MediaItemKind::COMPANION . "'",
             self::FIRST_LINK_IN_VOLUME => '(mei_c.position = 1 OR NOT EXISTS (SELECT 1 FROM media_entry_items meb_c JOIN media_entries mbe_c ON mbe_c.id = meb_c.media_entry_id'
                 . ' WHERE meb_c.media_item_id = mei_c.media_item_id AND meb_c.position < mei_c.position AND mbe_c.media_volume_id = me_c.media_volume_id))',
