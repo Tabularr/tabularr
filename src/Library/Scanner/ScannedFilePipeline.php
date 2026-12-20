@@ -1660,31 +1660,28 @@ class ScannedFilePipeline
             $oldMediaFileId,
         ), LogChannel::LIBRARY_SCAN);
 
-        $ownLine = $this->ownLineRenumbered($scanned, $oldMediaFileId, $state);
-        if ($ownLine !== null) {
-            if ($ownLine > 0) {
-                $state->unseePath($scanned->filePath);
-                $state->queueLiveInsert($oldMediaFileId);
-                $state->noteChangedTitlePath($scanned->titlePath, ScanPhase::changedFileCategory($scanned->fileExtension));
-                $state->incrementRelinked();
-                $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
-                $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' on its own line ' . $ownLine, LogChannel::LIBRARY_SCAN);
-            }
+        // The item the row is on now, whose title may hold no file once the row leaves it.
+        $leftItem = $this->mediaFileRepository->findItemIdOfFile($oldMediaFileId)->log($this->resultHandler, __METHOD__);
+        $fromItem = $leftItem->isSuccess() ? $leftItem->getValue() : null;
 
+        // Only the title of the file changed, so it stays on the episodes Sonarr or a person put it on.
+        $placed = $this->mediaItemIdentityResolver->placedNumbers((int) $fromItem, $scanned->filePath)->log($this->resultHandler, __METHOD__);
+        if ($leftItem->isFailure() || $placed->isFailure()) {
             return;
         }
+        $kept = $placed->getValue();
 
         $targetMediaItemId = $this->resolveItemIdentity(
             $scanned->filePath,
             $scanned->titlePath,
             $scanned->titleMetadata,
             $scanned->mediaKind,
-            $scanned->volumeNumber,
-            $scanned->entryNumbers,
+            $kept['season'] ?? $scanned->volumeNumber,
+            $kept['episodes'] ?? $scanned->entryNumbers,
             $scanned->now,
             $state,
             $scanned->fileExtension,
-            $scanned->absoluteNumbers,
+            $kept === null ? $scanned->absoluteNumbers : [],
         );
 
         if ($targetMediaItemId === null) {
@@ -1692,14 +1689,10 @@ class ScannedFilePipeline
             return;
         }
 
-        // The item the row is on now, whose title may hold no file once the row leaves it.
-        $leftItem = $this->mediaFileRepository->findItemIdOfFile($oldMediaFileId)->log($this->resultHandler, __METHOD__);
-
         // Only media_item_id is updated, because the classifier has already verified that
         // file_size and file_mtime match the live row. A relink that takes the file to another
         // item writes the pair down in the same transaction, so the hand-over of an emptied
         // title's matches finds it even when this scan is killed before it. See EmptiedTitleHandover.
-        $fromItem = $leftItem->isSuccess() ? $leftItem->getValue() : null;
         $relinkResult = $this->mediaWriteTransaction->run(function () use ($oldMediaFileId, $targetMediaItemId, $fromItem, $state): Result {
             $relinked = $this->mediaFileLifecycleRepository->relinkMediaFileItem($oldMediaFileId, $targetMediaItemId);
             if ($relinked->isFailure() || $this->owedHandovers === null || $fromItem === null || $fromItem === $targetMediaItemId) {
@@ -1724,49 +1717,6 @@ class ScannedFilePipeline
 
         $this->rowUpdatePublisher->publishFileUpdated($oldMediaFileId);
         $this->logger->debug('Relinked media_file ' . $oldMediaFileId . ' → media_item ' . $targetMediaItemId, LogChannel::LIBRARY_SCAN);
-    }
-
-    /**
-     * The line of a relinked video of a series that stays in its title and holds no other video,
-     * pointed at the episodes its name gives, as a file of several episodes found on its first
-     * episode alone is, see {@see EpisodeSpanCheck}. The line is the file's versions, so it keeps
-     * them and the side files on it, and the episodes it leaves are kept in its spans. Null where the
-     * file goes by {@see resolveItemIdentity()} instead, as where its name holds no episode the line
-     * can be pointed at, and 0 where the database did not answer, which is logged and leaves the file
-     * as it was for the next scan.
-     */
-    private function ownLineRenumbered(ScannedFile $scanned, int $mediaFileId, ScanState $state): ?int
-    {
-        \assert($scanned->now !== null);
-        \assert($scanned->titleMetadata !== null);
-        if ($scanned->mediaKind !== MediaKind::Series || !FileTypeService::isPrimaryMediaExtension($scanned->fileExtension)) {
-            return null;
-        }
-        $item = $this->mediaFileRepository->findItemIdOfFile($mediaFileId)->log($this->resultHandler, __METHOD__);
-        $itemId = $item->isSuccess() ? (int) $item->getValue() : 0;
-        if ($itemId < 1) {
-            return $item->isFailure() ? 0 : null;
-        }
-        $title = $this->resolveTitle($scanned->titlePath, $scanned->titleMetadata, $scanned->now, $state, false);
-        $itemTitle = $this->mediaItemIdentityResolver->titleIdOfItem($itemId)->log($this->resultHandler, __METHOD__);
-        if ($itemTitle->isFailure()) {
-            return 0;
-        }
-        if ($title->withheld || $title->id < 1 || $itemTitle->getValue() !== $title->id) {
-            return null;
-        }
-        $shared = $this->mediaIdentityRepository->itemHoldsOtherMedia($itemId, $mediaFileId)->log($this->resultHandler, __METHOD__);
-        if ($shared->isFailure()) {
-            return 0;
-        }
-        if ($shared->getValue()) {
-            return null;
-        }
-        $renumbered = $this->mediaWriteTransaction->run(fn(): Result => $this->mediaItemIdentityResolver->renumberItem($itemId, $scanned->filePath, (string) $scanned->now))
-            ?? Result::databaseFailure('The renumbering transaction returned nothing.');
-        $this->resultHandler->log($renumbered, __METHOD__);
-
-        return $renumbered->isFailure() ? null : $itemId;
     }
 
     /**
