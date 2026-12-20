@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Owed;
 
 use App\Library\Owed\OwedWorkLedger;
-use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use App\Tasks\Jobs\JobInputRepository;
+use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**

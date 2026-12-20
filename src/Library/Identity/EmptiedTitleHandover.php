@@ -90,8 +90,8 @@ class EmptiedTitleHandover
             return $left;
         }
         $isLeftTitle = array_flip($left->getValue());
-        $rows = array_values(array_filter($rows, static fn(OwedHandover $row): bool =>
-            !isset($isLeftTitle[$known[$row->fromTitleId] ?? 0]) && !isset($isLeftTitle[$titleOf[$row->toItemId] ?? 0])));
+        $rows = array_values(array_filter($rows, static fn(OwedHandover $row): bool
+            => !isset($isLeftTitle[$known[$row->fromTitleId] ?? 0]) && !isset($isLeftTitle[$titleOf[$row->toItemId] ?? 0])));
 
         // The relinks by title, and for each new title the start of the earliest scan that
         // relinked a file to it, which is the scan that made it when any did.

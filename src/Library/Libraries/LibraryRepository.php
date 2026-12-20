@@ -23,7 +23,6 @@ use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\PathMessage;
 use App\Core\Models\Result;

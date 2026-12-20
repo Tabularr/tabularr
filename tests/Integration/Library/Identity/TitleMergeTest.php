@@ -20,8 +20,8 @@ use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\FilePlace;
-use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\LeftTitleRepository;
+use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\TitleFolderName;
 use App\Library\Identity\TitleFoldRepository;
@@ -108,12 +108,12 @@ final class TitleMergeTest extends TestCase
     {
         [$old] = $this->series($this->old, [1], live: false);
         [$new, $files] = $this->series($this->new, [1], live: true);
-        $line = $this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]);
+        $line = RowCast::int($this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]));
         foreach ([[901, 'changed', self::HOUR_AGO], [902, 'moved', '2026-12-14 10:00:06']] as [$id, $reason, $at]) {
             self::assertTrue($this->db()->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason)
                 VALUES ($id, $line, '{$this->old}/Season 01/E01.mkv', 'E01.mkv', 'mkv', 5, 1, '$at', '$at', '$reason')"));
         }
-        self::assertSucceeded($this->leftTitles()->note($old, RowCast::int($line), 902, '2026-12-14 10:00:05'));
+        self::assertSucceeded($this->leftTitles()->note($old, $line, 902, '2026-12-14 10:00:05'));
 
         $left = self::assertSucceeded($this->leftTitles()->findFilesThatLeft($old));
 
