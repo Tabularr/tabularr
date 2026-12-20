@@ -147,6 +147,14 @@ therefore hides those three, and the next failure shows as one new failure. The 
 request sends only the key, and the service reads the current fingerprint itself, so a
 request cannot dismiss future occurrences.
 
+A run whose only problem is a connection that the monitor holds unavailable is not among them,
+because `ConnectionAvailabilityHealthCheck` already names that connection, and the run counted as a
+second issue would stay after the connection is back. The run keeps its status, its message, its
+Events row, and its notifications. `jobs.failure_cause` holds `unavailable_connection` for it, which
+`ConnectionRunWatch` decides at the end of the run: every problem the run had is a connection, and
+the monitor holds each of them unavailable. Any other problem beside it, such as a file that failed or
+a connection that answered and refused, leaves the cause empty, and the run counts.
+
 ## Refused triggers
 
 `RefusedTriggerHealthCheck` raises `triggers.refused` while an enabled trigger refuses the calls

@@ -257,6 +257,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         }
 
         $waiting = [];
+        /** @var list<int> $queuedFor the connections a tag change could not be sent to */
+        $queuedFor = [];
         if (!$dryRun) {
             $stages->activate('final-push');
             $reporter->forceNextStageFlush();
@@ -269,6 +271,10 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 return $status;
             }
             $queuedCount = array_sum(array_column($status->getValue(), 'failed'));
+            $queuedFor = array_values(array_unique(array_map(
+                static fn(array $mapping): int => $mapping['connection_id'],
+                array_filter($status->getValue(), static fn(array $mapping): bool => $mapping['failed'] > 0),
+            )));
             // What waits after a failure is read once both drains are done, because a send that
             // failed in the first drain waits for its backoff and the second drain does not try it.
             if ($sentLater->isSuccess()) {
@@ -311,6 +317,12 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             )->log($this->resultHandler, __METHOD__);
         }
 
+        $onlyUnavailable = $failed > 0
+            && $ruleFailures === []
+            && array_all($outcomes, static fn(TagSyncConnectionOutcome $outcome): bool => !$outcome->failed() || $outcome->notRead)
+            && ($notRead->isEmpty() || $this->reach->namesOnlyUnavailable($notRead))
+            && $this->tagSyncRunner->areUnavailable($queuedFor);
+
         // The worker publishes the run's one closing event and keeps this sentence on the job.
         $closingSentence = !$dryRun && $titleCount === 0 && $outcomes === [] && $sentCount === 0 && $queuedCount === 0 && $waiting === [] && $ruleFailures === [] && $refreshRemote
             ? self::nothingSynced($connectionIds)
@@ -321,6 +333,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 message: $closingSentence,
                 notable: $ruleCount + $pushed + $synced + $failed + $sentCount + count($waiting) > 0,
                 withErrors: $failed > 0,
+                onlyUnavailableConnections: $onlyUnavailable,
                 // A run that sent nothing while pushes wait, or that synced no connection, counts
                 // nothing, because "No changes needed" would hide what waits.
                 count: $dryRun || ($sentCount === 0 && ($queuedCount > 0 || $waiting !== [] || ($titleCount === 0 && $outcomes === []))) ? null : SystemTaskCount::all($sentCount, 'tag change', 'tag changes', 'sent'),

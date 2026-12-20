@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Models;
 
+use App\Core\Models\FailureCause;
+
 /**
  * The {@see TaskOutcome} for a system task: its count, which the Task Dashboard writes under the
  * run's results bar, and its line, which the dashboard writes under the task's name.
@@ -34,6 +36,9 @@ final readonly class SystemTaskOutcome implements TaskOutcome
      * @param bool $news true for a run that brings news a person acts on, such as a new version,
      *        which raises a desktop notification even when nobody started the run.
      * @param SystemTaskCount|null $count What the run counted, which the bar shows.
+     * @param bool $onlyUnavailableConnections Whether the only errors are connections the
+     *        connection monitor holds unavailable, as
+     *        {@see \App\Connections\Registry\ConnectionReach::namesOnlyUnavailable()} answers.
      */
     public function __construct(
         public string $message,
@@ -41,6 +46,7 @@ final readonly class SystemTaskOutcome implements TaskOutcome
         public bool $withErrors = false,
         public bool $news = false,
         public ?SystemTaskCount $count = null,
+        public bool $onlyUnavailableConnections = false,
     ) {}
 
     /** @inheritDoc */
@@ -67,6 +73,12 @@ final readonly class SystemTaskOutcome implements TaskOutcome
         }
 
         return trim(trim($line) . ' ' . $count->sentence());
+    }
+
+    /** @inheritDoc */
+    public function failureCause(): ?FailureCause
+    {
+        return $this->withErrors && $this->onlyUnavailableConnections ? FailureCause::UnavailableConnection : null;
     }
 
     /** @inheritDoc */

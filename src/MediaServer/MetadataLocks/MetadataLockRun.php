@@ -47,6 +47,12 @@ class MetadataLockRun
         return $this->servers->notRead();
     }
 
+    /** Whether the servers the run could not read are all ones the connection monitor holds unavailable. */
+    public function namesOnlyUnavailable(): bool
+    {
+        return $this->servers->namesOnlyUnavailable();
+    }
+
     /** Why the run ended early, '' while it goes on. */
     public function ended(): string
     {

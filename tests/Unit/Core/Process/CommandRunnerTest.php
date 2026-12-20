@@ -412,7 +412,8 @@ final class CommandRunnerTest extends TestCase
             static fn(string|array $m): string => is_array($m) ? implode(' ', array_map('strval', $m)) : $m,
             $spy->messagesAt(LogLevel::Debug),
         ));
-        self::assertStringContainsString('MediaInfo output is not included in logging.', $debug);
+        self::assertStringContainsString('MediaInfo ended with exit code 0 after it wrote ', $debug);
+        self::assertStringContainsString(' bytes of data to its output, which the log leaves out.', $debug);
         self::assertStringNotContainsString($marker, $debug);
     }
 
@@ -432,7 +433,7 @@ final class CommandRunnerTest extends TestCase
             static fn(string|array $m): string => is_array($m) ? implode(' ', array_map('strval', $m)) : $m,
             $spy->messagesAt(LogLevel::Debug),
         ));
-        self::assertSame(2, substr_count($debug, 'FFprobe output is not included in logging.'));
+        self::assertSame(2, substr_count($debug, 'FFprobe ended with exit code 0 after it wrote '));
         self::assertStringNotContainsString($marker, $debug);
     }
 
@@ -459,7 +460,8 @@ final class CommandRunnerTest extends TestCase
             static fn(string|array $m): string => is_array($m) ? implode(' ', array_map('strval', $m)) : $m,
             $spy->messagesAt(LogLevel::Debug),
         ));
-        self::assertStringContainsString('MediaInfo output is not included in logging.', $debug);
+        self::assertStringContainsString('MediaInfo ended with exit code 0 after it wrote ', $debug);
+        self::assertStringContainsString(' bytes of data to its output, which the log leaves out.', $debug);
         self::assertStringNotContainsString($marker, $debug);
     }
 

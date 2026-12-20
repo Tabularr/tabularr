@@ -169,7 +169,7 @@ final readonly class WatchHistorySaveSystemTask implements ExecutableTask
             $message = 'Nothing was saved.';
         }
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== [] || !$notRead->isEmpty()), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $sentences !== [], $problems !== [] || !$notRead->isEmpty(), onlyUnavailableConnections: $problems === [] && $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     private static function sentence(WatchHistorySave $save): string

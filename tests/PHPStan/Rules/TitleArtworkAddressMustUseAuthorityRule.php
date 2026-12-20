@@ -55,6 +55,8 @@ final class TitleArtworkAddressMustUseAuthorityRule implements Rule
             'src/Web/Services/ArtworkProxyUrlBuilder.php',
             'src/Web/Controllers/MediaArtworkController.php',
             'src/Web/Routing/ArtworkAndHealthRoutes.php',
+            // It words the Events row of a slow artwork request, and builds no address.
+            'src/Web/Runtime/SlowRequestNames.php',
         ],
     ) {}
 

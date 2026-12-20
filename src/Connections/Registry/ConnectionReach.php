@@ -73,6 +73,27 @@ class ConnectionReach
     }
 
     /**
+     * Whether these lists name connections, and every one of them is a connection the monitor
+     * holds unavailable, which Settings → Status then names in its own row. A connection a request
+     * failed to read is looked up now, at the end of the run, because the monitor can find it down
+     * while the run still works. An account its server could not give makes the answer no, because
+     * that server answers.
+     */
+    public function namesOnlyUnavailable(ConnectionsNotRead ...$lists): bool
+    {
+        $named = 0;
+        foreach ($lists as $list) {
+            $failed = $list->failedConnections();
+            if ($failed === null || $list->accountsNotRead() > 0 || count($this->outages($failed)) < count($failed)) {
+                return false;
+            }
+            $named += $list->count();
+        }
+
+        return $named > 0;
+    }
+
+    /**
      * The outage of each given connection the monitor holds unavailable, by id, or none when
      * the monitor's states could not be read.
      *

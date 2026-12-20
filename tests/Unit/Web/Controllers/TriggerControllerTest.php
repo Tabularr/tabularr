@@ -573,7 +573,13 @@ final class TriggerControllerTest extends TestCase
         self::assertContains('Read Detailed MediaInfo', $labels, 'A trigger may read the Detailed MediaInfo of the files it is called for.');
         self::assertContains('Add SRT Track from ASS or VTT', $labels);
         self::assertContains('Add SRT Track from Image-Based Subtitles', $labels);
-        self::assertCount(107, $labels, 'The 107 tasks a trigger may start.');
+        $answerYes = [];
+        foreach ((new \App\Tasks\Execution\TaskRegistry())->all() as $definition) {
+            if ($definition->triggerable() === \App\Tasks\Contracts\Triggerable::Yes) {
+                $answerYes[] = $definition->getLabel();
+            }
+        }
+        self::assertEqualsCanonicalizing($answerYes, $labels, 'The wizard offers each task a trigger may start once, and no other.');
         $divider = array_keys(array_filter($config['options'], static fn(mixed $option): bool => is_array($option) && ($option['separator'] ?? false) === true));
         self::assertCount(1, $divider);
         self::assertSame('Deep Scan & Update', $labels[$divider[0] + 1]);

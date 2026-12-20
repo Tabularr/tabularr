@@ -997,7 +997,7 @@ final class LaneSupervisor
             $child['mergeTitleIds'] = Cast::toPositiveIntList($event['merge'] ?? null);
             $child['changedRows'] = ChangedRows::fromArray($event['changed'] ?? null);
             $child['serverReads'] = LaneServerReads::fromArray($event['servers'] ?? null);
-            $this->runWatch?->notRead()?->absorb($event['notRead'] ?? null);
+            $this->runWatch?->absorb($event['notRead'] ?? null);
             $child['waveTwo'] = array_values(array_filter(
                 array_map(WaveTwoPassResult::fromSaved(...), is_array($event['waveTwo'] ?? null) ? $event['waveTwo'] : []),
                 static fn(?WaveTwoPassResult $result): bool => $result !== null,

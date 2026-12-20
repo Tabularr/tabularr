@@ -200,6 +200,28 @@ class ConnectionRunWatch
         return $this->reach->answeredSince($connection, $down['since']);
     }
 
+    /** Whether the connection by this name is one the open run could not read. */
+    public function couldNotRead(string $name): bool
+    {
+        return $this->notRead?->has($name) ?? false;
+    }
+
+    /** Adds the connections a lane of the open run could not read, from the lane's closing summary. */
+    public function absorb(mixed $saved): void
+    {
+        $this->notRead?->absorb($saved, fn(string $key): ?Connection => $key === '' ? null : $this->registry->getConnection($key));
+    }
+
+    /**
+     * Whether every connection the open run could not read is one the monitor holds unavailable.
+     * False for a run that read them all, and for one with a connection that answered again,
+     * because such a run left out titles of a connection that is available.
+     */
+    public function namesOnlyUnavailable(): bool
+    {
+        return $this->notRead !== null && $this->answeredAgain === [] && $this->reach->namesOnlyUnavailable($this->notRead);
+    }
+
     /** Keeps a title the run does not ask the connection about, and says it may not. */
     private function untold(string $key, string $about): bool
     {

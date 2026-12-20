@@ -71,6 +71,12 @@ class LibraryChangeBroadcaster
         return $this->runWatch?->sentences($one, $many) ?? '';
     }
 
+    /** Whether {@see connectionsNotTold()} names only connections the connection monitor holds unavailable. */
+    public function namesOnlyUnavailable(): bool
+    {
+        return $this->runWatch?->namesOnlyUnavailable() ?? false;
+    }
+
     /**
      * Keeps a file the run is about to remove, so a run that is stopped still has the media servers
      * told. One that stays is named to {@see filePutBack()}.

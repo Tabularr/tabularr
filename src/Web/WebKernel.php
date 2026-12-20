@@ -74,6 +74,7 @@ use App\Web\Presenters\ViewEscape;
 use App\Web\Routing\Router;
 use App\Web\Routing\RouteTable;
 use App\Web\Runtime\RequestTimingPolicy;
+use App\Web\Runtime\SlowRequestNames;
 use App\Web\Security\ApiCors;
 use App\Web\Security\ClientAddress;
 use App\Web\Security\DesktopShellIpc;
@@ -1614,9 +1615,13 @@ class WebKernel
             $recounts->recounts(),
             $recounts->recountMilliseconds(),
         ), LogCategory::forClass(self::class));
+        $sentence = SlowRequestNames::sentence($request->getMethod(), $path);
+        if ($sentence === null) {
+            return;
+        }
         $logger->log(
-            RequestTimingPolicy::eventLevel($path, (hrtime(true) / 1_000_000_000) - $this->startedAt),
-            RequestTimingPolicy::eventMessage($path),
+            RequestTimingPolicy::eventLevel((hrtime(true) / 1_000_000_000) - $this->startedAt),
+            $sentence,
             LogCategory::forClass(self::class),
         );
     }

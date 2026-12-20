@@ -101,7 +101,7 @@ class SubtitleManagerRequestRunner
      *
      * @param list<int> $requestIds
      * @param callable(int): bool $wait waits this many seconds, and answers false when the run is to stop
-     * @return Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: ConnectionsNotRead}>
+     * @return Result<array{done: int, failed: int, declined: int, stopped: bool, notRead: ConnectionsNotRead, onlyUnavailable: bool}> `onlyUnavailable` says whether every request that did not end done failed for a subtitle manager the connection monitor holds unavailable
      */
     public function run(array $requestIds, callable $wait): Result
     {
@@ -112,6 +112,7 @@ class SubtitleManagerRequestRunner
         }
         $done = 0;
         $failed = 0;
+        $unreached = 0;
         $declined = 0;
         $stopped = false;
         $sent = [];
@@ -146,13 +147,16 @@ class SubtitleManagerRequestRunner
                 $byManager => $declined++,
                 default => $failed++,
             };
+            if ($state !== SubtitleManagerRequestState::Done && !$byManager && is_array($target) && $notRead->has($target['connection']->name)) {
+                $unreached++;
+            }
             $stopped = $stop;
         }
         if ($sent !== []) {
             $this->notifier->requestsEnded($sent, self::endedSentence($action, array_keys($names), $done, count($sent), $messages), $done === count($sent));
         }
 
-        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
+        return Result::successWithArray(['done' => $done, 'failed' => $failed, 'declined' => $declined, 'stopped' => $stopped, 'notRead' => $notRead, 'onlyUnavailable' => $declined === 0 && $failed > 0 && $failed === $unreached && $this->reach->namesOnlyUnavailable($notRead)], 'Sent the requests to the subtitle manager.', LogLevel::Debug);
     }
 
     /**

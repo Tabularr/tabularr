@@ -37,7 +37,8 @@ namespace Tabularr.Tray
     /// claim, which is the session at the computer's own screen or a remote session that is connected. A tray
     /// in a session that is signed in but disconnected says it waits, and claims the request once its person
     /// is back at a screen, because a prompt there would wait unseen while the person at the screen waited
-    /// for it. Each writes its answer to a file of its own, which the service reads: asked, waiting, no,
+    /// for it. For the same reason a tray whose session leaves the screen before its person's click takes
+    /// its offer back and removes the claim, so the next tray on a screen asks. Each writes its answer to a file of its own, which the service reads: asked, waiting, no,
     /// failed with the reason, or started.
     /// </summary>
     internal static class TrayUpdate
@@ -73,8 +74,9 @@ namespace Tabularr.Tray
         /// <summary>
         /// Looks for a request once, and checks its installer on a thread of its own when there is one and
         /// <paramref name="onAScreen"/> says somebody can see this session. A checked installer is offered
-        /// through <paramref name="offer"/> with its version, and an offer whose request the service took back
-        /// is withdrawn through <paramref name="withdrawn"/>.
+        /// through <paramref name="offer"/> with its version. An offer whose request the service took back, or
+        /// whose session is no longer on a screen, is withdrawn through <paramref name="withdrawn"/>, and the
+        /// second is made again when the session is back and no other icon asks.
         /// </summary>
         internal static void Look(string dataDir, string appRoot, bool onAScreen, Action<string> offer, Action withdrawn)
         {
@@ -84,7 +86,7 @@ namespace Tabularr.Tray
             Ready gone = null;
             lock (gate)
             {
-                if (ready != null && (request == null || request[0] != ready.Token))
+                if (ready != null && (!onAScreen || request == null || request[0] != ready.Token))
                 {
                     gone = ready;
                     ready = null;
@@ -103,7 +105,7 @@ namespace Tabularr.Tray
             string token = request[0];
             lock (gate)
             {
-                if (handled.Contains(token) || asking == token)
+                if (handled.Contains(token) || asking == token || ready != null)
                 {
                     return;
                 }
@@ -171,7 +173,11 @@ namespace Tabularr.Tray
                 }
                 lock (gate)
                 {
-                    handled.Add(token);
+                    // An offer is answered by the click, so one taken back before it can be made again.
+                    if (!offered)
+                    {
+                        handled.Add(token);
+                    }
                     asking = "";
                 }
             }
@@ -220,6 +226,10 @@ namespace Tabularr.Tray
             {
                 offered = ready;
                 ready = null;
+                if (offered != null)
+                {
+                    handled.Add(offered.Token);
+                }
             }
             if (offered == null)
             {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Results;
 
+use App\Connections\Registry\ConnectionNotAsked;
 use App\Core\Models\Result;
 use App\Core\ScriptTaskApi;
 use App\Core\Utils\Cast;
@@ -118,6 +119,9 @@ final readonly class FileReport
      * monitor and Staged Files offer to view, compare, and edit, and it is empty for a run that
      * wrote none.
      *
+     * `forConnection` says that the file failed only because the run could not read a connection,
+     * which the run's closing line names. The run counts such files, and the report does not store it.
+     *
      * @param list<FileReportDetail> $details
      * @param array<string, mixed> $adjustment
      * @param list<SubtitleOutput> $subtitleOutputs
@@ -130,6 +134,7 @@ final readonly class FileReport
         public ?WrittenStamp $written = null,
         public array  $adjustment = [],
         public array  $subtitleOutputs = [],
+        public bool   $forConnection = false,
     ) {}
 
     /**
@@ -180,7 +185,7 @@ final readonly class FileReport
             static fn(string $line): bool => trim($line) !== $summary,
         )), $output);
         $output = array_filter($output, static fn(string $message): bool => trim($message) !== '');
-        $report = new self($summary);
+        $report = new self($summary, forConnection: ConnectionNotAsked::isWhy($failure));
 
         return $output === [] ? $report : $report->withDetail(FileReportDetail::output(implode("\n", $output)));
     }
@@ -191,20 +196,26 @@ final readonly class FileReport
         return self::summary(sprintf('Protected by the safety policy "%s"', $policyName));
     }
 
+    /** This report, with whether the file failed only because the run could not read a connection. */
+    public function causedByConnection(bool $isCause): self
+    {
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $isCause);
+    }
+
     public function withDetail(FileReportDetail $detail): self
     {
-        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
+        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     public function withCode(string $code): self
     {
-        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
+        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     /** The report of a row that stands for `$subject`, such as a whole series, rather than for its file. */
     public function withSubject(string $subject): self
     {
-        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs);
+        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     /**
@@ -215,13 +226,13 @@ final readonly class FileReport
      */
     public function withDetails(array $details): self
     {
-        return new self($this->summary, $details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs);
+        return new self($this->summary, $details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
     public function withWritten(?WrittenStamp $written): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment, $this->subtitleOutputs);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     /**
@@ -231,7 +242,7 @@ final readonly class FileReport
      */
     public function withAdjustment(array $adjustment): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment, $this->subtitleOutputs);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment, $this->subtitleOutputs, $this->forConnection);
     }
 
     /**
@@ -241,7 +252,7 @@ final readonly class FileReport
      */
     public function withSubtitleOutputs(array $outputs): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $outputs);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $outputs, $this->forConnection);
     }
 
     /**

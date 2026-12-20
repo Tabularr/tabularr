@@ -171,7 +171,9 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
         // nothing while a provider did not answer counts nothing, because "No changes needed" would
         // hide the series it could not ask about.
         $count = $fetched === [] && $errors ? null : SystemTaskCount::all(count($fetched), 'series', 'series', 'fetched');
-        $outcome = new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors, count: $count);
+        // A series that waits for a provider the lead names is part of that provider's outage.
+        $onlyUnavailable = $errors && $problems === [] && $named && $this->reach->namesOnlyUnavailable($notRead);
+        $outcome = new SystemTaskOutcome($message, $fetched !== [] || $errors, $errors, count: $count, onlyUnavailableConnections: $onlyUnavailable);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));

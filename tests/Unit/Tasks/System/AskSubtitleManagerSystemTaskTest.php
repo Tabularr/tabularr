@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionHealthLedger;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FailureCause;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
@@ -108,6 +109,18 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
         $ran->log(self::createStub(ResultHandler::class), __METHOD__);
     }
 
+    /** Settings → Status names the unavailable subtitle manager, so the failed run says it adds nothing to that. */
+    public function testARunOnlyAnUnavailableSubtitleManagerFailedSaysSo(): void
+    {
+        $held = $this->runTask(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false, 'onlyUnavailable' => true]);
+        $other = $this->runTask(['done' => 0, 'failed' => 1, 'declined' => 0, 'stopped' => false]);
+
+        self::assertTrue($held->isFailure() && $other->isFailure());
+        self::assertSame($other->getMessage(), $held->getMessage(), 'The message stays the same.');
+        self::assertSame(FailureCause::UnavailableConnection, $held->getFailureReason());
+        self::assertNull($other->getFailureReason());
+    }
+
     public function testTheTaskIsRegisteredOutOfRunTask(): void
     {
         $registry = new TaskRegistry();
@@ -121,13 +134,13 @@ final class AskSubtitleManagerSystemTaskTest extends TestCase
     /**
      * Runs the task over one request, with a runner that answers these counts.
      *
-     * @param array{done: int, failed: int, declined: int, stopped: bool} $counts
+     * @param array{done: int, failed: int, declined: int, stopped: bool, onlyUnavailable?: bool} $counts
      * @return Result<TaskOutcome|null>
      */
     private function runTask(array $counts, ?ConnectionsNotRead $notRead = null): Result
     {
         $runner = self::createStub(SubtitleManagerRequestRunner::class);
-        $runner->method('run')->willReturn(Result::successWithArray($counts + ['notRead' => $notRead ?? $this->notRead()]));
+        $runner->method('run')->willReturn(Result::successWithArray($counts + ['notRead' => $notRead ?? $this->notRead(), 'onlyUnavailable' => false]));
         $taskRunOptions = new TaskRunOptions();
         $runOptions = new RunOptions([]);
         $task = new AskSubtitleManagerSystemTask(

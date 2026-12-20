@@ -19,6 +19,9 @@ use App\Tasks\Jobs\TaskJobRepository;
  * One aggregated warning for jobs that failed or completed with errors, and one for jobs that
  * failed only because a server on the internet did not answer.
  *
+ * A run whose only problem was a connection the connection monitor held unavailable is in neither,
+ * because that connection has a row of its own, which goes away once the connection answers.
+ *
  * The two are separate items with separate cursors, so a download that fails offline is not
  * read as a fault of this machine and dismissing one leaves the other.
  *

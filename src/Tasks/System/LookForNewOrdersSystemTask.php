@@ -158,7 +158,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
         $withErrors = $problems !== [] || !$notRead->isEmpty();
 
         // The series whose orders were fetched again are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors, count: SystemTaskCount::all($fetched, 'series', 'series', 'fetched again'));
+        $outcome = new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors, count: SystemTaskCount::all($fetched, 'series', 'series', 'fetched again'), onlyUnavailableConnections: $problems === [] && $this->reach->namesOnlyUnavailable($notRead));
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));
