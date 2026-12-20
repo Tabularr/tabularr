@@ -53,6 +53,7 @@ enum SubtitleFormat: string
         'ssa' => self::Ssa,
         'webvtt' => self::WebVtt,
         's_text/webvtt' => self::WebVtt,
+        'd_webvtt/subtitles' => self::WebVtt,
         'timed text' => self::TimedText,
         'pgs' => self::Pgs,
         'vobsub' => self::VobSub,

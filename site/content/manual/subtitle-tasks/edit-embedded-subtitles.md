@@ -36,7 +36,7 @@ An edited track that {page:NewSubtitles} lists waits there until you mark it as 
 
 ### Undo
 
-With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs the new video, and *Reject* deletes it and leaves your video as it was. While it waits, *Edit* on the row of an edited track opens it in *Edit Subtitles* again, and {task:c0729c4a} writes what you change there.
+With *Finished Output* at *Always Wait*, the new video waits in [Staged Files](/manual/tasks/staged-files), and the original stays in place and in use. *Accept* installs the new video, and *Reject* moves it to the trash and leaves your video as it was. While it waits, *Edit* on the row of an edited track opens it in *Edit Subtitles* again, and {task:c0729c4a} writes what you change there.
 
 Unless *Finished Output* is *Always Wait*, the original video moves to [the trash](/manual/tasks/trash) and the new one takes its path. [File History](/manual/tasks/file-history) records the new video as the next version, and *Restore* there, or *Restore Original* in the run's task monitor, puts the original back while the trash keeps it. The trash holds a whole copy of the video for each save, so several small corrections saved together take less room than the same corrections saved one at a time.
 
