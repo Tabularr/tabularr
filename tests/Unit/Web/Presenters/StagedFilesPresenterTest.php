@@ -300,6 +300,8 @@ final class StagedFilesPresenterTest extends TestCase
         $presented = $this->present($this->presenter(), [$installing], [], [], new StagedFilesQuery(), [1 => true]);
 
         self::assertSame(0, $presented['needsLook']);
+        self::assertSame([0, 1], [$presented['totals']['count'], $presented['installing']], 'A row its run is installing waits for nobody, and the page still lists it.');
+        self::assertSame([[], []], [$presented['pills'], $presented['runs']]);
         self::assertTrue($presented['rows'][0]['installing']);
         self::assertTrue($presented['rows'][0]['accepting'], 'Accept is off while the run installs the row.');
         self::assertNull($presented['rows'][0]['reviewReason']);
@@ -578,8 +580,8 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(1, $model['runs'][0]['count']);
         self::assertSame('All runs', $model['filter']['runLabel']);
         $view = $model['rows'][0];
-        self::assertSame([8, 12, 'split', 'Split episodes', 'fa-film', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['taskIcon'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
-        self::assertSame(['added' => false, 'original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3, 'tip' => ''], $view['size']);
+        self::assertSame([8, 12, 'split', 'Split episodes', '2026-10-01 10:00:00', 48, 'mkv', 3000, 1000, true, true], [$view['id'], $view['jobId'], $view['taskKey'], $view['taskLabel'], $view['stagedAt'], $view['mediaFileId'], $view['extension'], $view['originalBytes'], $view['outputBytes'], $view['hasChanges'], $view['accepting']]);
+        self::assertSame(['added' => false, 'changed' => true, 'original' => '2.93 KB', 'output' => '1,000 B', 'percent' => '33%', 'diff' => '−2 KB', 'state' => 'smaller', 'fill' => 33.3, 'tip' => ''], $view['size']);
         self::assertSame('Install the output over its original', $view['acceptTip']);
         self::assertSame([['text' => '3 parts', 'kind' => 'split'], ['text' => 'Needs a look', 'kind' => 'warn']], $view['tags']);
         self::assertSame([1, 2, 3], array_column($view['outputs'], 'index'));
@@ -656,6 +658,27 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame('+0 B', StagedFilesPresenter::signed($bytes, 0));
         self::assertSame('+1,024 MB', StagedFilesPresenter::signed($bytes, 1024 ** 3 - 1));
         self::assertSame('+1.00 GB', StagedFilesPresenter::signed($bytes, 1024 ** 3));
+    }
+
+    /**
+     * The bar and the percentage show only on a row whose size changed by more than 1 percent,
+     * which the exact sizes decide, because 98.6% rounds to 99% and 101.4% to 101%. An original of
+     * no size has no percentage, and a row that only adds a file has no original to compare with.
+     */
+    public function testARowShowsItsShareOnlyWhenItsSizeChangedByMoreThanOnePercent(): void
+    {
+        foreach ([
+            [1_000_000, 990_000, false], [1_000_000, 989_999, true], [1_000_000, 1_010_000, false], [1_000_000, 1_010_001, true],
+            [1_000_000, 1_000_000, false], [1_000_000, 500_000, true], [0, 500, false],
+            [3_000_000_000_000, 2_970_000_000_000, false], [3_000_000_000_000, 2_969_999_999_999, true],
+        ] as [$original, $output, $changed]) {
+            $size = $this->present($this->presenter(), [$this->named(1, 'a.mkv', $original, $output, '2026-09-24 10:00:00')], [])['rows'][0]['size'];
+            self::assertSame($changed, $size['changed'], $original . ' to ' . $output);
+        }
+        $added = new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/tv/Show/a.mkv', 3_580_000_000, 1, [
+            new StagedFile('/tv/Show/.tmp/a.1a2b3c4d.srt', '/tv/Show/a.en.srt', StagedFileRole::Beside),
+        ], 71_014, '2026-09-24 10:00:00');
+        self::assertFalse($this->present($this->presenter(), [$added], [])['rows'][0]['size']['changed']);
     }
 
     public function testReportTagNounsAgreeWithTheirCounts(): void
