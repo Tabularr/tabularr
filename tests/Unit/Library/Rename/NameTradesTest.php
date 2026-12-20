@@ -433,7 +433,7 @@ final class NameTradesTest extends TestCase
             $stopped = true;
         }
         self::assertSame($stopInCopy > 0, $stopped);
-        self::assertSame($stopInCopy === 0, $landed);
+        self::assertTrue($landed, 'a copy that fails leaves the trade able to end, so the library hears of it at once');
         foreach ($this->waiting() as $trade) {
             self::assertTrue($this->owed->trades(FileTransferFactory::onDisks($disks))->finish($trade)->finished);
         }

@@ -426,12 +426,13 @@ class SidecarFiles
     /**
      * The sidecars that follow the video at `$videoPath` to `$newVideoPath`, which may be in
      * another folder. Each takes the video's new stem in the video's new folder. One that
-     * `$heldKeys` names stays, as a file a plan moves or copies on its own does.
+     * `$heldKeys` names stays, as a file a plan moves or copies on its own does. A `$listing` that holds
+     * the folder answers in place of the disk.
      *
      * @param array<string, true> $heldKeys from {@see heldKeys()}
      * @return Result<list<SidecarMove>>
      */
-    public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = []): Result
+    public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = [], ?SidecarFolderListing $listing = null): Result
     {
         if (!self::isMainFile(basename($videoPath))) {
             return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
@@ -439,15 +440,19 @@ class SidecarFiles
         }
         $videoPath = PathNormalizer::normalize($videoPath);
         $directory = dirname($videoPath);
-        $listed = $this->folderNames($directory);
-        if ($listed->isFailure()) {
-            return $listed;
+        $folderNames = $listing?->names($directory);
+        if ($folderNames === null) {
+            $listed = $this->folderNames($directory);
+            if ($listed->isFailure()) {
+                return $listed;
+            }
+            $folderNames = $listed->getValue();
         }
 
         $videoName = basename($videoPath);
         $newDirectory = dirname(PathNormalizer::normalize($newVideoPath));
         $moves = [];
-        foreach (self::sidecarNames($videoName, $listed->getValue(), self::ignoresCase($directory, $listed->getValue())) as $name) {
+        foreach (self::sidecarNames($videoName, $folderNames, self::ignoresCase($directory, $folderNames)) as $name) {
             $oldPath = PathNormalizer::join($directory, $name);
             if (isset($heldKeys[PathNormalizer::onDiskKey($oldPath)])) {
                 continue;
@@ -466,9 +471,10 @@ class SidecarFiles
      * that keeps its stem.
      *
      * @param bool $isShared Whether another video had this name when the run began.
+     * @param SidecarFolderListing|null $listing The files of the video's folder, where the run knows them.
      * @return list<SidecarMove>
      */
-    public function folderMoves(string $videoPath, string $newVideoPath, bool $isShared = false): array
+    public function folderMoves(string $videoPath, string $newVideoPath, bool $isShared = false, ?SidecarFolderListing $listing = null): array
     {
         $videoPath = PathNormalizer::normalize($videoPath);
         $newVideoPath = PathNormalizer::normalize($newVideoPath);
@@ -487,7 +493,12 @@ class SidecarFiles
                 $moves[] = new SidecarMove((string) $folder, $newPath, true);
             }
         }
-        $listed = $moves === [] ? null : $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__);
+        $known = $listing?->names(dirname($videoPath));
+        $listed = match (true) {
+            $moves === []   => null,
+            $known !== null => Result::successWithArray($known, 'The run knows the files of the folder.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
+            default         => $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__),
+        };
         $ignoreCase = $listed !== null && !$listed->isFailure() && self::ignoresCase(dirname($videoPath), $listed->getValue());
         $videoKey = FolderCase::key(basename($videoPath), $ignoreCase);
         $shared = $listed !== null && ($listed->isFailure() || array_any(

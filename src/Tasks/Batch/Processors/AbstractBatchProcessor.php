@@ -99,6 +99,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
+    /** @var array<int, true> The items of the batch that {@see settleTogether()} settled, by object ID. */
+    private array $settledTogether = [];
+
     /** The safety policy the current item's claim found protecting the file, which its skip names. */
     private ?TitleTagProtection $itemProtection = null;
 
@@ -146,6 +149,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $deadline = $batch->getDeadline();
         $this->currentBatch = $batch;
         $this->claimedAlong = [];
+        $this->settledTogether = [];
 
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
@@ -255,7 +259,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $taskRunFile->setTransferProgressCallback($this->transferProgressCallback($taskRunFile->getRealPath()));
 
                 $processResult = $this->withNamedFormats($this->processItem($taskRunFile));
-                $this->recordMovesForUndo($taskRunFile, $processResult);
+                if (!isset($this->settledTogether[spl_object_id($taskRunFile)])) {
+                    $this->recordMovesForUndo($taskRunFile, $processResult);
+                }
                 // A file that changed, or would change, logs its report as its one result
                 // line, the text the task monitor shows, and the processor's own success
                 // message drops to verbose.
@@ -790,42 +796,95 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
-     * Claims the item with the other files of the ring it trades names with, and gives what keeps them
-     * from it, or null once the item holds them all. The files of a ring get their new names together
-     * or not at all, so each one is asked what an item of its own would be asked: whether the batch
-     * holds it, whether it may be written, whether a safety policy protects it, and whether another
-     * program has it open. A dry run asks the same and claims nothing.
-     *
-     * @param non-empty-list<string> $ring The item's path among them.
-     * @param list<string> $alongside The subtitles and other files that go with the files of the ring.
+     * What this item's batch answers about the files that trade names with it, as one value a task can
+     * pass on.
      */
-    protected function claimRing(TaskRunFile $taskRunFile, array $ring, array $alongside): ?RingStop
+    protected function ringTurn(TaskRunFile $taskRunFile): RingTurn
+    {
+        return new RingTurn(
+            $this->ringStop(...),
+            fn(array $files, array $alongside): ?RingStop => $this->claimRing($taskRunFile, $files, $alongside),
+            fn(RingStop $stop, TaskSkip $skip): Result => $this->stoppedRing($taskRunFile, $stop, $skip),
+            $this->settleTogether(...),
+        );
+    }
+
+    /**
+     * What keeps files from trading names, or null when nothing does. The files get their new names
+     * together or not at all, so each one is asked what an item of its own would be asked: whether
+     * another program has it open, whether it may be written, whether a safety policy protects it, and
+     * whether the batch holds it.
+     *
+     * @param non-empty-list<string> $files The files that trade names.
+     * @param list<string> $alongside The subtitles and other files that go with them.
+     */
+    protected function ringStop(array $files, array $alongside): ?RingStop
     {
         $batch = $this->currentBatch;
-        $present = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch?->getTaskRunFiles() ?? []);
         $inspector = $this->runOptions->isCheckFileUse() ? $batch?->getFileUseInspector() : null;
-        foreach ([...$ring, ...$alongside] as $path) {
+        foreach ([...$files, ...$alongside] as $path) {
             $verdict = $inspector?->inspect($path);
             if ($verdict?->isInUse() === true) {
                 return new RingStop($path, $verdict->describe(), $verdict);
             }
         }
-        foreach ($ring as $path) {
-            $refusal = $this->readOnlyRefusalAt($path, $batch);
-            if ($refusal !== null) {
-                return new RingStop($path, $refusal);
-            }
-            $protected = $this->protectionAt($path, $batch);
-            if ($protected !== null) {
-                return new RingStop($path, $protected);
-            }
-            if ($batch !== null && !in_array($path, $present, true)) {
-                return new RingStop($path, $batch->whyLeftOut($path) ?? 'This run does not rename it.');
+        $present = array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch?->getTaskRunFiles() ?? []);
+        foreach ($files as $path) {
+            $why = $this->readOnlyRefusalAt($path, $batch)
+                ?? $this->protectionAt($path, $batch)
+                ?? ($batch === null || in_array($path, $present, true) ? null : ($batch->whyLeftOut($path) ?? 'This run does not rename it.'));
+            if ($why !== null) {
+                return new RingStop($path, $why);
             }
         }
-        $claimed = $this->claimFileForMutation($taskRunFile, [...array_values(array_diff($ring, [$taskRunFile->getRealPath()])), ...$alongside]);
+
+        return null;
+    }
+
+    /**
+     * Claims the item with the other files it trades names with, once {@see ringStop()} finds nothing
+     * that keeps them from it, and gives what does otherwise. A claim the item holds already is given
+     * back first, because the files of a ring can be others than those it was taken for.
+     *
+     * @param non-empty-list<string> $files The item's path among them.
+     * @param list<string> $alongside
+     */
+    protected function claimRing(TaskRunFile $taskRunFile, array $files, array $alongside): ?RingStop
+    {
+        $stop = $this->ringStop($files, $alongside);
+        if ($stop !== null) {
+            return $stop;
+        }
+        $this->releaseItemClaim();
+        $claimed = $this->claimFileForMutation($taskRunFile, [...array_values(array_diff($files, [$taskRunFile->getRealPath()])), ...$alongside]);
 
         return $claimed->isFailureOrNoOp() ? new RingStop($taskRunFile->getRealPath(), ReaderMessage::of($claimed), $this->itemFileUseVerdict) : null;
+    }
+
+    /**
+     * Settles items of the batch that changed together, such as files that traded names, at the moment
+     * they changed: each has its outcome, its moves are written down for Undo, and the library lists them
+     * all where they are now. A run stopped before the next item has nothing of the trade left to do.
+     *
+     * @param array<string, ProcessOutcome> $outcomes By the path each file had.
+     */
+    protected function settleTogether(array $outcomes): void
+    {
+        $batch = $this->currentBatch;
+        if ($batch === null) {
+            return;
+        }
+        $settled = [];
+        foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+            $outcome = $outcomes[$taskRunFile->getRealPath()] ?? null;
+            if ($outcome !== null) {
+                $batch->setOutcome($taskRunFile, $outcome);
+                $this->recordMovesForUndo($taskRunFile, Result::successWithObject($outcome));
+                $this->settledTogether[spl_object_id($taskRunFile)] = true;
+                $settled[] = $taskRunFile;
+            }
+        }
+        $batch->reconcileItems($settled);
     }
 
     /** Why a safety policy keeps the file at `$path` from this run's change, in words a person reads, or null. */

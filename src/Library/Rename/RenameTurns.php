@@ -25,10 +25,13 @@ final readonly class RenameTurns
      * @param list<string> $order Every path, each file that gives a name up before the file that takes it.
      * @param list<non-empty-list<string>> $rings The paths of each ring, in which every file takes the name
      *     of the next one and the last file takes the name of the first.
+     * @param array<string, string> $waitsFor The file that has the new name of each file now, by the path
+     *     of the one that takes it.
      */
     private function __construct(
         public array $order,
         public array $rings,
+        public array $waitsFor,
     ) {}
 
     /**
@@ -82,7 +85,7 @@ final readonly class RenameTurns
             }
         }
 
-        return new self($order, $rings);
+        return new self($order, $rings, $waitsFor);
     }
 
     /**

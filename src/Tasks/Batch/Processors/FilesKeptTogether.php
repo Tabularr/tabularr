@@ -15,7 +15,7 @@ namespace App\Tasks\Batch\Processors;
 final class FilesKeptTogether
 {
     /** @var array<string, int> The group of each file, by path. */
-    private array $groupOf = [];
+    private readonly array $groupOf;
 
     /** @var array<string, true> The files an earlier page took ahead of their own. */
     private array $takenAhead = [];
@@ -23,11 +23,11 @@ final class FilesKeptTogether
     /** @param list<list<string>> $groups */
     public function __construct(private readonly array $groups)
     {
+        $groupOf = [];
         foreach ($groups as $group => $paths) {
-            foreach ($paths as $path) {
-                $this->groupOf[$path] = $group;
-            }
+            $groupOf += array_fill_keys($paths, $group);
         }
+        $this->groupOf = $groupOf;
     }
 
     /**
@@ -61,9 +61,8 @@ final class FilesKeptTogether
     /**
      * The batches, with each group's files in the batch that holds the first of them.
      *
-     * @template T of array{paths: list<string>, ...}
-     * @param iterable<T> $batches
-     * @return iterable<T>
+     * @param iterable<int, array{paths: array<int, string>, mode: string, label: string, meta: array<string, string|null>}> $batches
+     * @return iterable<int, array{paths: array<int, string>, mode: string, label: string, meta: array<string, string|null>}>
      */
     public function merged(iterable $batches): iterable
     {

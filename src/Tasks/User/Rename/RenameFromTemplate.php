@@ -27,6 +27,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
+use App\Tasks\Batch\Contracts\KeepsFilesTogetherInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -114,7 +115,7 @@ use App\Tasks\User\Manage\RenameFiles;
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
-class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFilesInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
+class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFilesInterface, KeepsFilesTogetherInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
 {
     // RenameFiles names this run's files and gives its reason for a title whose only match is a
     // search match, so the run declares that reason too, which counts the file as blocked and lists
@@ -190,6 +191,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $this->presetName = '';
         $this->rules = null;
         $this->seriesTypes = [];
+        $this->renameFiles->forgetRings();
 
         $presetId = $this->presetId();
         $template = trim(Cast::toString($this->taskRunOptions->get('template', '')));
@@ -265,9 +267,9 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
      * The found files in an order in which each file's new name is free when its turn comes,
      * so a template that moves names along, such as episode 1 to 2 and 2 to 3, renames every
      * file. The engine gives each file a batch of its own by default, and each batch seeds a plan
-     * of its own files alone, so the order is settled here, over every file the run found. Files
-     * that trade names in a circle are each skipped with the reason. When the database does not
-     * answer about a file, the files keep the order they were found in, and each file's own
+     * of its own files alone, so the order is settled here, over every file the run found, and the
+     * files that trade names go in one batch, see {@see filesKeptTogether()}. When the database does
+     * not answer about a file, the files keep the order they were found in, and each file's own
      * batch then meets the same failure.
      *
      * @param list<string> $files
@@ -296,6 +298,13 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         $this->taskPlanRegistry->clear();
 
         return $ordered;
+    }
+
+    /** The files that trade names, as {@see orderFoundFiles()} found them, because they get their names in one step. */
+    #[\Override]
+    public function filesKeptTogether(): array
+    {
+        return $this->renameFiles->ringsFound();
     }
 
     /**
@@ -570,6 +579,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
             true,
             LogCategory::forClass(self::class),
             $this->presetName,
+            $this->ringTurn($taskRunFile),
         );
     }
 

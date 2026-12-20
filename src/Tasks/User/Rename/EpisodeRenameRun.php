@@ -234,6 +234,22 @@ final class EpisodeRenameRun
     }
 
     /**
+     * Writes down that files are about to trade names, and says whether they may.
+     *
+     * @param array<string, string> $moves The new path of each file, by its path now.
+     */
+    public function trading(array $moves): bool
+    {
+        return $this->start?->ledger?->trading(array_map(static fn(string $from, string $to): array => [$from, $to], array_map(strval(...), array_keys($moves)), array_values($moves))) ?? true;
+    }
+
+    /** Every file of the trade written down last has its new path. */
+    public function traded(): void
+    {
+        $this->start?->ledger?->traded();
+    }
+
+    /**
      * Writes down that a folder is about to be renamed, and says whether it may be. Every file in it
      * moves with it, and a title folder's new path becomes a title of the run, because the server
      * finds the series there.
@@ -248,7 +264,7 @@ final class EpisodeRenameRun
         return (!$titleFolder || $ledger->title($to)) && $ledger->movingFolder($from, $to);
     }
 
-    /** The rename written down last did not happen. */
+    /** The rename or the trade written down last did not happen. */
     public function stayed(): void
     {
         $this->start?->ledger?->stayed();

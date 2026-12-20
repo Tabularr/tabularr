@@ -595,8 +595,8 @@ final class RenameFromTemplateTest extends TestCase
         self::assertSame(array_values($paths), $task->orderFoundFiles(array_values($paths)));
     }
 
-    /** Files that trade names in a circle are each skipped with the reason, and keep what they hold. */
-    public function testFilesThatTradeNamesInACircleAreSkippedWithTheReason(): void
+    /** The template gives each of two files the name of the other, so both go in one batch and trade names. */
+    public function testFilesThatTradeNamesGoInOneBatchAndGetThem(): void
     {
         $paths = [1 => $this->tmp . '/Show - E01.mkv', 2 => $this->tmp . '/Show - E02.mkv'];
         file_put_contents($paths[1], 'one');
@@ -608,15 +608,48 @@ final class RenameFromTemplateTest extends TestCase
         $task = $this->task(['template' => '{Series Title} - E{episode:00}'], $contexts, ids: array_flip($paths));
         self::assertTrue($task->prepareDiscovery()->isSuccess());
 
-        foreach ($task->orderFoundFiles(array_values($paths)) as $path) {
-            $item = $this->taskRunFile($path, (int) array_search($path, $paths, true));
-            $task->beforeBatch(new BatchContext([$item]));
-            $outcome = $task->processItem($item)->getValue();
-            self::assertInstanceOf(ProcessOutcome::class, $outcome);
-            self::assertTrue($outcome->isSkipped());
-            self::assertSame('The file trades names in a circle with other files of this run', $outcome->report?->summary);
+        $order = $task->orderFoundFiles(array_values($paths));
+        self::assertEqualsCanonicalizing(array_values($paths), $task->filesKeptTogether()[0]);
+        $batch = new BatchContext(array_map(fn(string $path): TaskRunFile => $this->taskRunFile($path, (int) array_search($path, $paths, true)), $order));
+
+        $task->processBatch($batch);
+
+        foreach ($batch->getTaskRunFiles() as $item) {
+            $outcome = $batch->getOutcome($item);
+            self::assertTrue($outcome?->changed, (string) $outcome?->report?->summary);
+            self::assertTrue($outcome->needsUpdate);
         }
-        self::assertSame(['one', 'two'], [file_get_contents($paths[1]), file_get_contents($paths[2])]);
+        self::assertSame(['two', 'one'], [file_get_contents($paths[1]), file_get_contents($paths[2])]);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        self::assertSame([], $task->filesKeptTogether(), 'The next run begins with no ring.');
+    }
+
+    /** A file of the ring that a filter leaves out keeps the others at their names, and they say which one and why. */
+    public function testAFileLeftOutOfTheRunStopsTheTrade(): void
+    {
+        $paths = [];
+        $contexts = [];
+        foreach ([1, 2, 3] as $number) {
+            $paths[$number] = $this->tmp . '/Show - E0' . $number . '.mkv';
+            file_put_contents($paths[$number], 'episode ' . $number);
+            $contexts[$number] = TemplateContext::fromArray(['seriestitle' => 'Show', 'season' => 1, 'episode' => $number % 3 + 1], MediaKind::Series);
+        }
+        $task = $this->task(['template' => '{Series Title} - E{episode:00}'], $contexts, ids: array_flip($paths));
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $task->orderFoundFiles(array_values($paths));
+        $batch = new BatchContext([$this->taskRunFile($paths[1], 1), $this->taskRunFile($paths[3], 3)]);
+        $batch->setLeftOut([$paths[2] => 'It was processed before']);
+
+        $task->processBatch($batch);
+
+        foreach ($batch->getTaskRunFiles() as $item) {
+            $report = $batch->getOutcome($item)?->report;
+            self::assertSame('It would trade file names with Show - E02.mkv, which cannot be renamed', $report?->summary);
+            self::assertSame('It was processed before', $report->details[0]->text);
+        }
+        foreach ($paths as $number => $path) {
+            self::assertSame('episode ' . $number, file_get_contents($path));
+        }
     }
 
     /**

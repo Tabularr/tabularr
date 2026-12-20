@@ -59,8 +59,8 @@ class NameTrades
      * `$rename` takes those beside any other member along. A member Tabularr writes itself is renamed
      * here when it is the one that waits.
      *
-     * `$landed` is given where every file ended, also when a rename failed, before the trade is struck
-     * off, and has the library list each file there. It is not called while a file still waits.
+     * `$landed` is given where every file ended, also when a rename failed or threw, before the trade is
+     * struck off, and has the library list each file there. It is not called while a file still waits.
      *
      * A failure means that the trade could not begin and every file is where it was. Otherwise the
      * value says where each file is now, also when a rename failed, see {@see NameTradeEnd::$failure}.
@@ -94,6 +94,7 @@ class NameTrades
         $end = null;
         $unchanged = false;
         $done = false;
+        $isTold = false;
         $placed = static fn(int $place): int => ($offset + $place) % $count;
         try {
             try {
@@ -108,17 +109,16 @@ class NameTrades
                 if (!$done) {
                     $this->logger->warning('A trade of names ended in an error, so every file was given a name of its own: ' . self::summary($end), LogCategory::forClass(self::class));
                 }
-            }
-            $end = self::turnedBack($end, $placed, $failure);
-            if ($end->finished && $landed !== null) {
-                $done = false;
-                $landed($end);
-                $done = true;
+                $end = self::turnedBack($end, $placed, $failure);
+                if ($end->finished && $landed !== null) {
+                    $landed($end);
+                    $isTold = true;
+                }
             }
         } finally {
-            // A trade that ended in an error stays written down, so its files still reach the library,
-            // unless each of them is where it was.
-            $isDone = $end !== null && $end->finished && ($done || $unchanged);
+            // A trade that ended in an error before the caller heard of it stays written down, so its files
+            // still reach the library, unless each of them is where it was.
+            $isDone = $end !== null && $end->finished && ($landed === null ? $done || $unchanged : $isTold);
             $isDone ? $this->owedTrades->delete($id)->log($this->resultHandler, __METHOD__) : $this->leaveToNextRun($trade, $end);
         }
 
