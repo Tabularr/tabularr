@@ -1334,11 +1334,20 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
+- **Settings — The links and the close buttons of the Health list stand apart from the sentences.**
+  A link such as Open Library stood close to the end of the sentence beside it and to the button that
+  closes the row. Each now has clear space on both sides, and the links of all rows still start in one
+  column.
 - **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
   Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
   Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
+- **Performance — People Count and Distinct Role Count answer at once on a large library.** A filter
+  or a sort by one of them counted the people of every file again for each page. Tabularr now counts
+  them once after the library changes, so on a computer with two processor cores and about 690,000
+  files, a filter that took 3.6 seconds takes 0.6 seconds the first time and a few milliseconds
+  after that.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
   Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
@@ -1364,6 +1373,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file's History no longer lists a file that only had the same path once.** When a file
+  was renamed and another file later arrived at the old path, the History of each listed the other as
+  a version of its own, as two extras that traded names showed. A file replaced in place still lists
+  the file before it.
+- **UI — A filter by People Count or Distinct Role Count finds every file whose column passes it.**
+  A filter such as People Count > 5 left out some files that the column showed with 6 people or more,
+  and Distinct Role Count did the same. Each filter now reads the number the column shows.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &

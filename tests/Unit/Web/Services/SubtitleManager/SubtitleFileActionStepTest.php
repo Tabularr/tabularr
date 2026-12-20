@@ -169,7 +169,7 @@ final class SubtitleFileActionStepTest extends TestCase
     /** @param list<SubtitleSource> $sources */
     private static function inventory(array $sources, string $container = 'mkv'): SubtitleInventory
     {
-        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.' . $container, 'Show', 1, [4], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
+        return new SubtitleInventory([new VideoSubtitles(4, self::STEM . '.' . $container, 'Show', [[1, 4]], 'Tide', 3000.0, new SourceFingerprint(1, 1), $sources)], [], [], false);
     }
 
     private function step(): SubtitleFileActionStep

@@ -96,15 +96,9 @@ final readonly class VideoMatcher
         }
 
         $named = self::distinctEpisodes($references);
-        $seasons = array_values(array_unique(array_filter(
-            array_map(static fn(EpisodeReference $reference): ?int => $reference->season, $references),
-            static fn(?int $season): bool => $season !== null,
-        )));
-        $episodes = array_values(array_unique(array_map(static fn(EpisodeReference $reference): int => $reference->episode, $references)));
-
-        $matches = count($seasons) > 1 ? [] : array_values(array_filter(
+        $matches = array_values(array_filter(
             $candidates,
-            static fn(VideoMatchCandidate $candidate): bool => self::holds($candidate, $seasons[0] ?? null, $episodes),
+            static fn(VideoMatchCandidate $candidate): bool => self::holds($candidate, $references),
         ));
 
         if (count($matches) === 1) {
@@ -129,24 +123,24 @@ final readonly class VideoMatcher
     }
 
     /**
-     * Whether a video holds the episodes a name names. A name naming several episodes
-     * matches only a video holding exactly those.
+     * Whether a video holds the episodes a name names, each in the season it names, or in any
+     * season where it names none. A name naming several episodes matches only a video holding
+     * exactly those.
      *
-     * @param list<int> $episodes
+     * @param non-empty-list<EpisodeReference> $references
      */
-    private static function holds(VideoMatchCandidate $candidate, ?int $season, array $episodes): bool
+    private static function holds(VideoMatchCandidate $candidate, array $references): bool
     {
-        if ($candidate->episodes === []) {
-            return false;
-        }
-        if ($season !== null && $candidate->season !== $season) {
-            return false;
-        }
-        if (array_diff($episodes, $candidate->episodes) !== []) {
+        $isNamed = static fn(array $episode, EpisodeReference $reference): bool => $episode[1] === $reference->episode
+            && ($reference->season === null || $episode[0] === $reference->season);
+        if (!array_all($references, static fn(EpisodeReference $reference): bool => array_any($candidate->episodes, static fn(array $episode): bool => $isNamed($episode, $reference)))) {
             return false;
         }
 
-        return count($episodes) === 1 || array_diff($candidate->episodes, $episodes) === [];
+        $first = $references[0];
+
+        return array_all($references, static fn(EpisodeReference $reference): bool => [$reference->season, $reference->episode] === [$first->season, $first->episode])
+            || array_all($candidate->episodes, static fn(array $episode): bool => array_any($references, static fn(EpisodeReference $reference): bool => $isNamed($episode, $reference)));
     }
 
     /**

@@ -376,8 +376,7 @@ final class SubtitleInventoryServiceTest extends TestCase
 
         $video = $this->videoById($this->inventoryOfFolder(), $id);
 
-        self::assertSame(3, $video->season);
-        self::assertSame([7], $video->episodes);
+        self::assertSame([[3, 7]], $video->episodes);
         self::assertSame('', $video->entryTitle);
     }
 

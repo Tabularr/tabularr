@@ -83,7 +83,7 @@ final class SubtitleInventoryFactoryTest extends TestCase
         $row = new InventoryVideoRow(4, '/tv/Show/Show - S01E04.mkv', 'Show - S01E04.mkv', 1000, 50, 'Show');
         $embedded = $this->embedded();
 
-        $video = $this->factory->video($row, 1, [4], 'The Tide Table', 3094.0, [$embedded]);
+        $video = $this->factory->video($row, [[1, 4]], 'The Tide Table', 3094.0, [$embedded]);
 
         self::assertSame(4, $video->videoId);
         self::assertSame('Show', $video->titleName);

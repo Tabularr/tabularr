@@ -243,7 +243,7 @@ final class SubtitleSourceDetailsReaderTest extends TestCase
     /** @param list<SubtitleSource> $sources */
     private function video(array $sources): VideoSubtitles
     {
-        return new VideoSubtitles(4, $this->videoPath, 'Show', 1, [4], '', 2700.0, new SourceFingerprint(1000, 1_700_000_000), $sources);
+        return new VideoSubtitles(4, $this->videoPath, 'Show', [[1, 4]], '', 2700.0, new SourceFingerprint(1000, 1_700_000_000), $sources);
     }
 
     /** @param list<string> $lines */

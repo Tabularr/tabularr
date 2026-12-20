@@ -28,8 +28,8 @@ final class SubtitleInventoryTest extends TestCase
         $second = self::track($factory, 1, '12');
         $third = self::track($factory, 2, '21');
         $inventory = new SubtitleInventory([
-            $factory->video(new InventoryVideoRow(1, '/tv/A.mkv', 'A.mkv', 1, 1, ''), null, [], '', null, [$first, $second]),
-            $factory->video(new InventoryVideoRow(2, '/tv/B.mkv', 'B.mkv', 1, 1, ''), null, [], '', null, [$third]),
+            $factory->video(new InventoryVideoRow(1, '/tv/A.mkv', 'A.mkv', 1, 1, ''), [], '', null, [$first, $second]),
+            $factory->video(new InventoryVideoRow(2, '/tv/B.mkv', 'B.mkv', 1, 1, ''), [], '', null, [$third]),
         ], [], [], false);
 
         self::assertSame(3, $inventory->sourceCount());
@@ -49,7 +49,7 @@ final class SubtitleInventoryTest extends TestCase
         $external = $factory->external(1, '/tv/A.en.srt', '.en.srt', $tags, new MatchEvidence(MatchEvidenceKind::ExactStem));
         $unmatched = new UnmatchedSubtitle('/tv/subs_final.srt', $tags, VideoMatch::unmatched(MatchOutcome::NoEvidence, 'No episode number in the name.'), null);
         $inventory = new SubtitleInventory([
-            $factory->video(new InventoryVideoRow(1, '/tv/A.mkv', 'A.mkv', 1, 1, ''), null, [], '', null, [$external, self::track($factory, 1, '11')]),
+            $factory->video(new InventoryVideoRow(1, '/tv/A.mkv', 'A.mkv', 1, 1, ''), [], '', null, [$external, self::track($factory, 1, '11')]),
         ], [$unmatched], [], false);
 
         self::assertSame([

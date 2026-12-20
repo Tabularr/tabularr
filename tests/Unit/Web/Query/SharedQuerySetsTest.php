@@ -37,6 +37,7 @@ use App\Web\Query\TransientCountMemo;
 use App\Web\Repositories\FolderInterleavedPaginator;
 use App\Web\Repositories\MediaTableRepository;
 use App\Web\Repositories\SearchFileEstimate;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -416,6 +417,90 @@ final class SharedQuerySetsTest extends TestCase
         self::assertSame([101, 102], $this->ids($worker, self::shortFiles()));
 
         self::assertSame((int) $this->now, $this->db->querySingle("SELECT MAX(read_at) FROM runtime.cache_query_sets WHERE kind = 'filter'"), 'The read time left out while runtime.db was held was never written.');
+    }
+
+    /**
+     * The people and roles each file counts are stored for every worker, and each is counted again
+     * once anything it counts changed, whichever worker wrote it: a credit of the title or of an
+     * episode, the connection a credit came from, the episodes of the file, and the title it stands on.
+     *
+     * File 101 holds episode 1 and file 102 episode 2. Person 1 acts in the series and directs
+     * episode 1, so they count once, and connection 5 wrote the series's director.
+     *
+     * @param list<string> $changes
+     * @param array<int, array{int, int}> $counts the people and the roles of each file afterward
+     */
+    #[DataProvider('peopleChanges')]
+    public function testAStoredPeopleCountIsCountedAgainAfterAChange(array $changes, array $counts): void
+    {
+        $now = "'2026-08-31 00:00:00'";
+        foreach ([
+            "INSERT INTO connections (id, config_key, name, type) VALUES (5, 'tmdb', 'TMDB', 'tmdb')",
+            "INSERT INTO people (id, name, created_at, updated_at) VALUES (1, 'A', {$now}, {$now}), (2, 'B', {$now}, {$now}), (3, 'C', {$now}, {$now}), (4, 'D', {$now}, {$now})",
+            "INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (11, 1, {$now}, {$now})",
+            'UPDATE media_files SET media_item_id = 11 WHERE id = 102',
+            'UPDATE media_files SET deleted_at = ' . $now . ' WHERE id = 103',
+            "INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, {$now}, {$now})",
+            "INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (1, 1, 1, 1, {$now}, {$now}), (2, 1, 1, 2, {$now}, {$now})",
+            "INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 10, 1, 1, {$now}), (2, 11, 1, 1, {$now})",
+            "INSERT INTO media_title_people (id, media_title_id, person_id, role_kind, provider_connection_id, created_at, updated_at) VALUES (1, 1, 1, 'actor', NULL, {$now}, {$now}), (2, 1, 2, 'director', 5, {$now}, {$now}), (3, 2, 4, 'actor', NULL, {$now}, {$now})",
+            "INSERT INTO media_entry_people (id, media_entry_id, person_id, role_kind, created_at, updated_at) VALUES (1, 1, 1, 'director', {$now}, {$now}), (2, 1, 3, 'writer', {$now}, {$now})",
+        ] as $sql) {
+            self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
+        }
+        [$first] = $this->worker($this->db);
+        [$second, $secondLog] = $this->worker($this->other);
+        $before = [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]];
+        self::assertSame($before, $this->peopleCounts($first));
+        self::assertSame($before, $this->peopleCounts($second));
+        self::assertSame([2], array_values(array_unique(self::rollupsFound($secondLog))), 'The second worker counted the people again with nothing changed.');
+
+        foreach ($changes as $sql) {
+            self::assertTrue($this->db->exec($sql), $this->db->lastErrorMsg());
+        }
+
+        self::assertSame($counts, $this->peopleCounts($second));
+        self::assertSame($counts, $this->peopleCounts($first));
+    }
+
+    /** @return iterable<string, array{list<string>, array<int, array{int, int}>}> */
+    public static function peopleChanges(): iterable
+    {
+        $now = "'2026-09-01 00:00:00'";
+        $credit = "INSERT INTO media_title_people (media_title_id, person_id, role_kind, created_at, updated_at) VALUES (1, 4, 'composer', {$now}, {$now})";
+        $episodeCredit = "INSERT INTO media_entry_people (media_entry_id, person_id, role_kind, created_at, updated_at) VALUES (2, 4, 'composer', {$now}, {$now})";
+        yield 'a credit added to a title' => [[$credit], [101 => [4, 4], 102 => [3, 3], 201 => [1, 1]]];
+        yield 'a credit removed from a title' => [['DELETE FROM media_title_people WHERE id = 3'], [101 => [3, 3], 102 => [2, 2], 201 => [0, 0]]];
+        yield 'a credit of a title given to another person' => [['UPDATE media_title_people SET person_id = 3 WHERE id = 1'], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a credit of a title given another role' => [["UPDATE media_title_people SET role_kind = 'director' WHERE id = 1"], [101 => [3, 2], 102 => [2, 1], 201 => [1, 1]]];
+        yield 'a credit added to an episode' => [[$episodeCredit], [101 => [3, 3], 102 => [3, 3], 201 => [1, 1]]];
+        yield 'a credit removed from an episode' => [['DELETE FROM media_entry_people WHERE id = 2'], [101 => [2, 2], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a credit of an episode given to a person of the title' => [['UPDATE media_entry_people SET person_id = 2 WHERE id = 2'], [101 => [2, 3], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a connection turned off' => [['UPDATE connections SET enabled = 0 WHERE id = 5'], [101 => [2, 3], 102 => [1, 1], 201 => [1, 1]]];
+        yield 'a connection turned off and on' => [['UPDATE connections SET enabled = 0 WHERE id = 5', 'UPDATE connections SET enabled = 1 WHERE id = 5'], [101 => [3, 3], 102 => [2, 2], 201 => [1, 1]]];
+        yield 'a connection removed' => [["UPDATE connections SET deleted_at = {$now} WHERE id = 5"], [101 => [2, 3], 102 => [1, 1], 201 => [1, 1]]];
+        yield 'a file that gets another episode' => [["INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (1, 11, 1, 2, {$now})"], [101 => [3, 3], 102 => [3, 3], 201 => [1, 1]]];
+        yield 'a title merged into another' => [['UPDATE media_items SET media_title_id = 1 WHERE media_title_id = 2'], [101 => [3, 3], 102 => [2, 2], 201 => [2, 2]]];
+    }
+
+    /**
+     * The people and the roles each file counts, read back through a rule for each count up to 5.
+     *
+     * @return array<int, array{int, int}>
+     */
+    private function peopleCounts(MediaTableRepository $repository): array
+    {
+        $counts = [];
+        foreach (['credit_count', 'role_count'] as $place => $field) {
+            for ($count = 0; $count <= 5; $count++) {
+                foreach ($this->ids($repository, self::flat([['source' => 'calc_people', 'field' => $field, 'operator' => 'eq', 'values' => [(string) $count], 'enabled' => true]])) as $id) {
+                    $counts[$id][$place] = $count;
+                }
+            }
+        }
+        ksort($counts);
+
+        return array_map(static fn(array $pair): array => [$pair[0] ?? -1, $pair[1] ?? -1], $counts);
     }
 
     private function connection(): SqliteConnection
