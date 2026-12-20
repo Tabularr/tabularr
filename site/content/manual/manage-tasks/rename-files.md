@@ -64,6 +64,8 @@ The files have to be in the library, because the dialog builds its plan from lib
 
 The run's choices come from the dialog, not from *Run Task*. *Rename Sidecars*, *Preserve Subtitle Tags*, *Keep Original Extensions*, and *Auto Resolve Conflicting Names* sit under the preview, beside *Ask Connections to Rescan*. The dialog remembers *Rename Sidecars* for next time.
 
+*Keep Original Extensions* gives each name of a *List* the extension the file has now. An extension you type is replaced, and any other text after a dot stays, so `Mr. Robot` for an MKV file becomes `Mr. Robot.mkv`.
+
 ### Long Name Handling
 
 *File Naming Setting* follows {setting:library.long_names}. *Refuse* skips a file whose new name is too long, and the other two choices shorten the title part of the name until it fits. An undo always restores the exact old name and never shortens it.
@@ -113,6 +115,12 @@ When one of the files cannot be renamed, such as one that another program holds 
 {task:c5a94e17} finishes the trade when the run stops in the middle of it.
 
 Jellyfin then finds another file at each path, so about a minute after the trade it deletes the seek previews of those videos, which it keeps in their `.trickplay` folders. It makes them again the next time its scheduled task Generate Trickplay Images runs, which is every night at 03:00 unless you changed it.
+
+### What Sonarr and Radarr keep for a renamed file
+
+Sonarr and Radarr keep a file's quality, languages, and release group under its file name, and would read them from the new file name after a rename. This task gives them back, so a file you rename from `Show - S01E01 [Bluray-1080p]-GROUP.mkv` to `Show - S01E01.mkv` is still a Bluray-1080p file of that group in Sonarr. What the new file name says counts in place of what Sonarr had. In Sonarr, a file whose new name has another episode number goes to that episode, and one whose new name has no episode number stays on its episode. It needs no permission in the connection, and with *Ask Connections to Rescan* off the details stay with the file too.
+
+When Sonarr or Radarr does not answer, the files are renamed all the same, and {task:c5a94e17} gives the details back once it does.
 
 ### A run stopped between a video and its subtitles
 

@@ -1114,6 +1114,7 @@ sequence.
 | `media-server-read` | A read of a file's title folder by a media server connection that did not list the file, with the reads as the attempts and the library it waits on in the detail | `MediaServerOwedReads` | The media-server phases of a plain scan |
 | `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedSidecarMoves` |
 | `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
+| `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
 | `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
 ## A scan over selected paths stays inside them

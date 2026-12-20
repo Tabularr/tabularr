@@ -130,9 +130,9 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
 
         $folder = $this->series . '/Firefly (2002)';
         self::assertSame([
-            [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::LIST_KEY, ['old_path' => $video, 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
+            [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
             [RenameMoveList::LIST_KEY, ['old_path' => $folder . '/Firefly (2002) - S01E01.en.srt', 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.en.srt', RenameMoveList::SIDECAR_OF_KEY => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $folder . '/Season 02/Firefly (2002) - S02E01.mkv']],

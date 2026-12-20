@@ -559,7 +559,9 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         }
 
         // What the media manager records for the file is written down too, so it has it again under the new name.
-        $kept = $this->fileRecords->keep([$realPath => $newFile], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        // By the path the run was given, where the title folder of the file was renamed since, as Undo reads it.
+        $noted = $this->writeMovesForUndo([$listedPath => $newFile])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newFile], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
         }

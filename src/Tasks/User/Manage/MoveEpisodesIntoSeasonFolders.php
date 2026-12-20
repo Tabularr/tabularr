@@ -270,7 +270,8 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
             return $claim;
         }
         // What Sonarr records for the file is written down, so it has it again at the new path.
-        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             $this->fileTransfer->removeCreatedFolders($made->getValue());
 

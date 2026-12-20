@@ -123,7 +123,7 @@ final class OwedWorkLedger
      * What a media manager recorded for a file before Tabularr renamed it, until the media manager has it
      * again. Source: the title folder. Subject: the number of the ledger's write that made the row. Path:
      * the file's path after the rename. Detail: a JSON object of `old_path`, `place`, `connection_id`,
-     * `item_id`, `file`, `own`, `known_id`, `former`, `worker_pid`, `worker_start_mark`, and what
+     * `item_id`, `file`, `own`, `known`, `former`, `worker_pid`, `worker_start_mark`, and what
      * {@see \App\Library\Rename\OwedRenameNote} says of the run and of the attempts to finish the row,
      * see {@see \App\MediaManager\FileRecords\OwedFileRecord}.
      */

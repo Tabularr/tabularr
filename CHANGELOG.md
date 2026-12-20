@@ -1433,6 +1433,20 @@ All notable changes to this project are documented here. The format follows
   renamed, all of them keep their names, and the report says which file stopped them and why. Bulk
   Rename marks only a real conflict, and List mode gives such files the names you typed, without a
   number, while Auto Resolve Conflicting Names is on.
+- **Connections — A renamed file keeps its details in Sonarr, Radarr, and Lidarr.** After Tabularr renamed
+  a file, the media manager read it as a new one, so it lost its release group, its languages, and
+  whether it was a proper, and its quality became the one the new file name suggests. Each file now
+  keeps them, and only what the new file name says takes their place. This holds for every task that
+  renames or moves files and for Undo Rename, and needs no permission in the connection. When the
+  media manager does not answer, Tabularr gives the details back once it does, and the Status page
+  names what still waits.
+- **Tasks — Undo Rename gives every file its name back after a power cut.** When the computer lost its
+  power during a run that renames or moves files, Undo Rename could miss the last files that the run
+  had renamed, and they kept their new file names. Tabularr now has each rename on the disk before
+  it makes it.
+- **Tasks — List mode of Bulk Rename keeps the text after a dot.** With Keep Original Extensions on, a
+  name such as Mr. Robot lost everything after its last dot. Only an extension is replaced now, so
+  Mr. Robot becomes Mr. Robot.mkv, and a name that ends in a number, such as Version 2.0, stays whole.
 - **Processing — Rename Files in Media Manager keeps each subtitle with its own video.** After files
   had changed episodes in Sonarr, Sonarr could rename a subtitle along with the video that has the
   episode in the subtitle's file name, so the subtitle ended beside another video. The files beside

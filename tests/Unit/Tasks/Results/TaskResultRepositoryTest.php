@@ -331,6 +331,31 @@ final class TaskResultRepositoryTest extends TestCase
         ], $repo->findGroupValues(605, 'rename-moves')->getValue());
     }
 
+    /**
+     * A move has to be on the disk before it is made, or a power cut after it leaves a rename that Undo
+     * does not know. A commit synced to the disk is `synchronous = FULL`, for the run's own row too.
+     */
+    public function testASyncedItemAndTheRowOfItsRunAreCommittedToTheDisk(): void
+    {
+        $repo = $this->createRepo();
+        self::assertTrue($this->db->exec('PRAGMA main.synchronous = NORMAL'));
+        self::assertTrue($this->db->exec('CREATE TABLE IF NOT EXISTS main.jobs (id INTEGER PRIMARY KEY, task_key TEXT, updated_at TEXT)'));
+        self::assertTrue($this->db->exec("INSERT INTO main.jobs (id, task_key) VALUES (604, 'ee3206ea')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec('CREATE TEMP TABLE seen_level (level INTEGER)'));
+        $level = static fn(string $schema): string => "INSERT INTO seen_level SELECT synchronous FROM pragma_synchronous WHERE schema = '$schema'";
+        self::assertTrue($this->db->exec('CREATE TEMP TRIGGER item_level AFTER INSERT ON runtime.job_data_group_items BEGIN ' . $level('runtime') . '; END'));
+        self::assertTrue($this->db->exec('CREATE TEMP TRIGGER run_level AFTER UPDATE ON main.jobs BEGIN ' . $level('main') . '; END'));
+
+        $repo->syncRun(604);
+        self::assertSucceeded($repo->appendToGroupList(604, 'rename-moves', 'moves', ['old_path' => '/a'], isSynced: true));
+        self::assertSucceeded($repo->appendToGroupList(604, 'rename-moves', 'moves', ['old_path' => '/b']));
+
+        self::assertSame(3, $this->db->querySingle('SELECT count(*) FROM seen_level'));
+        self::assertSame('2,2,1', $this->db->querySingle('SELECT group_concat(level) FROM (SELECT level FROM seen_level ORDER BY rowid)'));
+        self::assertSame(1, $this->db->querySingle('PRAGMA main.synchronous'));
+        self::assertSame(1, $this->db->querySingle('PRAGMA runtime.synchronous'));
+    }
+
     public function testAppendToGroupListStartsTheListInAGroupThatLacksIt(): void
     {
         $repo = $this->createRepo();

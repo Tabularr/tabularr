@@ -631,6 +631,11 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($this->renamer === null || $this->title === null) {
             return Result::invalidArgumentFailure('No media manager owns this title.');
         }
+        // The files of a ring are in the list of the trade until they all have their names.
+        $noted = $inRing ? null : $this->writeMovesForUndo([$rename->oldPath => $rename->newPath])->log($this->resultHandler, __METHOD__);
+        if ($noted?->isFailure() === true) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($noted);
+        }
         // Sonarr and Radarr know a file again that they renamed themselves, and no other, so what they record
         // for the others is written down, for the files of a ring by tradeNames().
         $kept = $planned->byApp && !$inRing ? $this->fileRecords->keep([$rename->oldPath => $rename->newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__) : null;

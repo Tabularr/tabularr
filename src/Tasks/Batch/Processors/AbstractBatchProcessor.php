@@ -99,6 +99,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
+    /** @var array<string, array{string, string}> The old and the new path of each file whose move {@see writeMovesForUndo()} wrote down and that has no result yet, by its normalized old path. */
+    private array $writtenMoves = [];
+
     /** @var array<int, true> The items of the batch that {@see settleTogether()} settled, by object ID. */
     private array $settledTogether = [];
 
@@ -375,6 +378,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($stopReason)));
                 }
             } finally {
+                $this->settleWrittenMove($taskRunFile->getRealPath(), []);
                 // A file stopped at a limit is one that failed or threw with the limit passed.
                 // Work that succeeded keeps its outcome, even when its install finished late.
                 $this->afterItem($taskRunFile, $batch);
@@ -471,10 +475,76 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Writes the moves a task is about to make down on the disk, for the run's Undo, by the path each file
+     * has and the one it gets, because a computer that loses its power keeps the move and loses what was
+     * not on the disk. The result of each file says whether its move was made, and takes one that was not
+     * out of the list again. A failure means that Undo would not know the moves, so the caller makes none.
+     *
+     * @param array<array-key, string> $moves
+     * @return Result<null>
+     */
+    protected function writeMovesForUndo(array $moves): Result
+    {
+        $recorder = $this->getResultRecorder();
+        if ($recorder !== null) {
+            $this->writeAskedConnections($recorder);
+            $last = array_key_last($moves);
+            foreach ($moves as $oldPath => $newPath) {
+                // The write that is synced to the disk takes the ones before it along.
+                if (!RenameMoveList::record($recorder, (string) $oldPath, $newPath, isSynced: $oldPath === $last)) {
+                    return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
+                }
+                $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] = [(string) $oldPath, $newPath];
+            }
+        }
+
+        return Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Writes down once for each run whether it asks connections to rescan, which its Undo then does too. */
+    private function writeAskedConnections(TaskResultRecorder $recorder): void
+    {
+        if ($this->askRecordedFor !== $recorder->jobId()) {
+            $this->askRecordedFor = $recorder->jobId();
+            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        }
+    }
+
+    /**
+     * Gives the moves of `$moves` that Undo does not know yet, and takes the one that
+     * {@see writeMovesForUndo()} wrote down for the file at `$oldPath` out of the list when it was not made.
+     *
+     * @param list<array{string, string}> $moves
+     * @return list<array{string, string}>
+     */
+    private function settleWrittenMove(string $oldPath, array $moves): array
+    {
+        $key = PathNormalizer::normalize($oldPath);
+        $written = $this->writtenMoves[$key] ?? null;
+        if ($written === null) {
+            return $moves;
+        }
+        unset($this->writtenMoves[$key]);
+        $others = array_values(array_filter($moves, static fn(array $move): bool => array_map(PathNormalizer::normalize(...), $move) !== array_map(PathNormalizer::normalize(...), $written)));
+        if (count($others) < count($moves)) {
+            return $others;
+        }
+        [$oldPath, $newPath] = $written;
+        clearstatcache();
+        // A step after the move can fail too, and the file is at its new path then.
+        if (file_exists(WindowsLongPath::forPhp($oldPath)) || !file_exists(WindowsLongPath::forPhp($newPath))) {
+            RenameMoveList::takeBack($this->getResultRecorder(), $oldPath, $newPath);
+        }
+
+        return $moves;
+    }
+
+    /**
      * Writes down the moves of a file a task that takes {@see RecordsMovesForUndoInterface} changed,
      * right after the task returns, so the run's Undo puts the file back: the move from the file's
      * path to its {@see OutputKind::Move} output, or to a path its file was registered at anew
-     * after it left its own, and each sidecar that followed it. A sidecar renamed beside a file that
+     * after it left its own, unless {@see writeMovesForUndo()} wrote that one before it was made, and each
+     * sidecar that followed it. A sidecar renamed beside a file that
      * kept its path is written down as a move of its own, because no move of a file takes it back.
      * A dry run moves nothing and writes nothing.
      *
@@ -508,10 +578,10 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         if ($moves === [] && $sidecars === []) {
             return;
         }
+        $moves = $this->settleWrittenMove($oldPath, $moves);
         $recorder = $this->getResultRecorder();
-        if ($recorder !== null && $this->askRecordedFor !== $recorder->jobId()) {
-            $this->askRecordedFor = $recorder->jobId();
-            RenameMoveList::recordAskedConnections($recorder, $this->askedConnectionsForUndo());
+        if ($recorder !== null) {
+            $this->writeAskedConnections($recorder);
         }
         foreach ($moves as [$from, $to]) {
             if (!RenameMoveList::record($recorder, $from, $to)) {

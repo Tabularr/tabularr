@@ -46,6 +46,7 @@ half-migrated database answers every query wrongly.
 | A schema migration is running, failed, or cannot run | The migration page instead of the app | Every request but two |
 | A trigger refuses the calls of its own app | A health row naming the trigger, since when, why, and the fix | The task the trigger starts |
 | A rename that a stopped run left cannot be finished yet | A health row that names the file, the folder it waits in, why, and what to do, until Finish Stopped Renames finishes it | Nothing |
+| Sonarr, Radarr, or Lidarr does not have the details of renamed files yet | A health row that names the title, why, and what to do, until Finish Stopped Renames gives them back | Nothing |
 | A restore waits for the next start | A health row with a button that cancels it | Nothing |
 | An upgrade left data for a later run | A callout on Settings → Libraries | Nothing |
 

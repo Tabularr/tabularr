@@ -426,7 +426,8 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
         }
 
         // What the media manager records for the file is written down too, so it has it again under the new name.
-        $kept = $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        $noted = $this->writeMovesForUndo([$taskRunFile->getRealPath() => $new_file])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
         }

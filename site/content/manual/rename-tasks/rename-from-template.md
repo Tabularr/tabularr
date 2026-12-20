@@ -149,6 +149,10 @@ A template with a MediaInfo audio codec, audio channels, or dynamic range token,
 
 A folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, is renamed with the video, and so is a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, as {task:3b3ffe32} renames them. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. A folder is renamed completely or not at all, so one that a program has a file open in keeps its name until a later run can rename it. On Windows, a folder inside `Subs` keeps its name when the video's new name ends in a dot or a space, because Windows keeps no folder name that ends in one.
 
+### What Sonarr and Radarr keep for a renamed file
+
+Each file stays on the episode Sonarr has it on, and keeps its quality, languages, and release group there, except what the new file name says. [What Sonarr and Radarr keep for a renamed file](../manage-tasks/rename-files.md#what-sonarr-and-radarr-keep-for-a-renamed-file) on the page of {task:ee3206ea} says more.
+
 ### A run stopped between a video and its subtitles
 
 The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, the video already has its new name and the files beside it still have the old one. Tabularr writes those files down before it renames the video, so {task:c5a94e17} gives each of them the video's new name by itself within a minute. You start nothing. A file whose new name another file already has keeps its name, because nothing is overwritten. A file that another program holds open, or a file on a network share that is away, keeps its old name until it can be renamed. Tabularr tries again by itself, and {page:Settings.Status} names the file and says why it waits until then.

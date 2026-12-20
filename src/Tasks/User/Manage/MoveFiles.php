@@ -351,7 +351,8 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
 
         // What the media manager records for the file is written down, so it has it again at the new path.
-        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
@@ -457,7 +458,8 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
             return $claim;
         }
-        $kept = $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
@@ -771,7 +773,12 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newFolder)))
                     ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
             }
-            $kept = $this->fileRecords->keepFolder($oldFolder, $newFolder)->log($this->resultHandler, __METHOD__);
+            $moves = [];
+            foreach ([PathNormalizer::normalize($realPath), ...self::otherFilesBelow($oldFolder, PathNormalizer::normalize($realPath), $plan)] as $path) {
+                $moves[$path] = PathNormalizer::normalize($newFolder) . substr($path, strlen(PathNormalizer::normalize($oldFolder)));
+            }
+            $noted = $this->writeMovesForUndo($moves)->log($this->resultHandler, __METHOD__);
+            $kept = $noted->isFailure() ? $noted : $this->fileRecords->keepFolder($oldFolder, $newFolder)->log($this->resultHandler, __METHOD__);
             if ($kept->isFailure()) {
                 $this->fileTransfer->removeCreatedFolders($folder->getValue());
 

@@ -120,9 +120,38 @@ class TaskResultRepository
      * in the order they were appended and none is lost to a concurrent append.
      *
      * @param array<string, mixed> $item
+     * @param bool $isSynced Whether the item is on the disk when this returns, see {@see SqliteConnection::withSyncedCommits()}.
      * @return Result<int> The rows written.
      */
-    public function appendToGroupList(int $jobId, string $groupKey, string $listKey, array $item): Result
+    public function appendToGroupList(int $jobId, string $groupKey, string $listKey, array $item, bool $isSynced = false): Result
+    {
+        return $isSynced
+            ? $this->db->withSyncedCommits(fn(): Result => $this->append($jobId, $groupKey, $listKey, $item), RuntimeDatabase::SCHEMA_ALIAS)
+            : $this->append($jobId, $groupKey, $listKey, $item);
+    }
+
+    /**
+     * Has the disk hold the run's row in `jobs` and all that was written to that database before, because the
+     * lists of a run are in another database, and a list on the disk is found only through the run's row.
+     */
+    public function syncRun(int $jobId): void
+    {
+        $synced = $this->db->withSyncedCommits(fn(): Result => $this->sqliteStatementRunner->execute(
+            'UPDATE "jobs" SET updated_at = updated_at WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'syncRun',
+            LogCategory::forClass(self::class),
+        ));
+        if ($synced->isFailure()) {
+            $this->logger->warning('syncRun failed: ' . $synced->getMessage(), LogCategory::forClass(self::class));
+        }
+    }
+
+    /**
+     * @param array<string, mixed> $item
+     * @return Result<int>
+     */
+    private function append(int $jobId, string $groupKey, string $listKey, array $item): Result
     {
         $itemJson = Json::encodeStored($item);
         if ($itemJson === null) {

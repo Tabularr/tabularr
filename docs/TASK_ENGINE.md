@@ -557,6 +557,18 @@ move along against the plain claims of five other workers.
 beside its count, and a run that got at nothing because its files are protected says so. The
 first read costs one query per run and one hash read per file.
 
+### The records of renamed files
+
+What Sonarr, Radarr, or Lidarr records for a file is written down as a `file-record` row of the owed work
+ledger before a task renames the file, and the same run gives the record back, see
+[MEDIA_MANAGERS.md](MEDIA_MANAGERS.md#files-tabularr-renames-keep-their-records). A row that a run leaves, because
+the run was stopped or the media manager did not answer, is finished by `StoppedFileRecords`, which Finish
+Stopped Renames runs after the trades and the sidecar moves, so every file has its name by then.
+`StoppedRenamesDuty` finds such a row as it finds the others, `OwedRenameRows` holds the tries and the time of
+the next one, and `StoppedNameTrades` tells the row the name each file of a stopped trade ended with.
+The row asks the manager for a library scan of the title first, because the manager may not know the new
+names yet.
+
 ### A file that moves before the run reaches it
 
 A run lists its files when it starts, and another run, Sonarr, or Radarr can rename a file or its

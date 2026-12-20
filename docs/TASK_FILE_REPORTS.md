@@ -208,7 +208,7 @@ durable ones.
 |---|---|---|
 | `runtime.job_listed_files` | One row per file in the run: its `seq`, `media_file_id`, `state`, `reason_id`, `job_file_id`, and the `unit_id` of its season or title in a run that reports by one | Until a retention period clears it |
 | `runtime.job_data_groups` | A task's group results, and one row for each season or title of a run that reports by one, with its `seq`, `state`, `counts_json`, and `report_json` | Until the result period |
-| `runtime.job_data_group_items` | The items of the lists a group keeps, one row each with its `list_key` and `position`, such as each move a rename writes down for Undo Rename, so an append writes one row however long the list is | Until the result period |
+| `runtime.job_data_group_items` | The items of the lists a group keeps, one row each with its `list_key` and `position`, such as each move a rename writes down for Undo Rename, so an append writes one row however long the list is. The move of a file is on the disk before the file moves, with `SqliteConnection::withSyncedCommits()`, because a computer that loses its power keeps the move and loses a row that was not synced | Until the result period |
 | `runtime.job_file_reasons` | Each distinct reason the run gave for leaving a file alone, once per run | With the list |
 | `runtime.job_files` | A detail row for a file with more to say | Until the result period, because the trash ledger and a live track edit's version live in `task_trash_copies` and `task_track_reverts` |
 | `media_file_events` | One row per durable change, with the report summary in `details_json` | Never pruned |

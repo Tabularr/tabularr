@@ -342,7 +342,11 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
 
         // A file that comes from another library keeps what its media manager records for it.
-        $kept = $plan->isMove() ? $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__) : null;
+        $kept = null;
+        if ($plan->isMove()) {
+            $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
+            $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        }
         if ($kept?->isFailure() === true) {
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 

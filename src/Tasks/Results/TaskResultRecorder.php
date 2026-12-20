@@ -27,6 +27,9 @@ final class TaskResultRecorder
     /** Guards declareColumns() so the per-job column snapshot is written once per run. */
     private bool $columnsDeclared = false;
 
+    /** Whether the run's row was synced to the disk, which its first synced item does. */
+    private bool $isRunSynced = false;
+
     public function __construct(
         private readonly TaskResultRepository        $taskResultRepository,
         private readonly TaskJobLifecycleRepository  $taskJobLifecycleRepository,
@@ -82,10 +85,17 @@ final class TaskResultRecorder
      * task's move list.
      *
      * @param array<string, mixed> $item
+     * @param bool $isSynced Whether the item must be on the disk before the caller goes on, as a move has to be
+     *                       before it is made, because a computer that loses its power keeps the move and can
+     *                       lose the last commits.
      */
-    public function appendToGroupList(string $groupKey, string $listKey, array $item): bool
+    public function appendToGroupList(string $groupKey, string $listKey, array $item, bool $isSynced = false): bool
     {
-        $result = $this->taskResultRepository->appendToGroupList($this->jobId, $groupKey, $listKey, $item);
+        if ($isSynced && !$this->isRunSynced) {
+            $this->taskResultRepository->syncRun($this->jobId);
+            $this->isRunSynced = true;
+        }
+        $result = $this->taskResultRepository->appendToGroupList($this->jobId, $groupKey, $listKey, $item, $isSynced);
         if ($result->isFailure()) {
             $this->logger->warning('appendToGroupList failed: ' . $result->getMessage(), LogCategory::forClass(self::class));
         }
@@ -110,6 +120,24 @@ final class TaskResultRecorder
         }
 
         return $result->getValue();
+    }
+
+    /**
+     * Takes the last item of this job's list that equals `$item` away again, found by its field `$field`.
+     *
+     * @param array<string, string> $item
+     */
+    public function removeFromGroupList(string $groupKey, string $listKey, array $item, string $field): void
+    {
+        $rows = array_filter(
+            $this->groupListItemsStartingWith($groupKey, $listKey, $field, $item[$field] ?? ''),
+            fn(array $row): bool => $row['job_id'] === $this->jobId && $row['item'] === $item,
+        );
+        $last = array_last($rows);
+        $result = $last === null ? null : $this->taskResultRepository->rewriteGroupListItem($this->jobId, $groupKey, $listKey, $last['index'], null);
+        if ($result?->isFailure() === true) {
+            $this->logger->warning('removeFromGroupList failed: ' . $result->getMessage(), LogCategory::forClass(self::class));
+        }
     }
 
     /** Takes the last item of a group's list away again. */

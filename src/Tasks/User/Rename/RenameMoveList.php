@@ -98,17 +98,24 @@ final class RenameMoveList
     public const string ASKED_CONNECTIONS_KEY = 'asked_connections';
 
     /**
-     * Records one move in the current job before it is made, when the run has a job, and says
+     * Records one move on the disk before it is made, when the run has a job, and says
      * whether the list took it. A caller leaves the file where it is when the answer is false,
      * because Undo could not find a rename the list does not name. A run without a job has no
      * list to write, so its answer is true.
      *
      * @param int $itemId The library's item of the file, where a later rename may give its name to another file.
      * @param array<string, string> $lines What the app's `.plexmatch` said before of files this move gives other numbers.
+     * @param bool $isSynced Whether the move must be on the disk now, which takes every one written before it along.
      */
-    public static function record(?TaskResultRecorder $recorder, string $oldPath, string $newPath, int $itemId = 0, array $lines = []): bool
+    public static function record(?TaskResultRecorder $recorder, string $oldPath, string $newPath, int $itemId = 0, array $lines = [], bool $isSynced = true): bool
     {
-        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? [self::LINES_KEY => $lines] : []));
+        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath] + ($itemId > 0 ? [self::ITEM_KEY => $itemId] : []) + ($lines !== [] ? [self::LINES_KEY => $lines] : []), $isSynced);
+    }
+
+    /** Takes one recorded move back, whatever was recorded after it, because it was not made. */
+    public static function takeBack(?TaskResultRecorder $recorder, string $oldPath, string $newPath): void
+    {
+        $recorder?->removeFromGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath], 'old_path');
     }
 
     /** Takes the move recorded last back, because it was not made. */
@@ -142,7 +149,7 @@ final class RenameMoveList
      */
     public static function recordFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
     /**
@@ -244,7 +251,7 @@ final class RenameMoveList
     /** Records that the run moved a whole folder, when the run has a job, so its Undo moves it back whole. */
     public static function recordMovedFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::MOVED_FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder]);
+        $recorder?->appendToGroupList(self::GROUP_KEY, self::MOVED_FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
     /**

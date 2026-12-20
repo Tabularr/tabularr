@@ -131,10 +131,10 @@ final class ImportFilesTest extends TestCase
 
         self::assertFileExists($newPath);
         self::assertSame($mode === ImportPlan::MODE_MOVE ? [
-            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show']],
-            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show/Season 01']],
             [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $src, 'new_path' => $newPath]],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show']],
+            [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $library . '/Show/Season 01']],
         ] : [], $appended);
     }
 
