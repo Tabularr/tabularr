@@ -61,7 +61,14 @@ class TitleMerge
             return Result::databaseFailure('The merge of title ' . $mergedId . ' into title ' . $keptId . ' did not commit.')->withCategory(LogCategory::forClass(self::class));
         }
         if ($merged->isSuccess()) {
-            $this->logger->info(sprintf('Title %d merged into title %d, because its files moved there (%s).', $mergedId, $keptId, $evidence), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf(
+                $evidence === self::EVIDENCE_LOCATION
+                    ? 'Title %d, which held no files, merged into title %d, because the media location of its library moved to its folder (%s).'
+                    : 'Title %d merged into title %d, because its files moved there (%s).',
+                $mergedId,
+                $keptId,
+                $evidence,
+            ), LogCategory::forClass(self::class));
         }
 
         return $merged;
