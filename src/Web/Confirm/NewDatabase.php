@@ -62,7 +62,7 @@ enum NewDatabase implements Consequence
             ],
             self::Access => ['api_tokens', 'users'],
             self::History => [
-                'job_inputs', 'job_preset_snapshots', 'job_settings', 'jobs', 'scan_owed_folders', 'scan_owed_sequences', 'media_file_checksums', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
+                'job_inputs', 'job_held_folders', 'job_preset_snapshots', 'job_settings', 'jobs', 'scan_owed_folders', 'scan_owed_sequences', 'media_file_checksums', 'media_file_events', 'media_file_snapshots', 'mediaserver_field_locks', 'mediaserver_order_changes', 'staged_output_rejections',
                 'staged_outputs', 'task_processed_files', 'task_track_reverts',
             ],
             self::Trash => ['media_file_trash_entries', 'task_trash_copies'],

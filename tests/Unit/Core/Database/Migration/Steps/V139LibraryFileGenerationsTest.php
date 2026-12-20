@@ -37,7 +37,9 @@ final class V139LibraryFileGenerationsTest extends TestCase
         $main->method('getDb')->willReturn($this->db);
         $logger = self::createStub(LoggerInterface::class);
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
-        // The database as v138 left it: no generations, and counts with no stamp.
+        // The database as v138 left it: no generations, and counts with no stamp. V368 adds the trigger
+        // of a line that changes its title.
+        self::assertTrue($this->db->exec('DROP TRIGGER media_items_generation_title'));
         foreach (self::TRIGGERS as $trigger) {
             self::assertTrue($this->db->exec('DROP TRIGGER ' . $trigger));
         }
