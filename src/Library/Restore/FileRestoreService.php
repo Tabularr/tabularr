@@ -671,7 +671,7 @@ class FileRestoreService
                 // A part replaced outside Tabularr, as a media manager replaces an episode with a
                 // better release, has no event to its successor, only the new row of its path.
                 if ($successor->getValue() === null && $part->deletedReason === DeleteReason::CHANGED) {
-                    $successor = $this->newestRowAtPathOf($part, $version->id);
+                    $successor = $this->liveFiles->newestRowAtPathOf($part, $version->id);
                     if ($successor->isFailure()) {
                         return $successor;
                     }

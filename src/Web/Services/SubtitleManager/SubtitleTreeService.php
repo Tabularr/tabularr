@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileScopeRepository;
@@ -58,6 +59,26 @@ final readonly class SubtitleTreeService
         }
 
         return Result::successWithArray($videos, count($videos) . ' videos found among the selected files.', LogLevel::Debug)->withCategory(LogChannel::SUBTITLE_MANAGER);
+    }
+
+    /**
+     * The key each of these subtitles has now, for those whose video was replaced since.
+     *
+     * @param list<string> $keys
+     * @return array<string, string>
+     */
+    public function renamed(array $keys): array
+    {
+        $videoIds = [];
+        foreach (array_slice($keys, 0, SettingsRegistry::SUBTITLE_MANAGER_MAX_VIDEOS) as $key) {
+            $videoId = Cast::toPositiveIntOrNull(explode(':', $key, 3)[1] ?? null);
+            if ($videoId !== null) {
+                $videoIds[$videoId] = $videoId;
+            }
+        }
+        $inventory = $videoIds === [] ? null : $this->inventoryService->forVideos(array_values($videoIds))->log($this->resultHandler, __METHOD__);
+
+        return $inventory?->isSuccess() === true ? array_intersect_key($inventory->getValue()->renamed, array_flip($keys)) : [];
     }
 
     /** @return Result<SubtitleTree> */

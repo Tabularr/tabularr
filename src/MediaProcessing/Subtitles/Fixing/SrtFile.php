@@ -243,6 +243,7 @@ class SrtFile
      * The cues of the lines, which are taken out of the list one by one.
      *
      * @param array<int|string, SrtLine> $lines
+     * @param-out list<SrtLine> $lines
      * @return list<TracedCue>
      */
     private static function tracedFrom(array &$lines): array

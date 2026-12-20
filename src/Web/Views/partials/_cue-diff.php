@@ -58,11 +58,6 @@ $markupHtml = static function (string $line): string {
     return $html;
 };
 $long = $diff->rowCount > LongList::DIFF_ROWS;
-/* The lines of each cue of one side, from which the page works out how high a row it never drew is. */
-$linesOf = static fn(array $cues): array => array_merge(...array_map(
-    static fn(CueDiffCue $cue): array => $cue->words === [] ? $cue->lines : explode("\n", implode('', array_column($cue->words, 'text'))),
-    $cues,
-));
 /* The fold over a run of unchanged rows, which stands after its last row. */
 $foldHtml = static fn(int $run): string => '<div class="diff-view__fold" data-fold="' . $run . '" hidden>'
     . '<button type="button" class="btn btn--icon btn--xs btn--quiet diff-view__fold-btn" data-action="diff-view.reveal" data-fold="' . $run . '" data-edge="first"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>'
@@ -90,7 +85,7 @@ $openRun = 0;
         $teach = $teachAction !== '' ? $row->teach : null;
         ?>
         <?= $openRun !== 0 && $row->run !== $openRun ? $foldHtml($openRun) : '' ?><?php $openRun = $row->run; ?>
-        <div class="<?= ViewEscape::escape($classes) ?>" data-pos="<?= (int) $row->pos ?>" data-kind="<?= ViewEscape::escape($row->kind) ?>" data-kinds="<?= ViewEscape::escape(implode(' ', $row->kinds)) ?>"<?= $row->isChanged() ? '' : ' data-run="' . (int) $row->run . '"' ?> data-start="<?= (int) $row->startMs ?>"<?php if ($pickAction !== ''): ?> data-jump="<?= (int) $row->jumpMs ?>" data-top="<?= $row->top ? '1' : '0' ?>" data-action="<?= ViewEscape::escape($pickAction) ?>"<?php endif; ?><?= $long ? LongList::size($linesOf($row->before), $linesOf($row->after)) : '' ?>>
+        <div class="<?= ViewEscape::escape($classes) ?>" data-pos="<?= (int) $row->pos ?>" data-kind="<?= ViewEscape::escape($row->kind) ?>" data-kinds="<?= ViewEscape::escape(implode(' ', $row->kinds)) ?>"<?= $row->isChanged() ? '' : ' data-run="' . (int) $row->run . '"' ?> data-start="<?= (int) $row->startMs ?>"<?php if ($pickAction !== ''): ?> data-jump="<?= (int) $row->jumpMs ?>" data-top="<?= $row->top ? '1' : '0' ?>" data-action="<?= ViewEscape::escape($pickAction) ?>"<?php endif; ?><?= $long ? LongList::size(CueDiffCue::linesOf($row->before), CueDiffCue::linesOf($row->after)) : '' ?>>
             <?php foreach (['before' => $row->before, 'after' => $row->after] as $side => $cues): ?>
                 <?php if ($cues === []): ?>
                     <div class="diff-view__cell is-gone"<?= $side === 'after' ? ' data-edit-cell' : '' ?>><span class="diff-view__gone<?= $side === 'before' ? ' diff-view__gone--added' : '' ?>"><?= $side === 'before' ? 'Added' : 'Removed' ?></span><?= $side === 'after' ? $pencilHtml($row) : '' ?></div>

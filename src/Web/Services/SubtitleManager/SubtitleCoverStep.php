@@ -43,7 +43,7 @@ use App\Web\Presenters\Diff\CueDiffNote;
  * @phpstan-import-type CoverPreviewData from CoverPreview
  * @phpstan-import-type StepOptionsView from SubtitleStepOptions
  * @phpstan-type CoverPosition array{bottomMargin: int, fontSize: float, boxPadding: float, scriptHeight: int, font: string, previewFont: string}
- * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  * @phpstan-type CoverPanel array{focus: string, external: bool, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, options: StepOptionsView, videoId: int, diff: CueDiff|null, script: string, cover: CoverPosition, warning: string, result: RowResult|null}
  */
 final readonly class SubtitleCoverStep
@@ -165,7 +165,7 @@ final readonly class SubtitleCoverStep
         return ['panel' => $panel, 'results' => [$focus => $panel['result']], 'focus' => $focus];
     }
 
-    /** @return array{reason: string, text: string, fingerprint: array{size: int, mtime: int}|null} */
+    /** @return array{reason: string, text: string, fingerprint: array{size: int, mtime: int, text?: string}|null} */
     private function read(SubtitleSource $source): array
     {
         $read = $this->textReader->readExternal($source);
@@ -174,7 +174,7 @@ final readonly class SubtitleCoverStep
             return self::unreadable($read->reason !== '' ? $read->reason : 'The subtitle cannot be read.');
         }
 
-        return ['reason' => '', 'text' => $read->text, 'fingerprint' => ['size' => $dated->size, 'mtime' => $dated->mtime]];
+        return ['reason' => '', 'text' => $read->text, 'fingerprint' => $dated->toPage()];
     }
 
     /** @return array{reason: string, text: string, fingerprint: null} */

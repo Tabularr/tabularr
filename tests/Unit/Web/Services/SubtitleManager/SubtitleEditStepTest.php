@@ -86,10 +86,10 @@ final class SubtitleEditStepTest extends TestCase
         $first = $this->answerOf($key, $inventory);
         $fingerprint = $first['results'][$key]['fingerprint'];
 
-        $held = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], [$key]);
+        $held = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], [$key => $fingerprint['text'] ?? '']);
         self::assertNotNull($fingerprint);
-        $changed = $this->answerOf($key, $inventory, ['fingerprint' => ['size' => $fingerprint['size'] + 1, 'mtime' => $fingerprint['mtime']]], [], [$key]);
-        $another = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], ['external:7:/media/other.srt']);
+        $changed = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], [$key => str_repeat('0', 32)]);
+        $another = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], ['external:7:/media/other.srt' => $fingerprint['text'] ?? '']);
 
         self::assertFalse($first['panel']['cuesHeld']);
         self::assertSame(['ready', true, []], [$held['panel']['state'], $held['panel']['cuesHeld'], $held['panel']['cues']]);
@@ -140,7 +140,7 @@ final class SubtitleEditStepTest extends TestCase
     /**
      * @param array<string, mixed> $choices what the page sends beside the subtitle's key
      * @param list<array{key: string, reason: string}> $refused
-     * @param list<string> $held
+     * @param array<string, string> $held
      * @return array{panel: array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>}, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}>, focus: string}
      */
     private function answerOf(string $key, SubtitleInventory $inventory, array $choices = [], array $refused = [], array $held = []): array

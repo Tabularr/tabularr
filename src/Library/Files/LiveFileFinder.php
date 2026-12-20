@@ -171,7 +171,7 @@ final readonly class LiveFileFinder
      *
      * @return Result<MediaFile|null>
      */
-    private function newestRowAtPathOf(MediaFile $changed, int $versionId): Result
+    public function newestRowAtPathOf(MediaFile $changed, int $versionId): Result
     {
         $identity = $this->files->findMediaFileIdentityByPath($changed->filePath);
         if ($identity->isFailure()) {

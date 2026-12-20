@@ -325,6 +325,26 @@
     min-height: 0;
 }
 
+/* The edits whose file changed under them, above the panel of the file as it is now */
+
+.sm-lost-edits:not([hidden]) {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-6) 0;
+    max-height: 40%;
+    overflow: auto;
+}
+
+.sm-lost-edit {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.sm-lost-edit-actions {
+    display: flex;
+    gap: var(--space-4);
+}
+
 .sm-act-head {
     display: flex;
     flex-wrap: wrap;

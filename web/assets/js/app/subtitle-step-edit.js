@@ -625,6 +625,31 @@ export function sameAsFile(cues, original) {
 }
 
 /**
+ * What a person changed in a subtitle's list, as text to copy: each cue they wrote or moved, with its
+ * times, and each one they deleted.
+ *
+ * @param {string} key
+ * @returns {string} empty when the page never read the subtitle's own cues
+ */
+export function changesAsText(key) {
+    const model = models.get(key);
+    const cues = cuesOf(key);
+    if (!model || !cues) {
+        return "";
+    }
+    const own = new Map(model.original.map((cue) => [cue.from, cue]));
+    const kept = new Set();
+    const changed = cues.filter((cue) => {
+        const was = kept.has(cue.from) ? undefined : own.get(cue.from);
+        kept.add(cue.from);
+        return !was || was.start !== cue.start || was.end !== cue.end || was.text !== cue.text;
+    }).map((cue) => ({start: cue.start, end: cue.end, text: cue.text}));
+    const deleted = model.original.filter((cue) => !kept.has(cue.from)).map((cue) => ({start: cue.start, end: cue.end, text: `(Deleted) ${cue.text}`}));
+    return [...changed, ...deleted].sort((left, right) => left.start - right.start)
+        .map((cue) => `${formatTime(cue.start)} --> ${formatTime(cue.end)}\n${cue.text}`).join("\n\n");
+}
+
+/**
  * Draws the Edit panel: the person's list where the page holds one, else the file's own.
  *
  * @param {HTMLElement} root the modal
@@ -653,12 +678,6 @@ export function paintEdit(root, scrolled = 0) {
     const {cues: original} = sortCues(fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        const own = new Set(fileCues.map((cue) => cue.key));
-        if (cuesOf(key)?.some((cue) => cue.from !== "" && !own.has(cue.from))) {
-            setCues(key, null);
-            toast.warning("This subtitle changed after you edited it, so the edits you had not saved no longer fit it.");
-            requestStepRender();
-        }
         models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null});
     }
     setHeld(key);

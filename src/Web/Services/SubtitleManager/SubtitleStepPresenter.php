@@ -42,7 +42,7 @@ use App\Web\ValueCatalogs\LanguageCatalog;
  * @phpstan-type NameRow array{key: string, videoName: string, external: bool, number: string, format: string, now: string, after: array{prefix: string, changed: string, suffix: string}, language: array{code: string, name: string, changed: bool}, flags: list<LabelFlag>, title: array{value: string, changed: bool}, note: string, modified: bool, taken: bool, conflict: string, keepBoth: string, selected: bool}
  * @phpstan-type NamePanel array{rows: list<NameRow>, languages: list<array{code: string, name: string, label: string}>, languageNames: array<string, string>, controls: array<string, string>, applies: string, hasExternal: bool, warnings: list<string>}
  * @phpstan-type StepView array{action: string, previewable: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<StepRow>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings: list<string>, stagedNoun: string, stagedReplaces: bool, applyCount: int, applyLabel: string, panel: NamePanel|null, actionPanel: array<string, mixed>|null}
- * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  */
 final readonly class SubtitleStepPresenter
 {
@@ -346,7 +346,8 @@ final readonly class SubtitleStepPresenter
         return $source->languageName($this->languageUtils) ?: 'No title';
     }
 
-    private function label(SubtitleSource $source): string
+    /** What a list of every subtitle calls this one, a track with its number. */
+    public function label(SubtitleSource $source): string
     {
         return $source->isExternal() ? $this->rowName($source) : $this->rowName($source) . ' #' . ($source->streamOrder ?? '?');
     }
@@ -539,6 +540,12 @@ final readonly class SubtitleStepPresenter
     public static function titleOf(VideoSubtitles $video): string
     {
         return $video->episodeCode() === '' ? '' : $video->entryTitle;
+    }
+
+    /** What a sentence calls a subtitle no video lists anymore. */
+    public static function nameOfKey(string $key): string
+    {
+        return str_starts_with($key, 'external:') ? self::keyLabel($key) : 'The subtitle track';
     }
 
     private static function keyLabel(string $key): string

@@ -12,7 +12,7 @@ interface CueFileFormat
      * the last piece when the text cannot be read to its end. A caller that keeps no piece holds one
      * at a time, because a long subtitle's pieces together take thirty times the memory of its text.
      *
-     * @return iterable<CueFilePiece|null>
+     * @return iterable<int, CueFilePiece|null>
      */
     public function pieces(string $text, string $lineEnding): iterable;
 

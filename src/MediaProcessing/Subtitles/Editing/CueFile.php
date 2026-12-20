@@ -36,7 +36,9 @@ final readonly class CueFile
      */
     public static function of(string $text, CueFileFormat $format, string $lineEnding): ?self
     {
-        $pieces = $keys = $seen = [];
+        $pieces = [];
+        $keys = [];
+        $seen = [];
         foreach ($format->pieces($text, $lineEnding) as $place => $piece) {
             if ($piece === null) {
                 return null;

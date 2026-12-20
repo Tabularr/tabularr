@@ -36,6 +36,22 @@ final readonly class CueDiffCue
         public bool $empty = false,
     ) {}
 
+    /**
+     * The lines a cell of these cues draws, from which the page works out how high a row it never drew is.
+     *
+     * @param list<self> $cues
+     * @return list<string>
+     */
+    public static function linesOf(array $cues): array
+    {
+        $lines = [];
+        foreach ($cues as $cue) {
+            array_push($lines, ...($cue->words === [] ? $cue->lines : explode("\n", implode('', array_column($cue->words, 'text')))));
+        }
+
+        return $lines;
+    }
+
     /** Whether the cell draws a timing line under the time. */
     public function hasTiming(): bool
     {

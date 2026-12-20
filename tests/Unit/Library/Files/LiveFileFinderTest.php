@@ -11,9 +11,9 @@ use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Subtitles\SeedsSubtitleLibrary;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** Which live file an open page goes on with once the file it names was replaced. */
 final class LiveFileFinderTest extends TestCase

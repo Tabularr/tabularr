@@ -32,6 +32,7 @@ import {postForm, postJson} from "app/csrf";
 import {installLanguageField} from "app/language-field";
 import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
+import {paintLostEdits, setLostEditsAside} from "app/subtitle-step-lost";
 import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
 import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
@@ -48,6 +49,7 @@ import {
     leaveStepAsking,
     leaveTextBoxesOnEscape,
     paintRows,
+    renameUnsaved,
     restoreEdits,
     selectRow,
     setIncluded,
@@ -59,6 +61,7 @@ import {
     stepAction,
     stepOptions,
     stepRequest,
+    unsavedKeys,
 } from "app/subtitle-step-table";
 import {
     clearSelection,
@@ -627,6 +630,7 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
+    setLostEditsAside(template.content, editModule?.changesAsText ?? null);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
     // frame in which neither switch shows one. The frame arrives at its size, because a list that
     // scrolls to a row as it is drawn needs the height it keeps.
@@ -674,6 +678,7 @@ function placeStep(root, html) {
             void Promise.resolve(window.htmx.ajax("GET", "/partials/subtitles/preview?" + query, {source: preview, target: preview, swap: "innerHTML"}));
         }
     }
+    paintLostEdits(root);
     paintStep(root);
     paintOptions(root);
     paintConvert(root);
@@ -802,6 +807,10 @@ async function applyStep(button) {
     if (!ok) {
         stepNote(root, extractErrorMessage(payload, "The tasks could not be started."), true);
         button.disabled = false;
+        if (payload?.error?.code === "edits_do_not_fit") {
+            // The step drawn again shows the edits apart, beside the subtitle as it is now.
+            void renderStep();
+        }
         return;
     }
 
@@ -820,7 +829,7 @@ async function applyStep(button) {
     if (READ_COMPARED_ACTIONS.includes(action)) {
         started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
     }
-    const unsaved = keepEdits(routes);
+    const unsaved = keepEdits(routes, editModule?.changesAsText ?? null);
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
@@ -1077,10 +1086,17 @@ function refreshTree() {
     }
     // The scope can name a thousand files, which is too long for an address, so it is posted.
     const source = jsonBodySource();
-    const values = htmxValuesOf(new URLSearchParams(String(root.dataset.scope || "")));
+    const values = {
+        ...htmxValuesOf(new URLSearchParams(String(root.dataset.scope || ""))),
+        ...(unsavedKeys().length > 0 ? {unsaved_keys: JSON.stringify(unsavedKeys())} : {}),
+    };
     return Promise.resolve(window.htmx.ajax("POST", "/partials/subtitles/tree", {source, target: region, swap: "innerHTML", values}))
         .finally(() => source.remove())
         .then(() => {
+            const renamed = region.querySelector("[data-renamed-keys]");
+            if (renamed instanceof HTMLElement) {
+                renameUnsaved(JSON.parse(renamed.dataset.renamedKeys || "{}"));
+            }
             // A subtitle that is gone hands the focus to the first one shown, which loads its own
             // preview, and when none is shown the column goes back to its hint.
             const key = focusedPreviewKey();

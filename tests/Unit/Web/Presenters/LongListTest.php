@@ -81,7 +81,10 @@ final class LongListTest extends TestCase
             </div>';
     }
 
-    /** @param list<string> $rows */
+    /**
+     * @param list<string> $rows
+     * @param int<1, max>  $piece
+     */
     private static function written(array $rows, int $piece = 1_000_000): string
     {
         $whole = implode('', array_map(static fn(string $row): string => $row . LongList::END, $rows));

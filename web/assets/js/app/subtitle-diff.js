@@ -141,8 +141,7 @@ function rememberResults(root) {
         const slot = row.querySelector("[data-step-result]");
         if (row.dataset.stepFingerprint) {
             try {
-                const fingerprint = JSON.parse(row.dataset.stepFingerprint);
-                setFingerprint(key, {size: Number(fingerprint.size), mtime: Number(fingerprint.mtime)});
+                setFingerprint(key, JSON.parse(row.dataset.stepFingerprint));
             } catch {
                 // A row without a readable fingerprint leaves the Apply to date the file.
             }
@@ -358,8 +357,7 @@ function rememberAnalysis(root, key, html) {
     }
     if (row.dataset.stepFingerprint) {
         try {
-            const fingerprint = JSON.parse(row.dataset.stepFingerprint);
-            setFingerprint(key, {size: Number(fingerprint.size), mtime: Number(fingerprint.mtime)});
+            setFingerprint(key, JSON.parse(row.dataset.stepFingerprint));
         } catch {
             // Apply checks the file again when the preview does not provide a fingerprint.
         }

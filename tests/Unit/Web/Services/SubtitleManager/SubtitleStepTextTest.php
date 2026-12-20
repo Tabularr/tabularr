@@ -17,7 +17,8 @@ final class SubtitleStepTextTest extends TestCase
         $read = SubtitleStepText::read('text', '/cache/entry/t2.ASS', $fingerprint);
 
         self::assertTrue($read->isRead());
-        self::assertSame(['text', '/cache/entry/t2.ASS', 'ass', $fingerprint], [$read->text, $read->path, $read->extension, $read->fingerprint]);
+        self::assertSame(['text', '/cache/entry/t2.ASS', 'ass'], [$read->text, $read->path, $read->extension]);
+        self::assertEquals($fingerprint->ofText('text', 'ass'), $read->fingerprint);
     }
 
     public function testPendingAndFailedHoldNoText(): void

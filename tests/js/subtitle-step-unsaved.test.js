@@ -200,6 +200,18 @@ describe("the edits a save was asked for", () => {
         expect(table.restoreEdits()).toBe(0);
     });
 
+    it("follow their subtitle into the video the run wrote, which has another ID", () => {
+        table.beginStep("edit", [video]);
+        table.setCues(video, cues);
+        table.keepEdits([{kind: "embedded", sources: [video], job: null}]);
+        expect(table.unsavedKeys()).toEqual([video]);
+        table.renameUnsaved({[video]: "embedded:80:uid:77"});
+        table.beginStep("edit", ["embedded:80:uid:77"]);
+
+        expect(table.restoreEdits()).toBe(1);
+        expect(table.cuesOf("embedded:80:uid:77")).toEqual(cues);
+    });
+
     it("are kept at once where no run was started for them", () => {
         table.beginStep("edit", [video, file]);
         table.setCues(video, cues);

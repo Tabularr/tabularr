@@ -56,8 +56,9 @@ final class SubtitleCueEditorTest extends TestCase
      * The Edit step reads a subtitle of up to 100,000 cues in a web request, whose memory is 256 MB by
      * default, so a cue takes little more than its own values.
      */
+    /** @param \Closure(int): string $cue */
     #[DataProvider('longSubtitles')]
-    public function testTheCuesOfALongSubtitleTakeLittleMemory(string $name, string $head, callable $cue): void
+    public function testTheCuesOfALongSubtitleTakeLittleMemory(string $name, string $head, \Closure $cue): void
     {
         $text = $head;
         for ($at = 0; $at < 20_000; $at++) {
