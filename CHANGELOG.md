@@ -1308,6 +1308,10 @@ All notable changes to this project are documented here. The format follows
 - **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
   Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
   libraries that are gone.
+- **Settings — An open help in the Health section of Status says what the row under it says.** When the
+  section was drawn again, such as after the live connection came back, an open help went on naming
+  the connections it was opened with, or closed when an item above it came or went. It now takes the
+  new words and stays open.
 - **UI — A screen reader reads the name, the badge, and the description of a menu's option as separate
   words.** It read them as one word, such as "AutomaticDefaultFollows".
 - **Settings — The settings search finds the Scanning, Naming Formats, and Media Table rows by their

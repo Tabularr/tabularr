@@ -85,6 +85,21 @@ final class StatusHealthViewTest extends TestCase
         self::assertStringNotContainsString('help-icon', $this->render([$this->warning()]));
     }
 
+    /**
+     * Each row pairs with its own issue when a live update patches the section, so an issue that
+     * comes or goes above it leaves the row, an open help, and the focus in it in place.
+     */
+    public function testEachRowHasTheKeyALiveUpdatePairsItBy(): void
+    {
+        $rows = $this->xpath($this->render([$this->error(), $this->warning()]))->query('//li[contains(@class, "status-health-row")]/@data-morph-key');
+        self::assertNotFalse($rows);
+
+        self::assertSame(
+            [$this->error()->key, $this->warning()->key],
+            array_map(static fn(\DOMNode $key): ?string => $key->nodeValue, iterator_to_array($rows, false)),
+        );
+    }
+
     public function testHealthyStateRendersAsOneGreenLine(): void
     {
         $xpath = $this->xpath($this->render([]));
