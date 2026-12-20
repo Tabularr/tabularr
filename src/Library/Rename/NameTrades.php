@@ -434,7 +434,7 @@ class NameTrades
         $mark = TempDirectoryNames::uniqueSegment();
         $asides = [];
         foreach ([...$this->beside($videoPath), ...($withVideo ? [new SidecarMove($videoPath, $videoPath)] : [])] as $file) {
-            $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(TempDirectoryNames::tradingNamesFolder(dirname($file->oldPath), $mark), basename($file->oldPath)), $videoPath, $file->isFolder);
+            $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(TempDirectoryNames::tradingNamesFolder(dirname($file->oldPath), $mark), TempDirectoryNames::waitingNameOf($file->oldPath)), $videoPath, $file->isFolder);
         }
         $trade = new OwedNameTrade($trade->id, $trade->members, [...$trade->asides, ...$asides], $trade->back, $trade->writer, $trade->writtenAt);
         $written = $this->owedTrades->update($trade->id, $trade->asides, $trade->back);

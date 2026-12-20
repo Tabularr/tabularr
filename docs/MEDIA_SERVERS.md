@@ -1029,6 +1029,68 @@ An analyze is neither and is never sent: an analyze of a moved show, or of each 
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
 subtitle.
 
+### What each app reads in a hidden folder
+
+Tabularr writes a file in a hidden folder beside its place, in `.tmp/` or, while files trade names,
+in a folder that ends in `.trading-names`, and an output can wait there for a decision for days. A
+hidden folder alone does not keep such a file out of Plex. A library scan of the whole library and a
+library scan of one folder can read different things, because Plex leaves a hidden folder out of
+the list of subfolders it walks into, and a library scan that names the hidden folder itself starts
+inside it. A program that watches a library for Plex, such as Autoscan, asks for exactly that scan for
+every file that appears. In either scan Plex leaves out each file whose own name starts with a dot.
+So `TempDirectoryNames::waitingName()` puts a dot in front of every such name, and
+`WaitingNamesAreUnreadTest` holds that a name Tabularr gives a file before it is in its place starts
+with a dot or has an ending no server reads.
+
+Measured on lab guest 1596 on 2026-12-20, in libraries of 60 series with 180 episodes, 60 movies, and
+40 albums, for a video, a song, a subtitle file, an NFO file, and a picture, while each was written
+over more than a minute, while it waited, and after a rename inside the folder. Every round also put a
+file into the title's own folder, and a server's answer counts only where it listed that file. The
+evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-12-20/`.
+
+| App | What made it read | A media name in `.tmp/` or a `.trading-names` folder | The same name with a dot in front |
+|---|---|---|---|
+| Plex 1.43.6.11212 | A library scan that names the hidden folder, sent by hand, and by Autoscan 1.4.0 as its inotify trigger sends one for every file that appears | Listed 28 s after a scan sent by hand, and 39 s after a rename inside the folder that Autoscan saw | Not listed |
+| Plex 1.43.6.11212 | A library scan of the title's folder, as Tabularr sends, or of the whole library | Not listed | Not listed |
+| Plex 1.43.6.11212 | Its own scheduled library scan, Scan My Library Periodically | Not listed | Not listed |
+| Plex 1.43.6.11212 | Scan My Library Automatically, with and without Run a Partial Scan When Changes Are Detected | Not listed | Not listed |
+| Jellyfin 10.11.11 | A library scan request that names the hidden folder, the file, or the title's folder, a library scan of everything, and its real time monitoring | Not listed | Not listed |
+| Emby 4.9.5.0 | The same as Jellyfin | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3, Lidarr 3.1.0 | A rescan of the title, and Manual Import of the title's folder | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
+| Lidarr 3.1.0 | Manual Import of the hidden folder itself | Offered | Not offered |
+
+The media servers gave the same answers for the same libraries on an NFS 4.2 share, whose files were
+written on the computer that serves it. Only Emby's own monitoring is not measured there, because it
+had not listed the file in the title's folder after 151 s either. An SMB share is not measured.
+
+None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
+staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
+characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under
+either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex, and a
+`.plexignore` with `*` did, but a file of that kind would have to be written into every `.tmp/` before
+the first file and would keep that folder from being removed when it empties.
+
+An output that waited under a media name before the dot came may be listed in Plex already, as a
+second version of the episode it is cut from or as the episode itself. It was measured with 60
+double episodes split by the code before the dot while Autoscan ran, and accepted or rejected by the
+code after it, so no file that waits has to be renamed at an update.
+
+| What happens to the waiting file | What Plex shows then |
+|---|---|
+| Accept | No entry from `.tmp/` is left when the run ends, because the library scan of the title's folder that Accept sends drops it, with Autoscan running or not. The episode keeps its rating key, watched mark, rating, and added date. |
+| Reject, or a run that replaces it, while Autoscan runs | The entry goes 36 to 54 s later, because Autoscan asks for a library scan of the folder that a file left too. |
+| Reject after Autoscan was stopped or told to leave `.tmp/` out | The entry stays, with no file behind it, until the next library scan of the title's folder or of the whole library, which drops it within 5 s. |
+| Any of them with Plex's Empty Trash Automatically After Every Scan off | The entry is marked unavailable until a person empties Plex's trash, as Plex keeps every file that went. |
+
+A run that split 60 double episodes, whose 240 outputs waited, made Autoscan ask each server for 84 to
+118 library scans of `.tmp/` folders in three runs, with its `minimum-age` at 10 s, and Plex listed none
+of the outputs once their names had the dot. With `'/\.(tmp|trash)(/|$)'` under `exclude` of its inotify trigger it asked for none. The
+manual's Staged Files page shows those lines.
+
+Reject sends Plex no library scan of its own for this, because it changes no library file, and only an
+output made before the dot can have an entry.
+
 ### No request reads a whole library
 
 A library scan of a library's own folder, or of a folder that holds one, walks everything in that

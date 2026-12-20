@@ -43,6 +43,19 @@ class TempPathProvider
     }
 
     /**
+     * A new folder inside {@see getProcessTempDir()} for one piece of work, which removes it when it
+     * is done. The web server answers several requests in one process, so two of them that name a
+     * file alike need a folder each.
+     */
+    public function newWorkDirectory(string $prefix): string
+    {
+        $dir = $this->processTempPath() . '/' . $prefix . '-' . bin2hex(random_bytes(8));
+        $this->directoryMaker->ensureDirectoryExists($dir);
+
+        return $dir;
+    }
+
+    /**
      * Where a track taken out of a video is written, named after the video. The directory is this
      * process's own, so two tasks on two videos of one name never share a file. A directory that
      * cannot be made is left to the tool, which says why it cannot write there.

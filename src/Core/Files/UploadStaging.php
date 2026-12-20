@@ -15,10 +15,10 @@ use App\Core\Models\Result;
  * appending a chunk to one.
  *
  * A staging file lives in the destination folder's {@see TempDirectoryNames::OUTPUT}
- * directory, which the walk, the scan and the watcher never see and which Plex and the
- * *arrs skip. Being beside the destination also makes the install a same-device rename.
- * The file never carries the real name, so a library never holds a partial upload under a
- * name anything would index.
+ * directory, which the walk, the scan and the watcher never see. Being beside the destination
+ * also makes the install a same-device rename. The file never carries the real name or its
+ * extension, so no media server lists a partial upload, although Plex reads a hidden folder that
+ * a library scan names.
  *
  * A chunk is written only at the offset where the staging file ends, and it is kept only
  * when its CRC-32 matches the one the sender computed. A chunk that fails either check is

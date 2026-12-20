@@ -44,7 +44,7 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 
 Two files can each get the name that the other one has, as when you swap two episodes in [Reorder Files](/manual/media-table/episode-orders#reorder-files), and three or more can pass their names on in a ring. Sonarr and Radarr rename no file to a name that another file has. The task therefore puts one of the files in a hidden folder beside it for a moment, has Sonarr or Radarr rename the others, and then that one. Each file is renamed once, so its history in Sonarr and in Tabularr shows one rename.
 
-The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the run ends. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
+The hidden folder has a name that ends in `.trading-names`, and a file in it has a dot in front of its name, so no app takes it for an episode. It is gone when the run ends. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
 
 When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". Rename or remove the other file, and run the task again.
 
