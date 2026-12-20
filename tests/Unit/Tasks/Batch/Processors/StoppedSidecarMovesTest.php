@@ -671,10 +671,10 @@ final class StoppedSidecarMovesTest extends TestCase
      * A person who empties the hidden folder, or who puts its file at a name by hand, ends the trade, and
      * no file is renamed or overwritten.
      */
-    #[TestWith([null])]
-    #[TestWith(['Show - S01E02.mkv'])]
-    #[TestWith(['By Hand.mkv'])]
-    public function testAHiddenFolderAPersonPutRightEndsTheTrade(?string $name): void
+    #[TestWith([null, 'S01E01'])]
+    #[TestWith(['Show - S01E02.mkv', ''])]
+    #[TestWith(['By Hand.mkv', 'S01E01'])]
+    public function testAHiddenFolderAPersonPutRightEndsTheTrade(?string $name, string $gone): void
     {
         $this->stoppedTrade([1 => 2, 2 => 1], 2);
         $hidden = (glob($this->folder . '/.*trading-names', GLOB_ONLYDIR) ?: [])[0] ?? '';
@@ -683,10 +683,13 @@ final class StoppedSidecarMovesTest extends TestCase
         rmdir($hidden);
         $before = $this->names();
 
-        $this->recovery()->finish();
+        $renames = $this->recovery()->finish();
 
         self::assertSame($before, $this->names());
         self::assertSame(0, $this->trades?->count());
+        // A file that is not where the trade put it is never said to have its new file name.
+        self::assertSame($gone === '' ? [] : ['Show - ' . $gone . '.mkv'], array_map(basename(...), $renames[0]->gone ?? ['no rename']));
+        self::assertCount($gone === '' ? 2 : 1, $renames[0]->videos ?? []);
         self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
     }
 

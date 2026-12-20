@@ -123,6 +123,12 @@ final class FinishStoppedRenamesTest extends TestCase
             true,
             false,
         ];
+        yield 'a person moved one of the files out of the hidden folder' => [
+            [new StoppedRename(0, ['/s/E02.mkv' => '/s/E01.mkv'], 2, null, true, true, ['/s/E01.mkv'])],
+            'A task ended while 2 files were trading file names. Tabularr finished the trade: E02.mkv is E01.mkv now. Tabularr did not find these where it put them, and if you moved them, they stay where you put them: E01.mkv.',
+            true,
+            false,
+        ];
         yield 'a new reason to wait' => [
             [new StoppedRename(0, ['/s/E01.mkv' => '/s/E01.mkv', '/s/E02.mkv' => '/s/E01.mkv'], 0, 'the folder /s is not there now', true, true)],
             'A task ended while files were trading file names, and they do not have them yet, because the folder /s is not there now. Tabularr tries again by itself: E01.mkv, E02.mkv.',
