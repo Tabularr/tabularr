@@ -4,7 +4,7 @@
  */
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {installActionDelegation} from 'app/actions';
-import {paintLayout, resetLayout, setVideoSize, videoSize} from 'app/subtitle-step-layout';
+import {autoScroll, paintAutoScroll, paintLayout, resetLayout, setVideoSize, videoSize} from 'app/subtitle-step-layout';
 import {showVideo} from 'app/subtitle-step-player';
 import {beginStep, endStep} from 'app/subtitle-step-table';
 
@@ -137,6 +137,24 @@ describe('the frame around step 2\'s video', () => {
         expect(pressed(root)).toEqual([size]);
         expect(showVideo).toHaveBeenCalledWith(root, size !== 'hidden');
         expect(post).not.toHaveBeenCalled();
+    });
+
+    it('remembers Auto Scroll, which is on until it is turned off, and draws it on a new step', () => {
+        const root = drawStep();
+        root.insertAdjacentHTML('beforeend', '<input type="checkbox" checked data-auto-scroll-toggle data-action-change="subtitles.auto-scroll">');
+        const toggle = /** @type {HTMLInputElement} */ (root.querySelector('[data-auto-scroll-toggle]'));
+        expect(autoScroll(root)).toBe(true);
+
+        toggle.checked = false;
+        toggle.dispatchEvent(new Event('change', {bubbles: true}));
+
+        expect(autoScroll(root)).toBe(false);
+        expect(Object.fromEntries(post.mock.calls[0][1].body.entries())).toMatchObject({field: 'auto_scroll', value: '0'});
+
+        // Step 2 is drawn again, and its switch arrives on.
+        toggle.checked = true;
+        paintAutoScroll(root, autoScroll(root));
+        expect(toggle.checked).toBe(false);
     });
 
     it('shares the picked size between the actions and remembers it', () => {

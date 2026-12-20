@@ -33,6 +33,38 @@ final class SubtitleStepEditViewTest extends TestCase
         self::assertStringContainsString('<div class="sm-wave" data-edit-wave data-video-id="41" data-language="en&quot;x"', $html);
     }
 
+    public function testTheButtonsStandInTheStepsControlsUnderTheVideoAndTheWaveformAboveTheCues(): void
+    {
+        $html = $this->render('external:41:/tv/Show/Show S01E01.en.srt');
+        $at = static function (string $needle) use ($html): int {
+            $found = strpos($html, $needle);
+            self::assertNotFalse($found, $needle . ' is not in the step.');
+
+            return $found;
+        };
+
+        $controls = $at('class="sm-vl-controls"');
+        self::assertGreaterThan($at('data-step-player'), $controls);
+        self::assertLessThan($at('data-edit-table'), $at('data-edit-wave data-video-id'));
+        self::assertLessThan($at('data-edit-table'), $controls, 'The Tab key reaches the buttons before the rows.');
+        $last = $controls;
+        foreach (['edit-undo', 'edit-redo', 'edit-set-in', 'edit-set-out', 'edit-insert', 'edit-delete', 'edit-split', 'edit-merge', 'edit-shift', 'edit-find', 'edit-replace', 'edit-wave'] as $action) {
+            $next = $at('data-action="subtitles.' . $action . '"');
+            self::assertGreaterThan($last, $next, $action . ' stands after the button before it, in the controls.');
+            $last = $next;
+        }
+        foreach (['data-edit-shift ', 'data-edit-find ', 'data-edit-replace ', 'data-edit-download '] as $field) {
+            self::assertGreaterThan($controls, $at($field));
+        }
+    }
+
+    public function testAutoScrollIsOnAndSaysWhatItDoes(): void
+    {
+        $html = $this->render('external:41:/tv/Show/Show S01E01.en.srt');
+
+        self::assertMatchesRegularExpression('~<label class="switch switch--sm" data-tooltip="[^"]+"><input type="checkbox" role="switch" data-auto-scroll-toggle data-action-change="subtitles\.auto-scroll" checked>.*<span class="switch-label">Auto Scroll</span></label>~s', $html);
+    }
+
     private function render(string $focus, string $language = 'en'): string
     {
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_subtitle-step-edit.php', [

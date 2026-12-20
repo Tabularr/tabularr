@@ -924,15 +924,14 @@ td.sm-ep {
     }
 }
 
-/* The Edit panel: the toolbar above the cues and the table of cues a person edits. The
-   video's size and place are subtitle-step-layout.css's. */
+/* The Edit panel: the buttons in the step's controls and the table of cues a person edits. The
+   video's size and place, and the controls', are subtitle-step-layout.css's. */
 
 .sm-edit-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-3) var(--space-6);
-    padding: var(--space-3) var(--space-6);
 }
 
 .sm-edit-group {
@@ -985,14 +984,14 @@ td.sm-ep {
     width: 13ch;
 }
 
-/* The table of cues takes the width its columns need and sits at the left, so a cue's times and
-   its text stand close together and the room a wider panel adds stays at the right. */
-.sm-edit-cues > .sm-edit-table {
-    width: auto;
+/* Each column of the table of cues takes the width it needs, at the left, so a cue's times and its
+   text stand close together. The last one also takes the room a wider panel adds, so a click to the
+   right of the text still lands on the cue's row. */
+.sm-edit-table :is(th, td):last-child {
+    width: 100%;
 }
 
-/* A number column's 1% width, which elsewhere keeps it narrow in a table that fills its row,
-   would make a table of auto width as wide as the panel. */
+/* The last column takes the spare width, so a number column needs no width that keeps it narrow. */
 .sm-edit-table :is(th, td).data-table__num {
     width: auto;
 }
@@ -1018,28 +1017,23 @@ td.sm-ep {
 }
 
 @container sm-edit-cues (width < 940px) {
-    .sm-edit-cues > .sm-edit-table {
-        width: 100%;
-    }
-
-    .sm-edit-table :is(th, td):last-child {
-        width: 100%;
-    }
-
     [data-edit-table] textarea.sm-edit-text {
         width: 100%;
         min-width: 16ch;
     }
 }
 
-/* The waveform of the Edit step shares the toolbar's place above the cues, under the toolbar. Its
-   canvases take their colors from these properties, so a theme sets them as it sets the rest. */
-.sm-edit-head {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
+/* The row and the box of a cue being spoken carry the red of the line that shows the video's time: the
+   row fills its number, and the box a bar along its foot. The selection is a teal wash with a gold bar,
+   so the two read apart, and one cue can carry both. */
+.sm-edit-table tr.is-playing .sm-edit-play {
+    background: var(--danger);
+    color: var(--danger-content);
+    font-weight: 700;
 }
 
+/* The waveform of the Edit step, above the cues. Its canvases take their colors from these
+   properties, so a theme sets them as it sets the rest. */
 .sm-wave {
     --sm-wave-ink: var(--text-muted);
     --sm-wave-band: var(--accent);
@@ -1053,13 +1047,24 @@ td.sm-ep {
 }
 
 .sm-wave-bar {
+    position: relative;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
+    justify-content: flex-end;
     color: var(--text-muted);
     font-size: var(--text-caption);
     font-variant-numeric: tabular-nums;
+}
+
+/* The time the view shows changes while the video plays. The text has a place and a size of its own,
+   so new words never have the browser lay out the whole list of cues again. */
+.sm-wave-range {
+    position: absolute;
+    inset: 0 auto 0 0;
+    display: flex;
+    align-items: center;
+    width: 24em;
+    contain: strict;
 }
 
 .sm-wave-zoom {
@@ -1075,7 +1080,7 @@ td.sm-ep {
 
 .sm-wave-view {
     position: relative;
-    height: 128px;
+    height: var(--sm-wave-height, 101px);
     overflow: hidden;
     border: 1px solid var(--border-muted);
     border-radius: var(--radius-md);
@@ -1088,7 +1093,6 @@ td.sm-ep {
     outline-offset: 1px;
 }
 
-.sm-wave-view > canvas,
 .sm-wave-over > canvas {
     position: absolute;
     inset: 0;
@@ -1096,11 +1100,25 @@ td.sm-ep {
     height: 100%;
 }
 
-/* Two rows of boxes, the second for a cue that starts before the one on the first row ends. */
+/* The sound and the boxes, which shift under the view as it moves. `app/subtitle-step-waveform` sets
+   the canvas's width, which reaches past both sides of the view, and the height of the view and of
+   the boxes, by how many rows of boxes the subtitle needs. */
+.sm-wave-track {
+    position: absolute;
+    inset: 0;
+}
+
+.sm-wave-track > canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+}
+
 .sm-wave-cues {
     position: absolute;
     inset: auto 0 4px;
-    height: 51px;
+    height: 24px;
     touch-action: none;
 }
 
@@ -1140,8 +1158,14 @@ td.sm-ep {
     background: var(--bg-selected);
 }
 
+.sm-wave-cue.is-playing {
+    box-shadow: inset 0 -3px 0 var(--danger);
+}
+
+/* A dragged box can lie over another on its row until it is let go, so nothing shows through it. */
 .sm-wave-cue.is-dragged {
     z-index: 2;
+    background: linear-gradient(var(--bg-selected), var(--bg-selected)), var(--table-bg);
     cursor: grabbing;
 }
 

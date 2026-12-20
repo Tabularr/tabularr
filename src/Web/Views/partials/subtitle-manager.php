@@ -31,7 +31,7 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
  * @var string $scopeQuery
  * @var bool $singleVideo
  * @var SubtitleTree $tree
- * @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState
+ * @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, auto_scroll: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState
  * @var string $actionIconHtml An action button's icon, from `SubtitleAction::iconHtml()`.
  * @var array{newSubtitleId: int, alerts: list<\App\Web\Presenters\NewSubtitleAlert>, steps: list<string>, reason: string, state: string, waiting: bool, stillInSync: bool, done: string, syncSpeed: string, syncOffset: int|null, manager: string, offersReject: bool, offersResync: bool, request: string, refusal: string, walk?: list<int>, walkAlerts?: list<array{id: int, steps: array<string, list<string>>}>, left?: int, total?: int}|null $newSubtitleStrip
  * @var array{steps: list<int>, sources: array<int, string>, checked: list<string>}|null $newSubtitleWalk
@@ -48,7 +48,7 @@ use App\Web\Services\SubtitleManager\SubtitleTree;
 /** @var string $scopeQuery */
 /** @var bool $singleVideo */
 /** @var SubtitleTree $tree */
-/** @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState */
+/** @var array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, auto_scroll: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string} $viewState */
 $outOfBand = false;
 $collapsed = $viewState['preview_collapsed'];
 ?>
@@ -59,6 +59,7 @@ $collapsed = $viewState['preview_collapsed'];
          data-scope="<?= ViewEscape::escape($scopeQuery) ?>"
          data-video-size="<?= ViewEscape::escape($viewState['video_size']) ?>"
          data-cover-video-size="<?= ViewEscape::escape($viewState['cover_video_size']) ?>"
+         data-auto-scroll="<?= $viewState['auto_scroll'] ? '1' : '0' ?>"
          <?= is_string($openSpeed ?? null) && $openSpeed !== '' ? 'data-open-speed="' . ViewEscape::escape($openSpeed) . '"' : '' ?>
          <?= is_int($openOffset ?? null) ? 'data-open-offset="' . ViewEscape::escape((string) $openOffset) . '"' : '' ?>
          <?= is_string($openStep ?? null) && $openStep !== '' ? 'data-open-step="' . ViewEscape::escape($openStep) . '"' : '' ?>

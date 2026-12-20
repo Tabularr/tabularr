@@ -39,6 +39,7 @@ final readonly class SubtitleViewState
         'embedded' => 'subtitle_manager.show_embedded',
         'image_based' => 'subtitle_manager.show_image_based',
         'preview_collapsed' => 'subtitle_manager.preview_collapsed',
+        'auto_scroll' => 'subtitle_manager.auto_scroll',
     ];
 
     private const string COLUMNS_KEY = 'subtitle_manager.columns';
@@ -54,7 +55,7 @@ final readonly class SubtitleViewState
     /**
      * Every remembered field.
      *
-     * @return array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string}
+     * @return array{external: bool, embedded: bool, image_based: bool, preview_collapsed: bool, auto_scroll: bool, language: string, columns: list<string>, video_size: string, cover_video_size: string}
      */
     public function read(): array
     {
@@ -63,6 +64,7 @@ final readonly class SubtitleViewState
             'embedded' => $this->config->settingBool(self::SWITCHES['embedded']),
             'image_based' => $this->config->settingBool(self::SWITCHES['image_based']),
             'preview_collapsed' => $this->config->settingBool(self::SWITCHES['preview_collapsed']),
+            'auto_scroll' => $this->config->settingBool(self::SWITCHES['auto_scroll']),
             'language' => self::language($this->config->settingString(self::LANGUAGE_KEY)),
             'columns' => self::columns($this->config->settingString(self::COLUMNS_KEY)),
             'video_size' => self::size($this->config->settingString(self::SIZES['video_size'])),
