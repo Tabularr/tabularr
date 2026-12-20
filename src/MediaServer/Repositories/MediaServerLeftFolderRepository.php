@@ -44,7 +44,8 @@ class MediaServerLeftFolderRepository
 
     /**
      * Writes down that a title's folder went whole from one path to another. An earlier folder of the
-     * title points at the new path from then on, and a folder a title came back to is left no more.
+     * title points at the new path from then on, and a folder a title came back to is left no more. Rows
+     * past their time go for every connection, because one that was removed writes nothing again.
      *
      * @param string $connectionKey the connection's config key
      * @return Result<null>
@@ -56,7 +57,7 @@ class MediaServerLeftFolderRepository
         return $this->ledger->write(function (int $seq) use ($connectionKey, $from, $to, $now): Result {
             $of = [':reason' => [OwedWorkLedger::LEFT_FOLDER, SQLITE3_TEXT], ':source' => [$connectionKey, SQLITE3_TEXT]];
             $steps = [
-                ['DELETE FROM scan_owed_work_items WHERE reason = :reason AND source = :source AND (subject_path = :to OR written_at < :before)', [
+                ['DELETE FROM scan_owed_work_items WHERE reason = :reason AND ((source = :source AND subject_path = :to) OR written_at < :before)', [
                     ':to'     => [$to, SQLITE3_TEXT],
                     ':before' => [DbClock::fromTimestamp((DbClock::parse($now) ?? 0) - 86400 * SettingsRegistry::MEDIASERVER_LEFT_FOLDER_DAYS), SQLITE3_TEXT],
                 ]],

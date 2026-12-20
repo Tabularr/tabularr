@@ -78,6 +78,15 @@ final class MediaServerLeftFolderRepositoryTest extends TestCase
         self::assertSame(['/tv/One' => '/tv/Two'], $this->rows());
     }
 
+    /** A rename of any server's title clears what is out of time, so a connection that was removed leaves nothing behind. */
+    public function testAFolderOfARemovedConnectionIsForgottenInTimeToo(): void
+    {
+        self::assertTrue($this->left->record('removed', '/tv/Old', '/tv/New', '2026-01-01 00:00:00')->isSuccess());
+        self::assertTrue($this->left->record('plex', '/tv/One', '/tv/Two', '2026-06-01 00:00:00')->isSuccess());
+
+        self::assertSame(['/tv/One' => '/tv/Two'], $this->rows());
+    }
+
     /** @return array<string, string> */
     private function rows(): array
     {
