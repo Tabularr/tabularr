@@ -96,7 +96,7 @@ final class StatusHealthViewTest extends TestCase
 
         self::assertSame(
             [$this->error()->key, $this->warning()->key],
-            array_map(static fn(\DOMNode $key): ?string => $key->nodeValue, iterator_to_array($rows, false)),
+            array_map(static fn(\DOMNode|\DOMNameSpaceNode $key): ?string => $key->nodeValue, iterator_to_array($rows, false)),
         );
     }
 

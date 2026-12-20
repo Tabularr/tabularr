@@ -109,7 +109,7 @@ final class SettingsSearchKeywords
             'library.sonarr_season_folder_format' => ['season folder name'],
             'library.radarr_movie_filename_layout' => ['movie naming'],
             'library.radarr_movie_folder_format' => ['movie folder name', 'title folder'],
-            'library.long_names' => ['long filenames', 'filename too long', 'path too long', 'file name longer than the limit'],
+            'library.long_names' => ['long filenames', 'filename too long', 'path too long', 'file name longer than that'],
             'library.windows_path_limit' => ['max path', '260 characters', 'path length', 'long paths'],
             'version-tag' => ['version number', 'v1 tag', 'reencode tag'],
         ],

@@ -155,9 +155,24 @@ final class MediaTableToolbarSettingsTest extends TestCase
     }
 
     /**
-     * @param array<string, string> $values
+     * A list that could not be read names nothing as gone, so the row keeps the stored default, and
+     * a save of the page, which sends every row, does not write another one over it.
      */
-    private function render(array $values = []): string
+    public function testADefaultStaysAsStoredWhileItsListCannotBeRead(): void
+    {
+        $stored = ['ui.default_style_presets' => '41,42', 'ui.default_column_preset' => '43', 'ui.default_filter_preset' => '44', 'ui.default_library' => '45,46'];
+        $xpath = $this->xpath($this->render($stored, ['style' => false, 'column' => false, 'filter' => false, 'library' => false]));
+
+        foreach ($stored as $name => $value) {
+            self::assertSame($value, $this->text($this->comboConfig($xpath, $name), 'value'), $name);
+        }
+    }
+
+    /**
+     * @param array<string, string> $values
+     * @param array{style: bool, column: bool, filter: bool, library: bool} $listsRead
+     */
+    private function render(array $values = [], array $listsRead = ['style' => true, 'column' => true, 'filter' => true, 'library' => true]): string
     {
         $stored = $values + [
             'ui.default_header_visibility' => 'last_used',
@@ -179,7 +194,7 @@ final class MediaTableToolbarSettingsTest extends TestCase
         $columnPresets = [$this->preset(11, 'A hidden layout', isHidden: true), $this->preset(1, 'Wide')];
         $filterPresets = [$this->preset(12, 'A hidden filter', isHidden: true), $this->preset(2, 'Recent')];
         $stylePresets = [$this->preset(5, 'A hidden style', isHidden: true), $this->preset(4, 'AAC')];
-        $libraries = [['id' => 3, 'name' => 'Movies'], ['id' => 6, 'name' => 'Shows']];
+        $libraries = [['id' => 3, 'name' => 'Movies'], ['id' => 4, 'name' => 'Music'], ['id' => 5, 'name' => 'Concerts'], ['id' => 6, 'name' => 'Shows']];
         $defaults = [];
 
         ob_start();

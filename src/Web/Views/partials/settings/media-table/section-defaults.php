@@ -19,7 +19,11 @@ use App\Web\Presenters\ViewEscape;
  * @var list<\App\MediaTable\Presets\UiPreset>  $filterPresets
  * @var list<\App\MediaTable\Presets\UiPreset>  $stylePresets
  * @var list<array{id?: int|string, name?: string}> $libraries
+ * @var array<string, bool>             $listsRead Whether each of those lists was read, by `column`,
+ *      `filter`, `style`, and `library`. A list that was not read names nothing as gone, because a save
+ *      sends every row and would write another default over the one it only failed to find.
  */
+$listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
 ?>
 <section class="settings-section" id="defaults">
     <?= $sectionHead('defaults') ?>
@@ -109,7 +113,7 @@ use App\Web\Presenters\ViewEscape;
         }
         $currentStyleVal = Cast::toString($val('ui.default_style_presets') ?? $def('ui.default_style_presets'));
         // The default can name a preset that is gone. It turns nothing on, so it is left out.
-        if (!in_array($currentStyleVal, ['', 'last_used', '__all__', '__none__'], true)) {
+        if ($listRead('style') && !in_array($currentStyleVal, ['', 'last_used', '__all__', '__none__'], true)) {
             $known = array_intersect(array_map(trim(...), explode(',', $currentStyleVal)), array_column($userStylePresets, 'value'));
             $currentStyleVal = $known === [] ? '__none__' : implode(',', $known);
         }
@@ -161,7 +165,7 @@ use App\Web\Presenters\ViewEscape;
                 <?php
                 $current = Cast::toString($val('ui.default_column_preset') ?? $def('ui.default_column_preset'));
                 // The default can name a preset that is gone, and the Media Table then opens with no preset.
-                $current = in_array($current, array_column($colOptions, 'value'), true) ? $current : '__none__';
+                $current = !$listRead('column') || in_array($current, array_column($colOptions, 'value'), true) ? $current : '__none__';
                 ?>
                 <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_column_preset", "options" => $colOptions, "value" => $current]) ?>"></div>
             </div>
@@ -191,7 +195,7 @@ use App\Web\Presenters\ViewEscape;
                 <?php
                 $current = Cast::toString($val('ui.default_filter_preset') ?? $def('ui.default_filter_preset'));
                 // The default can name a preset that is gone, and the Media Table then opens with no preset.
-                $current = in_array($current, array_column($filtOptions, 'value'), true) ? $current : '__none__';
+                $current = !$listRead('filter') || in_array($current, array_column($filtOptions, 'value'), true) ? $current : '__none__';
                 ?>
                 <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_filter_preset", "options" => $filtOptions, "value" => $current]) ?>"></div>
             </div>
@@ -214,7 +218,8 @@ use App\Web\Presenters\ViewEscape;
         $currentLibVal = Cast::toString($val('ui.default_library') ?? $def('ui.default_library'));
         // The default can name a library that is gone. The Media Table leaves it out, and shows every
         // library when none is left.
-        if (!in_array($currentLibVal, ['last_used', '__all__'], true)) {
+        $currentLibVal = $currentLibVal === '__none__' ? '__all__' : $currentLibVal;
+        if ($listRead('library') && !in_array($currentLibVal, ['', 'last_used', '__all__'], true)) {
             $known = array_intersect(array_map(trim(...), explode(',', $currentLibVal)), array_column($userLibOptions, 'value'));
             $currentLibVal = $known === [] ? '__all__' : implode(',', $known);
         }

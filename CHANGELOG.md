@@ -652,7 +652,7 @@ All notable changes to this project are documented here. The format follows
   does in their open menus.** Each option is described under its name, for the connection's own type,
   and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
   the same way.
-- **Media Table — The built-in column preset is called Built-In Columns.** It was Default, which is
+- **UI — The built-in column preset is called Built-In Columns.** It was Default, which is
   also the badge of the option a setting starts with. The Columns menu, Default Column Preset, and
   the messages about it use the new name, and a preset of your own with that name stays beside it.
 - **Settings — Four settings have clearer names.** Parallel Enrichment is Read Connections While
@@ -1314,7 +1314,8 @@ All notable changes to this project are documented here. The format follows
   built-in prefix whatever Prefix held, and typing a prefix removed every option's description.
 - **Settings — A default whose preset or library was deleted shows what the Media Table opens with.**
   Default Column Preset and Default Filter Preset showed an empty box, and Default Library counted
-  libraries that are gone.
+  libraries that are gone. While the presets or the libraries cannot be read, each default stays as
+  you saved it, and saving the page no longer turns the Default Style Presets off.
 - **Settings — An open help in the Health section of Status says what the row under it says.** When the
   section was drawn again, such as after the live connection came back, an open help went on naming
   the connections it was opened with, or closed when an item above it came or went. It now takes the
