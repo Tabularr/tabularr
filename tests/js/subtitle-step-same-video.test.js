@@ -132,17 +132,31 @@ describe('another subtitle of the same video', () => {
         choose(root, 'fr.srt');
         await settle();
         expect(players[0].setAudio).toHaveBeenCalledTimes(1);
+
+        root.querySelector('.sm-audio .combobox-toggle').click();
+        [...document.querySelectorAll('.combobox-menu [role="option"], .combobox-menu .menu-item')].find((option) => option.textContent.includes('English')).click();
+        expect(players[0].setAudio.mock.calls).toEqual([[1], [0]]);
+        choose(root, 'en.srt');
+        choose(root, 'fr.srt');
+        await settle();
+        expect(players[0].setAudio, 'the track that plays is not started again').toHaveBeenCalledTimes(2);
     });
 
     it('never shows the unsaved edits of one subtitle on another', async () => {
         const root = open('de.ass', 'ass');
-        useEditedAss(root, (source) => ({text: source.replace('one', 'edited'), drawn: 'edited'}), () => []);
+        useEditedAss(root, (source) => ({text: source + 'Dialogue: edited', drawn: 'edited'}), () => []);
         await settle();
         choose(root, 'es.ass', 'ass');
         await settle();
 
         expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'ass', text: files['es.ass']}]]);
         expect(JSON.stringify(players[0].setSubtitles.mock.calls)).not.toContain('edited');
+        // The choice of a step, such as Before, is of the subtitle it was made for too.
+        choose(root, 'en.srt');
+        useSubtitles(root, [{kind: 'text', text: 'the words before'}]);
+        choose(root, 'fr.srt');
+        await settle();
+        expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'text', text: 'French words'}]]);
     });
 
     it('puts the edits of the other subtitle in its own text once that is read, and shows nothing until then', async () => {

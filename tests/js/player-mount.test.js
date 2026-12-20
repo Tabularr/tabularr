@@ -994,6 +994,18 @@ describe("mountVideoPlayer()", () => {
         mounted.destroy();
     });
 
+    it("takes the cues off at once when a subtitle of another kind is chosen before the player is there", () => {
+        const host = newHost();
+        const mounted = mountVideoPlayer(host, {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: []});
+        void mounted.setSubtitles([{kind: "text", text: "WEBVTT\n\n00:00:00.000 --> 00:00:15.000\nBefore"}]);
+        const bottom = /** @type {HTMLElement} */ (host.querySelector(".preview-subtitle-overlay:not(.preview-subtitle-overlay--top)"));
+        expect([bottom.textContent, bottom.hidden, players.length]).toEqual(["Before", false, 0]);
+
+        void mounted.setSubtitles([{kind: "bitmap", url: "/ui/files/7/embedded-subtitle/2", format: "pgs"}]);
+        expect(bottom.hidden).toBe(true);
+        mounted.destroy();
+    });
+
     it("keeps a seek made while a stream loads, which the load would start over", async () => {
         // A load is done before the video has a picture, and then starts it at its own position.
         const firstPicture = (start) => {
@@ -1150,6 +1162,18 @@ describe("mountVideoPlayer()", () => {
             firstPicture();
 
             expect(paused).toBe(true);
+        });
+
+        it("does not start by itself once it was paused before its stream was there", async () => {
+            const own = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, autoplay: true});
+            own.pause();
+            expect(own.isPlaying()).toBe(false);
+            vi.mocked(HTMLMediaElement.prototype.play).mockClear();
+            await own.ready;
+            own.video.dispatchEvent(new Event("loadeddata"));
+
+            expect(HTMLMediaElement.prototype.play).not.toHaveBeenCalled();
+            own.destroy();
         });
 
         it("does not count the start it made by itself once a person paused the video", async () => {
@@ -1407,6 +1431,45 @@ describe("mountVideoPlayer()", () => {
 
         await expect(mounted.replaceAssText("[Script Info]\n; ")).resolves.toBe(false);
         mounted.destroy();
+    });
+
+    it("gives up a live edit of an ASS text that another subtitle replaced while it was drawn, refused or not", async () => {
+        const refused = vi.spyOn(console, "warn").mockImplementation(() => {});
+        for (const end of ["resolve", "reject"]) {
+            /** @type {() => void} */
+            let drawn = () => {};
+            globalThis.JASSubModule = {
+                default: class {
+                    constructor() {
+                        this._canvas = null;
+                        this.ready = Promise.resolve();
+                        this.renderer = {setTrack: () => new Promise((resolve, reject) => {
+                            drawn = () => (end === "resolve" ? resolve(undefined) : reject(new Error("the renderer is gone")));
+                        })};
+                    }
+
+                    resize() {
+                        return Promise.resolve();
+                    }
+
+                    destroy() {
+                        return Promise.resolve();
+                    }
+                },
+            };
+            const mounted = mountVideoPlayer(newHost(), {
+                mediaFileId: 7, serveUrl: "/serve", canDirectPlay: true, subtitles: [{kind: "ass", text: "[Script Info]"}],
+            });
+            await mounted.ready;
+            const edited = mounted.replaceAssText("[Script Info]\n; ");
+            await mounted.setSubtitles([]);
+            drawn();
+
+            await expect(edited, end).resolves.toBe(false);
+            mounted.destroy();
+        }
+        expect(refused, "nothing is wrong with the text").not.toHaveBeenCalled();
+        refused.mockRestore();
     });
 
     /** libbitsub chooses its reader by the file name, so a Matroska stream named .sup reads as PGS. */

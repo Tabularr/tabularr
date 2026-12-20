@@ -144,13 +144,16 @@ describe('a long list the server writes', () => {
     });
 
     it('remembers how high a row was once it has left the page', () => {
-        high = (node) => (node.dataset.pos === '5000' ? 100 : 30);
-        paintListRows(write(10_000));
+        const lines = (index) => (index === 8000 ? 3 : 1);
+        high = (node) => (node.dataset.pos === '5000' ? 100 : 30 * Number(node.dataset.lines));
+        paintListRows(write(10_000, {lines}));
         scroll(5000 * 30);
-        scroll(0);
+        // The first row of three lines tells how high such rows are, so every height is worked out again.
+        scroll(8000 * 30);
 
         expect(drawn()).not.toContain(5000);
-        expect(list().scrollHeight).toBe(HEAD + 10_000 * 30 + 70);
+        expect(drawn()).toContain(8000);
+        expect(list().scrollHeight).toBe(HEAD + 10_000 * 30 + 70 + 60);
     });
 
     it('is drawn again at the row it stands at when its width changes', () => {
