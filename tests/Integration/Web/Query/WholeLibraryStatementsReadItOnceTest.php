@@ -23,8 +23,8 @@ use Tests\Support\DeclaredCatalogs;
 /**
  * A statement that reads the whole library reads it a fixed number of times, and never searches it
  * again for each row. Files on This Item and Items on This Episode / Track once looked for the other
- * lines of a line's identity once for each line, which took 17 seconds on a library of 690,000 files where one
- * pass takes 1.5, and nothing failed, because the values were right and every search used an index.
+ * lines of a line's identity once for each line, which took about ten times as long as one pass over
+ * the library, and nothing failed, because the values were right and every search used an index.
  *
  * The test counts the rows a statement visits in a small library and in one where one thing is
  * {@see GROWTH} times as many, the titles, the episodes of a season, the copies of an episode, the
