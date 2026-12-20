@@ -925,20 +925,20 @@ class MediaInfoRepository
 
     /**
      * Live files whose stored MediaInfo needs the name of the program that wrote their statistics
-     * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each under
-     * `$below`, which the general row's `waits_for_read` marks, so the background runner's
+     * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each between
+     * `$above` and `$below`, which the general row's `waits_for_read` marks, so the background runner's
      * StatisticsWriterBackfillDuty reads a batch at a time from a partial index, each under the last
      * file of the batch before.
      *
      * @return Result<list<array{id: int, path: string}>>
      */
-    public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX): Result
+    public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX, int $above = 0): Result
     {
         $rows = $this->runner->fetchAll(
             'SELECT f.id, f.file_path FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id
-              WHERE g.waits_for_read = 1 AND g.media_file_id < :below AND f.deleted_at IS NULL
+              WHERE g.waits_for_read = 1 AND g.media_file_id < :below AND g.media_file_id > :above AND f.deleted_at IS NULL
               ORDER BY g.media_file_id DESC LIMIT :limit',
-            [':below' => [$below, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
+            [':below' => [$below, SQLITE3_INTEGER], ':above' => [$above, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
             'filesNeedingStatisticsWriter',
             LogCategory::forClass(self::class),
         );
@@ -1010,12 +1010,12 @@ class MediaInfoRepository
 
     /**
      * The files whose general row stamps a version of {@see MediaInfoDerivation} older than the present
-     * one, the newest first and each under `$below`. The index on the stamp says whether any file
+     * one, the newest first and each between `$above` and `$below`. The index on the stamp says whether any file
      * waits, so a look that finds none reads no file's row.
      *
      * @return Result<list<int>>
      */
-    public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX): Result
+    public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX, int $above = 0): Result
     {
         // Whether any file waits is asked first, from the index of the stamp, so a look that finds
         // none reads no other row.
@@ -1033,11 +1033,12 @@ class MediaInfoRepository
             // every file waits, and SQLite would otherwise read them through the stamp's index and sort
             // every one below the last batch for each batch.
             'SELECT media_file_id FROM mediainfo_general_tracks INDEXED BY idx_mediainfo_general_tracks_media_file_id
-              WHERE derivation_version < :version AND media_file_id < :below
+              WHERE derivation_version < :version AND media_file_id < :below AND media_file_id > :above
               ORDER BY media_file_id DESC LIMIT :limit',
             [
                 ':version' => [MediaInfoDerivation::VERSION, SQLITE3_INTEGER],
                 ':below'   => [$below, SQLITE3_INTEGER],
+                ':above'   => [$above, SQLITE3_INTEGER],
                 ':limit'   => [$limit, SQLITE3_INTEGER],
             ],
             'filesWaitingForDerivation',
