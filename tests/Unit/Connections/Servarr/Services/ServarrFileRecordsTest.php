@@ -29,6 +29,7 @@ use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedRenameNote;
 use App\MediaManager\FileRecords\ManagedFileRecord;
 use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RecordBeforeRename;
 use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -118,6 +119,47 @@ final class ServarrFileRecordsTest extends TestCase
             yield $name . ', after a library scan' => [true, ...$case];
             yield $name . ', with no library scan asked for' => [false, ...$case];
         }
+    }
+
+    /**
+     * Undo Rename gives a file the record it had before the rename it undoes, with the quality, the revision, and
+     * the release group that the rename's file name stated taken back too, while its record is still the one that
+     * rename gave it. A record a person changed after the rename stays as the person left it.
+     */
+    #[DataProvider('undoneRenames')]
+    public function testUndoRenameGivesBackTheRecordTheFileHadBeforeTheRename(bool $isScanned, bool $isChanged): void
+    {
+        $before = $this->library();
+        $new = 'Show - S01E01 PROPER Bluray-720p-NEW.mkv';
+        $owed = $this->written([self::ONE => $new], RenamedFilePlace::Named);
+        $this->sonarr->scan([$new, self::TWO, self::THREE]);
+        $done = $this->records()->putBack(Sonarr::FOLDER, $owed);
+        self::assertTrue($done->isSuccess());
+        self::assertSame('NEW', $this->sonarr->record($new)['group']);
+        $kept = $done->getValue();
+        self::assertIsArray($kept);
+        self::assertInstanceOf(RecordBeforeRename::class, $kept[Sonarr::FOLDER . '/' . $new] ?? null);
+        if ($isChanged) {
+            $this->sonarr->change($new, ['releaseGroup' => 'A person\'s']);
+        }
+
+        $undo = $this->written([$new => self::ONE], RenamedFilePlace::Named);
+        $undo = [$undo[0]->with(['undoes' => $kept[Sonarr::FOLDER . '/' . $new]])];
+        if ($isScanned) {
+            $this->sonarr->scan([self::ONE, self::TWO, self::THREE]);
+        }
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $undo)->isSuccess());
+        $this->sonarr->scan([self::ONE, self::TWO, self::THREE]);
+
+        self::assertEquals($isChanged ? ['group' => 'A person\'s', 'quality' => 'Bluray-720p', 'version' => 2] + $before[self::ONE] : $before[self::ONE], $this->sonarr->record(self::ONE));
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function undoneRenames(): iterable
+    {
+        yield 'after a library scan' => [true, false];
+        yield 'with no library scan asked for' => [false, false];
+        yield 'a person changed the record after the rename' => [true, true];
     }
 
     /** One command and one write serve the title, however many of its files were renamed. */

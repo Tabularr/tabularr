@@ -67,6 +67,22 @@ final class StoppedRenamesHealthCheckTest extends TestCase
         );
     }
 
+    /**
+     * The files beside a video wait while Sonarr may still rename the video itself, so the row says that the task
+     * waited for Sonarr and tells the person to check Sonarr, not the disk.
+     */
+    public function testFilesBesideAVideoThatWaitForTheMediaManagerSayWhatToCheck(): void
+    {
+        $id = $this->sidecars->repository->write('/m/Old.mkv', '/m/New.mkv', [new SidecarMove('/m/Old.en.srt', '/m/New.en.srt')], new ProcessIdentity(0, ''), 1)->getValue();
+        $this->waits($this->sidecars->repository->rows, $id, 'Lab Sonarr has not finished the rename of the files yet');
+
+        self::assertSame(
+            'A task was stopped while it waited for Lab Sonarr to rename Old.mkv to New.mkv, and 1 file beside it in ' . PathNormalizer::forDisplay('/m')
+            . ' still has the old file name, because Lab Sonarr has not finished the rename of the files yet. Check that Lab Sonarr is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+            $this->issues()[0]->message,
+        );
+    }
+
     public function testThePageNamesSomeAndCountsTheRest(): void
     {
         $limit = SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;

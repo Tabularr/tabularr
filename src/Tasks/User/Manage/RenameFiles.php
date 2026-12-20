@@ -925,7 +925,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             $places[$path] = array_intersect_key($titlePath === '' ? [] : $renumberRun?->plexmatch($titlePath)['places'] ?? [], [$path => true] + $one->entry->plexPlaces);
         }
         // Written down together before the first file moves, because each name keeps the record of the file that had it.
-        $kept = $this->fileRecords->keep(array_map(static fn(PreparedRename $one): string => $one->newPath(), $prepared), $plan->placeOfRenamedFiles())->log($this->resultHandler, __METHOD__);
+        $kept = $this->fileRecords->keep(array_map(static fn(PreparedRename $one): string => $one->newPath(), $prepared), $plan->placeOfRenamedFiles(), $plan->undoOf)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return RingStop::by($taskRunFile->getRealPath(), $kept);
         }
@@ -1134,8 +1134,9 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         if ($item?->isFailure() === true) {
             return self::itemNotRead($item, $logCategory);
         }
-        // What the media manager records for the file is written down too, so it has it again under the new name.
-        $kept = $this->fileRecords->keep([$realPath => $newPath], $plan->placeOfRenamedFiles())->log($this->resultHandler, __METHOD__);
+        // What the media manager records for the file is written down too, so it has it again under the new name,
+        // and an undo gives it the record it had before the run it undoes.
+        $kept = $this->fileRecords->keep([$realPath => $newPath], $plan->placeOfRenamedFiles(), $plan->undoOf)->log($this->resultHandler, __METHOD__);
         if ($kept->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($kept)->withCategory($logCategory);
         }

@@ -16,6 +16,10 @@ use App\Library\Paths\TitlePathResolver;
  */
 class UnfinishedManagerRenames
 {
+    private const string DID_NOT_ANSWER = ' did not answer, and it may still rename the files';
+
+    private const string NOT_FINISHED = ' has not finished the rename of the files yet';
+
     public function __construct(
         private readonly TitlePathResolver        $titlePaths,
         private readonly MediaManagerPathContexts $pathContexts,
@@ -43,9 +47,24 @@ class UnfinishedManagerRenames
         }
         $left = $title->isFailure() ? $title : $renamer->mayStillRename($title->getValue())->log($this->resultHandler, __METHOD__);
         if ($left->isFailure()) {
-            return $context->displayName() . ' did not answer, and it may still rename the files';
+            return $context->displayName() . self::DID_NOT_ANSWER;
         }
 
-        return $left->getValue() === true ? $context->displayName() . ' has not finished the rename of the files yet' : null;
+        return $left->getValue() === true ? $context->displayName() . self::NOT_FINISHED : null;
+    }
+
+    /**
+     * The media manager that a reason of {@see whyWait()} names, such as Lab Sonarr, or null for a reason of
+     * another kind, so a page that shows the reason says what to do about that media manager.
+     */
+    public static function managerIn(string $why): ?string
+    {
+        foreach ([self::DID_NOT_ANSWER, self::NOT_FINISHED] as $ending) {
+            if (str_ends_with(rtrim($why, '.'), $ending)) {
+                return substr(rtrim($why, '.'), 0, -strlen($ending));
+            }
+        }
+
+        return null;
     }
 }
