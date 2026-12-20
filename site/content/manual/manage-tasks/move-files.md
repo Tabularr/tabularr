@@ -74,7 +74,7 @@ A run that tells Sonarr or Radarr the new path first waits for any scheduled ref
 
 The files still move, and the run log warns that Sonarr or Radarr did not accept the new folder. Tabularr remembers the folder and sends it the next time Sonarr or Radarr answers, before anything else it sends about the title, or when the next scan reads them. Until then Sonarr or Radarr shows the title at its old folder, but you have nothing to fix by hand.
 
-The run ends *Completed with errors*, and its closing line names the app first and says why, as it also does when the app answered every request of the run with an error of its own.
+The run ends *Completed with errors*, and its closing line names Sonarr, Radarr, or Lidarr first and says why, as it also does when that program answered every request of the run with an error of its own.
 
 ### A share stops answering during the move
 

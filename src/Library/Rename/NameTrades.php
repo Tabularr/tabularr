@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Files\FileTransfer;
+use App\Core\Files\FittedFileName;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -528,7 +529,9 @@ class NameTrades
         $free = $path;
         for ($number = 2; $this->fileTransfer->isThere($free); $number++) {
             $extension = pathinfo($path, PATHINFO_EXTENSION);
-            $free = PathNormalizer::join(dirname($path), $isFolder || $extension === '' ? basename($path) . '.' . $number : SidecarFiles::stem(basename($path)) . '.' . $number . '.' . $extension);
+            $free = PathNormalizer::join(dirname($path), $isFolder || $extension === ''
+                ? FittedFileName::fit('', basename($path), '.' . $number)
+                : FittedFileName::fit('', SidecarFiles::stem(basename($path)), '.' . $number . '.' . $extension));
         }
         if ($free !== $path) {
             $this->logger->warning('Another file has the name ' . LogText::path($path) . ' now, so the file that waited for it is at ' . LogText::path($free) . '.', LogCategory::forClass(self::class));

@@ -1042,7 +1042,7 @@ final class OutputFileReconcilerTest extends TestCase
         $rows = [$dir . '/A.mkv' => [1], $dir . '/B.mkv' => [2], $dir . '/A.srt' => [3], $dir . '/B.srt' => [4]];
         $this->mediaFileRepository->method('findLiveFileByPath')->willReturnCallback(
             static function (string $path) use (&$rows): Result {
-                return ($rows[$path] ?? []) === [] ? Result::successWithNullableArray(null) : FileRowLookup::found(['media_file_id' => $rows[$path][0]]);
+                return ($rows[$path] ?? []) === [] ? FileRowLookup::found(null) : FileRowLookup::found(['media_file_id' => $rows[$path][0]]);
             },
         );
         $moved = [];

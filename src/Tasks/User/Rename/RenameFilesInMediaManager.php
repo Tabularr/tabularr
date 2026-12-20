@@ -45,7 +45,7 @@ use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRunOptions;
 
-#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its files were not renamed', many: 'their files were not renamed')]
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'it did not rename every file', many: 'they did not rename every file')]
 #[Task(
     key: 'cff71ed8',
     label: 'Rename Files in Media Manager',

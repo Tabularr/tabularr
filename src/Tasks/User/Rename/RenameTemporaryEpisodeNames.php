@@ -30,7 +30,7 @@ use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 
-#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'its files were not renamed', many: 'their files were not renamed')]
+#[ReadsConnections(through: [ConnectionRunWatch::class], one: 'it did not rename every file', many: 'they did not rename every file')]
 #[Task(
     key: 'b5c1ca5e',
     label: 'Rename Temporary Episode Titles',

@@ -12,7 +12,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
@@ -105,10 +104,10 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
     #[SkipReason(when: 'The name the file has is the one the suggestion becomes once it is shortened.')]
     private const string ALREADY_SHORTENED = 'The file already has the shortened name {manager} suggests';
 
-    #[SkipReason(when: 'Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file.', blocked: true)]
+    #[SkipReason(when: 'Sonarr or Radarr gives no answer to the rename before the wait ends. It may still rename the file. Files of one run that trade names with each other keep their names when the trade could not be made, and the cause follows the reason.', blocked: true)]
     private const string RENAME_UNFINISHED = 'The rename did not finish';
 
-    #[SkipReason(when: 'Another file has the new name and keeps it, as a copy that Sonarr or Radarr does not manage does, so Sonarr or Radarr is not asked, because it gives no file a name that another file has. Files of one run that trade names with each other are renamed, and they keep their names only when the trade could not be made, whose cause follows the reason.', blocked: true)]
+    #[SkipReason(when: 'Another file has the new name and keeps it, as a copy that Sonarr or Radarr does not manage does, so Sonarr or Radarr is not asked, because it gives no file a name that another file has. Files of one run that trade names with each other are renamed.', blocked: true)]
     private const string NAME_TAKEN = 'Another file is named {name}, so both files keep their names';
 
     private ?MediaManagerTitle $title = null;
@@ -480,10 +479,8 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($dry !== null) {
             return !$dry;
         }
-        $target = WindowsLongPath::forPhp($rename->newPath);
-        clearstatcache(true, $target);
 
-        return (file_exists($target) || is_link($target)) && !$this->fileTransfer->sameFileUnderAnotherCase($rename->oldPath, $rename->newPath);
+        return $this->fileTransfer->isThere($rename->newPath) && !$this->fileTransfer->sameFileUnderAnotherCase($rename->oldPath, $rename->newPath);
     }
 
     /**
@@ -600,7 +597,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             $at = $end->at[$place] ?? $path;
             if ($at === $path) {
                 $cause = $end->failure?->getCause()?->getMessage() ?? $end->failure?->getMessage() ?? '';
-                $skip = TaskSkip::of(self::NAME_TAKEN, name: basename($planned->rename->newPath));
+                $skip = TaskSkip::of(self::RENAME_UNFINISHED);
                 $this->traded[$path] = ItemResult::skipped($cause === '' ? $skip : $skip->withDetail(FileReportDetail::output($cause)));
                 continue;
             }

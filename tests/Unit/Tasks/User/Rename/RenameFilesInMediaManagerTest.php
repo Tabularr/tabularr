@@ -972,10 +972,10 @@ final class RenameFilesInMediaManagerTest extends TestCase
         $batch = $this->runBatch([$first, $second], ['rescan_first' => false]);
 
         self::assertSame('video 1', file_get_contents($first->getRealPath()));
-        foreach ([[$first, 'Show - S01E02.mkv'], [$second, 'Show - S01E01.mkv']] as [$file, $name]) {
+        foreach ([$first, $second] as $file) {
             $outcome = self::outcome($batch, $file);
             self::assertTrue($outcome->isSkipped());
-            self::assertSame('Another file is named ' . $name . ', so both files keep their names', self::summary($outcome));
+            self::assertSame('The rename did not finish', self::summary($outcome));
             self::assertStringContainsString('Sonarr answered 500', (string) ($outcome->report?->details[0] ?? null)?->text);
         }
         self::assertSame(0, $this->trades?->count());

@@ -37,7 +37,7 @@ use App\Tasks\Execution\Models\TaskResultProfile;
  * run stopped by Run for Real never reached is locked as the server shows it when the real run reaches
  * it, as a run with no dry run locks it.
  */
-#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
+#[ReadsConnections(through: [AbstractMetadataLockTask::class], one: 'the run locked nothing on it', many: 'the run locked nothing on them')]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'locked',

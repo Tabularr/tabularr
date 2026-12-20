@@ -38,7 +38,7 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 
 ### Undo
 
-*Undo Rename* in the task monitor gives every file the run renamed its old name back, its subtitles and other sidecars included. Tabularr renames the files on the disk and asks Sonarr or Radarr to rescan each title, so they learn the old names there. It changes names alone: a file that [Reorder Files](/manual/media-table/episode-orders#reorder-files) moved to another episode stays on that episode in Sonarr. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash).
+*Undo Rename* in the task monitor gives every file the run renamed its old name back, its subtitles and other sidecars included. Tabularr renames the files on the disk and asks Sonarr or Radarr to rescan each title, so they learn the old names there. Sonarr then has each file on the episode that its old name gives, so a run that [Reorder Files](/manual/media-table/episode-orders#reorder-files) started is undone in Sonarr too. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash).
 
 ### Files that trade names
 
@@ -47,6 +47,8 @@ Two files can each get the name that the other one has, as when you swap two epi
 The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the run ends. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
 
 When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". Rename or remove the other file, and run the task again.
+
+When Sonarr or Radarr does not answer in the middle of a trade, the task lists the files with "The rename did not finish" and the cause, and each file keeps its old name, unless one of them has its new name already. Then Tabularr gives the others their new names itself, and Sonarr or Radarr learns of them in its next scan of the title.
 
 ## What it needs
 

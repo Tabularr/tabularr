@@ -58,13 +58,13 @@ final class OwedNameTradeRepository
         }
         $rows = $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
-             VALUES (:reason, '', :seq, :folder, :detail, datetime(:now, 'unixepoch'), :seq)
+             VALUES (:reason, '', :seq, :folder, json(:trade_json), datetime(:now, 'unixepoch'), :seq)
              RETURNING subject_id AS id",
             [
                 ':reason' => [OwedWorkLedger::NAME_TRADE, SQLITE3_TEXT],
                 ':seq'    => [$seq, SQLITE3_INTEGER],
                 ':folder' => [dirname($members[0]->oldPath), SQLITE3_TEXT],
-                ':detail' => [$json, SQLITE3_TEXT],
+                ':trade_json' => [$json, SQLITE3_TEXT],
                 ':now'    => [$now, SQLITE3_INTEGER],
             ],
             'write down a trade of names',

@@ -1348,7 +1348,7 @@ All notable changes to this project are documented here. The format follows
   Radarr, Lidarr, Plex, Jellyfin, or Emby answered every request with an error of its own, or with
   an answer that Tabularr cannot read, ended as Completed. It now names that connection first, with
   the reason, and ends Completed with errors, as it does for one that did not answer at all.
-- **Deployment — An update on Windows no longer says that you answered No when nobody did.** Windows
+- **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
   closes its prompt by itself after about two minutes, and Settings > Status then said that you had
   answered No. It now says that the installer was not allowed.
 - **Connections — Plex, Jellyfin, and Emby hear of a change in a title whose folder is a library of
