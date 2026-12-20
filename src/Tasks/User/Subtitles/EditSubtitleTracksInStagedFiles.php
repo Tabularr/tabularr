@@ -171,21 +171,16 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
         if (!$live->equals($entry->fingerprint())) {
             return $this->planSkip(PlanRefusal::Changed, $copy, LogChannel::SUBTITLE_PLAN);
         }
-        $listed = [];
-        foreach ($waiting as $track) {
-            $listed[$track->track] = $track;
-        }
 
         $claim = $this->claimFileForMutation($taskRunFile);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
 
+        // Every track of the plan is written or fails with its reason, so none is passed by.
         $edits = [];
         foreach ($entry->tracks as $edit) {
-            if (isset($listed[$edit->track])) {
-                $edits[] = new EditedTrack($edit->track, $edit->format, $edit->cues, TrackRewrite::atSubtitleOrdinal($edit->track));
-            }
+            $edits[] = new EditedTrack($edit->track, $edit->format, $edit->cues, TrackRewrite::atSubtitleOrdinal($edit->track));
         }
         $prepared = $this->trackWriter->write($copy, $waiting[0]->videoPath, $edits, $this->runOptions->isDryRun())->log($this->resultHandler, __METHOD__);
         if ($prepared->isFailure()) {
@@ -193,7 +188,7 @@ class EditSubtitleTracksInStagedFiles extends AbstractBatchProcessor implements 
         }
         $written = $prepared->getValue();
         if ($written->rewrites === []) {
-            return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
+            return ItemResult::unchanged(EditedTracksReport::withTracksLeft(TaskSkip::of(self::NO_EDIT), $written))->withCategory(LogChannel::SUBTITLE_PLAN);
         }
         try {
             $report = EditedTracksReport::of($written, $this->runOptions->isDryRun(), ' of the copy that waits in *Staged Files*');

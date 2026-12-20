@@ -22,7 +22,7 @@ final readonly class SubtitleApplySelection
      * @param array<string, 'keep'|'remove'> $lineOverrides
      * @param array<string, string> $cueEdits
      * @param list<list<string>> $undoneChanges
-     * @param list<EditedCue> $editedCues
+     * @param list<EditedCue>|null $editedCues null where the person edited no cue, and an empty list where the person deleted every cue
      */
     public function __construct(
         public string              $key,
@@ -33,8 +33,15 @@ final readonly class SubtitleApplySelection
         public ?SubtitleNameChange $nameChange = null,
         public array               $cueEdits = [],
         public array               $undoneChanges = [],
-        public array               $editedCues = [],
+        public ?array              $editedCues = null,
     ) {}
+
+    /** Whether the person's edit leaves no cue that a save would write, because each one was deleted or has no text. */
+    public function hasNoCueLeft(): bool
+    {
+        return $this->editedCues !== null
+            && !array_any($this->editedCues, static fn(EditedCue $cue): bool => $cue->hasText());
+    }
 
     /** The fingerprint the preview showed, or null when the source was never previewed. */
     public function fingerprint(): ?SourceFingerprint

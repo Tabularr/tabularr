@@ -22,6 +22,7 @@ use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\VideoSubtitlePlan;
@@ -130,6 +131,29 @@ final class EditEmbeddedSubtitlesTest extends TestCase
         self::assertSame([], $this->muxes);
     }
 
+    /** A track the person edited is written or named with the reason it was not, and a cue with no text is not counted as written. */
+    public function testEachEditedTrackThatIsNotWrittenIsNamedWithItsReason(): void
+    {
+        $file = $this->video('mkv');
+        $cues = $this->cues();
+
+        $result = $this->task($file, [
+            ['stream_order' => 2, 'unique_id' => '22', 'cues' => [[...$cues[0], 'text' => ''], [...$cues[1], 'text' => 'Second']]],
+            ['stream_order' => 3, 'unique_id' => '33', 'cues' => $cues],
+            ['stream_order' => 4, 'unique_id' => '44', 'cues' => [$cues[0]]],
+        ], formats: ['srt', 'srt', 'sup'])->processItem($file);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame('Wrote 1 cue as it was edited into 1 subtitle track', $result->getValue()->report?->summary);
+        self::assertSame([
+            'Subtitle 3 stays as it is, because Tabularr cannot write cues in its format, PGS.',
+            'Subtitle 2 stays as it is, because it already holds the cues of the edit.',
+        ], array_map(static fn(FileReportDetail $detail): string => $detail->text, $result->getValue()->report->details));
+
+        $none = $this->task($file, [['stream_order' => 4, 'unique_id' => '44', 'cues' => [$cues[0]]]], formats: ['srt', 'srt', 'sup'])->processItem($file);
+        self::assertSame('Tabularr cannot write cues in the format of the subtitle tracks', $none->getValue()->report?->summary);
+    }
+
     public function testAVideoThatChangedAfterTheStepReadItIsSkipped(): void
     {
         $file = $this->video('mkv');
@@ -169,8 +193,11 @@ final class EditEmbeddedSubtitlesTest extends TestCase
         );
     }
 
-    /** @param list<array{stream_order: int, unique_id: string, cues: list<array{start: int, end: int, text: string, from: string}>}> $planned */
-    private function task(TaskRunFile $file, array $planned, bool $dryRun = false): EditEmbeddedSubtitles
+    /**
+     * @param list<array{stream_order: int, unique_id: string, cues: list<array{start: int, end: int, text: string, from: string}>}> $planned
+     * @param array{string, string, string} $formats the file extension of each of the video's three subtitle tracks
+     */
+    private function task(TaskRunFile $file, array $planned, bool $dryRun = false, array $formats = ['srt', 'srt', 'srt']): EditEmbeddedSubtitles
     {
         $logger = FileTransferFactory::silentLogger();
         $handler = new ResultHandler($logger);
@@ -183,7 +210,7 @@ final class EditEmbeddedSubtitlesTest extends TestCase
             $track = new SubtitleTrack();
             $track->setStreamOrder($order);
             $track->setSourcePosition($ordinal, 3);
-            $track->setExtension('srt');
+            $track->setExtension($formats[$ordinal]);
             $track->setUid($order . $order);
             $tracks->add($track);
         }

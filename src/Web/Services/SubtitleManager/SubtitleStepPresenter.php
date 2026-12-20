@@ -10,6 +10,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
@@ -20,6 +21,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameOutcome;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
+use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Web\ValueCatalogs\CatalogEntry;
@@ -97,6 +99,7 @@ final readonly class SubtitleStepPresenter
         $refused = [];
         $sourceCount = 0;
         $fileIds = [];
+        $withoutCues = 0;
         foreach ($keys as $key) {
             $source = $inventory->find($key);
             $video = $source === null ? null : ($videos[$source->videoId] ?? null);
@@ -106,7 +109,10 @@ final readonly class SubtitleStepPresenter
             }
             $sourceCount++;
             $fileIds[$source->videoId] = true;
-            if (isset($refusedReasons[$key])) {
+            // A subtitle with no cue left is refused, and keeps its row, so the person can open it and bring a cue back.
+            $emptied = ($refusedReasons[$key] ?? '') === SubtitleApplyRouter::REASON_NO_CUE_LEFT && isset($results[$key]);
+            $withoutCues += $emptied ? 1 : 0;
+            if (isset($refusedReasons[$key]) && !$emptied) {
                 $refused[] = ['external' => $source->isExternal(), 'label' => LogText::name(self::codeOf($video)) . ', ' . $this->label($source), 'reason' => $refusedReasons[$key]];
                 continue;
             }
@@ -155,11 +161,12 @@ final readonly class SubtitleStepPresenter
             'refused' => $refused,
             'footerNote' => match (true) {
                 $syncIdle && $routing->routes !== [] => is_string($panel['idleNote'] ?? null) ? $panel['idleNote'] : 'Nothing changes. Set an offset or a speed.',
+                $action === SubtitleApplyAction::Edit && $applyCount === 0 && $withoutCues > 0 => 'Nothing is saved.',
                 $action === SubtitleApplyAction::Edit && $applyCount === 0 && $routing->unchanged !== [] => 'Nothing changes. Edit a cue first.',
                 default => self::footerNote($action, $routing->routes, $inventory, $refusedReasons, $previewRefused !== [])
                     . ($applyCount === 0 || $replacesStaged ? '' : self::originalsNote($action, $routing->routes, $panel)),
             },
-            'footerWarnings' => $namePanel['warnings'] ?? [],
+            'footerWarnings' => $withoutCues === 0 ? $namePanel['warnings'] ?? [] : [self::withoutCuesWarning($withoutCues)],
             'stagedNoun' => $applyCount === 0 ? '' : $stagedNoun,
             'stagedReplaces' => $replacesStaged,
             'applyCount' => $applyCount,
@@ -167,6 +174,14 @@ final readonly class SubtitleStepPresenter
             'panel' => $namePanel,
             'actionPanel' => $action === SubtitleApplyAction::Name ? null : $panel,
         ];
+    }
+
+    /** Why a subtitle whose cues a person took away is not saved, and what the person can do. */
+    private static function withoutCuesWarning(int $subtitles): string
+    {
+        return CountFormatter::withNoun($subtitles, 'subtitle has', 'subtitles have')
+            . ' no cue with text left, so Tabularr does not save ' . ($subtitles === 1 ? 'it' : 'them')
+            . '. Bring a cue back, or remove the whole subtitle with ' . NameMark::OPEN . 'Move to Trash' . NameMark::CLOSE . '.';
     }
 
     /**

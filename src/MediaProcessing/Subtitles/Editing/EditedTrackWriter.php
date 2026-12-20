@@ -14,7 +14,9 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 
 /**
  * Writes the cues a person left in the Edit step into the text of a video's subtitle tracks, each in
@@ -38,7 +40,8 @@ final readonly class EditedTrackWriter
     ) {}
 
     /**
-     * The tracks whose text the person changed. `$outputFor` is the video whose output folder takes
+     * The tracks whose text the person changed, with each track that is not written named apart, so the
+     * run can say why. `$outputFor` is the video whose output folder takes
      * the files for the mux, and a dry run writes no file.
      *
      * @param list<EditedTrack> $tracks
@@ -49,10 +52,14 @@ final readonly class EditedTrackWriter
         $written = new WrittenTracks();
         $oneAtATime = OneCueAtATime::isShownBy(pathinfo($video, PATHINFO_EXTENSION));
         foreach ($tracks as $track) {
-            if ($track->cues === []) {
+            if (!SubtitleFormat::fromExtension($track->format)->canEdit()) {
+                $written = $written->withUnwritable($track);
                 continue;
             }
-            $cues = $oneAtATime ? OneCueAtATime::of($track->cues) : count($track->cues);
+            // A cue with no text is written in no file, so the report does not count it.
+            $cues = $oneAtATime
+                ? OneCueAtATime::of($track->cues)
+                : count(array_filter($track->cues, static fn(EditedCue $cue): bool => $cue->hasText()));
             $text = $this->editedText($video, $track, $oneAtATime);
             if ($text->isFailure()) {
                 $this->release($written);
@@ -60,6 +67,7 @@ final readonly class EditedTrackWriter
                 return $text;
             }
             if (!$text->getValue()['changed']) {
+                $written = $written->withSame($track);
                 continue;
             }
             if ($dryRun) {
