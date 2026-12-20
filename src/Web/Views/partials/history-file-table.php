@@ -165,7 +165,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
     <?php if ($sectionHeading !== ''): ?>
         <h3 class="history-identity-head"><?= ViewEscape::escape($sectionHeading) ?></h3>
         <?php if ($sectionNote !== ''): ?>
-            <p class="history-identity-note"><?= ViewEscape::escape($sectionNote) ?></p>
+            <p class="history-identity-note"><?= OptionName::marked($sectionNote) ?></p>
         <?php endif; ?>
     <?php endif; ?>
     <ol class="history-timeline">
@@ -326,7 +326,7 @@ $restoreShown = array_filter($historyRows, static fn(array $row): bool => (bool)
                             <?php endif; ?>
                             <?php // Details words the stored reason, and its tooltip keeps the raw value for debugging.?>
                             <?php if ($deletedReasonText !== ''): ?>
-                                <span class="history-v-num history-extra" data-tooltip="media_files.deleted_reason: <?= ViewEscape::escape($deletedReason); ?>">Reason: <?= ViewEscape::escape($deletedReasonText); ?></span>
+                                <span class="history-v-num history-extra" data-tooltip="media_files.deleted_reason: <?= ViewEscape::escape($deletedReason); ?>">Reason: <?= OptionName::marked($deletedReasonText); ?></span>
                             <?php endif; ?>
                         <?php endif; ?>
                     </div>

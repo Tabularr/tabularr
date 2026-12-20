@@ -35,7 +35,7 @@ $defaultOptions = match ($streamKind) {
 <div class="modal-form-row tpb-setting" data-setting="default" data-checked="<?= ViewEscape::escape($default['mode']) ?>">
     <div class="modal-form-key">
         <span class="modal-form-label" id="<?= ViewEscape::escape($defaultLabelId) ?>">Default Track</span>
-        <p class="modal-form-desc"><?= ViewEscape::escape($defaultDescription) ?></p>
+        <p class="modal-form-desc"><?= OptionName::marked($defaultDescription) ?></p>
     </div>
     <div class="modal-form-control">
         <?php

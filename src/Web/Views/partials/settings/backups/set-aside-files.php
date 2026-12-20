@@ -10,6 +10,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\FileNameText;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -59,7 +60,7 @@ $size = static fn(int $bytes): string => $byteFormatter !== null ? $byteFormatte
             <tr>
                 <td class="data-table__fill">
                     <span class="data-table__line"><?= FileNameText::name($file->name) ?></span>
-                    <span class="data-table__line data-table__muted">A copy of <?= ViewEscape::escape($file->description()) ?></span>
+                    <span class="data-table__line data-table__muted">A copy of <?= OptionName::marked($file->description()) ?></span>
                 </td>
                 <td class="data-table__fit"><?= $dateFormatter !== null ? $dateFormatter->eventHtml($file->setAsideAt) : ViewEscape::escape($file->setAsideAt) ?></td>
                 <td class="data-table__num settings-col-standard"><?= ViewEscape::escape($size($file->bytes)) ?></td>

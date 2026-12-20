@@ -9,6 +9,7 @@ use App\Notifications\NotificationTarget;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ViewEscape;
@@ -36,7 +37,7 @@ $when = static fn(?string $value): string => $dateFormatter !== null ? $dateForm
 ?>
 <?php if ($error !== ''): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert']) ?>
-        <span><?= ViewEscape::escape($error) ?></span>
+        <span><?= OptionName::marked($error) ?></span>
     <?= Callout::close() ?>
 <?php endif; ?>
 <?php if ($target !== null): ?>

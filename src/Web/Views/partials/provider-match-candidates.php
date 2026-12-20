@@ -146,7 +146,7 @@ $signals = array_values(array_filter(
                                         <?php $cut = !ReviewMatchDetails::wraps($line['signal']); ?>
                                         <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['titleLinks'] ?? []; $idText = $line['title']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?></td>
                                         <td class="pm-details-arrow"><?= Icon::SignalSides->html() ?></td>
-                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if (($line['candidateNote'] ?? '') !== ''): ?><span class="pm-details-note"><?= ViewEscape::escape($line['candidateNote'] ?? '') ?></span><?php endif; ?></td>
+                                        <td class="pm-details-side<?= $cut ? ' pm-details-cut' : '' ?>"><?php $idLinks = $line['candidateLinks'] ?? []; $idText = $line['candidate']; $idCut = $cut; require __DIR__ . '/provider-match-id-lines.php'; ?><?php if (($line['candidateNote'] ?? '') !== ''): ?><span class="pm-details-note"><?= OptionName::marked($line['candidateNote'] ?? '') ?></span><?php endif; ?></td>
                                         <td class="pm-details-sign"><?= $line['match'] === '' ? '' : Icon::SignalScore->html() ?></td>
                                         <td class="pm-details-match"><?= ViewEscape::escape($line['match']) ?></td>
                                     </tr>

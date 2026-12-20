@@ -215,7 +215,7 @@ $dateFormatter = $dateFormatter ?? null;
                     <label id="import-report-notes-label">Import Notes</label>
                     <ul class="report-notes" aria-labelledby="import-report-notes-label">
                         <?php foreach ($outcome->notes as $note): ?>
-                            <li><?= ViewEscape::escape($note) ?></li>
+                            <li><?= OptionName::marked($note) ?></li>
                         <?php endforeach; ?>
                     </ul>
                 </div>

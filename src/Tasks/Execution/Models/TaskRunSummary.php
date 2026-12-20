@@ -769,6 +769,22 @@ final readonly class TaskRunSummary implements TaskOutcome
         return $blocked === 0 ? '' : CountFormatter::withNoun($blocked, 'file was', 'files were') . ' ' . $this->words->blockedWords() . $this->blockedReasons();
     }
 
+    /**
+     * The files the task monitor lists under Skipped and Deferred, as "1 file was skipped" with the
+     * reasons the run line gives them, or '' for a run that skipped none, so a sentence about the
+     * run names them as its run line does.
+     */
+    public function skippedFiles(): string
+    {
+        $skipped = $this->plainlySkipped();
+        if ($skipped === 0) {
+            return '';
+        }
+        $reasons = $this->skipReasons();
+
+        return CountFormatter::withNoun($skipped, 'file was skipped', 'files were skipped') . ($reasons === '' ? '' : ' (' . $reasons . ')');
+    }
+
     /** The files the run checked, without those the task monitor lists under Blocked. */
     public function checkedFiles(): int
     {

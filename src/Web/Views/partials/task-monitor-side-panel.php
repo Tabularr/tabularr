@@ -11,6 +11,7 @@ use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\LibraryAccessLink;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskMonitorSidePanel;
 use App\Web\Presenters\TaskPathsDisclosure;
 use App\Web\Presenters\ValueTitle;
@@ -177,7 +178,7 @@ $markerClass = static fn(RunSettingSource $source): string => match ($source) {
                             <div class="tm-side-path"<?= ValueTitle::attribute($entry['path']) ?>><?= ViewEscape::escape($entry['label']) ?></div>
                         <?php endforeach; ?>
                         <?php if ($panel['scopeUnlisted'] > 0): ?>
-                            <div class="tm-side-note"><?= ViewEscape::escape(TaskPathsDisclosure::unlistedNote($panel['scopeUnlisted'])) ?></div>
+                            <div class="tm-side-note"><?= OptionName::marked(TaskPathsDisclosure::unlistedNote($panel['scopeUnlisted'])) ?></div>
                         <?php endif; ?>
                     </div>
                     <button type="button" class="tm-side-scope-toggle"

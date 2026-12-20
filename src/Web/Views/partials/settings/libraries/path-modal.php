@@ -229,7 +229,7 @@ $titleDepthCombo = [
                         <p id="path-inotify-differs" class="field-help" hidden></p>
                         <p id="path-watch-folders" class="field-help" hidden></p>
                         <div id="path-inotify-detail" class="path-inotify-detail"<?= $inotifySupported ? ' hidden' : '' ?>>
-                            <?php if (!$inotifySupported): ?><?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-host-cannot-watch' => true]) ?><span>Filesystem monitoring is inactive on this server<?= $inotifyUnsupportedReason !== '' ? ': ' . ViewEscape::escape($inotifyUnsupportedReason) : '' ?>.</span><?= Callout::close() ?><?php endif; ?>
+                            <?php if (!$inotifySupported): ?><?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['data-host-cannot-watch' => true]) ?><span>Filesystem monitoring is inactive on this server<?= $inotifyUnsupportedReason !== '' ? ': ' . OptionName::marked($inotifyUnsupportedReason) : '' ?>.</span><?= Callout::close() ?><?php endif; ?>
                             <?= Callout::open(CalloutTone::Info, Icon::StatusInfo, small: true, attributes: ['id' => 'path-inotify-share-note', 'hidden' => true]) ?><span><?= $watcherPlatform->isWindows()
                                 ? 'This path is on a network share, which reports changes only when its server supports change notification. Keep a scheduled scan for it as well.'
                                 : 'This path is on a network share, which does not report changes another machine makes. Keep a scheduled scan for it as well.' ?></span><?= Callout::close() ?>

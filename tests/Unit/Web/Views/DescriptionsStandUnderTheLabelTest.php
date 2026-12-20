@@ -59,7 +59,7 @@ final class DescriptionsStandUnderTheLabelTest extends TestCase
         'partials/title-edit-dialog.php' => [
             'Folder here:' => 'What is stored.',
             'No tags</span>' => 'What is stored.',
-            '<?= ViewEscape::escape($field->disabledReason)' => 'Why the value cannot change.',
+            '<?= OptionName::marked($field->disabledReason)' => 'Why the value cannot change.',
         ],
         'partials/track-preset-builder/_setting-names.php' => [
             '</span>' => 'The example of the value.',

@@ -13,6 +13,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -91,7 +92,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif (!$ready): ?>
-                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php elseif ($panel['rows'] === []): ?>
                 <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
             <?php else: ?>
@@ -125,7 +126,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
             if ($panel['comparison']['waiting']) {
                 $comparisonAttributes += ['data-step-pending' => true, 'data-video-id' => (string) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']];
             } ?>
-            <?= Callout::html(ViewEscape::escape($panel['comparison']['note']), CalloutTone::Info, small: true, attributes: $comparisonAttributes, extra: 'sm-note', tag: 'p', bodyTag: '') ?>
+            <?= Callout::html(OptionName::marked($panel['comparison']['note']), CalloutTone::Info, small: true, attributes: $comparisonAttributes, extra: 'sm-note', tag: 'p', bodyTag: '') ?>
         <?php endif; ?>
         <?php if ($panel['invalid'] !== ''): ?>
             <?= Callout::html(ViewEscape::escape($panel['invalid']) . ' Nothing is synced until this is corrected.', CalloutTone::Warning, small: true, attributes: ['role' => 'status'], extra: 'sm-note', tag: 'p', bodyTag: '') ?>
@@ -162,7 +163,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                             <button type="button" class="segmented-control__item" aria-pressed="false" data-action="subtitles.sync-step" data-step="<?= ViewEscape::escape((string) $stepMs) ?>"><?= ViewEscape::escape($stepLabel) ?></button>
                         <?php endforeach; ?>
                     </span>
-                    <span class="sm-sync-readout" aria-live="polite" data-sync-readout><?= ViewEscape::escape($panel['summary']) ?></span>
+                    <span class="sm-sync-readout" aria-live="polite" data-sync-readout><?= OptionName::marked($panel['summary']) ?></span>
                 </div>
                 <div class="sm-sync-setting">
                     <span class="sm-sync-label">Subtitle Speed Change</span>

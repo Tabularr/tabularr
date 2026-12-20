@@ -9,6 +9,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -98,7 +99,7 @@ $strip = $panel['strip'];
                     <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
                 <?= EmptyState::close() ?>
             <?php elseif (!$ready): ?>
-                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php else: ?>
                 <div class="sm-speech-summary">
                 <?php if ($panel['refusal'] !== ''): ?>

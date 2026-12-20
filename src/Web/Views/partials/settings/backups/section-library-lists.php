@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDefaultHint;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
@@ -62,7 +63,7 @@ $libraryListDirHint = SettingsDefaultHint::of('library_list_dir', $libraryListDi
                         </div>
                         <div id="library-list-dir-status" class="dir-status">
                             <?php if ($libraryListWarning !== ''): ?>
-                                <span class="dir-status--warn"><i class="<?= Icon::StatusWarning->classes() ?>"></i> <?= ViewEscape::escape($libraryListWarning) ?></span>
+                                <span class="dir-status--warn"><i class="<?= Icon::StatusWarning->classes() ?>"></i> <?= OptionName::marked($libraryListWarning) ?></span>
                             <?php endif; ?>
                         </div>
                     </div>

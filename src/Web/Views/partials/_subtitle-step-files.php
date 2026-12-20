@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FileNameText;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\ViewEscape;
@@ -35,7 +36,7 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
 ?>
 <div class="sm-act-head<?= $stepAction?->isDestructive() === true ? ' sm-act-head--danger' : '' ?>">
     <h3><?= $headingIconHtml ?> <?= ViewEscape::escape($panel['heading']) ?></h3>
-    <span class="sm-act-desc"><?= ViewEscape::escape($panel['description']) ?></span>
+    <span class="sm-act-desc"><?= OptionName::marked($panel['description']) ?></span>
     <?php if ($options !== null): ?>
         <span class="sm-spacer"></span>
         <?php if ($options['presets'] !== []): ?>
@@ -67,7 +68,7 @@ $outcomeLabel = $panel['action'] === 'extract' ? 'Saved as' : ($panel['action'] 
                         <td class="sm-arrow" aria-hidden="true"><?= Icon::Forward->html() ?></td>
                         <td>
                             <span class="<?= $line['resultIsFile'] ? 'sm-fn' : '' ?>"><?= $line['resultIsFile'] ? FileNameText::name($line['result']) : ViewEscape::escape($line['result']) ?></span>
-                            <?php if ($line['resultNote'] !== ''): ?><div class="<?= $line['warn'] ? 'sm-warn-line' : 'sm-row-note' ?>"><?= ViewEscape::escape($line['resultNote']) ?></div><?php endif; ?>
+                            <?php if ($line['resultNote'] !== ''): ?><div class="<?= $line['warn'] ? 'sm-warn-line' : 'sm-row-note' ?>"><?= OptionName::marked($line['resultNote']) ?></div><?php endif; ?>
                         </td>
                     </tr>
                 <?php endforeach; ?>

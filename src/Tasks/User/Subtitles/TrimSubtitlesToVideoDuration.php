@@ -27,8 +27,10 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\Trimming\SubtitleTrimOutcome;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -128,6 +130,9 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
 
     #[SkipReason(when: 'No track the options select could be extracted as a subtitle the trim reads.')]
     private const string NOTHING_TO_TRIM = 'No {tracks} subtitle to trim';
+
+    #[SkipReason(when: 'No track runs past the video, and the tracks were left for different reasons, such as one that ends before the video ends and one that is empty. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.')]
+    private const string LEFT_FOR_REASONS = '{count} subtitles were left as they were, for {reasons} different reasons';
 
     public function __construct(
         Config                $config,
@@ -283,25 +288,33 @@ class TrimSubtitlesToVideoDuration extends AbstractBatchProcessor
     }
 
     /**
-     * The reason a video none of whose tracks runs past its end gives. A track within the
-     * duration wins over an empty one, and the details name every track under its reason.
+     * The reason a video none of whose tracks runs past its end gives. Where every track left gives
+     * the same cause, that cause is the reason, with the tracks as its tags, and where some tracks
+     * end before the video ends and others are empty, the reason counts the tracks and the causes,
+     * with a row of tags for each cause.
      */
     private function nothingTrimmed(SubtitleTrimOutcome $trim, string $scope): TaskSkip
     {
         $within = count($trim->withinDuration);
         $empty = count($trim->empty);
-        $skip = match (true) {
-            $within === 1 => TaskSkip::of(self::TRACK_WITHIN_DURATION),
-            $within > 1 => TaskSkip::of(self::TRACKS_WITHIN_DURATION, count: $within),
-            $empty === 1 => TaskSkip::of(self::TRACK_EMPTY),
-            $empty > 1 => TaskSkip::of(self::TRACKS_EMPTY, count: $empty),
-            default => TaskSkip::of(self::NOTHING_TO_TRIM, tracks: $scope),
-        };
-        foreach (SubtitleTrimReport::keptDetails($trim) as $detail) {
-            $skip = $skip->withDetail($detail);
+        $causes = [];
+        if ($within > 0) {
+            $causes[] = $within === 1 ? TaskSkip::of(self::TRACK_WITHIN_DURATION) : TaskSkip::of(self::TRACKS_WITHIN_DURATION, count: $within);
         }
+        if ($empty > 0) {
+            $causes[] = $empty === 1 ? TaskSkip::of(self::TRACK_EMPTY) : TaskSkip::of(self::TRACKS_EMPTY, count: $empty);
+        }
+        if ($causes === []) {
+            return TaskSkip::of(self::NOTHING_TO_TRIM, tracks: $scope);
+        }
+        // keptDetails() gives one row of tags for each cause, in the same order as the causes.
+        $notes = array_map(
+            static fn(TaskSkip $cause, FileReportDetail $tags): SkipNote => new SkipNote($cause->withDetail($tags), $tags),
+            $causes,
+            SubtitleTrimReport::keptDetails($trim),
+        );
 
-        return $skip;
+        return TaskSkip::fromNotes(self::LEFT_FOR_REASONS, $notes, count: $within + $empty);
     }
 
     /** @param array{tracks: array<int, array{type: string, id: int, properties: array<string, bool|int|string>}>, container?: array{properties: array{duration: float}}} $jsonData */

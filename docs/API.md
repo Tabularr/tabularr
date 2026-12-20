@@ -419,6 +419,12 @@ applies to `--file` and `--dir`.
   and a notification write each as U+FFFD, the replacement character, and never fail over one. Such
   a path can name another file, so a caller takes the `id` for the file. `GET /files/lookup?path=`
   and a trigger's form field take the bytes percent-encoded, as any URL does. A request body that is not UTF-8 answers `400`.
+- Every other character of a path, a file name, a folder name, or a title is answered as it is
+  stored, U+2061 and U+2062 included, which Tabularr uses to mark a name in a sentence, so a caller
+  that sends a path back names the same file. The sentences Tabularr wrote, such as an event's
+  `message`, a job's `errorMessage`, a problem's `detail`, and each warning, are answered as plain
+  words, because each resource writes them with `NameMark::plain()`; the answer's encoding changes
+  no text.
 
 `App\Web\Api\CallerPathTranslator` owns both directions, at the API boundary rather than in
 `TaskLifecycleService`, because that service is shared with the web UI, which already speaks

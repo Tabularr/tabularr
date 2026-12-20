@@ -7,6 +7,7 @@ use App\Web\Config\FeatureSetting;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LanguageListField;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Setup\SetupStep;
@@ -91,7 +92,7 @@ use App\Web\ValueCatalogs\CatalogEntry;
                                 <?php endif; ?>
                             </div>
                             <?php if ($setting->warning !== ''): ?>
-                                <?= Callout::html(ViewEscape::escape($setting->warning), CalloutTone::Warning, small: true, extra: 'setup-row__setting-warning', tag: 'p', bodyTag: '') ?>
+                                <?= Callout::html(OptionName::marked($setting->warning), CalloutTone::Warning, small: true, extra: 'setup-row__setting-warning', tag: 'p', bodyTag: '') ?>
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>

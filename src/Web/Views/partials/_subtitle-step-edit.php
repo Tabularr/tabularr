@@ -7,6 +7,7 @@ use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -95,7 +96,7 @@ $ready = $panel['state'] === 'ready';
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>
                 <?php if (!$ready): ?>
-                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php endif; ?>
             </div>
         <?php endif; ?>

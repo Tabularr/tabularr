@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\Web\Presenters\ControlHelp;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OptionReason;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
@@ -76,7 +77,7 @@ $afterSummary = ucfirst(implode(', ', $afterPhrases));
 $afterPopoverId = 'after-options-' . bin2hex(random_bytes(4));
 ?>
 <div class="ctx-dialog-after" data-after-options>
-    <span class="ctx-dialog-after-summary" data-after-options-summary><?= ViewEscape::escape($afterSummary) ?></span>
+    <span class="ctx-dialog-after-summary" data-after-options-summary><?= OptionName::marked($afterSummary) ?></span>
     <button type="button" class="btn btn--ghost btn--sm"
             data-after-options-toggle
             aria-expanded="false"

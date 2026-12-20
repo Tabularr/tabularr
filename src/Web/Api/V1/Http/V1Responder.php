@@ -119,12 +119,16 @@ final class V1Responder
     /**
      * A byte of a file name that is not UTF-8 is answered as U+FFFD, as docs/API.md "Paths are translated both ways" says.
      *
+     * Every other character leaves as the body holds it, because a path, a file name, a folder name,
+     * or a title may itself hold U+2061 or U+2062, the characters of a name's mark, and a caller that
+     * sends such a path back must name the same file. Each resource writes the sentences Tabularr
+     * wrote as plain words itself, as {@see NameMark::plain()} gives them.
+     *
      * @param array<string, mixed> $body
      */
     private static function encode(Request $request, array $body, int $status, string $mediaType): Response
     {
-        // A reader of the API draws each text as it is, so a name stored in its mark leaves as plain words.
-        $json = Json::encodeDisplayValue(NameMark::plainIn($body));
+        $json = Json::encodeDisplayValue($body);
         if ($json === null) {
             $failure = new Problem(ErrorCode::InternalError, 'The response could not be encoded as JSON.');
             $json = (string) Json::encodeValue($failure->toArray($request->requestId()));

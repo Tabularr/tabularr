@@ -46,7 +46,7 @@ $workerMode = (bool) ($workerMode ?? true);
                 <?php endif; ?>
                 <?php foreach ($webServerSize->notes ?? [] as $note): ?>
                     <div class="settings-row-extra">
-                        <?= Callout::html(ViewEscape::escape($note), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+                        <?= Callout::html(OptionName::marked($note), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
                     </div>
                 <?php endforeach; ?>
                 <?php $runningId = 'web-server-workers-running'; $sentence = $webServerSize === null ? null : $startedWebServerSize?->workersSentence($webServerSize->workers); $oob = false; include __DIR__ . '/web-server-running.php'; ?>

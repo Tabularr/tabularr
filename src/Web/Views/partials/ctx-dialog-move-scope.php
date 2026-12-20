@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -79,7 +80,7 @@ foreach ($operationModeOptions as $option) {
     </div>
     <?php foreach ($operationModeOptions as $option): ?>
         <?php if (Cast::toString($option['reason'] ?? '') !== ''): ?>
-            <small class="field-help field-help--reason ctx-dialog-mode-reason" id="<?= ViewEscape::escape('operation-mode-' . Cast::toString($option['value'] ?? '') . '-reason') ?>"><?= ViewEscape::escape(Cast::toString($option['reason'] ?? '')) ?></small>
+            <small class="field-help field-help--reason ctx-dialog-mode-reason" id="<?= ViewEscape::escape('operation-mode-' . Cast::toString($option['value'] ?? '') . '-reason') ?>"><?= OptionName::marked(Cast::toString($option['reason'] ?? '')) ?></small>
         <?php endif; ?>
     <?php endforeach; ?>
 </section>

@@ -5,6 +5,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskMessageText;
 use App\Web\Presenters\ViewEscape;
 
@@ -54,7 +55,7 @@ $stateTone = match ($stateStatus) {
 };
 ?>
 <?= Callout::html(
-    '<strong>' . ViewEscape::escape($stateTitle) . '</strong> ' . ViewEscape::escape($stateMessage),
+    '<strong>' . ViewEscape::escape($stateTitle) . '</strong> ' . OptionName::marked($stateMessage),
     $stateTone,
     match ($stateTone) {
         CalloutTone::Danger => Icon::StatusError,

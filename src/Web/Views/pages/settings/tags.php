@@ -6,6 +6,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Query\TagPageSummary;
 
@@ -55,7 +56,7 @@ require __DIR__ . '/../../partials/settings/tags/_header-sub.php';
 
     <div class="settings-page-main">
         <?php if ($summary === null): ?>
-            <?= Callout::open(CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?><span>Could not load the connections. <?= ViewEscape::escape($summaryError) ?></span><?= Callout::close() ?>
+            <?= Callout::open(CalloutTone::Danger, Icon::StatusError, attributes: ['role' => 'alert']) ?><span>Could not load the connections. <?= OptionName::marked($summaryError) ?></span><?= Callout::close() ?>
         <?php else: ?>
             <?php
             $errors = [];

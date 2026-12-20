@@ -407,7 +407,7 @@ final class TitleTagSyncControllerTest extends TestCase
         self::assertStringContainsString('Imports 5 of 5 tags.', $all);
         self::assertStringContainsString('id="ttag-sync-names" hx-swap-oob="innerHTML"', $all);
         self::assertStringContainsString('callout callout--warning callout--sm', $invalid);
-        self::assertStringContainsString('needs a Name value', $invalid);
+        self::assertStringContainsString('needs a <span class="option-name">Name</span> value', $invalid);
         self::assertStringNotContainsString('hx-swap-oob', $invalid);
         self::assertSame(TagSyncMode::Off, $this->mode(2), 'the summary saves nothing');
     }

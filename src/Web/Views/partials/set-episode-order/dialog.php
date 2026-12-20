@@ -122,7 +122,7 @@ $commit = match ($mode) {
             <div class="so-stack">
                 <?php $description = trim($art !== null ? $about : $subject . $about); ?>
                 <?php if ($subject !== '' && $description !== ''): ?>
-                    <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= ViewEscape::escape($description) ?></p>
+                    <p class="modal-description"<?= $several ? ' data-set-order-on="choose"' : '' ?>><?= OptionName::marked($description) ?></p>
                 <?php endif; ?>
                 <?php if ($titleIds === [] && $mode === SetEpisodeOrderController::UNDO): ?>
                     <?= Callout::html('Each order was changed on its media server after Tabularr set it, or its series is no longer in the library, so none can be undone.', CalloutTone::Info, Icon::StatusInfo, small: true) ?>
@@ -174,7 +174,7 @@ $commit = match ($mode) {
                     <?php if ($several): ?></div><?php endif; ?>
                 <?php endif; ?>
                 <?php if ($mode === SetEpisodeOrderController::PIN): ?>
-                    <?= Callout::html(ViewEscape::escape(EpisodeOrderLine::tvdbDataWarning($dates)), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
+                    <?= Callout::html(OptionName::marked(EpisodeOrderLine::tvdbDataWarning($dates)), CalloutTone::Warning, Icon::StatusWarning, small: true) ?>
                 <?php endif; ?>
                 <?= InlineStatus::html('', attributes: ['data-set-order-status' => true, 'role' => 'status']) ?>
             </div>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Library\TitleTags\Models\TitleTag;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\TitleTagChip;
@@ -54,7 +55,7 @@ $tagTooltips = $tagTooltips ?? [];
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
-            <p class="media-detail__note"><?= ViewEscape::escape($group['note']) ?></p>
+            <p class="media-detail__note"><?= OptionName::marked($group['note']) ?></p>
         </section>
     <?php endforeach; ?>
 </div>

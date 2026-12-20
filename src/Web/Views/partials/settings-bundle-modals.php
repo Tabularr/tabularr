@@ -109,7 +109,7 @@ $groupCardHtml = static function (string $name, string $group, string $descripti
         $html .= Badge::html('', attributes: ['data-bundle-group-count' => true], extra: 'bundle-group-count', tag: 'small');
     }
 
-    return $html . '<span class="choice-card__desc">' . ViewEscape::escape($description) . '</span></span></label>';
+    return $html . '<span class="choice-card__desc">' . OptionName::marked($description) . '</span></span></label>';
 };
 ?>
 <?php /* Export */ ?>

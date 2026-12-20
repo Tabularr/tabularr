@@ -49,6 +49,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOpEntry;
 use App\Tasks\Plans\FileOperationNamePlanner;
 use App\Tasks\Plans\MovePlan;
+use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
@@ -150,6 +151,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     /** The plan {@see $undoRecorder} was kept for, so a reused instance never carries it over. */
     private ?MovePlan $undoRecorderPlan = null;
 
+    /** The plan's destinations grouped by folder, built once for the run's plan. */
+    private ?PlanDestinationsOfRun $planDestinations = null;
+
     public function __construct(
         Config                            $config,
         LoggerInterface                   $logger,
@@ -234,7 +238,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             }
         }
         $requestedPath = $newPath;
-        $fitted = $this->namePlanner->fit($newPath, FileOperationNamePlanner::destinations($plan), $realPath)->log($this->resultHandler, __METHOD__);
+        $fitted = $this->namePlanner->fit($newPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $realPath)->log($this->resultHandler, __METHOD__);
         if ($fitted->isFailure()) {
             return Result::fileSystemFailure('The destination name cannot be written')->withCause($fitted);
         }
@@ -746,7 +750,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                     return PathNormalizer::normalize($moved);
                 }
                 // Not moved yet, so plan it as its own move will.
-                $fitted = $this->namePlanner->fit($requested, FileOperationNamePlanner::destinations($plan), $entry->path)->log($this->resultHandler, __METHOD__);
+                $fitted = $this->namePlanner->fit($requested, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $entry->path)->log($this->resultHandler, __METHOD__);
                 return $fitted->isFailure() ? null : PathNormalizer::normalize($fitted->getValue());
             }
         }

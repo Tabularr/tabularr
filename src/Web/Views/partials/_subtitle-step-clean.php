@@ -8,6 +8,7 @@ use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
@@ -76,7 +77,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
                 <button type="button" class="btn btn--sm" data-recheck="subtitle-step" data-action="subtitles.step-refresh"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Check Again</button>
             <?= EmptyState::close() ?>
         <?php elseif ($panel['state'] !== 'ready'): ?>
-            <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+            <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
             <?php if ($panel['resetChoices']): ?>
                 <?= EmptyState::open(small: true) ?><button type="button" class="btn btn--sm" data-action="subtitles.step-line-reset">Clear the Choices and Edits</button><?= EmptyState::close() ?>
             <?php endif; ?>

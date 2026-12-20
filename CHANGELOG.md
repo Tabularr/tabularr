@@ -1288,9 +1288,10 @@ All notable changes to this project are documented here. The format follows
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new
   ones from Windows Update, up to 12 seconds on a network whose firewall drops the request. Tabularr
   now waits at most a second for that fetch, and Windows still judges every root as before.
-- **Tasks — Embed Subtitles, Clean Embedded Subtitles, and the conversions of embedded subtitles
-  to SRT name why they left a subtitle.** Convert Embedded ASS to SRT, Convert Embedded VTT to SRT,
-  and Clean Embedded Subtitles named only the first reason when they left a video's tracks for
+- **Tasks — Embed Subtitles, Clean Embedded Subtitles, Trim Embedded Subtitles to Video Duration,
+  and the conversions of embedded subtitles to SRT name why they left a subtitle.** Convert
+  Embedded ASS to SRT, Convert Embedded VTT to SRT, Clean Embedded Subtitles, and Trim Embedded
+  Subtitles to Video Duration named only the first reason when they left a video's tracks for
   different reasons, and Embed Subtitles said only that no file beside the video could be
   embedded. Each now names the reason when every track or file was left for the same one, such as
   a VobSub index with no .sub file beside it, and counts the reasons with a line for each when
@@ -1299,12 +1300,33 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Run Again says it runs the task again.** Run Again on a failed or canceled run said
   "Retrying as task #33." and the new run's row said "Retry of #32", the words of Retry Failed and
   Retry Blocked. It now says "Running again as task #33.", and the row and the Task Monitor say
-  "Run again from #32". A run that retried some files keeps "Retry of".
+  "Run again from #32", while the run it started from says "Ran again as #33" on the Tasks page and
+  in the Task Monitor. A run that retried some files keeps "Retry of", and the run it retried keeps
+  "Retried as".
 - **Tasks — A run whose files were blocked never reads as clean on the Events page.** A run whose
   every file was blocked, as when mkvmerge cannot run, said "0 files were checked; nothing was
   changed." It now says "nothing was checked, and 3 files were blocked.", and a run that checked
   some files and blocked others names both, for every task. A file that was read and then blocked
   no longer counts as checked.
+- **API — A path or a file name that holds U+2061 or U+2062 is answered as it is stored.** The API
+  and the notifications took these two characters out of every text they sent, a path included, so
+  a script that sent such a path back named another file. Paths, file names, folder names, and
+  titles now keep every character, and the sentences Tabularr wrote are still plain words.
+- **Tasks — A large Move Files, Copy Files, Import Files, or Upload Files run checks each new name
+  against its own folder alone.** Each file's new name was checked against every destination of
+  the run, so each file of a move of thousands of files took longer than a file of a small move,
+  from the first file on. Each run now groups its destinations by folder once, and every file is
+  given the same name as before.
+- **UI — A message, a note, or a description draws each name in it as a name.** An error, a
+  warning, a note, a run's reason for a file, and a setting's description showed the names in them,
+  such as a task or a setting, as plain words on 135 pages, dialogs, and panels, while the rest of
+  Tabularr draws a name in semibold on one line. They now draw each name as every other text does,
+  and a tooltip still reads the names as plain words.
+- **Tasks — A finished run's sentence on the Events page names the files it skipped.** Fix Subtitle
+  Files over an SRT file and an ASS file said "'Fix Subtitle Files' finished: 1 file was checked;
+  nothing was changed." while its run line said 1 skipped. It now says "1 file was checked, and 1
+  file was skipped; nothing was changed.", and every file task names its skipped files beside its
+  changes, failures, blocked files, or a dry run's count, as its run line does.
 - **Diagnostics — Every log file and the command line write plain words.** A log line written while
   Tabularr starts, and the output of a task run from the command line, carried the two invisible
   characters that mark a name in the app, which a search of the file then missed.

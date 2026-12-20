@@ -75,7 +75,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'showEmpty' => false
                 <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-cover-script><?= ViewEscape::jsonElement(['script' => $panel['script']]) ?></script>
             <?php endif; ?>
             <div class="sm-vl-notes">
-                <?php if ($panel['warning'] !== ''): ?><?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?><?= ViewEscape::escape($panel['warning']) ?><?= Callout::close('p') ?><?php endif; ?>
+                <?php if ($panel['warning'] !== ''): ?><?= Callout::open(CalloutTone::Warning, small: true, extra: 'sm-note', tag: 'p') ?><?= OptionName::marked($panel['warning']) ?><?= Callout::close('p') ?><?php endif; ?>
                 <?php if ($ready && $cover['previewFont'] === ''): ?><?= Callout::open(small: true, attributes: ['data-cover-font-note' => true], extra: 'sm-note', tag: 'p') ?>The preview draws <?= ViewEscape::escape($cover['font']) ?> with <?= ViewEscape::escape(CoverFonts::FALLBACK) ?>, which Tabularr bundles. Each player draws the font it has, so its box can be wider or narrower.<?= Callout::close('p') ?><?php endif; ?>
             </div>
             <?php if ($diff !== null): ?>
@@ -83,7 +83,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'showEmpty' => false
             <?php endif; ?>
             <div class="sm-step-scroll sm-diff-scroll sm-vl-cues">
                 <?php if (!$ready): ?>
-                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= ViewEscape::escape($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
+                    <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null): ?>
                     <?php include __DIR__ . '/_cue-diff.php'; ?>
                 <?php endif; ?>

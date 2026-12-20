@@ -13,6 +13,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\SettingsPath;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\Progress;
 use App\Web\Presenters\ProgressTone;
 use App\Web\Presenters\ToggleSwitch;
@@ -142,7 +143,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
                 <?php // A task worker's detail is the run it holds, which the row reads as "Task worker: Library Scan (run #45934)".?>
                 <?= ViewEscape::escape($process->role->label()) ?><?= $process->role === ProcessRole::TaskWorker && $process->detail !== '' ? ':' : '' ?>
                 <?php if ($process->detail !== ''): ?>
-                    <span class="mem-process-detail"><?= ViewEscape::escape($process->detail) ?></span>
+                    <span class="mem-process-detail"><?= OptionName::marked($process->detail) ?></span>
                 <?php endif; ?>
             </td>
             <?php if ($developmentMode): ?>
@@ -247,7 +248,7 @@ $summaryTitle = sprintf('Tabularr memory across %s', CountFormatter::withNoun($s
         <details class="mem-component<?= ViewEscape::escape($extraClass) ?>"
                  data-mem-key="<?= ViewEscape::escape($key) ?>"<?= $swatchStyle ?>>
             <summary class="mem-component-row"><?php $renderCells($component, $share); ?></summary>
-            <p class="mem-component-note"><?= ViewEscape::escape($component->note) ?></p>
+            <p class="mem-component-note"><?= OptionName::marked($component->note) ?></p>
         </details>
     <?php };
     ?>

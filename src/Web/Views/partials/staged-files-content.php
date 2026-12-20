@@ -198,7 +198,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         </span>
                     <?php endif; ?>
                     <?php foreach ($row['notes'] as $note): ?>
-                        <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($note) ?></span>
+                        <span class="sf-noteline"><i class="<?= Icon::StatusInfo->classes() ?>" aria-hidden="true"></i> <?= OptionName::marked($note) ?></span>
                     <?php endforeach; ?>
                 </span>
                 <?php if ($size['added']): ?>
@@ -274,7 +274,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                         <?php endif; ?>
                     </h4>
                     <?php if ($row['reviewReason'] !== null): ?>
-                        <p class="sf-warnline"><i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> <?= ViewEscape::escape($row['reviewReason']) ?></p>
+                        <p class="sf-warnline"><i class="<?= Icon::StagedNeedsLook->classes() ?>" aria-hidden="true"></i> <?= OptionName::marked($row['reviewReason']) ?></p>
                     <?php endif; ?>
                     <?php if ($row['cuts'] !== []): ?>
                         <div class="sf-timeline-wrap">

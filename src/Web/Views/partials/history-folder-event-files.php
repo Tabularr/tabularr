@@ -5,6 +5,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Config\Icon;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -33,7 +34,7 @@ $remaining = Cast::toInt($remaining ?? 0);
         <?php endif; ?>
         <span class="history-event-name"<?= ValueTitle::attribute($line['name']) ?>><?php if ($line['old'] !== ''): ?><i class="<?= Icon::ChangedTo->classes(); ?>" aria-label="became"></i><?php endif; ?><?= ViewEscape::name($line['name']); ?></span>
         <?php if ($line['detail'] !== ''): ?>
-            <span class="history-event-name history-event-name--old"><?= ViewEscape::escape($line['detail']); ?></span>
+            <span class="history-event-name history-event-name--old"><?= OptionName::marked($line['detail']); ?></span>
         <?php endif; ?>
     </li>
 <?php endforeach; ?>

@@ -22,6 +22,7 @@ use App\Web\Presenters\HelpTipCallout;
 use App\Web\Presenters\HiddenLine;
 use App\Web\Presenters\LibraryAccessLink;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\ViewEscape;
 
@@ -572,7 +573,7 @@ foreach ($renamePresets as $preset) {
 
             <div class="modal-footer">
                 <div class="modal-statusbar<?= $errorMessage !== '' ? ' is-error' : '' ?>"
-                     id="br-status"><?= ViewEscape::escape($errorMessage) ?></div>
+                     id="br-status"><?= OptionName::marked($errorMessage) ?></div>
                 <?php $afterOptionsFileUse = false;
                 include __DIR__ . '/ctx-dialog-after-options.php'; ?>
                 <button type="button" class="btn btn--ghost" data-action="ctx.dismiss">Cancel</button>

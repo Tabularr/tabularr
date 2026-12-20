@@ -35,6 +35,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\CopyPlan;
 use App\Tasks\Plans\FileOpEntry;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\TaskPlanRegistry;
 
 /**
@@ -89,6 +90,9 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     #[SkipReason(when: 'The destination folder already holds a file of the name the copy would take. Nothing is overwritten.', blocked: true)]
     private const string NAME_TAKEN = 'A file with the same name already exists at the destination';
+
+    /** The plan's destinations grouped by folder, built once for the run's plan. */
+    private ?PlanDestinationsOfRun $planDestinations = null;
 
     public function __construct(
         Config                            $config,
@@ -154,7 +158,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
         }
         $requestedPath = $newPath;
-        $fitted = $this->namePlanner->fit($newPath, FileOperationNamePlanner::destinations($plan), $realPath)->log($this->resultHandler, __METHOD__);
+        $fitted = $this->namePlanner->fit($newPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $realPath)->log($this->resultHandler, __METHOD__);
         if ($fitted->isFailure()) {
             return Result::fileSystemFailure('The destination name cannot be written')->withCause($fitted);
         }

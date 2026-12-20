@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Config\Model\MetadataSource;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ServiceMark;
 use App\Web\Presenters\ViewEscape;
 
@@ -50,7 +51,7 @@ $total = count($listed);
             <?= ServiceMark::html($source->value) ?>
             <div class="metadata-priority-text">
                 <span class="metadata-priority-name"><?= ViewEscape::escape($source->label()) ?></span>
-                <span class="metadata-priority-desc"><?= ViewEscape::escape($source->descriptionFor($nfoPaths['reading'], $nfoPaths['of'])) ?></span>
+                <span class="metadata-priority-desc"><?= OptionName::marked($source->descriptionFor($nfoPaths['reading'], $nfoPaths['of'])) ?></span>
             </div>
             <div class="metadata-priority-move">
                 <button type="button" class="btn btn--sm btn--icon btn--ghost" data-metadata-move="up"

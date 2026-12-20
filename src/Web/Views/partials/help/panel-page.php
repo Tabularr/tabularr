@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use App\Web\Help\HelpPage;
-use App\Web\Presenters\ViewEscape;
+use App\Web\Presenters\OptionName;
 
 /**
  * One help page in the help panel: its lede and its body.
@@ -15,7 +15,7 @@ use App\Web\Presenters\ViewEscape;
  * @var string $bodyHtml The page's body, built and escaped by `tools/build-help.php`.
  */
 ?>
-<p class="help-panel-lede"><?= ViewEscape::escape($page->entry->description) ?></p>
+<p class="help-panel-lede"><?= OptionName::marked($page->entry->description) ?></p>
 <div class="help-body">
     <?= $bodyHtml ?>
 </div>

@@ -31,6 +31,7 @@ use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaProcessing\Subtitles\Naming\SubtitleFileNamer;
 use App\Tasks\Plans\FileOperationNamePlanner;
+use App\Tasks\Plans\PlanDestinations;
 use App\Tasks\Plans\UploadConflictPolicy;
 use App\Tasks\Plans\UploadPlan;
 use App\Tasks\Scripts\ScriptTaskMasterSwitch;
@@ -117,10 +118,11 @@ final class UploadPlanBuilder
             ));
         }
 
-        $destinations = [];
+        $paths = [];
         foreach ($files as $file) {
-            $destinations[] = $destination . '/' . Cast::toString(is_array($file) ? ($file['name'] ?? '') : '');
+            $paths[] = $destination . '/' . Cast::toString(is_array($file) ? ($file['name'] ?? '') : '');
         }
+        $destinations = PlanDestinations::of($paths);
         $entries = [];
         $claimed = [];
         $existing = [];
@@ -244,7 +246,7 @@ final class UploadPlanBuilder
             return Result::invalidArgumentFailure($problem, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $destinations = array_map(static fn(mixed $name): string => $destination . '/' . Cast::toString($name), $names);
+        $destinations = PlanDestinations::of(array_map(static fn(mixed $name): string => $destination . '/' . Cast::toString($name), $names));
         $valid = [];
         $claimed = [];
         foreach (array_slice($names, 0, SettingsRegistry::UPLOAD_MAX_FILES) as $index => $name) {
@@ -456,7 +458,7 @@ final class UploadPlanBuilder
             foreach (array_slice($positions, 1) as $position) {
                 $paths[] = $destination . '/' . SidecarFiles::targetName($entries[$position]['name'], $name, $candidate);
             }
-            $fitted = $this->namePlanner->fit($paths[0], $paths)->log($this->resultHandler, __METHOD__);
+            $fitted = $this->namePlanner->fit($paths[0], PlanDestinations::of($paths))->log($this->resultHandler, __METHOD__);
             if ($fitted->isFailure()) {
                 return $fitted;
             }

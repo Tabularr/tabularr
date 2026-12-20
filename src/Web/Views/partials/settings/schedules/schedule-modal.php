@@ -11,6 +11,7 @@ use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\DateField;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\TrackEditor\TrackPresetLabels;
@@ -140,7 +141,7 @@ $formTargetEsc = ViewEscape::escape($formTarget);
                                 <i class="<?= Icon::EditItem->classes() ?>" aria-hidden="true"></i> Edit Preset
                             </button>
                         </div>
-                        <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['id' => 'schedule-removes-tracks', 'role' => 'note', 'hidden' => true]) ?><span><?= ViewEscape::escape(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
+                        <?= Callout::open(CalloutTone::Warning, Icon::StatusWarning, small: true, attributes: ['id' => 'schedule-removes-tracks', 'role' => 'note', 'hidden' => true]) ?><span><?= OptionName::marked(TrackPresetLabels::REMOVES_TRACKS_NOTE) ?></span><?= Callout::close() ?>
                     </div>
                 </div>
 

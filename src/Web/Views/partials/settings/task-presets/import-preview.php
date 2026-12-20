@@ -6,6 +6,7 @@ use App\Tasks\Execution\Models\TaskPresetImport;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -28,7 +29,7 @@ $error = Cast::toString($error ?? '');
 ?>
 <?php if ($preview === null): ?>
     <?= Callout::open(CalloutTone::Danger, Icon::StatusError, small: true, attributes: ['role' => 'alert', 'data-import-ready' => '0']) ?>
-        <span><?= ViewEscape::escape($error !== '' ? $error : 'The preset JSON could not be read.') ?></span>
+        <span><?= OptionName::marked($error !== '' ? $error : 'The preset JSON could not be read.') ?></span>
     <?= Callout::close() ?>
 <?php else: ?>
     <div class="task-presets-import-preview" data-import-ready="1">
@@ -51,7 +52,7 @@ $error = Cast::toString($error ?? '');
                 <?php if ($preview->description !== ''): ?>
                     <tr>
                         <th scope="row" class="data-table__fit">Description</th>
-                        <td><?= ViewEscape::escape($preview->description) ?></td>
+                        <td><?= OptionName::marked($preview->description) ?></td>
                     </tr>
                 <?php endif; ?>
                 <tr>

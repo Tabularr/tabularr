@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\TaskPathsDisclosure;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -47,7 +48,7 @@ $pathsUnlisted = count($paths) - count($pathsListed);
             <span class="td-path-line"<?= ValueTitle::attribute($showPath($pathsExtra)) ?>><?= ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
         <?php endforeach; ?>
         <?php if ($pathsUnlisted > 0): ?>
-            <span class="td-path-line"><?= ViewEscape::escape(TaskPathsDisclosure::unlistedNote($pathsUnlisted)) ?></span>
+            <span class="td-path-line"><?= OptionName::marked(TaskPathsDisclosure::unlistedNote($pathsUnlisted)) ?></span>
         <?php endif; ?>
         <button class="td-path-more" type="button"
                 hx-get="/partials/task-paths/<?= $pathsJobId ?>"

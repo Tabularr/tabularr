@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\MediaTable\OnlinePresets\OnlinePresets;
 use App\Web\Config\Feature;
 use App\Web\Config\PresetMenuDescriptions;
+use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -27,7 +28,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row" data-setting-key="ui.online_presets">
             <div class="settings-row-key">
                 <strong id="setting-title-ui-online-presets">Online Presets</strong>
-                <span class="settings-row-desc"><?= ViewEscape::escape(Feature::OnlinePresets->setting(OnlinePresets::SETTING)->description ?? '') ?></span>
+                <span class="settings-row-desc"><?= OptionName::marked(Feature::OnlinePresets->setting(OnlinePresets::SETTING)->description ?? '') ?></span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('ui.online_presets', $isBool($val('ui.online_presets') ?? $def('ui.online_presets'))) ?>
