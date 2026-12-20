@@ -294,6 +294,29 @@ describe('a step that shows no video for a while', () => {
         expect(parkedPlayer(root)).toBeNull();
     });
 
+    it('stays paused when a Play key reaches it out of sight, and plays once it shows again', async () => {
+        const root = open('en.srt');
+        await settle();
+        const host = root.querySelector('[data-step-player]');
+        const pressPlay = () => {
+            players[0].play();
+            players[0].video.dispatchEvent(new Event('play'));
+        };
+        root.querySelector('[data-slot]').replaceChildren();
+        parkPlayer(root, host);
+        pressPlay();
+        expect(players[0].isPlaying()).toBe(false);
+
+        const next = drawn(key('en.srt'));
+        root.querySelector('[data-slot]').replaceChildren(next);
+        next.replaceWith(host);
+        keepPlayer(host, next);
+        expect(players[0].isPlaying()).toBe(true);
+        players[0].pause();
+        pressPlay();
+        expect(players[0].isPlaying()).toBe(true);
+    });
+
     it('lets go of the player when the step closes', async () => {
         const root = open('en.srt');
         await settle();

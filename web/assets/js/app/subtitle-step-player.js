@@ -427,6 +427,14 @@ async function mount(host, consent = {}) {
             video.playbackRate = from.rate;
         }, {once: true});
     }
+    state.player.video.addEventListener("play", () => {
+        // The Play key of a keyboard or a headset reaches a video that waits out of sight too. It plays
+        // once it shows again.
+        if (host.dataset.stepPlayerParked !== undefined) {
+            state.resumes = true;
+            state.player?.pause();
+        }
+    });
     drawAudio(host, state);
     showRefusal(host, state);
 }
