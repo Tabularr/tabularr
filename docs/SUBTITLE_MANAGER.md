@@ -43,6 +43,7 @@ covers:
   - web/assets/js/app/subtitle-step-options.js
   - web/assets/js/app/subtitle-step-layout.js
   - web/assets/js/app/subtitle-step-player.js
+  - web/assets/js/app/subtitle-step-rows.js
   - web/assets/js/app/subtitle-audio.js
   - web/assets/js/app/subtitle-step-sync.js
   - web/assets/js/app/subtitle-step-convert.js
@@ -619,7 +620,11 @@ less-than sign, an arrow, or an empty line a person types never ends the cue or 
 `app/subtitle-cue-text` does the same in the page for the video that shows the unsaved edits. Both
 are tested against `tests/Fixtures/webvtt-cue-text.json`. The page keeps the list in `subtitle-step-table` and draws
 the table in `subtitle-step-edit`, and step 2 is drawn again by the server only when a file turns
-edited or unedited, so the list on the left and the Apply button count it. Edit Subtitle Files
+edited or unedited, so the list on the left and the Apply button count it. That request carries one cue
+of each edited list in place of the list, because the step's drawing needs to know only that the
+subtitle is edited and has text left, and it names the subtitles whose own cues the page holds in
+`held_cues`, whose cues the answer then leaves out while the file is the one the page read. Apply sends
+the whole lists. Edit Subtitle Files
 refuses a list whose cues the file no longer holds, as every plan task refuses a file that
 changed since its preview.
 
@@ -660,11 +665,48 @@ The buttons stand in groups named with `.modal-form-section` headings, Cues, Tim
 Replace, and View, under Undo, Redo, and Download, and in the compact form above the cues, where the
 headings are hidden, each group keeps its name for a screen reader. The warning sign of a cue stands left of
 its number in a width every row keeps, so no number and no column moves when the first warning comes
-or the last one goes. After an edit, `patchRows()` keeps the row of every cue that did not change,
+or the last one goes. After an edit, `matchRows()` keeps the row of every cue that did not change,
 and the row a person typed in with its boxes and cursor, because the server draws step 2 again at
 the first edit, while the person may type on.
 `placeStep()` keeps where the cues are scrolled for each subtitle by itself, in every step that shows
 one subtitle at a time, so another subtitle opens at its first cue, or where the person left it.
+
+### A long list of cues
+
+`subtitle-step-rows` keeps only the rows near the screen in the page, because the time the browser takes
+to lay out a table grows with its rows. A list of up to 60 cues is in the page whole. A longer one has the
+rows on the screen, those of about a screen above and below, the first and the last row, the row a person
+is in, and a row whose boxes hold something not taken yet, so nothing typed is lost when the list scrolls.
+One empty row, hidden from a screen reader, stands for each stretch between them and has the height those
+rows would have. The table's `aria-rowcount` and each row's `aria-rowindex` count every cue. The browser's
+own search finds only the rows in the page, and Find Next searches them all.
+
+A row that was never drawn gets its height from its text: the width of each letter tells how many lines
+it wraps to, and the rows drawn so far tell how high a row of that many lines is. Where a row turns out
+higher or lower once it is drawn, the list is scrolled by the difference, so the cues on the screen stay
+where they are. The browser's own scroll anchoring is off for such a list, because both would correct the
+same difference.
+
+Nothing but the rows is limited to the screen. The waveform, its boxes, the warnings, Find Next, Replace
+All, and the cues the video shows work from the whole list. A cue that did not change is the same object
+before and after an edit, so its warnings, its row, and what the video shows of it are worked out again
+only for the cues that changed, and code that changes a cue makes a new one. A button or a key that goes
+to a cue whose row is not in the page has it drawn first, through `reachRow()`.
+
+### The video of a step and the subtitles of its file
+
+The place of the video names the video it shows, in `data-step-keep`, so step 2 keeps the player while
+the person chooses another subtitle of the same video, in every step that shows one. `keepPlayer()` of
+`subtitle-step-player` gives it the other subtitle: it takes the text, the Before or After choice, and
+the unsaved edits of the one before off the video at once, reads the other one, and shows it. So the
+video keeps its place, its sound, its speed, its quality, and the conversion it plays from, and plays on
+if it played. The sound changes only as it does when a video opens, to the language of the subtitle
+unless the person picked a track. A subtitle that is passed by before it was read is never shown.
+
+A subtitle too large for the player puts its sentence over the video, which waits paused behind it and
+goes on with the next subtitle. A step that has no place for the video, as while a track is read out of
+it, keeps the player in the dialog out of sight, through `parkPlayer()`, until a step shows that video
+again, and lets go of it when the dialog or the step closes or the step is about another video.
 
 ### The waveform of the Edit step
 
@@ -2005,9 +2047,10 @@ what cannot be a partial.
 | `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |
 | `subtitle-step-layout.js` | Step 2's video size, the Auto Scroll switch of the Edit step, and the list that folds to a rail |
 | `subtitle-step-follow.js` | Whether the Edit step follows its playing video, and the video's time for every frame |
+| `subtitle-step-rows.js` | Which rows of the Edit step's table are in the page, and the height of the ones that are not |
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
-| `subtitle-step-player.js` | Step 2's optional video |
+| `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
 | `subtitle-audio.js` | The audio track menu of both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
 | `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
 | `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |

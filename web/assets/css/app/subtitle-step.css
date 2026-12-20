@@ -812,6 +812,11 @@ td.sm-ep {
     height: 100%;
 }
 
+/* The video keeps its player behind the sentence, so it goes on where it was with the next subtitle. */
+.sm-step-player[data-refused] > :not(.sm-step-player-refusal) {
+    display: none;
+}
+
 .sm-clean-status {
     margin: var(--space-4) var(--space-6);
 }
@@ -1007,9 +1012,11 @@ td.sm-ep {
     margin: 0 var(--space-6) var(--space-4);
 }
 
-/* Every number ends at one edge, whatever it has in front of it and however many digits it has. */
+/* Every number ends at one edge, whatever it has in front of it and however many digits it has. The
+   column is as wide as the number of the last cue from the start, because only the rows near the screen
+   are in the page, and a wider number that comes into it would move every column after it. */
 .sm-edit-play {
-    min-width: 3ch;
+    min-width: max(3ch, calc(var(--sm-edit-digits, 1) * 1ch + 2 * var(--space-2)));
     padding: var(--space-1) var(--space-2);
     border: 0;
     border-radius: var(--radius-sm);
@@ -1051,9 +1058,16 @@ td.sm-ep {
 }
 
 /* The gap of a cue that overlaps the next has a minus sign. Its column has room for one from the start,
-   for up to 99 seconds, so no column moves when the first overlap comes or the last one goes. */
+   for up to 99 seconds, so no column moves when the first overlap comes or the last one goes, and for
+   the longest time of the whole list, whose row need not be in the page. */
 .sm-edit-table .sm-edit-measure {
-    min-width: calc(7ch + 2 * var(--space-5));
+    min-width: calc(max(7, var(--sm-edit-letters, 7)) * 1ch + 2 * var(--space-5));
+}
+
+/* The row that stands for the cues whose rows are not in the page, as high as those would be. */
+.sm-edit-table .sm-edit-gap > td {
+    padding: 0;
+    border: 0;
 }
 
 /* A measure past its limit is tinted, and its tooltip says which limit. */

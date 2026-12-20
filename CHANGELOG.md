@@ -673,6 +673,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
+  of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
+  typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
+  the waveform, and the warnings work on every cue as before, while the browser's own search finds only
+  the rows near the screen, so use Find Next to search the whole subtitle. In every step of Edit
+  Subtitles that shows a video, another subtitle of the same video now shows on the video where it
+  stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
+  converted for the player is not converted again.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,

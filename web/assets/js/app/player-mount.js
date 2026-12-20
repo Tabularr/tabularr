@@ -504,6 +504,8 @@ export function playbackErrorMessage(err, converted = false) {
  * @property {string} [fileName] the name the browser renderer reads a bitmap stream by, whose
  *     extension says which reader it takes, `.sup` for PGS and `.mks` for Matroska
  * @property {string} [text] a text track's VTT or SRT text, or an ASS track's script
+ * @property {Array<{start: number, end: number, text: string}>} [cues] a text track's cues, with their
+ *   times in seconds, in place of its text
  * @property {"bottom"|"top"} [position] where a text track is drawn, the bottom by default
  * @property {string} [language] a shaka text track's language code
  * @property {string} [label] a shaka text track's label
@@ -544,7 +546,7 @@ export function playbackErrorMessage(err, converted = false) {
  */
 function rendererFor(source) {
     if (source.kind === "text") {
-        return typeof source.text === "string" || source.position === "top" ? "cues" : "shaka";
+        return typeof source.text === "string" || source.cues || source.position === "top" ? "cues" : "shaka";
     }
 
     return source.kind;
@@ -574,7 +576,7 @@ export function assertShowableSubtitles(sources) {
         throw new TypeError("Two text tracks need different positions, one at the bottom and one at the top.");
     }
     sources.forEach((source) => {
-        if ((source.kind === "bitmap" || (source.kind === "text" && typeof source.text !== "string")) && !source.url) {
+        if ((source.kind === "bitmap" || (source.kind === "text" && typeof source.text !== "string" && !source.cues)) && !source.url) {
             throw new TypeError("A " + source.kind + " subtitle track needs a URL.");
         }
         if (source.kind === "ass" && !source.url && typeof source.text !== "string") {
@@ -629,7 +631,8 @@ export function mountVideoPlayer(host, options) {
     const canDirectPlay = options.canDirectPlay;
     const videoCodecParam = options.videoCodecParam ?? "";
     const startSeconds = Math.max(0, Number(options.startSeconds ?? 0) || 0);
-    const autoplay = options.autoplay ?? true;
+    /** Whether the video still has to start by itself once it is loaded, which a pause before that takes back. */
+    let autoplay = options.autoplay ?? true;
     let audioIndex = Number(options.audioIndex ?? 0) || 0;
     /** @type {SubtitleSource[]} */
     let sources = [...(options.subtitles ?? [])];
@@ -673,12 +676,13 @@ export function mountVideoPlayer(host, options) {
     let bitmapError = "";
     /**
      * What a load puts back at its first picture, or null while no stream loads: where the video
-     * was, where a person asked to go since, and whether it plays. Shaka starts the video at a
-     * position of its own once it knows the stream, so none of them would last through the load.
+     * was, where a person asked to go since, whether it plays, and at which speed. Shaka starts the
+     * video at a position of its own once it knows the stream, and the browser sets the speed of a new
+     * stream to normal, so none of them would last through the load.
      *
-     * @type {{from: number|null, seek: number|null, play: boolean}|null}
+     * @type {{from: number|null, seek: number|null, play: boolean, rate: number}|null}
      */
-    let whileLoading = {from: startSeconds > 0 ? startSeconds : null, seek: null, play: false};
+    let whileLoading = {from: startSeconds > 0 ? startSeconds : null, seek: null, play: false, rate: 1};
     /** The number of the last load, which an older one still under way compares with its own. */
     let lastLoad = 0;
     /** @type {{audio: number, burn: number|null, profile: string|null}|null} the conversion the last load started */
@@ -798,6 +802,7 @@ export function mountVideoPlayer(host, options) {
             from: videoEl.currentTime > 0.5 ? videoEl.currentTime : null,
             seek: null,
             play: !videoEl.paused && !videoEl.ended,
+            rate: videoEl.playbackRate,
         };
         lastLoad += 1;
 
@@ -814,6 +819,14 @@ export function mountVideoPlayer(host, options) {
         return !isReplaced(load);
     };
 
+    /** Starts a video that plays by itself, once. */
+    const startItself = () => {
+        if (autoplay) {
+            autoplay = false;
+            playSafely(videoEl);
+        }
+    };
+
     /** Does what was asked while the stream loaded, at its first picture. */
     const finishLoading = () => {
         const asked = whileLoading;
@@ -823,6 +836,10 @@ export function mountVideoPlayer(host, options) {
         }
         if (asked.seek !== null) {
             seekTo(asked.seek);
+        }
+        // A speed a person picked while the stream loaded is not the one the browser set.
+        if (videoEl.playbackRate === videoEl.defaultPlaybackRate && asked.rate !== videoEl.playbackRate) {
+            videoEl.playbackRate = asked.rate;
         }
         if (asked.play) {
             playSafely(videoEl);
@@ -881,7 +898,9 @@ export function mountVideoPlayer(host, options) {
         let shakaSelected = false;
         for (const source of sources) {
             const renderer = rendererFor(source);
-            if (renderer === "cues") {
+            if (renderer === "cues" && source.cues) {
+                cueLayer.set(source.position === "top" ? "top" : "bottom", source.cues);
+            } else if (renderer === "cues") {
                 const text = typeof source.text === "string"
                     ? source.text
                     : await fetch(String(source.url), {credentials: "same-origin", signal: sessionAbort.signal})
@@ -954,9 +973,7 @@ export function mountVideoPlayer(host, options) {
         if (typeof shaka === "undefined") {
             videoEl.src = nativeSrcUrl(audioIndex);
             videoEl.load();
-            if (autoplay) {
-                playSafely(videoEl);
-            }
+            startItself();
             return;
         }
 
@@ -965,9 +982,7 @@ export function mountVideoPlayer(host, options) {
             if (!shaka.Player.isBrowserSupported()) {
                 videoEl.src = nativeSrcUrl(audioIndex);
                 videoEl.load();
-                if (autoplay) {
-                    playSafely(videoEl);
-                }
+                startItself();
                 return;
             }
 
@@ -1084,8 +1099,8 @@ export function mountVideoPlayer(host, options) {
             if (initialBurn.track !== null && !destroyed) {
                 await applySubtitles();
             }
-            if (autoplay && !destroyed) {
-                playSafely(videoEl);
+            if (!destroyed) {
+                startItself();
             }
         } catch (err) {
             if (sessionAbort.signal.aborted) {
@@ -1099,9 +1114,7 @@ export function mountVideoPlayer(host, options) {
             } else {
                 videoEl.src = nativeSrcUrl(audioIndex);
                 videoEl.load();
-                if (autoplay) {
-                    playSafely(videoEl);
-                }
+                startItself();
             }
         }
     })();
@@ -1143,9 +1156,12 @@ export function mountVideoPlayer(host, options) {
             }
             if (!player) {
                 // Before shaka exists only the cue layer can draw, and the first load applies
-                // the rest.
+                // the rest, so the cues of the subtitle before go until then.
                 if (sources.every((source) => rendererFor(source) === "cues")) {
                     await applySubtitles();
+                } else {
+                    subtitleGeneration++;
+                    cueLayer.clear();
                 }
                 return;
             }
@@ -1163,8 +1179,10 @@ export function mountVideoPlayer(host, options) {
          * @returns {Promise<boolean>}
          */
         async replaceAssText(text, drawn = text) {
-            const index = sources.findIndex((source) => source.kind === "ass" && typeof source.text === "string");
-            if (destroyed || !jassub?.renderer || index < 0) {
+            const shown = sources;
+            const drawing = jassub;
+            const index = shown.findIndex((source) => source.kind === "ass" && typeof source.text === "string");
+            if (destroyed || !drawing?.renderer || index < 0) {
                 return false;
             }
             // A script naming a face the renderer did not load needs a new renderer, which the
@@ -1174,11 +1192,18 @@ export function mountVideoPlayer(host, options) {
                 return false;
             }
             try {
-                await jassub.renderer.setTrack(drawn);
-                await jassub.resize(true);
+                await drawing.renderer.setTrack(drawn);
+                await drawing.resize(true);
             } catch (e) {
+                if (shown !== sources) {
+                    return false;
+                }
                 console.warn("[JASSUB] refused the new text:", e);
 
+                return false;
+            }
+            // Another subtitle was chosen while the renderer drew this text, which is not its text.
+            if (shown !== sources) {
                 return false;
             }
             sources[index] = {...sources[index], text};
@@ -1212,6 +1237,20 @@ export function mountVideoPlayer(host, options) {
                 whileLoading.play = true;
             }
             playSafely(videoEl);
+        },
+
+        /** Pauses the video, also while its stream loads, which would play once it is there. */
+        pause() {
+            autoplay = false;
+            if (whileLoading) {
+                whileLoading.play = false;
+            }
+            videoEl.pause();
+        },
+
+        /** @returns {boolean} whether the video plays, or will once its stream is loaded */
+        isPlaying() {
+            return autoplay || (whileLoading === null ? !videoEl.paused && !videoEl.ended : whileLoading.play);
         },
 
         /** @returns {number} */

@@ -311,7 +311,8 @@ because the load starts the video at a position of its own. That holds for every
 one, a change of the sound track, a subtitle that is burned in or taken out, and the recovery from a
 stall. `mountVideoPlayer()` notes where the video was and whether it played before it takes the old
 stream away, and a load that replaces one still under way takes both over, so the video goes on from
-the same place, playing or paused as it was. A place picked on the time bar counts as a seek too.
+the same place, playing or paused as it was, and at the speed the person set. A place picked on the
+time bar counts as a seek too.
 
 The recovery from a stall loads the stream again, and a probe the server refuses with a 404 says
 the file is gone from under the player, as a file copied over, renamed, or moved while it played
