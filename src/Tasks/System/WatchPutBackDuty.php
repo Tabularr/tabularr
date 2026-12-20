@@ -8,7 +8,9 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Models\Result;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackContents;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -17,13 +19,21 @@ use Override;
 
 /**
  * Queues Restore Watch History After Renames while a run that gave files other episode numbers has left a
- * ledger. A canceled run is ended with its process, so no run queues the task itself.
+ * ledger. A canceled run is ended with its process, so no run queues the task itself. A ledger the task
+ * parked waits for a server that Tabularr does not ask to read the change, so the task is queued for it
+ * only once that server lists the files, as after a scan a person starts there.
  */
 final class WatchPutBackDuty implements BackgroundDuty
 {
     private const int TICK_SECONDS = 15;
 
+    /** The fewest seconds between two looks at a server that is not asked to read a rename. */
+    private const int PARKED_LOOK_SECONDS = 900;
+
     private ?float $lastTick = null;
+
+    /** @var array<string, array{first: float, last: float}> when each parked ledger was looked at first and last, by its file */
+    private array $looks = [];
 
     public function __construct(
         private readonly WatchPutBackLedgers $ledgers,
@@ -32,6 +42,7 @@ final class WatchPutBackDuty implements BackgroundDuty
         private readonly TaskJobRepository $jobs,
         private readonly MonotonicClock $clock,
         private readonly ResultHandler $handler,
+        private readonly WatchPutBackService $putBack,
     ) {}
 
     #[Override]
@@ -62,8 +73,11 @@ final class WatchPutBackDuty implements BackgroundDuty
                 $ledger->finish();
                 continue;
             }
+            $contents = $ledger->contents();
             $ledger->release();
-            $owed++;
+            if (!$contents->isParked() || $this->listsTheFiles($ledger->path, $contents)) {
+                $owed++;
+            }
         }
         if ($owed === 0) {
             return Result::noOp();
@@ -76,6 +90,24 @@ final class WatchPutBackDuty implements BackgroundDuty
         $launched = $this->taskHandler->launch(['task_key' => $taskKey, 'trigger_source' => 'auto'])->log($this->handler, __METHOD__);
 
         return $launched->isFailure() ? Result::noOp() : Result::success();
+    }
+
+    /**
+     * Whether a server that a parked ledger waits for lists the files now. The server is looked at
+     * at once, then every {@see PARKED_LOOK_SECONDS}, and less often as time goes on, after a tenth of
+     * the time since the first look, and the ledger is not held while the server answers, so a run on
+     * the same series is never refused for a look.
+     */
+    private function listsTheFiles(string $path, WatchPutBackContents $contents): bool
+    {
+        $now = $this->clock->now();
+        $looks = $this->looks[$path] ?? ['first' => $now, 'last' => $now - self::PARKED_LOOK_SECONDS];
+        if ($now - $looks['last'] < max(self::PARKED_LOOK_SECONDS, ($looks['last'] - $looks['first']) / 10)) {
+            return false;
+        }
+        $this->looks[$path] = ['first' => $looks['first'], 'last' => $now];
+
+        return $this->putBack->listsWhatItWaitedFor($contents);
     }
 
     /** Whether a person canceled the task that took a ledger up last, whose process ended before it could say so. */

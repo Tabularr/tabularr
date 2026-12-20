@@ -28,6 +28,7 @@ final class WatchPutBackLedger
     private const string STAYED = 'stayed';
     private const string CHANGE = 'change';
     private const string TRIED = 'tried';
+    private const string PARKED = 'parked';
 
     /** What the lock's file adds to the ledger's name. */
     public const string LOCK = '.lock';
@@ -101,6 +102,19 @@ final class WatchPutBackLedger
         return $this->append([self::TRIED, $jobId]);
     }
 
+    /**
+     * What is left waits for servers that are not asked to read the change. Each such save is kept for
+     * the files its server does not list, and every other save of the ledger is done.
+     *
+     * @param list<array{save: string, shown: list<string>, without: list<string>}> $waiting The saves that wait, the files
+     *        of each as the server listed them when it was made, and its series that are put back.
+     * @param list<string> $done The other saves.
+     */
+    public function parked(array $waiting, array $done): bool
+    {
+        return $this->append([self::PARKED, array_map(static fn(array $one): array => [$one['save'], $one['shown'], $one['without']], $waiting), $done]);
+    }
+
     /** Takes over everything another ledger owes, before anything of this run's own. */
     public function takeOver(self $other): bool
     {
@@ -116,20 +130,24 @@ final class WatchPutBackLedger
     public function contents(): WatchPutBackContents
     {
         $titles = [];
-        /** @var list<array{connection: string, save: string, shown: list<string>, since: int, changed: bool, without: list<string>}> $parts */
+        /** @var list<array{connection: string, save: string, shown: list<string>, since: int, changed: bool, without: list<string>, done: bool}> $parts */
         $parts = [];
         $moves = [];
         $tries = 0;
         $lastJobId = 0;
+        $parked = false;
         foreach ($this->lines() as $line) {
             $text = static fn(int $at): string => is_string($line[$at] ?? null) ? $line[$at] : '';
-            $texts = static fn(int $at): array => is_array($line[$at] ?? null) ? array_values(array_filter($line[$at], is_string(...))) : [];
+            $texts = static fn(int $at): array => self::texts($line[$at] ?? null);
+            if ($text(0) !== self::TRIED) {
+                $parked = $text(0) === self::PARKED;
+            }
             switch ($text(0)) {
                 case self::TITLE:
                     $titles[$text(1)] = true;
                     break;
                 case self::SAVE:
-                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => []];
+                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => [], 'done' => false];
                     break;
                 case self::AGAIN:
                     $isOfThem = static fn(string $path): bool => array_any($texts(5), static fn(string $titlePath): bool => str_starts_with($path, rtrim($titlePath, '/') . '/'));
@@ -139,7 +157,7 @@ final class WatchPutBackLedger
                             $parts[$at]['shown'] = array_values(array_filter($part['shown'], static fn(string $path): bool => !$isOfThem($path)));
                         }
                     }
-                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => []];
+                    $parts[] = ['connection' => $text(1), 'save' => $text(2), 'shown' => $texts(3), 'since' => count($moves), 'changed' => false, 'without' => [], 'done' => false];
                     break;
                 case self::MOVE:
                     $moves[] = [$text(1), $text(2)];
@@ -155,6 +173,24 @@ final class WatchPutBackLedger
                     // The place in the list stays, because a save counts the renames before it.
                     if ($moves !== []) {
                         $moves[count($moves) - 1] = null;
+                    }
+                    break;
+                case self::PARKED:
+                    // A wait for a server that is not asked is no try, so a server that is asked
+                    // later gets its tries from then on.
+                    $tries = 0;
+                    $waiting = [];
+                    foreach (is_array($line[1] ?? null) ? $line[1] : [] as $one) {
+                        $one = Cast::toList($one);
+                        $waiting[Cast::toString($one[0] ?? '')] = [self::texts($one[1] ?? null), self::texts($one[2] ?? null)];
+                    }
+                    foreach ($parts as $at => $part) {
+                        if (isset($waiting[$part['save']])) {
+                            $parts[$at]['shown'] = $waiting[$part['save']][0];
+                            $parts[$at]['without'] = array_values(array_unique([...$part['without'], ...$waiting[$part['save']][1]]));
+                        } elseif (in_array($part['save'], $texts(2), true)) {
+                            $parts[$at]['done'] = true;
+                        }
                     }
                     break;
                 case self::TRIED:
@@ -178,10 +214,18 @@ final class WatchPutBackLedger
                 self::filesMoved(array_values(array_filter(array_slice($moves, $part['since']))), $part['shown']),
                 $part['changed'],
                 $part['without'],
+                $part['done'],
             ), $parts),
             $tries,
             $lastJobId,
+            $parked,
         );
+    }
+
+    /** @return list<string> */
+    private static function texts(mixed $value): array
+    {
+        return is_array($value) ? array_values(array_filter($value, is_string(...))) : [];
     }
 
     /**

@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
+use App\Core\Models\Result;
 use Closure;
 
 /**
  * The requests one connection's client builds for a batch of changes. Each closure sends one
- * request and logs its own result.
+ * request, logs its own result, and gives that result back, or null where it sent nothing.
  *
  * `now` is sent in order, and a key that is a string names the request. Each request of `atRunEnd`
  * is sent once, after the last file of the run, however many batches named its key.
@@ -23,12 +24,14 @@ use Closure;
  * `waitsForListing` names the requests of `atRunEnd` that each wait for the server to list a moved
  * title at its new folder before they are sent, as Plex's metadata refresh of a moved title does,
  * so the run's end can say how many titles wait while it waits.
+ *
+ * `leftOut` is true when {@see LibraryFolderGuard} left a request out of the batch.
  */
 final readonly class MediaServerRequests
 {
     /**
-     * @param array<array-key, Closure(): void> $now
-     * @param array<string, Closure(): void> $atRunEnd
+     * @param array<array-key, Closure(): (Result<mixed>|null)> $now
+     * @param array<string, Closure(): (Result<mixed>|null)> $atRunEnd
      * @param array<string, string> $coveredBy
      * @param list<string> $waitsForListing
      */
@@ -38,5 +41,6 @@ final readonly class MediaServerRequests
         public bool $serverAnswered = true,
         public array $coveredBy = [],
         public array $waitsForListing = [],
+        public bool $leftOut = false,
     ) {}
 }

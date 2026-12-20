@@ -70,11 +70,13 @@ final class OwedScanDutyTest extends TestCase
     {
         $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('requestsOwedBy')->willReturnCallback(fn(RemovalLedgerContents $contents): OwedRequests => new OwedRequests(array_map(
-            fn(array $held): OwedRequest => new OwedRequest('http://plex', $held['connectionId'], $held['key'], function () use ($held): void {
+            fn(array $held): OwedRequest => new OwedRequest('http://plex', $held['connectionId'], $held['key'], function () use ($held): null {
                 $this->sent[] = $held['key'];
                 if (in_array($held['key'], $this->throws, true)) {
                     (new ThrowingOperation())();
                 }
+
+                return null;
             }),
             $contents->held,
         ), $this->serverAnswers));

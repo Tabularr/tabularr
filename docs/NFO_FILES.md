@@ -632,7 +632,9 @@ asks nothing itself, so no request holds it.
   a library's own folder is not scanned, because `PlexFolderRefresh` leaves out every library scan that
   would walk a whole library, as MEDIA_SERVERS.md "No request reads a whole library" says.
 - Jellyfin and Emby are told the folders of the written files in one `/Library/Media/Updated` request, as of
-  any changed file, when the server holds the title and reads its folder alone. A title it does not hold, one
+  any changed file, when the server holds the title and reads its folder alone. Where that folder is another
+  library's own folder, Emby can read it in that library alone, so each library that holds the title is also
+  sent one library scan of the whole library after the last title of the run. A title it does not hold, one
   in a library's own folder, and in Jellyfin a movie, which it reaches only through its whole library, answer
   `NfoReadAnswer::Held`: the reader sends each library one library scan of the whole library after the last
   title of the run, from `afterLedger()`, and the duty counts those titles as asked only then, so a runner

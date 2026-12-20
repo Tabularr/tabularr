@@ -21,10 +21,11 @@ use App\Core\Utils\PathNormalizer;
  * library's own folders, and by another library's folder only where the path is that folder, because
  * a library scan of a title folder that holds another library's folder reads the library it is sent
  * to and not the other library (Plex 1.43.6, 2026-12-19). A server that reads a path in whichever
- * library holds it, as Jellyfin and Emby do, leaves out a path that is a library's own folder, and a
- * path that holds a library's folder only where no library holds the path, because a title folder
- * that holds another library's folder is read as that one title (Jellyfin 10.11.11 and Emby 4.9.5,
- * 2026-12-19).
+ * library holds it, as Jellyfin and Emby do, leaves out a path that is a library's own folder, unless
+ * the path is a title's folder that another library holds, and a path that holds a library's folder
+ * only where no library holds the path. A title folder is read as that one title whether another
+ * library's folder lies inside it or is the title folder itself, as a library over one series' folder
+ * is (Jellyfin 10.11.11 and Emby 4.9.5, 2026-12-19).
  */
 final class LibraryFolderGuard
 {
@@ -57,11 +58,9 @@ final class LibraryFolderGuard
      */
     public static function foldersInside(string $path, array $libraryFolders): array
     {
-        $asked = self::slashes($path);
-
         return array_values(array_filter(
             $libraryFolders,
-            static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot(self::slashes($folder), $asked) && !PathNormalizer::isUnderRemoteRoot($asked, self::slashes($folder)),
+            static fn(string $folder): bool => self::holds($path, $folder),
         ));
     }
 
@@ -69,22 +68,28 @@ final class LibraryFolderGuard
      * The library folder the path is, as the server names it, or else, when no library folder holds
      * the path, a library folder the path holds, which is what a server that reads a path in whichever
      * library holds it would scan whole. Null when the path is no library's folder and some library
-     * holds it, as a title folder does, whatever library folder lies inside it.
+     * holds it, as a title folder does, whatever library folder lies inside it. A title's folder that
+     * is one library's own folder is null too where another library holds it, because the server reads
+     * that one title there.
      *
      * @param list<string> $libraryFolders
+     * @param bool $isTitleFolder Whether the path is the folder of a title, as the app's library names it.
      */
-    public static function wholeLibraryAt(string $path, array $libraryFolders): ?string
+    public static function wholeLibraryAt(string $path, array $libraryFolders, bool $isTitleFolder = false): ?string
     {
+        $isHeld = array_any($libraryFolders, static fn(string $folder): bool => self::holds($folder, $path));
         $own = array_find($libraryFolders, static fn(string $folder): bool => self::isFolder($path, $folder));
-        if ($own !== null) {
+        if ($own !== null && !($isTitleFolder && $isHeld)) {
             return $own;
         }
-        $asked = self::slashes($path);
-        if (array_any($libraryFolders, static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot($asked, self::slashes($folder)))) {
-            return null;
-        }
 
-        return self::folderAt($path, $libraryFolders);
+        return $isHeld ? null : self::folderAt($path, $libraryFolders);
+    }
+
+    /** Whether the path lies inside the library folder, below the folder itself. */
+    public static function holds(string $libraryFolder, string $path): bool
+    {
+        return PathNormalizer::isUnderRemoteRoot(self::slashes($path), self::slashes($libraryFolder)) && !self::isFolder($path, $libraryFolder);
     }
 
     /** Whether the path is the library folder, as the server names it. */

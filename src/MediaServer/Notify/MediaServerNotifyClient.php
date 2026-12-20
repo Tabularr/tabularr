@@ -6,6 +6,7 @@ namespace App\MediaServer\Notify;
 
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionPort;
+use App\Core\Models\Result;
 
 /**
  * How one kind of media server is told that directories changed. {@see MediaServerNotifier}
@@ -15,6 +16,8 @@ use App\Connections\Registry\ConnectionPort;
  * hold yet, and `gone` a changed path that is no longer there. `held` is the `media_titles.kind`
  * of the title the server held at its last reading whose folder is or holds `path`, set only for
  * a client that {@see readsHeldTitles()}, and only where the path is neither arrived nor gone.
+ * `title` is the title's folder that `path` is or lies in, as the server names it, set only for such
+ * a client too, and absent where `path` lies above every title's folder.
  * `left` names the folders that files left, each with every folder they went to, so a client can
  * tell a move from a deletion. `removed` names the folders below `path` that go with their files,
  * each with the folders that still hold a copy of one of the files, or null when those could not
@@ -26,7 +29,7 @@ use App\Connections\Registry\ConnectionPort;
  * @phpstan-type MediaServerFolderLeft = array{from: string, to: list<string>}
  * @phpstan-type MediaServerFolderRemoved = array{from: string, copies: list<string>|null}
  * @phpstan-type MediaServerItemRefresh = array{id: string, from: list<string>}
- * @phpstan-type MediaServerUpdate = array{path: string, type: MediaServerUpdateType, arrived?: true, gone?: true, held?: string, left?: list<MediaServerFolderLeft>, removed?: list<MediaServerFolderRemoved>, refresh?: list<MediaServerItemRefresh>}
+ * @phpstan-type MediaServerUpdate = array{path: string, type: MediaServerUpdateType, arrived?: true, gone?: true, held?: string, title?: string, left?: list<MediaServerFolderLeft>, removed?: list<MediaServerFolderRemoved>, refresh?: list<MediaServerItemRefresh>}
  */
 interface MediaServerNotifyClient extends ConnectionPort
 {
@@ -46,10 +49,30 @@ interface MediaServerNotifyClient extends ConnectionPort
     public function readsHeldTitles(): bool;
 
     /**
+     * Whether the server can go on listing a file at a folder a whole title left, beside the file's
+     * new path, which Plex does with a video that has an identical copy elsewhere.
+     */
+    public function keepsLeftFolders(): bool;
+
+    /**
+     * One library scan of the folder a title left whole, for each library that still lists a file of
+     * the title there and lists that file at the title's new folder too, so the server drops the old
+     * path. Both folders lie under one of that library's own folders. The server is read once for each
+     * item of the title. No request, with `serverAnswered` true, means there is nothing to drop, and
+     * `serverAnswered` false that the server did not answer or has not read the new folder to its end,
+     * so it is asked another time.
+     *
+     * @param list<string> $itemIds the server's own IDs of the title's items
+     * @param string $from the folder the title left, as the server names it
+     * @param string $to the folder the title is in now, as the server names it
+     */
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests;
+
+    /**
      * The request of {@see requests()} that waits for the end of a run, made again from its key
      * after the run's process ended, or null for a key the client does not know.
      *
-     * @return (\Closure(): void)|null
+     * @return (\Closure(): (Result<mixed>|null))|null
      */
     public function atRunEnd(Connection $connection, string $baseUrl, string $key): ?\Closure;
 

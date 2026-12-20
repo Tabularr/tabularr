@@ -27,6 +27,8 @@ use App\MediaServer\Support\MediaServerSyncStats;
  * leave out of its checks for new files, and null keeps those checks whole, see
  * {@see MediaServerWalkCover}. `$keptReads` is what the episode order reads kept of the connection's
  * series hold, which the pass checks against the file paths it sees, see {@see MediaServerKeptReadWatch}.
+ * `$leftFolders` are the folders titles left whole, which the pass looks for among the files the
+ * server lists and Tabularr does not track, see {@see MediaServerLeftFolderWatch}.
  */
 final readonly class MediaServerSyncRun
 {
@@ -63,6 +65,7 @@ final readonly class MediaServerSyncRun
         public bool                   $fenced = false,
         public array                  $feedItemIds = [],
         public MediaServerKeptReadWatch $keptReads = new MediaServerKeptReadWatch(),
+        public MediaServerLeftFolderWatch $leftFolders = new MediaServerLeftFolderWatch(),
     ) {}
 
     /**
