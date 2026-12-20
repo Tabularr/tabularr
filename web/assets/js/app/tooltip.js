@@ -505,7 +505,7 @@ function writeHelp(panel, trigger) {
     const body = panel.querySelector(".help-popover__body");
     const words = helpBody(trigger);
     // A body that says the same keeps its elements, so a selection or a link in it keeps its place.
-    if (body && !sameContent(body, words)) {body.replaceChildren(words);}
+    if (body && !sameContent(body, words)) {body.replaceChildren(...words.childNodes);}
     trigger.setAttribute("aria-expanded", "true");
 }
 
