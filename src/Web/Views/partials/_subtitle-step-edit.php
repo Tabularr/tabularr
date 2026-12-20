@@ -17,11 +17,12 @@ use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
-/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format?: string, oneCueAtATime?: bool, language?: string, mercureUrl?: string, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
+/** @var array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format?: string, oneCueAtATime?: bool, language?: string, mercureUrl?: string, cuesHeld?: bool, cues: list<array{key: string, start: int, end: int, text: string}>} $panel */
 /** @var string|null $cspNonce */
 /** @var HelpTipCallout|null $helpTipCallout Template global. */
 // The editor in app/subtitle-step-edit draws the cue table from the cues below, and draws the
-// person's own list over them when the page holds one.
+// person's own list over them when the page holds one. A page that holds the file's cues already is
+// told so and gets none.
 $ready = $panel['state'] === 'ready';
 ?>
 <div class="sm-act-head sm-act-head--video">
@@ -46,7 +47,7 @@ $ready = $panel['state'] === 'ready';
                 <?php endif; ?>
             </div>
             <?php if ($ready): ?>
-                <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues<?= ($panel['oneCueAtATime'] ?? false) ? ' data-one-cue-at-a-time' : '' ?> data-format="<?= ViewEscape::escape($panel['format'] ?? '') ?>" data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
+                <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues<?= ($panel['oneCueAtATime'] ?? false) ? ' data-one-cue-at-a-time' : '' ?><?= ($panel['cuesHeld'] ?? false) ? ' data-edit-held' : '' ?> data-format="<?= ViewEscape::escape($panel['format'] ?? '') ?>" data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
                 <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
                 <?php
                 // The buttons act on the cues, so they are the step's controls, as those of Basic Sync
@@ -58,7 +59,7 @@ $ready = $panel['state'] === 'ready';
                 ?>
                 <div class="sm-vl-side">
                     <div class="sm-vl-slot">
-                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="<?= in_array($panel['format'] ?? '', ['ass', 'ssa'], true) ? 'ass' : 'text' ?>" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
+                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="<?= in_array($panel['format'] ?? '', ['ass', 'ssa'], true) ? 'ass' : 'text' ?>" data-step-keep="player:<?= (int) $panel['videoId'] ?>" data-step-keep-always></div>
                     </div>
                     <div class="sm-vl-controls">
                         <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues" data-step-keep="tools:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always>

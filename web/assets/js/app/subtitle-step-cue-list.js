@@ -97,6 +97,29 @@ export function glideToRow(list, row) {
 }
 
 /**
+ * The row the list glides to, which stays in the page until the list is there.
+ *
+ * @param {HTMLElement} list
+ * @returns {HTMLElement | null}
+ */
+export function glidingTo(list) {
+    return goals.get(list)?.row ?? null;
+}
+
+/**
+ * Notes that the page scrolled the list by this much to keep its rows where they were, so it counts as
+ * nobody's scroll and a glide goes on from there.
+ *
+ * @param {HTMLElement} list
+ * @param {number} by in pixels
+ */
+export function scrolledByPage(list, by) {
+    const goal = goalOf(list);
+    goal.top += by;
+    goal.at += by;
+}
+
+/**
  * Whether a person scrolled the list since it was put somewhere last.
  *
  * @param {HTMLElement} list

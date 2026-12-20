@@ -30,7 +30,8 @@ it("gives the last column of Edit Cues the spare width, in a wide panel as in a 
 /**
  * The number of a cue stands at one place in every row: the sign of a warning has a width of its own
  * before it in each row, the number ends at one edge however many digits it has, and the columns of
- * the measures have room for the minus sign of an overlap from the start.
+ * the measures have room for the minus sign of an overlap from the start, and for the longest figure
+ * of the whole list, because only the rows near the screen are in the page.
  */
 it("keeps the number and the columns of Edit Cues where they are when a warning comes or goes", () => {
     /** @type {Record<string, string>} */
@@ -42,5 +43,5 @@ it("keeps the number and the columns of Edit Cues where they are when a warning 
     expect(values[".sm-edit-warn display"]).toBe("inline-block");
     expect(values[".sm-edit-warn width"]).toBe("1.25em");
     expect(values[".sm-edit-play text-align"]).toBe("end");
-    expect(values[".sm-edit-table .sm-edit-measure min-width"]).toMatch(/^calc\(7ch \+/);
+    expect(values[".sm-edit-table .sm-edit-measure min-width"]).toMatch(/^calc\(max\(7, var\(--sm-edit-letters, 7\)\) \* 1ch \+/);
 });
