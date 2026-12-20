@@ -1013,7 +1013,7 @@ class TaskQueueRepository
                 return $decoded;
             }
             $job = $decoded->getValue();
-            if (OptionsSignature::of($job->plan) !== $wantedPlan || OptionsSignature::of($job->options) !== $wantedOptions) {
+            if (OptionsSignature::of($job->plan()) !== $wantedPlan || OptionsSignature::of($job->options) !== $wantedOptions) {
                 continue;
             }
             if ($mayJoin !== null && !$mayJoin($job)) {
@@ -1094,7 +1094,7 @@ class TaskQueueRepository
                 return $decoded;
             }
             $job = $decoded->getValue();
-            if ($job->plan !== []) {
+            if ($job->plan() !== []) {
                 // A plan is a per-file instruction set; two launches carrying plans are
                 // only interchangeable if the plans match, and that is not this check's
                 // job. Scans never carry one, so nothing that needs collapsing is lost.

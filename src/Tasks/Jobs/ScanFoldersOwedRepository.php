@@ -575,7 +575,7 @@ class ScanFoldersOwedRepository
     {
         if ($job->status !== 'queued' || $plainScanKey === '' || $job->taskKey !== $plainScanKey || $job->targetPaths === []
             || !$job->holdsOwedFolders()
-            || $job->plan !== [] || $job->retryOfJobId !== null || $job->realRunOfJobId !== null
+            || $job->plan() !== [] || $job->retryOfJobId !== null || $job->realRunOfJobId !== null
             || TaskExecutionContext::isPersonOrScheduleSource($job->origin)
             || ($job->notBefore !== null && $job->notBefore !== '' && strcmp($job->notBefore, DbClock::now()) > 0)) {
             return false;
@@ -907,7 +907,7 @@ class ScanFoldersOwedRepository
                 continue;
             }
             $job = $decoded->getValue();
-            if ($job->plan !== []
+            if ($job->plan() !== []
                 || TaskRunEventRecorder::isStartedByPerson($job->origin) !== $join->byPerson
                 || $this->kindSignature($job->taskKey, $job->options) !== $wantedKind
                 || ($job->targetPaths === [] && !self::coversEverything($job))

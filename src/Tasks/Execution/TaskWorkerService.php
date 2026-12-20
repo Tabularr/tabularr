@@ -608,7 +608,7 @@ class TaskWorkerService
             $options,
             $jobTargetPaths,
             null,  // jobs has no media_file_id column
-            $job->plan,
+            $job->plan(),
             $job->triggerSource,
             $job->origin,
             $job->retryOfJobId,

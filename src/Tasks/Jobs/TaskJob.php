@@ -122,8 +122,8 @@ final readonly class TaskJob
         public int     $resultChanged,
         /** @var array<string, mixed> per-run option overrides decoded from options_json */
         public array   $options,
-        /** @var array<string, mixed> structured per-file plan decoded from plan_json ([] when none) */
-        public array   $plan,
+        /** @var array<string, mixed>|string the structured per-file plan, or the text of plan_json, which {@see plan()} decodes */
+        private array|string $plan,
         public ?int    $workerPid,
         public ?string $cancelRequestedAt,
         public ?string $canceledAt,
@@ -220,6 +220,20 @@ final readonly class TaskJob
     }
 
     /**
+     * The structured per-file plan, or an empty array when the run has none.
+     *
+     * A run read from its row keeps the plan's text and decodes it here, because most readers of a run
+     * never ask for it. The plan of a move of 50,000 files takes over 100 MB once decoded, and the
+     * background runner, which reads the running jobs every few seconds, has 128 MB in all.
+     *
+     * @return array<string, mixed>
+     */
+    public function plan(): array
+    {
+        return is_array($this->plan) ? $this->plan : self::decodeOptions($this->plan, $problem);
+    }
+
+    /**
      * @param array<string, mixed> $row raw SQLite ASSOC row
      * @return Result<self>
      */
@@ -234,7 +248,7 @@ final readonly class TaskJob
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('jobs', 'options_json', RowCast::int($row['id'] ?? null), $problem, 'no options');
         }
-        $plan = self::decodeOptions($row['plan_json'] ?? null, $problem);
+        $plan = self::storedPlan($row['plan_json'] ?? null, $problem);
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('jobs', 'plan_json', RowCast::int($row['id'] ?? null), $problem, 'no plan');
         }
@@ -671,6 +685,20 @@ final readonly class TaskJob
             ];
         }
         return $columns;
+    }
+
+    /**
+     * The text of a stored plan that decodes to a list or an object, or what {@see decodeOptions()}
+     * makes of any other value, with its problem.
+     *
+     * @return array<string, mixed>|string
+     */
+    private static function storedPlan(mixed $value, ?string &$problem): array|string
+    {
+        $problem = null;
+        $text = is_string($value) ? ltrim($value) : '';
+
+        return $text !== '' && in_array($text[0], ['{', '['], true) && json_validate($text) ? $text : self::decodeOptions($value, $problem);
     }
 
     /**

@@ -1461,6 +1461,8 @@ All notable changes to this project are documented here. The format follows
   with. Tabularr now asks once for all of the files, a worker takes its full memory limit before it
   reads the list, and Move Files finds the files of each moved folder in one reading of the list,
   which took about a minute before the first file and again after the last one.
+  Schedules and the folder watcher go on during such a run, where they stopped because the list
+  filled the memory of the process that runs them.
 - **Tasks — A large Move Files, Copy Files, Import Files, or Upload Files run checks each new name
   against its own folder alone.** Each file's new name was checked against every destination of
   the run, so each file of a move of thousands of files took longer than a file of a small move,
