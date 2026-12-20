@@ -376,6 +376,32 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     }
 
     /**
+     * A library that had not read an earlier rename when the marks were saved lists other file names than
+     * the other library, so each file was one item then and is two now. Each mark goes to the file's item
+     * in its own library (Emby 4.9.5, guest 1572, 2026-12-20).
+     */
+    public function testAMarkGoesToTheItemOfItsOwnLibraryWhereTheOtherListedTheFileElsewhere(): void
+    {
+        $this->server->add('6105', '/data/Some Show/S01E05.mkv', 1, 5, 'Listed ahead', series: '901', library: '2');
+        $this->server->mark('1', '5201', new WatchState(true, 2, 100));
+        $this->server->mark('1', '6105', new WatchState(true, 3, 100));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S02E01.mkv', $this->real('S01E05.mkv'));
+        $ledger->release();
+        unset($this->server->items['5201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(0, $outcome->reports[0]['report']->total('not_found'));
+        self::assertSame([2, 3], [$this->server->states['1']['5105']->plays, $this->server->states['1']['6105']->plays]);
+    }
+
+    /**
      * A server of which one library lists the new names and another still the old ones has not read the
      * rename to its end, so the task is not started for it again (Plex, guest 1572, 2026-12-20).
      */

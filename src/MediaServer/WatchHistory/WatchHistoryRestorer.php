@@ -500,6 +500,10 @@ final class WatchHistoryRestorer
      * The item of each mark's own file, wherever a rename took it. The server's series are read
      * anew, because the app may not know the items of the new names yet.
      *
+     * A file that was one item then and is several now goes by the mark's library where that library
+     * has one item for it. Two libraries hold the file so when one of them had not read an earlier rename
+     * at the save and listed it under another name.
+     *
      * @param list<SavedWatchMark> $marks
      * @param array<string, string> $movedFiles
      * @return Result<list<array{SavedWatchMark, WatchItem|null, string}>>
@@ -518,6 +522,12 @@ final class WatchHistoryRestorer
                 $held = $parts->at($movedFiles[$path] ?? $path);
                 if (count($held) === $mark->parts) {
                     return [$mark, $held[$mark->part] ?? null, ''];
+                }
+                $own = $mark->parts === 1 && $mark->libraryId !== ''
+                    ? array_values(array_filter($held, static fn(WatchItem $item): bool => $item->libraryId === $mark->libraryId))
+                    : [];
+                if (count($own) === 1) {
+                    return [$mark, $own[0], ''];
                 }
                 $problem = $held === [] ? $problem : self::SPLIT;
             }
