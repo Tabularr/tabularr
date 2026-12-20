@@ -138,7 +138,7 @@ final readonly class ScanChangeAbsorber
         // The scan handed over the matches of the titles its own relinks emptied before this
         // walk, so the titles this walk's relinks emptied are handed over now, before the
         // connections read the new titles. See EmptiedTitleHandover.
-        $this->emptiedTitleHandover?->handOverOwed(DbClock::now())
+        $this->emptiedTitleHandover?->handOverOwed(DbClock::now(), fn(string $titlePath): bool => $this->scannedFilePipeline->leavesToARun($titlePath, $state))
             ->log($this->resultHandler, __METHOD__);
 
         $walked = self::walkedFolders($folders, $scope, $delta);

@@ -7,6 +7,7 @@ namespace App\Library\Scanner;
 use App\Core\Files\FileTypeService;
 use App\Core\Utils\DbClock;
 use App\Library\Models\ScanStats;
+use App\Library\ValueObjects\LeftFolder;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\MovedEpisodes;
 use App\Library\ValueObjects\TitleMetadata;
@@ -231,6 +232,18 @@ final class ScanState
     }
 
     /** Counts a new or changed file the scan left because it is still being written. */
+    /** Notes a folder this scan left, because a running run takes files from it or puts files into it. */
+    public function noteLeftFolder(LeftFolder $folder): void
+    {
+        $this->stats->noteLeftFolder($folder);
+    }
+
+    /** @return list<string> The folders this scan left to a running run. */
+    public function getLeftFolders(): array
+    {
+        return array_keys(array_merge(...array_values($this->stats->getLeftFolders())));
+    }
+
     public function incrementStillWritten(string $path): void
     {
         $this->stats->incrementStillWritten($path);

@@ -46,6 +46,25 @@ final class CurrentSchema
         FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
     )';
 
+    /**
+     * The folders each running run takes files from or puts files into, which a library scan leaves until
+     * the run is done with them. `folder_key` is the folder in the spelling every reader compares by,
+     * `asked` says a library scan left the folder, and `released` that the run is done with it and the
+     * scan it is owed is being queued. See docs/LIBRARY_SCAN_CONTRACT.md "A scan leaves a running move alone".
+     */
+    public const array JOB_HELD_FOLDERS = [
+        'CREATE TABLE IF NOT EXISTS job_held_folders (
+        folder_key TEXT    NOT NULL,
+        job_id     INTEGER NOT NULL,
+        folder     TEXT    NOT NULL,
+        asked      INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1)),
+        released   INTEGER NOT NULL DEFAULT 0 CHECK (released IN (0, 1)),
+        PRIMARY KEY (folder_key, job_id),
+        FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+    ) WITHOUT ROWID',
+        'CREATE INDEX IF NOT EXISTS idx_job_held_folders_job ON job_held_folders(job_id)',
+    ];
+
     /** The columns of `jobs` that say what a run has in {@see JOB_INPUTS}, so the question reads no list and no plan. */
     public const array JOB_INPUT_MARKS = [
         'target_count' => 'INTEGER NOT NULL DEFAULT 0',
@@ -952,6 +971,10 @@ final class CurrentSchema
         );
 
         $this->db->exec(self::JOB_INPUTS);
+        foreach (self::JOB_HELD_FOLDERS as $sql) {
+            /* sql-identifier: JOB_HELD_FOLDERS holds only literal DDL */
+            $this->db->exec($sql);
+        }
 
         // job_settings holds the option values a run took from a default, and which default
         // gave each one, as one JSON object per job. The task monitor and a staged output's

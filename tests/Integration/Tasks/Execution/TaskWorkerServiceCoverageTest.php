@@ -201,7 +201,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             new EventBuffer(),
             $eventFlusher,
             $events,
-            new TaskJobLifecycle($this->lifecycle, self::createStub(MercurePublisher::class), $handler, $this->logger, $registry, $events, new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class)),
+            new TaskJobLifecycle($this->lifecycle, self::createStub(MercurePublisher::class), $handler, $this->logger, $registry, $events, new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class), self::createStub(\App\Tasks\Jobs\RunFolderHold::class)),
             self::createStub(JobSettingsRepository::class),
             self::createStub(LibraryRepository::class),
             $this->deadline,
@@ -241,6 +241,8 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             }]),
             new \App\Tasks\Execution\RunWait(),
             new \Tests\Support\Tasks\NoWaitingScans(),
+            self::createStub(\App\Tasks\Jobs\RunFolderHold::class),
+            self::createStub(\App\Tasks\System\HeldFolderScans::class),
         );
     }
 

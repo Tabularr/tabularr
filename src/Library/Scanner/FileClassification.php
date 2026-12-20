@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Library\ValueObjects\LeftFolder;
+
 /**
  * The outcome of FileChangeClassifier::classify().
  *
@@ -24,6 +26,7 @@ final readonly class FileClassification
         public ?int         $restoredId = null,
         /** The row the file had at another path, where a changed file at this one is that file. */
         public ?array       $cameFrom = null,
+        public ?LeftFolder  $leftFolder = null,
         public string       $reason = '',
     ) {}
 
@@ -40,6 +43,12 @@ final readonly class FileClassification
     public static function unanswered(string $reason): self
     {
         return new self(FileClass::Unanswered, reason: $reason);
+    }
+
+    /** A file in a folder a running run takes files from or puts files into, which the scan leaves as it is. */
+    public static function held(LeftFolder $folder): self
+    {
+        return new self(FileClass::Held, leftFolder: $folder);
     }
 
     public static function fastPath(): self

@@ -67,9 +67,10 @@ class EmptiedTitleHandover
      * deletes the rows it settled: those whose first title holds no file, and those whose title or
      * line is gone.
      *
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<int> The new titles that took matches.
      */
-    public function handOverOwed(string $now): Result
+    public function handOverOwed(string $now, ?\Closure $isLeft = null): Result
     {
         $read = $this->owed->all();
         if ($read->isFailure()) {
@@ -84,6 +85,13 @@ class EmptiedTitleHandover
             return $titles;
         }
         ['lines' => $titleOf, 'titles' => $known] = $titles->getValue();
+        $left = $isLeft === null ? Result::successWithArray([]) : $this->titlesLeft([...array_values($known), ...array_values($titleOf)], $isLeft);
+        if ($left->isFailure()) {
+            return $left;
+        }
+        $isLeftTitle = array_flip($left->getValue());
+        $rows = array_values(array_filter($rows, static fn(OwedHandover $row): bool =>
+            !isset($isLeftTitle[$known[$row->fromTitleId] ?? 0]) && !isset($isLeftTitle[$titleOf[$row->toItemId] ?? 0])));
 
         // The relinks by title, and for each new title the start of the earliest scan that
         // relinked a file to it, which is the scan that made it when any did.
@@ -141,9 +149,10 @@ class EmptiedTitleHandover
      * the next scan hands it over.
      *
      * @param list<string> $walkedToTheEnd
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<int> The rows deleted.
      */
-    public function forgetWaitingUnder(array $walkedToTheEnd): Result
+    public function forgetWaitingUnder(array $walkedToTheEnd, ?\Closure $isLeft = null): Result
     {
         if ($walkedToTheEnd === []) {
             return Result::successWithInt(0, 'No folder was walked to the end.', LogLevel::Debug);
@@ -182,7 +191,7 @@ class EmptiedTitleHandover
         foreach ($rows as $row) {
             $from = $known[$row->fromTitleId] ?? 0;
             $path = $pathOf[$titleOf[$row->toItemId] ?? 0] ?? '';
-            if ($from === 0 || isset($isEmptied[$from]) || $path === '') {
+            if ($from === 0 || isset($isEmptied[$from]) || $path === '' || ($isLeft !== null && $isLeft($path))) {
                 continue;
             }
             foreach ($walkedToTheEnd as $root) {
@@ -194,6 +203,20 @@ class EmptiedTitleHandover
         }
 
         return $this->owed->forget($waited);
+    }
+
+    /**
+     * Those of the titles whose folder the scan leaves to a running run, which moves their files still.
+     *
+     * @param list<int> $titleIds
+     * @param \Closure(string): bool $isLeft
+     * @return Result<list<int>>
+     */
+    private function titlesLeft(array $titleIds, \Closure $isLeft): Result
+    {
+        $paths = $this->handovers->titlePaths(array_values(array_unique($titleIds)));
+
+        return $paths->isFailure() ? $paths : Result::successWithArray(array_keys(array_filter($paths->getValue(), $isLeft)), '', LogLevel::Debug);
     }
 
     /**

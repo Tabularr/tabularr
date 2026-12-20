@@ -80,6 +80,7 @@ final class GroupCompletionTrackerTest extends TestCase
             $runOptions,
             $launcher ?? self::createStub(MediaManagerRenameLauncher::class),
             new ResultHandler(new SpyLogger()),
+            self::createStub(\App\Tasks\System\HeldFolderScans::class),
         );
     }
 
@@ -92,6 +93,7 @@ final class GroupCompletionTrackerTest extends TestCase
             new RunOptions([]),
             self::createStub(MediaManagerRenameLauncher::class),
             new ResultHandler(new SpyLogger()),
+            self::createStub(\App\Tasks\System\HeldFolderScans::class),
         );
     }
 
@@ -341,6 +343,7 @@ final class GroupCompletionTrackerTest extends TestCase
             new RunOptions([]),
             self::createStub(MediaManagerRenameLauncher::class),
             new ResultHandler(new SpyLogger()),
+            self::createStub(\App\Tasks\System\HeldFolderScans::class),
         );
     }
 

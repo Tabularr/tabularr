@@ -65,11 +65,12 @@ class TitleMerges
      *
      * @param list<int> $missingFileIds The files this scan marked missing.
      * @param array<int, string> $awayMatches Each indexed file this scan matched while its storage listed nothing, with the title folder of the file that matched it.
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<list<string>>
      */
-    public function settle(array $missingFileIds, array $awayMatches, string $now): Result
+    public function settle(array $missingFileIds, array $awayMatches, string $now, ?\Closure $isLeft = null): Result
     {
-        $split = $this->splitReturned($now);
+        $split = $this->splitReturned($now, $isLeft);
         if ($split->isFailure()) {
             return $split;
         }
@@ -100,6 +101,10 @@ class TitleMerges
                 continue;
             }
             [$keptId, $evidence, $keptPath] = $target;
+            // A running run moves files of one of the two, so the scan after it decides.
+            if ($isLeft !== null && $this->leavesOneOf([$titleId, $keptId], $isLeft)) {
+                continue;
+            }
             // The files were moved by another app or a person, so the merge reads as found by the
             // scan that found them, with that scan's log.
             $merged = $this->merge->merge($titleId, $keptId, TitleChangeCause::found(RunEnvironment::jobId()), $evidence, $now)->log($this->resultHandler, __METHOD__);
@@ -112,11 +117,27 @@ class TitleMerges
     }
 
     /**
+     * Whether the scan leaves the folder of one of the titles to a running run.
+     *
+     * @param list<int> $titleIds
+     * @param \Closure(string): bool $isLeft
+     */
+    private function leavesOneOf(array $titleIds, \Closure $isLeft): bool
+    {
+        $facts = $this->merges->findFacts($titleIds)->log($this->resultHandler, __METHOD__);
+        // Both are asked, because each folder the scan leaves is owed a scan of its own.
+        $left = array_filter($facts->isSuccess() ? $facts->getValue() : [], static fn(array $fact): bool => $isLeft($fact['path']));
+
+        return $left !== [];
+    }
+
+    /**
      * Splits each merged title that holds a live file again from the title it is merged into.
      *
+     * @param (\Closure(string): bool)|null $isLeft
      * @return Result<list<string>> The folders of the titles split.
      */
-    private function splitReturned(string $now): Result
+    private function splitReturned(string $now, ?\Closure $isLeft): Result
     {
         $returned = $this->merges->findMergedHoldingFiles();
         if ($returned->isFailure()) {
@@ -124,6 +145,9 @@ class TitleMerges
         }
         $folders = [];
         foreach ($returned->getValue() as [$titleId, $keptId]) {
+            if ($isLeft !== null && $this->leavesOneOf([$titleId, $keptId], $isLeft)) {
+                continue;
+            }
             $split = $this->merge->split($titleId, TitleChangeCause::tabularr(), false, $now)->log($this->resultHandler, __METHOD__);
             if (!$split->isSuccess()) {
                 continue;

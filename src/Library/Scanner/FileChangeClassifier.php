@@ -52,6 +52,7 @@ final class FileChangeClassifier
         private readonly ResultHandler       $resultHandler,
         private readonly DirectoryNameIndex  $directoryNames,
         private readonly TitleMakingFileRule $titleMakingFileRule,
+        private readonly ?RunHeldFolders     $runHeldFolders = null,
     ) {}
 
     /**
@@ -76,7 +77,7 @@ final class FileChangeClassifier
     ): FileClassification {
         $scanned = $this->readScannedFile($filePath);
         if ($scanned === null) {
-            return FileClassification::unreadable(self::statFailureReason($filePath));
+            return $this->heldByARun($filePath) ?? FileClassification::unreadable(self::statFailureReason($filePath));
         }
         // A side file whose loose film the database did not answer about keeps its row as it is.
         if ($scanned instanceof Result) {
@@ -94,6 +95,12 @@ final class FileChangeClassifier
             }
 
             return FileClassification::fastPath();
+        }
+
+        // This is asked once the disk was read, because a run writes a folder down before it touches it.
+        $held = $this->heldByARun($filePath);
+        if ($held !== null) {
+            return $held;
         }
 
         // The live row at this path is asked first. A file that changed at its own path is that
@@ -168,6 +175,21 @@ final class FileChangeClassifier
     }
 
     // The private helpers.
+
+    /**
+     * The answer for a file in a folder a running run holds, or null for any other file. A file whose
+     * folder the database did not answer about keeps its row as it is.
+     */
+    private function heldByARun(string $filePath): ?FileClassification
+    {
+        $left = $this->runHeldFolders?->leave($filePath);
+        if ($left?->isFailure() === true) {
+            return FileClassification::unanswered($left->getMessage());
+        }
+        $folder = $left?->getValue();
+
+        return $folder === null ? null : FileClassification::held($folder);
+    }
 
     /**
      * A file at the path of its own live row. The same size and modification time mean only

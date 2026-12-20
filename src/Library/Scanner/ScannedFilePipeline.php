@@ -207,6 +207,7 @@ class ScannedFilePipeline
         private readonly ?FileNameIndexPause $fileNameIndexPause = null,
         private readonly ?RenumberedFileAnswers $renumberedAnswers = null,
         private readonly ?FileStillWritten $stillWritten = null,
+        private readonly ?RunHeldFolders $runHeldFolders = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -685,6 +686,7 @@ class ScannedFilePipeline
         $this->reportUnreadableFiles($state, $unopenedLinks);
         $this->recordTaggedSubfolders($state);
         $nfoWalk?->finish([
+            ...$state->getLeftFolders(),
             ...array_keys($unreadableDirectories),
             ...array_keys($danglingLinks),
             ...array_keys($storageGone),
@@ -837,9 +839,29 @@ class ScannedFilePipeline
                 $firstFiles[$titlePath] = $filePath;
             }
         }
+        $firstFiles = array_filter($firstFiles, fn(string $filePath): bool => !$this->leavesToARun($filePath, $state));
         if ($firstFiles !== []) {
             $this->movedTitleClaims->claim($firstFiles, DbClock::now());
         }
+    }
+
+    /**
+     * Whether a running run takes files from the folder of this path or puts files into it, which is
+     * asked once the disk was read. A folder the database did not answer about is left too, and the
+     * next scan reads it. See {@see RunHeldFolders}.
+     */
+    public function leavesToARun(string $path, ScanState $state): bool
+    {
+        $left = $this->runHeldFolders?->leave($path)->log($this->resultHandler, __METHOD__);
+        if ($left === null) {
+            return false;
+        }
+        $folder = $left->isSuccess() ? $left->getValue() : null;
+        if ($folder !== null) {
+            $state->noteLeftFolder($folder);
+        }
+
+        return $left->isFailure() || $folder !== null;
     }
 
     /**
@@ -932,6 +954,12 @@ class ScannedFilePipeline
                 // The classifier logged the failed read. The file was counted as seen above, so
                 // its row is not marked missing, and the next scan classifies it again.
                 $this->logger->verbose('Left as it is, because the database did not answer about it: ' . LogText::path($filePath), LogChannel::LIBRARY_SCAN);
+                return;
+
+            case FileClass::Held:
+                \assert($classification->leftFolder !== null);
+                $state->noteLeftFolder($classification->leftFolder);
+                $this->logger->verbose(sprintf('Left as it is, because task #%d moves files in its folder: %s', $classification->leftFolder->jobId, LogText::path($filePath)), LogChannel::LIBRARY_SCAN);
                 return;
 
             case FileClass::FastPath:
@@ -2748,6 +2776,10 @@ class ScannedFilePipeline
                 $retire === '' ? '' : ' ' . $retire,
             ), LogChannel::LIBRARY_SCAN);
         }
+
+        // A file that a running run moved away is not missing. Its row goes along when the run writes its
+        // new path, and the scan after the run reads the folder.
+        $missingPaths = array_values(array_filter($missingPaths, fn(string $path): bool => !$this->leavesToARun($path, $state)));
 
         $this->retireExcludedPaths($excludedPaths, $state);
         $state->noteFoundMissing($missingPaths);
