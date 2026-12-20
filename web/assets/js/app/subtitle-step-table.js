@@ -52,6 +52,8 @@ const step = {
     undone: new Map(),
     /** @type {Map<string, EditedCue[]>} the whole cue list a person left in the Edit step */
     cues: new Map(),
+    /** @type {Set<string>} the subtitles whose file's cues the Edit step holds */
+    held: new Set(),
     /** @type {Map<string, {size: number, mtime: number}>} */
     fingerprints: new Map(),
     /** @type {Map<string, string>} */
@@ -81,6 +83,7 @@ export function beginStep(action, keys) {
     step.edits.clear();
     step.undone.clear();
     step.cues.clear();
+    step.held.clear();
     step.fingerprints.clear();
     step.previewRefused.clear();
     step.received.clear();
@@ -131,7 +134,7 @@ export function keepEdits(routes) {
     let unsaved = 0;
     step.cues.forEach((cues, key) => {
         const job = String(routes.find((route) => route.job && route.sources?.includes(key))?.job?.job_id ?? "");
-        asked.set(key, {job, cues: cues.map((cue) => ({...cue})), fingerprint: step.fingerprints.get(key)});
+        asked.set(key, {job, cues: [...cues], fingerprint: step.fingerprints.get(key)});
         unsaved += job === "" ? 1 : 0;
     });
     return unsaved;
@@ -459,7 +462,9 @@ export function setUndone(key, identities, leftOut) {
 
 /**
  * One cue as the Edit step leaves it: its start and end in milliseconds, its text, and the key of
- * the cue of the file it came from, or an empty string for a cue the person inserted.
+ * the cue of the file it came from, or an empty string for a cue the person inserted. A cue is never
+ * changed in place, because the lists, the undo history, and the rows of the Edit step share it: a
+ * change puts a new cue in its place.
  *
  * @typedef {{start: number, end: number, text: string, from: string}} EditedCue
  */
@@ -475,14 +480,24 @@ export function setCues(key, cues) {
     if (cues === null) {
         step.cues.delete(key);
     } else {
-        step.cues.set(key, cues.map((cue) => ({...cue})));
+        step.cues.set(key, [...cues]);
     }
 }
 
 /** @param {string} key @returns {EditedCue[] | null} the cue list a person left for one subtitle, or null for the file's own */
 export function cuesOf(key) {
     const cues = step.cues.get(key);
-    return cues ? cues.map((cue) => ({...cue})) : null;
+    return cues ? [...cues] : null;
+}
+
+/**
+ * Notes that the page holds the cues of this subtitle's file, so the server leaves them out when it
+ * draws the Edit step again and the file is still the one they were read from.
+ *
+ * @param {string} key
+ */
+export function setHeld(key) {
+    step.held.add(key);
 }
 
 /**
@@ -629,7 +644,7 @@ export function applySources() {
  * ones, for Label the row whose cues it lists, and for a previewed action the options, the
  * preset and the focus.
  *
- * @returns {{sources: Array<StepSource>, excluded: string[], selected: string[], options?: Record<string, unknown>, preset?: string, focus?: string}}
+ * @returns {{sources: Array<StepSource>, excluded: string[], selected: string[], options?: Record<string, unknown>, preset?: string, focus?: string, held_cues?: string[]}}
  */
 export function stepRequest() {
     if (step.action === "upload") {
@@ -651,7 +666,23 @@ export function stepRequest() {
         return {...request, focus: step.focused, ...(Object.keys(step.options).length === 0 ? {} : {options: stepOptions()})};
     }
     const preview = {...request, options: stepOptions(), preset: step.preset, focus: step.focus};
+    if (step.action === "edit") {
+        return {...preview, sources: request.sources.map(summaryOf), held_cues: [...step.held]};
+    }
     return step.action === "fix" ? {...preview, preview_refused: Object.fromEntries(step.previewRefused)} : preview;
+}
+
+/**
+ * An edited subtitle as the request for step 2 names it. Step 2 only shows whether a person edited it
+ * and whether a cue with text is left, so one such cue stands for a list of thousands. The Apply sends
+ * the whole list.
+ *
+ * @param {StepSource} source
+ * @returns {StepSource}
+ */
+function summaryOf(source) {
+    const left = source.cues?.find((cue) => cue.text.trim() !== "");
+    return left ? {...source, cues: [left]} : source;
 }
 
 /**

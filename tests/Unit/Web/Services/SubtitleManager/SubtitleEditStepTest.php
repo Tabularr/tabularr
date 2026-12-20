@@ -78,6 +78,26 @@ final class SubtitleEditStepTest extends TestCase
         self::assertFalse($answer['results'][$key]['changed']);
     }
 
+    /** A page that holds the cues of the file gets none of them again, so a redraw of a long file is quick, until the file changes. */
+    public function testTheCuesThePageHoldsAreLeftOutWhileTheFileIsTheSame(): void
+    {
+        $key = $this->externalKey('.en.srt');
+        $inventory = new SubtitleInventory([$this->locator()->locate($key)->getValue()->video], [], [], false);
+        $first = $this->answerOf($key, $inventory);
+        $fingerprint = $first['results'][$key]['fingerprint'];
+
+        $held = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], [$key]);
+        self::assertNotNull($fingerprint);
+        $changed = $this->answerOf($key, $inventory, ['fingerprint' => ['size' => $fingerprint['size'] + 1, 'mtime' => $fingerprint['mtime']]], [], [$key]);
+        $another = $this->answerOf($key, $inventory, ['fingerprint' => $fingerprint], [], ['external:7:/media/other.srt']);
+
+        self::assertFalse($first['panel']['cuesHeld']);
+        self::assertSame(['ready', true, []], [$held['panel']['state'], $held['panel']['cuesHeld'], $held['panel']['cues']]);
+        self::assertSame($fingerprint, $held['results'][$key]['fingerprint']);
+        self::assertSame([false, $first['panel']['cues']], [$changed['panel']['cuesHeld'], $changed['panel']['cues']]);
+        self::assertSame([false, $first['panel']['cues']], [$another['panel']['cuesHeld'], $another['panel']['cues']]);
+    }
+
     /** The warnings of an MP4 are drawn only for a subtitle that goes into one. */
     public function testOnlyATrackInsideAnMp4ShowsOneCueAtATime(): void
     {
@@ -93,7 +113,7 @@ final class SubtitleEditStepTest extends TestCase
         self::assertSame(['mkv' => false, 'mp4' => true, 'm4v' => true, 'mov' => true], $shown);
     }
 
-    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>} */
+    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>} */
     private function panel(string $key): array
     {
         $located = $this->locator()->locate($key);
@@ -102,7 +122,7 @@ final class SubtitleEditStepTest extends TestCase
         return $this->panelOf($key, new SubtitleInventory([$located->getValue()->video], [], [], false));
     }
 
-    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>} */
+    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>} */
     private function waitingPanel(string $copy): array
     {
         $video = $this->locator()->locate($this->externalKey('.en.srt'))->getValue()->video;
@@ -111,7 +131,7 @@ final class SubtitleEditStepTest extends TestCase
         return $this->panelOf($source->key(), new SubtitleInventory([new VideoSubtitles($video->videoId, $video->path, $video->titleName, $video->season, $video->episodes, $video->entryTitle, $video->runtimeSeconds, $video->fingerprint, [$source])], [], [], false));
     }
 
-    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>} */
+    /** @return array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>} */
     private function panelOf(string $key, SubtitleInventory $inventory): array
     {
         return $this->answerOf($key, $inventory)['panel'];
@@ -120,9 +140,10 @@ final class SubtitleEditStepTest extends TestCase
     /**
      * @param array<string, mixed> $choices what the page sends beside the subtitle's key
      * @param list<array{key: string, reason: string}> $refused
-     * @return array{panel: array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<array{key: string, start: int, end: int, text: string}>}, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}>, focus: string}
+     * @param list<string> $held
+     * @return array{panel: array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<array{key: string, start: int, end: int, text: string}>}, results: array<string, array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}>, focus: string}
      */
-    private function answerOf(string $key, SubtitleInventory $inventory, array $choices = [], array $refused = []): array
+    private function answerOf(string $key, SubtitleInventory $inventory, array $choices = [], array $refused = [], array $held = []): array
     {
         $trackText = self::createStub(SubtitleTrackText::class);
         $trackText->method('read')->willReturn(Result::successWithString(self::SRT_TEXT));
@@ -138,6 +159,6 @@ final class SubtitleEditStepTest extends TestCase
         $request = SubtitleApplyRequest::fromArray(['action' => 'edit', 'sources' => [['key' => $key, ...$choices]], 'options' => []]);
         self::assertTrue($request->isSuccess(), $request->getMessage());
 
-        return $step->panel($request->getValue(), new SubtitleApplyRouting([], $refused), $inventory, [], $key);
+        return $step->panel($request->getValue(), new SubtitleApplyRouting([], $refused), $inventory, [], $key, $held);
     }
 }

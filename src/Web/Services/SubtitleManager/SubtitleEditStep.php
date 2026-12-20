@@ -29,13 +29,16 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * The editor keeps a person's cues in the page, so a redraw draws the person's list over the
  * file's own. The panel reads the file each time, so a list from an earlier version of the file
  * shows as the file is now once the person starts again, and the task that writes the list refuses
- * one whose cues the file no longer holds. The panel names the format, because the editor writes the
+ * one whose cues the file no longer holds. A redraw that only brings the list on the left and the
+ * footer up to date names the subtitles whose file's cues the page holds, and `cuesHeld` says that the
+ * focused one's file is still the one they came from, so its cues are neither read nor sent again,
+ * which a file of thousands would take seconds for. The panel names the format, because the editor writes the
  * text of a WebVTT cue for the video as the file will hold it, and whether the subtitle goes into a
  * video that shows one cue at a time, whose overlapping cues a save shortens and joins.
  *
  * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
- * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<EditCue>}
+ * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<EditCue>}
  */
 final readonly class SubtitleEditStep
 {
@@ -60,9 +63,10 @@ final readonly class SubtitleEditStep
 
     /**
      * @param list<string> $excluded
+     * @param list<string> $held the subtitles whose file's cues the page holds
      * @return array{panel: EditPanel, results: array<string, RowResult>, focus: string}
      */
-    public function panel(SubtitleApplyRequest $request, SubtitleApplyRouting $routing, SubtitleInventory $inventory, array $excluded, string $focus): array
+    public function panel(SubtitleApplyRequest $request, SubtitleApplyRouting $routing, SubtitleInventory $inventory, array $excluded, string $focus, array $held = []): array
     {
         $refused = array_column($routing->refused, 'key');
         $keys = [];
@@ -108,6 +112,7 @@ final readonly class SubtitleEditStep
             'language' => $source->languageCode ?? '',
             // A waveform read the strip waits for says how far it got, and when it ended, here.
             'mercureUrl' => $video === null ? '' : $this->mercureSettings->subscribeUrl([MercureTopics::waveforms($video->videoId)]),
+            'cuesHeld' => false,
             'cues' => [],
         ];
         if ($source === null || $video === null) {
@@ -127,6 +132,14 @@ final readonly class SubtitleEditStep
 
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
+        $fingerprint = $read->fingerprint;
+        $sent = array_find($request->selections, static fn(SubtitleApplySelection $selection): bool => $selection->key === $focus)?->fingerprint();
+        if (in_array($focus, $held, true) && $fingerprint !== null && $sent !== null && $sent->equals($fingerprint)) {
+            $panel['state'] = 'ready';
+            $panel['cuesHeld'] = true;
+
+            return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+        }
         // A track is named by its format, because its path is the video that holds it.
         $cues = $this->cueEditor->cues($read->text, $source->isExternal() ? $source->path : 'track.' . $read->extension)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
@@ -138,7 +151,6 @@ final readonly class SubtitleEditStep
         }
         $panel['state'] = 'ready';
         $panel['cues'] = $cues->getValue();
-        $fingerprint = $read->fingerprint;
         if (isset($results[$focus])) {
             $results[$focus]['fingerprint'] = $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime];
         }
