@@ -799,8 +799,11 @@ read out of the new video first sends its event when it is ready. A video that p
 the trash until then.
 
 Every other page that names a file by its ID goes on in the same way: `CurrentFile` gives the routes of the
-file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place. The
-pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were given. The
+file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place, and
+so it does for the Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs, their forms included, and for
+a run started on the files of a page. `ReplacedFileRoutesTest` sends each of them the ID of a file a run replaced.
+The pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were
+given, and so does a request about a run's own file, such as a row of the task monitor or of Staged Files. The
 detail panel asks `CurrentFile` only when the file it read is no longer live, because the panel is a request a person
 waits on, so the panel of a live file reads nothing more.
 
