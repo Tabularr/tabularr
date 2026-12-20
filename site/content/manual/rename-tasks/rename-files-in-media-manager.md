@@ -38,7 +38,15 @@ The task asks Sonarr or Radarr to rescan each title, waits for the rescan, reads
 
 ### Undo
 
-The task keeps no list of its renames, so it has no *Undo Rename*. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash). To go back, change the naming format back in Sonarr or Radarr and run the task again.
+*Undo Rename* in the task monitor gives every file the run renamed its old name back, its subtitles and other sidecars included. Tabularr renames the files on the disk and asks Sonarr or Radarr to rescan each title, so they learn the old names there. It changes names alone: a file that [Reorder Files](/manual/media-table/episode-orders#reorder-files) moved to another episode stays on that episode in Sonarr. Each file's [File History](/manual/tasks/file-history) shows it as *Renamed*, with the old name on the version before. Nothing goes to [the trash](/manual/tasks/trash).
+
+### Files that trade names
+
+Two files can each get the name that the other one has, as when you swap two episodes in [Reorder Files](/manual/media-table/episode-orders#reorder-files), and three or more can pass their names on in a ring. Sonarr and Radarr rename no file to a name that another file has. The task therefore puts one of the files in a hidden folder beside it for a moment, has Sonarr or Radarr rename the others, and then that one. Each file is renamed once, so its history in Sonarr and in Tabularr shows one rename.
+
+The hidden folder has a name that ends in `.trading-names`, and no app takes a file in it for an episode. It is gone when the run ends. While Sonarr moves files to other episodes, their subtitles and other sidecars wait in such a folder as well, because Sonarr deletes the ones it knows of when it moves an episode file.
+
+When a file that gets no new name in the run has the name, both files keep their names, and the task lists the file with "Another file is named …, so both files keep their names". Rename or remove the other file, and run the task again.
 
 ## What it needs
 
@@ -97,6 +105,10 @@ A busy Sonarr can take longer than the task waits. The file is then skipped with
 ### Folders beside a video
 
 Sonarr and Radarr leave a folder with the video's name and `.trickplay` after it, where Jellyfin keeps its seek previews, and a folder with the video's name inside `Subs`, such as `Subs/Lanternfish - S02E01 - Deep Water`, where they are, so Tabularr renames each of them after the video, as {task:3b3ffe32} does. A folder that two videos with the same name share, such as an `.mkv` and an `.mp4`, stays. Tabularr's library follows the subtitles and other files that Sonarr or Radarr renamed itself to their new names, so the next library scan counts none of them as missing.
+
+### A run stopped while files trade names
+
+When Tabularr or the computer stops while a file waits in the hidden folder, the next run of any task that changes files gives every file a name of its own before it starts on its own files: the new name where the trade had begun, and the old one where it had not. Subtitles and other sidecars go with their videos. Until then the file does not show in Sonarr, Radarr, or a media server. Sonarr can list a file of such a trade twice until its next scan of the series.
 
 ### A run stopped between a video and its subtitles
 
