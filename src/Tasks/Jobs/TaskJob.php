@@ -223,8 +223,8 @@ final readonly class TaskJob
      * The structured per-file plan, or an empty array when the run has none.
      *
      * A run read from its row keeps the plan's text and decodes it here, because most readers of a run
-     * never ask for it. The plan of a move of 50,000 files takes over 100 MB once decoded, and the
-     * background runner, which reads the running jobs every few seconds, has 128 MB in all.
+     * never ask for it. The plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once
+     * decoded, and the background runner, which reads the running jobs again and again, has 128 MB in all.
      *
      * @return array<string, mixed>
      */
