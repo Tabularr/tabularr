@@ -377,7 +377,9 @@ lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block
 before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
 most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
 share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
-without the `WEBVTT` header gets it.
+without the `WEBVTT` header gets it. `FixPreview` reads a WebVTT file the same way, so the Fix step of
+Edit Subtitles shows Before and After as the cues of that SRT copy and the After text as the WebVTT
+the task writes, and `FixPreviewTest` holds the two to the same bytes.
 
 ## Cleaning options
 
@@ -604,7 +606,8 @@ times, and ends a fixed neighbor the run lengthened into a held cue where the he
 but never before the neighbor's own source started or after it ended. The cues of one left out
 change trace to every source cue of that change, so the preview shows the change as one row.
 `FixPreview` writes the result as `srtText`, and Fix Subtitle Files writes those bytes for a plan
-entry that holds a cue, so the file is the preview the person approved. Fix Embedded Subtitles
+entry that holds a cue, a WebVTT file's written back as WebVTT, so the file is the preview the person
+approved. Fix Embedded Subtitles
 runs through `FixPreview` already. Clean takes an edit as a Keep choice for its cue, so the
 cleaner never removes it, and gives the cue the person's text after the ad detection, with the
 reason `CuesEditedByHand`.

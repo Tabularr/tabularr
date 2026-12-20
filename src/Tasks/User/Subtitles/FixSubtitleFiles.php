@@ -600,7 +600,8 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      */
     private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds, ?WebVttWriteBack $webVtt): Result
     {
-        $preview = $this->fixPreview->fromText($webVtt?->cuesAsSrt() ?? $source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
+        // The preview reads a WebVTT file as this task does, through the SRT copy of its cues.
+        $preview = $this->fixPreview->fromText($source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
         if ($preview->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle')->withCause($preview);
         }

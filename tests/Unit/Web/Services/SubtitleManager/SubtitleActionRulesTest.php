@@ -67,7 +67,7 @@ final class SubtitleActionRulesTest extends TestCase
         yield 'SRT' => ['srt', 'mkv', ['', '', '', '', '', '', '', $external, '', '']];
         yield 'ASS' => ['ass', 'mkv', ['', '', $fix, '', '', '', $cover, $external, '', '']];
         yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
-        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', '', $cover, $external, '', '']];
+        yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, '', '', '', '', $cover, $external, '', '']];
         yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $image, $external, '', '']];
         yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
         yield 'SRT beside an AVI' => ['srt', 'avi', ['', '', '', '', '', '', '', $external, '', '']];

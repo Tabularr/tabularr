@@ -65,7 +65,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 |---|---|
 | *Label* | Sets the language, role, and flags, the title of an embedded track, and renames an external file to match |
 | *Clean* | Removes the advertisements and credits that subtitle sites add, and you can choose which cues go |
-| *Fix* | Repairs the timing, line breaks, and placement |
+| *Fix* | Repairs the timing, line breaks, and placement of an SRT or WebVTT file or an SRT track |
 | *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT, ASS, SSA, or WebVTT subtitle |
 | *Basic Sync* | Moves every cue earlier or later, and changes the speed for a subtitle timed to another frame rate |
 | *Convert* | Changes the subtitle to another format |
