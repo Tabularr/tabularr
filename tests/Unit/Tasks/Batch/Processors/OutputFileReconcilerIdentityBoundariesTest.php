@@ -472,7 +472,27 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
         self::assertSame([['softDeleteFile', 10], ['purgeByMediaFileIds', [10]]], $this->calls);
         self::assertSame(['inputId' => 10, 'outputId' => null], $runHistoryIds[spl_object_id($item)]);
         self::assertCount(1, $facts);
-        self::assertSame(MediaMutationKind::Trashed, $facts[0]->kind);
+        self::assertSame([MediaMutationKind::Trashed, '/library/Show'], [$facts[0]->kind, $facts[0]->leftFolder]);
+    }
+
+    /** The library closes the record of a file that a move took out of it, so an open table lets its row go. */
+    public function testAMoveOutOfEveryLibraryIsReportedWithTheFolderTheFileLeft(): void
+    {
+        $item = $this->item('/library/Show/Episode.mkv', mediaFileId: 10);
+        $context = $this->contextFor($item, (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->withOutput(new OutputFile($this->existingFile('moved.mkv'), OutputKind::Move))
+            ->build());
+        $runHistoryIds = [];
+        $facts = [];
+
+        $this->reconciler(
+            replacementIds: ['old_media_file_id' => 0, 'new_media_file_id' => 0],
+            titlePath: '',
+        )->reconcile([$item], $context, $runHistoryIds, $facts);
+
+        self::assertCount(1, $facts);
+        self::assertSame([MediaMutationKind::Moved, 10, [], '/library/Show'], [$facts[0]->kind, $facts[0]->sourceMediaFileId, $facts[0]->newMediaFileIds, $facts[0]->leftFolder]);
     }
 
     /**
@@ -704,12 +724,13 @@ final class OutputFileReconcilerIdentityBoundariesTest extends TestCase
         array $replacementIds,
         ?array $consumedIdentity = null,
         ?array $moveIds = null,
+        string $titlePath = '/library/Show',
         array $registeredIds = [],
         ?array $sidecarPayload = null,
         ?MediaInfoService $mediainfoService = null,
     ): OutputFileReconciler {
         $titlePathResolver = self::createStub(TitlePathResolver::class);
-        $titlePathResolver->method('getTitlePath')->willReturn('/library/Show');
+        $titlePathResolver->method('getTitlePath')->willReturn($titlePath);
 
         $mediaManagerSatelliteRepository = self::createStub(MediaManagerSatelliteRepository::class);
         $mediaManagerSatelliteRepository->method('carryOverFile')->willReturnCallback(

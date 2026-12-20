@@ -180,7 +180,8 @@ final class TasksDefinitions
                 ->constructorParameter('listingReader', get(\App\Library\Files\LibraryListingReader::class)),
             OutputFileReconciler::class => autowire()
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
-                ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class)),
+                ->constructorParameter('renumberedFiles', get(\App\Tasks\Batch\Processors\RenumberedFilesFollowUp::class))
+                ->constructorParameter('returningFiles', get(\App\Library\Services\ReturningFiles::class)),
             DiscoveredFilesRecorder::class                    => autowire(),
             BatchProgressBridge::class                        => autowire(),
             WorkerBatchProgressListenerFactory::class         => autowire(),

@@ -280,7 +280,7 @@ final class GateTools
         }
         $grouped = array_values(array_filter(
             $files,
-            fn(string $file): bool => str_contains((string) file_get_contents($this->tree . '/' . $file), 'Group(ChildPhp::GROUP)'),
+            $this->isOfPackagePhp(...),
         ));
         if ($grouped === []) {
             return null;
@@ -308,6 +308,15 @@ final class GateTools
             limit: 300,
             ids: $ids,
         );
+    }
+
+    /**
+     * Whether a test file carries the package-php group. The attribute begins its line, so a test
+     * that only writes it in a text, as the gate's own does, is not of the group.
+     */
+    private function isOfPackagePhp(string $file): bool
+    {
+        return preg_match('/^\s*#\[Group\(ChildPhp::GROUP\)\]/m', (string) file_get_contents($this->tree . '/' . $file)) === 1;
     }
 
     /** Whether `$name` is a run of grouped tests under another PHP than the gate's own. */
@@ -347,7 +356,7 @@ final class GateTools
      */
     public function notSetUp(array $files): array
     {
-        $grouped = array_filter($files, fn(string $file): bool => str_contains((string) file_get_contents($this->tree . '/' . $file), 'Group(ChildPhp::GROUP)'));
+        $grouped = array_filter($files, $this->isOfPackagePhp(...));
 
         return GateEnvironment::value('GATE_PACKAGE_PHP') === '' && $grouped !== []
             ? ['The ' . count($grouped) . ' test files of the package-php group did not run their children under the Linux package\'s PHP, because GATE_PACKAGE_PHP is not set on this machine.']

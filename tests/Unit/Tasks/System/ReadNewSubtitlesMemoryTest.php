@@ -123,6 +123,7 @@ final class ReadNewSubtitlesMemoryTest extends TestCase
             $facts,
             self::createStub(NewSubtitlesNotifier::class),
             new NoScanRuns(),
+            new \Tests\Support\Tasks\FixedBackgroundRoom(),
             new SystemMonotonicClock(),
             self::createStub(RunOptions::class),
             new ResultHandler($logger),

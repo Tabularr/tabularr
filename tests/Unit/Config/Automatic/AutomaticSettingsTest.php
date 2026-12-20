@@ -121,7 +121,7 @@ final class AutomaticSettingsTest extends TestCase
 
     /**
  * The second cap, and the reason it is not redundant with the CPU one
- * (docs/PACKAGING.md "Give it at least 256 MB"). A NAS app UI hands out a MEMORY cap far more readily
+ * (docs/PACKAGING.md "Give it at least 1 GB"). A NAS app UI hands out a MEMORY cap far more readily
  * than a CPU one and leaves the core count alone, so an 8-core host still reads 8
  * cores here. Asks for 4 workers, and gets the container killed.
  */

@@ -26,6 +26,7 @@ import {onMediaGrid} from "app/media-grid";
 import {dismissToast, toast} from "app/toast";
 import {pushLayer} from "app/escape-layers";
 import {toForwardSlashes} from "app/client-paths";
+import {foldersAndAbove, holdFocus} from "app/grid-removal";
 
 const log = createLogger("grid-tree", "The tree view on the canvas grid: opening folders and their children");
 
@@ -45,6 +46,9 @@ export const EXPAND_PART_ROWS = 5000;
 
 /** The message type of the row that says why a folder's children could not be listed. */
 const LISTING_FAILED = "error";
+
+/** The most changed folders listed again one by one from the inside out, see `refreshFolders()`. */
+const FOLDERS_LISTED_SINGLY = 8;
 
 /**
  * The row an opened folder shows when its children could not be listed: the server's reason,
@@ -203,6 +207,19 @@ export class TreeModel {
     }
 
     /**
+     * Lets go of a folder that left the tree, with all that was loaded below it, so a folder that
+     * comes back at its path later is listed afresh.
+     *
+     * @param {string} path
+     */
+    drop(path) {
+        this.forget(path);
+        this.children.delete(path);
+        this.open.delete(path);
+        this.folders.delete(path);
+    }
+
+    /**
      * The rows the grid shows: each root, and below each open folder its children, in order.
      *
      * @returns {GridRow[]}
@@ -274,7 +291,13 @@ export class GridTree {
         this.restore = restore;
         this.markClosed([...this.model.folders.keys()].filter((path) => !this.model.isOpen(path)));
         this.applyRestore([...this.model.folders.keys()]);
-        grid.onListRefresh((ids) => this.refresh(ids));
+        grid.onListRefresh((ids, folders = []) => {
+            if (folders.length > 0) {
+                void this.refreshFolders(folders, ids ?? []);
+            } else {
+                this.refresh(ids);
+            }
+        });
         // A row the grid replaces, such as a folder Check Files on Disk marks missing, stays
         // replaced when a folder opens or closes and the grid takes the tree's rows again.
         grid.onReplace((row) => this.model.replace(row));
@@ -337,6 +360,49 @@ export class GridTree {
         }
     }
 
+    /**
+     * Lists the folders again that files left or came to, and the folders above a folder that may
+     * have gone or come, because only the listing of the folder above says whether its row stays.
+     * A few folders are listed from the inside out, as far as the first that still holds
+     * something. Many are listed from the outside in, so one listing of a library takes out every
+     * folder a run emptied in it.
+     *
+     * @param {string[]} folders
+     * @param {string[]} ids the files that went, whose folders are among them
+     * @returns {Promise<void>}
+     */
+    async refreshFolders(folders, ids) {
+        const changed = new Set([...folders, ...this.rowsById(ids).map((row) => String(row.attrs.parent_path ?? "")).filter((path) => path !== "")]);
+        const going = new Set([...ids, ...foldersAndAbove(changed)]);
+        const handOn = holdFocus(this.grid, going);
+        if (changed.size <= FOLDERS_LISTED_SINGLY) {
+            for (const folder of changed) {
+                let path = toForwardSlashes(folder).replace(/\/+$/, "");
+                let done = false;
+                while (!done && path !== "" && !this.grid.signal.aborted) {
+                    done = this.model.isOpen(path) && await this.relist(path) > 0;
+                    path = path.slice(0, Math.max(0, path.lastIndexOf("/")));
+                }
+            }
+        } else {
+            const byDepth = [...going].filter((path) => this.model.isOpen(path)).sort((left, right) => left.length - right.length);
+            for (const path of byDepth) {
+                // A listing above may have taken the folder out, or the reader closed it meanwhile.
+                if (this.model.isOpen(path) && !this.grid.signal.aborted) {
+                    await this.relist(path);
+                }
+            }
+        }
+        for (const path of going) {
+            if (!this.model.isOpen(path)) {
+                // A closed folder lists its children afresh when it is opened.
+                this.model.forget(path);
+                this.model.children.delete(path);
+            }
+        }
+        handOn((id) => this.grid.indexOfId(id) >= 0);
+    }
+
     /** @returns {GridRow[]} */
     rowsOnScreen() {
         const {first, count} = this.grid.visibleRange();
@@ -374,17 +440,18 @@ export class GridTree {
     /**
      * Fetches an open folder's children again and puts them in place of the ones it had. One
      * listing of a folder runs at a time, and a change that comes during it lists it once more.
+     * The first row on screen that stays keeps its place, and with none the next row takes the top.
      *
      * @param {string} path
-     * @returns {Promise<void>}
+     * @returns {Promise<number>} how many rows the folder holds now, or 1 when no listing says
      */
     async relist(path) {
         if (this.fetching.has(path)) {
-            return;
+            return 1;
         }
         if (this.relisting.has(path)) {
             this.relistAgain.add(path);
-            return;
+            return 1;
         }
         const folder = this.model.folders.get(path);
         this.relisting.add(path);
@@ -399,17 +466,27 @@ export class GridTree {
             const closed = rows
                 .filter((row) => row.kind === "folder" && this.model.folders.has(String(row.id)) && !this.model.isOpen(String(row.id)))
                 .map((row) => String(row.id));
+            const listed = new Set(rows.map((row) => String(row.id)));
+            for (const row of this.model.children.get(path) || []) {
+                if (row.kind === "folder" && !listed.has(String(row.id))) {
+                    this.model.drop(String(row.id));
+                }
+            }
             this.model.add(rows, path);
             closed.forEach((child) => this.model.open.delete(child));
             const children = rows.filter((row) => row.kind === "folder").map((row) => String(row.id));
             this.markClosed(children.filter((child) => !this.model.isOpen(child)));
-            const top = this.grid.rowAt(this.grid.visibleRange().first);
-            this.grid.setRows(this.model.shown(), {keep: top === null ? undefined : top.id, added: rows});
+            const shown = this.model.shown();
+            const staying = new Set(shown.map((row) => String(row.id)));
+            const best = this.grid.anchorCandidates().find(({row}) => staying.has(String(row.id)));
+            this.grid.setRows(shown, {keep: best?.row.id, offset: best?.offset, added: rows});
             this.applyRestore(children);
         }
         if (this.relistAgain.delete(path)) {
-            await this.relist(path);
+            return this.relist(path);
         }
+
+        return rows === null ? 1 : rows.length;
     }
 
     /**

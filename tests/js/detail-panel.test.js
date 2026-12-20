@@ -18,6 +18,7 @@ import {
     openDetailForFile,
     nextBackdropImage,
 } from 'app/detail-panel';
+import {focusRowKey, getFocusedKey} from 'app/row-focus';
 import { appState } from 'app/state';
 import {installActionDelegation} from 'app/actions';
 import {forgetAskedPictures} from 'app/picture-retry';
@@ -686,6 +687,45 @@ describe('a live update of the row the panel shows', () => {
 
         await vi.waitFor(() => expect(panel.innerHTML).toBe(''));
         expect(appState.activeDetailRowId).toBeNull();
+    });
+
+    it('leaves the focus with the row that took it from the file that went', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        const panel = await openFile(fetchMock);
+        fetchMock.mockImplementation(async () => page('<p role="alert">File not found.</p>', 404));
+        focusRowKey('305');
+        redrawn([304]);
+        await vi.waitFor(() => expect(panel.innerHTML).toBe(''));
+        expect(getFocusedKey()).toBe('305');
+
+        await openFile(fetchMock);
+        fetchMock.mockImplementation(async () => page('<p role="alert">File not found.</p>', 404));
+        focusRowKey('304');
+        redrawn([304]);
+        await vi.waitFor(() => expect(document.getElementById('media-detail-panel').innerHTML).toBe(''));
+        expect(getFocusedKey()).toBe('');
+    });
+
+    it('reads the title of a folder that files left again, and closes it once the title is gone', async () => {
+        const fetchMock = vi.fn();
+        vi.stubGlobal('fetch', fetchMock);
+        document.body.innerHTML = '<section id="media-detail-panel"></section>';
+        fetchMock.mockImplementation(async () => page('<h2>Arrival</h2>'));
+        loadTitleInDetailShell(42, '/films/Arrival');
+        const panel = document.getElementById('media-detail-panel');
+        await vi.waitFor(() => expect(panel.querySelector('h2')).not.toBeNull());
+        panel.hidden = false;
+        fetchMock.mockClear();
+        const left = (folder) => document.dispatchEvent(new CustomEvent('media-rows-redrawn', {detail: {ids: new Set([9]), replacedBy: new Map(), leftFolders: new Set([folder, '/films'])}}));
+
+        left('/films/Dune');
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        fetchMock.mockImplementation(async () => page('<p role="alert">Title not found.</p>', 404));
+        left('/films/Arrival');
+        await vi.waitFor(() => expect(panel.innerHTML).toBe(''));
+        expect(appState.activeDetailTitleId).toBeNull();
     });
 
     it('takes no answer for a row the person left while it was asked', async () => {

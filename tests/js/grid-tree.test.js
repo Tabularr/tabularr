@@ -10,6 +10,7 @@ const {requestJson} = await import("app/json-request");
 const {onMediaGrid} = await import("app/media-grid");
 const {toast, dismissToast} = await import("app/toast");
 const {pushLayer} = await import("app/escape-layers");
+const {focusRowKey, getFocusedKey} = await import("app/row-focus");
 const {GridTree, TreeModel, expandAllInTree, initGridTree, keepTreeAcrossReload, treeFor, wireTree} = await import("../../web/assets/js/app/grid-tree.js");
 
 /**
@@ -65,9 +66,9 @@ function fakeGrid(rows) {
         },
         collapsed,
         ids: () => grid.rows.map((/** @type {any} */ row) => row.id),
-        /** @type {((ids: string[] | null) => void) | null} */
+        /** @type {((ids: string[] | null, folders?: string[]) => void) | null} */
         listRefresh: null,
-        onListRefresh(/** @type {(ids: string[] | null) => void} */ handler) {
+        onListRefresh(/** @type {(ids: string[] | null, folders?: string[]) => void} */ handler) {
             grid.listRefresh = handler;
             return () => {};
         },
@@ -84,6 +85,10 @@ function fakeGrid(rows) {
         },
         visibleRange: () => ({first: 0, count: grid.rows.length}),
         rowAt: (/** @type {number} */ index) => grid.rows[index] ?? null,
+        indexOfId: (/** @type {number | string} */ id) => grid.rows.findIndex((/** @type {any} */ row) => String(row.id) === String(id)),
+        anchorCandidates: () => grid.rows.map((/** @type {any} */ row, /** @type {number} */ index) => ({row, index, server: index, offset: index * 10})),
+        /** @type {string | null} */
+        focusedId: null,
     };
     return grid;
 }
@@ -406,6 +411,92 @@ describe("the tree's rows after a change on the server", () => {
         const {grid} = await openTree();
         grid.listRefresh?.(["/lib/tv"]);
         expect(requestJson).not.toHaveBeenCalled();
+    });
+});
+
+describe("folders that files left or came to", () => {
+    /** @param {Record<string, object[]>} byPath what each folder holds now */
+    function serve(byPath) {
+        /** @type {string[]} */
+        const asked = [];
+        vi.mocked(requestJson).mockImplementation((url) => {
+            const path = new URL(String(url), "http://x").searchParams.get("path") || "";
+            asked.push(path);
+            return answer(byPath[path] || []);
+        });
+        return asked;
+    }
+
+    /** A tree with /lib/movies open, and its title open with one file. */
+    async function openTree() {
+        const grid = fakeGrid(rootRows());
+        const tree = new GridTree(/** @type {any} */ (grid), grid.listContext, null);
+        serve({"/lib/movies/Film (2020)": [file(20, "/lib/movies/Film (2020)", 3)]});
+        await tree.open("/lib/movies/Film (2020)");
+        return {grid, tree};
+    }
+
+    it("takes out an open folder that its last file left, and hands its focus to the next row", async () => {
+        const {grid, tree} = await openTree();
+        grid.focusedId = "/lib/movies/Film (2020)";
+        focusRowKey("path:/lib/movies/Film (2020)");
+        const asked = serve({"/lib/movies": [file(10, "/lib/movies", 2)]});
+
+        grid.listRefresh?.(["20"], ["/lib/movies/Film (2020)"]);
+        await vi.waitFor(() => expect(getFocusedKey()).toBe("10"));
+
+        expect(asked).toEqual(["/lib/movies/Film (2020)", "/lib/movies"]);
+        expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", 10]);
+        expect(tree.model.folders.has("/lib/movies/Film (2020)")).toBe(false);
+    });
+
+    it("takes out a closed folder, whose files the tree does not hold, from the listing above it", async () => {
+        const {grid, tree} = await openTree();
+        tree.close("/lib/movies/Film (2020)");
+        const asked = serve({"/lib/movies": [file(10, "/lib/movies", 2)]});
+
+        grid.listRefresh?.([], ["/lib/movies/Film (2020)/Season 01"]);
+        await vi.waitFor(() => expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", 10]));
+
+        expect(asked).toEqual(["/lib/movies"]);
+    });
+
+    it("keeps a folder that still holds a file, and asks no folder above it", async () => {
+        const {grid} = await openTree();
+        const asked = serve({"/lib/movies/Film (2020)": [file(21, "/lib/movies/Film (2020)", 3)]});
+
+        grid.listRefresh?.(["20"], ["/lib/movies/Film (2020)"]);
+        await vi.waitFor(() => expect(grid.ids()).toContain(21));
+
+        expect(asked).toEqual(["/lib/movies/Film (2020)"]);
+        expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", "/lib/movies/Film (2020)", 21, 10]);
+    });
+
+    it("lists a folder that came back afresh, with none of the rows it held before", async () => {
+        const {grid, tree} = await openTree();
+        serve({"/lib/movies": [file(10, "/lib/movies", 2)]});
+        grid.listRefresh?.(["20"], ["/lib/movies/Film (2020)"]);
+        await vi.waitFor(() => expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", 10]));
+
+        serve({"/lib/movies": [folder("/lib/movies/Film (2020)", 2), file(10, "/lib/movies", 2)], "/lib/movies/Film (2020)": [file(30, "/lib/movies/Film (2020)", 3)]});
+        grid.listRefresh?.([], ["/lib/movies/Film (2020)"]);
+        await vi.waitFor(() => expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", "/lib/movies/Film (2020)", 10]));
+        expect(tree.model.isOpen("/lib/movies/Film (2020)")).toBe(false);
+        await tree.open("/lib/movies/Film (2020)");
+        expect(grid.ids()).toEqual(["/lib/tv", "/lib/movies", "/lib/movies/Film (2020)", 30, 10]);
+    });
+
+    it("takes out every folder a run emptied with one listing of the folder above them", async () => {
+        const films = Array.from({length: 200}, (_, index) => "/lib/movies/Film " + index);
+        const grid = fakeGrid([folder("/lib/movies", 1, {parent_path: "", expanded: true}), ...films.map((path) => folder(path, 2, {expanded: true}))]);
+        new GridTree(/** @type {any} */ (grid), grid.listContext, null);
+        const asked = serve({"/lib/movies": [folder("/lib/movies/Film 7", 2)]});
+
+        grid.listRefresh?.([], films);
+        await vi.waitFor(() => expect(asked).toContain("/lib/movies/Film 7"));
+
+        expect(asked).toEqual(["/lib/movies", "/lib/movies/Film 7"]);
+        expect(grid.ids()).toEqual(["/lib/movies", "/lib/movies/Film 7"]);
     });
 });
 

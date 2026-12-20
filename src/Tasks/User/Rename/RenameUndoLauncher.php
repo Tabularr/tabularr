@@ -15,6 +15,8 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
+use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
+use App\Tasks\Batch\Progress\TaskRowMutationDispatcher;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -53,6 +55,8 @@ final readonly class RenameUndoLauncher
         private ResultHandler        $resultHandler,
         private LoggerInterface      $logger,
         private TaskRegistry         $taskRegistry,
+        private StoppedMoveLibraryRows $stoppedMoveLibraryRows,
+        private TaskRowMutationDispatcher   $rowMutations,
     ) {}
 
     /**
@@ -231,10 +235,14 @@ final readonly class RenameUndoLauncher
     /**
      * Launches the undo of a Move Files or Import Files run as a Move Files run that moves each file
      * back to the folder it came from, newest move first, in another title folder or library, or
-     * outside the library for a file an import brought in. It takes every check a move takes, each
-     * video's subtitles follow it back by their names as they followed it there, a folder the run
-     * moved whole goes back whole, so Sonarr, Radarr, and Lidarr follow it, and only the folders the
-     * run made are removed once they are empty.
+     * outside the library for a file an import brought in. A file the run moved out of every library
+     * comes back as the file it was, see {@see \App\Library\Services\ReturningFiles}. The run takes
+     * every check a move takes, each video's subtitles follow it back by their names as they followed
+     * it there, a folder the run moved whole goes back whole, so Sonarr, Radarr, and Lidarr follow it,
+     * and only the folders the run made are removed once they are empty.
+     *
+     * A file that an earlier undo brought back needs no move. Where that undo was stopped before it
+     * wrote the file's library row, the file gets it here, see {@see StoppedMoveLibraryRows::follow()}.
      *
      * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
      * @param list<string> $madeFolders
@@ -254,12 +262,19 @@ final readonly class RenameUndoLauncher
             }
         }
         $entries = [];
+        $unrecorded = 0;
+        $followed = [];
         foreach (array_reverse($moves) as $move) {
-            if (isset($move['sidecar_of'])) {
+            if (self::neverHappened($move['old_path'], $move['new_path'])) {
+                // An undo that was stopped after it moved the file wrote down no library row for it.
+                $fact = $this->stoppedMoveLibraryRows->follow($move['new_path'], $move['old_path']);
+                if ($fact !== null) {
+                    $followed[] = $fact;
+                }
+                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move or it went back since.', LogCategory::forClass(self::class));
                 continue;
             }
-            if (self::neverHappened($move['old_path'], $move['new_path'])) {
-                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move.', LogCategory::forClass(self::class));
+            if (isset($move['sidecar_of'])) {
                 continue;
             }
             $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['new_path']);
@@ -268,14 +283,35 @@ final readonly class RenameUndoLauncher
                     ->withCause($identity)->withCategory(LogCategory::forClass(self::class));
             }
             $identity = $identity->getValue();
-            if ($identity === null) {
-                $this->logger->warning('Undo of task #' . $job->id . ' finds no library record for ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
-                continue;
+            $entry = ['media_file_id' => $identity['id'] ?? 0, 'path' => $move['new_path'], 'new_path' => $move['old_path']];
+            if (($identity['deleted_at'] ?? null) !== null || $identity === null) {
+                // The file went to a folder no library holds, so its record is the one the library
+                // closed at its old place, and the run brings it back once its bytes are the same.
+                $closed = $this->mediaFileRepository->findIdOfMovedFile($move['old_path']);
+                if ($closed->isFailure()) {
+                    return Result::databaseFailure('Task #' . $job->id . ' cannot be undone, because the database did not answer about ' . LogText::path($move['old_path']) . '.')
+                        ->withCause($closed)->withCategory(LogCategory::forClass(self::class));
+                }
+                if ($closed->getValue() !== null) {
+                    $entry = ['media_file_id' => $closed->getValue(), 'returning' => true] + $entry;
+                } elseif ($identity === null) {
+                    $this->logger->warning('Undo of task #' . $job->id . ' finds no library record for ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
+                    $unrecorded++;
+                    continue;
+                }
             }
-            $entries[] = ['media_file_id' => $identity['id'], 'path' => $move['new_path'], 'new_path' => $move['old_path']];
+            $entries[] = $entry;
+        }
+        if ($followed !== []) {
+            $this->rowMutations->dispatch($job->id, $followed);
         }
         if ($entries === []) {
-            return Result::invalidArgumentFailure('No file task #' . $job->id . ' moved is in the library.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(
+                $unrecorded === 0
+                    ? 'The files that task #' . $job->id . ' moved are already back where they were.'
+                    : 'Tabularr no longer has a record of the files that task #' . $job->id . ' moved, so it cannot move them back.',
+                LogLevel::Notice,
+            )->withCategory(LogCategory::forClass(self::class));
         }
 
         $launch = $this->taskHandler->launch([

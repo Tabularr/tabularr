@@ -1451,7 +1451,9 @@ next run reads the rest. The extractions themselves run in the extraction worker
 requests that wait while a library scan runs or waits, so a scan does not share the disk with
 them. Before each batch the
 task ends if a library scan runs or waits, as Read Detailed MediaInfo does, and the duty starts it
-again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it.
+again after the scan. It runs beside every task, as `TaskRegistry::keysBesideEveryTask()` names it,
+and on a server with little memory it waits for the other runs, see TASK_ENGINE.md "Background tasks
+on a server with little memory".
 
 After each batch `NewSubtitlesNotifier::subtitlesRead($ids)` publishes `subtitles.new.read` with
 the rows it read. `SpeechCheckFollowUp` publishes it too when checks against the speech end, with

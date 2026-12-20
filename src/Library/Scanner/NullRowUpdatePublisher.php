@@ -37,7 +37,7 @@ class NullRowUpdatePublisher implements RowUpdatePublisher
     }
 
     #[\Override]
-    public function publishFileRemoved(int $mediaFileId): void
+    public function publishFileRemoved(int $mediaFileId, ?string $leftFolder = null): void
     {
         // no-op
     }

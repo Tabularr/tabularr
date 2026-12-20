@@ -11,6 +11,7 @@ covers:
   - web/assets/js/app/detail-panel.js
   - web/assets/js/app/selection-band.js
   - web/assets/js/app/grid-pending.js
+  - web/assets/js/app/grid-removal.js
   - web/assets/js/app/row-status.js
   - web/assets/js/app/row-focus.js
   - web/assets/js/app/folder-task-totals.js
@@ -31,7 +32,7 @@ names and nothing else, because the page stays where the person left it, as CODI
 
 | Topic | Event | Payload | Effect |
 |---|---|---|---|
-| `/media/rows` | `row.mutation` | `action`, `media_file_id`, `media_file_ids`, `old_media_file_id`, `scan_job_id` | Rows change |
+| `/media/rows` | `row.mutation` | `action`, `media_file_id`, `media_file_ids`, `old_media_file_id`, `scan_job_id`, `task_job_id`, `left_folder`, `new_folder` | Rows change |
 | `/media/rows` | `file.scanning` | `media_file_id`, `task_job_id` | The row turns `scanning` |
 | `/media/rows` | `file.status` | `status`, `lane`, `reason` or a task's `reasons` by file ID, `file_ids`, and `task_job_id` or `scan_job_id` | Many rows take one status |
 | `/tasks` | `task.progress` | A run's status, percent, log line, and file in flight | The row of the file in flight runs, and a run's end settles its rows |
@@ -133,8 +134,8 @@ change fetches rows as JSON.
 | Action | What the grid does |
 |---|---|
 | `replace`, `replace_many` | Fetches each row again when it is on screen, and when it comes into view otherwise |
-| `remove` | Drops the file from the selection and reloads the visible blocks |
-| `add_remove`, `add_remove_many` | Moves the old file's selection, focus, and lane to its replacements, then reloads |
+| `remove` | Drops the file from the selection and takes its row out, with the folders it was the last file of |
+| `add_remove`, `add_remove_many` | Moves the old file's selection, focus, and lane to its replacements, then reloads, or takes the old row out where the file left its folder |
 | `insert`, `insert_many` | Reloads, and flashes the new rows as their blocks arrive |
 
 - A burst of changes gathers for `GRID_MUTATION_DEBOUNCE_MS`, 150 ms, and runs as one pass.
@@ -162,12 +163,44 @@ change fetches rows as JSON.
 - `refreshActiveTaskResultRows()` fetches the held rows of a task result view again when a
   `file.status` event belongs to the run that view shows.
 
+### An emptied folder
+
+A table with folder rows shows a folder for as long as a file of it is listed, and the page may hold
+the folder's row and none of its files. So an event of a file that left its folder names that folder in
+`left_folder`, the folder of a library it came to in `new_folder`, and the run in `task_job_id`. A
+library scan names the folder of each file it found gone, and no run. A file moved to a folder outside
+every library has no new row, so it is a `remove`.
+
+While the run works and its folders show how far it is, as [Folder totals](#folder-totals) says, the
+files' rows leave and the folders stay: `holdUntilRunEnds()` in `grid-pending.js` gathers the run's
+files and folders, and the run's end takes them out in one change. The folders of a run that shows no
+totals, because it is too large or the page follows five others, and those of a scan leave at once.
+
+`removeRows()` in `grid-removal.js` makes every such change, and three things hold for it:
+
+- The reader's place stays. A paged grid reloads through `reloadAfterRemoval()`, as
+  [VIRTUAL_SCROLL.md](VIRTUAL_SCROLL.md#reconciling-after-a-change) says. The tree lists the emptied
+  folders again and, where one holds nothing now, the folder above it, up to the first that still
+  holds a row. Past `FOLDERS_LISTED_SINGLY`, 8, it lists the folders above them once for all.
+- A focused row that went hands the focus to the next row that stays, or to the nearest one before it.
+- No row goes under the person's hand. While rows are dragged, Shift is held to check a range or the
+  range's rows load, or the context menu of a row that may go is open, the change waits, and what comes
+  meanwhile joins it.
+
+Rows that came, as an undo brings the folders back, go through `removeRows()` too, with nothing to take
+out, because two thousand folders that return above the screen move the reader's place as far as those
+that went.
+
+What stays is what a page opened now shows, because the server lists the rows again: a folder that
+holds a file that failed, was skipped, or lies in a folder inside it keeps its row.
+
 ### The media panel
 
 Each pass names, in a `media-rows-redrawn` event on the document, every file the burst changed,
 removed, or replaced, with the file that replaced each one, once for the pass however many rows it
 names. `detail-panel.js` reads it and fetches the open panel again when the pass names the file the
-panel shows, or for a title's panel a row of that title the grid holds, so a sync that changes the
+panel shows, or for a title's panel a row of that title the grid holds or the title's folder in
+`leftFolders`, the folders that files left and those above them, so a sync that changes the
 selected film's title or lets it go from Radarr shows in the panel without a new click, and a pass
 that names only other rows asks for nothing.
 
@@ -257,7 +290,8 @@ Each file row draws its status lane in its select cell. Folder rows have none.
 - `row-status.js` keeps each file's task state for the page's life, capped at the 20,000
   files it reached last. A page reload starts empty.
 - `row-focus.js` remembers the focused row by file ID or folder path. A replaced file passes
-  its focus and its selection to the files that replaced it.
+  its focus and its selection to the files that replaced it. A row that left hands its focus on as
+  [An emptied folder](#an-emptied-folder) says.
 
 ## Folder totals
 

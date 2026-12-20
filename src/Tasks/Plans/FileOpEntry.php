@@ -13,6 +13,9 @@ namespace App\Tasks\Plans;
  * - A set `newPath` is a folder-expanded op, where the controller pre-computed this file's
  *   destination so the folder's relative subtree is preserved. A folder op is expanded into
  *   per-file moves.
+ * - A `returning` entry is a file the library no longer lists, because the run this plan undoes
+ *   moved it out of every library. Its `mediaFileId` is the record the library closed, and its
+ *   `newPath` the place that record names.
  */
 final readonly class FileOpEntry implements PlanEntryInterface
 {
@@ -20,6 +23,7 @@ final readonly class FileOpEntry implements PlanEntryInterface
         public int     $mediaFileId,
         public string  $path,
         public ?string $newPath = null,
+        public bool    $returning = false,
     ) {}
 
     #[\Override]

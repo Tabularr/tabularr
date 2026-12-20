@@ -20,7 +20,6 @@ import {initReleaseInfoForm} from "app/release-info";
 import {registerActions} from "app/actions";
 import {initBulkRenameDialog} from "app/bulk-rename";
 import {browserSystemName, clientMounts, clientPathHeading, displayPath, hasClientMounts, pathBaseName, pathSegments, toClientPath, toForwardSlashes} from "app/client-paths";
-import {readCellText} from "app/cell-text";
 import {copyText} from "app/clipboard";
 import {closeColumnBuilder} from "app/column-builder";
 import {buildCrossPagePathNavUrl, escapeHtml, extractErrorMessage, isMediaTablePage, nameHtml, partsHtml, pathHtml} from "app/core";
@@ -78,6 +77,21 @@ import {applyTrashMode} from "app/trash-dialog";
 import {openMenu} from "app/menu-controller";
 import {opensTowardStart, pinPopoverToAnchor, trackAnchor} from "app/popover-anchor";
 import {setValueTitle, valueTitleHtml} from "app/value-title";
+
+/** Returns a cell's values, including values represented by icons. */
+export function readCellText(cell) {
+    if (!cell) {
+        return "";
+    }
+    if (!cell.querySelector('.style-deco[data-style-icon-only="true"]')) {
+        return String(cell.textContent || "").trim();
+    }
+    const copy = /** @type {HTMLElement} */ (cell.cloneNode(true));
+    copy.querySelectorAll('.style-deco[data-style-icon-only="true"]').forEach((decoration) => {
+        decoration.replaceWith(document.createTextNode(decoration.getAttribute("data-tooltip") || decoration.getAttribute("title") || ""));
+    });
+    return String(copy.textContent || "").trim();
+}
 
 /** @type {HTMLElement | null} */
 let activeContextMenu = null;
