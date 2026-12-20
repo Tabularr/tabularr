@@ -188,6 +188,29 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         self::assertSame($boundary, $this->lastEmitted()['percent']);
     }
 
+    /** The last line of the steps that run together names them as the settings do. */
+    public function testTheGroupsLastLineSaysMediaInfoAndMatching(): void
+    {
+        $reporter = $this->makeReporter(ScanGates::scan());
+        $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo());
+        $reporter->endConcurrentGroup();
+
+        self::assertMatchesRegularExpression('/^MediaInfo and matching done, steps \d+-\d+ of \d+$/', $this->lastEmitted()['message']);
+    }
+
+    /** While Read MediaInfo in Library Scans is off, the connections' steps run together without MediaInfo. */
+    public function testTheLastLineOfAGroupWithoutMediaInfoSaysMatchingAlone(): void
+    {
+        $reporter = $this->makeReporter(ScanGates::scan()->leavingMediaInfoUnread());
+        $phases = $reporter->plan()->enrichmentPhases();
+        self::assertNotContains(ScanPhase::mediaInfo(), $phases);
+        self::assertGreaterThan(1, count($phases));
+        $reporter->beginConcurrentGroup($phases, ScanPhase::mediaInfo());
+        $reporter->endConcurrentGroup();
+
+        self::assertMatchesRegularExpression('/^Matching done, steps \d+-\d+ of \d+$/', $this->lastEmitted()['message']);
+    }
+
     public function testAFinishedLaneIsCreditedEvenWithNoCountableUnits(): void
     {
         // An unchanged media server answers from its watermark without walking a single
