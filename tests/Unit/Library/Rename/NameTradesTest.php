@@ -316,10 +316,10 @@ final class NameTradesTest extends TestCase
         ];
 
         $end = $this->owed->trades()->carryOut($members, function (int $place) use ($members): Result {
+            self::assertFileDoesNotExist($members[$place]->beside[0]->oldPath, 'What goes along left the name before its video does.');
             rename($members[$place]->oldPath, $members[$place]->newPath);
-            rename($members[$place]->beside[0]->oldPath, $members[$place]->beside[0]->newPath);
 
-            return Result::successWithArray($members[$place]->beside);
+            return Result::success();
         })->getValue();
 
         self::assertEquals([$members[0]->beside, $members[1]->beside], $end->sidecars);
@@ -327,6 +327,73 @@ final class NameTradesTest extends TestCase
             ['E01.eng.srt' => 'E02.en.srt', 'E01.mkv' => 'E02.mkv', 'E01.nfo' => 'E01.nfo', 'E02.eng.srt' => 'E01.en.srt', 'E02.mkv' => 'E01.mkv', 'E02.nfo' => 'E02.nfo'],
             $this->contents(),
         );
+    }
+
+    /** @return iterable<string, array{int, int}> */
+    public static function stopsOfTabularr(): iterable
+    {
+        // The first file and the two files beside it go aside and back, and of each other file the two beside it do. Folders are not counted.
+        foreach ([2 => 11, 3 => 16] as $count => $made) {
+            for ($moves = 1; $moves < $made; $moves++) {
+                yield $count . ' files, stopped after move ' . $moves => [$count, $moves];
+            }
+        }
+    }
+
+    /** A trade whose files Tabularr renames, as a rename by a person's plan is, leaves no file beside another video at any stop. */
+    #[DataProvider('stopsOfTabularr')]
+    public function testATradeThatTabularrMakesAloneIsFinishedAfterAStopAtAnyMove(int $count, int $moves): void
+    {
+        $members = $this->named($this->ring($count));
+        $transfer = FileTransferFactory::stoppingAfterMoves($moves);
+        $stopped = false;
+        try {
+            $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath));
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+            $stopped = true;
+        }
+        self::assertTrue($stopped);
+
+        $end = $this->owed->trades()->finish($this->waiting()[0]);
+
+        self::assertTrue($end->finished);
+        $traded = $end->at[0] !== $members[0]->oldPath;
+        $this->assertTraded($count, $traded);
+        foreach ($traded ? $members : [] as $place => $member) {
+            self::assertEqualsCanonicalizing($member->beside, $end->sidecars[$place], 'the library hears of every file that went along');
+        }
+    }
+
+    /** A subtitle another program has open stays with its video, so no video takes a name beside it. */
+    public function testAFileBesideAVideoThatCannotMoveLeavesEveryName(): void
+    {
+        $members = $this->named($this->ring(2));
+        $transfer = FileTransferFactory::refusingToRenameFrom($this->folder . '/E02.en.srt');
+
+        $end = $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath))->getValue();
+
+        self::assertNotNull($end->failure);
+        self::assertTrue($end->finished);
+        $this->assertTraded(2, false);
+    }
+
+    /**
+     * The members with the files beside each one named, as a task that makes the whole trade itself names them.
+     *
+     * @param non-empty-list<NameTradeMember> $members
+     * @return non-empty-list<NameTradeMember>
+     */
+    private function named(array $members): array
+    {
+        return array_map(static function (NameTradeMember $member): NameTradeMember {
+            $sidecars = FileTransferFactory::sidecarFiles();
+
+            return new NameTradeMember($member->oldPath, $member->newPath, true, [
+                ...$sidecars->planTo($member->oldPath, $member->newPath)->getValue(),
+                ...$sidecars->folderMoves($member->oldPath, $member->newPath),
+            ]);
+        }, $members);
     }
 
     /** @return iterable<string, array{int}> */
@@ -358,16 +425,7 @@ final class NameTradesTest extends TestCase
         $landed = false;
         $stopped = false;
         try {
-            $this->owed->trades($transfer)->carryOut($members, static function (int $place) use ($members, $transfer): Result {
-                foreach ([[$members[$place]->oldPath, $members[$place]->newPath], [$members[$place]->beside[0]->oldPath, $members[$place]->beside[0]->newPath]] as [$from, $to]) {
-                    $moved = $transfer->move($from, $to, new TransferOptions(preserveMtime: true));
-                    if ($moved->isFailure()) {
-                        return $moved;
-                    }
-                }
-
-                return Result::successWithArray($members[$place]->beside);
-            }, landed: static function () use (&$landed): void {
+            $this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->move($members[$place]->oldPath, $members[$place]->newPath, new TransferOptions(preserveMtime: true)), landed: static function () use (&$landed): void {
                 $landed = true;
             });
             // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)

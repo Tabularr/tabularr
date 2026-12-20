@@ -54,9 +54,10 @@ class NameTrades
 
     /**
      * Has the files trade names. `$rename` renames one member, by its place in `$members`, from its old
-     * path to its new one with the files beside it, and is called when its file is at the old path and
-     * the new path is free. Its value lists the files that went along, when it moved them itself. A member
-     * Tabularr writes itself is renamed here when it is the one that waits.
+     * path to its new one, and is called when its file is at the old path and the new path is free. The
+     * files beside a member that names them in {@see NameTradeMember::$beside} are moved here, and
+     * `$rename` takes those beside any other member along. A member Tabularr writes itself is renamed
+     * here when it is the one that waits.
      *
      * `$landed` is given where every file ended, also when a rename failed, before the trade is struck
      * off, and has the library list each file there. It is not called while a file still waits.
@@ -162,7 +163,9 @@ class NameTrades
     }
 
     /**
-     * Renames the member at `$place` through `$rename`, and keeps the files that went along.
+     * Renames the member at `$place` through `$rename`. The files it names wait in the hidden folder
+     * meanwhile, so one that cannot be moved stops the step before its video leaves it behind at a name
+     * the next video takes.
      *
      * @param array<int, list<SidecarMove>> $sidecars
      * @param \Closure(int): Result<mixed> $rename
@@ -170,19 +173,27 @@ class NameTrades
      */
     private function renameMember(OwedNameTrade &$trade, array &$sidecars, \Closure $rename, int $place): Result
     {
-        $noted = $this->noteMoving($trade, $place);
-        if ($noted->isFailure()) {
-            return $noted;
+        $member = $trade->members[$place];
+        $isAside = array_any($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place);
+        $goesAside = !$isAside && $member->beside !== null && $member->beside !== [];
+        $ready = $goesAside ? $this->putAside($trade, $place, $member->oldPath, withVideo: false) : null;
+        if ($ready === null || $ready->isSuccess()) {
+            $ready = $this->noteMoving($trade, $place);
+        }
+        if ($ready->isFailure()) {
+            return $ready;
         }
         $renamed = $rename($place);
-        if ($renamed->isSuccess()) {
-            $this->noteMoved($trade);
+        if ($renamed->isFailureOrNoOp()) {
+            return $renamed;
         }
-        $along = $renamed->isSuccess() ? $renamed->getValue() : null;
-        foreach (is_array($along) ? $along : [] as $move) {
-            if ($move instanceof SidecarMove) {
-                $sidecars[$place][] = $move;
+        $this->noteMoved($trade);
+        if ($goesAside) {
+            $back = $this->bringBesideBack($trade, $place, $member->newPath);
+            if ($back->isFailure()) {
+                return $back;
             }
+            $sidecars[$place] = $back->getValue();
         }
 
         return $renamed;
@@ -492,11 +503,6 @@ class NameTrades
             if (isset($waits[0]) && !isset($waits[$last])) {
                 $hole = array_find(range(1, $last), static fn(int $slot): bool => !$isTaken($slot)) ?? 1;
                 $forward = $hole > 1 ? range($hole - 1, 1, -1) : [];
-                // The file that left the free name moved last, and the run can have stopped before the files
-                // beside it followed.
-                if ($members[$hole]->beside !== null && $this->fileTransfer->isThere($members[$hole]->newPath)) {
-                    $sidecars[$hole] = $this->followed($members[$hole]);
-                }
             } elseif (!isset($waits[0]) && $isTaken(0) && !$isTaken(1)) {
                 $forward = [0];
             }
@@ -662,13 +668,11 @@ class NameTrades
      */
     private function bringBack(OwedNameTrade &$trade, int $place, string $videoPath): Result
     {
-        $trade = $trade->with($trade->asides, [$place => $videoPath] + $trade->back);
-        $written = $this->owedTrades->update($trade->id, $trade->asides, $trade->back);
+        $written = $this->noteBack($trade, $place, $videoPath);
         if ($written->isFailure()) {
             return $written;
         }
-        $mine = array_filter($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place);
-        $video = array_find($mine, static fn(NameTradeAside $aside): bool => $aside->isVideo());
+        $video = array_find($trade->asides, static fn(NameTradeAside $aside): bool => $aside->member === $place && $aside->isVideo());
         if ($video === null) {
             return Result::runtimeFailure('The file that waits is not written down.')->withCategory(LogCategory::forClass(self::class));
         }
@@ -676,9 +680,25 @@ class NameTrades
         if ($moved->isFailure()) {
             return $moved;
         }
+
+        return $this->bringBesideBack($trade, $place, $videoPath);
+    }
+
+    /**
+     * Gives the files beside a member that wait the names they have beside its video at `$videoPath`, and
+     * returns their moves from the names they had. One that cannot follow now stays in the trade's row.
+     *
+     * @return Result<list<SidecarMove>>
+     */
+    private function bringBesideBack(OwedNameTrade &$trade, int $place, string $videoPath): Result
+    {
+        $written = $this->noteBack($trade, $place, $videoPath);
+        if ($written->isFailure()) {
+            return $written;
+        }
         $sidecars = [];
-        foreach ($mine as $aside) {
-            if ($aside->isVideo()) {
+        foreach ($trade->asides as $aside) {
+            if ($aside->member !== $place || $aside->isVideo()) {
                 continue;
             }
             $target = self::targetOf($trade, $aside, $videoPath);
@@ -687,7 +707,22 @@ class NameTrades
             }
         }
 
-        return Result::successWithArray($sidecars, 'The file has a name of its own again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($sidecars, count($sidecars) . ' files beside the video have names of their own again.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes down the path a member's files that wait are about to get.
+     *
+     * @return Result<null>
+     */
+    private function noteBack(OwedNameTrade &$trade, int $place, string $videoPath): Result
+    {
+        if (($trade->back[$place] ?? null) === $videoPath) {
+            return Result::success('The path is written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $trade = $trade->with($trade->asides, [$place => $videoPath] + $trade->back);
+
+        return $this->owedTrades->update($trade->id, $trade->asides, $trade->back);
     }
 
     /**
