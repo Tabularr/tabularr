@@ -825,12 +825,30 @@ class ConnectionChangeProbe
                     continue;
                 }
                 $statement->close();
-                $this->readsByText[$text] = self::tablesOf($reads);
+                $this->readsByText[$text] = self::countedRowsOf(self::tablesOf($reads), $text);
                 $this->writesByText[$text] = self::changesSchema($reads) ? false : array_map(strval(...), array_keys($writes));
             }
         } finally {
             $this->db->setAuthorizer(null);
         }
+    }
+
+    /**
+     * The reads of a statement, with a read of a column no count covers added for each table it reads
+     * other rows of than the counted ones, see {@see TableChangeCounts::readsOnlyCountedRows()}.
+     *
+     * @param array<string, array<string, true>>|false $reads
+     * @return array<string, array<string, true>>|false
+     */
+    private static function countedRowsOf(array|false $reads, string $text): array|false
+    {
+        foreach (array_keys($reads === false ? [] : $reads) as $table) {
+            if (!TableChangeCounts::readsOnlyCountedRows(substr($table, (int) strpos($table, '.') + 1), $text)) {
+                $reads[$table]['(another row)'] = true;
+            }
+        }
+
+        return $reads;
     }
 
     /**

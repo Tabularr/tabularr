@@ -1121,6 +1121,51 @@ describe("mountVideoPlayer()", () => {
             expect(player.currentTime()).toBe(600);
         });
 
+        it("keeps the speed a person set, which the browser forgets with the stream", async () => {
+            player.video.playbackRate = 1.5;
+            const changed = player.setAudio(1);
+            await steps();
+            player.video.playbackRate = 1;
+            await changed;
+            firstPicture();
+            expect(player.video.playbackRate).toBe(1.5);
+
+            const again = player.setAudio(0);
+            await steps();
+            player.video.playbackRate = 2;
+            await again;
+            firstPicture();
+            expect(player.video.playbackRate, "a speed picked meanwhile stays").toBe(2);
+        });
+
+        it("stays paused when it was paused while the stream loaded, and says whether it plays", async () => {
+            player.play();
+            expect(player.isPlaying()).toBe(true);
+            const changed = player.setAudio(1);
+            await steps();
+            expect(player.isPlaying(), "it plays on once the stream is there").toBe(true);
+            player.pause();
+            expect(player.isPlaying()).toBe(false);
+            await changed;
+            firstPicture();
+
+            expect(paused).toBe(true);
+        });
+
+        it("does not count the start it made by itself once a person paused the video", async () => {
+            const own = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false, autoplay: true});
+            let stopped = true;
+            Object.defineProperty(own.video, "paused", {configurable: true, get: () => stopped});
+            expect(own.isPlaying(), "it will play once its stream is loaded").toBe(true);
+            await own.ready;
+            own.video.dispatchEvent(new Event("loadeddata"));
+            stopped = true;
+            void own.setAudio(1);
+
+            expect(own.isPlaying()).toBe(false);
+            own.destroy();
+        });
+
         it("goes on from the same place when a second change comes before the first has loaded", async () => {
             const first = player.setAudio(1);
             await steps();

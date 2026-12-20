@@ -135,6 +135,45 @@ final class TaskJobRepositoryTest extends TestCase
         $this->repo = new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $libraryDb, $sqliteRunnerFactory, $logger, taskRegistry: new TaskRegistry(), resultHandler: new \App\Core\Utils\ResultHandler($logger), );
     }
 
+    /**
+     * A page of runs shows what a plan says of its whole run, and a plan names every file. One run
+     * read by its id has them all, and a plan that is no JSON stays the problem the read names.
+     */
+    public function testAListedRunLeavesTheEntriesOfItsPlanBehind(): void
+    {
+        $plan = ['mode' => 'move', 'entries' => [['media_file_id' => 3, 'path' => '/media/a.mkv']], 'renumbers' => true];
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, plan_json) VALUES (2, 'move', 'completed', '" . json_encode($plan, JSON_THROW_ON_ERROR) . "'), (3, 'move', 'completed', '{\"entries\": ['), (4, 'move', 'completed', NULL)");
+
+        $listed = array_column(array_map(static fn(TaskJob $job): array => [$job->id, $job->planChoices()], self::assertSucceeded($this->repo->listJobs())), 1, 0);
+
+        self::assertSame(['mode' => 'move', 'renumbers' => true], $listed[2]);
+        self::assertSame([], $listed[3]);
+        self::assertSame([], $listed[4]);
+        self::assertSame($plan, self::assertSucceeded($this->repo->getById(2))->plan());
+    }
+
+    /**
+     * A reader that asks only whether a run goes on, as the background runner does under its 128 MB,
+     * reads neither the text of the plan nor its entries, which take several times as much.
+     */
+    public function testARunReadByItsIdReadsItsPlanWhenItIsAskedForIt(): void
+    {
+        $entries = [];
+        for ($i = 0; $i < 4000; $i++) {
+            $entries[] = ['media_file_id' => $i, 'path' => '/media/Series/Show/Season 01/Episode ' . $i . '.mkv', 'new_path' => '/media/Anime/Show/Season 01/Episode ' . $i . '.mkv'];
+        }
+        $plan = ['version' => 1, 'entries' => $entries];
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, plan_json) VALUES (5, 'move', 'running', '" . json_encode($plan, JSON_THROW_ON_ERROR) . "')");
+        self::assertSucceeded($this->repo->getById(1));
+
+        $before = memory_get_usage();
+        $job = self::assertSucceeded($this->repo->getById(5));
+
+        self::assertLessThan(50_000, memory_get_usage() - $before, 'the text of this plan takes 580,000 bytes');
+        self::assertSame($plan, $job->plan());
+    }
+
+
     protected function tearDown(): void
     {
         if (isset($this->db)) {

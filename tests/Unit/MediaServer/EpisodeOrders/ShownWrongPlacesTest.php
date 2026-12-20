@@ -67,7 +67,7 @@ final class ShownWrongPlacesTest extends EpisodeOrderDatabaseTest
         self::assertNotNull($server);
         $target = new OrderTarget(1, 'Some Show', ['900']);
 
-        self::assertSame([], self::assertSucceeded($this->planner()->shownWrongPlaces($server, $target, self::assertSucceeded($this->planner()->shows($server, $target)))));
+        self::assertSame(['/tv/Some Show/S02E01.mkv' => null], self::assertSucceeded($this->planner()->shownWrongPlaces($server, $target, self::assertSucceeded($this->planner()->shows($server, $target)))));
     }
 
     protected function providerTitles(): MetadataProviderTitlesRegistry

@@ -161,7 +161,7 @@ The columns of *Calc: File* that [say what a file holds](columns.md#what-a-file-
 | Rule | Finds |
 |---|---|
 | *Episodes in File* `>` 1 | Files that hold several episodes, such as S01E01-E03, with the subtitles and NFO files beside them |
-| *Media Files on This Episode / Track* `>` 1 | Episodes that have two or more video files, which are copies or parts of the same episode |
+| *Media Files on This Episode / Track* `>` 1 | Episodes and tracks that have two or more video or audio files, which are copies or parts of the same one |
 | *File Versions* `>` 1 | Files that were replaced at least once, such as by a conversion or an upgrade |
 | *Part Number* *is not empty* | Files that are one part of an episode or a movie |
 | *Belongs to Video* *contains* a word | The subtitles, NFO files, and images of the videos whose file names hold the word |

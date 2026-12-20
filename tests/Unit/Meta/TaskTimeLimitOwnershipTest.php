@@ -27,9 +27,10 @@ final class TaskTimeLimitOwnershipTest extends TestCase
     /**
      * Files that lift the limit for one step of a start, which no task runs in, and put it back.
      * A restore that lands at a start backs up the whole database first, while every other worker
-     * thread of that start waits for it.
+     * thread of that start waits for it. The threads of the same start then wait in turn while one
+     * of them applies the settings of the backup.
      */
-    private const array START_STEP_FILES = ['src/Core/Database/SqliteFileSwap.php'];
+    private const array START_STEP_FILES = ['src/Core/Database/SqliteFileSwap.php', 'src/Core/Database/LandedRestoreTurn.php'];
 
     /** The one call an exempt file may make, which restarts the configured limit and never lifts it. */
     private const string WEB_REQUEST_RESTART = 'set_time_limit($timeLimit)';

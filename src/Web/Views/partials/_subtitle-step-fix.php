@@ -79,7 +79,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
             <?php if ($panel['focus'] !== ''): ?>
                 <div class="sm-vl-slot">
                     <?php if ($panel['state'] === 'ready' && $panel['reason'] === ''): ?>
-                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
+                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= (int) $panel['videoId'] ?>" data-step-keep-always></div>
                     <?php endif; ?>
                 </div>
                 <?php if ($panel['state'] === 'ready' && $panel['reason'] === ''): ?>

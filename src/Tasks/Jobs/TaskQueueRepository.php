@@ -68,6 +68,13 @@ class TaskQueueRepository
     /** How often a claim asks the disk again about locks planted while it asked. */
     private const int SPELLING_ATTEMPTS = 3;
 
+    /**
+     * The paths a job was given, from its row `i` of `job_inputs`, one row each. A job whose list is no JSON names none here, as
+     * {@see TaskJob::fromRow()} reads it, because `json_each()` would otherwise fail the read of
+     * every other job with it.
+     */
+    private const string STORED_TARGETS = "json_each(CASE WHEN json_valid(i.target_paths_json) THEN i.target_paths_json ELSE '[]' END)";
+
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly SqliteTransactionRunner $transactionRunner;
@@ -902,7 +909,7 @@ class TaskQueueRepository
             }
         }
         // A queued scan whose folders wait in scan_owed_folders names them there.
-        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs JOIN job_inputs i ON i.job_id = jobs.id, json_each(i.target_paths_json) j WHERE ' . $where
+        $sql = 'SELECT value FROM (SELECT j.value AS value FROM jobs JOIN job_inputs i ON i.job_id = jobs.id, ' . self::STORED_TARGETS . ' j WHERE ' . $where
             . ' UNION ALL SELECT o.folder AS value FROM jobs JOIN scan_owed_folders o ON o.job_id = jobs.id WHERE ' . $where . ') t';
         if ($naming !== null) {
             $sql .= ' WHERE ' . $naming[0];
@@ -1933,7 +1940,7 @@ class TaskQueueRepository
 
         return [
             // A queued scan whose folders wait in scan_owed_folders names them there.
-            'EXISTS (SELECT 1 FROM (SELECT value FROM json_each((SELECT i.target_paths_json FROM job_inputs i WHERE i.job_id = jobs.id))'
+            'EXISTS (SELECT 1 FROM (SELECT j.value AS value FROM job_inputs i, ' . self::STORED_TARGETS . ' j WHERE i.job_id = jobs.id'
                 . ' UNION ALL SELECT folder AS value FROM scan_owed_folders WHERE job_id = jobs.id) t WHERE ' . $match . ')',
             $bindings,
         ];

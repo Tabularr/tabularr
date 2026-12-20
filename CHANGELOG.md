@@ -673,6 +673,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
+  of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
+  typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
+  the waveform, and the warnings work on every cue as before, while the browser's own search finds only
+  the rows near the screen, so use Find Next to search the whole subtitle. In every step of Edit
+  Subtitles that shows a video, another subtitle of the same video now shows on the video where it
+  stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
+  converted for the player is not converted again.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
@@ -1326,11 +1334,20 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
+- **Settings — The links and the close buttons of the Health list stand apart from the sentences.**
+  A link such as Open Library stood close to the end of the sentence beside it and to the button that
+  closes the row. Each now has clear space on both sides, and the links of all rows still start in one
+  column.
 - **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
   Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
   Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
+- **Performance — People Count and Distinct Role Count answer at once on a large library.** A filter
+  or a sort by one of them counted the people of every file again for each page. Tabularr now counts
+  them once after the library changes, so on a computer with two processor cores and about 690,000
+  files, a filter that took 3.6 seconds takes 0.6 seconds the first time and a few milliseconds
+  after that.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
   Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
@@ -1356,6 +1373,36 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file's History no longer lists a file that only had the same path once.** When a file
+  was renamed and another file later arrived at the old path, the History of each listed the other as
+  a version of its own, as two extras that traded names showed. A file replaced in place still lists
+  the file before it.
+- **UI — A filter by People Count or Distinct Role Count finds every file whose column passes it.**
+  A filter such as People Count > 5 left out some files that the column showed with 6 people or more,
+  and Distinct Role Count did the same. Each filter now reads the number the column shows.
+- **Backup — Restore Complete shows every note after a restore that the next start applies.** On
+  Windows, and after a restore of a backup from an earlier version, the next start of Tabularr applies
+  the settings of the backup. With two or more web workers, another worker could close the report
+  before its notes were in it, so Restore Complete looked as if nothing needed your attention. When
+  the process that applied the settings was stopped, every page went on with the settings from
+  before the restore until a later start. Every worker, and the background runner, now waits until
+  the settings are applied, and another takes over at once when the one that applies them stops.
+  Settings that could not be applied are named in the report.
+- **Tasks — The Task Dashboard opens quickly when the history holds very large runs.** To list one
+  page of the history, Tabularr read the whole list of files of every run in it. With 5,000 runs in
+  a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
+  milliseconds.
+- **Performance — The web server gives back the memory that a very large request took.** After Undo Move
+  on a run of 50,000 files, the web server kept about 90 MB that nothing used. On a server
+  with 1 GB of memory and no swap, the run itself then had no room, Linux stopped the web server, and
+  the Undo failed after its first files. The memory now goes back as soon as the request is answered,
+  and the same Undo runs to its end.
+- **Library — A file that moves while its MediaInfo values are worked out in the background gets them
+  in the same pass.** After an update, the background runner works out the new values of every file.
+  A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours
+  later, so a filter or a sort by such a value left the file out until then. Read Detailed MediaInfo
+  also leaves a file that a task moves during its read for later. It gave a warning that MediaInfo
+  could not read the file, and left the file out from then on unless you ran the task on it.
 - **Library — A library scan leaves a file on the episode Sonarr has it on.** A file whose file name
   gives two episodes, such as `S01E05E06`, and that Sonarr has on one of them, went back to both at
   the next library scan of its folder. It now stays where Sonarr has it through every scan, Scan &
@@ -1395,6 +1442,16 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — An update on Windows no longer says that you answered No when nobody did.** Windows
   closes its prompt by itself after about two minutes, and Settings > Status then said that you had
   answered No. It now says that the installer was not allowed.
+- **Tasks — Lock and Unlock Titles and Summaries in Media Servers name the reason of every server.**
+  When a series or a movie is in several media servers and the run changed none of them, its row in
+  the Task Monitor gave the reason of one server alone. It now gives the reason when every server
+  has the same one, and otherwise counts the servers and the reasons, with a line for each reason
+  that names its servers. Such a row is Blocked, because at least one server has something left to
+  do, where a run that found everything locked already on one server said No Change.
+- **Tasks — Write .plexmatch Files counts the files whose episode Plex lists nowhere.** A file that
+  Plex shows as the wrong episode, and whose own episode Plex's list of the order has at no number or
+  at more than one, gets no line. The row of its series in the Task Monitor counted it among the
+  files that are right by their names, and now counts it in a line of its own.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
@@ -1604,10 +1661,11 @@ All notable changes to this project are documented here. The format follows
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
 - **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
   Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
-  again at its new path, though the bytes are the same. In a move of short test videos on a test
-  server that read and what followed it took two thirds of the time of each file, so the run now
-  takes about a third of the time. A file whose size or time is not what Tabularr holds is read as
-  before.
+  again at its new path, though the bytes are the same. In a move of short test videos within one
+  disk of a test server, that read and what followed it took two thirds of the time of each file, so
+  the run now takes about a third of the time. A move to another disk saves the same read, but there
+  the copy takes most of the time when the videos are large. A file whose size, time, or extension is not what Tabularr holds
+  is read as before, and so is a file whose last read timed out when it moves to another folder.
 - **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
   that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
   each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped

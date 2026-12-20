@@ -220,26 +220,18 @@ final class TaskJobTest extends TestCase
         $this->assertFalse($job(null)->isDryRun());
     }
 
-    /**
-     * A reader that asks only whether a run goes on, as the background runner does under its 128 MB,
-     * pays for the text of the plan and not for its decoded entries, which take several times as much.
-     */
-    public function testARunReadFromItsRowHoldsItsPlanUndecodedUntilItIsAskedFor(): void
+    /** A launch, a retry, and an undo each ask for the plan several times, and one decode answers them all. */
+    public function testThePlanOfARunIsDecodedOnce(): void
     {
-        $entries = [];
-        for ($i = 0; $i < 4000; $i++) {
-            $entries[] = ['media_file_id' => $i, 'path' => '/media/Series/Show/Season 01/Episode ' . $i . '.mkv', 'new_path' => '/media/Anime/Show/Season 01/Episode ' . $i . '.mkv'];
-        }
-        $plan = ['version' => 1, 'entries' => $entries];
-        $row = ['id' => 5, 'task_key' => 'move', 'status' => 'running', 'plan_json' => json_encode($plan, JSON_THROW_ON_ERROR)];
-        unset($entries);
+        $entries = array_map(static fn(int $id): array => ['media_file_id' => $id, 'path' => '/media/Show/' . $id . '.mkv'], range(1, 4000));
+        $job = TaskJob::fromRow(['id' => 5, 'task_key' => 'move', 'status' => 'queued', 'plan_json' => json_encode(['entries' => $entries], JSON_THROW_ON_ERROR)])->getValue();
+        $first = $job->plan();
 
         $before = memory_get_usage();
-        $job = TaskJob::fromRow($row)->getValue();
-        $held = memory_get_usage() - $before;
+        $again = $job->withOptions(['a' => 1])->plan();
 
-        self::assertLessThan(strlen($row['plan_json']), $held, 'the row of the run already holds the text');
-        self::assertSame($plan, $job->plan());
+        self::assertSame($first, $again);
+        self::assertLessThan(10_000, memory_get_usage() - $before, 'a second array of the entries would take hundreds of kilobytes');
     }
 
     /** A plan that cannot be read still names the column, whenever the run is read. */

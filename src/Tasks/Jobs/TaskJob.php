@@ -120,8 +120,8 @@ final class TaskJob
     /** @var list<string>|null the run's list once it was read */
     private ?array $listedPaths;
 
-    /** @var array<string, mixed>|string|null the plan, its JSON text, or null until it is asked for */
-    private array|string|null $plan;
+    /** @var array<string, mixed>|null the plan, or null until it is asked for */
+    private ?array $plan;
 
     /** How many files or folders the run was launched on, which its row holds. */
     public readonly int $targetCount;
@@ -257,8 +257,9 @@ final class TaskJob
      * The structured per-file plan, or an empty array when the run has none, or none that can be read,
      * so a caller that acts on it asks {@see readInputs()} first.
      *
-     * A run read from its row keeps the plan's text and decodes it here. The plan of a move of 50,000
-     * files is 21 MB of text and takes 48 MB more once decoded.
+     * A run read from its row reads and decodes its plan at the first call and keeps the array, because most
+     * readers of a run never ask for it. The plan of a move of 50,000 files is 21 MB of text and takes 48 MB
+     * more once decoded.
      *
      * @return array<string, mixed>
      */
@@ -266,10 +267,10 @@ final class TaskJob
     {
         if ($this->plan === null) {
             $read = $this->hasPlan ? $this->inputs?->plan($this->id) : null;
-            $this->plan = $read !== null && $read->isSuccess() ? $read->getValue() : [];
+            $this->plan = $read !== null && $read->isSuccess() ? self::decodeOptions($read->getValue(), $problem) : [];
         }
 
-        return is_array($this->plan) ? $this->plan : self::decodeOptions($this->plan, $problem);
+        return $this->plan;
     }
 
     /**

@@ -11,6 +11,11 @@
  * editing a cue never changes the selection. Every listener of the rows is one listener on the
  * document, so a file of thousands of cues draws no listener per row.
  *
+ * A long list has only the rows near the screen in the page, which `app/subtitle-step-rows` sees to.
+ * So everything that counts, finds, or changes cues goes by the list in `Model.shown` and never by the
+ * rows, and whatever needs the row of a cue asks {@link reach} for it. A cue that did not change stays
+ * the same object through every change, so each change costs only the cues it touched.
+ *
  * The page keeps the person's list in `app/subtitle-step-table`, which the Apply sends as the
  * subtitle's `cues`, and the task for the subtitle's place writes it. A list that is the file's own again is
  * forgotten, so the Apply saves only the files a person changed. The table, its warnings, and
@@ -39,14 +44,16 @@ import {toast} from "app/toast";
 import {calloutHtml} from "app/callout";
 import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
-import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
+import {clickSelection, cuesOf, focusKey, requestStepRender, setCues, setHeld} from "app/subtitle-step-table";
 import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
+import {drawCues, reachRow, settleRows, WHOLE} from "app/subtitle-step-rows";
 import {cueDirection} from "app/subtitle-diff";
 import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
+import {parseVttCues} from "app/player-mount";
 import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 
 /**
@@ -58,11 +65,14 @@ import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, pa
  * is the subtitle's format, as `vtt`, and `single` whether its video shows one cue at a time. `keys`
  * holds the file's cues in the file's own order, which an ASS or SSA file need not keep by start,
  * `file` the file's own text once the video read it, and `blank` the cues of the file that had no text.
+ * `warnings` are those of each cue shown, `at` is where the list is scrolled, `drag` the times a held box
+ * of the waveform shows in its cue's row, `onVideo` each cue as the video shows it, and `own` the text
+ * each cue has in a WebVTT file.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
  * @typedef {import("app/subtitle-ass-file").EventFile} EventFile
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null}} Model
  * @typedef {{source: string, whole: EventFile, lean: EventFile, order: Map<string, number>} | {source: string, whole: null}} ReadFile
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
@@ -183,9 +193,13 @@ export function cueWarnings(cues, single = false, blank = new Set(), track = fal
     const together = new Map();
     saved.forEach((cue) => together.set(cue.start, (together.get(cue.start) ?? 0) + 1));
     return cues.map((cue, index) => {
-        const warnings = [];
         const next = cues[index + 1];
-        if (single && cue.text.trim() !== "") {
+        const isBlank = cue.text.trim() === "";
+        if (!single && !isBlank && cue.end >= cue.start && !(next && cue.end > next.start)) {
+            return NO_WARNINGS;
+        }
+        const warnings = [];
+        if (single && !isBlank) {
             if (together.get(cue.start) > 1) {
                 warnings.push(WARN_JOINED);
             }
@@ -198,12 +212,15 @@ export function cueWarnings(cues, single = false, blank = new Set(), track = fal
         if (cue.end < cue.start) {
             warnings.push(track ? WARN_ENDED : WARN_BACKWARDS);
         }
-        if (cue.text.trim() === "") {
+        if (isBlank) {
             warnings.push(!single && cue.from !== "" && blank.has(cue.from) ? WARN_BLANK : WARN_EMPTY);
         }
         return warnings;
     });
 }
+
+/** @type {string[]} what every cue with no warning has, shared because a long file has thousands of them */
+const NO_WARNINGS = [];
 
 const AT_TOP = "{\\an8}";
 
@@ -390,7 +407,7 @@ export function playingAt(cues, ms) {
  */
 export function sortCues(cues) {
     const order = cues.map((_, index) => index).sort((a, b) => cues[a].start - cues[b].start || a - b);
-    return {cues: order.map((index) => ({...cues[index]})), order};
+    return {cues: order.map((index) => cues[index]), order};
 }
 
 /**
@@ -458,7 +475,7 @@ export function shiftCues(cues, indexes, ms, vtt = false) {
     const moved = new Set(indexes);
     return cues.map((cue, index) => {
         if (!moved.has(index)) {
-            return {...cue};
+            return cue;
         }
         const by = Math.max(ms, -cue.start, -cue.end);
         return cueAt(cue, {start: cue.start + by, end: cue.end + by}, vtt);
@@ -478,7 +495,7 @@ export function replaceAll(cues, find, replace) {
     let changed = 0;
     const next = cues.map((cue) => {
         if (find === "" || !cue.text.includes(find)) {
-            return {...cue};
+            return cue;
         }
         count += cue.text.split(find).length - 1;
         changed++;
@@ -505,19 +522,49 @@ export function srtOf(cues) {
  * text as the file holds it, and one cue at a time in a video that shows no more. An ASS or SSA file
  * comes this way only where its own text could not be written, so its cues show without their tags.
  *
+ * The video gets the cues themselves and not a text to read them from, and a cue that did not change is
+ * the one it had, so a change of one cue among thousands costs that cue.
+ *
  * @param {EditedCue[]} cues
  * @param {Model} model
- * @returns {string}
+ * @returns {{start: number, end: number, text: string}[]} in seconds
  */
 function shownOnVideo(cues, model) {
-    if (model.format === "vtt") {
-        const own = new Map(model.original.map((cue) => [cue.from, cue.text]));
-        return srtOf(cues.map((cue) => ({...cue, text: writtenText(cue.text, own.get(cue.from) ?? "")})));
+    const isVtt = model.format === "vtt";
+    if (model.single && !isVtt && !isEventFormat(model)) {
+        return oneCueAtATime(cues).flatMap(shownCue);
     }
-    if (isEventFormat(model)) {
-        return srtOf(cues.map((cue) => ({...cue, text: plainText(cue.text)})));
+    if (isVtt) {
+        model.own ??= new Map(model.original.map((cue) => [cue.from, cue.text]));
     }
-    return srtOf(model.single ? oneCueAtATime(cues) : cues);
+    return cues.flatMap((cue) => {
+        const known = model.onVideo.get(cue);
+        if (known) {
+            return known;
+        }
+        const text = isVtt ? writtenText(cue.text, model.own?.get(cue.from) ?? "") : isEventFormat(model) ? plainText(cue.text) : cue.text;
+        const shown = shownCue({...cue, text});
+        model.onVideo.set(cue, shown);
+        return shown;
+    });
+}
+
+/**
+ * A cue as the player reads it from a SubRip file, or none for a cue that shows nothing. Only a text a
+ * file cannot hold as it is, such as one with an empty line, is written and read for it.
+ *
+ * @param {EditedCue} cue
+ * @returns {{start: number, end: number, text: string}[]}
+ */
+function shownCue(cue) {
+    const text = cue.text.trim();
+    if (text === "" || cue.end <= cue.start) {
+        return [];
+    }
+    if (/\r|-->|\n{2}/.test(text)) {
+        return parseVttCues(srtOf([cue]));
+    }
+    return [{start: cue.start / 1000, end: cue.end / 1000, text}];
 }
 
 /** @param {Model} model @returns {boolean} whether the subtitle is an ASS or SSA one, which the video draws with its styles */
@@ -542,10 +589,11 @@ function editedAss(model, cues, source) {
             const cue = model.keys[index];
             return event !== null && event.start === cue.start && event.end === cue.end && event.text === cue.text;
         });
+        const pieces = whole.pieces.map((piece) => piece.event === null ? {...piece, text: withoutAttachments(piece.text)} : piece);
         model.file = isSame ? {
             source,
             whole,
-            lean: {...whole, pieces: whole.pieces.map((piece) => piece.event === null ? {...piece, text: withoutAttachments(piece.text)} : piece)},
+            lean: pieces.some((piece, index) => piece.text !== whole.pieces[index].text) ? {...whole, pieces} : whole,
             order: new Map(model.keys.map((cue, index) => [cue.key, index])),
         } : {source, whole: null};
     }
@@ -553,7 +601,8 @@ function editedAss(model, cues, source) {
     if (file.whole === null) {
         return null;
     }
-    return {text: editedEventFile(file.whole, cues, file.order), drawn: editedEventFile(file.lean, cues, file.order)};
+    const text = editedEventFile(file.whole, cues, file.order);
+    return {text, drawn: file.lean === file.whole ? text : editedEventFile(file.lean, cues, file.order)};
 }
 
 /**
@@ -566,7 +615,7 @@ function editedAss(model, cues, source) {
 export function sameAsFile(cues, original) {
     return cues.length === original.length && cues.every((cue, index) => {
         const own = original[index];
-        return cue.from === own.from && cue.start === own.start && cue.end === own.end && cue.text === own.text;
+        return cue === own || (cue.from === own.from && cue.start === own.start && cue.end === own.end && cue.text === own.text);
     });
 }
 
@@ -583,6 +632,11 @@ export function paintEdit(root, scrolled = 0) {
         return;
     }
     const key = String(script.dataset.key || "");
+    if (script.dataset.editHeld !== undefined && models.has(key)) {
+        // The file is still the one the page read, so the server left its cues out.
+        paintTable(root, key, scrolled);
+        return;
+    }
     /** @type {FileCue[]} */
     let fileCues;
     try {
@@ -600,8 +654,9 @@ export function paintEdit(root, scrolled = 0) {
             toast.warning("This subtitle changed after you edited it, so the edits you had not saved no longer fit it.");
             requestStepRender();
         }
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key))});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null});
     }
+    setHeld(key);
     paintTable(root, key, scrolled);
 }
 
@@ -610,7 +665,7 @@ export function paintEdit(root, scrolled = 0) {
  * @returns {EditedCue[]} the subtitle's list as the person left it
  */
 function listOf(key) {
-    return cuesOf(key) ?? models.get(key)?.original.map((cue) => ({...cue})) ?? [];
+    return cuesOf(key) ?? [...models.get(key)?.original ?? []];
 }
 
 /** The heads of the table, after the checkbox's, with what each column holds. */
@@ -653,7 +708,7 @@ function rowContent(cue, warnings) {
  *
  * @param {HTMLElement} root
  * @param {string} key
- * @param {number} [scrolled] where a list drawn from nothing is scrolled to
+ * @param {number} [scrolled] where a list drawn from nothing is scrolled to, unless the page knows its cue
  */
 function paintTable(root, key, scrolled = 0) {
     const model = models.get(key);
@@ -663,36 +718,40 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
-    const warnings = cueWarnings(cues, model.single, model.blank, !key.startsWith("external:"));
-    const measures = cueMeasures(cues);
+    model.warnings = cueWarnings(cues, model.single, model.blank, !key.startsWith("external:"));
     const drawn = host.querySelector(":scope > table.sm-edit-table");
-    if (drawn instanceof HTMLTableElement && drawn.dataset.editKey === key && drawn.tBodies[0]) {
-        patchRows(drawn.tBodies[0], cues, warnings, measures);
-    } else {
-        host.replaceChildren(tableOf(key, cues, warnings, measures));
-        if (scrolled > 0) {
-            host.scrollTop = scrolled;
-        }
+    const isDrawn = drawn instanceof HTMLTableElement && drawn.dataset.editKey === key;
+    const table = isDrawn ? drawn : tableOf(key);
+    if (!isDrawn) {
+        host.replaceChildren(table);
+    }
+    sizeColumns(table, cues);
+    model.at = drawCues(host, table.tBodies[0], cues, makerOf(root, model), model.at ?? {index: 0, within: scrolled});
+    if (!isDrawn && cues.length <= WHOLE && scrolled > 0) {
+        host.scrollTop = scrolled;
     }
     paintSelection(root, model);
-    paintWarnings(root, warnings);
+    paintWarnings(root, model.warnings);
     paintHistory(root, model);
     paintDownload(root, key);
-    const words = () => [{kind: /** @type {"text"} */ ("text"), text: shownOnVideo(cues, model)}];
+    const words = () => [{kind: /** @type {"text"} */ ("text"), cues: shownOnVideo(cues, model)}];
     if (isEventFormat(model)) {
         useEditedAss(root, (source) => editedAss(model, cues, source), words);
     } else {
         useSubtitles(root, words());
     }
     paintWave(root, key, cues, model.checked);
+    if (!isDrawn) {
+        followNewList(root);
+    }
     paintPlaying(root, playingAt(cues, videoMs(root) ?? -1), true);
     if (focusAfterPaint !== null) {
         const {index, field, show} = focusAfterPaint;
         focusAfterPaint = null;
         const button = field.startsWith("action:") ? root.querySelector(`[data-action="${field.slice(7)}"]:not(:disabled)`) : null;
         const target = button
-            ?? host.querySelector(`[data-edit-row="${index}"] [data-edit-field="${field}"]`)
-            ?? host.querySelector(`[data-edit-row="${Math.max(0, model.current)}"] .sm-edit-play`);
+            ?? reach(root, index)?.querySelector(`[data-edit-field="${field}"]`)
+            ?? reach(root, Math.max(0, model.current))?.querySelector(".sm-edit-play");
         if (target instanceof HTMLElement) {
             target.focus({preventScroll: true});
             const row = target.closest("[data-edit-row]");
@@ -709,6 +768,94 @@ function paintTable(root, key, scrolled = 0) {
 }
 
 /**
+ * Has the list of a subtitle just opened go to the cue being spoken, when it is another subtitle of a
+ * video that plays. Beside a paused video it opens where it was left.
+ *
+ * @param {HTMLElement} root
+ */
+function followNewList(root) {
+    const mark = spoken.get(root);
+    if (mark) {
+        Object.assign(mark, {cues: [], rows: [], follows: false});
+    }
+    if (stepPlayer(root)?.video.paused === false) {
+        followVideo(root);
+    }
+}
+
+/**
+ * How the list of cues makes, finds, keeps, and marks its rows.
+ *
+ * @param {HTMLElement} root
+ * @param {Model} model
+ * @returns {import("app/subtitle-step-rows").Maker}
+ */
+function makerOf(root, model) {
+    const cues = model.shown;
+    const make = (/** @type {number} */ index) => cueRow(cues[index], index, model.warnings[index], cueMeasure(cues[index], cues[index + 1]));
+    return {
+        make,
+        match: (indexes, rows) => matchRows(rows, indexes, model, make),
+        // The row a person is in stays with its cursor and its own undo, with the rows beside it, which
+        // the Tab key goes to, and so does every row whose boxes hold what no change took yet.
+        keep: (rows) => {
+            const kept = [model.current];
+            rows.forEach((row, index) => {
+                if (row.contains(document.activeElement) || typedIn(row) !== null) {
+                    kept.push(index);
+                }
+            });
+            return kept.flatMap((index) => [index - 1, index, index + 1]);
+        },
+        drawn: (rows) => markRows(root, model, rows),
+    };
+}
+
+/**
+ * Shows on rows just drawn what the page knows of their cues: the selection, the mark of the cue being
+ * spoken, and the times of a box of the waveform a person holds.
+ *
+ * @param {HTMLElement} root
+ * @param {Model} model
+ * @param {Map<number, HTMLTableRowElement>} rows
+ */
+function markRows(root, model, rows) {
+    const mark = spoken.get(root);
+    rows.forEach((row, index) => {
+        selectRow(row, model.checked.has(index));
+        const isPlaying = mark?.cues.includes(index) ?? false;
+        showPlaying(row, isPlaying);
+        if (isPlaying && mark && !mark.rows.includes(row)) {
+            mark.rows.push(row);
+        }
+        if (model.drag?.index === index) {
+            showTimes(row, model.drag.start, model.drag.end);
+        }
+    });
+}
+
+/**
+ * Gives the columns of the numbers the width their longest value in the whole list needs, so no column
+ * moves when a row with a longer one comes into the page, and tells a screen reader how many rows the
+ * table has.
+ *
+ * @param {HTMLTableElement} table
+ * @param {EditedCue[]} cues
+ */
+function sizeColumns(table, cues) {
+    let [longest, shortest] = [0, 0];
+    cues.forEach((cue, index) => {
+        const gap = index + 1 < cues.length ? cues[index + 1].start - cue.end : 0;
+        longest = Math.max(longest, cue.end - cue.start, gap);
+        shortest = Math.min(shortest, cue.end - cue.start, gap);
+    });
+    const letters = Math.max((longest / 1000).toFixed(3).length, (shortest / 1000).toFixed(3).length);
+    table.style.setProperty("--sm-edit-digits", String(String(cues.length).length));
+    table.style.setProperty("--sm-edit-letters", String(letters));
+    table.setAttribute("aria-rowcount", String(cues.length + 1));
+}
+
+/**
  * Brings a row a person went to into view, which stops the list from following the video when it moves.
  *
  * @param {HTMLElement} root
@@ -718,6 +865,9 @@ function paintTable(root, key, scrolled = 0) {
  */
 function revealRow(root, list, row, where = "nearest") {
     if (showRow(list, row, where)) {
+        // The rows around it are drawn now, and it is shown again where one of them moved it.
+        settleRows(list);
+        showRow(list, row, where);
         movedByPerson(root);
     }
 }
@@ -744,42 +894,63 @@ function paintPlaying(root, cues, drawn = false) {
     if (!drawn && began.length === 0 && cues.length === last.cues.length) {
         return [];
     }
-    last.rows.forEach((row) => {
-        row.classList.remove("is-playing");
-        row.removeAttribute("aria-current");
-    });
+    last.rows.forEach((row) => showPlaying(row, false));
     if (drawn && cues.join() !== last.cues.join()) {
         // The change moved the cue being spoken, so a list that follows goes to its row again.
         last.follows = false;
     }
     last.cues = cues;
     last.rows = cues.map((index) => rowAt(root, index)).filter((row) => row !== null);
-    last.rows.forEach((row) => {
-        row.classList.add("is-playing");
-        row.setAttribute("aria-current", "true");
-    });
+    last.rows.forEach((row) => showPlaying(row, true));
     spoken.set(root, last);
     paintWavePlaying(root, cues);
     return began;
 }
 
 /**
- * @param {HTMLElement} root
- * @param {number} index
- * @returns {HTMLElement | null} the row of a cue
+ * @param {Element} row
+ * @param {boolean} on whether its cue is being spoken
  */
-function rowAt(root, index) {
-    return root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`);
+function showPlaying(row, on) {
+    if (row.classList.contains("is-playing") === on) {
+        return;
+    }
+    row.classList.toggle("is-playing", on);
+    if (on) {
+        row.setAttribute("aria-current", "true");
+    } else {
+        row.removeAttribute("aria-current");
+    }
 }
 
 /**
+ * @param {HTMLElement} root
+ * @param {number} index
+ * @returns {HTMLTableRowElement | null} the row of a cue, or null when it is not in the page
+ */
+function rowAt(root, index) {
+    return root.querySelector(`[data-edit-table] tr[data-edit-row="${index}"]`);
+}
+
+/**
+ * The row of a cue, which is drawn at its place when it is not in the page.
+ *
+ * @param {HTMLElement} root
+ * @param {number} index
+ * @returns {HTMLTableRowElement | null}
+ */
+function reach(root, index) {
+    const list = root.querySelector("[data-edit-table]");
+    return list instanceof HTMLElement ? reachRow(list, index) : null;
+}
+
+/**
+ * The table with its head and no row.
+ *
  * @param {string} key
- * @param {EditedCue[]} cues
- * @param {string[][]} warnings
- * @param {Measures[]} measures
  * @returns {HTMLTableElement}
  */
-function tableOf(key, cues, warnings, measures) {
+function tableOf(key) {
     const table = document.createElement("table");
     table.className = "data-table data-table--sm data-table--sticky data-table--top data-table--select sm-edit-table";
     table.dataset.editKey = key;
@@ -795,8 +966,8 @@ function tableOf(key, cues, warnings, measures) {
         }
         head.append(th);
     }
-    const body = table.createTBody();
-    cues.forEach((cue, index) => body.append(cueRow(cue, index, warnings[index], measures[index])));
+    head.setAttribute("aria-rowindex", "1");
+    table.createTBody();
     return table;
 }
 
@@ -810,6 +981,7 @@ function tableOf(key, cues, warnings, measures) {
 function cueRow(cue, index, warnings, measures) {
     const row = document.createElement("tr");
     row.dataset.editRow = String(index);
+    row.setAttribute("aria-rowindex", String(index + 2));
     const number = index + 1;
     const check = row.insertCell();
     check.className = "data-table__select";
@@ -882,30 +1054,32 @@ function typedIn(row) {
 }
 
 /**
- * Brings the drawn rows to the list: a row that shows a cue as it is now stays, in its new place
- * and with its new number, and the rows of changed cues are drawn again. A row whose boxes hold what a
+ * Finds the row of each of these cues after a change: a row that shows a cue as it is now stays, with
+ * its new number, and the rows of changed cues are drawn again. A row whose boxes hold what a
  * person just typed for its cue stays as well, so the box keeps the cursor and its own undo.
  *
- * @param {HTMLTableSectionElement} body
- * @param {EditedCue[]} cues
- * @param {string[][]} warnings
- * @param {Measures[]} measures
+ * @param {HTMLTableRowElement[]} drawn the rows in the page
+ * @param {number[]} indexes
+ * @param {Model} model
+ * @param {(index: number) => HTMLTableRowElement} make
+ * @returns {HTMLTableRowElement[]}
  */
-function patchRows(body, cues, warnings, measures) {
+function matchRows(drawn, indexes, model, make) {
+    const {shown: cues, warnings} = model;
     /** @type {Map<string, HTMLTableRowElement[]>} */
     const kept = new Map();
-    for (const row of body.rows) {
+    for (const row of drawn) {
         const content = drawnRows.get(row);
         if (content !== undefined) {
             kept.set(content, [...(kept.get(content) ?? []), row]);
         }
     }
-    const same = cues.map((cue, index) => {
-        const rows = kept.get(rowContent(cue, warnings[index]));
-        const found = rows?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
+    const same = indexes.map((index) => {
+        const rows = kept.get(rowContent(cues[index], warnings[index]));
+        const found = rows?.findIndex((row) => holdsAsDrawn(row, cues[index])) ?? -1;
         return rows && found >= 0 ? rows.splice(found, 1)[0] : null;
     });
-    // Only a row no cue matched can hold what a person typed, which is a row or two of thousands.
+    // Only a row no cue matched can hold what a person typed, which is a row or two.
     /** @type {Map<string, HTMLTableRowElement>} */
     const typed = new Map();
     kept.forEach((rows) => rows.forEach((row) => {
@@ -914,30 +1088,17 @@ function patchRows(body, cues, warnings, measures) {
             typed.set(now, row);
         }
     }));
-    const placed = cues.map((cue, index) => {
-        const row = same[index] ?? takeTyped(typed, kept, cue, warnings[index]);
+    return indexes.map((index, place) => {
+        const row = same[place] ?? takeTyped(typed, kept, cues[index], warnings[index]);
         if (!row) {
-            return cueRow(cue, index, warnings[index], measures[index]);
+            return make(index);
         }
         if (Number(row.dataset.editRow) !== index) {
             numberRow(row, index);
         }
-        paintMeasures(row, measures[index]);
+        paintMeasures(row, cueMeasure(cues[index], cues[index + 1]));
         return row;
     });
-    // The rows no cue keeps go first, so every kept row after a changed one stays where it is,
-    // because moving a row makes the browser lay the whole table out again.
-    for (const rest of kept.values()) {
-        rest.forEach((row) => row.remove());
-    }
-    let at = body.firstElementChild;
-    for (const row of placed) {
-        if (row === at) {
-            at = at.nextElementSibling;
-        } else {
-            body.insertBefore(row, at);
-        }
-    }
 }
 
 /**
@@ -998,6 +1159,7 @@ function holdsAsDrawn(row, cue) {
 function numberRow(row, index) {
     const number = index + 1;
     row.dataset.editRow = String(index);
+    row.setAttribute("aria-rowindex", String(index + 2));
     row.querySelector('[data-edit-field="check"]')?.setAttribute("aria-label", `Check cue ${number}`);
     const play = row.querySelector(".sm-edit-play");
     if (play) {
@@ -1049,10 +1211,17 @@ function paintMeasures(row, measures) {
  * @param {EditedCue[]} cues
  */
 function measureLive(row, cues) {
-    const typed = (/** @type {HTMLTableRowElement | null} */ tr) => {
-        const cue = tr ? cues[Number(tr.dataset.editRow)] : undefined;
+    const root = row.closest("#subtitle-manager");
+    const index = Number(row.dataset.editRow);
+    if (!(root instanceof HTMLElement) || !cues[index]) {
+        return;
+    }
+    // A cue whose row is not in the page has its own times.
+    const typed = (/** @type {number} */ at) => {
+        const cue = cues[at];
+        const tr = cue ? rowAt(root, at) : null;
         if (!tr || !cue) {
-            return undefined;
+            return cue;
         }
         const box = (/** @type {string} */ field) => tr.querySelector(`[data-edit-field="${field}"]`);
         const start = box("start");
@@ -1065,16 +1234,23 @@ function measureLive(row, cues) {
             text: text instanceof HTMLTextAreaElement ? text.value : cue.text,
         };
     };
-    const above = /** @type {HTMLTableRowElement | null} */ (row.previousElementSibling);
-    const below = /** @type {HTMLTableRowElement | null} */ (row.nextElementSibling);
-    const own = typed(row);
-    if (!own) {
-        return;
+    const own = typed(index);
+    paintMeasures(row, cueMeasure(own, typed(index + 1)));
+    const above = rowAt(root, index - 1);
+    if (above) {
+        paintMeasures(above, cueMeasure(typed(index - 1), own));
     }
-    paintMeasures(row, cueMeasure(own, typed(below)));
-    const before = typed(above);
-    if (above && before) {
-        paintMeasures(above, cueMeasure(before, own));
+}
+
+/**
+ * @param {Element} row
+ * @param {boolean} on whether its cue is selected, which its checkbox shows as well
+ */
+function selectRow(row, on) {
+    row.classList.toggle("is-selected", on);
+    const box = row.querySelector('[data-edit-field="check"]');
+    if (box instanceof HTMLInputElement) {
+        box.checked = on;
     }
 }
 
@@ -1087,19 +1263,11 @@ function measureLive(row, cues) {
  */
 function paintSelection(root, model) {
     const host = root.querySelector("[data-edit-table]");
-    const rows = host ? host.querySelectorAll("[data-edit-row]") : [];
-    for (const row of rows) {
-        const on = model.checked.has(Number(/** @type {HTMLElement} */ (row).dataset.editRow));
-        row.classList.toggle("is-selected", on);
-        const box = row.querySelector('[data-edit-field="check"]');
-        if (box instanceof HTMLInputElement) {
-            box.checked = on;
-        }
-    }
+    host?.querySelectorAll("[data-edit-row]").forEach((row) => selectRow(row, model.checked.has(Number(/** @type {HTMLElement} */ (row).dataset.editRow))));
     paintWaveSelection(root, model.checked);
     const all = host?.querySelector('[data-action-change="subtitles.edit-check-all"]');
     if (all instanceof HTMLInputElement) {
-        all.checked = rows.length > 0 && model.checked.size === rows.length;
+        all.checked = model.shown.length > 0 && model.checked.size === model.shown.length;
         all.indeterminate = model.checked.size > 0 && !all.checked;
     }
     const shown = videoShown(root);
@@ -1184,7 +1352,10 @@ function paintWarnings(root, warnings) {
     if (!(host instanceof HTMLElement)) {
         return;
     }
-    const count = (/** @type {string} */ warning) => warnings.filter((list) => list.includes(warning)).length;
+    /** @type {Map<string, number>} */
+    const counts = new Map();
+    warnings.forEach((list) => list.forEach((warning) => counts.set(warning, (counts.get(warning) ?? 0) + 1)));
+    const count = (/** @type {string} */ warning) => counts.get(warning) ?? 0;
     const lines = [
         [count(WARN_OVERLAP), "cue overlaps the next cue", "cues overlap the next cue"],
         [count(WARN_SHORTENED), "cue overlaps the next cue, and the video shows one cue at a time, so saving ends it where the next one starts", "cues overlap the next cue, and the video shows one cue at a time, so saving ends each where the next one starts"],
@@ -1245,6 +1416,7 @@ function commit(root, next, focus, history = true) {
     if (!model) {
         return;
     }
+    model.drag = null;
     const before = listOf(key);
     const sameCues = history && next.length === before.length;
     if (history) {
@@ -1505,7 +1677,7 @@ registerActions({
         }
         const index = at.model.current;
         const cue = at.cues[index];
-        const text = at.root.querySelector(`[data-edit-row="${index}"] [data-edit-field="text"]`);
+        const text = reach(at.root, index)?.querySelector('[data-edit-field="text"]');
         if (!cue || !(text instanceof HTMLTextAreaElement)) {
             return;
         }
@@ -1562,9 +1734,9 @@ registerActions({
             const index = (at.model.current + offset) % count;
             if (at.cues[index].text.includes(box.value)) {
                 at.model.current = index;
-                const text = at.root.querySelector(`[data-edit-row="${index}"] [data-edit-field="text"]`);
                 const list = at.root.querySelector("[data-edit-table]");
-                const row = rowAt(at.root, index);
+                const row = reach(at.root, index);
+                const text = row?.querySelector('[data-edit-field="text"]');
                 if (text instanceof HTMLTextAreaElement && list instanceof HTMLElement && row) {
                     text.focus({preventScroll: true});
                     revealRow(at.root, list, row);
@@ -1604,6 +1776,11 @@ document.addEventListener("focusin", (event) => {
     const at = row instanceof HTMLElement ? context(row) : null;
     if (at && row instanceof HTMLElement) {
         at.model.current = Number(row.dataset.editRow);
+        const list = row.closest("[data-edit-table]");
+        if (list instanceof HTMLElement) {
+            // The Tab key goes on to the row beside this one, so that one is in the page by now.
+            settleRows(list, !rowAt(at.root, at.model.current - 1) || !rowAt(at.root, at.model.current + 1));
+        }
     }
 });
 
@@ -1622,6 +1799,22 @@ function rowEvent(target) {
     return row instanceof HTMLTableRowElement && at ? {row, index: Number(row.dataset.editRow), at} : null;
 }
 
+/**
+ * Shows the times of a dragged box in its cue's row.
+ *
+ * @param {HTMLTableRowElement} row
+ * @param {number} start
+ * @param {number} end
+ */
+function showTimes(row, start, end) {
+    for (const [field, ms] of [["start", start], ["end", end]]) {
+        const box = row.querySelector(`[data-edit-field="${field}"]`);
+        if (box instanceof HTMLInputElement) {
+            box.value = formatTime(Number(ms));
+        }
+    }
+}
+
 // The waveform's boxes select rows as the rows do, show a drag in the cue's row as it goes, and
 // take the drag as one change when the box is let go. A click on the sound moves the video.
 onStrip({
@@ -1634,24 +1827,24 @@ onStrip({
         at.model.current = index;
         paintSelection(root, at.model);
         const list = root.querySelector("[data-edit-table]");
-        const row = rowAt(root, index);
+        const row = reach(root, index);
         if (list instanceof HTMLElement && row) {
             revealRow(root, list, row, autoScroll(root) ? "center" : "nearest");
         }
     },
     preview(root, index, start, end) {
         const at = context(root);
-        const row = root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`);
-        if (!at || !(row instanceof HTMLTableRowElement)) {
+        const cue = at?.cues[index];
+        if (!at || !cue) {
             return;
         }
-        for (const [field, ms] of [["start", start], ["end", end]]) {
-            const box = row.querySelector(`[data-edit-field="${field}"]`);
-            if (box instanceof HTMLInputElement) {
-                box.value = formatTime(Number(ms));
-            }
+        // A row that comes into the page during the drag shows the times as well.
+        at.model.drag = cue.start === start && cue.end === end ? null : {index, start, end};
+        const row = rowAt(root, index);
+        if (row) {
+            showTimes(row, start, end);
+            measureLive(row, at.cues);
         }
-        measureLive(row, at.cues);
     },
     commit(root, index, start, end) {
         const at = context(root);
@@ -1708,7 +1901,7 @@ onFollow({
         const mark = spoken.get(root) ?? {cues: now, rows: [], follows: false};
         // A list that begins to follow, or follows again, goes to the cue being spoken then.
         const next = (how === "follow" && !mark.follows) || how === "show" ? now.at(-1) : began.at(-1);
-        const row = next === undefined ? null : rowAt(root, next);
+        const row = next === undefined || how === "still" ? null : reach(root, next);
         mark.follows = how === "follow";
         spoken.set(root, mark);
         if (how === "follow") {

@@ -45,6 +45,7 @@ use App\MediaServer\WatchHistory\WatchHistoryStore;
 use App\MediaServer\WatchHistory\WatchHistoryWriter;
 use App\MediaServer\WatchHistory\WatchRestoreRunFactory;
 use App\MediaServer\WatchHistory\WatchState;
+use App\Tasks\User\Metadata\AbstractPlexmatchTask;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\FakePlexmatchReader;
@@ -610,6 +611,32 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertRefused(PlexmatchRefusal::NoLines, $result);
         self::assertSame(PlexmatchNoLine::Unsure, $result->noLine);
         self::assertNull($this->file());
+    }
+
+    /**
+     * The row of a series whose files get no line for several causes counts the files of each, and
+     * the card of the series is told the one cause, as before the row counted them.
+     */
+    public function testEachCauseIsCountedInTheRowAndTheCardIsToldOne(): void
+    {
+        $this->exec("UPDATE metadataprovider_entry_matches SET state = 'sure'");
+        $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0');
+        $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, shown_episode, created_at, updated_at) SELECT id, 2, 'plex', 'w' || id, 'another', '" . self::NOW . "', '" . self::NOW . "' FROM media_entries WHERE media_title_id = 1 ORDER BY id LIMIT 3");
+        $paths = array_keys(self::OWN);
+        $this->shownWrongPlaces = [$paths[0] => [1, 2], $paths[2] => null, $paths[3] => null];
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertRefused(PlexmatchRefusal::NoLines, $result);
+        self::assertSame([
+            '1 file gets no line, because another file has the number of the episode.',
+            "2 files get no line, because Plex's list of the order has the episode at no number or at more than one.",
+            '1 file is right by its name.',
+        ], $result->details);
+        self::assertSame([1 => [PlexmatchNoLine::TakenShownRight, 'The Movie Database (Aired)']], $this->remembered());
+        self::assertNotNull($result->noLine);
+        self::assertSame('No .plexmatch file was written, because each line would give a file an episode number that another file already has', AbstractPlexmatchTask::noLineSkip($result->noLine, $result->orderName)->reason);
+        self::assertSame([], AbstractPlexmatchTask::noLineSkip($result->noLine, $result->orderName)->details, 'The card has no line and no count.');
     }
 
     /**

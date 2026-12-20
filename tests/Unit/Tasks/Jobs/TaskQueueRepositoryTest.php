@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\JobFileState;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\PathHolds;
 use App\Tasks\Jobs\QueuedJobDeferral;
 use App\Tasks\Jobs\RunWorkerLiveness;
 use App\Tasks\Jobs\TaskJob;
@@ -675,6 +676,63 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertTrue($overlap->getValue());
     }
 
+
+    /** A run whose stored paths were damaged names none, and the runs beside it still answer. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('damagedTargets')]
+    public function testARunWithDamagedTargetsDoesNotFailTheWaitOfTheOthers(string $stored): void
+    {
+        $task = TaskKeys::of(CleanSubtitleFiles::class);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (87, '$task', 'queued', $stored)");
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (88, '$task', 'queued', '[\"/media/show/ep1.mkv\"]')");
+
+        self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForPath('/media/show')));
+        self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForPath('/media/show/ep1.mkv', [$task], exactPathMatch: true)));
+        self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/show/ep1.mkv'], [$task])));
+        self::assertFalse(self::assertSucceeded($this->repo->hasActiveJobForPath('/media/other')));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function damagedTargets(): iterable
+    {
+        yield 'cut short' => ["'[\"/media/show/ep'"];
+        yield 'empty' => ["''"];
+        yield 'none' => ['NULL'];
+        yield 'no list' => ["'7'"];
+    }
+
+    /**
+     * A launch asks once for all of its files, and the answer is the one a comparison of each file
+     * with each path of each active run gives, over made-up queues of more than 500 runs.
+     */
+    public function testOneQuestionForAllPathsAgreesWithAComparisonOfEach(): void
+    {
+        mt_srand(833);
+        $task = TaskKeys::of(CleanSubtitleFiles::class);
+        $names = ['/media/Show/a.mkv', '/media/show/A.mkv', 'D:\\\\Media\\\\b.mkv', 'D:/Media/b.mkv', ' /media/Show/a.mkv', '/media/Show/', '/media/Show', "/media/\u{00C9}lan/c.mkv", "/media/E\u{0301}lan/c.mkv", '/media/d.mkv', '/media/e.mkv', ''];
+        $some = static fn(int $most): array => array_map(static fn(): string => $names[mt_rand(0, count($names) - 1)], range(1, mt_rand(1, $most)));
+        for ($queue = 0; $queue < 60; $queue++) {
+            $this->db->exec('DELETE FROM "jobs"');
+            $held = [];
+            for ($run = mt_rand(0, 3); $run > 0; $run--) {
+                $targets = $some(3);
+                $status = ['queued', 'running', 'starting', 'completed'][mt_rand(0, 3)];
+                $held = $status === 'completed' ? $held : [...$held, ...$targets];
+                $this->db->exec("INSERT INTO stored_runs (task_key, status, target_paths_json) VALUES ('$task', '$status', '" . \SQLite3::escapeString(json_encode($targets, JSON_THROW_ON_ERROR)) . "')");
+            }
+            $asked = $some(4);
+            $keys = array_diff(array_map(PathHolds::waitKey(...), $held), ['']);
+            $expected = array_intersect(array_map(PathHolds::waitKey(...), $asked), $keys) !== [];
+
+            self::assertSame($expected, self::assertSucceeded($this->repo->hasActiveJobForAnyPath($asked, [$task])), json_encode([$asked, $held], JSON_THROW_ON_ERROR));
+            foreach ($asked as $path) {
+                self::assertSame(in_array(PathHolds::waitKey($path), $keys, true), self::assertSucceeded($this->repo->hasActiveJobForPath($path, [$task], exactPathMatch: true)), $path);
+            }
+        }
+
+        $this->db->exec("INSERT INTO stored_runs (task_key, status, target_paths_json) VALUES ('$task', 'queued', '[\"/media/first.mkv\"]')");
+        $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO stored_runs (task_key, status, target_paths_json) SELECT '$task', 'queued', '[\"/media/' || i || '.mkv\"]' FROM n");
+        self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/first.mkv'], [$task])));
+    }
 
     // requeueClaimedJob(). Roll back a claim when the worker spawn fails
 

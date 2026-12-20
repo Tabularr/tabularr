@@ -72,6 +72,7 @@ use App\Tasks\Execution\Support\TaskProgressReporterFactory;
 use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\System\HeldFolderScans;
 use App\Tasks\User\Rename\MediaManagerRenameLauncher;
 
 use function DI\autowire;
@@ -833,6 +834,7 @@ final class BatchRunResultsTest extends TestCase
             $this->service(RunOptions::class),
             $this->service(MediaManagerRenameLauncher::class),
             $this->service(ResultHandler::class),
+            $this->service(HeldFolderScans::class),
         );
         $container = $this->container;
         self::assertNotNull($container);
@@ -1035,8 +1037,9 @@ final class CountingTrackerFactory extends GroupCompletionTrackerFactory
         private readonly RunOptions $options,
         private readonly MediaManagerRenameLauncher $launcher,
         private readonly ResultHandler $handler,
+        private readonly HeldFolderScans $held,
     ) {
-        parent::__construct($resolver, $broadcaster, $options, $launcher, $handler);
+        parent::__construct($resolver, $broadcaster, $options, $launcher, $handler, $held);
     }
 
     #[\Override]
@@ -1046,11 +1049,11 @@ final class CountingTrackerFactory extends GroupCompletionTrackerFactory
             $this->titles[] = $title;
         };
 
-        return new class ($this->resolver, $this->broadcaster, $this->options, $this->launcher, $this->handler, $onTitle) extends GroupCompletionTracker {
+        return new class ($this->resolver, $this->broadcaster, $this->options, $this->launcher, $this->handler, $this->held, $onTitle) extends GroupCompletionTracker {
             /** @param \Closure(string): void $onTitle */
-            public function __construct(TitlePathResolver $resolver, LibraryChangeBroadcaster $broadcaster, RunOptions $options, MediaManagerRenameLauncher $launcher, ResultHandler $handler, private readonly \Closure $onTitle)
+            public function __construct(TitlePathResolver $resolver, LibraryChangeBroadcaster $broadcaster, RunOptions $options, MediaManagerRenameLauncher $launcher, ResultHandler $handler, HeldFolderScans $held, private readonly \Closure $onTitle)
             {
-                parent::__construct($resolver, $broadcaster, $options, $launcher, $handler);
+                parent::__construct($resolver, $broadcaster, $options, $launcher, $handler, $held);
             }
 
             #[\Override]

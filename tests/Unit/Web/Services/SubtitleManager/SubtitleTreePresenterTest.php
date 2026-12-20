@@ -177,7 +177,7 @@ final class SubtitleTreePresenterTest extends TestCase
 
     public function testManyVideosOpenAndTheUnmatchedFilesAndNotesPassThrough(): void
     {
-        $other = new VideoSubtitles(5, '/tv/Harbor Lights/Season 01/Harbor Lights - S01E05.mkv', 'Harbor Lights', 1, [5], '', null, new SourceFingerprint(1, 2), []);
+        $other = new VideoSubtitles(5, '/tv/Harbor Lights/Season 01/Harbor Lights - S01E05.mkv', 'Harbor Lights', [[1, 5]], '', null, new SourceFingerprint(1, 2), []);
         $unmatched = (new SubtitleInventoryFactory())->unmatched(
             '/tv/Harbor Lights/Season 01/Harbor.Lights.S01E06E07.srt',
             new SubtitleNameTags('srt', '', '', false, false, false, false),
@@ -240,7 +240,7 @@ final class SubtitleTreePresenterTest extends TestCase
     public function testAnOpenedFileTwoVideosShareIsOpenedUnderTheFirst(): void
     {
         $path = '/tv/Show/Show - S01E04.en.srt';
-        $copy = new VideoSubtitles(5, '/tv/Show/Show - S01E04.mp4', 'Show', 1, [4], '', null, new SourceFingerprint(1, 2), [SubtitleSourceBuilder::external(5, $path)]);
+        $copy = new VideoSubtitles(5, '/tv/Show/Show - S01E04.mp4', 'Show', [[1, 4]], '', null, new SourceFingerprint(1, 2), [SubtitleSourceBuilder::external(5, $path)]);
 
         $tree = $this->presenter()->present($this->inventory([$this->video([SubtitleSourceBuilder::external(4, $path)]), $copy]), 1000, openedPaths: [$path]);
 
@@ -265,7 +265,7 @@ final class SubtitleTreePresenterTest extends TestCase
     /** @param list<SubtitleSource> $sources */
     private function video(array $sources): VideoSubtitles
     {
-        return new VideoSubtitles(4, self::VIDEO, 'Harbor Lights', 1, [4], 'The Tide Table', 3094.0, new SourceFingerprint(1000, 1_700_000_000), $sources);
+        return new VideoSubtitles(4, self::VIDEO, 'Harbor Lights', [[1, 4]], 'The Tide Table', 3094.0, new SourceFingerprint(1000, 1_700_000_000), $sources);
     }
 
     /** @param list<VideoSubtitles> $videos */

@@ -13,6 +13,9 @@ use App\Core\Utils\SettingsPath;
 /** The sentences a run of locks reports a series or a movie with. */
 final class LockText
 {
+    /** How the line of a library that shows the series or movie as another one ends. */
+    public const string SHOWN_AS_ANOTHER_WORK = ' library shows it as another series or movie, and is skipped.';
+
     /**
      * What a run says of the locks it kept on another server than the one the connection reaches
      * now, as the server's own ID tells them apart.
@@ -96,7 +99,7 @@ final class LockText
             $lines[] = CountFormatter::withNoun($another + $unmatched, 'episode is skipped.', 'episodes are skipped.') . ' ' . $app . ' shows ' . ListWords::joined($parts) . '.';
         }
         if ($plan->anotherWork) {
-            $lines[] = 'A ' . $app . ' library shows it as another series or movie, and is skipped.';
+            $lines[] = ($app === 'Emby' ? 'An ' : 'A ') . $app . self::SHOWN_AS_ANOTHER_WORK;
         }
         if ($plan->unmatchedMovies > 0) {
             $lines[] = $plan->unmatchedMovies === 1 ? $app . ' has no match for the movie, so it is skipped.' : $app . ' has no match for ' . CountFormatter::withNoun($plan->unmatchedMovies, 'movie', 'movies') . ', so they are skipped.';

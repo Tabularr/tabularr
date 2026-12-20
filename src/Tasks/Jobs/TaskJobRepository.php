@@ -375,14 +375,14 @@ class TaskJobRepository
     public function listHistory(TaskHistoryFilter $filter, int $limit = 50, int $offset = 0): Result
     {
         $startedAt = $this->monotonicClock->now();
-        $sql = 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs"';
         $where = [];
         $params = [];
         $this->addHistoryFilter($where, $params, $filter);
-        if ($where !== []) {
-            $sql .= ' WHERE ' . implode(' AND ', $where);
-        }
-        $sql .= ' ORDER BY updated_at DESC, id DESC LIMIT :limit OFFSET :offset';
+        // The page is found by its ids alone, because a sort of whole rows reads the plan and the
+        // paths of every run in the history, 7 s with 30 runs of 50,000 files in it.
+        $page = 'SELECT id FROM "jobs"' . ($where !== [] ? ' WHERE ' . implode(' AND ', $where) : '')
+            . ' ORDER BY updated_at DESC, id DESC LIMIT :limit OFFSET :offset';
+        $sql = 'SELECT ' . self::JOB_COLUMNS . ' FROM "jobs" WHERE id IN (' . $page . ') ORDER BY updated_at DESC, id DESC';
         $params[':limit'] = [max(1, $limit), SQLITE3_INTEGER];
         $params[':offset'] = [max(0, $offset), SQLITE3_INTEGER];
 

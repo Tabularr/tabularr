@@ -106,7 +106,7 @@ final class WaitingMediaInfoPlansTest extends TestCase
 
         $plan = implode("\n", $plans);
         self::assertStringContainsString('USING COVERING INDEX idx_mediainfo_general_tracks_derivation (derivation_version<?)', $plan, 'whether any file waits');
-        self::assertStringContainsString('USING INDEX idx_mediainfo_general_tracks_media_file_id (media_file_id<?)', $plan, 'the files, newest first');
+        self::assertStringContainsString('USING INDEX idx_mediainfo_general_tracks_media_file_id (media_file_id>? AND media_file_id<?)', $plan, 'the files, newest first');
         self::assertStringNotContainsString('TEMP B-TREE', $plan);
     }
 

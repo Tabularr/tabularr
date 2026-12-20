@@ -15,6 +15,7 @@ final readonly class LockResult
      * @param array<string, string> $preview What each item is that a dry run would lock.
      * @param Result<mixed>|null $failure
      * @param string $fields What was done, as "52 titles and 52 summaries".
+     * @param list<ServerRefusal> $refusals Why each server was left, where every server was. {@see $refusal} is the first.
      */
     public function __construct(
         public LockResultKind $kind,
@@ -26,12 +27,25 @@ final readonly class LockResult
         public string $server = '',
         public ?Result $failure = null,
         public string $fields = '',
+        public array $refusals = [],
     ) {}
 
     /** @param Result<mixed> $failure */
     public static function failed(Result $failure): self
     {
         return new self(LockResultKind::Failed, failure: $failure);
+    }
+
+    /**
+     * The series left as it is on every server that holds it, for one reason or for several.
+     *
+     * @param non-empty-list<ServerRefusal> $refusals
+     * @param list<string> $details
+     * @param array<string, list<array{text: string, title: string}>> $episodes
+     */
+    public static function leftByServers(array $refusals, array $details, array $episodes = []): self
+    {
+        return new self(LockResultKind::Refused, details: $details, episodes: $episodes, refusal: $refusals[0]->refusal, server: $refusals[0]->server, refusals: $refusals);
     }
 
     /** @param list<string> $details */

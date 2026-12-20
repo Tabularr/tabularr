@@ -628,6 +628,38 @@ describe('the Edit Subtitles modal', () => {
         expect(cues().scrollTop).toBe(50);
     });
 
+    it('keeps the video in the page for another subtitle of its file, and draws a new one for another file', async () => {
+        const schema = JSON.stringify({fields: [{key: 'remove_hi', type: 'checkbox', label: 'Remove Hearing Impaired Text'}], values: {remove_hi: true}});
+        let [source, videoId] = ['external:5:/tv/a.srt', 5];
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><button data-action="subtitles.diff-options">Options</button><div data-step-focus="${source}"></div>
+                <div data-step-player data-video-id="${videoId}" data-source="${source}" data-player-kind="${source.endsWith('.ass') ? 'ass' : 'text'}" data-step-keep="player:${videoId}" data-step-keep-always></div>
+                <div class="sm-step-options" data-step-options hidden><script type="application/json" data-step-options-schema>${schema}</script>
+                <div data-step-options-fields></div></div></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        modal.querySelector('[data-action="subtitles.diff-options"]').click();
+        const host = () => /** @type {HTMLElement} */ (modal.querySelector('[data-step-player]'));
+        const draw = async (/** @type {string} */ next, /** @type {number} */ id) => {
+            [source, videoId] = [next, id];
+            const box = /** @type {HTMLInputElement} */ (modal.querySelector('[data-option-key="remove_hi"]'));
+            box.checked = !box.checked;
+            box.dispatchEvent(new Event('change', {bubbles: true}));
+            await vi.waitFor(() => expect(host().dataset.source).toBe(next));
+        };
+        const first = host();
+
+        await draw('external:5:/tv/a.ass', 5);
+        expect(host(), 'the video stays').toBe(first);
+        expect(host().dataset.playerKind).toBe('ass');
+        await draw('external:6:/tv/b.srt', 6);
+        expect(host(), 'another file has a video of its own').not.toBe(first);
+        expect(host().dataset.videoId).toBe('6');
+    });
+
     it('launches the Apply, returns to step 1 and refreshes the tree when the jobs finish', async () => {
         const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;

@@ -1261,9 +1261,11 @@ scope.
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
 `TaskHandler` validates the plan once at launch and stores it in `job_inputs.plan_json`, so an
-invalid plan never creates a job. `TaskJob` keeps that text and decodes it only in `plan()`, because
-the plan of a move of 50,000 files is 21 MB of text and takes 48 MB more once decoded, and the
-background runner, which reads the running jobs again and again, has 128 MB in all. A plan with no explicit targets supplies them. In the
+invalid plan never creates a job. `TaskJob` reads that text when `plan()` is first asked for, decodes it
+once, and keeps the array, because the plan of a move of 50,000 files is 21 MB of text and takes 48 MB
+more once decoded, and the background runner, which lists the running jobs again and again, has 128 MB in
+all. A list that shows what a plan says of the whole run asks `planChoices()`, which reads the plans of
+every listed run without their entries in one query. A plan with no explicit targets supplies them. In the
 worker, the registry is seeded with each entry's own path, so the task can say where a planned
 file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
 task says it knows the place of, and the registry is seeded again with the resolved paths, where

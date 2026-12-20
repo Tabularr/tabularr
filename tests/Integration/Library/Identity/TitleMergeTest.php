@@ -38,6 +38,7 @@ use App\MediaManager\MediaManagerTitleListings;
 use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Database\ReadsEveryCount;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -53,6 +54,7 @@ final class TitleMergeTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
     use CreatesTemporaryDirectories;
+    use ReadsEveryCount;
 
     private const string NOW = '2026-12-14 10:00:00';
     private const string HOUR_AGO = '2026-12-14 09:00:00';
@@ -566,6 +568,41 @@ final class TitleMergeTest extends TestCase
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $new"), 'The extra the merge made is gone.');
         self::assertSame(0, $this->scalar("SELECT COUNT(*) FROM media_items WHERE media_title_id = $new AND kind = 'extra'"));
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_extras WHERE media_title_id = $old"), 'The merged title keeps its own extra.');
+    }
+
+    /**
+     * Every calculated count is right before a merge, after it, and after Split Apart, where both
+     * titles have an episode in two parts, a file of two episodes, a version of a file that was
+     * replaced, a subtitle that follows a video, and people credited on the title and on an episode.
+     */
+    public function testEveryCountIsRightAfterAMergeAndAfterSplitApart(): void
+    {
+        $titles = [];
+        foreach ([[$this->old, 'old', false], [$this->new, 'new', true]] as [$path, $content, $live]) {
+            [$title, $files] = $this->series($path, [1, 2, 3], live: $live, hashSeed: $content);
+            $titles[] = $title;
+            $first = $this->itemsOf($title)[1];
+            $entries = array_map(intval(...), $this->column("SELECT id FROM media_entries WHERE media_title_id = $title ORDER BY number"));
+            $copy = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($title, [$entries[0]], 2), self::MONTH_AGO));
+            $this->file($copy, $path . '/Lab Show - S01E01 - copy.mkv', $live, $content . ' copy', self::MONTH_AGO);
+            $double = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($title, [$entries[0], $entries[1]]), self::MONTH_AGO));
+            $this->file($double, $path . '/Lab Show - S01E01-E02.mkv', $live, $content . ' double', self::MONTH_AGO);
+            $this->file($first, $path . '/Lab Show - S01E01 - before.mkv', false, $content . ' before', self::MONTH_AGO);
+            $this->db()->exec("INSERT INTO media_items (media_title_id, kind, video_item_id, created_at, updated_at) VALUES ($title, 'companion', $first, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->file((int) $this->db()->lastInsertRowID(), $path . '/Lab Show - S01E01.en.srt', $live, $content . ' srt', self::MONTH_AGO);
+            foreach ([[$content, 'actor', null], ['both', 'director', $entries[0]], ['both', 'writer', null]] as [$person, $role, $entry]) {
+                $this->db()->exec("INSERT OR IGNORE INTO people (name, created_at, updated_at) SELECT '$person', '" . self::NOW . "', '" . self::NOW . "' WHERE NOT EXISTS (SELECT 1 FROM people WHERE name = '$person')");
+                $this->db()->exec('INSERT INTO ' . ($entry === null ? 'media_title_people (media_title_id' : 'media_entry_people (media_entry_id') . ', person_id, role_kind, created_at, updated_at) SELECT ' . ($entry ?? $title) . ", id, '$role', '" . self::NOW . "', '" . self::NOW . "' FROM people WHERE name = '$person'");
+            }
+            self::assertCount(3, $files);
+        }
+        $this->assertEveryCountIsRight($this->db(), 'before the merge');
+
+        self::assertSucceeded($this->merge()->merge($titles[0], $titles[1], TitleChangeCause::person(), 'files', self::NOW));
+        $this->assertEveryCountIsRight($this->db(), 'after the merge');
+
+        self::assertSucceeded($this->merge()->split($titles[0], TitleChangeCause::person(), true, self::NOW));
+        $this->assertEveryCountIsRight($this->db(), 'after Split Apart');
     }
 
     /** Tabularr's own split runs inside a scan, and a scan deletes no identity, so it leaves the empty items. */

@@ -12,6 +12,7 @@ use App\Config\Deployment\ClaimCodeSwitch;
 use App\Config\Loading\ConfigDocumentLoader;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundSupervisor;
+use App\Core\Diagnostics\FreedHeap;
 use App\Core\Http\InputNulByteRefusals;
 use App\Core\Logging\BootError;
 use App\Kernel\Bootstrap;
@@ -116,6 +117,26 @@ final class KernelOversizedBodyTest extends TestCase
             ['Content Too Large', 413, 'content_too_large', 'The request body is larger than 8 MB, the most Tabularr reads.'],
             [$problem['title'] ?? null, $problem['status'] ?? null, $problem['code'] ?? null, $problem['detail'] ?? null],
         );
+    }
+
+    /**
+     * The blocks that a very large request emptied go back to the operating system once it is
+     * answered, because a web worker never ends its script, which is when PHP gives them back itself.
+     */
+    public function testTheHeapAVeryLargeRequestFreedIsGivenBack(): void
+    {
+        $kernel = $this->boot();
+        $_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+        $plan = [];
+        for ($i = 0; $i < 100_000; $i++) {
+            $plan[] = str_repeat('p', 1_000) . $i;
+        }
+        unset($plan);
+        self::assertGreaterThan(FreedHeap::WORTH_GIVING_BACK_BYTES, memory_get_usage(true) - memory_get_usage(), 'PHP holds the emptied blocks.');
+
+        $kernel->handle(Request::fromInputs(['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/api/health'], [], [], ['Accept' => 'application/json'], static fn(): string => ''));
+
+        self::assertLessThan(FreedHeap::WORTH_GIVING_BACK_BYTES, memory_get_usage(true) - memory_get_usage());
     }
 
     /** A client outside the network gets the gate's refusal, which says nothing of the body. */
