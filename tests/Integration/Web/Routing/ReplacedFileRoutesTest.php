@@ -49,7 +49,7 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
 
     private const int LIVE = 1;
 
-    /** @var list<array<string, mixed>> Every launch, in order. */
+    /** @var list<array<mixed>> Every launch, in order. */
     private array $launched = [];
 
     private Router $router;
@@ -88,7 +88,7 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
     {
         $this->dispatch(new Request('POST', '/partials/ctx-dialog/rename', body: ['kind' => 'file', 'file_id' => (string) self::LEFT, 'new_name' => 'renamed.mkv']));
 
-        self::assertSame([['media_file_id' => self::LIVE, 'path' => $this->libraryPath . '/Example/episode.mkv', 'new_name' => 'renamed.mkv']], $this->onlyLaunch()['plan']['entries'] ?? null);
+        self::assertSame([['media_file_id' => self::LIVE, 'path' => $this->libraryPath . '/Example/episode.mkv', 'new_name' => 'renamed.mkv']], $this->launchedEntries());
     }
 
     public function testTheReleaseInfoDialogOpensOnTheFileThatTookThePlace(): void
@@ -111,7 +111,10 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
 
     public function testARunStartedOnTheFilesOfAPageRunsOnTheFileThatTookThePlace(): void
     {
-        foreach (['/tasks/launch', '/ui/tasks/launch'] as $path) {
+        // Both addresses of a launch, the page's and the older one.
+        $launches = array_values(array_filter($this->router->registeredRoutes(), static fn(array $route): bool => $route['method'] === 'POST' && str_ends_with($route['path'], 'tasks/launch')));
+        self::assertCount(2, $launches);
+        foreach (array_column($launches, 'path') as $path) {
             $this->launched = [];
             $this->dispatch(new Request('POST', $path, body: ['task_key' => 'k', 'media_file_ids' => [self::LEFT, 3]]));
             self::assertSame([self::LIVE, 3], $this->onlyLaunch()['media_file_ids'] ?? null, $path);
@@ -134,7 +137,7 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
             $this->dispatch(new Request('POST', '/partials/ctx-dialog/' . $dialog, body: [
                 'file_ids' => [(string) self::LEFT], 'destination_path' => $this->libraryPath . '/Elsewhere', 'operation_mode' => 'files',
             ]));
-            self::assertSame([self::LIVE], array_column($this->onlyLaunch()['plan']['entries'] ?? [], 'media_file_id'), $dialog);
+            self::assertSame([self::LIVE], array_column($this->launchedEntries(), 'media_file_id'), $dialog);
         }
     }
 
@@ -148,7 +151,7 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
             'mode' => 'name_list', 'file_ids' => [(string) self::LEFT], 'ordered_file_ids' => [(string) self::LEFT], 'name_list' => 'renamed.mkv',
         ]));
 
-        self::assertSame([['media_file_id' => self::LIVE, 'path' => $this->libraryPath . '/Example/episode.mkv', 'new_name' => 'renamed.mkv']], $this->onlyLaunch()['plan']['entries'] ?? null);
+        self::assertSame([['media_file_id' => self::LIVE, 'path' => $this->libraryPath . '/Example/episode.mkv', 'new_name' => 'renamed.mkv']], $this->launchedEntries());
     }
 
     public function testTheDeleteDialogOpensOnAndDeletesTheFileThatTookThePlace(): void
@@ -159,7 +162,7 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
         self::assertSame(1, preg_match('/name="files_hash" value="([^"]+)"/', $body, $hash), 'the dialog names the files it shows');
 
         $this->dispatch(new Request('POST', '/partials/ctx-dialog/trash', ['library_ids' => '__all__'], body: [
-            'files' => [(string) self::LEFT], 'operation_mode' => 'files', 'files_hash' => $hash[1],
+            'files' => [(string) self::LEFT], 'operation_mode' => 'files', 'files_hash' => $hash[1] ?? '',
         ]));
 
         self::assertSame([self::LIVE], $this->onlyLaunch()['media_file_ids'] ?? null);
@@ -173,12 +176,22 @@ final class ReplacedFileRoutesTest extends ControllerDatabaseTest
         return $response;
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<mixed> */
     private function onlyLaunch(): array
     {
         self::assertCount(1, $this->launched, 'one run was started');
 
         return $this->launched[0];
+    }
+
+    /** @return array<mixed> The entries of the plan of the one run that was started. */
+    private function launchedEntries(): array
+    {
+        $plan = $this->onlyLaunch()['plan'] ?? null;
+        self::assertIsArray($plan);
+        self::assertIsArray($plan['entries'] ?? null);
+
+        return $plan['entries'];
     }
 
     private function router(): Router

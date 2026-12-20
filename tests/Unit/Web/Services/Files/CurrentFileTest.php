@@ -80,9 +80,9 @@ final class CurrentFileTest extends TestCase
         $other = $this->file('c.mkv');
         $current = $this->current();
 
-        $posted = $current->posted(new Request('POST', '/tasks/launch', body: ['media_file_ids' => [$old, $other], 'task_key' => 'k']), 'media_file_ids');
+        $posted = $current->posted(new Request('POST', '/ui/tasks/launch', body: ['media_file_ids' => [$old, $other], 'task_key' => 'k']), 'media_file_ids');
         self::assertSame(['media_file_ids' => [$live, $other], 'task_key' => 'k'], $posted->getBodyParams());
-        $whole = new Request('POST', '/tasks/launch', body: ['media_file_ids' => [$live]]);
+        $whole = new Request('POST', '/ui/tasks/launch', body: ['media_file_ids' => [$live]]);
         self::assertSame($whole, $current->posted($whole, 'media_file_ids'));
 
         $inBody = $current->named(new Request('POST', '/partials/ctx-dialog/rename', ['file_id' => (string) $other], body: ['file_id' => (string) $old, 'new_name' => 'b.mkv']));
