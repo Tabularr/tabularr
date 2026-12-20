@@ -686,7 +686,9 @@ All notable changes to this project are documented here. The format follows
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
   it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
-  the date has a column and a heading of its own.
+  the date has a column and a heading of its own. A file that a run is installing right now stands above
+  the list under Being installed now, so the number on each chip is the number of files under Waiting
+  for approval. A task's long name stays inside its column and its chip.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,

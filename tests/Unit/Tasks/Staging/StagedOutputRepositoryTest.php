@@ -441,7 +441,8 @@ final class StagedOutputRepositoryTest extends TestCase
         $installing = StagedOutputRepository::INSTALL_UNFINISHED;
         $reasons = [null, null, $installing, $installing, 'The cut is unsure.', '', $installing . ' ', lcfirst($installing)];
         $random = new Randomizer(new Mt19937(841));
-        $pick = static fn(array $from): mixed => $from[$random->getInt(0, count($from) - 1)];
+        $at = static fn(array $from): int => $random->getInt(0, count($from) - 1);
+        $taskOf = [];
         $insert = $this->db->prepare('INSERT INTO staged_outputs (id, job_id, task_key, media_file_id, source_path, source_size, source_mtime, outputs_json, bytes, staged_at, review_reason)
             VALUES (:id, :job, :task, :id, :path, :size, 1, :files, :bytes, :at, :reason)');
         self::assertNotFalse($insert);
@@ -453,33 +454,35 @@ final class StagedOutputRepositoryTest extends TestCase
             $runs = [];
             foreach (range(1, $random->getInt(1, 5)) as $job) {
                 // Run 5 has no row of its own, as a run whose record is gone.
-                $runs[$job] = ['task' => $pick($tasks), 'status' => $job === 5 ? null : $pick($statuses)];
-                if ($runs[$job]['status'] !== null) {
-                    $this->db->exec("INSERT INTO jobs VALUES ({$job}, '{$runs[$job]['task']}', '{$runs[$job]['status']}')");
+                $taskOf[$job] = $tasks[$at($tasks)];
+                $runs[$job] = $job === 5 ? null : $statuses[$at($statuses)];
+                if ($runs[$job] !== null) {
+                    $this->db->exec("INSERT INTO jobs VALUES ({$job}, '{$taskOf[$job]}', '{$runs[$job]}')");
                 }
             }
             $expected = ['waiting' => 0, 'look' => 0, 'bytes' => 0, 'tasks' => [], 'runs' => [], 'installing' => []];
             $rows = $random->getInt(0, 12);
             for ($id = 1; $id <= $rows; $id++) {
-                $job = $pick(array_keys($runs));
-                $reason = $pick($reasons);
+                $job = $random->getInt(1, count($runs));
+                $task = $taskOf[$job] ?? '';
+                $reason = $reasons[$at($reasons)];
                 $bytes = $random->getInt(0, 5_000_000_000);
                 $path = '/tv/' . $id . '.mkv';
-                foreach ([':id' => $id, ':job' => $job, ':task' => $runs[$job]['task'], ':path' => $path, ':size' => 1000, ':bytes' => $bytes,
+                foreach ([':id' => $id, ':job' => $job, ':task' => $task, ':path' => $path, ':size' => 1000, ':bytes' => $bytes,
                     ':files' => StagedOutput::filesToJson([new StagedFile('/tv/.tmp/' . $id . '.mkv', $path, StagedFileRole::Replacement)]),
                     ':at' => '2026-12-20 10:00:0' . $random->getInt(0, 9), ':reason' => $reason] as $name => $value) {
                     $insert->bindValue($name, $value);
                 }
                 $insert->execute();
                 $insert->reset();
-                if ($reason === $installing && in_array($runs[$job]['status'], ['queued', 'starting', 'running', 'cancel_requested'], true)) {
+                if ($reason === $installing && in_array($runs[$job] ?? null, ['queued', 'starting', 'running', 'cancel_requested'], true)) {
                     $expected['installing'][$id] = true;
                     continue;
                 }
                 $expected['waiting']++;
                 $expected['look'] += $reason === null ? 0 : 1;
                 $expected['bytes'] += $bytes;
-                $expected['tasks'][$runs[$job]['task']] = ($expected['tasks'][$runs[$job]['task']] ?? 0) + 1;
+                $expected['tasks'][$task] = ($expected['tasks'][$task] ?? 0) + 1;
                 $expected['runs'][$job] = ($expected['runs'][$job] ?? 0) + 1;
             }
             $this->db->exec('COMMIT');

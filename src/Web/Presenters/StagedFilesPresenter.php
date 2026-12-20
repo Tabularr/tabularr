@@ -13,6 +13,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Library\Rename\SidecarFiles;
+use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ReportFormatNames;
 use App\Tasks\Contracts\StagedAdjustment;
@@ -117,7 +118,7 @@ final class StagedFilesPresenter
         foreach (['rows', 'installing'] as $list) {
             foreach ($page[$list] as $row) {
                 if ($row->report !== null) {
-                    $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
+                    $row = self::shownAs($row, ReportFormatNames::shown($row->report, $friendlyLabels));
                 }
                 [$label] = $this->task($row->taskKey);
                 $presented[$list][] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
@@ -403,6 +404,21 @@ final class StagedFilesPresenter
         }
 
         return $notes;
+    }
+
+    /**
+     * The row with its report as the page names formats, and with its review reason worded as the
+     * report's own sentence for it, so both name a track alike and {@see notes()} finds the sentence.
+     */
+    private static function shownAs(StagedOutput $row, FileReport $shown): StagedOutput
+    {
+        foreach ($row->report->details ?? [] as $at => $detail) {
+            if ($detail->text !== '' && $detail->text === $row->reviewReason) {
+                $row = $row->withReviewReason($shown->details[$at]->text);
+            }
+        }
+
+        return $row->withReport($shown);
     }
 
     /**

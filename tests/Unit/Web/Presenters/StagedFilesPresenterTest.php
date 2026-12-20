@@ -274,6 +274,12 @@ final class StagedFilesPresenterTest extends TestCase
 
         self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0]['notes']);
         self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: false)['rows'][0]['notes']);
+
+        // The same sentence as the reason a look is asked for stands once, named the same way.
+        $table = self::tableHolding([new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/movies/Film.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report, $report->details[0]->text)]);
+        $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, []));
+        $row = $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0];
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.', []], [$row['reviewReason'], $row['notes']]);
     }
 
     /**

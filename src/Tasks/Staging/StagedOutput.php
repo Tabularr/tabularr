@@ -83,6 +83,12 @@ final readonly class StagedOutput
         return clone($this, ['report' => $report]);
     }
 
+    /** The same output with its review reason worded as the page shows it. */
+    public function withReviewReason(string $reviewReason): self
+    {
+        return clone($this, ['reviewReason' => $reviewReason]);
+    }
+
     /** Whether Accept installs a new version over the original rather than new files beside it. */
     public function replaces(): bool
     {
