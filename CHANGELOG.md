@@ -456,9 +456,9 @@ All notable changes to this project are documented here. The format follows
   near the top, so speech stands out over music. The first time for a video, Tabularr reads its
   sound, which takes a few seconds for an episode, and keeps it under Audio Reading Retention and
   Most Space for Audio Readings.
-- **UI — The waveform and the cues of Edit Cues follow the video while it plays.** The red line stays
+- **UI — The waveform and the cues of Edit Cues follow the video while it plays.** The blue line stays
   at the center of the waveform, the table keeps the cue being spoken at its center, and that cue has
-  a red mark on its number and on its box. Scroll the waveform or the table to look at another place,
+  a blue mark on its number and on its box. Scroll the waveform or the table to look at another place,
   and they follow again when you press Play or move the video. A click on a row brings its box into
   view on the waveform, and a click on a box brings its row into view in the table. The new Auto
   Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand

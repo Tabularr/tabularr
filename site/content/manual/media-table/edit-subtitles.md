@@ -131,7 +131,7 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 *Show Waveform* draws the sound of the video as a strip above the table, with a box for each cue at its times, so you can see where speech starts and stops. The first time for a video, Tabularr reads its sound, which takes a few seconds for an episode and up to a minute and a half for a long film with lossless sound, and keeps it, so it shows at once the next time. It reads the audio track in the subtitle's language, or the video's default audio track when none is in that language, or its first. While it reads, the strip says how many of the video's minutes it has read. *Stop*, *Hide Waveform*, closing the dialog, or leaving the page stops the read and keeps nothing of it, but a read that another tab waits for goes on for that tab. It keeps it under {setting:speech_profiles.keep_days} and {setting:speech_profiles.max_mb}, with the speech it reads for [Sync to Audio](#sync-to-audio). The strip stays shown for every file until you press *Hide Waveform* or close the page.
 
 - Drag the left or right edge of a cue's box to change its start or end, or drag its middle to move the whole cue. The row's times change as you drag, and each drag is one change for *Undo*.
-- Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A red line shows the video's time.
+- Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A blue line shows the video's time.
 - Drag past the left or right edge of the strip to reach a time that is out of view. The strip scrolls under the box while you hold it there, faster the further out the pointer is, and stops when you bring the pointer back or let go.
 - The boxes are on one row. In a subtitle with cues that overlap, a cue that starts before the one before it ends sits on a second row, so both boxes stay whole and you can drag either.
 - Scroll the strip with the mouse wheel, zoom it with Ctrl and the mouse wheel or its *Zoom in* and *Zoom out* buttons, from 3 to 60 seconds, or drag the frame on the line under it, which shows the whole video.
@@ -139,9 +139,9 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 
 #### Follow the video
 
-While the video plays, the number of the cue being spoken is red and its box on the waveform has a red line under it. When several cues are spoken at once, each has the mark. It says only where the video is, and never changes which rows are selected.
+While the video plays, the number of the cue being spoken is blue and its box on the waveform has a blue line under it. When several cues are spoken at once, each has the mark. It says only where the video is, and never changes which rows are selected.
 
-With *Auto Scroll* on, the waveform and the table follow the video while it plays. The red line stays at the center of the waveform and the sound moves under it, and the table keeps the cue being spoken at its center. When you scroll the waveform or the table yourself, or click a cue whose row or box is out of view, they stop following, so you can look at another place while the video plays on. They follow again when you press *Play* or move the video. Nothing scrolls while you drag a box or while the cursor is in a box of a row.
+With *Auto Scroll* on, the waveform and the table follow the video while it plays. The blue line stays at the center of the waveform and the sound moves under it, and the table keeps the cue being spoken at its center. When you scroll the waveform or the table yourself, or click a cue whose row or box is out of view, they stop following, so you can look at another place while the video plays on. They follow again when you press *Play* or move the video. Nothing scrolls while you drag a box or while the cursor is in a box of a row.
 
 *Auto Scroll* also brings a cue you click into view. A click on a row centers its box on the waveform, and a click on a box centers its row in the table, when it is out of view or partly out of view.
 

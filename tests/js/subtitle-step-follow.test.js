@@ -1,5 +1,5 @@
 /**
- * The Edit step follows the video: while it plays, the red line stays at the center of the waveform
+ * The Edit step follows the video: while it plays, the playhead stays at the center of the waveform
  * and the sound moves under it, the list keeps the cue being spoken at its center, and that cue
  * carries a playing mark, which is never the selection. Following stops when a person moves the
  * waveform or the list, until the next Play or a move of the video, holds still while a person
@@ -238,7 +238,7 @@ describe('the step while the video plays', () => {
         video.dispatchEvent(new Event('pause'));
     }
 
-    it('keeps the red line at the center of the waveform and moves the sound under it', async () => {
+    it('keeps the playhead at the center of the waveform and moves the sound under it', async () => {
         const {root, video} = panel();
         await showWave(root);
 
