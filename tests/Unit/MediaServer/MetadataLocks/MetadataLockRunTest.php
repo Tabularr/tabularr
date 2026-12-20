@@ -599,15 +599,12 @@ final class MetadataLockRunTest extends WatchHistoryDatabaseTest
         self::assertSame([LockRefusal::NothingToUnlock], array_column($unlocked->refusals, 'refusal'));
     }
 
-    /** The first connection under another name, with the permissions {@see $allowed} gives now. */
+    /** The connection {@see second()} adds, with the permissions {@see $allowed} gives now. */
     private function attic(): Connection
     {
-        $name = $this->connectionName;
-        $this->connectionName = 'Attic';
-        $connection = $this->connection();
-        $this->connectionName = $name;
+        $first = $this->connection();
 
-        return $connection;
+        return new Connection('plex-2', 'Attic', 'plex', true, $first->address, $first->port, false, '', $first->apiKey, '', $first->pathMappings, allowedChanges: $this->allowed);
     }
 
     /** @return list<array{string, LockRefusal}> */
