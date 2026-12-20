@@ -72,6 +72,22 @@ final class FileTransferLeftoversTest extends TestCase
         self::assertSame(['a.mkv'], $this->namesIn('destination'));
     }
 
+    /** A folder that went with its share or at a person's hand is not made again as an empty one of the same name. */
+    public function testAStagingFolderIsNotMadeAgainWhereTheFolderAboveItIsGone(): void
+    {
+        $this->put($this->source, 'the bytes');
+
+        $written = FileTransferFactory::scriptedSource(new FakeTempFileRegistry(losesFolder: true, losesFolderAbove: true))->writeFile($this->copy, 'new text', TransferOptions::labeled('test'));
+        self::assertTrue($written->isFailure());
+        self::assertDirectoryDoesNotExist($this->root . '/destination');
+
+        mkdir($this->root . '/destination');
+        $moved = FileTransferFactory::scriptedSource(new FakeTempFileRegistry(losesFolder: true, losesFolderAbove: true))->move($this->source, $this->copy, TransferOptions::labeled('test'));
+        self::assertTrue($moved->isFailure());
+        self::assertDirectoryDoesNotExist($this->root . '/destination');
+        self::assertSame('the bytes', file_get_contents($this->source));
+    }
+
     /** A copy another run is still writing is that run's work, however long it takes. */
     public function testAPartialCopyOfARunThatIsStillAliveStays(): void
     {
