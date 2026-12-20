@@ -824,9 +824,13 @@ shows the file it read last. `TitleFileRecords::$changesTogether` therefore writ
 a title. None of this depends on Allow Changing File Qualities, because it changes nothing that a person
 sees in the manager, and it asks for no metadata refresh.
 
-A record that a person or the manager changed in the meantime is not written over. A manager that does not
-answer before the rename is asked again afterwards, and the row keeps the record ID and the details
-Tabularr last read of the file. What still waits at the end of a run is finished by `StoppedFileRecords` in
+A record that a person or the manager changed in the meantime is not written over. A library scan assumes a
+quality by the file's extension and by the size of its picture, so a quality that is neither is one that a
+person set. A manager that does not answer before the rename is asked again afterwards, and the row keeps
+the record ID and the details Tabularr last read of the file. The record is then the one the manager still
+has under that ID, or the one its library scan dropped since, which the history of Sonarr and Radarr holds
+with its episodes, quality, revision, languages, and release group. Lidarr writes none of this into its
+history, so a track file gets back what Tabularr last read. What still waits at the end of a run is finished by `StoppedFileRecords` in
 Finish Stopped Renames, on the same schedule as a stopped trade, and `RenamedFileRecordsHealthCheck` names the
 titles on Settings, Status until then. See [TASK_ENGINE.md](TASK_ENGINE.md).
 
