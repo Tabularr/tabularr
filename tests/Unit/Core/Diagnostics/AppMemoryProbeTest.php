@@ -408,15 +408,15 @@ final class AppMemoryProbeTest extends TestCase
             '',
         ]);
         $footprints = [$selfPid => 171 * 1048576, 65801 => 98 * 1048576];
-        $snapshotOf = fn(array $read): \App\Core\Diagnostics\AppMemorySnapshot => $this->probe(
+        $snapshotOf = fn(\Closure $footprint, string $cache): \App\Core\Diagnostics\AppMemorySnapshot => $this->probe(
             procRoot: $this->procRoot . '/absent',
             table: new MacOsProcessTable(new CountingCommandOutputReader($table), HostPlatform::MacOs),
             appDir: dirname($bin),
-            tableCache: new AppProcessTableCache($this->procRoot . '/' . count($read) . '.json'),
-            footprint: self::footprintsOf($read),
+            tableCache: new AppProcessTableCache($this->procRoot . '/' . $cache . '.json'),
+            footprint: $footprint,
         )->snapshot();
 
-        $snapshot = $snapshotOf($footprints);
+        $snapshot = $snapshotOf(self::footprintsOf($footprints), 'both');
         self::assertSame(MemoryMetric::Footprint, $snapshot->metric);
         self::assertSame('', $snapshot->metric->caveat());
         self::assertStringContainsString('Activity Monitor', $snapshot->metric->label());
@@ -424,7 +424,7 @@ final class AppMemoryProbeTest extends TestCase
         self::assertSame(269 * 1048576, $snapshot->totalBytes);
 
         unset($footprints[65801]);
-        $snapshot = $snapshotOf($footprints);
+        $snapshot = $snapshotOf(self::footprintsOf($footprints), 'one');
         self::assertSame(MemoryMetric::Rss, $snapshot->metric);
         self::assertSame(171 * 1048576 + 101152 * 1024, $snapshot->totalBytes);
     }
