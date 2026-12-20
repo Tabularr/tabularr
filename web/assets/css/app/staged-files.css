@@ -21,6 +21,12 @@
     gap: var(--space-10);
 }
 
+/* The sentence takes the room the totals leave, and the totals wrap only once it has no more to
+   give, as with a large browser font. */
+.sf-head > div {
+    flex: 1 1 0;
+}
+
 .sf-title {
     margin: 0;
     font-size: var(--text-xl);
@@ -34,13 +40,14 @@
     font-size: var(--text-sm);
 }
 
-/* The totals keep their width, and the sentence beside them gives way, because a total that
-   wraps onto a second line reads as two values. */
+/* The sentence beside the totals gives way to them, and each total stays whole, because a total
+   that breaks onto a second line reads as two values. */
 .sf-totals {
     display: flex;
-    flex: none;
+    flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--space-9);
+    justify-content: flex-end;
+    gap: var(--space-5) var(--space-9);
     margin: 0 0 0 auto;
 }
 
@@ -695,6 +702,10 @@
 
     .sf-head {
         flex-wrap: wrap;
+    }
+
+    .sf-head > div {
+        flex-basis: 100%;
     }
 }
 

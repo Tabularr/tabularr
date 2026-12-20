@@ -57,14 +57,16 @@ $checked = static fn(bool $on): string => $on ? ' is-selected" aria-checked="tru
 $sort = $staged['sort'];
 // A sortable header asks for the direction the server says its click means. Its arrow shows
 // only when the rows are out of the default order, the date newest first.
-$sortButton = static function (string $column, string $label, string $tooltip) use ($sort): string {
+// A button that shares its heading with another sort says in its name that it is the one applied.
+$sortButton = static function (string $column, string $label, string $tooltip, bool $shared = false) use ($sort): string {
     $head = $sort['headers'][$column];
+    $name = $shared && $head['aria'] !== 'none' ? ' aria-label="' . ViewEscape::escape($label) . ', sorted"' : '';
 
     return '<button type="button" class="sf-sort' . ($head['arrow'] !== '' ? ' is-sorted-' . ViewEscape::escape($head['arrow']) : '') . '"'
         . ' data-action="staged.sort" data-sort="' . ViewEscape::escape($column) . '" data-dir="' . ViewEscape::escape($head['next']) . '"'
-        . ' data-tooltip="' . ViewEscape::escape($tooltip) . '">' . ViewEscape::escape($label) . '<span class="sf-sort-arrow" aria-hidden="true"></span></button>';
+        . $name . ' data-tooltip="' . ViewEscape::escape($tooltip) . '">' . ViewEscape::escape($label) . '<span class="sf-sort-arrow" aria-hidden="true"></span></button>';
 };
-// The size header holds two sorts, and names the one applied.
+// The size header holds two sorts, and carries the order of the one applied.
 $ariaSort = static function (string ...$columns) use ($sort): string {
     foreach ($columns as $column) {
         if ($sort['headers'][$column]['aria'] !== 'none') {
@@ -162,8 +164,8 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-list-head-check"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select-all" aria-label="Select every file shown"><span class="checkbox-hit-area__ring"></span></label></span>
         <span role="columnheader"<?= $ariaSort('file') ?>><?= $sortButton('file', 'File', 'Sort by file name') ?></span>
         <span role="columnheader" class="sf-size-head"<?= $ariaSort('size', 'percent') ?>>
-            <?= $sortButton('percent', '%', "Sort by the output's size as a share of the original") ?>
-            <?= $sortButton('size', 'Size', "Sort by the original's size") ?>
+            <?= $sortButton('percent', '%', "Sort by the output's size as a share of the original", shared: true) ?>
+            <?= $sortButton('size', 'Size', "Sort by the original's size", shared: true) ?>
         </span>
         <span role="columnheader" class="sf-date-head"<?= $ariaSort('date') ?>><?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
         <span role="columnheader" class="sf-actions-head">Actions</span>
@@ -248,7 +250,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                     <button type="button" class="btn btn--sm btn--icon btn--danger sf-reject" data-action="staged.reject" data-row-action="reject" data-tooltip="Keep the original and remove the output" aria-label="Reject <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>>
                         <i class="<?= Icon::StagedReject->classes() ?>" aria-hidden="true"></i>
                     </button>
-                    <button type="button" class="btn btn--sm btn--primary sf-accept" data-action="staged.accept" data-row-action="accept" aria-label="Accept"
+                    <button type="button" class="btn btn--sm btn--primary sf-accept" data-action="staged.accept" data-row-action="accept" aria-label="Accept <?= ViewEscape::escape($row['fileName']) ?>"
                             data-tooltip="<?= $row['installing'] ? 'Being installed by its run' : ($row['accepting'] ? 'Being accepted' : ViewEscape::escape($row['acceptTip'])) ?>"<?= $accepting ?>>
                         <i class="<?= Icon::StagedAccept->classes() ?>" aria-hidden="true"></i><span class="sf-btn-label">Accept</span>
                     </button>

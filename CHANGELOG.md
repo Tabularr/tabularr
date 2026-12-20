@@ -1446,6 +1446,12 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
   Runs, its question spoke of one task and one run whichever files were selected. It now says that
   the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
+- **UI — The totals at the top of Staged Files stay on the page with a large browser font.** With a
+  larger font set in the browser, the last totals ran past the right edge of a narrow window, where
+  nothing could show them. They now go to a second line when they do not fit beside the sentence.
+- **UI — A screen reader names the file that Accept installs and the sort that the size heading
+  applies.** In Staged Files, each row's Accept said only "Accept", and the heading that holds the
+  percentage and size sorts did not say which of the two was applied.
 - **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
   gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
   the button it was on and an open preview started over.

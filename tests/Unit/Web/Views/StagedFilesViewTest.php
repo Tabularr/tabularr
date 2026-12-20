@@ -862,14 +862,15 @@ final class StagedFilesViewTest extends TestCase
 
     /**
      * The totals above the list, Waiting, Originals, Outputs, and Change, each stay on one line,
-     * and the sentence beside them gives way, because a total that wraps reads as two values.
+     * and the sentence beside them gives way, because a total that wraps reads as two values. A
+     * whole total goes to a second line only when the sentence has no more room to give.
      */
-    public function testTheTotalsNeverWrap(): void
+    public function testNoTotalBreaksInTwo(): void
     {
         $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/staged-files.css');
 
         self::assertMatchesRegularExpression('~
-\.sf-totals \{[^}]*flex: none;~s', $css, 'The totals keep their width beside the sentence.');
+\.sf-head > div \{[^}]*flex: 1 1 0;~s', $css, 'The sentence gives way to the totals.');
         self::assertMatchesRegularExpression('~
 \.sf-stat \{[^}]*white-space: nowrap;~s', $css, 'A total and its label stay on one line.');
     }
@@ -915,7 +916,7 @@ final class StagedFilesViewTest extends TestCase
             [".sf-noteline > span,\n.sf-warnline > span", 'min-width: 0;'], [".sf-noteline > span,\n.sf-warnline > span", 'overflow-wrap: anywhere;'],
             ['.sf-task-name', 'min-width: 0;'], ['.sf-task-name', 'overflow-wrap: anywhere;'],
             ['.sf-meta', 'flex-wrap: wrap;'], ['.sf-tags', 'flex-wrap: wrap;'], ['.sf-filters > .chip', 'max-width: 100%;'],
-            ['.sf-pill-name', 'text-overflow: ellipsis;'],
+            ['.sf-pill-name', 'text-overflow: ellipsis;'], ['.sf-totals', 'flex-wrap: wrap;'],
             ['.sf-list', 'grid-template-columns: calc(var(--space-10) + 28px) minmax(0, 1fr) minmax(170px, max-content) minmax(100px, max-content) auto;'],
         ] as [$selector, $declaration]) {
             self::assertStringContainsString($declaration, self::styleRule($wide, $selector), $selector);
@@ -925,6 +926,20 @@ final class StagedFilesViewTest extends TestCase
         $registry->method('get')->willReturn(null);
         $html = $this->render([new StagedOutput(1, 12, $name, 41, '/tv/a.mkv', 2000, 1, [], 1000, '2026-12-20 10:00:00')], registry: $registry);
         self::assertMatchesRegularExpression('~<button [^>]*data-task="' . $name . '"[^>]*title[^>]*' . $name . '[^>]*>~', $html, 'The title of a chip gives the name its end is cut from.');
+    }
+
+    /** The size heading holds two sorts under one `aria-sort`, so the button that is applied says so. */
+    public function testAScreenReaderHearsWhichSortOfTheSizeHeadingIsAppliedAndWhichFileAcceptInstalls(): void
+    {
+        $rows = [new StagedOutput(1, 12, 'remux', 41, '/tv/a.mkv', 2000, 1, [], 1000, '2026-12-20 10:00:00')];
+        foreach (['size' => ['Size, sorted', '%, sorted'], 'percent' => ['%, sorted', 'Size, sorted']] as $sort => [$said, $silent]) {
+            $html = $this->render($rows, [], new StagedFilesQuery(sort: $sort));
+            self::assertStringContainsString('aria-label="' . $said . '"', $html);
+            self::assertStringNotContainsString('aria-label="' . $silent . '"', $html);
+        }
+        $html = $this->render($rows);
+        self::assertStringNotContainsString(', sorted"', $html, 'The heading of the date alone says its own order.');
+        self::assertStringContainsString('data-row-action="accept" aria-label="Accept a.mkv"', $html);
     }
 
     /** @return array{string, string} The page's styles at every width, and those below 960 px alone. */
