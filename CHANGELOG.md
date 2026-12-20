@@ -1326,6 +1326,10 @@ All notable changes to this project are documented here. The format follows
   password is set and that a newer Tabularr is available say in two sentences what to know and do,
   and the line under the Health heading no longer explains dismissals. Every row of the Health list
   has twice the space above and below its text.
+- **Settings — The links and the close buttons of the Health list stand apart from the sentences.**
+  A link such as Open Library stood close to the end of the sentence beside it and to the button that
+  closes the row. Each now has clear space on both sides, and the links of all rows still start in one
+  column.
 - **UI — Five more Health warnings are shorter.** The warnings about a library or a data folder
   Tabularr cannot write to, a relay on this computer, an icon that could not be loaded, and the
   Linux watch limit say in two or three sentences what happened and what to do.
@@ -1356,6 +1360,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file's History no longer lists a file that only had the same path once.** When a file
+  was renamed and another file later arrived at the old path, the History of each listed the other as
+  a version of its own, as two extras that traded names showed. A file replaced in place still lists
+  the file before it.
+- **UI — A filter by People Count finds the files whose column passes it.** People Count > 5 left out
+  some files that the column showed with 6 people or more, so the filter now reads the same count.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the

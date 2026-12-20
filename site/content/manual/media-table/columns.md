@@ -136,15 +136,15 @@ The names of the season and episode groups follow the libraries. With only serie
 
 ### What a file holds
 
-These columns of *Calc: File* and *Calc: Episode / Track* say how a file and its episodes or tracks belong together. A movie counts as one thing, as an episode does.
+These columns of *Calc: File* and *Calc: Episode / Track* say how a file and its episodes or tracks belong together. A movie has no episodes, so the three columns of *Calc: Episode / Track* show 0 for it, and *Files on This Item* counts the movie's copies and subtitles.
 
 | Column | Shows |
 |---|---|
-| *Episodes in File* | How many episodes or tracks this one file holds. A file named S01E01-E03 holds 3, and each copy of it holds 3 too. A subtitle or an NFO file beside a video shows the number of the video. It is empty for a movie, for an extra, and for a file that belongs to no title |
+| *Episodes in File* | How many episodes or tracks this one file holds. A file named S01E01-E03 holds 3, and each copy of it holds 3 too. A subtitle or an NFO file beside a video shows the number of the video. It is empty for a movie, for an extra, and for a file that Tabularr matched to no episode or track |
 | *File Versions* | How many versions this file has had, the current one included, so 1 means the file was never replaced, and 3 could mean it was converted once and upgraded once. Moving or renaming the file adds no version. [File History](../tasks/file-history.md) lists the same versions |
 | *Part Number* | Which part this file is when an episode or a movie is split into several files. It is empty for a file that holds all of it, and for the first part while no other part is beside it. A subtitle of a part shows the number of the part |
 | *Belongs to Video* | The file name of the video that a subtitle, an NFO file, or an image is named after. It is empty for a video, for a file that is named after no video, and for a file whose video is no longer on the disk |
-| *Files on This Item* | How many files there are of what this file holds, with every copy and every subtitle |
+| *Files on This Item* | How many files hold the same episodes, track, or movie as this file, with every copy and every subtitle. Each part of an episode or a movie that is split into several files is counted on its own |
 | *Files on This Episode / Track* | How many files there are of one episode or track, with every copy and every subtitle |
 | *Media Files on This Episode / Track* | How many video or audio files there are of one episode or track, so 2 means two copies or two parts |
 | *Items on This Episode / Track* | How many different sets of episodes hold the episode. An episode that has a file of its own and is also in a double episode shows 2 |

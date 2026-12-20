@@ -620,10 +620,19 @@ that do not:
 - A count of rows read. `WholeLibraryStatementsReadItOnceTest` runs each statement that reads the
   whole library, every rollup of `CalculatedFieldCatalog` and every field's filter included, over a
   small library and over one that holds four times as many of one thing, such as the episodes of a
-  season, the copies of an episode, the tracks of a file, or the people credited, and counts the rows SQLite reads of each table. A statement that
-  searches again for every row reads many times more rows where one that reads the library once reads
-  as many more as the library grew, so the test fails on the first and passes on the second however
-  busy the machine is. A field added to the catalog is covered without a change to the test.
+  season, the copies of an episode, the tracks of a file, or the people credited, and counts the rows
+  SQLite reads of each table. A statement that searches again for every row reads many times more
+  rows where one that reads the library once reads as many more as the library grew, so the test
+  fails on the first and passes on the second however busy the machine is. A page's read of a rollup
+  reads no more rows in a larger library, and for a value of one file or one episode no more in a
+  longer season. A field added to the catalog is covered without a change to the test.
+
+The count holds rows of tables only, so the test asks the plan whether a statement reads a list it
+made itself, such as a `WITH` table or the values of a JSON text, to its end for each row, and it
+refuses `NOT IN` over two columns, which reads its whole list for each row it does not find. It does
+not see a window whose frame excludes rows, which SQLite works out again for each row, or the time a
+function or a long text takes, because neither reads a row of a table. Time a statement that uses
+one over a large library by hand.
 
 Every class that runs SQL for a request a person waits on is named by a test that reads
 `EXPLAIN QUERY PLAN`. The requests are the Media table and its counts, the title page, search, the

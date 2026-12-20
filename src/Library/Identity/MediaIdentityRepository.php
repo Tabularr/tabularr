@@ -1740,8 +1740,8 @@ class MediaIdentityRepository
     /**
      * The live videos of a title directly in one folder whose names without their extension are one of
      * `$stems`, or start with `$words` where that is given, each on its own line, a film's, an
-     * episode's, or the line of a video nothing identified yet, as a video named by its air date is
-     * until Sonarr's read puts it on its episode. A film's extra is left out.
+     * episode's, an extra's, or the line of a video nothing identified yet, as a video named by its air
+     * date is until Sonarr's read puts it on its episode.
      *
      * @param string $folder The folder's normalized path with a slash at its end.
      * @param list<string> $stems
@@ -1776,7 +1776,7 @@ class MediaIdentityRepository
             'SELECT /* bulk-read-allow: the videos of one folder whose names start alike */ mf.file_path, mf.media_item_id FROM ' . $from . '
                JOIN media_items mi ON mi.id = mf.media_item_id AND mi.media_title_id = :title_id
               WHERE ' . $where . ' AND mf.deleted_at IS NULL AND lower(mf.file_extension) IN (SELECT value FROM json_each(:extensions))
-                AND mi.kind = \'' . MediaItemKind::MEDIA . '\'',
+                AND mi.kind <> \'' . MediaItemKind::COMPANION . '\'',
             $bindings,
             'findLiveVideosNamed',
             LogCategory::forClass(self::class),

@@ -607,7 +607,8 @@ once a file costs seconds:
 | Field | How a rule reads it |
 |---|---|
 | A count of a file's tracks, such as *Forced Audio Tracks* | `CalculatedFieldCatalog::perFileRows()` names the rows it counts. The rows are grouped by file once, and where 0 passes, the analyzed files with none join them |
-| *People Count*, *Distinct Role Count*, *Container Overhead* | `CalculatedFieldCatalog::valueRows()` yields every file's value in one grouped pass. A person counts once, from the title's credits and the entries' credits the title does not hold |
+| *Container Overhead* | `CalculatedFieldCatalog::valueRows()` yields every file's value in one grouped pass |
+| *People Count*, *Distinct Role Count* | Each is the sum of two rollups: what the title's credits hold, and what the credits of the file's episodes or tracks add to it, so a person credited on both counts once |
 | A rollup's count or total that reads a number for a file with no row, such as *Duplicate Group Size* | `CalculatedFieldCatalog::neverEmpty()`. `is_null` matches nothing and `is_not_null` every file, and neither builds the rollup |
 
 Each such rule is also a filter set, so a page and its count share the pass, and a later page reads
@@ -621,8 +622,7 @@ values, and with the list each took about 125 ms on a large library, against wel
 millisecond a file. `MediaTableWhereBuilder::buildWhere()` passes a `BoundedPage` for those
 statements, and with it a count of a file's tracks compares the file's own expression, and a rule
 on the title tests the file's joined title row rather than listing every item of the matching
-titles. A *People Count* keeps its grouped form, because its expression reads the title row, which
-those statements do not join. `FolderSliceRuleFormTest` holds both forms to the same files.
+titles. `FolderSliceRuleFormTest` holds both forms to the same files.
 
 A rule on rows a file has several of, an episode's or a media server's, is a probe per candidate file
 on a page. A statement that reads the whole library for that rule alone, a count, asks the rows once,
