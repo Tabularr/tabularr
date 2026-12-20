@@ -6,6 +6,7 @@ namespace Tests\Unit\Streaming;
 
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Platform\HostPlatform;
 use App\Core\Utils\ResultHandler;
 use App\Streaming\HlsProcessSupervisor;
 use App\Streaming\HlsSessionStopper;
@@ -82,12 +83,39 @@ final class HlsSessionStopperTest extends TestCase
         self::assertSame(0, (new HlsSessionStopper($config, $this->supervisor()))->stopSubjects(['st5o0']));
     }
 
-    private function stopper(): HlsSessionStopper
+    /** Windows refuses to move a video that ffmpeg still reads, so its conversions end before a task replaces it. */
+    public function testOnWindowsAVideoIsFreedBeforeItsNewVersionTakesItsPlace(): void
+    {
+        $mine = $this->session('5_0_f_snone_bfull');
+        $others = [$this->session('55_0_a_snone_bfull'), $this->session('st5o0_0_b_snone_bfull')];
+
+        $this->stopper(HostPlatform::Windows)->freeForReplacement(5);
+
+        self::assertFileExists($mine . '/' . HlsProcessSupervisor::CANCELLATION_FILE);
+        self::assertFileDoesNotExist($mine . '/seg_00000.ts');
+        foreach ($others as $dir) {
+            self::assertFileExists($dir . '/seg_00000.ts', $dir);
+        }
+    }
+
+    /** Linux and macOS move a file that is being read, so the player goes on there. */
+    public function testOnLinuxAndMacOsThePlayerGoesOn(): void
+    {
+        $dir = $this->session('5_0_f_snone_bfull');
+
+        $this->stopper(HostPlatform::Linux)->freeForReplacement(5);
+        $this->stopper(HostPlatform::MacOs)->freeForReplacement(5);
+
+        self::assertFileExists($dir . '/seg_00000.ts');
+        self::assertFileDoesNotExist($dir . '/' . HlsProcessSupervisor::CANCELLATION_FILE);
+    }
+
+    private function stopper(?HostPlatform $host = null): HlsSessionStopper
     {
         $config = self::createStub(Config::class);
         $config->method('getTranscodeHlsDir')->willReturn($this->root);
 
-        return new HlsSessionStopper($config, $this->supervisor());
+        return new HlsSessionStopper($config, $this->supervisor(), $host);
     }
 
     private function supervisor(): HlsProcessSupervisor

@@ -583,6 +583,11 @@ and `st{id}o{index}` for a staged output, so two kinds never share a session.
   output, and when the Accept Staged Output run moves it, because `AcceptStagedOutput` stops
   them first through `HlsSessionStopper::stopSubjects()`. An encode therefore never reads a
   file that has gone, and no cache outlives the output.
+- A library video that a task replaces with a new version has its conversions ended on Windows
+  alone, because Windows refuses to move a file while ffmpeg reads it. `FileInstaller` asks
+  `HlsSessionStopper::freeForReplacement()` just before the old video moves, so a video that plays in
+  step 2 of Edit Subtitles, in its preview, or in another tab is replaced all the same, and that
+  player stops. On Linux and macOS the old video moves while it plays, and the player goes on.
 - A file's length comes from its MediaInfo record, the probe its staged row holds, or, for a
   trash copy and for a library file with no record, such as a trashed version, from MediaInfo
   run on the file itself, because a session with no length writes no playlist and its player

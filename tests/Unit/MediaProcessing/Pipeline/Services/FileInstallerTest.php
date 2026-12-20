@@ -23,6 +23,7 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -56,6 +57,9 @@ final class FileInstallerTest extends TestCase
 
     private FileInstaller $installer;
     private string $tempDir;
+
+    /** @var list<int> The videos whose conversions were ended, in order. */
+    private array $freed = [];
 
     protected function setUp(): void
     {
@@ -91,6 +95,10 @@ final class FileInstallerTest extends TestCase
         // is giving the output temp path back once the engine has consumed or discarded it.
         $this->outputTempPaths = new LedgeredOutputTempPaths('unused');
 
+        $playback = self::createStub(HlsSessionStopper::class);
+        $playback->method('freeForReplacement')->willReturnCallback(function (int $id): void {
+            $this->freed[] = $id;
+        });
         $this->installer = new FileInstaller(
             $this->sidecarFiles,
             $this->trashPathProvider,
@@ -102,6 +110,7 @@ final class FileInstallerTest extends TestCase
             $this->fileTransfer,
             $this->outputTempPaths,
             FixedLongNameConfig::policy(),
+            $playback,
         );
 
         $this->tempDir = $this->createTemporaryDirectory('fileinstaller');
@@ -272,6 +281,26 @@ final class FileInstallerTest extends TestCase
         self::assertTrue($replacement->renamed);
         self::assertSame($moves, $replacement->sidecarMoves);
         self::assertSame($installed, $item->getEffectivePath());
+    }
+
+    /** On Windows a video that Tabularr's own player converts cannot be moved, so the conversions end first. */
+    public function testTheConversionsOfTheVideoEndBeforeItMoves(): void
+    {
+        $original = $this->tempDir . '/Episode.mkv';
+        $temp = $this->tempDir . '/Episode.mkv_tmp';
+        file_put_contents($temp, 'x');
+        $item = $this->item($original);
+        $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7]);
+        $this->runOptions->method('isDryRun')->willReturn(false);
+        $this->trashPathProvider->method('getTrashFile')->willReturn(Result::successWithString($this->tempDir . '/trash/Episode.mkv'));
+        $this->versionTagEditor->method('getNewVersionPath')->willReturn($original);
+        $this->fileTransfer->expects(self::once())->method('installNewVersion')->willReturnCallback(function (): Result {
+            self::assertSame([7], $this->freed);
+
+            return Result::success();
+        });
+
+        self::assertTrue($this->installer->installNewVersion($item, $temp)->isSuccess());
     }
 
     /** A run that ends between the two steps of the swap leaves the name empty, so the record says which file was to take it. */

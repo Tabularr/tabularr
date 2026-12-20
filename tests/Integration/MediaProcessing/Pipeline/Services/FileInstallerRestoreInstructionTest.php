@@ -16,6 +16,7 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Metadata\VersionTagWrap;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
+use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
@@ -119,6 +120,7 @@ final class FileInstallerRestoreInstructionTest extends TestCase
             FileTransferFactory::sameDevice(),
             new LedgeredOutputTempPaths($directory),
             FixedLongNameConfig::policy(),
+            self::createStub(HlsSessionStopper::class),
         );
 
         $result = $installer->installNewVersion(new TaskRunFile($original), $temp);

@@ -1322,6 +1322,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
   A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
   off to mean a dub. A rewritten track now names only the flags it had.
+- **Processing — On Windows, a task replaces a video that plays in Tabularr's own player.** Windows
+  does not move a file that is being read, so fixing, retiming, or editing the subtitles of a video
+  could fail with "being used by another process" while its preview was converting. The preview now
+  stops just before the video is replaced.
 - **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
   The task that finished first could remove the temporary folder that both use just before the other
   wrote its file there, and the other then failed with "Failed to open stream".
