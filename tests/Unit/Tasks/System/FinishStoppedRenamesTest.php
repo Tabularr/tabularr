@@ -129,6 +129,12 @@ final class FinishStoppedRenamesTest extends TestCase
             true,
             false,
         ];
+        yield 'what waited beside videos that were not renamed is back' => [
+            [new StoppedRename(0, ['/s/E01.mkv' => '/s/E02.mkv', '/s/E03.mkv' => '/s/E03.mkv', '/s/E04.mkv' => '/s/E04.mkv'], 1, null, true, false)],
+            'A task ended before the subtitles and other files of a video had their new file names. Tabularr renamed them: 1 file is beside E02.mkv. A task ended before it renamed 2 videos, so the subtitles and other files beside them have their old file names again: E03.mkv, E04.mkv.',
+            true,
+            false,
+        ];
         yield 'a new reason to wait' => [
             [new StoppedRename(0, ['/s/E01.mkv' => '/s/E01.mkv', '/s/E02.mkv' => '/s/E01.mkv'], 0, 'the folder /s is not there now', true, true)],
             'A task ended while files were trading file names, and they do not have them yet, because the folder /s is not there now. Tabularr tries again by itself: E01.mkv, E02.mkv.',

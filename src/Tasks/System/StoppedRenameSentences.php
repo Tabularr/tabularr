@@ -59,18 +59,30 @@ final class StoppedRenameSentences
                 ])),
             ));
         }
+        $videos = [];
+        $asBefore = [];
+        foreach ($followed as $rename) {
+            foreach ($rename->videos as $before => $now) {
+                $now === (string) $before ? $asBefore[] = basename($now) : $videos[] = basename($now);
+            }
+        }
         $beside = array_sum(array_map(static fn(StoppedRename $rename): int => $rename->besideCount, $followed));
         if ($beside > 0) {
-            $videos = [];
-            foreach ($followed as $rename) {
-                array_push($videos, ...array_map(basename(...), array_values($rename->videos)));
-            }
             $sentences[] = sprintf(
                 '%s ended before the subtitles and other files of %s had their new file names. Tabularr renamed them: %s beside %s.',
                 $run,
                 count($videos) === 1 ? 'a video' : CountFormatter::withNoun(count($videos), 'video', 'videos'),
                 CountFormatter::withNoun($beside, 'file is', 'files are'),
                 self::some($videos),
+            );
+        }
+        if ($asBefore !== []) {
+            $sentences[] = sprintf(
+                '%s ended before it renamed %s, so the subtitles and other files beside %s have their old file names again: %s.',
+                $run,
+                count($asBefore) === 1 ? 'a video' : CountFormatter::withNoun(count($asBefore), 'video', 'videos'),
+                count($asBefore) === 1 ? 'it' : 'them',
+                self::some($asBefore),
             );
         }
 
