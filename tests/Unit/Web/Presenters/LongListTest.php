@@ -59,8 +59,8 @@ final class LongListTest extends TestCase
 
     public function testTheSizeOfARowIsTheLengthOfEachLineOfEachSide(): void
     {
-        self::assertSame(' data-size="5 3|4"', LongList::size(['Hello', 'Né!'], ['Bye.']));
-        self::assertSame(' data-size="|4"', LongList::size([], ['Bye.']));
+        self::assertSame('5 3|4', LongList::size(['Hello', 'Né!'], ['Bye.']));
+        self::assertSame('|4', LongList::size([], ['Bye.']));
     }
 
     public function testTheWidestRowsHoldTheLongestValueOfEachColumn(): void

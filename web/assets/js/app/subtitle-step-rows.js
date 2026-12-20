@@ -21,7 +21,22 @@
  * elements for the rows near the screen alone.
  */
 
-import {glidingTo, scrolledByPage} from "app/subtitle-step-cue-list";
+/**
+ * What `app/subtitle-step-cue-list` says of a list that glides to a row and takes of one the page moves. Only
+ * the Edit step's list glides, so that module names itself here when the step loads it, and the Media page,
+ * which draws the other lists, does not fetch it.
+ */
+const glides = {
+    /** @type {(list: HTMLElement) => HTMLElement | null} */
+    glidingTo: () => null,
+    /** @type {(list: HTMLElement, by: number) => void} */
+    scrolledByPage: () => {},
+};
+
+/** @param {typeof glides} known */
+export function tellGlides(known) {
+    Object.assign(glides, known);
+}
 
 /**
  * @typedef {object} Item what a row shows, such as a cue, which is the same object as long as it does not change
@@ -164,7 +179,7 @@ export function drawCues(list, body, cues, maker, place = null) {
         const {at} = drawn;
         const before = list.scrollTop;
         list.scrollTop += at.within - placeOnScreen(drawn, at.index).within;
-        scrolledByPage(list, list.scrollTop - before);
+        glides.scrolledByPage(list, list.scrollTop - before);
     }
     return drawn.at;
 }
@@ -357,7 +372,7 @@ function render(drawn, match, also = []) {
         list.scrollTop = wantedTop;
         drawn.set = list.scrollTop;
         drawn.pushed += drawn.scrolling ? list.scrollTop - before : 0;
-        scrolledByPage(list, list.scrollTop - before);
+        glides.scrolledByPage(list, list.scrollTop - before);
     }
 }
 
@@ -381,7 +396,7 @@ function drawStretch(drawn, match, also) {
         wanted.add(index);
     }
     if (!whole) {
-        const gliding = glidingTo(list);
+        const gliding = glides.glidingTo(list);
         const named = [0, cues.length - 1, ...also, ...maker.keep(rows), ...(gliding ? [Number(gliding.dataset.editRow)] : [])];
         named.filter((index) => index >= 0 && index < cues.length).forEach((index) => wanted.add(index));
     }

@@ -685,6 +685,10 @@ and the row a person typed in with its boxes and cursor, because the server draw
 the first edit, while the person may type on.
 `placeStep()` keeps where the cues are scrolled for each subtitle by itself, in every step that shows
 one subtitle at a time, so another subtitle opens at its first cue, or where the person left it.
+The place is the row at the top of the list, not a number of pixels, because an option can hide rows or
+make them higher. `listPlace()` reads it before the step is drawn again, and `keepListAt()` goes back to
+it last, once the chips, the folds, and the size of the video are painted. The list on the left is folded,
+and the options are opened, before the step enters the page, because both change how wide the cues are.
 
 ### A long list of cues
 

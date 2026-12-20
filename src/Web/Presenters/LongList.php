@@ -151,16 +151,16 @@ final class LongList
 
     /**
      * How long each line of a row is, from which the page works out how high a row it never drew is:
-     * ` data-size="34 12|40"` for a side of two lines beside a side of one.
+     * `34 12|40` for a side of two lines beside a side of one. The row holds it as `data-size`.
      *
      * @param list<string> ...$sides The lines of each side of the row.
      */
     public static function size(array ...$sides): string
     {
-        return ' data-size="' . implode('|', array_map(
+        return implode('|', array_map(
             static fn(array $lines): string => implode(' ', array_map(static fn(string $line): int => mb_strlen($line), $lines)),
             $sides,
-        )) . '"';
+        ));
     }
 
     /**

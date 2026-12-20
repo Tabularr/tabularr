@@ -216,7 +216,7 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
                     <tbody<?= $long ? ' data-long-body' : '' ?>>
                         <?php if ($long): ?></tbody><?php LongList::begin(LongList::CUE_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $cue): array => [(string) $cue['n'], $cue['start'], ...LongList::longestLine($cue['lines'])], $cues['rows']))); ?><?php endif; ?>
                         <?php foreach ($cues['rows'] as $cue): ?>
-                            <tr<?= $long ? LongList::size($cue['lines']) : '' ?>><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
+                            <tr<?= $long ? ' data-size="' . ViewEscape::escape(LongList::size($cue['lines'])) . '"' : '' ?>><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
                         <?php endforeach; ?>
                     <?php if ($long): ?><?php LongList::end(); ?><?php else: ?></tbody><?php endif; ?>
                 </table>

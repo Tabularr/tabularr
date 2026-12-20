@@ -32,8 +32,6 @@ import {postForm, postJson} from "app/csrf";
 import {installLanguageField} from "app/language-field";
 import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
-import {paintLostEdits, setLostEditsAside} from "app/subtitle-step-lost";
-import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
 import {autoScroll, paintAutoScroll, paintFold, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
 import {openOptions, paintOptions, resetOptions} from "app/subtitle-step-options";
@@ -96,6 +94,27 @@ let speechModule = null;
  * @type {typeof import("app/subtitle-step-edit") | null}
  */
 let editModule = null;
+
+/**
+ * What a few steps alone need, or null until one of them has opened, as Sync to Audio does.
+ *
+ * @type {{convert: typeof import("app/subtitle-step-convert") | null, lost: typeof import("app/subtitle-step-lost") | null}}
+ */
+const parts = {convert: null, lost: null};
+
+/**
+ * Loads what a drawn step needs before it is placed, so it is painted as it enters the page.
+ *
+ * @param {string} html
+ */
+async function loadParts(html) {
+    if (html.includes("data-convert-panel")) {
+        parts.convert ??= await import("app/subtitle-step-convert");
+    }
+    if (html.includes("data-lost-edits")) {
+        parts.lost ??= await import("app/subtitle-step-lost");
+    }
+}
 
 /** How many refusals an action button's tooltip names before it stops listing. */
 const TOOLTIP_REFUSALS = 4;
@@ -369,7 +388,7 @@ function openStep(action, options = {}, rows = {}) {
     beginStep(action, keys);
     resetDiff();
     resetOptions();
-    resetConvert();
+    parts.convert?.resetConvert();
     resetCover();
     editModule?.resetEdit();
     resetSync();
@@ -550,6 +569,7 @@ async function renderStep() {
         if (!failed && !html.includes("data-step-part")) {
             [html, failed] = ["", true];
         }
+        await loadParts(html);
     } catch {
         failed = true;
     }
@@ -674,7 +694,7 @@ function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
     goOnUnderNewKeys(root, template.content);
-    setLostEditsAside(template.content, editModule?.changesAsText ?? null);
+    parts.lost?.setLostEditsAside(template.content, editModule?.changesAsText ?? null);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
     // frame in which neither switch shows one. The frame arrives at its size, with the list on the left
     // folded and the options open as they were, because a list that scrolls to a row as it is drawn needs
@@ -727,10 +747,10 @@ function placeStep(root, html) {
             void Promise.resolve(window.htmx.ajax("GET", "/partials/subtitles/preview?" + query, {source: preview, target: preview, swap: "innerHTML"}));
         }
     }
-    paintLostEdits(root);
+    parts.lost?.paintLostEdits(root);
     paintStep(root);
     paintOptions(root);
-    paintConvert(root);
+    parts.convert?.paintConvert(root);
     paintCover(root);
     const cuesAt = scrolled[cues];
     if (editModule !== null) {
