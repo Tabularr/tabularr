@@ -2125,7 +2125,7 @@ final class BackupServiceTest extends TestCase
         $result = $this->createServiceWithSettings([], $this->backupDir, $livePath)->restoreBackup($backupId);
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('decompress', $result->getMessage());
+        self::assertStringContainsString('could not be unpacked', $result->getMessage());
         self::assertSame('stale live db bytes', (string) file_get_contents($livePath));
         $this->assertNoScratchFilesLeftBehind();
     }

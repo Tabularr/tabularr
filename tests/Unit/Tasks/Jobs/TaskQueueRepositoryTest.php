@@ -626,12 +626,12 @@ final class TaskQueueRepositoryTest extends TestCase
             (89, '" . $key . "', 'completed', '" . json_encode(['/media/show/ep3.mkv']) . "'),
             (90, 'read-only-task', 'running', '" . json_encode(['/media/show/ep4.mkv']) . "')");
 
-        $active = fn(array $paths): bool => self::assertSucceeded($this->repo->hasActiveJobForAnyPath($paths, [$key]));
+        $active = fn(string ...$paths): bool => self::assertSucceeded($this->repo->hasActiveJobForAnyPath(array_values($paths), [$key]));
 
-        self::assertTrue($active(['/media/show/ep9.mkv', '/media/SHOW/ep1.mkv/']), 'a running job names one of the files, under another spelling');
-        self::assertTrue($active(['/media/show/ep9.mkv', '/media/show/ep2.mkv']), 'a queued job names one of them');
-        self::assertFalse($active(['/media/show/ep3.mkv', '/media/show/ep4.mkv', '', '/media/show/Season 02/ep1.mkv']), 'a finished job, a task not asked about, a blank path, and a folder above a file hold none');
-        self::assertFalse($active([]));
+        self::assertTrue($active('/media/show/ep9.mkv', '/media/SHOW/ep1.mkv/'), 'a running job names one of the files, under another spelling');
+        self::assertTrue($active('/media/show/ep9.mkv', '/media/show/ep2.mkv'), 'a queued job names one of them');
+        self::assertFalse($active('/media/show/ep3.mkv', '/media/show/ep4.mkv', '', '/media/show/Season 02/ep1.mkv'), 'a finished job, a task not asked about, a blank path, and a folder above a file hold none');
+        self::assertFalse($active());
         self::assertFalse(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/show/ep1.mkv'], [])), 'no task is asked about');
     }
 

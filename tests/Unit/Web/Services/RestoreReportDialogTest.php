@@ -10,6 +10,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Web\Services\RestoreReportDialog;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The Restore Complete dialog as the Backups page draws it. */
 final class RestoreReportDialogTest extends TestCase
@@ -65,7 +66,7 @@ final class RestoreReportDialogTest extends TestCase
             'counts' => [], 'databasePath' => '/data/live.db', 'databaseBytes' => 2048, 'schemaVersion' => 366,
         ]);
 
-        $html = (new RestoreReportDialog($reports, new ByteFormatter(), new ViewRenderer(\dirname(__DIR__, 4) . '/src/Web/Views')))->html();
+        $html = (new RestoreReportDialog($reports, new ByteFormatter(), new CheckedViewRenderer(\dirname(__DIR__, 4) . '/src/Web/Views')))->html();
         $text = preg_replace('/\s+/', ' ', strip_tags($html)) ?? '';
 
         self::assertStringContainsString("The backup's path mappings and preferences replace the ones in this machine's config.json", $text);

@@ -1330,7 +1330,7 @@ All notable changes to this project are documented here. The format follows
 - **Library — The last line of a library scan's progress says "MediaInfo and matching done".** It said
   "Enrichment done", a word no setting uses any more. A library scan that reads no MediaInfo says
   "Matching done".
-- **Backups — The pages that restore a backup say what happens to your libraries and connections.**
+- **Backup — The pages that restore a backup say what happens to your libraries and connections.**
   The page offered after a restart said that a restore leaves them as they are, and the page shown
   when the database does not open and the message after a restore said that config.json holds them.
   The database holds them, so a restore puts back the libraries and connections of the backup, and

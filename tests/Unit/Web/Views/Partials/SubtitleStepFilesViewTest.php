@@ -6,9 +6,9 @@ namespace Tests\Unit\Web\Views\Partials;
 
 use App\Core\Utils\NameMark;
 use App\Web\Services\SubtitleManager\SubtitleAction;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The table of step 2 for Extract, Embed into the Video, and Move to Trash. */
 #[CoversNothing]
@@ -17,7 +17,7 @@ final class SubtitleStepFilesViewTest extends TestCase
     /** A note draws the option it names as a name, and a file's own name in it as plain text. */
     public function testANoteDrawsTheOptionItNamesAsAName(): void
     {
-        $renderer = new ViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
+        $renderer = new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views');
         $html = $renderer->render('partials/_subtitle-step-files.php', [
             'stepAction' => SubtitleAction::Embed,
             'cspNonce' => null,

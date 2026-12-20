@@ -248,6 +248,7 @@ final class TaskJobTest extends TestCase
         foreach (['{"entries": [', '"text"'] as $stored) {
             $read = TaskJob::fromRow(['id' => 5, 'task_key' => 'move', 'status' => 'queued', 'plan_json' => $stored]);
 
+            self::assertTrue($read->isSuccess(), $stored);
             self::assertStringContainsString('plan_json', $read->getMessage(), $stored);
             self::assertSame([], $read->getValue()->plan(), $stored);
         }

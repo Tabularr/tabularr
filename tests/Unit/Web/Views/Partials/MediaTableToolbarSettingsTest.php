@@ -182,9 +182,7 @@ final class MediaTableToolbarSettingsTest extends TestCase
         foreach (array_keys($stored) as $name) {
             $options = $this->comboConfig($xpath, $name)['options'];
             self::assertIsArray($options);
-            foreach (array_filter($options, is_array(...)) as $option) {
-                $labels[$this->text($option, 'value')] = $this->text($option, 'label');
-            }
+            $labels += array_column($options, 'label', 'value');
         }
         self::assertSame(['41' => 'Your Default', '43' => 'Your Default', '44' => 'Your Default', '45' => 'Your Default 1', '46' => 'Your Default 2'], array_intersect_key($labels, array_flip(['41', '43', '44', '45', '46'])));
         foreach (['style presets', 'column presets', 'filter presets', 'libraries'] as $list) {

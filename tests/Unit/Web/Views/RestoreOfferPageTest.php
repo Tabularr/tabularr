@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Views;
 
 use App\Backup\Recovery\NewerData;
-use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\CheckedViewRenderer;
 
 /** The page that offers the backup an update made, when the database comes from a newer version. */
 final class RestoreOfferPageTest extends TestCase
@@ -17,7 +17,7 @@ final class RestoreOfferPageTest extends TestCase
      */
     public function testTheLibrariesAndConnectionsAreSaidToGoBackWithTheBackup(): void
     {
-        $html = (new ViewRenderer(\dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/restore-offer.php', [
+        $html = (new CheckedViewRenderer(\dirname(__DIR__, 4) . '/src/Web/Views'))->render('pages/restore-offer.php', [
             'newer' => new NewerData(400, 0), 'databaseReads' => 366, 'configReads' => 5, 'version' => 'v0.2.0',
             'backupName' => 'pre_update_v0.3.0_from_v366_20261220_051641.db.gz', 'backupMadeAt' => '2026-12-20 05:16:41',
             'backupUpdatedBy' => 'v0.3.0', 'backupSize' => '81 KB', 'backupDirectory' => '/data/backups',

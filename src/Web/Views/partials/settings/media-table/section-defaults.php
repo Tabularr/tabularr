@@ -43,7 +43,7 @@ $withStoredDefault = static function (string $list, string $stored, array $optio
     if ($listRead($list)) {
         return $options;
     }
-    $unnamed = array_values(array_diff(array_filter(array_map(trim(...), explode(',', $stored)), static fn(string $id): bool => $id !== ''), array_column($options, 'value')));
+    $unnamed = array_values(array_diff(array_filter(array_map(trim(...), explode(',', $stored)), static fn(string $id): bool => $id !== ''), array_map(static fn(mixed $value): string => Cast::toString($value), array_column($options, 'value'))));
     foreach ($unnamed as $index => $id) {
         $options[] = ['value' => $id, 'label' => count($unnamed) === 1 ? 'Your Default' : 'Your Default ' . ($index + 1)];
     }
