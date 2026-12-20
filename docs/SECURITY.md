@@ -1750,7 +1750,7 @@ Every asset a page runs or renders is vendored under `web/assets/`:
 
 | Asset | Where it lives |
 | --- | --- |
-| Shaka Player and the Roboto face its stylesheet names | `web/assets/shaka/` |
+| Shaka Player, with the corrections `tools/shaka.json` lists, and the Roboto face its stylesheet names | `web/assets/shaka/` |
 | libbitsub, module, and wasm together | `web/assets/js/libbitsub/` |
 | JASSUB, its workers, and its wasm | `web/assets/js/jassub*`, built by `tools/build-jassub.mjs` from the packages `tools/jassub.json` pins |
 | The 258 country flags of twemoji 14.0.3 | `web/assets/flags/` |
