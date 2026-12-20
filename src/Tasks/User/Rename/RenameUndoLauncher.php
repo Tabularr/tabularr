@@ -254,12 +254,13 @@ final readonly class RenameUndoLauncher
             }
         }
         $entries = [];
+        $unrecorded = 0;
         foreach (array_reverse($moves) as $move) {
             if (isset($move['sidecar_of'])) {
                 continue;
             }
             if (self::neverHappened($move['old_path'], $move['new_path'])) {
-                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move.', LogCategory::forClass(self::class));
+                $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move or it went back since.', LogCategory::forClass(self::class));
                 continue;
             }
             $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['new_path']);
@@ -281,13 +282,19 @@ final readonly class RenameUndoLauncher
                     $entry = ['media_file_id' => $closed->getValue(), 'returning' => true] + $entry;
                 } elseif ($identity === null) {
                     $this->logger->warning('Undo of task #' . $job->id . ' finds no library record for ' . LogText::path($move['new_path']) . '.', LogCategory::forClass(self::class));
+                    $unrecorded++;
                     continue;
                 }
             }
             $entries[] = $entry;
         }
         if ($entries === []) {
-            return Result::invalidArgumentFailure('Tabularr no longer has a record of the files that task #' . $job->id . ' moved, so it cannot move them back.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidArgumentFailure(
+                $unrecorded === 0
+                    ? 'The files that task #' . $job->id . ' moved are already back where they were.'
+                    : 'Tabularr no longer has a record of the files that task #' . $job->id . ' moved, so it cannot move them back.',
+                LogLevel::Notice,
+            )->withCategory(LogCategory::forClass(self::class));
         }
 
         $launch = $this->taskHandler->launch([

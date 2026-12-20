@@ -424,6 +424,19 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertTrue($this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => '/a/a.mkv', 'new_path' => '/b/a.mkv']]], $files, $handler)->launch(9)->isSuccess());
     }
 
+    /** The files may have gone back with a later undo or by hand, and then the undo has nothing to move. */
+    public function testAnUndoOfMoveFilesWhoseFilesWentBackSinceSaysThatTheyAreBack(): void
+    {
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::never())->method('launch');
+
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+        $undone = $this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => __FILE__, 'new_path' => __FILE__ . '.gone']]], self::createStub(MediaFileRepository::class), $handler)->launch(9);
+
+        self::assertTrue($undone->isFailure());
+        self::assertSame('The files that task #9 moved are already back where they were.', $undone->getMessage());
+    }
+
     public function testAnUndoOfMoveFilesWithoutAnyRecordSaysWhyItCannot(): void
     {
         $files = self::createStub(MediaFileRepository::class);
