@@ -100,7 +100,7 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
             'not_before' => '2026-01-01 00:00:00', 'target_paths_json' => '[" /media/a.mkv "," /media/b.mkv "]',
         ], [[0, 5, 'First', '{"update_version_tag":false}'], [1, null, 'Second', '[]']]], [
             $result->getStatus()->value,
-            $this->db->querySingle('SELECT status, percent, trigger_source, schedule_id, not_before, target_paths_json FROM jobs WHERE id = ' . $id, true),
+            $this->db->querySingle('SELECT status, percent, trigger_source, schedule_id, not_before, target_paths_json FROM jobs JOIN job_inputs ON job_id = id WHERE id = ' . $id, true),
             [
                 array_values((array) $this->db->querySingle('SELECT position, source_preset_id, preset_name, options_json FROM job_preset_snapshots WHERE job_id = ' . $id . ' AND position = 0', true)),
                 array_values((array) $this->db->querySingle('SELECT position, source_preset_id, preset_name, options_json FROM job_preset_snapshots WHERE job_id = ' . $id . ' AND position = 1', true)),

@@ -80,6 +80,8 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
             "INSERT INTO media_files (id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES
                 (70, '/m/TV/Show/S01E01.mkv', 'S01E01.mkv', 'mkv', 100, 1700000000, 'now'),
                 (71, '/m/TV/Show/S01E02.mkv', 'S01E02.mkv', 'mkv', 200, 1700000001, 'now')",
+            "INSERT INTO media_titles (id, title_path, title, created_at, updated_at) VALUES (9, '/m/TV/Show (2020)', 'Show', 'now', 'now'), (10, '/m/TV/Show', 'Show', 'now', 'now')",
+            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (5, 9, 1, 'media', 'now', 'now'), (6, 10, 1, 'media', 'now', 'now')",
             "INSERT INTO runtime.scan_owed_handovers VALUES (5, 6, '2026-12-10 08:00:00', 3)",
             "INSERT INTO runtime.mediamanager_owed_reads VALUES ('/m/Music/Album', '2026-12-10 09:00:00', 2, '2026-12-10 09:30:00', '2026-12-10 11:00:00', NULL, NULL)",
             "INSERT INTO runtime.mediaserver_owed_reads VALUES
@@ -102,13 +104,13 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         $this->apply();
 
         self::assertSame([
-            ['item-handover', '2026-12-10 08:00:00', 5, '6', '3', 0, null, '2026-12-10 08:00:00'],
             ['media-manager-read', '', 0, '/m/Music/Album', '{"read_at":"2026-12-10 09:30:00","rescan_asked_at":null,"rescanned_at":null}', 2, '2026-12-10 11:00:00', '2026-12-10 09:00:00'],
             ['media-server-read', '4', 70, '/m/TV/Show', '{"rescan_asked_at":null,"app_change":1,"remote_library_id":null,"library_mark":null,"scan_mark":null,"first_fill":0}', 1, '2026-12-10 10:05:00', '2026-12-10 10:00:00'],
             ['media-server-read', '4', 71, '/m/TV/Show', '{"rescan_asked_at":"2026-12-10 10:01:00","app_change":0,"remote_library_id":"lib-1","library_mark":"mark-1","scan_mark":"scan-1","first_fill":1}', 0, '2026-12-10 10:00:00', '2026-12-10 10:00:00'],
             ['sidecar-move', '', 41, '/m/TV/Show/old.mkv', '{"new_video_path":"/m/TV/Show/new.mkv","moves":"[{\"old_path\":\"/m/TV/Show/old.en.srt\",\"new_path\":\"/m/TV/Show/new.en.srt\",\"folder\":false}]","worker_pid":321,"worker_start_mark":"start-mark","written_at":1765353600,"unfinished_since":0}', 0, null, '2025-12-10 08:00:00'],
             ['speech-profile', '', 70, '', '{"subtitle_language":"en","audio_stream":1}', 0, null, '2026-12-10 12:00:00'],
             ['speech-profile', '', 71, '', '{"subtitle_language":null,"audio_stream":null,"refused_kind":"only_dubs","refused_at":"2026-12-10 12:02:00"}', 1, null, '2026-12-10 12:01:00'],
+            ['title-handover', '2026-12-10 08:00:00', 9, '6', '3', 0, null, '2026-12-10 08:00:00'],
         ], $this->rows('SELECT reason, source, subject_id, subject_path, detail, attempts, due_at, written_at FROM scan_owed_work_items ORDER BY reason, subject_id'));
         self::assertSame(1, $this->db->querySingle('SELECT COUNT(DISTINCT written_seq) FROM scan_owed_work_items'));
         self::assertSame(0, $this->db->querySingle("SELECT COUNT(*) FROM runtime.sqlite_master WHERE tbl_name IN ('" . implode("', '", self::TABLES) . "')"));
@@ -121,7 +123,7 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         $this->apply();
         $ledger = new OwedWorkLedger($this->main, $this->logger, $this->factory);
 
-        self::assertEquals([new OwedHandover(5, 6, '2026-12-10 08:00:00', 3)], self::assertSucceeded((new OwedHandoverRepository($this->main, $this->logger, $this->factory, $ledger))->all()));
+        self::assertEquals([new OwedHandover(9, 6, '2026-12-10 08:00:00', 3)], self::assertSucceeded((new OwedHandoverRepository($this->main, $this->logger, $this->factory, $ledger))->all()));
         self::assertSame(['/m/Music/Album'], self::assertSucceeded((new MediaManagerOwedReadRepository($this->main, $this->logger, $this->factory, $ledger))->due('2026-12-10 11:00:00')));
         $server = new MediaServerOwedReadRepository($this->main, $this->factory, $this->logger, $ledger);
         self::assertSame(

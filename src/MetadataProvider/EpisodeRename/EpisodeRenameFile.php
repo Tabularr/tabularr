@@ -17,6 +17,7 @@ final readonly class EpisodeRenameFile
      * @param string $partsOf The group of files a person chose as the parts of one episode that the file is in, '' for none.
      * @param int $part The part of that episode the file is, 1 for the first, 0 outside a group.
      * @param list<array{int, int}> $numbers Each episode it holds with its own season, where they are of two.
+     * @param list<int> $cameFrom The entries its line was on until it last moved, [] for one that never moved.
      */
     public function __construct(
         public int $mediaFileId,
@@ -33,18 +34,19 @@ final readonly class EpisodeRenameFile
         public string $partsOf = '',
         public int $part = 0,
         public array $numbers = [],
+        public array $cameFrom = [],
     ) {}
 
     /** The same file in another state, with nothing of its new place kept but the numbers. */
     public function as(EpisodeRenameState $state, string $detail = ''): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $this->toSeason, $this->toEpisodes, '', $detail, $this->mediaItemId, $this->partsOf, $this->part, $this->numbers);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $this->toSeason, $this->toEpisodes, '', $detail, $this->mediaItemId, $this->partsOf, $this->part, $this->numbers, $this->cameFrom);
     }
 
     /** @param non-empty-list<int> $episodes */
     public function to(int $season, array $episodes, EpisodeRenameState $state, string $newPath = ''): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $season, $episodes, $newPath, '', $this->mediaItemId, $this->partsOf, $this->part, $this->numbers);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $state, $season, $episodes, $newPath, '', $this->mediaItemId, $this->partsOf, $this->part, $this->numbers, $this->cameFrom);
     }
 
     /**
@@ -54,13 +56,13 @@ final readonly class EpisodeRenameFile
      */
     public function named(int $season, array $episodes): self
     {
-        return new self($this->mediaFileId, $this->path, $season, $episodes, $this->entryIds, EpisodeRenameState::Rename, $this->toSeason, $this->toEpisodes, '', '', $this->mediaItemId, $this->partsOf, $this->part);
+        return new self($this->mediaFileId, $this->path, $season, $episodes, $this->entryIds, EpisodeRenameState::Rename, $this->toSeason, $this->toEpisodes, '', '', $this->mediaItemId, $this->partsOf, $this->part, cameFrom: $this->cameFrom);
     }
 
     /** The file as part `$part` of the group of parts `$group` a person chose for one episode. */
     public function asPart(string $group, int $part): self
     {
-        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $this->state, $this->toSeason, $this->toEpisodes, $this->newPath, $this->detail, $this->mediaItemId, $group, $part, $this->numbers);
+        return new self($this->mediaFileId, $this->path, $this->season, $this->episodes, $this->entryIds, $this->state, $this->toSeason, $this->toEpisodes, $this->newPath, $this->detail, $this->mediaItemId, $group, $part, $this->numbers, $this->cameFrom);
     }
 
     /**
@@ -76,6 +78,20 @@ final readonly class EpisodeRenameFile
     public function waits(): bool
     {
         return $this->detail !== '' && in_array($this->state, [EpisodeRenameState::Conflict, EpisodeRenameState::NameTaken], true);
+    }
+
+    /**
+     * Whether it is a version of the episode `$file` still holds and took the number of the order before
+     * it, as after a run that stopped between the two.
+     */
+    public function wentBefore(self $file): bool
+    {
+        $from = $this->cameFrom;
+        $still = $file->entryIds;
+        sort($from);
+        sort($still);
+
+        return $this->state !== EpisodeRenameState::Rename && $from !== [] && $from === $still;
     }
 
     /** Whether the series counts it, which is every file outside the specials. */

@@ -40,7 +40,7 @@ final class SkipHeadlinesNameTheCauseTest extends TestCase
         'src/Tasks/User/Find/FindMixedResolution.php::withResolutionTags' => 'The lines are the values the finder read, as tags.',
         'src/Tasks/User/Find/FindMixedStreamingPlatforms.php::withTags' => 'The lines are the values the finder read, as tags.',
         'src/Tasks/User/Find/FindMixedVideoQuality.php::withTags' => 'The lines are the values the finder read, as tags.',
-        'src/Tasks/User/Manage/SplitMultiEpisodeFile.php::processItem' => 'The reason names the cut nothing confirms, and the lines are the notes of the search for it.',
+        'src/Tasks/User/Manage/SplitMultiEpisodeFile.php::processItem' => 'The reason says near which time no break was found, and the lines are the notes of the search and the ways to cut the file.',
         'src/Tasks/User/Metadata/AbstractMetadataLockTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
         'src/Tasks/User/Metadata/AbstractPlexmatchTask.php::refused' => 'Each refusal names its own cause, and the lines are what the server answered.',
         'src/Tasks/User/Rename/RenameToEpisodeOrder.php::notInRun' => 'The reason says that the run does not hold every file of the series, and the lines name those files and why each was left out.',

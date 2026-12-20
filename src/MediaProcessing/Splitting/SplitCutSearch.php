@@ -33,9 +33,6 @@ final readonly class SplitCutSearch
      * @param float|null $seriesEpisodeSeconds how long the series' files that hold one episode
      *        each run, as {@see SeriesEpisodeLength} reads it, or null when too few such files are
      *        known
-     * @param bool $weakSigns whether a window with no black screen and no chapter mark is read
-     *        again for a nearly black screen and a scene change during a silence, which then
-     *        places the cut that nothing confirms
      */
     public function __construct(
         public float $windowRatio,
@@ -44,7 +41,6 @@ final readonly class SplitCutSearch
         public array $episodeRuntimes = [],
         public ?array $expectedShares = null,
         public ?float $seriesEpisodeSeconds = null,
-        public bool $weakSigns = false,
     ) {}
 
     /**

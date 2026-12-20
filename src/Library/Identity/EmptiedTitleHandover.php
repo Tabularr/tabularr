@@ -39,7 +39,7 @@ use App\Library\TitleTags\State\TitleTagSource;
  * takes from the one that gave it the most files first. Nothing is deleted: the emptied title
  * keeps its rows and stays for the usual offer to purge it.
  *
- * Each relink writes its pair of items down as an `item-handover` row of the owed work ledger in
+ * Each relink writes the title it left and the line it moved down as an `title-handover` row of the owed work ledger in
  * the transaction that moves the file, see {@see OwedHandoverRepository}, and this works every such
  * row. The scan runs it after its identity pass and after a walk of the folders that changed
  * during the scan, both before its connections read the new titles, so a source that answers
@@ -64,12 +64,13 @@ class EmptiedTitleHandover
 
     /**
      * Hands over the matches of each title the written-down relinks left with no file, and
-     * deletes the rows it settled: those whose first title holds no file, and those whose items
-     * are gone.
+     * deletes the rows it settled: those whose first title holds no file, and those whose title or
+     * line is gone.
      *
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<int> The new titles that took matches.
      */
-    public function handOverOwed(string $now): Result
+    public function handOverOwed(string $now, ?\Closure $isLeft = null): Result
     {
         $read = $this->owed->all();
         if ($read->isFailure()) {
@@ -83,7 +84,14 @@ class EmptiedTitleHandover
         if ($titles->isFailure()) {
             return $titles;
         }
-        $titleOf = $titles->getValue();
+        ['lines' => $titleOf, 'titles' => $known] = $titles->getValue();
+        $left = $isLeft === null ? Result::successWithArray([]) : $this->titlesLeft([...array_values($known), ...array_values($titleOf)], $isLeft);
+        if ($left->isFailure()) {
+            return $left;
+        }
+        $isLeftTitle = array_flip($left->getValue());
+        $rows = array_values(array_filter($rows, static fn(OwedHandover $row): bool
+            => !isset($isLeftTitle[$known[$row->fromTitleId] ?? 0]) && !isset($isLeftTitle[$titleOf[$row->toItemId] ?? 0])));
 
         // The relinks by title, and for each new title the start of the earliest scan that
         // relinked a file to it, which is the scan that made it when any did.
@@ -91,7 +99,7 @@ class EmptiedTitleHandover
         $since = [];
         $gone = [];
         foreach ($rows as $row) {
-            $from = $titleOf[$row->fromItemId] ?? 0;
+            $from = $known[$row->fromTitleId] ?? 0;
             $to = $titleOf[$row->toItemId] ?? 0;
             if ($from === 0 || $to === 0) {
                 $gone[] = $row;
@@ -114,13 +122,13 @@ class EmptiedTitleHandover
             return $handed;
         }
 
-        // A row whose two items lie in one title moved nothing between titles, so it is settled
+        // A row whose line is in the title it left again moved nothing between titles, so it is settled
         // with the rows of the emptied titles. The emptied titles are a set, because a music
         // library's title depth fix leaves a row for every track of thousands of artists.
         $settled = $gone;
         $isEmptied = array_flip($emptiedIds);
         foreach ($rows as $row) {
-            $from = $titleOf[$row->fromItemId] ?? 0;
+            $from = $known[$row->fromTitleId] ?? 0;
             if ($from !== 0 && ($from === ($titleOf[$row->toItemId] ?? 0) || isset($isEmptied[$from]))) {
                 $settled[] = $row;
             }
@@ -141,9 +149,10 @@ class EmptiedTitleHandover
      * the next scan hands it over.
      *
      * @param list<string> $walkedToTheEnd
+     * @param (\Closure(string): bool)|null $isLeft Whether the scan leaves a title folder to a running run that moves its files.
      * @return Result<int> The rows deleted.
      */
-    public function forgetWaitingUnder(array $walkedToTheEnd): Result
+    public function forgetWaitingUnder(array $walkedToTheEnd, ?\Closure $isLeft = null): Result
     {
         if ($walkedToTheEnd === []) {
             return Result::successWithInt(0, 'No folder was walked to the end.', LogLevel::Debug);
@@ -160,9 +169,9 @@ class EmptiedTitleHandover
         if ($titles->isFailure()) {
             return $titles;
         }
-        $titleOf = $titles->getValue();
+        ['lines' => $titleOf, 'titles' => $known] = $titles->getValue();
         $emptied = $this->handovers->titlesWithoutLiveFiles(array_values(array_unique(array_filter(array_map(
-            static fn(OwedHandover $row): int => $titleOf[$row->fromItemId] ?? 0,
+            static fn(OwedHandover $row): int => $known[$row->fromTitleId] ?? 0,
             $rows,
         )))));
         if ($emptied->isFailure()) {
@@ -180,9 +189,9 @@ class EmptiedTitleHandover
 
         $waited = [];
         foreach ($rows as $row) {
-            $from = $titleOf[$row->fromItemId] ?? 0;
+            $from = $known[$row->fromTitleId] ?? 0;
             $path = $pathOf[$titleOf[$row->toItemId] ?? 0] ?? '';
-            if ($from === 0 || isset($isEmptied[$from]) || $path === '') {
+            if ($from === 0 || isset($isEmptied[$from]) || $path === '' || ($isLeft !== null && $isLeft($path))) {
                 continue;
             }
             foreach ($walkedToTheEnd as $root) {
@@ -197,20 +206,35 @@ class EmptiedTitleHandover
     }
 
     /**
-     * The title of each item the rows name.
+     * Those of the titles whose folder the scan leaves to a running run, which moves their files still.
+     *
+     * @param list<int> $titleIds
+     * @param \Closure(string): bool $isLeft
+     * @return Result<list<int>>
+     */
+    private function titlesLeft(array $titleIds, \Closure $isLeft): Result
+    {
+        $paths = $this->handovers->titlePaths(array_values(array_unique($titleIds)));
+
+        return $paths->isFailure() ? $paths : Result::successWithArray(array_keys(array_filter($paths->getValue(), $isLeft)), '', LogLevel::Debug);
+    }
+
+    /**
+     * The title each line the rows name is in, and the titles the rows name that are still there.
      *
      * @param list<OwedHandover> $rows
-     * @return Result<array<int, int>> item id => title id
+     * @return Result<array{lines: array<int, int>, titles: array<int, int>}> line id => title id, and title id => title id
      */
     private function titlesOf(array $rows): Result
     {
-        $itemIds = [];
-        foreach ($rows as $row) {
-            $itemIds[] = $row->fromItemId;
-            $itemIds[] = $row->toItemId;
+        $lines = $this->handovers->titlesOfItems(array_map(static fn(OwedHandover $row): int => $row->toItemId, $rows));
+        $left = $lines->isFailure() ? $lines : $this->handovers->titlePaths(array_values(array_unique(array_map(static fn(OwedHandover $row): int => $row->fromTitleId, $rows))));
+        if ($left->isFailure()) {
+            return $left;
         }
+        $titles = array_keys($left->getValue());
 
-        return $this->handovers->titlesOfItems($itemIds);
+        return Result::successWithArray(['lines' => $lines->getValue(), 'titles' => array_combine($titles, $titles)], 'The titles of the relinks are read.', LogLevel::Debug);
     }
 
     /**

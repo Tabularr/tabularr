@@ -899,6 +899,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
      */
     private function renameInMediaManager(MediaManagerFileRenamer $renamer, MediaManagerTitle $title, MediaManagerFileRename $rename): Result
     {
+        $this->fileTransfer->announceMove($rename->oldPath, $rename->newPath);
         $command = $renamer
             ->renameAndWait($title, [$rename->fileId])
             ->log($this->resultHandler, __METHOD__);

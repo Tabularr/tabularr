@@ -65,7 +65,7 @@ final class SchemaMigratorTest extends TestCase
         self::assertSame(0, $db->querySingle('SELECT COUNT(*) FROM cache_folder_counts'));
         self::assertSame(1, $db->querySingle("SELECT COUNT(*) FROM pragma_table_info('cache_folder_counts') WHERE name = 'stamp'"));
         self::assertSame(0, $db->querySingle("SELECT COUNT(*) FROM pragma_table_info('cache_folder_counts') WHERE name = 'path'"));
-        self::assertSame(6, $db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_generation_%'"));
+        self::assertSame(7, $db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%_generation_%'"));
         $db->close();
     }
 

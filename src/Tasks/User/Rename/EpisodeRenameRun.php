@@ -274,20 +274,19 @@ final class EpisodeRenameRun
      * A file was renamed. Its item and its episode matches follow it at once, so a run that is ended
      * before its end leaves none of them on another file's number. Numbers may go around in a
      * circle, so a file's matches are those it had before the run. A file named as part `$part` of
-     * its episode, 0 for none, makes its item that part. `$versionsFollow` is
-     * {@see RenumberedItems::follow()}'s.
+     * its episode, 0 for none, makes its item that part.
      */
-    public function moved(string $from, string $to, int $mediaFileId, int $part = 0, bool $versionsFollow = false): void
+    public function moved(string $from, string $to, int $mediaFileId, int $part = 0): void
     {
         $this->moved[$from] = $to;
-        $followed = $this->items->follow($mediaFileId, $to, $versionsFollow)->log($this->resultHandler, __METHOD__);
+        $followed = $this->items->follow($mediaFileId, $to)->log($this->resultHandler, __METHOD__);
         if ($followed->isFailure()) {
             return;
         }
         if ($part > 0) {
             $this->items->asPart($mediaFileId, $part)->log($this->resultHandler, __METHOD__);
         }
-        ['before' => $before, 'after' => $after, 'shared' => $shared] = $followed->getValue();
+        ['before' => $before, 'after' => $after] = $followed->getValue();
         if ($before === $after) {
             return;
         }
@@ -295,8 +294,9 @@ final class EpisodeRenameRun
         foreach (count($before) === count($after) ? $after : [] as $index => $entryId) {
             $given[$entryId] = $this->matches[$before[$index]] ?? [];
         }
-        // Another version that stays on the episode keeps its match there.
-        $left = $shared ? [] : array_filter($before, fn(int $entryId): bool => !isset($this->given[$entryId]));
+        // Another version that is still on the episode keeps its match there, until it is renamed too.
+        $others = $this->map->entriesHoldingOtherVideos($before, [$mediaFileId])->log($this->resultHandler, __METHOD__);
+        $left = $others->isFailure() ? [] : array_filter(array_diff($before, $others->getValue()), fn(int $entryId): bool => !isset($this->given[$entryId]));
         $this->given += array_fill_keys($after, true);
         $this->map->carry(array_values(array_unique([...$left, ...$after])), $given)->log($this->resultHandler, __METHOD__);
     }

@@ -272,7 +272,7 @@ class ImportPlanBuilder
 
         // `UNIX_PATHS` is not used. It rewrites only the part the iterator walks and leaves
         // the caller's prefix as it was, which on Windows produces `C:\drop\Show/a.mkv`,
-        // one path with both separators, and that goes into the persisted `jobs.plan_json`.
+        // one path with both separators, and that goes into the persisted `job_inputs.plan_json`.
         // A plan holds paths in the platform's own form, like every move and copy plan. See
         // PathActionPlanBuilder's folder expansion. There is one convention per stored
         // path.

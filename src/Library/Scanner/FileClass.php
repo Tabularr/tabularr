@@ -15,6 +15,7 @@ enum FileClass: string
     case Unreadable = 'unreadable';
     case Unanswered = 'unanswered';
     case InTrade = 'in_trade';
+    case Held = 'held';
     case FastPath = 'fast_path';
     case Restored = 'restored';
     case Renamed = 'renamed';

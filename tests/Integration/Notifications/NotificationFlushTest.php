@@ -25,6 +25,7 @@ use App\Notifications\NotificationSenderLauncher;
 use App\Notifications\NotificationTargetRepository;
 use App\Tasks\User\Convert\Remux;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 use Tests\Support\Web\OpenApiResponseValidator;
@@ -103,7 +104,8 @@ final class NotificationFlushTest extends ControllerDatabaseTest
     {
         $old = $this->libraryPath . '/Example/old.mkv';
         $this->db->exec('UPDATE media_files SET library_id = 1');
-        $this->insert('jobs', ['id' => 9, 'task_key' => TaskKeys::of(Remux::class), 'status' => 'completed', 'target_paths_json' => (string) json_encode([$old, $this->libraryPath . '/Other'])]);
+        StoredRuns::open($this->db);
+        $this->insert('stored_runs', ['id' => 9, 'task_key' => TaskKeys::of(Remux::class), 'status' => 'completed', 'target_paths_json' => (string) json_encode([$old, $this->libraryPath . '/Other'])]);
         $this->db->exec('INSERT INTO "runtime"."job_files" (job_id, media_file_id, file_path, new_media_file_id, status) VALUES (9, 2, ' . "'" . $old . "'" . ", 1, 'completed')");
         $this->insert('media_volumes', ['id' => 3, 'media_title_id' => 1, 'number' => 1, 'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00']);
         $this->insert('media_entries', ['id' => 4, 'media_volume_id' => 3, 'media_title_id' => 1, 'number' => 26, 'name' => 'Footsteps', 'created_at' => '2026-08-31 00:00:00', 'updated_at' => '2026-08-31 00:00:00']);

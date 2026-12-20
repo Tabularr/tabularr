@@ -943,7 +943,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders of titles the server holds | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, except for a change in place of its files, a file directly in the library's own folder, in Jellyfin a movie's folder, and in Emby a title folder that is another library's own folder, for the library that holds it | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
-| Jellyfin, Emby | `POST /Library/Media/Updated` with the one folder of a library that is the changed title's folder or lies in it | Once at the end of a run, for a title's folder that is a library's own folder, whether the library has that folder alone or others too, where no other library holds the title, and for a new, renamed, or gone title folder and in Jellyfin a movie's folder also where another library holds it | Library scan | Refreshed that one title and changed no other, for a series and a movie, also in a library whose other folder held 12 titles (lab guest 1580, 2026-12-20). |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with the one folder of a library that is the changed title's folder or lies in it | Once at the end of a run, for a title's folder that is a library's own folder, whether the library has that folder alone or others too, where no other library holds the title, and for a new or renamed title folder and in Jellyfin a movie's folder also where another library holds it. A title folder that is gone and that another library holds is not asked for so, because the one library scan of that library reaches it | Library scan | Refreshed that one title and changed no other, for a series and a movie, also in a library whose other folder held 12 titles (lab guest 1580, 2026-12-20). |
 | Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
 
 Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
@@ -1085,7 +1085,10 @@ reader, which hold it for the end of a run.
   same holds for a movie (Jellyfin 10.11.11 and Emby 4.9.5, lab guest 1580, 2026-12-20). Where the
   title's folder is gone from the disk, Plex, Jellyfin, and Emby each went on listing the title in
   the library whose own folder it was, as they do for a drive that is away, while every other library
-  that held the title took it away.
+  that held the title took it away. So a gone title folder that another library holds is sent as the
+  one library scan of each library that holds it, and its own folder is not asked for, because
+  Jellyfin answered a library scan of that gone folder by reading the whole library that holds it
+  once more (`JellyfinFamilyNotifyClient::librariesReaching()`, lab guest 1580, 2026-12-20).
 - A Plex section whose own folder lies inside a changed title folder, as a library over one season
   folder of a series, is reached by no library scan of the title folder, because Plex reads that scan
   in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own
@@ -1361,7 +1364,7 @@ user sees. `MediaServerWatchHistory` is the port, and Plex and the Jellyfin fami
 |---|---|
 | `WatchHistorySaver` | Reads each account's marks and writes a save. |
 | `WatchHistoryStore` | Lists, finds, prunes, and deletes the saves under `AppDataRoot::watchHistoryDir()`, and keeps the preview and the write log. |
-| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. |
+| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. The marks of an account that differ are read once more at the account's end, 2 seconds after its last write, before the report says that the server did not take them. |
 | `WatchWriteLog` | Notes each write of the app before and after it, per connection, so a later run knows its own plays and ratings. |
 | `WatchHistoryServers` | Names the connections that can be saved. |
 

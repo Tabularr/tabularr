@@ -55,9 +55,21 @@ final class SplitMultiEpisodeFileTest extends TestCase
     use BuildsASplitEpisodeResolver;
     use CreatesTemporaryDirectories;
 
-    // A real two-episode filename under a path that does not exist on disk, so the
-    // black-screen detector returns file-not-found (no ffmpeg) rather than scanning.
-    private const string TWO_EP = '/nonexistent-xyz/Show/Season 01/Show S01E01-E02 Both Titles.mkv';
+    /** A file named for two episodes, which exists so the searches for a break run on it. */
+    private string $twoEpisodes;
+
+    /** The folder of the files the tests name, which is deleted after each test. */
+    private string $season;
+
+    protected function setUp(): void
+    {
+        $this->season = $this->createTemporaryDirectory('split-multi-episode');
+        $this->twoEpisodes = $this->season . '/Show S01E01-E02 Both Titles.mkv';
+        file_put_contents($this->twoEpisodes, 'video');
+    }
+
+    /** What the row of a file of two episodes says a person can do when no break was found. */
+    private const string WAYS_TO_CUT = 'Set the cut yourself with ' . NameMark::OPEN . 'Choose Where to Cut' . NameMark::CLOSE . ', or run the task again with ' . NameMark::OPEN . 'Split Evenly When No Break Is Found' . NameMark::CLOSE . ' on to split the file in half.';
     private const string SINGLE = '/nonexistent-xyz/Show/Season 01/Ordinary Movie.mkv';
 
     /** Splitting reports each early decision and the dry run's part count. */
@@ -75,10 +87,10 @@ final class SplitMultiEpisodeFileTest extends TestCase
             $file->setDbIdentityResolver(static fn(): array => ['media_entry_ids' => [1, 2]]);
         }
         $path = match ($case) {
-            'single' => '/private/Show/Show S01E01.mkv', 'no episodes' => self::SINGLE, default => self::TWO_EP,
+            'single' => '/private/Show/Show S01E01.mkv', 'no episodes' => self::SINGLE, default => $this->twoEpisodes,
         };
         $info = $case === 'probe failure' ? Result::commandFailure('tool output /private/file') : $this->mediainfoOk($case === 'duration' ? 0.0 : 3600.0);
-        $result = $this->task($info, allowUnconfirmedCuts: $case !== 'review', dryRun: $case !== 'cut failure', resolver: $resolver)->processItem($file ?? new TaskRunFile($path));
+        $result = $this->task($info, splitEvenly: $case !== 'review', dryRun: $case !== 'cut failure', resolver: $resolver)->processItem($file ?? new TaskRunFile($path));
         if (in_array($case, ['duration', 'probe failure', 'cut failure'], true)) {
             self::assertTrue($result->isFailure());
             $report = \App\Tasks\Batch\Results\FileReport::failure($result);
@@ -92,9 +104,9 @@ final class SplitMultiEpisodeFileTest extends TestCase
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         if ($case === 'review') {
-            // Nothing confirms the cut and Allow Unconfirmed Cuts is off, so the file is left as it is.
+            // No break is found and Split Evenly When No Break Is Found is off, so the file is left as it is.
             self::assertTrue($outcome->isSkipped());
-            self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
+            self::assertSame('No break between the episodes was found near 30:00, so the file is not split', $outcome->report?->summary);
             return;
         }
         self::assertSame(\App\Tasks\Batch\Results\ItemResolution::Evaluated, $outcome->resolution);
@@ -105,7 +117,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
             'single' => 'The file holds 1 episode', 'no episodes' => 'The file holds 0 episodes', 'no season' => 'The episodes belong to no season', 'no filename number' => 'The filename carries no episode number', default => 'Would split into 2 parts',
         }, $outcome->report?->summary);
         if ($case === 'dry') {
-            self::assertSame('No black screen or chapter mark near 30:00, so the cut is at the exact half.', $outcome->report->details[0]->text);
+            self::assertSame('Cut at 30:00, at half of the file\'s length.', $outcome->report->details[0]->text);
         }
     }
 
@@ -121,7 +133,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
      * @param Result<MediaInfoRecord> $mediainfo
      * @param array<string, mixed> $options
      */
-    private function task(Result $mediainfo, bool $allowUnconfirmedCuts, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null, ?\App\MediaProcessing\Splitting\SeriesEpisodeLength $series = null, ?\App\MediaProcessing\Pipeline\Processors\FfprobeClient $ffprobe = null, ?CommandRunner $splitRunner = null): SplitMultiEpisodeFile
+    private function task(Result $mediainfo, bool $splitEvenly, bool $dryRun, ?TrashPathProvider $trashPaths = null, ?\App\MediaProcessing\Splitting\SplitEpisodeResolver $resolver = null, ?CommandRunner $ffmpeg = null, array $options = [], ?\App\MediaProcessing\Splitting\FaintCutDetector $faint = null, ?\App\MediaProcessing\Splitting\SeriesEpisodeLength $series = null, ?\App\MediaProcessing\Pipeline\Processors\FfprobeClient $ffprobe = null, ?CommandRunner $splitRunner = null): SplitMultiEpisodeFile
     {
         $config = self::createStub(Config::class);
         $masterOptions = self::createStub(RunOptions::class);
@@ -133,14 +145,20 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $mediainfoService = self::createStub(MediaInfoService::class);
         $mediainfoService->method('getMediaInfoWithInMemoryFallback')->willReturn($mediainfo);
 
-        $execCommand = self::createStub(CommandRunner::class);
         $resultHandler = self::createStub(ResultHandler::class);
         $logger = self::createStub(LoggerInterface::class);
 
-        $detector = new BlackScreenDetector($ffmpeg ?? $execCommand, $resultHandler, $logger, ToolPaths::offPath());
+        // Without one of its own, a test's FFmpeg reads the file and finds no black screen.
+        $findsNothing = self::createStub(CommandRunner::class);
+        $findsNothing->method('run')->willReturn(Result::success());
+        $findsNothing->method('output')->willReturn('');
+        // The split itself fails unless the test gives an FFmpeg for it.
+        $fails = self::createStub(CommandRunner::class);
+        $fails->method('run')->willReturn(Result::commandFailure('No FFmpeg splits in this test.'));
+        $detector = new BlackScreenDetector($ffmpeg ?? $findsNothing, $resultHandler, $logger, ToolPaths::offPath());
         $splitter = new MediaSplitter(
             new SplitSegmentNamer(),
-            $splitRunner ?? $execCommand,
+            $splitRunner ?? $fails,
             $resultHandler,
             $logger,
             ToolPaths::offPath(),
@@ -151,7 +169,7 @@ final class SplitMultiEpisodeFileTest extends TestCase
         );
 
         $runOptions = new TaskRunOptions();
-        $runOptions->initialize($options + ['allow_unconfirmed_cuts' => $allowUnconfirmedCuts]);
+        $runOptions->initialize($options + [SplitMultiEpisodeFile::SPLIT_EVENLY => $splitEvenly]);
 
         return new SplitMultiEpisodeFile(
             $config,
@@ -221,19 +239,19 @@ final class SplitMultiEpisodeFileTest extends TestCase
             return $file;
         };
 
-        $left = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver)->processItem($file());
+        $left = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, resolver: $resolver)->processItem($file());
         self::assertTrue($left->isSuccess());
         self::assertFalse($left->getValue()->wouldChange);
         self::assertSame('The name has no multi-episode format, such as S01E01-E02', $left->getValue()->report?->summary);
 
-        $split = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver, options: [SplitMultiEpisodeFile::ONLY_MULTI_EPISODE_NAMES => false])->processItem($file());
+        $split = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, resolver: $resolver, options: [SplitMultiEpisodeFile::ONLY_MULTI_EPISODE_NAMES => false])->processItem($file());
         self::assertTrue($split->isSuccess());
         self::assertSame('Would split into 2 parts', $split->getValue()->report?->summary);
     }
 
     public function testNonMultiEpisodeFilenameIsARealNoOp(): void
     {
-        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: false)
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: false, dryRun: false)
             ->processItem(new TaskRunFile(self::SINGLE));
 
         self::assertTrue($result->isSuccess(), 'a non-multi-episode file is nothing to split');
@@ -242,119 +260,140 @@ final class SplitMultiEpisodeFileTest extends TestCase
 
     public function testMediaInfoFailureIsPropagated(): void
     {
-        $result = $this->task(Result::commandFailure('mediainfo unavailable'), allowUnconfirmedCuts: false, dryRun: false)
-            ->processItem(new TaskRunFile(self::TWO_EP));
+        $result = $this->task(Result::commandFailure('mediainfo unavailable'), splitEvenly: false, dryRun: false)
+            ->processItem(new TaskRunFile($this->twoEpisodes));
 
         self::assertTrue($result->isFailure(), 'a mediainfo failure must not be swallowed');
     }
 
     public function testZeroDurationIsAnInvalidMetadataFailure(): void
     {
-        $result = $this->task($this->mediainfoOk(0.0), allowUnconfirmedCuts: false, dryRun: false)
-            ->processItem(new TaskRunFile(self::TWO_EP));
+        $result = $this->task($this->mediainfoOk(0.0), splitEvenly: false, dryRun: false)
+            ->processItem(new TaskRunFile($this->twoEpisodes));
 
         self::assertTrue($result->isFailure());
         self::assertTrue($result->isInvalidMetadataFailure(), 'no positive duration cannot be split');
     }
 
     /**
-     * With Search for Weaker Signs on, a nearly black screen places the cut nothing confirms, so the
-     * skip names it as the place Allow Unconfirmed Cuts would cut, and with that option on the row
-     * says the cut is there.
+     * A nearly black screen near the expected cut is a break, so the file is split there at the
+     * task's defaults, and Split Evenly When No Break Is Found changes nothing about it.
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('weakerSignTexts')]
-    public function testAWeakerSignIsWhereTheUnconfirmedCutFalls(bool $allow, string $text): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('onAndOff')]
+    public function testAFileIsSplitAtANearlyBlackScreenWhateverTheOptionSays(bool $splitEvenly): void
     {
-        $ffmpeg = self::createStub(CommandRunner::class);
-        $output = '';
-        $ffmpeg->method('output')->willReturnCallback(static function () use (&$output): string {
-            return $output;
-        });
-        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$output): Result {
-            $argv = $command->argv();
-            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
-            // The window holds no black screen, and a nearly black screen from 1850 to 1850.4.
-            $output = str_contains(implode(' ', $argv), 'scdet')
-                ? sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:0.4', 1850.0 - $from, 1850.4 - $from)
-                : '';
+        [$ffmpeg, $faint] = $this->weakerSign(1850.0, 1850.4);
 
-            return Result::success();
-        });
-        $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($ffmpeg, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
+        $outcome = $this->task($this->mediainfoOk(3600.0), splitEvenly: $splitEvenly, dryRun: true, ffmpeg: $ffmpeg, faint: $faint)
+            ->processItem(new TaskRunFile($this->twoEpisodes))->getValue();
 
-        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: $allow, dryRun: true, ffmpeg: $ffmpeg, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
-            ->processItem(new TaskRunFile(self::TWO_EP))->getValue();
-
-        self::assertNotNull($outcome->report);
-        self::assertContains($text, array_map(static fn($detail) => $detail->text, $outcome->report->details));
-        // Choose Where to Cut opens on the even share and draws the nearly black screen as a mark,
-        // because it never opens on a place Tabularr picked and did not cut at.
-        if (!$allow) {
-            self::assertSame([1800.0], $outcome->report->adjustment['cuts'] ?? null);
-            self::assertSame([[1850.0, 1850.4]], $outcome->report->adjustment['faint'] ?? null);
-        }
-    }
-
-    /** @return iterable<string, array{bool, string}> */
-    public static function weakerSignTexts(): iterable
-    {
-        yield 'Allow Unconfirmed Cuts off' => [false, NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the nearly black screen at 30:50, or set the cuts yourself with *Choose Where to Cut*.')];
-        yield 'Allow Unconfirmed Cuts on' => [true, 'No black screen or chapter mark near 30:00, so the cut is at the nearly black screen at 30:50.'];
-    }
-
-    /**
-     * A file of three episodes whose first cut nothing places and whose second a nearly black
-     * screen places names both places, the first as the even share of the runtime it stays at.
-     */
-    public function testACutAtItsEvenShareBesideOneAtAWeakerSignIsNamedAsAShareOfTheRuntime(): void
-    {
-        $ffmpeg = self::createStub(CommandRunner::class);
-        $output = '';
-        $ffmpeg->method('output')->willReturnCallback(static function () use (&$output): string {
-            return $output;
-        });
-        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$output): Result {
-            $argv = $command->argv();
-            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
-            $length = (float) $argv[(int) array_search('-t', $argv, true) + 1];
-            // Only the second window, around 40:00, holds a nearly black screen, from 2450 to 2450.4.
-            $output = str_contains(implode(' ', $argv), 'scdet') && $from <= 2450.0 && 2450.4 <= $from + $length
-                ? sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:0.4', 2450.0 - $from, 2450.4 - $from)
-                : '';
-
-            return Result::success();
-        });
-        $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($ffmpeg, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
-
-        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, ffmpeg: $ffmpeg, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
-            ->processItem(new TaskRunFile('/nonexistent-xyz/Show/Season 01/Show S01E01-E03 Three Titles.mkv'))->getValue();
-
-        self::assertNotNull($outcome->report);
-        self::assertContains(
-            NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the even share of the runtime at 20:00 and the nearly black screen at 40:50, or set the cuts yourself with *Choose Where to Cut*.'),
+        self::assertTrue($outcome->wouldChange);
+        self::assertSame('Would split into 2 parts', $outcome->report?->summary);
+        self::assertSame(
+            ['Cut at 30:50, at a nearly black screen.'],
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
     }
 
+    /** @return iterable<string, array{bool}> */
+    public static function onAndOff(): iterable
+    {
+        yield 'Split Evenly When No Break Is Found off' => [false];
+        yield 'Split Evenly When No Break Is Found on' => [true];
+    }
+
     /**
-     * A file left whole because nothing confirms a cut says too what the search could not use,
-     * here the search for nearly black screens that Search for Weaker Signs turns on, which failed.
+     * A file of three episodes in which one cut is found nowhere stays whole. Its row names the
+     * time of that cut alone, and Choose Where to Cut opens on the found cut where it was found and
+     * on the missing one at its even share.
      */
-    public function testAFileLeftWholeSaysWhatTheSearchCouldNotUse(): void
+    public function testOneCutFoundNowhereLeavesAFileOfThreeEpisodesWhole(): void
+    {
+        // Only the second window, around 40:00, holds a nearly black screen, from 40:50 on.
+        [$ffmpeg, $faint] = $this->weakerSign(2450.0, 2450.4);
+        $file = new TaskRunFile($this->season . '/Show S01E01-E03 Three Titles.mkv');
+        file_put_contents($file->getRealPath(), 'video');
+
+        $outcome = $this->task($this->mediainfoOk(3600.0), splitEvenly: false, dryRun: true, ffmpeg: $ffmpeg, faint: $faint)->processItem($file)->getValue();
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('No break between the episodes was found near 20:00, so the file is not split', $outcome->report?->summary);
+        self::assertSame(
+            [NameMark::fromStars('Set the cuts yourself with *Choose Where to Cut*, or run the task again with *Split Evenly When No Break Is Found* on to put the missing cut at 20:00.')],
+            array_map(static fn($detail) => $detail->text, $outcome->report->details),
+        );
+        self::assertSame([1200.0, 2450.2], $outcome->report->adjustment['cuts'] ?? null);
+        self::assertSame([[2450.0, 2450.4]], $outcome->report->adjustment['faint'] ?? null);
+
+        $even = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, ffmpeg: $ffmpeg, faint: $faint)->processItem($file)->getValue();
+
+        self::assertSame('Would split into 3 parts', $even->report?->summary);
+        self::assertSame(
+            ['Cut at 20:00, at an even share of the file\'s length, and at 40:50, at a nearly black screen.'],
+            array_map(static fn($detail) => $detail->text, $even->report->details),
+        );
+    }
+
+    /**
+     * A missing cut whose even share lies within a minute of a found cut is not two cuts too close,
+     * because only one was found, and an even split is not offered, because it would fail.
+     */
+    public function testAMissingCutBesideAFoundOneOffersOnlyChooseWhereToCut(): void
+    {
+        // Three episodes in 180 seconds: the first cut is at a nearly black screen at 1:05, and the
+        // second is found nowhere, so it would fall at 2:00, which is 55 seconds later.
+        [$ffmpeg, $faint] = $this->weakerSign(64.8, 65.2);
+        $file = new TaskRunFile($this->season . '/Show S01E01-E03 Three Titles.mkv');
+        file_put_contents($file->getRealPath(), 'video');
+
+        $outcome = $this->task($this->mediainfoOk(180.0), splitEvenly: false, dryRun: true, ffmpeg: $ffmpeg, faint: $faint)->processItem($file)->getValue();
+
+        self::assertSame('No break between the episodes was found near 2:00, so the file is not split', $outcome->report?->summary);
+        self::assertSame([NameMark::fromStars('Set the cuts yourself with *Choose Where to Cut*.')], array_map(static fn($detail) => $detail->text, $outcome->report->details));
+    }
+
+    /** A file left whole says first what the search could not look for, and last what the person can do. */
+    public function testAFileLeftWholeSaysWhatTheSearchCouldNotLookFor(): void
     {
         $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturn(Result::commandFailure('No such filter: scdet'));
+        $runner->method('run')->willReturn(Result::commandFailure('Conversion failed!'));
         $faint = new \App\MediaProcessing\Splitting\FaintCutDetector($runner, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath());
 
-        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true, options: [SplitMultiEpisodeFile::SEARCH_FOR_WEAKER_SIGNS => true], faint: $faint)
-            ->processItem(new TaskRunFile(self::TWO_EP))->getValue();
+        $outcome = $this->task($this->mediainfoOk(3600.0), splitEvenly: false, dryRun: true, faint: $faint)
+            ->processItem(new TaskRunFile($this->twoEpisodes))->getValue();
 
         self::assertTrue($outcome->isSkipped());
         self::assertNotNull($outcome->report);
         self::assertSame(
-            [NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the exact half, or set the cuts yourself with *Choose Where to Cut*.'), 'The search for nearly black screens and scene changes during a silence failed, so the cuts were looked for without it.'],
+            ['Tabularr looked only for black screens and chapter marks, because the search for nearly black screens and scene changes failed. The log of this run says why.', self::WAYS_TO_CUT],
             array_map(static fn($detail) => $detail->text, $outcome->report->details),
         );
+    }
+
+    /**
+     * An FFmpeg that finds one nearly black screen, for the searches whose window holds it.
+     *
+     * @return array{CommandRunner, \App\MediaProcessing\Splitting\FaintCutDetector}
+     */
+    private function weakerSign(float $start, float $end): array
+    {
+        $ffmpeg = self::createStub(CommandRunner::class);
+        $output = '';
+        $ffmpeg->method('output')->willReturnCallback(static function () use (&$output): string {
+            return $output;
+        });
+        $ffmpeg->method('run')->willReturnCallback(static function (\App\Core\Process\CommandLine $command) use (&$output, $start, $end): Result {
+            $argv = $command->argv();
+            $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
+            $length = (float) $argv[(int) array_search('-t', $argv, true) + 1];
+            $output = str_contains(implode(' ', $argv), 'scdet') && $from <= $start && $end <= $from + $length
+                ? sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:%s', $start - $from, $end - $from, $end - $start)
+                : '';
+
+            return Result::success();
+        });
+
+        return [$ffmpeg, new \App\MediaProcessing\Splitting\FaintCutDetector($ffmpeg, self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), ToolPaths::offPath())];
     }
 
     /**
@@ -367,15 +406,15 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $identity->method('findEntryById')->willReturnCallback(static fn(int $id): Result => Result::successWithArray(['number' => $id, 'media_volume_id' => 10, 'duration' => 3600]));
         $identity->method('findVolumeById')->willReturn(Result::successWithArray(['number' => 1]));
         $resolver = new \App\MediaProcessing\Splitting\SplitEpisodeResolver($identity, self::createStub(\App\Library\Identity\MediaItemIdentityResolver::class), self::createStub(LoggerInterface::class));
-        $file = new TaskRunFile(self::TWO_EP);
+        $file = new TaskRunFile($this->twoEpisodes);
         $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [1, 2]]);
 
-        $outcome = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, resolver: $resolver, series: \Tests\Support\SeriesEpisodeLengths::of(3500.0))
+        $outcome = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, resolver: $resolver, series: \Tests\Support\SeriesEpisodeLengths::of(3500.0))
             ->processItem($file)->getValue();
 
         self::assertSame('Would split into 2 parts', $outcome->report?->summary);
         self::assertStringContainsString(
-            'The file may hold 1 episode, not the 2 its name gives, because it runs 1:00:00, about as long as 1 episode of the series usually runs, while the runtimes stored for the 2 episodes in its name add up to 2:00:00.',
+            'The file may hold only 1 episode, because it runs 1:00:00, while the 2 episodes in its name run 2:00:00 together.',
             implode(' ', array_map(static fn($detail): string => (string) $detail->text, $outcome->report->details)),
         );
     }
@@ -397,11 +436,11 @@ final class SplitMultiEpisodeFileTest extends TestCase
             return Result::commandFailure('stand-in ffmpeg');
         });
         $runner->method('output')->willReturn('');
-        // Nothing confirms the cut, so with Allow Unconfirmed Cuts on it is the exact half, 1800,
-        // and the keyframe at 1797.52 is nearer than the one at 1805.
+        // No break is found, so with Split Evenly When No Break Is Found on the cut is the exact
+        // half, 1800, and the keyframe at 1797.52 is nearer than the one at 1805.
         $probe = \Tests\Support\FfprobeChaptersFactory::withKeyframes([], [1790.0, 1797.52, 1805.0]);
 
-        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: false, ffmpeg: $runner, ffprobe: $probe, splitRunner: $runner)
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: false, ffmpeg: $runner, ffprobe: $probe, splitRunner: $runner)
             ->processItem(new TaskRunFile($file));
         self::assertFalse($result->isSuccess(), 'The stand-in FFmpeg writes no parts, so the split fails after it ran.');
 
@@ -411,20 +450,20 @@ final class SplitMultiEpisodeFileTest extends TestCase
     }
 
     /**
-     * No black screen or chapter mark confirms the cut and Allow Unconfirmed Cuts is off, so the
-     * file is skipped, unchanged, and the reason says what would cut it.
+     * No break is found and Split Evenly When No Break Is Found is off, so the file is skipped,
+     * unchanged, and the row says how to cut it.
      */
-    public function testACutNothingConfirmsLeavesTheFileUnsplitWithTheOptionOff(): void
+    public function testAFileWithNoBreakIsNotSplitWithTheOptionOff(): void
     {
-        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: false, dryRun: true)
-            ->processItem(new TaskRunFile(self::TWO_EP));
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: false, dryRun: true)
+            ->processItem(new TaskRunFile($this->twoEpisodes));
 
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertTrue($outcome->isSkipped());
         self::assertFalse($outcome->wouldChange);
-        self::assertSame('No black screen or chapter mark near 30:00, so the file is not split', $outcome->report?->summary);
-        self::assertSame(NameMark::fromStars('Turn on *Allow Unconfirmed Cuts* to cut it at the exact half, or set the cuts yourself with *Choose Where to Cut*.'), $outcome->report->details[0]->text);
+        self::assertSame('No break between the episodes was found near 30:00, so the file is not split', $outcome->report?->summary);
+        self::assertSame([self::WAYS_TO_CUT], array_map(static fn($detail) => $detail->text, $outcome->report->details));
     }
 
     /**
@@ -458,33 +497,32 @@ final class SplitMultiEpisodeFileTest extends TestCase
             return $end > $start ? sprintf('[blackdetect @ 0x1] black_start:%.3f black_end:%.3f black_duration:%.3f', $start - $from, $end - $from, $end - $start) : '';
         });
 
-        $result = $this->task($this->mediainfoOk(27.0), allowUnconfirmedCuts: false, dryRun: true, ffmpeg: $ffmpeg)->processItem(new TaskRunFile($file));
+        $result = $this->task($this->mediainfoOk(27.0), splitEvenly: false, dryRun: true, ffmpeg: $ffmpeg)->processItem(new TaskRunFile($file));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $report = $result->getValue()->report;
         self::assertNotNull($report);
-        // A cut a black screen confirms near where it was expected leaves no doubt to report.
+        // A cut at a black screen near where it was expected leaves no doubt to report.
         self::assertSame([], array_map(static fn($detail): string => (string) $detail->text, $report->details));
         $at = array_search('-ss', $ranges[0], true);
         self::assertNotFalse($at);
         self::assertLessThan(13.5, (float) $ranges[0][$at + 1], 'The search starts before the exact half.');
     }
 
-    public function testForcedDryRunComputesCutsThenReportsWouldSplit(): void
+    public function testADryRunThatSplitsEvenlyReportsWouldSplit(): void
     {
-        // Force on supplies exact-fraction cut points even with no black-screen
-        // candidate, so the decision reaches the dry-run gate: cuts exist, but the
-        // file is left alone and a "would change" no-op is returned. It reserves no trash
-        // destination, because that creates the trash folders.
+        // Split Evenly When No Break Is Found gives the file its cuts with no break found, so the
+        // decision reaches the dry run, which leaves the file alone and answers that it would
+        // change. It reserves no trash destination, because that creates the trash folders.
         $trashPaths = $this->createMock(TrashPathProvider::class);
         $trashPaths->method('unavailableReason')->willReturn('');
         $trashPaths->expects(self::never())->method('getTrashFile');
 
-        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: true, trashPaths: $trashPaths)
-            ->processItem(new TaskRunFile(self::TWO_EP));
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: true, trashPaths: $trashPaths)
+            ->processItem(new TaskRunFile($this->twoEpisodes));
 
         self::assertTrue($result->isSuccess());
-        self::assertTrue($result->getValue()->wouldChange, 'a forced dry run reports the would-split no-op');
+        self::assertTrue($result->getValue()->wouldChange, 'the dry run reports that it would split the file');
     }
 
     /** An unavailable trash refuses the item with its own sentence before anything is read or cut. */
@@ -494,8 +532,8 @@ final class SplitMultiEpisodeFileTest extends TestCase
         $trashPaths->method('unavailableReason')->willReturn('The trash folder does not exist: /gone.');
         $trashPaths->expects(self::never())->method('getTrashFile');
 
-        $result = $this->task($this->mediainfoOk(3600.0), allowUnconfirmedCuts: true, dryRun: false, trashPaths: $trashPaths)
-            ->processItem(new TaskRunFile(self::TWO_EP));
+        $result = $this->task($this->mediainfoOk(3600.0), splitEvenly: true, dryRun: false, trashPaths: $trashPaths)
+            ->processItem(new TaskRunFile($this->twoEpisodes));
 
         self::assertTrue($result->isFailure());
         self::assertSame('The trash is unavailable for the original file', \App\Tasks\Batch\Results\FileReport::failure($result)->summary);

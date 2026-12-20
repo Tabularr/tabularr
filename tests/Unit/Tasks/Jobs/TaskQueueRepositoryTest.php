@@ -39,6 +39,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Files\FakeSameFileOnDisk;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -69,7 +70,8 @@ final class TaskQueueRepositoryTest extends TestCase
         $sanitizer = new \App\Tasks\Execution\LaunchOptionSanitizer(self::createStub(LoggerInterface::class));
         $options = $sanitizer->sanitize(['restored_media_file_id' => 5], $definition);
         self::assertSame(['restored_media_file_id' => 5], $options);
-        $stmt = $this->db->prepare('INSERT INTO jobs (id, task_key, status, target_paths_json, options_json) VALUES (140, :task, :status, :paths, :options)');
+        StoredRuns::open($this->db);
+        $stmt = $this->db->prepare('INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json) VALUES (140, :task, :status, :paths, :options)');
         self::assertNotFalse($stmt);
         $stmt->bindValue(':task', $taskKey);
         $stmt->bindValue(':status', 'queued');
@@ -147,7 +149,8 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testTheWorkerTotalLeavesOutTheTasksThatRunBesideEveryTask(): void
     {
         $this->db->exec("UPDATE jobs SET status = 'completed' WHERE id = 1");
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json) VALUES (140, 'scan', 'running', '[]'), (141, 'beside', 'running', '[]'), (142, 'beside', 'queued', '[]')");
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (140, 'scan', 'running', '[]'), (141, 'beside', 'running', '[]'), (142, 'beside', 'queued', '[]')");
 
         self::assertSame(2, $this->repo->countTotalRunningWorkers()->getValue());
         self::assertSame(1, $this->repo->countTotalRunningWorkers(['beside'])->getValue());
@@ -158,7 +161,8 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testCancelingRunKeepsQueueExclusivity(): void
     {
         $this->db->exec("UPDATE jobs SET status = 'completed' WHERE id = 1");
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json) VALUES (130, 'scan', 'cancel_requested', '[\"/media/live.mkv\"]'), (131, 'optimize', 'queued', '[]')");
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (130, 'scan', 'cancel_requested', '[\"/media/live.mkv\"]'), (131, 'optimize', 'queued', '[]')");
         self::assertSame(1, $this->repo->countRunningByTaskKey('scan')->getValue());
         self::assertSame(1, $this->repo->countTotalRunningWorkers()->getValue());
         self::assertSame(['scan' => 1], $this->repo->summarizeRunningByTaskKey()->getValue());
@@ -205,7 +209,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             schedule_id INTEGER,
             latest_log_line TEXT, error_message TEXT, failure_cause TEXT,
@@ -219,12 +223,13 @@ final class TaskQueueRepositoryTest extends TestCase
             result_matched INTEGER NOT NULL DEFAULT 0,
             result_would_change INTEGER NOT NULL DEFAULT 0,
             deadline_clock INTEGER, deadline_reason TEXT,
-            options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
+            options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
             launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
 
         // Per-file mutex table (mirrors SchemaMigrator). MarkFinished/requeue
         // release locks through it, and the atomic path-lock claim reads/writes it.
@@ -297,7 +302,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testFindQueuedJobForPathMatchesQueuedSameTask(): void
     {
         $path = '/media/Movies/Movie/Movie.mkv';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (50, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'queued', '" . json_encode([$path]) . "')");
 
         $result = $this->repo->findQueuedJobForPath($path, [TaskKeys::of(CleanSubtitleFiles::class)], [], []);
@@ -309,10 +314,10 @@ final class TaskQueueRepositoryTest extends TestCase
     {
         $path = '/media/Movies/Movie/Movie.mkv';
         // Running (not queued) job on the path. Must not be treated as a duplicate.
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (51, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'running', '" . json_encode([$path]) . "')");
         // Queued job for a *different* task on the same path. Different work.
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (52, 'other-task', 'queued', '" . json_encode([$path]) . "')");
 
         $result = $this->repo->findQueuedJobForPath($path, [TaskKeys::of(CleanSubtitleFiles::class)], [], []);
@@ -323,7 +328,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testFindQueuedJobForPathKeepsAPersonsJobApartFromATriggersFile(): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source)
             VALUES (53, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Show/new.mkv']) . "', 'manual')");
 
         $fromTrigger = $this->repo->findQueuedJobForPath('/media/Show/new.mkv', [$taskKey], [], [], self::startedLike('sonarr'));
@@ -342,7 +347,7 @@ final class TaskQueueRepositoryTest extends TestCase
     {
         $path = '/media/Movies/Movie/Movie.mkv';
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (54, '" . $taskKey . "', 'queued', '" . json_encode([$path]) . "', '" . json_encode(['dry_run' => true, 'skip_processed' => false]) . "')");
 
         $same = $this->repo->findQueuedJobForPath($path, [$taskKey], [], ['skip_processed' => false, 'dry_run' => true]);
@@ -371,7 +376,8 @@ final class TaskQueueRepositoryTest extends TestCase
         $path = '/media/Movies/Movie/Movie.mkv';
         $planA = ['version' => 2, 'entries' => [['media_file_id' => 5, 'path' => $path, 'keep' => [1, 2]]]];
         $planB = ['version' => 2, 'entries' => [['media_file_id' => 5, 'path' => $path, 'keep' => [1]]]];
-        $insert = $this->db->prepare('INSERT INTO "jobs" (id, task_key, status, target_paths_json, plan_json)'
+        StoredRuns::open($this->db);
+        $insert = $this->db->prepare('INSERT INTO stored_runs (id, task_key, status, target_paths_json, plan_json)'
             . ' VALUES (:id, \'' . TaskKeys::of(EditTracks::class) . '\', \'queued\', :paths, :plan)');
         self::assertNotFalse($insert);
         $insert->bindValue(':id', 60, SQLITE3_INTEGER);
@@ -398,7 +404,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testFindQueuedDuplicateJobMatchesTheSameLaunchRegardlessOfPathOrder(): void
     {
         $paths = ['/media/Movies', '/media/Series'];
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (60, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode($paths) . "', '{\"scan_gates\":\"scan\"}')");
 
         // Same set, listed the other way round and with a trailing slash. The same
@@ -415,7 +421,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     public function testFindQueuedDuplicateJobIgnoresOptionKeyOrder(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (61, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies']) . "',
                     '{\"run_all\":true,\"scan_gates\":\"scan\"}')");
 
@@ -437,7 +443,7 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testFindQueuedDuplicateJobKeepsTwoPresetsOfOneTaskKeyApart(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (62, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies']) . "',
                     '{\"scan_gates\":\"scan\"}')");
 
@@ -453,7 +459,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     public function testFindQueuedDuplicateJobRequiresTheWholePathSetToMatch(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (63, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Movies']) . "', '{}')");
 
         // A superset is NOT the same work: collapsing here would drop /media/Series.
@@ -472,9 +478,9 @@ final class TaskQueueRepositoryTest extends TestCase
         $paths = json_encode(['/media/Movies']);
         // A scan that is already under way is not something to collapse into: the
         // press means "and then do it again", which is the queueing this enables.
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (64, '" . TaskKeys::scan('scan') . "', 'running', '" . $paths . "', '{}')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (65, '" . TaskKeys::scan('scan') . "', 'completed', '" . $paths . "', '{}')");
 
         $result = $this->repo->findQueuedDuplicateJob(TaskKeys::scan('scan'), ['/media/Movies'], []);
@@ -485,7 +491,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     public function testFindQueuedDuplicateJobNeverCollapsesAPlanCarryingJob(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json, plan_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json, plan_json)
             VALUES (66, '" . TaskKeys::of(EditTracks::class) . "', 'queued', '" . json_encode(['/media/a.mkv']) . "', '{}',
                     '{\"files\":[{\"path\":\"/media/a.mkv\"}]}')");
 
@@ -504,7 +510,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testFindQueuedDuplicateJobKeepsAPersonsJobApartFromATriggersLaunch(): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, options_json)
             VALUES (67, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Show']) . "', 'manual', '{}')");
 
         $fromTrigger = $this->repo->findQueuedDuplicateJob($taskKey, ['/media/Show'], [], self::startedLike('bazarr'));
@@ -522,9 +528,9 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testTheQueuedJobsOriginDecidesAJoinNotItsLabel(): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (68, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Api']) . "', 'manual', 'external', '{}')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json)
             VALUES (69, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Person']) . "', 'external', 'manual', '{}')");
 
         self::assertSame(68, self::assertSucceeded($this->repo->findQueuedDuplicateJob($taskKey, ['/media/Api'], [], self::startedLike('external'))));
@@ -543,7 +549,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // directory). Per the rule, that must NOT block another task on a specific
         // file under it. Only the exact same file conflicts. exactPathMatch=true.
         $dir = '/srv/library/media/Series/DRAMA-SD';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (80, '" . TaskKeys::of(CleanEmbeddedSubtitles::class) . "', 'running', '" . json_encode([$dir]) . "')");
 
         $file = $dir . '/I Cook Alone (2013) {tvdb-900704}/Season 2026/'
@@ -562,7 +568,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // The realistic collision: two webhook-fired mutating tasks on the exact
         // same file. The second must see the first and wait.
         $file = '/media/a.mkv';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (81, '" . TaskKeys::of(ConvertVttToSrt::class) . "', 'running', '" . json_encode([$file]) . "')");
 
         $result = $this->repo->hasActiveJobForPath($file, [TaskKeys::of(ConvertVttToSrt::class), TaskKeys::of(RemoveNonEnglishSubtitles::class)], null, true, true);
@@ -575,7 +581,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // Only mutating jobs contend. A file-safe job on the same file (not in the
         // mutating id list) is invisible to the check.
         $file = '/media/a.mkv';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (85, '" . TaskKeys::of(ExtractSubtitles::class) . "', 'running', '" . json_encode([$file]) . "')");
 
         // The mutating scope does not include the file-safe task to no conflict.
@@ -591,7 +597,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     public function testExactMatchIgnoresSiblingFiles(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (82, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'running', '" . json_encode(['/media/show/ep1.mkv']) . "')");
 
         $result = $this->repo->hasActiveJobForPath('/media/show/ep2.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], null, true, true);
@@ -604,7 +610,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // Two queued jobs on the same file must not block each other (else neither
         // could ever start). Only a running/starting job holds the file.
         $file = '/media/b.mkv';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (83, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'queued', '" . json_encode([$file]) . "')");
 
         $queuedIgnored = $this->repo->hasActiveJobForPath($file, [TaskKeys::of(CleanSubtitleFiles::class)], null, true, true);
@@ -621,7 +627,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testManyPathsAreAskedAboutInOneRead(): void
     {
         $key = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES
             (87, '" . $key . "', 'running', '" . json_encode(['/media/show/ep1.mkv', '/media/show/Season 02']) . "'),
             (88, '" . $key . "', 'queued', '" . json_encode(['/media/show/ep2.mkv']) . "'),
             (89, '" . $key . "', 'completed', '" . json_encode(['/media/show/ep3.mkv']) . "'),
@@ -639,7 +645,7 @@ final class TaskQueueRepositoryTest extends TestCase
     /** A waiting scan names its folders in their own table, and it holds them as any job holds its targets. */
     public function testManyPathsAreAskedAboutTheFoldersAWaitingScanHolds(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES (91, 'scan-key', 'queued', '[]')");
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (91, 'scan-key', 'queued', '[]')");
         $this->db->exec("INSERT INTO scan_owed_folders (job_id, folder, source, written_seq, written_at) VALUES (91, '/media/show', 'manual', 1, '2026-12-19 00:00:00')");
 
         self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/other', '/media/show'], ['scan-key'])));
@@ -648,7 +654,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testExclusivityExcludesTheJobsOwnId(): void
     {
         $file = '/media/c.mkv';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (84, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'running', '" . json_encode([$file]) . "')");
 
         // A job must not detect *itself* as a conflicting active job.
@@ -662,7 +668,7 @@ final class TaskQueueRepositoryTest extends TestCase
         // The default (exactPathMatch=false) still treats a directory and a file
         // under it as overlapping, for any caller that relies on containment.
         $dir = '/media/show/Season 01';
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (86, '" . TaskKeys::of(CleanSubtitleFiles::class) . "', 'running', '" . json_encode([$dir]) . "')");
 
         $overlap = $this->repo->hasActiveJobForPath($dir . '/ep1.mkv', [TaskKeys::of(CleanSubtitleFiles::class)], null, true, false);
@@ -676,8 +682,8 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testARunWithDamagedTargetsDoesNotFailTheWaitOfTheOthers(string $stored): void
     {
         $task = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES (87, '$task', 'queued', $stored)");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES (88, '$task', 'queued', '[\"/media/show/ep1.mkv\"]')");
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (87, '$task', 'queued', $stored)");
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (88, '$task', 'queued', '[\"/media/show/ep1.mkv\"]')");
 
         self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForPath('/media/show')));
         self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForPath('/media/show/ep1.mkv', [$task], exactPathMatch: true)));
@@ -711,7 +717,7 @@ final class TaskQueueRepositoryTest extends TestCase
                 $targets = $some(3);
                 $status = ['queued', 'running', 'starting', 'completed'][mt_rand(0, 3)];
                 $held = $status === 'completed' ? $held : [...$held, ...$targets];
-                $this->db->exec("INSERT INTO \"jobs\" (task_key, status, target_paths_json) VALUES ('$task', '$status', '" . \SQLite3::escapeString(json_encode($targets, JSON_THROW_ON_ERROR)) . "')");
+                $this->db->exec("INSERT INTO stored_runs (task_key, status, target_paths_json) VALUES ('$task', '$status', '" . \SQLite3::escapeString(json_encode($targets, JSON_THROW_ON_ERROR)) . "')");
             }
             $asked = $some(4);
             $keys = array_diff(array_map(PathHolds::waitKey(...), $held), ['']);
@@ -723,8 +729,8 @@ final class TaskQueueRepositoryTest extends TestCase
             }
         }
 
-        $this->db->exec("INSERT INTO \"jobs\" (task_key, status, target_paths_json) VALUES ('$task', 'queued', '[\"/media/first.mkv\"]')");
-        $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO \"jobs\" (task_key, status, target_paths_json) SELECT '$task', 'queued', '[\"/media/' || i || '.mkv\"]' FROM n");
+        $this->db->exec("INSERT INTO stored_runs (task_key, status, target_paths_json) VALUES ('$task', 'queued', '[\"/media/first.mkv\"]')");
+        $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 600) INSERT INTO stored_runs (task_key, status, target_paths_json) SELECT '$task', 'queued', '[\"/media/' || i || '.mkv\"]' FROM n");
         self::assertTrue(self::assertSucceeded($this->repo->hasActiveJobForAnyPath(['/media/first.mkv'], [$task])));
     }
 
@@ -1333,7 +1339,8 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testAJobReadLeavesTheWatchedFilesToTheirOwnRead(): void
     {
-        $this->db->exec("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, options_json)
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, options_json)
             VALUES (90, '" . TaskKeys::scan('scan') . "', 'queued', '[\"/media/Movies/One\"]', 'watch', '{\"scan_gates\":\"scan\",\"watched_files\":[\"/media/Movies/One/a.mkv\",\"/media/Movies/One/b.mkv\"]}')");
         $this->db->exec("INSERT INTO jobs (id, task_key, status, options_json) VALUES (91, 'test-task', 'queued', 'not json')");
         $jobs = $this->jobRepository();
@@ -1452,7 +1459,7 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testActivePathCheckDefaultsToQueuedJobsAndContainment(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (101, '" . TaskKeys::of(ConvertToMkv::class) . "', 'queued', '" . json_encode(['/media/dir']) . "')");
 
         // runningOnly defaults to false. A job still waiting in the queue is active.
@@ -1469,7 +1476,7 @@ final class TaskQueueRepositoryTest extends TestCase
     /** A padded task id resolves to the same task. The filter is trimmed before binding. */
     public function testActivePathCheckTrimsTheTaskKeyFilter(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (102, '" . TaskKeys::of(ConvertToMkv::class) . "', 'running', '" . json_encode(['/media/trimmed.mkv']) . "')");
 
         $result = $this->repo->hasActiveJobForPath('/media/trimmed.mkv', ['  ' . TaskKeys::of(ConvertToMkv::class) . '  ']);
@@ -1484,9 +1491,9 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testActivePathCheckExcludesEveryJobIdItWasGiven(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (103, '" . TaskKeys::of(ConvertToMkv::class) . "', 'running', '" . json_encode(['/media/two.mkv']) . "')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (104, '" . TaskKeys::of(ConvertToMkv::class) . "', 'running', '" . json_encode(['/media/two.mkv']) . "')");
 
         $both = $this->repo->hasActiveJobForPath('/media/two.mkv', null, [103, 104]);
@@ -1506,7 +1513,7 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testActivePathCheckNormalizesTheStoredTargetPath(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (105, '" . TaskKeys::of(ConvertToMkv::class) . "', 'running', '" . json_encode(['  /media/dir/  ']) . "')");
 
         $exact = $this->repo->hasActiveJobForPath('/media/dir/', [TaskKeys::of(ConvertToMkv::class)], null, false, true);
@@ -1519,7 +1526,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $this->assertTrue($contained->getValue());
 
         // ...and a needle carrying a trailing slash still contains what is under it.
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (106, '" . TaskKeys::of(ConvertToMp4::class) . "', 'running', '" . json_encode(['/media/other/sub']) . "')");
         $trailing = $this->repo->hasActiveJobForPath('/media/other/', [TaskKeys::of(ConvertToMp4::class)]);
         $this->assertTrue($trailing->isSuccess());
@@ -1534,7 +1541,7 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testActivePathCheckTreatsAnEmptyNeedleAsNoMatch(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (107, '" . TaskKeys::of(ConvertToMkv::class) . "', 'running', '" . json_encode(['/media/anything.mkv']) . "')");
 
         $result = $this->repo->hasActiveJobForPath('   ');
@@ -1548,7 +1555,7 @@ final class TaskQueueRepositoryTest extends TestCase
      */
     public function testFindQueuedJobForPathBindsEveryTaskKeySeparately(): void
     {
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (108, '" . TaskKeys::of(ConvertToMkv::class) . "', 'queued', '" . json_encode(['/media/first.mkv']) . "')");
 
         $result = $this->repo->findQueuedJobForPath('/media/first.mkv', ['  ' . TaskKeys::of(ConvertToMkv::class) . '  ', TaskKeys::of(ConvertToMp4::class)], [], []);
@@ -1568,13 +1575,13 @@ final class TaskQueueRepositoryTest extends TestCase
         $options = json_encode(['force_mediainfo' => true]);
 
         // Three decoys, one per rejection reason, all ordered ahead of the real one.
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json, plan_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json, plan_json)
             VALUES (109, '" . TaskKeys::scan('scan') . "', 'queued', '{$paths}', '{$options}', '{\"files\":[]}')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (110, '" . TaskKeys::scan('scan') . "', 'queued', '" . json_encode(['/media/Other']) . "', '{$options}')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (111, '" . TaskKeys::scan('scan') . "', 'queued', '{$paths}', '" . json_encode(['force_mediainfo' => false]) . "')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (112, '" . TaskKeys::scan('scan') . "', 'queued', '{$paths}', '{$options}')");
 
         // The task key is trimmed before it is bound, too.
@@ -1799,7 +1806,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testALaunchFoldsByCaseOnlyWhereTheHostDoes(HostPlatform $platform, bool $folds): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (126, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Movies/AAB.srt']) . "', '{}')");
         $repo = ($this->onHost)($platform);
 
@@ -1862,7 +1869,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testARepeatFindsItsFilesJobBehindAThousandOthers(HostPlatform $platform, string $stored, string $launched): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $insert = $this->db->prepare("INSERT INTO \"jobs\" (task_key, status, target_paths_json, options_json) VALUES (:task_key, :status, :paths, '{}')");
+        $insert = $this->db->prepare("INSERT INTO stored_runs (task_key, status, target_paths_json, options_json) VALUES (:task_key, :status, :paths, '{}')");
         self::assertNotFalse($insert);
         $this->db->exec('BEGIN');
         foreach (['queued' => 1_000, 'running' => 600] as $status => $count) {
@@ -1874,9 +1881,9 @@ final class TaskQueueRepositoryTest extends TestCase
             }
         }
         $this->db->exec('COMMIT');
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (5000, '" . $taskKey . "', 'queued', '" . json_encode([$stored]) . "', '{}')");
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (6000, '" . $taskKey . "', 'running', '" . json_encode([$stored]) . "', '{}')");
         $this->db->exec("UPDATE jobs SET id = id + 7000 WHERE status = 'running' AND id < 5000");
         $repo = ($this->onHost)($platform);
@@ -1900,7 +1907,7 @@ final class TaskQueueRepositoryTest extends TestCase
             "/media/Show/\u{e9}", "/media/Show/\u{c9}", "/media/Show/e\u{301}", "/media/Show/\u{212a}", '/media/Show/k', '/media/Show/K',
             "/media/Show/stra\u{df}e", '/media/Show/STRASSE', "/media/Show/a\t", '/media/Show/b'];
         mt_srand(20261125);
-        $insert = $this->db->prepare("INSERT INTO \"jobs\" (task_key, status, target_paths_json, options_json) VALUES (:task_key, :status, :paths, '{}')");
+        $insert = $this->db->prepare("INSERT INTO stored_runs (task_key, status, target_paths_json, options_json) VALUES (:task_key, :status, :paths, '{}')");
         self::assertNotFalse($insert);
         $jobs = [];
         for ($i = 0; $i < 120; $i++) {
@@ -1913,7 +1920,7 @@ final class TaskQueueRepositoryTest extends TestCase
             $insert->bindValue(':status', $status, SQLITE3_TEXT);
             $insert->bindValue(':paths', json_encode($paths), SQLITE3_TEXT);
             self::assertNotFalse($insert->execute());
-            $jobs[] = ['id' => $this->db->lastInsertRowID(), 'status' => $status, 'paths' => $paths];
+            $jobs[] = ['id' => (int) $this->db->querySingle('SELECT MAX(id) FROM jobs'), 'status' => $status, 'paths' => $paths];
         }
         $sameFile = new SameFileOnDisk(null, $platform);
         $repo = ($this->onHost)($platform);
@@ -1948,7 +1955,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testALaunchForANameEndingWithASpaceIsItsOwn(): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (127, '" . $taskKey . "', 'queued', '" . json_encode(['/media/Movies/A.srt']) . "', '{}')");
 
         self::assertSame(0, self::assertSucceeded($this->repo->findQueuedDuplicateJob($taskKey, ['/media/Movies/A.srt '], [])));
@@ -1967,7 +1974,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testAFolderAndAFileInItAreNeverOneLaunch(string $queued, string $launched): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json)
             VALUES (128, '" . $taskKey . "', 'queued', '" . json_encode([$queued]) . "', '{}')");
 
         self::assertSame(0, self::assertSucceeded($this->repo->findQueuedJobForPath($launched, [$taskKey], [], [])));
@@ -1978,7 +1985,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testTheActivePathCheckFoldsOnEveryHostUnlessAskedForTheFileOnDisk(HostPlatform $platform, bool $folds): void
     {
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
-        $this->db->exec("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json)
+        $this->db->exec("INSERT INTO stored_runs (id, task_key, status, target_paths_json)
             VALUES (129, '" . $taskKey . "', 'running', '" . json_encode(['/media/Movies/AAB.srt']) . "')");
         $repo = ($this->onHost)($platform);
 
@@ -2025,7 +2032,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     private function insertRunningJobOn(int $id, string $path): void
     {
-        $statement = $this->db->prepare("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json) VALUES (:id, :task_key, 'running', :paths)");
+        $statement = $this->db->prepare("INSERT INTO stored_runs (id, task_key, status, target_paths_json) VALUES (:id, :task_key, 'running', :paths)");
         self::assertNotFalse($statement);
         $statement->bindValue(':id', $id, SQLITE3_INTEGER);
         $statement->bindValue(':task_key', TaskKeys::of(CleanSubtitleFiles::class), SQLITE3_TEXT);
@@ -2211,7 +2218,7 @@ final class TaskQueueRepositoryTest extends TestCase
         $taskKey = TaskKeys::of(CleanSubtitleFiles::class);
         $this->insertQueuedJob(68, $taskKey, 365 * 86_400);
         $this->insertQueuedJob(69, $taskKey, \App\Config\SettingsRegistry::TASK_LAUNCH_DELAY_LIMIT_SECONDS - 60);
-        $this->db->exec("UPDATE \"jobs\" SET target_paths_json = '" . json_encode(['/media/Movies/Ahead']) . "' WHERE id = 68");
+        StoredRuns::giveTargets($this->db, 68, (string) json_encode(['/media/Movies/Ahead']));
 
         $this->assertSame([68], $this->drainableIds($taskKey));
         $this->assertTrue(self::assertSucceeded($this->repo->claimQueuedJobWithPathLocks(68, 4323, ['/media/Movies/Ahead'])));
@@ -2242,7 +2249,7 @@ final class TaskQueueRepositoryTest extends TestCase
     public function testAWaitingJobCannotBeClaimedWithPathLocksEither(): void
     {
         $this->insertQueuedJob(64, TaskKeys::of(CleanSubtitleFiles::class), 300);
-        $this->db->exec("UPDATE \"jobs\" SET target_paths_json = '" . json_encode(['/media/Movies/Mother']) . "' WHERE id = 64");
+        StoredRuns::giveTargets($this->db, 64, (string) json_encode(['/media/Movies/Mother']));
 
         $claim = $this->repo->claimQueuedJobWithPathLocks(64, 4322, ['/media/Movies/Mother']);
         $this->assertTrue($claim->isSuccess());
@@ -2431,7 +2438,8 @@ final class TaskQueueRepositoryTest extends TestCase
     /** The queued and running jobs of the task and trigger name their folders once, and a finished job none. */
     public function testUnfinishedTargetPathsReadsQueuedAndRunningJobsOfTheTrigger(): void
     {
-        $this->db->exec("INSERT INTO jobs (id,task_key,status,trigger_source,target_paths_json) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id,task_key,status,trigger_source,target_paths_json) VALUES
             (230,'scan','queued','auto-missing','[\"/media/A\",\"/media/B\"]'),
             (231,'scan','running','auto-missing','[\"/media/B\",\"/media/C\"]'),
             (232,'scan','completed','auto-missing','[\"/media/D\"]'),
@@ -2449,7 +2457,8 @@ final class TaskQueueRepositoryTest extends TestCase
     /** Each folder reads the start of the newest ended job that targeted it, whatever way it ended. */
     public function testEndedTargetStartsReadsTheNewestEndedJobOfEachFolder(): void
     {
-        $this->db->exec("INSERT INTO jobs (id,task_key,status,trigger_source,target_paths_json,queued_at,started_at,finished_at) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id,task_key,status,trigger_source,target_paths_json,queued_at,started_at,finished_at) VALUES
             (220,'scan','completed','auto-missing','[\"/media/A\",\"/media/B\"]',datetime('now','-90 minutes'),datetime('now','-80 minutes'),datetime('now','-70 minutes')),
             (221,'scan','failed','auto-missing','[\"/media/B\",\"/media/C\"]',datetime('now','-30 minutes'),datetime('now','-20 minutes'),datetime('now','-10 minutes')),
             (222,'scan','canceled','auto-missing','[\"/media/D\"]',datetime('now','-9 minutes'),NULL,datetime('now','-8 minutes')),
@@ -2474,7 +2483,8 @@ final class TaskQueueRepositoryTest extends TestCase
     /** A failure past its own shorter window frees its folders, from an older job of theirs too. */
     public function testEndedTargetStartsFreesAFolderWhoseFailureIsPastItsWindow(): void
     {
-        $this->db->exec("INSERT INTO jobs (id,task_key,status,trigger_source,target_paths_json,queued_at,started_at,finished_at) VALUES
+        StoredRuns::open($this->db);
+        $this->db->exec("INSERT INTO stored_runs (id,task_key,status,trigger_source,target_paths_json,queued_at,started_at,finished_at) VALUES
             (220,'scan','completed','auto-missing','[\"/media/A\",\"/media/B\"]',datetime('now','-90 minutes'),datetime('now','-80 minutes'),datetime('now','-70 minutes')),
             (221,'scan','failed','auto-missing','[\"/media/B\"]',datetime('now','-30 minutes'),datetime('now','-20 minutes'),datetime('now','-10 minutes'))");
 
@@ -2611,7 +2621,7 @@ final class TaskQueueRepositoryTest extends TestCase
 
     private function insertQueuedJobOn(int $id, string $path): void
     {
-        $statement = $this->db->prepare("INSERT INTO \"jobs\" (id, task_key, status, target_paths_json, options_json) VALUES (:id, :task_key, 'queued', :paths, '{}')");
+        $statement = $this->db->prepare("INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json) VALUES (:id, :task_key, 'queued', :paths, '{}')");
         self::assertNotFalse($statement);
         $statement->bindValue(':id', $id, SQLITE3_INTEGER);
         $statement->bindValue(':task_key', TaskKeys::of(CleanSubtitleFiles::class), SQLITE3_TEXT);

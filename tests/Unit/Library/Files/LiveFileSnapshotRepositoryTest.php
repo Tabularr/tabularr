@@ -19,6 +19,7 @@ use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\TestCase;
@@ -318,7 +319,7 @@ final class LiveFileSnapshotRepositoryTest extends TestCase
         $lifecycleFileRepo = $this->createMediaFileLifecycleRepository();
         $paths = [];
         for ($i = 0; $i < 501; $i++) {
-            $itemResult = $identityRepo->createMediaItem($titleId, null, $this->now, 1);
+            $itemResult = self::assertSucceeded($identityRepo->lineOf(FilePlace::unidentified($titleId), $this->now));
             self::assertGreaterThan(0, $itemResult);
             $path = '/lib/Bulk/ep' . $i . '.mkv';
             self::assertSucceeded($lifecycleFileRepo->insertMediaFile($itemResult, $path, basename($path), 'mkv', 100 + $i, null, 200 + $i, $this->now));
@@ -392,7 +393,7 @@ final class LiveFileSnapshotRepositoryTest extends TestCase
         $titleId = $existing !== null
             ? \App\Core\Utils\RowCast::int($existing['id'])
             : self::assertSucceeded($identityRepo->createTitle(new TitleMetadata($titlePath, basename($titlePath), null, null, null), $this->now));
-        $itemResult = $identityRepo->lineWithoutLinks($titleId, 1, $this->now);
+        $itemResult = $identityRepo->lineOf(FilePlace::unidentified($titleId), $this->now);
         self::assertTrue($itemResult->isSuccess());
         $itemId = $itemResult->getValue();
 

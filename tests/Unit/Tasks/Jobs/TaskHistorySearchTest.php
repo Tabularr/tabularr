@@ -19,6 +19,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\CreatesHistoryFilterResolver;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 use Tests\Support\Tasks\ListsSeededJobFiles;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /** History requests and bulk actions match the same runs through the real SQLite queries. */
@@ -42,8 +43,9 @@ final class TaskHistorySearchTest extends TestCase
         self::assertNotFalse($rows);
         $rows->finalize();
         $statement->close();
+        StoredRuns::open($this->db);
         $statement = $this->db->prepare(<<<'SQL'
-            INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, schedule_id,
+            INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, schedule_id,
                 target_summary, failure_cause, deadline_reason, latest_log_line, error_message)
             VALUES (78345, :key, 'completed_with_errors', '["/srv/library/media/Series/Coven Academy (2026)"]',
                 'sonarr', 'sonarr', 17, '100%_! literal target', 'internet', 'time cap', 'Episode S01E09 finished', 'Permission denied')

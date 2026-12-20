@@ -107,11 +107,28 @@ final class MergedTitleFolderScanTest extends TestCase
         self::assertSame([[$merged, $first], [$kept, $byHand]], $this->folderRows(), 'One row for each title names the folder it had.');
     }
 
-    /** @param list<string> $files */
+    /**
+     * The files took their lines along when the folder was renamed by hand, so Split Apart gives the first
+     * title back without them. A file that was gone before the rename never moved, so it goes back.
+     *
+     * @param list<string> $files
+     */
     #[DataProvider('folders')]
     public function testSplitApartAndMergeAgainStillGiveBothTitlesBack(string $first, string $byHand, array $files): void
     {
+        $goneBefore = $this->root . '/' . $first . '/' . match (explode('/', $first)[0]) {
+            'Shows'  => 'Season 01/Firefly - S01E09.mkv',
+            'Albums' => '09 - Irene.flac',
+            default  => 'Heat.fr.srt',
+        };
+        $this->writeAt($goneBefore);
+        $this->writeAt($this->root . '/' . $first . '/' . $files[0]);
+        $this->scan();
+        unlink($goneBefore);
+        $this->scan();
+        $this->db?->exec("UPDATE media_files SET deleted_at = datetime('now', '-10 days') WHERE deleted_at IS NOT NULL");
         [$merged, $kept] = $this->renamedByHand($first, $byHand, $files);
+        $versions = $this->rowsOf($kept);
         $this->renamedByTabularr($byHand, $first);
         $this->scan();
 
@@ -119,7 +136,8 @@ final class MergedTitleFolderScanTest extends TestCase
         self::assertTrue($split->isSuccess(), $split->getMessage());
 
         self::assertNull($this->mergedInto($merged));
-        self::assertSame(count($files), $this->goneFilesOf($merged), 'The first title has its file rows back.');
+        self::assertSame(1, $this->goneFilesOf($merged), 'The first title has the file that never moved back.');
+        self::assertSame($versions - 1, $this->rowsOf($kept), 'Every version of the files that moved stays with them.');
         $this->scan();
         self::assertSame([$merged => $byHand, $kept => $first], $this->titleFolders());
         self::assertNull($this->mergedInto($merged), 'A person\'s split stays.');
@@ -131,7 +149,7 @@ final class MergedTitleFolderScanTest extends TestCase
 
         self::assertSame($kept, $this->mergedInto($merged));
         self::assertSame([$merged => $byHand, $kept => $first], $this->titleFolders());
-        self::assertSame(0, $this->goneFilesOf($merged));
+        self::assertSame([0, $versions], [$this->goneFilesOf($merged), $this->rowsOf($kept)]);
     }
 
     /** A folder renamed by hand twice was merged twice, and takes back either name. */
@@ -154,6 +172,28 @@ final class MergedTitleFolderScanTest extends TestCase
 
         self::assertSame([$first => 'Movies/Heat B', $second => 'Movies/Heat (1995)', $third => 'Movies/Heat A'], $this->titleFolders());
         self::assertSame([$second, $third], [$this->mergedInto($first), $this->mergedInto($second)]);
+    }
+
+    /**
+     * A title folder takes a name that was a path of a library once, whether a task renames it or a task
+     * meets a file of a folder that was renamed already, because a removed path holds no name (824 2).
+     */
+    public function testAFolderTakesTheNameOfARemovedLibraryPath(): void
+    {
+        $this->writeAt($this->root . '/Movies/Heat (1995)/Heat.mkv');
+        $this->scan();
+        $title = $this->titleAt('Movies/Heat (1995)');
+        foreach (['Heat A', 'Heat A/Extras'] as $removed) {
+            $this->db?->exec("INSERT INTO library_paths (library_id, path, deleted_at) SELECT MIN(id), '{$this->root}/Movies/{$removed}', '2026-10-01 00:00:00' FROM libraries");
+        }
+
+        $this->renamedByTabularr('Movies/Heat (1995)', 'Movies/Heat A');
+
+        $renamed = $this->titleFolders();
+        $this->scan();
+        self::assertSame([[$title => 'Movies/Heat A'], [$title => 'Movies/Heat A']], [$renamed, $this->titleFolders()], 'A library scan after the rename changes nothing.');
+        self::assertSame([['Movies/Heat A/Heat.mkv', $title]], array_values($this->liveFiles()));
+        self::assertSame(2, RowCast::int($this->value('SELECT COUNT(*) FROM library_paths WHERE deleted_at IS NOT NULL')), 'The removed paths stay as they were.');
     }
 
     /** A name held by another title, or by a title merged into another title, stays taken. */
@@ -235,6 +275,11 @@ final class MergedTitleFolderScanTest extends TestCase
     private function goneFilesOf(int $titleId): int
     {
         return RowCast::int($this->value('SELECT COUNT(*) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NOT NULL AND i.media_title_id = ' . $titleId));
+    }
+
+    private function rowsOf(int $titleId): int
+    {
+        return RowCast::int($this->value('SELECT COUNT(*) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE i.media_title_id = ' . $titleId));
     }
 
     /** @return array<int, string> Each title's folder, by title. */
@@ -417,12 +462,14 @@ final class MergedTitleFolderScanTest extends TestCase
         return $stats;
     }
 
+    /** Writes a file with bytes of its own and a modified time no earlier write had, so a scan sees that a second write changed it. */
     private function writeAt(string $path): string
     {
         if (!is_dir(dirname($path))) {
             mkdir(dirname($path), 0777, true);
         }
         file_put_contents($path, $path . '#' . (++$this->contentSerial) . str_repeat('.', 64));
+        touch($path, time() - 3600 + $this->contentSerial);
 
         return $path;
     }

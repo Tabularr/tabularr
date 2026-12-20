@@ -27,6 +27,7 @@ class EntryPartStacks
     public function __construct(
         private readonly MediaIdentityRepository $mediaIdentityRepository,
         private readonly MediaPartParser         $mediaPartParser,
+        private readonly PartsReadAgain          $partsReadAgain,
         private readonly LoggerInterface         $logger,
     ) {}
 
@@ -117,11 +118,8 @@ class EntryPartStacks
     }
 
     /**
-     * Renumbers each entry item of one folder whose videos now stack to another part, counting
-     * the arriving video as a sibling, and returns how many.
-     *
-     * An item whose live videos stack to different parts, such as a version beside a part, is
-     * left as it is, because renumbering it would carry the other file along.
+     * Gives each video of one folder the part its name stacks to, counting the arriving video as a
+     * sibling, and returns how many parts changed. See {@see PartsReadAgain}.
      *
      * @param list<array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int}> $folderRows
      * @return Result<int>
@@ -130,69 +128,17 @@ class EntryPartStacks
     {
         $names = self::basenames($folderRows);
         $names[] = $arrivingBasename;
-
-        $partsByItem = [];
-        $storedPart = [];
+        $parts = [];
         foreach ($folderRows as $index => $row) {
             $siblings = $names;
             unset($siblings[$index]);
-            $part = $this->mediaPartParser->stackPart($names[$index], array_values($siblings), $kind);
-            $partsByItem[$row['media_item_id']][$part] = true;
-            $storedPart[$row['media_item_id']] = $row['item_part'];
+            $parts[$row['media_item_id']] = [
+                'held' => $row['item_part'],
+                'read' => $this->mediaPartParser->stackPart($names[$index], array_values($siblings), $kind),
+            ];
         }
 
-        $target = [];
-        foreach ($partsByItem as $itemId => $parts) {
-            if (count($parts) === 1) {
-                $target[$itemId] = (int) array_key_first($parts);
-                continue;
-            }
-            $this->logger->verbose('Left item ' . $itemId . ' on part ' . $storedPart[$itemId] . ', because its videos stack to different parts.', LogCategory::forClass(self::class));
-        }
-
-        $renumbered = 0;
-        foreach ($target as $itemId => $part) {
-            if ($part === $storedPart[$itemId]) {
-                continue;
-            }
-            $leaving = $this->occupantIsLeaving($titleId, $itemId, $part, $target);
-            if ($leaving->isFailure()) {
-                return Result::databaseFailure($leaving->getMessage());
-            }
-            if ($leaving->getValue()) {
-                continue;
-            }
-            $moved = $this->mediaIdentityRepository->renumberEntryItem($titleId, $itemId, $part, $now);
-            if ($moved->isFailure()) {
-                return Result::databaseFailure($moved->getMessage());
-            }
-            $this->logger->verbose(sprintf('Renumbered item %d of title %d from part %d to part %d.', $itemId, $titleId, $storedPart[$itemId], $part), LogCategory::forClass(self::class));
-            $renumbered++;
-        }
-
-        return Result::successWithInt($renumbered);
-    }
-
-    /**
-     * Whether the episode's item now on $part is itself leaving it. Moving onto that item would
-     * merge two parts' histories, so the renumbering waits for the next arrival in the folder.
-     *
-     * @param array<int, int> $target
-     * @return Result<bool>
-     */
-    private function occupantIsLeaving(int $titleId, int $itemId, int $part, array $target): Result
-    {
-        $entryIds = $this->mediaIdentityRepository->findEntryIdsForItem($itemId);
-        if ($entryIds->isFailure()) {
-            return Result::databaseFailure($entryIds->getMessage());
-        }
-        $occupant = $this->mediaIdentityRepository->findExactItemForEntries($titleId, $entryIds->getValue(), $part);
-        if ($occupant->isFailure()) {
-            return Result::databaseFailure($occupant->getMessage());
-        }
-        $occupantId = $occupant->getValue();
-
-        return Result::successWithBool($occupantId !== null && ($target[$occupantId] ?? $part) !== $part);
+        return $this->partsReadAgain->renumber($titleId, $parts, $kind, $now);
     }
 
     /** @param array{id: int, file_path: string, file_extension: string, media_item_id: int, item_kind: string, item_linked: bool, item_part: int} $row */

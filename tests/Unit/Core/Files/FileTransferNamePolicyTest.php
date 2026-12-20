@@ -110,6 +110,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\Staging\StagedOutputInstaller::isCopiedAhead' => 'Asks whether a joined part is in the internal trash already, and produces no name.',
         'App\Tasks\User\Rename\RecordedTrades::isTaken' => 'Checks file identity at a collision and produces no name.',
         'App\Tasks\User\Rename\RecordedTrades::problem' => 'Asks whether the files of an undo are where the run left them, and produces no name.',
+        'App\Tasks\User\Rename\AbstractMediaManagerRename::renameInMediaManager' => 'Announces the rename Sonarr or Radarr makes, whose name is theirs.',
         'App\Tasks\User\Rename\AbstractMediaManagerRename::isNameTaken' => 'Asks whether the suggested name is taken, and produces no name.',
         'App\Library\Rename\SidecarFiles::isTaken' => 'Checks file identity at a collision and produces no name.',
         'App\Library\Restore\FileRestoreService::moveAside' => 'Displaces an occupant into the internal trash before restore.',

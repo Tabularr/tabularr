@@ -134,23 +134,29 @@ final class FileCompareController
             ? $this->mediaTableService->fetchFileHistory($beforeId)->log($this->resultHandler, __METHOD__)
             : null;
         if ($history !== null && $history->isSuccess()) {
-            /** @var array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null}>, task_rows: array<int, array{media_file_id: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload */
-            $payload = $history->getValue();
-            $model = $this->historyPresenter->buildFileHistoryViewModel($payload);
-            /** @var list<array<string, mixed>> $rows */
-            $rows = is_array($model['history_rows'] ?? null) ? $model['history_rows'] : [];
-            foreach ($rows as $row) {
-                $id = Cast::toInt($row['id'] ?? 0);
-                if ($id === $beforeId) {
-                    $beforeRow = $row;
-                } elseif ($id === $afterId) {
-                    $afterRow = $row;
-                    $task = self::taskBetween($row, $beforeId);
-                }
-            }
+            $rows = $this->historyRows($history->getValue());
+            $beforeRow = $rows[$beforeId] ?? null;
+            $afterRow = $rows[$afterId] ?? null;
             if ($beforeRow !== null && $afterRow === null) {
                 [$partIds, $task] = $this->splitParts($beforeRow, $afterId);
+                // A part is a file of its own, whose history says where it can be read now.
+                foreach ($partIds as $index => $partId) {
+                    $readId = $this->readFrom($partId);
+                    $partIds[$index] = $readId;
+                    $afterId = $afterId === $partId ? $readId : $afterId;
+                }
                 $afterRow = $partIds === [] ? null : $this->sideOf($afterId);
+            } elseif ($beforeRow !== null && $afterRow !== null) {
+                $task = self::taskBetween($rows, $beforeRow, $afterRow);
+                $afterRow = $rows[Cast::toInt($afterRow['compare_from'] ?? 0)] ?? $afterRow;
+                $afterId = Cast::toInt($afterRow['id'] ?? 0);
+                $partIds = [$afterId];
+            }
+            // Each version is named and read by the row that still has it, which after a rename is
+            // not the row the button names.
+            if ($beforeRow !== null) {
+                $beforeRow = $rows[Cast::toInt($beforeRow['compare_from'] ?? 0)] ?? $beforeRow;
+                $beforeId = Cast::toInt($beforeRow['id'] ?? 0);
             }
         }
         $compare['before'] = $beforeRow;
@@ -370,6 +376,9 @@ final class FileCompareController
                 $afterSource = $after->getValue()->source;
             }
             $side = $partId === $afterId ? $afterRow : ($this->sideOf($partId) ?? ['id' => $partId, 'filename' => '']);
+            if ($after->getValue()->source === CompareSource::Snapshot) {
+                $side['state_label'] = 'No longer in trash';
+            }
             if (count($partIds) > 1) {
                 $side['part_label'] = 'Part ' . (count($sides) + 1) . ' of ' . count($partIds);
             }
@@ -403,6 +412,40 @@ final class FileCompareController
         }
 
         return $compare;
+    }
+
+    /**
+     * The versions of a file's history by id, as File History shows them.
+     *
+     * @param mixed $history The history {@see MediaTableService::fetchFileHistory()} read.
+     * @return array<int, array<string, mixed>>
+     */
+    private function historyRows(mixed $history): array
+    {
+        /** @var array{files: array<int, array{id: int, deleted_at: string|null, filename: string, file_extension: string, file_size: int, file_mtime: string, created_at: string, deleted_reason: string|null}>, task_rows: array<int, array{media_file_id: int, task_key: string, task_job_id: int, result_status: string, created_at: string, task_file_history_id: int, task_job_status: string}>, selected_media_file_id: int, scope_path: string, media_item_id: int} $payload */
+        $payload = $history;
+        $model = $this->historyPresenter->buildFileHistoryViewModel($payload);
+        $rows = [];
+        foreach (is_array($model['history_rows'] ?? null) ? $model['history_rows'] : [] as $row) {
+            if (is_array($row)) {
+                /** @var array<string, mixed> $row */
+                $rows[Cast::toInt($row['id'] ?? 0)] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The row the version of `$mediaFileId` is read from, see {@see ComparableVersions::readFrom()}, or
+     * the row itself when none can be read, so the message below names what is missing.
+     */
+    private function readFrom(int $mediaFileId): int
+    {
+        $history = $this->mediaTableService->fetchFileHistory($mediaFileId)->log($this->resultHandler, __METHOD__);
+        $row = $history->isSuccess() ? ($this->historyRows($history->getValue())[$mediaFileId] ?? []) : [];
+
+        return Cast::toInt($row['compare_from'] ?? 0) ?: $mediaFileId;
     }
 
     /**
@@ -463,19 +506,32 @@ final class FileCompareController
 
     /**
      * The name of the task that made the After version from the Before one, or '' when the
-     * file changed outside the app.
+     * file changed outside the app. The task stands on the row it wrote, which after a rename is an
+     * earlier row of the same content, so every row of the After's content is asked, the After's own first.
      *
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, mixed> $before
      * @param array<string, mixed> $after
      */
-    private static function taskBetween(array $after, int $beforeId): string
+    private static function taskBetween(array $rows, array $before, array $after): string
     {
-        $tasks = is_array($after['tasks'] ?? null) ? $after['tasks'] : [];
-        foreach ($tasks as $task) {
-            if (is_array($task) && Cast::toInt($task['media_file_id'] ?? 0) === $beforeId) {
-                return Cast::toString($task['task_label'] ?? '');
+        $found = '';
+        foreach ([$after, ...$rows] as $row) {
+            if ($row['line'] !== $after['line'] || $row['content'] !== $after['content'] || !is_array($row['tasks'])) {
+                continue;
+            }
+            foreach ($row['tasks'] as $task) {
+                $input = is_array($task) ? Cast::toInt($task['media_file_id'] ?? 0) : 0;
+                $label = is_array($task) ? Cast::toString($task['task_label'] ?? '') : '';
+                if ($input === $before['id']) {
+                    return $label;
+                }
+                if ($found === '' && ($rows[$input]['content'] ?? null) === $before['content']) {
+                    $found = $label;
+                }
             }
         }
 
-        return '';
+        return $found;
     }
 }

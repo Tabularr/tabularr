@@ -28,6 +28,7 @@ use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -72,7 +73,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
             id INTEGER PRIMARY KEY AUTOINCREMENT, task_key TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'queued', percent INTEGER NOT NULL DEFAULT 0,
-            target_paths_json TEXT, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
+            target_count INTEGER NOT NULL DEFAULT 0, trigger_source TEXT NOT NULL DEFAULT 'manual', origin TEXT NOT NULL DEFAULT '',
             writer_handover INTEGER NOT NULL DEFAULT 0, not_before TEXT, target_summary TEXT, reviewed_at TEXT, review_source TEXT, retry_of_job_id INTEGER, real_run_of_job_id INTEGER, current_media_file_id INTEGER,
             schedule_id INTEGER,
             latest_log_line TEXT, progress_stages_json TEXT, error_message TEXT, failure_cause TEXT,
@@ -81,12 +82,13 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
             result_failed INTEGER NOT NULL DEFAULT 0,
             result_skipped INTEGER NOT NULL DEFAULT 0, result_deferred INTEGER NOT NULL DEFAULT 0, result_changed INTEGER NOT NULL DEFAULT 0,
             result_matched INTEGER NOT NULL DEFAULT 0, result_would_change INTEGER NOT NULL DEFAULT 0,
-            deadline_clock INTEGER, deadline_reason TEXT, options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, plan_json TEXT, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
+            deadline_clock INTEGER, deadline_reason TEXT, options_json TEXT NOT NULL DEFAULT '{}', options_version INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, result_columns_json TEXT, result_snapshot_json TEXT, worker_pid INTEGER, worker_start_mark TEXT NOT NULL DEFAULT '',
             launcher_pid INTEGER NOT NULL DEFAULT 0, launcher_start_mark TEXT NOT NULL DEFAULT '', launch_retries INTEGER NOT NULL DEFAULT 0, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, message_is_failure_count INTEGER NOT NULL DEFAULT 0,
             cancel_requested_at TEXT, canceled_at TEXT,
             queued_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT, finished_at TEXT,
             created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )");
+        StoredRuns::open($this->db);
         // The folders waiting scans owe, which every read of a job's target paths names.
         foreach (\App\Core\Database\Schema\CurrentSchema::owedWorkStatements() as $statement) {
             $this->db->exec($statement);
@@ -1272,11 +1274,11 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
     #[\PHPUnit\Framework\Attributes\DataProviderExternal(\Tests\Support\Json\UnencodableValues::class, 'unstorable')]
     public function testUnencodableJobOptionsAndPlanWriteNothing(array $value): void
     {
-        foreach (['options', 'plan'] as $column) {
+        foreach (['options' => 'jobs.options_json', 'plan' => 'job_inputs.plan_json'] as $column => $named) {
             $result = $this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', $column => $value]);
             self::assertTrue($result->isFailure());
             self::assertTrue($result->isInvalidJsonFailure());
-            self::assertStringContainsString('jobs.' . $column . '_json', $result->getMessage());
+            self::assertStringContainsString($named, $result->getMessage());
             self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
         }
     }
@@ -1298,7 +1300,7 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertSame($paths, $job->targetPaths);
         self::assertSame(['folder' => "/media/\xFF"], $job->options);
         self::assertSame($plan, $job->plan());
-        self::assertSame($paths[0], $this->db->querySingle('SELECT value FROM jobs, json_each(target_paths_json) WHERE jobs.id = ' . $id . ' LIMIT 1'), 'SQL reads the same bytes.');
+        self::assertSame($paths[0], $this->db->querySingle('SELECT value FROM job_inputs, json_each(target_paths_json) WHERE job_id = ' . $id . ' LIMIT 1'), 'SQL reads the same bytes.');
     }
 
     // Helpers

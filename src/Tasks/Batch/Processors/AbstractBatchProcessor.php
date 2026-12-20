@@ -1224,8 +1224,8 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * carries through {@see ProcessOutcome::needingALook()}, or null when the output installs.
      * Call it before the install, because the installer reads the hold.
      *
-     * @param string|null $unsure what the task is unsure of, a clause such as "nothing confirms
-     *        the cut at 1:40", or null when it is sure
+     * @param string|null $unsure what the task is unsure of, a clause such as "no break was
+     *        found for the cut at 1:40", or null when it is sure
      * @param string $waits what waits, such as "the converted file waits"
      */
     protected function holdWhenUnsure(TaskRunFile $taskRunFile, ?string $unsure, string $waits): ?string

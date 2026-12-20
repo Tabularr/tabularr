@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Owed;
 
 use App\Library\Owed\OwedWorkLedger;
+use App\Tasks\Jobs\JobInputRepository;
 use App\Tasks\Jobs\ScanFoldersOwedRepository;
-use App\Tasks\Jobs\TaskJobRepository;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -19,7 +19,7 @@ final class OwedWorkQueryPlanTest extends LibraryMutationDatabaseTest
 {
     public function testAJobsFoldersAreReadThroughTheKeyOnTheJob(): void
     {
-        $plan = $this->plan('SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs WHERE id = 1');
+        $plan = $this->plan(str_replace(':ids', "'[1]'", JobInputRepository::TARGET_PATHS_SQL));
 
         self::assertStringContainsString('USING COVERING INDEX sqlite_autoindex_scan_owed_folders_1 (job_id=?)', $plan, $plan);
         self::assertStringNotContainsString('SCAN o', $plan, $plan);

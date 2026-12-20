@@ -130,6 +130,23 @@ final class ConnectionInUseSql
     }
 
     /**
+     * Stands for the rule of {@see creditCounts()} in SQL a constant holds, where it cannot be called.
+     * {@see withCreditRule()} puts the rule in its place before the statement runs.
+     */
+    public const string CREDIT_COUNTS = '{{CREDIT_COUNTS}}';
+
+    /**
+     * The statement with the rule at each {@see CREDIT_COUNTS}, for credits of the alias `$alias`, in the
+     * form for a read over many titles or in the one for a page of titles.
+     */
+    public static function withCreditRule(string $sql, string $alias, bool $acrossTitles): string
+    {
+        return str_contains($sql, self::CREDIT_COUNTS)
+            ? str_replace(self::CREDIT_COUNTS, $acrossTitles ? self::creditCountsAcrossTitles($alias) : self::creditCounts($alias), $sql)
+            : $sql;
+    }
+
+    /**
      * A provider's credit counts when its connection is in use and `$noServerCredit` and
      * `$mainProvider` hold, and any other credit when it names no media server or one in use.
      */
@@ -199,7 +216,7 @@ final class ConnectionInUseSql
     {
         return '(SELECT _cpr.id AS connection_id, _cpr.type AS type, ' . self::providerTypeRank('_cpr.type', '_cpl.v') . ' AS type_rank'
             . " FROM connections _cpr CROSS JOIN (SELECT IFNULL((SELECT _cps.setting_value FROM app_settings _cps WHERE _cps.setting_key = '"
-            . self::PRECEDENCE_KEY . "'), '') AS v) _cpl WHERE " . self::row('_cpr') . ')';
+            . self::PRECEDENCE_KEY . "' AND _cps.deleted_at IS NULL), '') AS v) _cpl WHERE " . self::row('_cpr') . ')';
     }
 
     /**

@@ -19,6 +19,8 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
+use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
@@ -187,7 +189,9 @@ class EpisodeRenameRepository
     {
         // CROSS JOIN keeps the read inside the title, as the episode map's own read does.
         $rows = $this->runner->fetchAll(
-            'SELECT mf.id, mf.media_item_id, mf.file_path, mf.file_extension, mv.number AS season_number, me.number, me.id AS entry_id
+            'SELECT mf.id, mf.media_item_id, mf.file_path, mf.file_extension, mv.number AS season_number, me.number, me.id AS entry_id,
+                    (SELECT json_group_array(s.media_entry_id) FROM media_entry_item_spans s WHERE s.media_item_id = mei.media_item_id
+                        AND s.ended_at = (SELECT MAX(l.ended_at) FROM media_entry_item_spans l WHERE l.media_item_id = mei.media_item_id)) AS came_from
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
                JOIN media_volumes mv ON mv.id = me.media_volume_id AND mv.number IS NOT NULL
@@ -213,11 +217,12 @@ class EpisodeRenameRepository
             $held[$path]['season'] = RowCast::int($row['season_number'] ?? null);
             $held[$path]['episodes'][] = RowCast::int($row['number'] ?? null);
             $held[$path]['entries'][] = RowCast::int($row['entry_id'] ?? null);
+            $held[$path]['from'] = array_map(Cast::toInt(...), array_values(Json::decodeArrayOrEmpty(RowCast::string($row['came_from'] ?? null))));
             $held[$path]['numbers'][] = [RowCast::int($row['season_number'] ?? null), RowCast::int($row['number'] ?? null)];
         }
         $files = [];
         foreach ($held as $path => $file) {
-            $files[] = new EpisodeRenameFile($file['id'], (string) $path, $file['season'], $file['episodes'], $file['entries'], mediaItemId: $file['item'], numbers: $file['numbers']);
+            $files[] = new EpisodeRenameFile($file['id'], (string) $path, $file['season'], $file['episodes'], $file['entries'], mediaItemId: $file['item'], numbers: $file['numbers'], cameFrom: $file['from']);
         }
 
         return Result::successWithArray($files, 'Files read.', LogLevel::Debug);

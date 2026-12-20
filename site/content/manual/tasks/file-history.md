@@ -123,7 +123,7 @@ Runs that skipped the file or changed nothing are hidden until you choose *Skipp
 
 ## Compare two versions
 
-*Compare* shows what changed between two versions of a file, side by side. It is on a task's line, after the result, and compares the version the task replaced with the one it made. A version that changed outside Tabularr, such as a subtitle Bazarr replaced or a movie Radarr upgraded, has its own *Compare*, which compares that version with the next one.
+*Compare* shows what changed between two versions of a file, side by side. It is on a task's line, after the result, and compares the version the task replaced with the one it made. A version that changed outside Tabularr, such as a subtitle Bazarr replaced or a movie Radarr upgraded, has its own *Compare*, which compares that version with the next one. A version that was renamed or moved later compares as before, and the dialog names the file by its new name.
 
 The top of the dialog names each version, says whether it is the current file or the copy in the trash, and names the task that made the newer one. A subtitle file shows its cues, and a video or audio file shows its tracks.
 

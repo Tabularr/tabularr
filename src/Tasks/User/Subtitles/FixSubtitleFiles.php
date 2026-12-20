@@ -96,8 +96,8 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
  * `ContainerTaskInstantiator` resolves this class through `$container->get()`, which
  * memoizes, and one worker drains many jobs, so a constructor read would freeze the first
  * job's options for the life of the process. That defect was live in
- * `SplitMultiEpisodeFile`, where one job with `allow_unconfirmed_cuts` on poisoned every
- * later job in the drain.
+ * `SplitMultiEpisodeFile`, where one job with Split Evenly When No Break Is Found on poisoned
+ * every later job in the drain.
  */
 #[Task(
     key                       : 'dca621c0',

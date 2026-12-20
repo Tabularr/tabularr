@@ -74,8 +74,8 @@ each, and the wording rule.
   set it.
 - `adjustment` is the data the adjustment a task declares in its `stagedAdjustment` opens on, as
   [TASK_ENGINE.md](TASK_ENGINE.md) "Adjusting a staged output" says. Split Multi-Episode Files
-  puts its timeline there, on a staged split and on a file it skipped because nothing confirms a
-  cut, through `FileReport::withAdjustment()` and `TaskSkip::withAdjustment()`, and a track removal
+  puts its timeline there, on a staged split and on a file it skipped because it found no break
+  for a cut, through `FileReport::withAdjustment()` and `TaskSkip::withAdjustment()`, and a track removal
   and a join put the items a person can keep or leave out there. A join also puts the timeline of
   its joined file for Trim at the Joins in the adjustment's `also` list, which
   `FileReport::adjustmentOf()` reads. The Staged Files

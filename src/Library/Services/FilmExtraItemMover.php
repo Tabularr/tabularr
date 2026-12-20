@@ -18,6 +18,7 @@ use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Paths\MediaTypeClassifier;
@@ -249,9 +250,7 @@ class FilmExtraItemMover
                 $firstLine[$file['key']] ??= $file['item'];
                 continue;
             }
-            $line = isset($firstLine[$file['key']])
-                ? $this->mediaIdentityRepository->newLineForExtra($titleId, $file['key'], $now)
-                : $this->mediaIdentityRepository->lineForExtra($titleId, $file['key'], $now);
+            $line = $this->mediaIdentityRepository->lineOf(FilePlace::extra($titleId, $file['key']), $now, startsLine: isset($firstLine[$file['key']]));
             if ($line->isFailure()) {
                 return $line;
             }
@@ -317,7 +316,7 @@ class FilmExtraItemMover
             if ($extra->getValue() === null) {
                 continue;
             }
-            $written = $this->mediaIdentityRepository->lineForSideFile($titleId, 1, null, [], $extra->getValue(), $now, $row['media_item_id']);
+            $written = $this->mediaIdentityRepository->lineOf(FilePlace::sideFile($titleId, [], 1, $extra->getValue()), $now, $row['id']);
             if ($written->isFailure()) {
                 return $written;
             }

@@ -397,7 +397,7 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
      * Every reason not to touch this file, checked before anything is created on disk.
      *
      * The destination is re-validated here even though the endpoint already did it. A plan
-     * is persisted to `jobs.plan_json` and re-hydrated by a worker that may run minutes or a
+     * is persisted to `job_inputs.plan_json` and re-hydrated by a worker that may run minutes or a
      * reboot later, so what the endpoint checked is a statement about the past. A library
      * root can be removed from settings in between, and a queued job would otherwise write
      * into a directory that is no longer part of the library, creating files nothing will

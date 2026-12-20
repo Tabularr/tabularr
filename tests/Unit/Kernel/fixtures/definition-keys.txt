@@ -64,7 +64,9 @@ App\Connections\Registry\SignIn\ConnectionSignInRegistry
 App\Connections\Servarr\Clients\ServarrFetchFailureTracker
 App\Connections\Servarr\Cover\ServarrCoverClient
 App\Connections\Servarr\Services\LidarrFolderRescan
+App\Connections\Servarr\Services\ServarrFileRecords
 App\Connections\Servarr\Services\ServarrSyncService
+App\Connections\Servarr\Updates\LidarrUpdateProcessor
 App\Connections\Servarr\Updates\ServarrProcessor
 App\Connections\Tdarr\TdarrQueueProbe
 App\Connections\Tmdb\TmdbAddress
@@ -133,6 +135,7 @@ App\Core\Files\HeldFileProbe
 App\Core\Files\HeldOutputTemps
 App\Core\Files\InheritedPermissions
 App\Core\Files\LongNamePolicy
+App\Core\Files\MoveNotice
 App\Core\Files\NamingFormatOfFile
 App\Core\Files\NetworkShareLookup
 App\Core\Files\OrphanedOutputTempSweeper
@@ -214,6 +217,7 @@ App\Library\Release\MediaFileReleaseRepository
 App\Library\Rename\TemplateContextLoader
 App\Library\Rename\TemplateContextSource
 App\Library\Rename\TemplateFieldValueSource
+App\Library\Restore\FileRestoreService
 App\Library\Restore\RestoreCompletionQueue
 App\Library\Restore\WaitingOutputs
 App\Library\Scanner\FileChangeClassifier
@@ -227,6 +231,7 @@ App\Library\Scanner\Parallel\LaneSupervisorFactory
 App\Library\Scanner\QueuedWatchScans
 App\Library\Scanner\RefusedShareScans
 App\Library\Scanner\RowUpdatePublisherFactory
+App\Library\Scanner\RunHeldFolders
 App\Library\Scanner\ScanChangeAbsorber
 App\Library\Scanner\ScanEnrichmentRunner
 App\Library\Scanner\ScanOwedTitleReadRepository
@@ -290,6 +295,7 @@ App\Library\Watch\WatchDuty
 App\Library\Watch\WatchScopeCounter
 App\MediaInfo\Worker\FfprobeCommandRunner
 App\MediaInfo\Worker\MediaInfoReadCommand
+App\MediaManager\FileRecords\MediaManagerFileRecordPorts
 App\MediaManager\MediaManagerArtworkSources
 App\MediaManager\MediaManagerChangeSink
 App\MediaManager\MediaManagerDeepLinks
@@ -437,6 +443,7 @@ App\Tasks\Jobs\TaskJobLifecycleRepository
 App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
+App\Tasks\System\HeldFolderDuty
 App\Tasks\System\LibraryScanSystemTask
 App\Tasks\System\MediaServerSyncSystemTask
 App\Tasks\System\RefusedShareScanDuty
@@ -448,6 +455,7 @@ App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
 App\Tasks\User\Manage\AskConnectionsToRescan
 App\Tasks\User\Manage\UpdateMediaManagerFileLanguages
+App\Tasks\User\Rename\MovedTitleFolder
 App\Tools\Provisioning\ArchiveExtractor
 App\Tools\Provisioning\HostPackageManager
 App\Tools\Provisioning\ToolDownloader

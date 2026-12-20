@@ -975,7 +975,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             }
             $one = $prepared[$path];
             $this->logger->info('Renamed ' . LogText::path($path) . ' to ' . LogText::name(basename($newPath)), $logCategory);
-            $renumberRun?->moved($path, $newPath, $one->entry->mediaFileId, versionsFollow: $plan->undoOf > 0);
+            $renumberRun?->moved($path, $newPath, $one->entry->mediaFileId);
             $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $path, 'newPath' => $newPath];
             $this->noteMoved($path, $newPath);
             $went = $sidecars[$path] ?? [];
@@ -1190,7 +1190,7 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
                 $this->shortenedNames->putBack($realPath, $newPath)->log($this->resultHandler, __METHOD__);
             }
             // An undo puts every version back, so they go together as the run it undoes took them.
-            $renumberRun?->moved($realPath, $newPath, $fileId, versionsFollow: $plan->undoOf > 0);
+            $renumberRun?->moved($realPath, $newPath, $fileId);
             $this->folderListing?->moved($realPath, $newPath);
             $this->noteMoved($realPath, $newPath);
 

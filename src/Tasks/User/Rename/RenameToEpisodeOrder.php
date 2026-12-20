@@ -1025,7 +1025,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
     /** Has the episode numbers follow a file that was renamed, and notes it as done. */
     private function landed(EpisodeRenameFile $file, string $newPath): void
     {
-        $this->run?->moved($file->path, $newPath, $file->mediaFileId, $file->part, versionsFollow: true);
+        $this->run?->moved($file->path, $newPath, $file->mediaFileId, $file->part);
         $this->done[$file->path] = $file;
         $this->arrived[PathNormalizer::onDiskKey($newPath)] = true;
         if (dirname($newPath) !== dirname($file->path)) {

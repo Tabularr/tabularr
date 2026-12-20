@@ -72,6 +72,7 @@ use App\Core\Files\InheritedPermissions;
 use App\Core\Files\LongNamePolicy;
 use App\Core\Files\MacMountListing;
 use App\Core\Files\MountTable;
+use App\Core\Files\MoveNotice;
 use App\Core\Files\NamingFormatOfFile;
 use App\Core\Files\NativeFilePermissions;
 use App\Core\Files\NativeHeldFileProbe;
@@ -312,8 +313,9 @@ final class CoreDefinitions
             DeviceIdentity::class   => autowire(),
             // An optional parameter stays null under PHP-DI unless it is named, and without this one no
             // video that plays in Tabularr could be moved on Windows.
-            FileTransfer::class     => autowire()->constructorParameter('readers', get(OwnFileReaders::class)),
+            FileTransfer::class     => autowire()->constructorParameter('readers', get(OwnFileReaders::class))->constructorParameter('moveNotice', get(MoveNotice::class)),
             OwnFileReaders::class   => autowire(TabularrFileReaders::class),
+            MoveNotice::class       => get(\App\Tasks\Jobs\RunFolderHold::class),
             FolderTimes::class      => autowire(),
             // The `library.long_names` setting applied to a name a task writes.
             LongNamePolicy::class   => autowire(),
@@ -439,6 +441,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Core\Net\ThisMachineNamesDuty::class),
                         self::resolve($container, RefusedLibraryRecheckDuty::class),
                         self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
+                        self::resolve($container, \App\Tasks\System\HeldFolderDuty::class),
                         self::resolve($container, LibraryRootPresenceDuty::class),
                         self::resolve($container, \App\Notifications\HealthNotificationDuty::class),
                         self::resolve($container, WatchDuty::class),
@@ -469,6 +472,7 @@ final class CoreDefinitions
                 : new InProcessWatchScopeCounter(),
             RefusedLibraryRecheckDuty::class => autowire(),
             \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
+            \App\Tasks\System\HeldFolderDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
             // App-wide memory reporting. ProcessMemoryReader's only constructor parameter
             // is its /proc root, which defaults to the real one so a unit test can point it

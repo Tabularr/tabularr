@@ -37,7 +37,8 @@ for the reasoning.
   single item by its own ID, as Confirm on Metadata Matches sends for the one title a person
   confirmed. Its library scans are of a changed title's folder, one per title per run in each
   library that holds it, while a library whose own folder is the title's folder or lies in it is
-  sent that folder at the run's end, one more of the folder a title left whole, for Plex alone and
+  sent that folder at the run's end, though not to Jellyfin or Emby for a folder that is gone and
+  that another library holds, one more of the folder a title left whole, for Plex alone and
   only while Plex lists each file it lists there at the title's new folder too, one of the
   library's own folders holds both, and the old folder is gone from the disk, and one library scan
   of a whole library per run only where no folder scan reaches the change: past 25 folders in a

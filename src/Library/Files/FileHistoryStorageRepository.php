@@ -29,7 +29,10 @@ class FileHistoryStorageRepository
 
     /**
      * Measures value bytes and counts in one read snapshot. Live-only indexes hold no history entries.
-     * The other indexes store the path, deletion time and item id with a rowid each.
+     * The other indexes store the path, deletion time and item id with a rowid each. The index of the
+     * replaced files stores the edge hash of those alone, with at most 24 bytes for the size, the rowid,
+     * and the headers.
+     *
      * @return Result<FileHistoryStorage>
      */
     public function measure(): Result
@@ -45,7 +48,8 @@ class FileHistoryStorageRepository
                            + COALESCE(length(CAST(deleted_reason AS BLOB)), 0)
                            + length(CAST(created_at AS BLOB))), 0) AS row_value_bytes,
                        COALESCE(SUM(length(CAST(file_path AS BLOB))
-                           + length(CAST(deleted_at AS BLOB))), 0) AS index_value_bytes
+                           + length(CAST(deleted_at AS BLOB))
+                           + CASE WHEN deleted_reason = \'changed\' THEN COALESCE(length(CAST(edge_hash AS BLOB)), 0) + 24 ELSE 0 END), 0) AS index_value_bytes
                 FROM media_files WHERE deleted_at IS NOT NULL
              )
              SELECT (SELECT COUNT(*) FROM media_files) AS total_count, history.* FROM history',

@@ -513,7 +513,8 @@ class EpisodeRenamePlanner
     }
 
     /**
-     * The files to rename whose number a file of another episode would have too.
+     * The files to rename whose number a file of another episode would have too. A version of the same
+     * episode that took the number in an earlier run, which then stopped, is no other episode's.
      *
      * @param array<string, EpisodeRenameFile> $files
      * @return list<string>
@@ -528,8 +529,10 @@ class EpisodeRenamePlanner
         }
         $sharing = [];
         foreach ($holders as $byEpisode) {
-            foreach (count($byEpisode) > 1 ? array_merge(...array_values($byEpisode)) : [] as $path) {
-                if ($files[$path]->state === EpisodeRenameState::Rename) {
+            $paths = array_merge(...array_values($byEpisode));
+            foreach (count($byEpisode) > 1 ? $paths : [] as $path) {
+                $others = array_filter($paths, static fn(string $other): bool => $files[$other]->holds() !== $files[$path]->holds() && !$files[$other]->wentBefore($files[$path]));
+                if ($files[$path]->state === EpisodeRenameState::Rename && $others !== []) {
                     $sharing[$path] = true;
                 }
             }

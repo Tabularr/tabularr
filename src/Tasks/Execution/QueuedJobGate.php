@@ -164,7 +164,7 @@ class QueuedJobGate
                     $libraries ??= $this->wholeLibraryFolders();
                     $reach = RunReach::of($definition, $job->options, $libraries);
                     $held ??= $this->heldPaths($libraries);
-                    if ($held === null) {
+                    if ($held === null || $job->targetPathsUnread()) {
                         return null;
                     }
                     $waitsForWork = $held->holderOf($job->targetPaths, $reach) !== null;

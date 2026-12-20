@@ -225,7 +225,11 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
      * The folders of each library the path is reached through: every library whose own folder the path
      * is, with every library that holds it where the path is a folder of a title, or else the library
      * that holds the path. A library folder that is or lies in the title's folder is named alone,
-     * because the library's other folders hold other titles. A library whose folder lies inside the
+     * because the library's other folders hold other titles. A folder that is gone, and that another
+     * library holds, is reached through the libraries that hold it alone, because Jellyfin answers a
+     * library scan of the gone folder by reading the library that holds it whole, which it is sent a
+     * library scan of already, and every server goes on listing a title whose library's own folder is
+     * gone (lab guest 1580, 2026-12-20). A library whose folder lies inside the
      * path is none of them, because the change lies in the library that holds that folder, as a series
      * folder renamed in a library's folder lies outside a library over another series' season folder.
      *
@@ -242,8 +246,13 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
             static fn(string $folder): bool => LibraryFolderGuard::isFolder($path, $folder),
         )));
         if ($at !== []) {
+            $holding = JellyfinFamilyMediaUpdates::librariesHolding($path, $libraries);
+            if (isset($update['gone']) && $holding !== []) {
+                return $holding;
+            }
+
             return LibraryFolderGuard::isOfTitle($path, $title)
-                ? [...array_map(static fn(array $folders): array => JellyfinFamilyMediaUpdates::foldersReaching($path, $title, $folders), $at), ...JellyfinFamilyMediaUpdates::librariesHolding($path, $libraries)]
+                ? [...array_map(static fn(array $folders): array => JellyfinFamilyMediaUpdates::foldersReaching($path, $title, $folders), $at), ...$holding]
                 : $at;
         }
         $asked = PathNormalizer::toUnix(rtrim($path, '/\\'));

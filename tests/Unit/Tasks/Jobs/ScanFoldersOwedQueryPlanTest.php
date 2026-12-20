@@ -19,6 +19,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\ScanFoldersOwedRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -57,8 +58,9 @@ final class ScanFoldersOwedQueryPlanTest extends TestCase
     public function testAJoinReadsOnlyTheJobsOfTheFoldersThatWait(): void
     {
         $this->db->exec('BEGIN');
+        StoredRuns::open($this->db);
         $this->db->exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
-            INSERT INTO jobs (id, task_key, status, target_paths_json, options_json, finished_at) SELECT 1000 + i, 'other', 'completed', '[]', '{}', '2026-12-18 00:00:00' FROM n");
+            INSERT INTO stored_runs (id, task_key, status, target_paths_json, options_json, finished_at) SELECT 1000 + i, 'other', 'completed', '[]', '{}', '2026-12-18 00:00:00' FROM n");
         $this->db->exec('COMMIT');
         $this->waitingScan(90, ['/media/Movies/One', '/media/Movies/Two']);
         $this->db->exec('ANALYZE');
@@ -81,7 +83,8 @@ final class ScanFoldersOwedQueryPlanTest extends TestCase
     /** @param list<string> $folders */
     private function waitingScan(int $id, array $folders): void
     {
-        $statement = $this->db->prepare("INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, writer_handover, options_json)
+        StoredRuns::open($this->db);
+        $statement = $this->db->prepare("INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, writer_handover, options_json)
             VALUES (:id, :task_key, 'queued', :paths, 'watch', 'watch', 0, :options)");
         self::assertNotFalse($statement);
         $statement->bindValue(':id', $id, SQLITE3_INTEGER);

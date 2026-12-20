@@ -16,7 +16,9 @@ covers:
 alone, and the table updates its rows as the scan finds changes, with no reload. The
 filesystem watcher queues the same path-scoped scan for a title folder that changed. A move,
 copy, or rename the app makes does not go through a scan, and tells Sonarr, Radarr, and Lidarr
-itself. This document is the reference for those three paths.
+itself. A scan that runs during such a move leaves the folders the move works in to a scan after it,
+as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) "A scan leaves a running move alone" says.
+This document is the reference for those three paths.
 
 ## Scan & Update
 
