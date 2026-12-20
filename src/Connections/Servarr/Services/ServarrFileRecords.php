@@ -239,7 +239,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
             $places = $context->isRadarr() ? [$titleId] : $on[$id] ?? [];
             sort($places);
             $media = is_array($file['mediaInfo'] ?? null) ? $file['mediaInfo'] : [];
-            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''), $shown < 1 || $id === $shown);
+            $record = new ManagedFileRecord($id, $places, FileRecordDetails::from($file), Cast::toString($media['audioLanguages'] ?? ''), $shown < 1 || $id === $shown, Cast::toInt($file['size'] ?? 0));
             foreach ($mapper->toLocalCandidates(Cast::toString($file['path'] ?? '')) as $path) {
                 $path = PathNormalizer::normalize($path);
                 $key = PathNormalizer::onDiskKey($path);

@@ -78,7 +78,8 @@ class FileRecordPlanner
                 continue;
             }
             $isFormer = $record !== null && ($file->former !== null ? $record->id === $file->former->id : isset($owners[$record->id]));
-            if ($record !== null && ($isFormer ? $file->former !== null && !$record->isSameAs($file->former) : $file->isChanged)) {
+            $isReread = $context->isLidarr() && $file->former !== null && $record?->isRereadOf($file->former) === true;
+            if ($record !== null && ($isFormer ? $file->former !== null && !$isReread && !$record->isSameAs($file->former) : $file->isChanged)) {
                 $stays[$record->id] = true;
                 continue;
             }

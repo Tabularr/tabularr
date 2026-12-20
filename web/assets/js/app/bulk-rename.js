@@ -185,12 +185,13 @@ function readForm(root) {
  *   fieldGroups: Array<Record<string, unknown>>,
  *   tokenScopes: Record<string, {label: string, required?: Array<string>, categories: Array<Record<string, unknown>>}>,
  *   subtitleNaming: {extensions: string[], words: string[], flags: string[]},
+ *   extensions: string[],
  *   caseVocabulary: import("app/rename-rules").CaseVocabulary,
  *   folderNames: Record<string, string[]>,
  * }}
  */
 function parsePresetData(root) {
-    const empty = {presets: [], modes: [], lastMode: "current_name", contexts: {}, loadedFields: [], fieldGroups: [], tokenScopes: {}, subtitleNaming: {extensions: [], words: [], flags: []}, caseVocabulary: {spellings: {}, audioCodecs: [], smallWords: []}, folderNames: {}};
+    const empty = {presets: [], modes: [], lastMode: "current_name", contexts: {}, loadedFields: [], fieldGroups: [], tokenScopes: {}, subtitleNaming: {extensions: [], words: [], flags: []}, extensions: [], caseVocabulary: {spellings: {}, audioCodecs: [], smallWords: []}, folderNames: {}};
     const el = root.querySelector("#br-preset-data");
     if (!el) {
         return empty;
@@ -206,6 +207,7 @@ function parsePresetData(root) {
             fieldGroups: Array.isArray(data.fieldGroups) ? data.fieldGroups : [],
             tokenScopes: data.tokenScopes && typeof data.tokenScopes === "object" ? data.tokenScopes : {},
             subtitleNaming: data.subtitleNaming || empty.subtitleNaming,
+            extensions: Array.isArray(data.extensions) ? data.extensions : [],
             caseVocabulary: data.caseVocabulary || empty.caseVocabulary,
             folderNames: data.folderNames && typeof data.folderNames === "object" ? data.folderNames : {},
         };
@@ -240,14 +242,18 @@ function nameListLines(root) {
 }
 
 /**
+ * A typed name with the extension of the file, as `TypedFileName` gives it when the rename runs. The text after
+ * the last dot is an extension only where Tabularr knows it as one or the file itself has it.
  * @param {string} name
  * @param {string} original
+ * @param {string[]} extensions
  * @returns {string}
  */
-function nameWithOriginalExtension(name, original) {
-    const [stem] = splitExtension(name, false);
+function nameWithOriginalExtension(name, original, extensions) {
+    const [stem, typed] = splitExtension(name, false);
     const [, extension] = splitExtension(original, false);
-    return stem + extension;
+    const isExtension = typed !== "" && [extension.slice(1).toLowerCase(), ...extensions].includes(typed.slice(1).toLowerCase());
+    return (isExtension ? stem : name) + extension;
 }
 
 /**
@@ -862,6 +868,7 @@ function refreshPreview(root) {
     const directories = rows.map((r) => r.dataset.dir || "");
     const skipReasons = rows.map(() => /** @type {string|null} */ (null));
     const listLines = mode === "name_list" ? nameListLines(root) : [];
+    const extensions = presetStateByForm.get(getForm(root))?.extensions || [];
     const keepOriginalExtension = /** @type {HTMLInputElement|null} */ (root.querySelector("#br-keep-original-extension"))?.checked ?? false;
     const numberConflicts = mode === "name_list" &&
         (/** @type {HTMLInputElement|null} */ (root.querySelector("#br-number-conflicts"))?.checked ?? false);
@@ -905,7 +912,7 @@ function refreshPreview(root) {
         selectedIndices.forEach((index) => {
             const line = listLines[index]?.trim() || "";
             if (line !== "") {
-                bases[index] = restoreSubtitleTags(keepOriginalExtension ? nameWithOriginalExtension(line, originals[index]) : line, originals[index], vocabulary, preserve);
+                bases[index] = restoreSubtitleTags(keepOriginalExtension ? nameWithOriginalExtension(line, originals[index], extensions) : line, originals[index], vocabulary, preserve);
             }
         });
     } else if (mode === "edit") {
@@ -1889,6 +1896,7 @@ function initBulkRenameDialog(root) {
         contexts: data.contexts,
         fieldsAsked: new Set(data.loadedFields),
         subtitleNaming: data.subtitleNaming,
+        extensions: data.extensions,
         caseVocabulary: data.caseVocabulary,
         folderNames: data.folderNames,
         fieldGroups: data.fieldGroups,

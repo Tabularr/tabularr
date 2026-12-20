@@ -14,6 +14,7 @@ final readonly class ManagedFileRecord
      * @param list<int> $on The IDs of the episodes, the movie, or the tracks the file is for, in ascending order.
      * @param string $audioLanguages The languages of its audio tracks as the media manager read them, such as "eng/jpn", or ''.
      * @param bool $isMain Whether it is the file the media manager shows, where a movie has more files than one.
+     * @param int $size The size of the file as the media manager last read it from the disk, or 0 when it gives none.
      */
     public function __construct(
         public int $id,
@@ -21,6 +22,7 @@ final readonly class ManagedFileRecord
         public FileRecordDetails $details,
         public string $audioLanguages = '',
         public bool $isMain = true,
+        public int $size = 0,
     ) {}
 
     /** @param array<array-key, mixed>|null $data What {@see stored()} gave. */
@@ -36,17 +38,29 @@ final readonly class ManagedFileRecord
             FileRecordDetails::from(is_array($data['details'] ?? null) ? $data['details'] : []),
             Cast::toString($data['audio'] ?? ''),
             Cast::toBool($data['main'] ?? true),
+            Cast::toInt($data['size'] ?? 0),
         );
     }
 
     /** @return array<string, mixed> */
     public function stored(): array
     {
-        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored(), 'audio' => $this->audioLanguages, 'main' => $this->isMain];
+        return ['id' => $this->id, 'on' => $this->on, 'details' => $this->details->stored(), 'audio' => $this->audioLanguages, 'main' => $this->isMain, 'size' => $this->size];
     }
 
     public function isSameAs(self $other): bool
     {
         return $this->id === $other->id && $this->on === $other->on && $this->details->isSameAs($other->details);
+    }
+
+    /**
+     * Whether nobody changed the record since it read as `$earlier`, where the media manager reads the quality
+     * again once another file is at the path and leaves the rest of the record as it was, as Lidarr does for a
+     * file that is no better than the one before it. The size in the record tells that it read another file.
+     */
+    public function isRereadOf(self $earlier): bool
+    {
+        return $this->size !== $earlier->size
+            && $this->isSameAs(new self($earlier->id, $earlier->on, $earlier->details->with(['quality' => $this->details->quality])));
     }
 }

@@ -8,6 +8,7 @@
  * meta / apply state, tab switching, dirty-dots, and preset load/save/delete.
  */
 
+import {readFileSync} from 'node:fs';
 import {installActionDelegation} from 'app/actions';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {initBulkRenameDialog, readEditList, readRules, refreshPreview, switchTab, switchMode, writeEditList} from 'app/bulk-rename';
@@ -86,6 +87,7 @@ function buildDialog(rows, inputValues = {}, opts = {}) {
                 contexts: opts.contexts || {},
                 loadedFields: opts.loadedFields || [],
                 subtitleNaming: {extensions: ["srt", "ass", "ssa", "vtt", "sup", "idx", "sub"], words: ["en", "eng", "forced", "sdh", "pt", "default", "commentary"], flags: ["forced", "sdh", "default", "commentary"]},
+                extensions: ['mkv', 'mp4', 'srt', 'custom'],
                 caseVocabulary: {spellings: {bluray: 'BluRay', hdr: 'HDR', ddp: 'DDP'}, audioCodecs: ['ddp'], smallWords: ['of', 'the']},
                 fieldGroups: opts.fieldGroups || [],
                 tokenScopes: opts.tokenScopes || {},
@@ -1011,6 +1013,7 @@ describe('name list mode', () => {
             {original: 'alpha.mkv', dir: '/d'},
             {original: 'beta.mkv', dir: '/d'},
         ], {'br-prefix': 'ignored-'});
+        initBulkRenameDialog(root);
         switchMode(root, 'name_list');
         root.querySelectorAll('.br-row-check')[0].checked = false;
         root.querySelector('#br-name-list').value = 'first.mkv\r\nsecond.mp4\r\n';
@@ -1078,6 +1081,16 @@ describe('name list mode', () => {
         refreshPreview(root);
 
         expect(root.querySelector('.br-new-name').textContent).toBe('new.mkv');
+    });
+
+    it.each(JSON.parse(readFileSync('tests/Fixtures/typed-file-names.json', 'utf8')))('keeps the original extension for %s', (_what, typed, original, name) => {
+        const root = buildDialog([{original, dir: '/d'}]);
+        initBulkRenameDialog(root);
+        switchMode(root, 'name_list');
+        root.querySelector('#br-name-list').value = typed;
+        refreshPreview(root);
+
+        expect(root.querySelector('.br-new-name').textContent).toBe(name);
     });
 
     it('restores rule presets when switching back', () => {
