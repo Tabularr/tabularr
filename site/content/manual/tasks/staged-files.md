@@ -113,6 +113,32 @@ A right click on a row opens its *Outputs*, *Changes*, *Accept*, and *Reject* in
 
 Check rows to accept or reject many files at once, with the bar at the bottom.
 
+## Media servers while a file waits
+
+A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. {page:Staged} always shows the name the file will get.
+
+You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
+
+<!-- fold Why do I not see the file in its folder? -->
+A name that starts with a dot is hidden on Linux and on a Mac, and on a network share of most NAS devices and Linux servers. The folder `.tmp`, which the file waits in, is hidden in the same way. In the Finder of a Mac, press Command, Shift, and the period key to show hidden files. In File Explorer on Windows, choose "View", "Show", and then "Hidden items". Most file managers on Linux show them when you press Ctrl and H.
+<!-- /fold -->
+
+### Autoscan
+
+A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. @@COUNTS@@ You can have Autoscan leave out the folders `.tmp` and `.trash` with these lines under `inotify` in its `config.yml`, and then start it again:
+
+```yaml
+triggers:
+  inotify:
+    - priority: 0
+      exclude:
+        - '/\.(tmp|trash)(/|$)'
+      paths:
+        - path: /mnt/media
+```
+
+Keep your own `paths`, and add only the two lines that begin with `exclude`.
+
 ## Run a task again
 
 *Run Again with Other Options*, in a row's *Outputs*, opens [Run Task](run-task.md) on the row's original with the options of the run that staged it, so you can change an option and run the task again without starting from its defaults. Check the rows of one task and choose *Run Again with Other Options* in the bar at the bottom to run the task again on all of them, with the options of the run that staged the newest of them. The bar offers it only while every checked row is of the same task.

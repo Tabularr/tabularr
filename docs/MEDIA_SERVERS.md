@@ -1050,7 +1050,7 @@ evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-
 
 | App | What made it read | A media name in `.tmp/` or a `.trading-names` folder | The same name with a dot in front |
 |---|---|---|---|
-| Plex 1.43.6.11212 | A library scan that names the hidden folder, sent by hand and by Autoscan 1.4.0 | Listed after 28 s | Not listed |
+| Plex 1.43.6.11212 | A library scan that names the hidden folder, sent by hand, and by Autoscan 1.4.0 as its inotify trigger sends one for every file that appears | Listed 28 s after a scan sent by hand, and 39 s after a rename inside the folder that Autoscan saw | Not listed |
 | Plex 1.43.6.11212 | A library scan of the title's folder, as Tabularr sends, or of the whole library | Not listed | Not listed |
 | Plex 1.43.6.11212 | Scan My Library Automatically, with and without Run a Partial Scan When Changes Are Detected | Not listed | Not listed |
 | Jellyfin 10.11.11 | A library scan request that names the hidden folder, the file, or the title's folder, a library scan of everything, and its real time monitoring | Not listed | Not listed |
