@@ -124,7 +124,6 @@ final class FileChangeClassifierTest extends TestCase
             new ResultHandler($this->resultLogger),
             new DirectoryNameIndex(),
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
     }
 

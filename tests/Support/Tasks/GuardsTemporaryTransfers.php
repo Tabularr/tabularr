@@ -192,6 +192,7 @@ trait GuardsTemporaryTransfers
         $root = sys_get_temp_dir();
         $guarded = $this->guardedTransfer($root, $engine);
         $transfer = self::createStub(FileTransfer::class);
+        $transfer->method('isThere')->willReturnCallback(static fn(string $path): bool => $engine->isThere($path));
         foreach (['copy', 'move', 'rename'] as $method) {
             $transfer->method($method)->willReturnCallback(
                 /** @return Result<TransferReport> */

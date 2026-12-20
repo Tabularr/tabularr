@@ -601,6 +601,17 @@ They differ from *Media Files on This Episode / Track*, which counts the video a
 episode, so a file of three episodes with no copy is 1 there and 3 in *Episodes in File*.
 `FileIdentityFieldsTest` holds every case.
 
+The counts of `calc_entry` read the files of every episode the line holds, so a file of S01E02-E03
+counts the files of both. `entry_files` and `entry_items` hold one row for each line, which a file finds
+by its own `media_item_id`. Each list counts an entry once, and each set of several entries once, and a
+line takes the count of what it holds, so many copies of one episode cost no more than as many files of
+other episodes. The sums and averages of `calc_volume` read a file at its first link to the season, so a file counts once in
+each season it holds episodes of. *Title Total Duration* and *Items in Title* group by what a line
+holds at each link, `SameIdentitySql::heldKey()`, so an episode counts once whether a copy, a double,
+or both hold it. A file of several episodes gives each an equal share of its running time, and the
+longest share of an episode counts. Folder view's duration of a folder and the total runtime of a
+title's panel add up the same shares.
+
 A rule that compares a calculated value reads it for the whole library at once where working it out
 once a file costs seconds:
 

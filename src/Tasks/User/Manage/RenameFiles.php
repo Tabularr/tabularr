@@ -25,9 +25,12 @@ use App\Core\Utils\VisibleText;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\FilenameTemplate;
 use App\Library\Rename\FilenameTemplateEngine;
+use App\Library\Rename\NameTradeMember;
+use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\RenameEditEngine;
 use App\Library\Rename\RenameTargetName;
+use App\Library\Rename\RenameTurns;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
@@ -46,6 +49,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -295,6 +299,15 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
      */
     private array $inCircle = [];
 
+    /** The plan {@see $rings} belong to, held as a reference for the reason {@see $loadedPlan} is. */
+    private ?RenamePlan $ringsPlan = null;
+
+    /** @var array<string, non-empty-list<string>> The ring of files an undo has trade their names back, by the path of each. */
+    private array $rings = [];
+
+    /** @var array<string, Result<ProcessOutcome>> What became of each file of a ring that traded its name back, by path. */
+    private array $traded = [];
+
     /** @var list<array{kind: string, oldPath: string, newPath: string}> The renames that landed, under the names they were written with. */
     private array $landedChanges = [];
 
@@ -339,6 +352,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         private readonly FollowingSidecars $followingSidecars,
         private readonly SearchMatchHolds $searchMatchHolds,
         private readonly ShortenedFileNameRepository $shortenedNames,
+        private readonly NameTrades       $nameTrades,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -355,6 +369,47 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     public function settledOutcome(string $path): ?ProcessOutcome
     {
         return null;
+    }
+
+    /** An undo of files that traded names holds the files of a title in one batch, because the library reads every old name before one is given away. */
+    #[\Override]
+    public function getDefaultBatchMode(): string
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+
+        return $plan instanceof RenamePlan && $this->ringsOf($plan) !== [] ? BatchMode::TITLE : parent::getDefaultBatchMode();
+    }
+
+    /**
+     * The files of an undo that have each other's earlier names, by the path of each, as the undo of a
+     * run of Rename Files in Media Manager that had them trade names holds. No other plan has files trade
+     * names, see {@see IN_A_CIRCLE}.
+     *
+     * @return array<string, non-empty-list<string>>
+     */
+    private function ringsOf(RenamePlan $plan): array
+    {
+        if ($this->ringsPlan === $plan) {
+            return $this->rings;
+        }
+        $this->ringsPlan = $plan;
+        $this->rings = [];
+        $this->traded = [];
+        if ($plan->undoOf < 1 || $plan->renumbers) {
+            return [];
+        }
+        $moves = [];
+        foreach ($plan->targetPaths() as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            if ($entry instanceof RenameEntry && $entry->newName !== null && is_file(WindowsLongPath::forPhp($path))) {
+                $moves[$path] = ($entry->newFolder !== '' ? $entry->newFolder : dirname($path)) . '/' . $entry->newName;
+            }
+        }
+        foreach (RenameTurns::of($moves)->rings as $ring) {
+            $this->rings += array_fill_keys($ring, $ring);
+        }
+
+        return $this->rings;
     }
 
     #[\Override]
@@ -451,9 +506,11 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         }
 
         // The run records each rename as it lands, because a numbered or fitted name cannot be
-        // worked out again from the plan once the files have moved.
+        // worked out again from the plan once the files have moved. The old name of a file can be the
+        // new name of another, so a file there says nothing against the rename.
+        $taken = array_fill_keys(array_column($this->landedChanges, 'newPath'), true);
         $changes = $this->changesPlan === $plan
-            ? array_values(array_filter($this->landedChanges, fn(array $change): bool => $this->renameLanded($change['oldPath'], $change['newPath'])))
+            ? array_values(array_filter($this->landedChanges, fn(array $change): bool => $this->renameLanded($change['oldPath'], $change['newPath'], isset($taken[$change['oldPath']]))))
             : [];
         if ($this->renumberPlan === $plan && $this->renumberRun !== null) {
             $this->renumberRun->finish($plan->askConnections);
@@ -473,10 +530,10 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
      * A case-insensitive filesystem answers both spellings of a case-only rename from one
      * file, so only the directory listing says which spelling it carries.
      */
-    private function renameLanded(string $oldPath, string $newPath): bool
+    private function renameLanded(string $oldPath, string $newPath, bool $oldNameIsTaken): bool
     {
         if (!FileTransfer::isCaseOnlyRename($oldPath, $newPath)) {
-            return !file_exists(WindowsLongPath::forPhp($oldPath)) && is_file(WindowsLongPath::forPhp($newPath));
+            return ($oldNameIsTaken || !file_exists(WindowsLongPath::forPhp($oldPath))) && is_file(WindowsLongPath::forPhp($newPath));
         }
         $entries = @FolderListing::scan(WindowsLongPath::forPhp(dirname($newPath)));
 
@@ -507,6 +564,9 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
         $this->renumberProblem = null;
         $this->renumberKept = [];
         $this->foreignPlexmatch = [];
+        $this->ringsPlan = null;
+        $this->rings = [];
+        $this->traded = [];
     }
 
     /**
@@ -540,11 +600,94 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        $plan = $this->taskPlanRegistry->getPlan();
+        $ring = $plan instanceof RenamePlan ? $this->ringsOf($plan)[$taskRunFile->getRealPath()] ?? [] : [];
+        if ($plan instanceof RenamePlan && $ring !== []) {
+            return $this->tradeBack($taskRunFile, $plan, $ring);
+        }
+
         return $this->processPlanItem(
             $taskRunFile,
             fn(array $along): Result => $this->claimFileForMutation($taskRunFile, $along),
             $this->getResultRecorder(),
         );
+    }
+
+    /**
+     * Has the files of a ring trade their names back when the first of them comes, under its claim, and
+     * gives what became of the one asked about. The files beside each go along with it, as they did
+     * when the undone run gave it its name.
+     *
+     * @param non-empty-list<string> $ring
+     * @return Result<ProcessOutcome>
+     */
+    private function tradeBack(TaskRunFile $taskRunFile, RenamePlan $plan, array $ring): Result
+    {
+        $current = $taskRunFile->getRealPath();
+        if (isset($this->traded[$current])) {
+            return $this->traded[$current];
+        }
+        $members = [];
+        $sidecars = [];
+        foreach ($ring as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            $newName = $entry instanceof RenameEntry ? (string) $entry->newName : '';
+            $newPath = ($entry instanceof RenameEntry && $entry->newFolder !== '' ? $entry->newFolder : dirname($path)) . '/' . $newName;
+            $members[] = new NameTradeMember($path, $newPath, true);
+            $planned = $this->sidecarFiles->planTo($path, $newPath)->log($this->resultHandler, __METHOD__);
+            $sidecars[$path] = [...$planned->isSuccess() ? $planned->getValue() : [], ...$this->sidecarFiles->folderMoves($path, $newPath)];
+        }
+        if ($this->runOptions->isDryRun()) {
+            $name = basename($members[(int) array_search($current, $ring, true)]->newPath);
+
+            return Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markWouldChange()->report($this->withSidecars($this->renameReport($plan, '', $name, []), $sidecars[$current] ?? [], []))->build(),
+                'Dry run: would rename to ' . LogText::name($name),
+                LogLevel::Verbose,
+            )->withCategory(LogCategory::forClass(self::class));
+        }
+        $along = array_merge(array_values(array_diff($ring, [$current])), ...array_values(array_map(MovedAlong::ofSidecars(...), $sidecars)));
+        $claimed = $this->claimFileForMutation($taskRunFile, $along);
+        if ($claimed->isFailureOrNoOp()) {
+            return $claimed;
+        }
+        /** @var array<int, list<SidecarMove>> $followed */
+        $followed = [];
+        $traded = $this->nameTrades->carryOut($members, function (int $place) use ($members, $taskRunFile, &$followed): Result {
+            $renamed = $this->renamed($taskRunFile, $members[$place]->oldPath, $members[$place]->newPath);
+            if ($renamed->isSuccess()) {
+                $beside = $this->sidecarFiles->renameWith($members[$place]->oldPath, $members[$place]->newPath)->log($this->resultHandler, __METHOD__);
+                $followed[$place] = $beside->isSuccess() ? $beside->getValue() : [];
+            }
+
+            return $renamed;
+        })->log($this->resultHandler, __METHOD__);
+        if ($this->changesPlan !== $plan) {
+            $this->changesPlan = $plan;
+            $this->landedChanges = [];
+        }
+        foreach ($ring as $place => $path) {
+            $at = $traded->isSuccess() ? $traded->getValue()->at[$place] ?? $path : $path;
+            if ($at === $path) {
+                $cause = $traded->isSuccess() ? $traded->getValue()->failure ?? $traded : $traded;
+                $this->traded[$path] = Result::fileSystemFailure('Could not rename the file')->withCause($cause)->withCategory(LogCategory::forClass(self::class));
+                continue;
+            }
+            $moved = [...$followed[$place] ?? [], ...$traded->isSuccess() ? $traded->getValue()->sidecars[$place] ?? [] : []];
+            RenameMoveList::record($this->getResultRecorder(), $path, $at);
+            foreach ($moved as $move) {
+                RenameMoveList::recordSidecar($this->getResultRecorder(), $move->oldPath, $move->newPath, $at);
+            }
+            $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $path, 'newPath' => $at];
+            $this->traded[$path] = Result::successWithObject(
+                (new ProcessOutcomeBuilder())->markChanged()
+                    ->withOutputs([new OutputFile($at, OutputKind::Move), ...OutputFile::movedSidecars($moved)])
+                    ->report($this->withSidecars($this->renameReport($plan, '', basename($at), []), $moved, []))
+                    ->build(),
+            );
+        }
+
+        return $this->traded[$current] ?? ItemResult::skippedReason(TaskSkip::of(self::UNDO_MOVED_REASON));
     }
 
     /**

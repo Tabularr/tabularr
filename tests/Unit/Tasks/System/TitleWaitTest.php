@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\System;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseVerdict;
 use App\Tasks\System\TitleWait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -53,6 +54,28 @@ final class TitleWaitTest extends TestCase
             'The Voice (2011) waits for Behind the Scenes.mkv, which is playing in Plex, for 2 files that are still being written, and for S01E03, which Tdarr has queued. Tabularr asks Sonarr and Plex to rescan it once they are done.',
             $wait->sentence(['Sonarr', 'Plex']),
         );
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function filesOfSeveralEpisodes(): iterable
+    {
+        yield 'two in a row' => ['The Voice (2011) - S02E18-E19 - A + B.mkv', 'S02E18-E19'];
+        yield 'two in a row, the second without its letter' => ['The Voice (2011) - S02E18-19 - A + B.mkv', 'S02E18-E19'];
+        yield 'three' => ['The Voice (2011) - S02E18-E20.mkv', 'S02E18-E20'];
+        yield 'two that do not follow each other' => ['The Voice (2011) - S01E04E06.mkv', 'S01E04, E06'];
+        yield 'two of two seasons' => ['The Voice (2011) - S01E24-S02E01.mkv', 'S01E24, S02E01'];
+        yield 'a resolution is no episode' => ['The.Voice.S01E02-720p.mkv', 'S01E02'];
+        yield 'nor is a bit depth' => ['The.Voice.S01E02-10bit.mkv', 'S01E02'];
+        yield 'nor a year' => ['The Voice S01E02-2011.mkv', 'S01E02'];
+    }
+
+    /** A file of several episodes is named by all of them. */
+    #[DataProvider('filesOfSeveralEpisodes')]
+    public function testAFileOfSeveralEpisodesIsNamedByAllOfThem(string $name, string $code): void
+    {
+        $wait = new TitleWait(self::TITLE, [self::file($name, self::tdarr('has queued'))]);
+
+        self::assertStringContainsString(' waits for ' . $code . ', which Tdarr has queued.', $wait->sentence([]));
     }
 
     /** A folder that holds the title says that files changed there, which a copy in progress does. */

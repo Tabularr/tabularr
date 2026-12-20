@@ -35,6 +35,7 @@ It works like {task:cff71ed8}, but only on the files with a placeholder in their
 3. It renames each picked file that Sonarr would name differently, with Sonarr's own rename command, and waits until the new file name appears on disk. When *Long Name Handling* has to shorten a file name, Tabularr renames the file itself and Sonarr rescans the title afterwards.
 4. A file of one part of an episode split in two keeps its part ending, such as ` - part1`, which Sonarr leaves out of the name it gives, so Tabularr writes that file name itself, and the other part gets the first part's new name with its own ending.
 5. Files beside the video that Sonarr does not track are renamed to match the video. Such a file is never a file of its own in a run of this task, because it goes along with its video, and the task monitor lists the ones Tabularr renamed under the video, in a row called *Sidecars*. A dry run lists every sidecar under the video's old file name in that row, those Sonarr renames itself too, because each one ends under the new file name either way.
+6. Files that get each other's names are renamed once each, and a file whose new name another file has keeps its name, as [Files that trade names](/manual/rename-tasks/rename-files-in-media-manager#files-that-trade-names) explains.
 
 ### Undo
 

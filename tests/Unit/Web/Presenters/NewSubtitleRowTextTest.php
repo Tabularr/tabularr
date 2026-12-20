@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\MediaProcessing\Subtitles\Checks\BazarrArrivalSentence;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
+use App\MediaProcessing\Subtitles\Downloads\SubtitleRequestName;
 use App\Web\Presenters\NewSubtitleRowText;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -88,6 +90,27 @@ final class NewSubtitleRowTextTest extends TestCase
     public function testAFileShowsTheEndOfItsNameAfterItsVideosName(string $fileName, ?string $videoFileName, string $shown): void
     {
         self::assertSame($shown, NewSubtitleRowText::nameAfterVideo($fileName, $videoFileName));
+    }
+
+    /** @return iterable<string, array{list<array{int, int}>, string, string}> */
+    public static function filesOfSeveralEpisodes(): iterable
+    {
+        yield 'two in a row' => [[[2, 18], [2, 19]], 'S02E18-E19', ', S02E18-E19'];
+        yield 'two that do not follow each other' => [[[2, 18], [2, 20]], 'S02E18, E20', ', S02E18, E20'];
+        yield 'two of two seasons' => [[[1, 24], [2, 1]], 'S01E24, S02E01', ', S01E24, S02E01'];
+        yield 'one' => [[[2, 3]], 'S02E03', ', Season 2, Episode 3'];
+    }
+
+    /** @param list<array{int, int}> $episodes */
+    #[DataProvider('filesOfSeveralEpisodes')]
+    public function testASubtitleOfSeveralEpisodesNamesEachOfThem(array $episodes, string $code, string $place): void
+    {
+        $listing = NewSubtitleListing::fromRow(['title' => 'Copper Valley', 'season' => $episodes[0][0], 'episode' => $episodes[0][1], 'episodes' => json_encode($episodes)]);
+
+        self::assertSame($code, NewSubtitleRowText::episode($listing));
+        self::assertSame($place, $listing->placeInTitle());
+        self::assertSame('Bazarr downloaded English subtitles for Copper Valley' . $place . '.', BazarrArrivalSentence::of($listing, 'English'));
+        self::assertSame('the English subtitle file ending in .en.srt of Copper Valley' . $place, SubtitleRequestName::of($listing, 'English', '.en.srt'));
     }
 
     private static function listing(string $kind, ?int $season): NewSubtitleListing

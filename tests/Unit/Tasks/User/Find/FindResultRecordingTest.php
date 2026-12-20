@@ -254,7 +254,7 @@ final class FindResultRecordingTest extends TestCase
         $this->releaseFinder($kind)->processBatch($batch);
 
         self::assertSame($expected, $this->files);
-        self::assertSame(['4.1', '4.2', '4.3'], array_map(
+        self::assertSame(['S04E01', 'S04E02', 'S04E03'], array_map(
             static fn(TaskRunFile $item): mixed => $item->getItemDataValue('episodeId'),
             $batch->getTaskRunFiles(),
         ));

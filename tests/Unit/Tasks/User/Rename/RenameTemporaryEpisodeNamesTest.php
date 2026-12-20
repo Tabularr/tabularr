@@ -342,6 +342,7 @@ final class RenameTemporaryEpisodeNamesTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             $taskRunOptions,
             self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class),
+            \Tests\Support\Library\OwedNameTradesFactory::service($fileTransfer),
         );
     }
 

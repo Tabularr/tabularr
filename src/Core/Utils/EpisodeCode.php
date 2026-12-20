@@ -49,17 +49,6 @@ final class EpisodeCode
         return $last === $first ? $code : $code . '-' . self::number(max($first, $last));
     }
 
-    /**
-     * The episodes a file holds, as {@see range()} writes them from the first to the last, or an
-     * empty string for none.
-     *
-     * @param list<int> $episodes
-     */
-    public static function ofEpisodes(?int $season, array $episodes): string
-    {
-        return $episodes === [] ? '' : self::range($season, min($episodes), max($episodes));
-    }
-
     /** A season, as "S01". */
     public static function season(int $season): string
     {

@@ -16,9 +16,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2."
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E02."
       ]
     },
     "engine": {
@@ -50,9 +50,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02."
       ]
     },
     "engine": {
@@ -69,9 +69,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02."
       ]
     }
   },
@@ -96,11 +96,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+        "Release group NULL on platform N/A has quality unknown for episode S01E03."
       ]
     },
     "engine": {
@@ -119,11 +119,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+        "Release group NULL on platform N/A has quality unknown for episode S01E03."
       ]
     }
   },
@@ -148,11 +148,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+        "Release group NULL on platform N/A has quality unknown for episode S01E03."
       ]
     },
     "engine": {
@@ -171,11 +171,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.3."
+        "Release group NULL on platform N/A has quality unknown for episode S01E03."
       ]
     }
   },
@@ -196,9 +196,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+        "Release group NULL on platform N/A has quality unknown for episode S01E02."
       ]
     },
     "engine": {
@@ -230,9 +230,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+        "Release group NULL on platform N/A has quality unknown for episode S01E02."
       ]
     },
     "engine": {
@@ -249,9 +249,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+        "Release group NULL on platform N/A has quality unknown for episode S01E02."
       ]
     }
   },
@@ -272,9 +272,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.1.",
+        "Release group NULL on platform N/A has quality unknown for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+        "Release group NULL on platform N/A has quality unknown for episode S01E02."
       ]
     },
     "engine": {
@@ -305,9 +305,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.1.",
+        "Release group NULL on platform N/A has quality unknown for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02.mkv",
-        "Release group NULL on platform N/A has quality unknown for episode 1.2."
+        "Release group NULL on platform N/A has quality unknown for episode S01E02."
       ]
     },
     "engine": {
@@ -342,11 +342,11 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.3."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E03."
       ]
     },
     "engine": {
@@ -365,11 +365,11 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.2.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E02.",
         "File: /library/Show/Season 01/Show S01E03 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.3."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E03."
       ]
     }
   },
@@ -390,9 +390,9 @@
       ],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02."
       ]
     },
     "engine": {
@@ -408,9 +408,9 @@
       "itemOutcomes": [],
       "logs": [
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2."
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02."
       ]
     }
   },
@@ -472,10 +472,10 @@
       "logs": [
         "recordGroup failed: Group write unavailable",
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "recordFile failed: File write unavailable"
       ]
     },
@@ -494,10 +494,10 @@
       "logs": [
         "recordGroup failed: Group write unavailable",
         "File: /library/Show/Season 01/Show S01E01 NF WEBDL-1080p -NTb.mkv",
-        "Release group NTb on platform NF has quality WEBDL-1080p for episode 1.1.",
+        "Release group NTb on platform NF has quality WEBDL-1080p for episode S01E01.",
         "recordFile failed: File write unavailable",
         "File: /library/Show/Season 01/Show S01E02 NF WEBDL-720p -OTHER.mkv",
-        "Release group OTHER on platform NF has quality WEBDL-720p for episode 1.2.",
+        "Release group OTHER on platform NF has quality WEBDL-720p for episode S01E02.",
         "recordFile failed: File write unavailable"
       ]
     }

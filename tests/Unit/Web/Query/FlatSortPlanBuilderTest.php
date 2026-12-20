@@ -59,7 +59,8 @@ final class FlatSortPlanBuilderTest extends TestCase
         $grain = match ($group) {
             'title', 'mediamanager_title', 'plex_title', 'jellyfin_title', 'emby_title', 'nfo_title', 'calc_title' => 'title',
             'volume', 'mediamanager_volume', 'plex_volume', 'jellyfin_volume', 'emby_volume', 'nfo_volume', 'calc_volume' => 'volume',
-            'entry', 'mediamanager_entry', 'plex_entry', 'jellyfin_entry', 'emby_entry', 'nfo_entry', 'calc_entry' => 'entry',
+            'entry', 'mediamanager_entry', 'plex_entry', 'jellyfin_entry', 'emby_entry', 'nfo_entry' => 'entry',
+            'calc_entry' => 'item',
             'general', 'music', 'release', 'mediamanager_file' => 'file',
             default => self::mediaServerGrain($group),
         };

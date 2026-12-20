@@ -115,7 +115,9 @@ server that has not scanned the file yet, and a source the matcher still waits o
 answers. A connection that did not answer, or that the connection monitor holds unavailable, is
 asked nothing more in the same scan, and the scan's closing line leads with one sentence that names
 each such connection once and says why, from the scan's own steps and from every lane, as
-[CONNECTIONS.md](CONNECTIONS.md) says of `ConnectionRunWatch`. That changes what the scan reports and
+[CONNECTIONS.md](CONNECTIONS.md) says of `ConnectionRunWatch`. A connection that answered the scan,
+all of its lanes together, with nothing but errors of its own or answers Tabularr could not read is
+asked to the end and named in the same sentence. That changes what the scan reports and
 leaves what it fills in as this section says. A fill that meets one leaves a record
 that it is still owed, such as a `provider-fetch` row of the owed work ledger or a media
 server's owed read or an owed media manager read. The next scan that asks the source and covers

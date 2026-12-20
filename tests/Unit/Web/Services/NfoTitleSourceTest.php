@@ -147,6 +147,30 @@ final class NfoTitleSourceTest extends LibraryMutationDatabaseTest
         );
     }
 
+    /** A wrong block of a video of two episodes is compared with the episode it stands for, and the tags of both count. */
+    public function testTheFileOfTwoEpisodesSpeaksOfEachOfThem(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (5, '/music/Show', 'series', 'n', 'n')");
+        $this->exec("INSERT INTO media_volumes (id, media_title_id, number, created_at, updated_at) VALUES (51, 5, 1, 'n', 'n')");
+        $this->exec("INSERT INTO media_entries (id, media_volume_id, media_title_id, number, created_at, updated_at) VALUES (52, 51, 5, 2, 'n', 'n'), (53, 51, 5, 3, 'n', 'n')");
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (55, 5, 'media', 'n', 'n')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (52, 55, 5, 1, 'n'), (53, 55, 5, 2, 'n')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (56, 55, '/music/Show/Show S01E02-E03.mkv', 'Show S01E02-E03.mkv', 'mkv', 1, 1, 'n')");
+        $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, numbers_differ, content_hash, read_owed, created_at, updated_at)
+            VALUES (57, '/music/Show/Show S01E02-E03.nfo', 'episode', 5, 1, 1, 'read', 1, x'01', 0, 'n', 'n')");
+        $this->exec("INSERT INTO nfo_entries (nfo_file_id, position, media_title_id, media_entry_id, numbers_fit, is_winner, volume_number, entry_number, created_at, updated_at)
+            VALUES (57, 1, 5, 52, 1, 1, 1, 2, 'n', 'n'), (57, 2, 5, NULL, 0, 0, 1, 9, 'n', 'n')");
+
+        self::assertContains(
+            'The NFO file says S01E09 where its video\'s name says S01E03, so it gives no values for that episode.',
+            array_column($this->source()->forTitle(5, 56)['lines'] ?? [], 'text'),
+        );
+
+        $this->exec("UPDATE nfo_files SET numbers_differ = 0, written_hash = content_hash WHERE id = 57");
+        $this->own = ['title' => [], 'entries' => [52 => ['title'], 53 => ['title', 'plot']]];
+        self::assertStringContainsString('Title and ', implode(' ', array_column($this->source()->forTitle(5, 56)['lines'] ?? [], 'text')));
+    }
+
     private function merge(): MetadataMergeService
     {
         $merge = self::createStub(MetadataMergeService::class);

@@ -242,14 +242,21 @@ class LiveFileRegistrar
             $replacedFileId !== null  => $this->keptByReplacement($scanned, $titleId, $replacedFileId),
             default                   => null,
         };
+        $placed = $keptItemId === null && $stays === null && $relocatedFileId !== null
+            ? $this->placedInRenamedFolder($scanned, $relocatedFileId)->log($this->resultHandler, __METHOD__)
+            : Result::success();
+        if ($placed->isFailure()) {
+            return [0, null];
+        }
+        $numbers = $placed->getValue();
         $mediaItemId = $keptItemId ?? $stays ?? $this->mediaItemIdentityResolver->resolveItemIdForEntries(
             $titleId,
             $scanned->mediaKind,
-            $scanned->volumeNumber,
-            $scanned->entryNumbers,
+            $numbers['season'] ?? $scanned->volumeNumber,
+            $numbers['episodes'] ?? $scanned->entryNumbers,
             $scanned->now,
             $scanned->fileExtension,
-            $scanned->absoluteNumbers,
+            $numbers === null ? $scanned->absoluteNumbers : [],
             $scanned->filePath,
             $scanned->titlePath,
             $this->itemOfRow($relocatedFileId ?? $replacedFileId),
@@ -281,19 +288,60 @@ class LiveFileRegistrar
      * An upgrade under the same name is a new version of the same episode, also where Sonarr or a person
      * had put the file on an episode its name never gave, so it stays there until Sonarr says otherwise.
      * Two files that swapped their names are found at each other's path too, and there the bytes came
-     * from another path, so each goes by its new name, as any rename does.
+     * from another path, so each goes by its new name, as any rename does. A path that still holds the
+     * same bytes on the disk is another copy, which came from nowhere, so it is passed over.
      */
     private function keptByReplacement(ScannedFile $scanned, int $titleId, int $replacedFileId): ?int
     {
         if ($scanned->mediaKind !== MediaKind::Series) {
             return null;
         }
-        $renamed = $this->mediaItemIdentityResolver->cameFromAnotherPath($titleId, $scanned->filePath, $scanned->edgeHash, $scanned->fileSize)->log($this->resultHandler, __METHOD__);
-        if ($renamed->isFailure()) {
+        $paths = $this->mediaItemIdentityResolver->pathsThatHeld($titleId, $scanned->filePath, $scanned->edgeHash, $scanned->fileSize)->log($this->resultHandler, __METHOD__);
+        if ($paths->isFailure()) {
             return 0;
         }
+        foreach (array_unique($paths->getValue()) as $path) {
+            if ($path === $scanned->filePath) {
+                break;
+            }
+            if (!$this->stillHolds($path, $scanned)) {
+                return null;
+            }
+        }
 
-        return $renamed->getValue() ? null : $this->keptByName($scanned, $titleId, $replacedFileId);
+        return $this->keptByName($scanned, $titleId, $replacedFileId);
+    }
+
+    /** Whether the file at `$path` has the bytes of `$scanned` on the disk now. */
+    private function stillHolds(string $path, ScannedFile $scanned): bool
+    {
+        $phpPath = WindowsLongPath::forPhp($path);
+
+        return is_file($phpPath) && @filesize($phpPath) === $scanned->fileSize && $this->edgeHashReader->forFile($path) === $scanned->edgeHash;
+    }
+
+    /**
+     * The episodes Sonarr or a person put a video on, where the scan finds it at the same place in a
+     * renamed title folder, or null where its name decides, as {@see MediaItemIdentityResolver::placedNumbers()}
+     * says. The folder it was in is gone then, while a file moved alone into another series leaves its
+     * folder there and goes by its name, because it is an episode of that series now.
+     *
+     * @return Result<array{season: int, episodes: non-empty-list<int>}|null>
+     */
+    private function placedInRenamedFolder(ScannedFile $scanned, int $relocatedFileId): Result
+    {
+        $read = $this->mediaFileRepository->findFileById($relocatedFileId);
+        if ($read->isFailure()) {
+            return Result::databaseFailure($read->getMessage());
+        }
+        $oldPath = PathNormalizer::normalize($read->getValue()->filePath ?? '');
+        $inside = substr(PathNormalizer::normalize($scanned->filePath), strlen($scanned->titlePath));
+        $oldFolder = substr($oldPath, 0, -strlen($inside));
+        if ($inside === '' || !str_ends_with($oldPath, $inside) || $oldFolder === $scanned->titlePath || is_dir(WindowsLongPath::forPhp($oldFolder))) {
+            return Result::success();
+        }
+
+        return $this->mediaItemIdentityResolver->placedNumbers($read->getValue()->mediaItemId ?? 0, $scanned->filePath);
     }
 
     /**

@@ -19,6 +19,13 @@ interface LeadsWithConnectionsNotReadInterface
     public function connectionsNotReadLead(): string;
 
     /**
+     * The config keys of the connections that sentence names, so the run names each of them once.
+     *
+     * @return list<string>
+     */
+    public function connectionsNotReadKeys(): array;
+
+    /**
      * The problem that sentence names when it is only connections the run could not read, as
      * {@see \App\Connections\Registry\ConnectionReach::onlyOutages()} answers it, else null.
      */

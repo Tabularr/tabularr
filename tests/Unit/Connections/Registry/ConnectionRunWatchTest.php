@@ -197,6 +197,57 @@ final class ConnectionRunWatchTest extends TestCase
         self::assertSame($lane->onlyOutages()?->waiting[0]->metAt, $other->onlyOutages()?->waiting[0]->metAt, 'The run waits from when the lane met the outage.');
     }
 
+    /** One good answer to any process of a scan is enough, whichever of them hands its summary over last. */
+    public function testTheProcessesOfAScanAreDecidedTogether(): void
+    {
+        $errors = $this->watch();
+        $errors->begin();
+        $errors->answeredWithError('sonarr_lab', ConnectionFailure::ServiceError);
+        $errors->answeredWithError('radarr_lab', ConnectionFailure::Unreadable);
+        $well = $this->watch();
+        $well->begin();
+        $well->answered('sonarr_lab');
+        $lanes = array_map(static fn(ConnectionRunWatch $lane): mixed => json_decode((string) json_encode($lane->toArray()), true), [$errors, $well]);
+
+        foreach ([$lanes, array_reverse($lanes)] as $order) {
+            $run = $this->watch();
+            $run->begin();
+            foreach ($order as $lane) {
+                $run->absorb($lane);
+            }
+            self::assertSame('Lab Radarr could not be read, so its titles were not read. The answer from 192.168.1.201:7878 could not be read.', $run->sentences('its titles were not read', 'their titles were not read'));
+            self::assertNull($run->onlyOutages());
+        }
+    }
+
+    /** A second app that is stopped is named in the same sentence, and the run is still a failed task. */
+    public function testAStoppedAppAndOneThatAnsweredOnlyWithErrorsShareOneSentence(): void
+    {
+        $watch = $this->watch();
+        $watch->begin();
+        $watch->failed('sonarr_lab', ConnectionFailure::Refused);
+        $watch->answeredWithError('radarr_lab', ConnectionFailure::ServiceError);
+
+        self::assertSame(
+            'Lab Sonarr and Lab Radarr could not be read, so they were not told about the changes. Lab Sonarr did not answer at 192.168.1.201:8989; nothing is accepting connections there. Lab Radarr at 192.168.1.201:7878 answered with an error of its own.',
+            $watch->sentences(),
+        );
+        self::assertNull($watch->onlyOutages());
+    }
+
+    /** A task that names a connection in its own sentence leaves it out of this one. */
+    public function testAConnectionTheTaskNamesItselfIsNamedOnce(): void
+    {
+        $watch = $this->watch();
+        $watch->begin();
+        $watch->failed('sonarr_lab', ConnectionFailure::Refused);
+        $watch->answeredWithError('radarr_lab', ConnectionFailure::ServiceError);
+        $watch->namedByTheTask(['radarr_lab']);
+
+        self::assertSame('Lab Sonarr did not answer, so it was not told about the changes. Nothing is accepting connections at 192.168.1.201:8989.', $watch->sentences());
+        self::assertNotNull($watch->onlyOutages(), 'The task says itself what its own connections leave.');
+    }
+
     /** Whether the monitor has seen each connection answer since the run found it down. */
     private bool $answers = false;
 

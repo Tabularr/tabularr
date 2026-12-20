@@ -191,14 +191,14 @@ final class HeaderLabelResolverTest extends TestCase
     /** A field whose name does not say what it counts adds its help text under the identity. */
     public function testATooltipEndsWithTheFieldsHelpText(): void
     {
-        $resolved = $this->resolve(['calc_entry.media_file_count', 'calc_entry.file_count']);
+        $resolved = $this->resolve(['calc_entry.media_file_count', 'calc_volume.file_count']);
 
         self::assertSame(
             "Calculated Episode / Track: Media Files on This Episode / Track\n"
-            . 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. To find a file that holds several episodes, use Episodes in File.',
+            . 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. For a file that holds several episodes, it counts the files of all of them. To find such a file, use Episodes in File.',
             $resolved['calc_entry.media_file_count']['tooltip'],
         );
-        self::assertSame('Calculated Episode / Track: Files on This Episode / Track', $resolved['calc_entry.file_count']['tooltip']);
+        self::assertSame('Calculated Season / Disc: Files in Season / Disc', $resolved['calc_volume.file_count']['tooltip']);
     }
 
     /** The tooltip is the way back from a renamed column to what it actually is. */
@@ -414,7 +414,8 @@ final class HeaderLabelResolverTest extends TestCase
             }
             $name = $this->catalogRow($key)['label'] ?? null;
             self::assertIsString($name);
-            self::assertStringEndsWith(': ' . $name, $header['tooltip'], $header['label']);
+            // A field with a help text has it on the line below its name.
+            self::assertStringEndsWith(': ' . $name, explode("\n", $header['tooltip'])[0], $header['label']);
         }
     }
 

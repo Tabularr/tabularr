@@ -90,6 +90,13 @@ class StoppedMoveLibraryRows
             return null;
         }
 
+        return $this->relocate($oldId, $oldPath, $newPath);
+    }
+
+    /** Records that the file of the row `$oldId` is at `$newPath` now, with all the row holds. */
+    private function relocate(int $oldId, string $oldPath, string $newPath): ?MediaMutationFact
+    {
+        $category = LogCategory::forClass(self::class);
         $moved = $this->lineage->recordFileMoved($oldId, $newPath, false)->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
             return null;
@@ -105,6 +112,42 @@ class StoppedMoveLibraryRows
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);
+    }
+
+    /**
+     * Has the rows of files that traded names follow them, where a file's new path is the old path of
+     * another, so every row is found before the first one moves. A file whose size or time is not the
+     * one its row holds is left to the next library scan, as {@see follow()} leaves it.
+     *
+     * @param array<string, string> $moves The new path of each file, by its old path.
+     * @return list<MediaMutationFact>
+     */
+    public function followAll(array $moves): array
+    {
+        $traded = array_filter($moves, static fn(string $newPath, string|int $oldPath): bool => isset($moves[$newPath]) || in_array((string) $oldPath, $moves, true), ARRAY_FILTER_USE_BOTH);
+        $rows = [];
+        foreach ($traded as $oldPath => $newPath) {
+            $live = $this->mediaFiles->findLiveFileByPath((string) $oldPath)->log($this->resultHandler, __METHOD__);
+            if ($live->isFailure()) {
+                return [];
+            }
+            $id = RowCast::int($live->getValue()['media_file_id'] ?? 0);
+            $row = $id > 0 ? $this->mediaFiles->findFileById($id)->log($this->resultHandler, __METHOD__) : null;
+            $file = $row?->isSuccess() === true ? $row->getValue() : null;
+            $stat = @stat(WindowsLongPath::forPhp($newPath));
+            if ($file !== null && $stat !== false && (int) $stat['size'] === $file->fileSize && (int) $stat['mtime'] === $file->fileMtime) {
+                $rows[(string) $oldPath] = $id;
+            }
+        }
+        $facts = [];
+        foreach ($rows as $oldPath => $id) {
+            $facts[] = $this->relocate($id, (string) $oldPath, $moves[$oldPath]);
+        }
+        foreach (array_diff_key($moves, $traded) as $oldPath => $newPath) {
+            $facts[] = $this->follow((string) $oldPath, $newPath);
+        }
+
+        return array_values(array_filter($facts));
     }
 
     /**

@@ -33,7 +33,7 @@ final class FileTransferNfoGateTest extends TestCase
     private const array KEEPS_BYTES = ['move', 'copy', 'copyAhead', 'finishMove', 'finishStoppedMove', 'putBackSetAsideSource', 'settleSetAsideSource', 'rename', 'moveLink', 'renameFolder', 'placeNewVersion'];
 
     /** The methods that change no file's bytes: folders, times, questions such as whether a folder may be renamed into another, and the removal of the engine's own staging copies, which are in a `.tmp/` folder and are no NFO file. */
-    private const array NO_FILE_BYTES = ['__construct', 'isStoppedMove', 'mayRenameFolderInto', 'setModifiedTime', 'createDirectory', 'removeCreatedFolders', 'removeAbandonedCopies', 'readOnlyGroupRefusal', 'sameFileUnderAnotherCase', 'isCaseOnlyRename', 'isTakenByAnother', 'roomToCopy', 'roomToCopyAll', 'roomToMove', 'roomToReplaceContents'];
+    private const array NO_FILE_BYTES = ['__construct', 'isStoppedMove', 'isThere', 'mayRenameFolderInto', 'setModifiedTime', 'createDirectory', 'removeCreatedFolders', 'removeAbandonedCopies', 'readOnlyGroupRefusal', 'sameFileUnderAnotherCase', 'isCaseOnlyRename', 'isTakenByAnother', 'roomToCopy', 'roomToCopyAll', 'roomToMove', 'roomToReplaceContents'];
 
     private const string BYTES = "<movie><title>Kept</title></movie>\n";
 

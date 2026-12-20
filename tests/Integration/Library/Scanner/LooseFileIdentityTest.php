@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\Library\Scanner;
 
 use App\Config\AppDataRoot;
-use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
@@ -24,7 +23,6 @@ use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Kernel\Definitions;
-use App\Library\Factories\LibraryOptionsFactory;
 use App\Library\Identity\LooseSideFileTitles;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\TitleKindFill;
@@ -408,110 +406,6 @@ final class LooseFileIdentityTest extends TestCase
         $this->scan();
 
         self::assertSame($before, $this->rows('SELECT id, file_path, media_item_id FROM media_files WHERE deleted_at IS NULL ORDER BY id'));
-    }
-
-    /**
-     * A file of two episodes that an earlier scan read as its first episode alone, as the range
-     * pattern before every Sonarr style was read did with `S01E04E05`, moves onto both episodes at
-     * the next plain scan with its subtitle, keeps its row, and leaves the item of the first episode
-     * alone with no file. The scan after it changes nothing, and a file whose name always read as two
-     * episodes stays where it is.
-     */
-    public function testAFileOfTwoEpisodesThatAnEarlierScanReadAsOneMovesOntoBoth(): void
-    {
-        $runOptions = self::createStub(RunOptions::class);
-        $runOptions->method('getDefines')->willReturn(['library.episode-range-pattern=/S(?P<season>\d{1,4})E(?P<start>\d{1,4})-E(?P<end>\d{1,4})/i']);
-        $this->overrides = [LibraryOptionsFactory::class => new LibraryOptionsFactory($runOptions)];
-        $this->openLibrary();
-        $season = $this->shows . '/Tide Watch (2021)/Season 01/Tide Watch (2021) - ';
-        $this->writeAt($season . 'S01E01-E02 - Pilot.mkv');
-        $this->writeAt($season . 'S01E04E05 - Storm.mkv');
-        $this->writeAt($season . 'S01E04E05 - Storm.en.srt');
-        $this->writeAt($season . 'S01E06-07 - Calm.mkv');
-        $this->scan();
-        $before = $this->itemsByPath();
-        $storm = 'Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.mkv';
-        $calm = 'Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E06-07 - Calm.mkv';
-        $pilot = 'Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E01-E02 - Pilot.mkv';
-        self::assertSame([['1x4'], ['1x6']], [$this->episodesOf($before[$storm]), $this->episodesOf($before[$calm])], 'The earlier pattern read the first episode alone.');
-        $rows = $this->rows('SELECT id, file_path FROM media_files ORDER BY id');
-
-        $this->overrides = [];
-        $this->buildContainer();
-        $stats = $this->scan();
-
-        $items = $this->itemsByPath();
-        self::assertSame(['1x4', '1x5'], $this->episodesOf($items[$storm]));
-        self::assertSame(['1x6', '1x7'], $this->episodesOf($items[$calm]));
-        self::assertSame($items[$storm], $this->videoLineOf($items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt']), 'The subtitle goes with its video.');
-        self::assertSame(['1x4', '1x5'], $this->episodesOf($items['Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt']), 'The subtitle\'s line holds what its video\'s holds.');
-        self::assertSame($before[$pilot], $items[$pilot], 'A name that always read as two episodes stays where it is.');
-        self::assertSame(2, $stats->getRelinked(), 'Each video moves its own line onto its episodes, and the subtitle on that line goes with it.');
-        self::assertSame($rows, $this->rows('SELECT id, file_path FROM media_files ORDER BY id'), 'Every file keeps its row and no row was written.');
-        self::assertSame(1, RowCast::int($this->value('SELECT COUNT(*) FROM media_items WHERE id = ' . $before[$storm])), 'The item of the first episode stays.');
-
-        self::assertSame(0, $this->scan()->getRelinked(), 'The next scan moves nothing.');
-        self::assertSame($items, $this->itemsByPath());
-    }
-
-    /**
-     * A file of two episodes that moves onto both keeps every row that hangs on it, its episode, or
-     * its subtitle: the media server's rows of the episode and of the file, the provider's match of
-     * the episode, the history of the file, and the subtitle a person checked, which stays checked on
-     * the item the file moved to. No row is written twice, and a scan after it writes nothing.
-     */
-    public function testAFileOfTwoEpisodesThatMovesOntoBothKeepsItsRowsAndWritesNoneTwice(): void
-    {
-        $runOptions = self::createStub(RunOptions::class);
-        $runOptions->method('getDefines')->willReturn(['library.episode-range-pattern=/S(?P<season>\d{1,4})E(?P<start>\d{1,4})-E(?P<end>\d{1,4})/i']);
-        $this->overrides = [LibraryOptionsFactory::class => new LibraryOptionsFactory($runOptions)];
-        $this->openLibrary();
-        self::assertNotNull($this->db);
-        $season = $this->shows . '/Tide Watch (2021)/Season 01/Tide Watch (2021) - ';
-        $this->writeAt($season . 'S01E04E05 - Storm.mkv');
-        $this->writeAt($season . 'S01E04E05 - Storm.en.srt');
-        $this->scan();
-        $storm = 'Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.mkv';
-        $subtitle = 'Shows/Tide Watch (2021)/Season 01/Tide Watch (2021) - S01E04E05 - Storm.en.srt';
-        $firstItem = $this->itemsByPath()[$storm];
-        $video = RowCast::int($this->value("SELECT id FROM media_files WHERE file_path LIKE '%Storm.mkv'"));
-        $srt = RowCast::int($this->value("SELECT id FROM media_files WHERE file_path LIKE '%Storm.en.srt'"));
-        $entry = RowCast::int($this->value('SELECT media_entry_id FROM media_entry_items WHERE media_item_id = ' . $firstItem));
-        $now = '2026-12-01 00:00:00';
-        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex', 'Plex', 'plex')");
-        $this->db->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, created_at, updated_at) VALUES ({$entry}, 1, 'plex', '5925', '{$now}', '{$now}')");
-        $this->db->exec("INSERT INTO mediaserver_files (media_file_id, connection_id, service, remote_id, remote_file_id, created_at, updated_at) VALUES ({$video}, 1, 'plex', '5925', '901', '{$now}', '{$now}')");
-        $this->db->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, created_at, updated_at) VALUES ({$entry}, 'tvdb', 'sure', '77', '{$now}', '{$now}')");
-        $this->db->exec("INSERT INTO media_file_events (media_file_id, kind, created_at) VALUES ({$video}, 'tagged', '{$now}')");
-        $this->db->exec("INSERT INTO media_subtitle_checks (id, media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at) VALUES (7, {$firstItem}, 'file', 'abc', x'01', 70, 'synced', '{$now}')");
-        $this->db->exec("INSERT INTO media_new_subtitles (media_item_id, media_file_id, subtitle_hash, source_kind, reason_kind, listed_at, checked_at, media_subtitle_check_id) VALUES ({$firstItem}, {$srt}, 'abc', 'file', 'new', '{$now}', '{$now}', 7)");
-        $counted = 'SELECT (SELECT COUNT(*) FROM mediaserver_entries), (SELECT COUNT(*) FROM mediaserver_files), (SELECT COUNT(*) FROM metadataprovider_entry_matches),
-                           (SELECT COUNT(*) FROM media_file_events), (SELECT COUNT(*) FROM media_subtitle_checks), (SELECT COUNT(*) FROM media_new_subtitles),
-                           (SELECT COUNT(*) FROM media_files), (SELECT COUNT(*) FROM media_entries)';
-        $countsBefore = $this->rows($counted);
-
-        $this->overrides = [];
-        $this->buildContainer();
-        self::assertSame(1, $this->scan()->getRelinked(), 'The video moves its own line onto both episodes, and the subtitle on that line goes with it.');
-
-        $items = $this->itemsByPath();
-        self::assertSame(['1x4', '1x5'], $this->episodesOf($items[$storm]));
-        self::assertSame($firstItem, $items[$storm], 'The file keeps its line of versions.');
-        self::assertSame($items[$storm], $this->videoLineOf($items[$subtitle]));
-        $countsAfter = $this->rows($counted);
-        $countsAfter[0]['(SELECT COUNT(*) FROM media_entries)'] = RowCast::int($countsAfter[0]['(SELECT COUNT(*) FROM media_entries)']) - 1;
-        self::assertSame($countsBefore, $countsAfter, 'Only the entry of episode 5 is new, and no row is lost or written twice.');
-        self::assertSame($entry, RowCast::int($this->value("SELECT media_entry_id FROM mediaserver_entries WHERE remote_id = '5925'")), 'The media server row stays on episode 4.');
-        self::assertSame($video, RowCast::int($this->value("SELECT media_file_id FROM mediaserver_files WHERE remote_file_id = '901'")));
-        self::assertSame(
-            [['media_item_id' => $items[$storm], 'media_subtitle_check_id' => 7]],
-            $this->rows('SELECT media_item_id, media_subtitle_check_id FROM media_new_subtitles'),
-            'The subtitle\'s row on the New Subtitles page follows it and stays checked.',
-        );
-        self::assertSame($items[$storm], RowCast::int($this->value('SELECT media_item_id FROM media_subtitle_checks WHERE id = 7')), 'The check follows the subtitle, so a later rewrite of the video carries it.');
-
-        self::assertSame(0, $this->scan()->getRelinked());
-        self::assertSame($countsBefore[0]['(SELECT COUNT(*) FROM media_file_events)'], $this->value('SELECT COUNT(*) FROM media_file_events'));
     }
 
     /**

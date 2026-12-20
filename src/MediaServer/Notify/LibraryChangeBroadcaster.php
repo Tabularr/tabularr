@@ -66,9 +66,14 @@ class LibraryChangeBroadcaster
      * as "Lab Sonarr did not answer, so it was not told about the changes." and why, or '' when
      * every one it asked answered. A task that reads the managers rather than changing files says
      * what it did instead, such as "its titles were not read" and "their titles were not read".
+     *
+     * @param list<string> $named the config keys of the connections the task names itself, which
+     *        these sentences and {@see onlyOutages()} then leave out
      */
-    public function connectionsNotTold(string $one = '', string $many = ''): string
+    public function connectionsNotTold(string $one = '', string $many = '', array $named = []): string
     {
+        $this->runWatch?->namedByTheTask($named);
+
         return $this->runWatch?->sentences($one, $many) ?? '';
     }
 

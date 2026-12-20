@@ -6,6 +6,9 @@ namespace App\Tasks\Facts;
 
 use App\Config\Model\MediaKind;
 use App\Core\ScriptTaskApi;
+use App\Core\Utils\Cast;
+use App\Core\Utils\EpisodeCode;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Library\Exclusions\ExtensionListParser;
 use App\Library\Extensions\ExtensionGroupService;
@@ -50,56 +53,78 @@ final readonly class LibraryLookups
     }
 
     /**
-     * The paths of the other live files of the episodes the file holds, its copies and their side
-     * files among them, newest first. The list is empty when the path has no live row or its line
-     * names no episode, so a file whose episode did not resolve has no siblings. It is empty too when the database did not answer,
-     * which the database layer logs, so a run then names no tracked twin for the file and still
-     * says that the media manager does not track it.
+     * The paths of the other live files of the episodes the file holds, as {@see episodeSiblings()}
+     * finds them, newest first.
      *
      * @return list<string>
      */
     public function episodeSiblingPaths(string $path): array
     {
+        return array_keys($this->episodeSiblings($path)['files']);
+    }
+
+    /**
+     * The entry IDs of the episodes the file holds, and the other live files that hold one of them, by
+     * path, each with the ones it holds, newest first: its copies, a file that holds one of its episodes
+     * alone or beside others, and their side files. Both are empty when the path has no live row or its
+     * line names no episode, so a file whose episode did not resolve has no siblings. They are empty too
+     * when the database did not answer, which the database layer logs, so a run then names no tracked
+     * twin for the file and still says that the media manager does not track it.
+     *
+     * @return array{episodes: list<int>, files: array<string, list<int>>}
+     */
+    public function episodeSiblings(string $path): array
+    {
+        $none = ['episodes' => [], 'files' => []];
         $read = $this->mediaFileRepository->findLiveFileByPath($path);
         if ($read->isFailure()) {
-            return [];
+            return $none;
         }
         $row = $read->getValue();
         $mediaItemId = RowCast::int($row['media_item_id'] ?? null);
-        if ($mediaItemId < 1 || RowCast::string($row['media_entry_ids'] ?? '[]') === '[]') {
-            return [];
+        $episodes = array_values(array_map(Cast::toInt(...), Json::decodeStoredArrayOrEmpty(RowCast::string($row['media_entry_ids'] ?? '[]'))));
+        if ($mediaItemId < 1 || $episodes === []) {
+            return $none;
         }
 
         $ownId = RowCast::int($row['media_file_id'] ?? null);
         $siblings = $this->mediaFileRepository->findLiveFilesOfIdentity($mediaItemId);
         if ($siblings->isFailure()) {
-            return [];
+            return $none;
         }
-        $paths = [];
+        $files = [];
         foreach ($siblings->getValue() as $sibling) {
             if ($sibling['id'] !== $ownId) {
-                $paths[] = $sibling['file_path'];
+                $files[$sibling['file_path']] = $sibling['entry_ids'];
             }
         }
 
-        return $paths;
+        return ['episodes' => $episodes, 'files' => $files];
     }
 
     /**
-     * The `season.episode` label of each entry id, in one statement. An id with no season or
-     * episode number is left out.
+     * The season and the episode number of each entry id, in one statement. An id with no season
+     * or episode number is left out.
      *
      * @param list<int> $entryIds
-     * @return array<int, string> Entry id to `season.episode`.
+     * @return array<int, array{int, int}>
      */
-    public function episodeLabels(array $entryIds): array
+    public function episodeNumbers(array $entryIds): array
     {
-        $labels = [];
-        foreach ($this->mediaIdentityRepository->findSeasonEpisodeByEntryIds($entryIds) as $id => $pair) {
-            $labels[$id] = $pair['season'] . '.' . $pair['episode'];
-        }
+        return array_map(
+            static fn(array $pair): array => [$pair['season'], $pair['episode']],
+            $this->mediaIdentityRepository->findSeasonEpisodeByEntryIds($entryIds),
+        );
+    }
 
-        return $labels;
+    /**
+     * The code of the episodes one file holds, such as `S01E02-E03`, or an empty string for none.
+     *
+     * @param list<array{int, int}> $numbers Each episode's season and number, from {@see episodeNumbers()}.
+     */
+    public function episodeCode(array $numbers): string
+    {
+        return EpisodeCode::ofFile($numbers);
     }
 
     /**
