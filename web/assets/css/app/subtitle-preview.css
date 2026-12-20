@@ -242,18 +242,16 @@
     overflow: auto;
 }
 
+/* The cue the video plays carries the blue that marks the place of the video in Edit Cues, because the
+   teal there and here is a selection. The columns are #, Start, End, Length and Text, so the first cell
+   is the cue's number, which the blue fills. */
 .sp-cues tr.is-playing td {
-    background: var(--bg-selected);
+    background: var(--playhead-bg);
 }
 
 .sp-cues tr.is-playing td:first-child {
-    box-shadow: inset 3px 0 0 var(--accent);
-}
-
-/* The columns are #, Start, End, Length and Text. The four times and counts are number
-   cells, and the rows carry no classes of their own. */
-.sp-cues tr.is-playing td:nth-child(1) {
-    color: var(--accent-text);
+    background: var(--playhead);
+    color: var(--playhead-content);
 }
 
 .sp-cues:not(.is-timing) :is(th, td):is(:nth-child(3), :nth-child(4)) {

@@ -162,7 +162,7 @@ describe('the strip in the panel', () => {
         {key: 'b', start: 1500, end: 4000, text: 'Two'},
     ];
     const click = (element, init = {}) => element.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 1, ...init}));
-    const pointer = (element, type, init = {}) => element.dispatchEvent(new MouseEvent(type, {bubbles: true, button: 0, ...init}));
+    const pointer = (element, type, init = {}) => element.dispatchEvent(new MouseEvent(type, {bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, ...init}));
 
     // The table is drawn again after a change on the next turn, and the first change of a file
     // has the server draw step 2 again, which `paintEdit` stands in for here.

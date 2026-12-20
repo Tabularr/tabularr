@@ -82,4 +82,47 @@ describe("a builder's Name field", () => {
             expect(view, kind).toMatch(new RegExp(`<input type="text" id="${kind}-builder-name" class="control control--sm"`));
         }
     });
+
+    /**
+     * The least width of the line counts each box at its own width, and a browser gives an empty field
+     * more than 120 pixels, so the description left the panel in a window 960 pixels wide.
+     */
+    it("counts the boxes of the line at their smallest below 1200 pixels", () => {
+        /** @type {Record<string, string>} */
+        const widths = {};
+        postcss.parse(readFileSync(path.join(ROOT, "web/assets/css/app/shared-builder.css"), "utf8")).walkAtRules("media", (media) => {
+            if (media.params === "(width < 1200px)") {
+                media.walkDecls("width", (decl) => {
+                    for (const selector of /** @type {import("postcss").Rule} */ (decl.parent).selectors) {
+                        widths[selector] = decl.value;
+                    }
+                });
+            }
+        });
+
+        for (const box of [".shared-builder-header-main > [data-combo]", ".shared-builder-header-main > input.control", ".shared-builder-header-description > input.shared-builder-description"]) {
+            expect(widths[box], box).toBe(declared("shared-builder.css", box)["min-width"]);
+        }
+    });
+
+    /**
+     * The line holds the preset, its menu, the name, and the description, which together need more
+     * than a narrow window has, so the description takes a row of its own there, with its label.
+     */
+    it("leaves the description a row of its own in a narrow window, with its label", () => {
+        /** @type {Record<string, Record<string, string>>} */
+        const narrow = {};
+        postcss.parse(readFileSync(path.join(ROOT, "web/assets/css/app/shared-builder.css"), "utf8")).walkAtRules("media", (media) => {
+            if (media.params === "(width < 960px)") {
+                media.walkRules((rule) => rule.walkDecls((decl) => {
+                    (narrow[rule.selector] ??= {})[decl.prop] = decl.value;
+                }));
+            }
+        });
+
+        expect(narrow[".shared-builder-header-main"]?.["flex-wrap"]).toBe("wrap");
+        expect(narrow[".shared-builder-header-description"]?.flex, "a basis of the whole row puts the label and the field on a row of their own").toBe("1 1 100%");
+        const view = readFileSync(path.join(ROOT, "src/Web/Views/partials/media-table/builder-description.php"), "utf8");
+        expect(view).toMatch(/<div class="shared-builder-header-description">\s*<label [^\n]*<\/label>\s*<input [^\n]*shared-builder-description/);
+    });
 });
