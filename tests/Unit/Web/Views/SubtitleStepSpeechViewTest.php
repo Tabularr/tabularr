@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Views;
 
+use App\Web\Presenters\LongList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -115,6 +116,22 @@ final class SubtitleStepSpeechViewTest extends TestCase
         self::assertSame('Tabularr is reading the audio of the video, which can take a few minutes for a long video.', $text->getAttribute('data-speech-reading-text'));
         self::assertStringNotContainsString('Tabularr is checking the subtitle', $html);
         self::assertCount(1, self::nodes($html, '//*[@data-step-pending]//*[@data-speech-read-progress]'));
+    }
+
+    /** A table past the length the page draws whole is written as text, with every row and its controls. */
+    public function testALongTableIsWrittenAsTextWithEveryRow(): void
+    {
+        $panel = self::panel();
+        $rows = static fn(int $count): array => array_map(static fn(int $n): array => [...$panel['rows'][0], 'n' => $n], range(1, $count));
+
+        $short = self::render([...$panel, 'rows' => $rows(LongList::SYNC_ROWS)]);
+        $long = self::render([...$panel, 'rows' => $rows(LongList::SYNC_ROWS + 1)]);
+
+        self::assertStringNotContainsString('data-long-list', $short);
+        self::assertCount(LongList::SYNC_ROWS, self::nodes($short, '//tbody/tr[contains(@class, "sm-sync-row")]'));
+        self::assertStringContainsString('<script type="text/plain" data-long-list="' . LongList::SYNC_ROWS . '" data-text=".sm-sync-text"', $long);
+        self::assertSame(LongList::SYNC_ROWS + 1, substr_count($long, '<tr class="sm-sync-row'));
+        self::assertSame(LongList::SYNC_ROWS + 1, substr_count($long, ' data-size="7"'));
     }
 
     /** @return array<string, mixed> */

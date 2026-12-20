@@ -59,7 +59,7 @@ A checked subtitle that a filter hides stays checked, but actions skip it. The l
 
 The bar above the list has the actions. Each opens a second step that shows the result before anything changes.
 
-In the second step, a click anywhere on a subtitle in the list on the left shows its result in the panel beside it, except a click on its checkbox, which only includes the subtitle in the action or leaves it out. A subtitle you left out shows no result. The chips after *Show* above a result show or hide kinds of cues, each with an eye that is open while its cues show and crossed while they are hidden, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies. In a result of several hundred cues, your browser's own search finds only the cues near the ones on the screen.
+In the second step, a click anywhere on a subtitle in the list on the left shows its result in the panel beside it, except a click on its checkbox, which only includes the subtitle in the action or leaves it out. A subtitle you left out shows no result. The chips after *Show* above a result show or hide kinds of cues, each with an eye that is open while its cues show and crossed while they are hidden, and *Only with changes* hides the subtitles that won't change. Both only change what you see: a line says how many are hidden, and a hidden change still applies. When a result has more than 100 cues, your browser's own search finds only the cues near the ones on the screen.
 
 | Action | What it does |
 |---|---|

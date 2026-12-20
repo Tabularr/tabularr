@@ -191,7 +191,7 @@ $strip = $panel['strip'];
                 <?php else: ?>
                     <?php
                     // An answer that moves no line, as a refused one, writes its new times as unchanged.
-                    $long = count($panel['rows']) > LongList::TABLE_ROWS;
+                    $long = count($panel['rows']) > LongList::SYNC_ROWS;
                     $movesNothing = array_filter($panel['rows'], static fn(array $row): bool => $row['removed'] || $row['newStartMs'] !== $row['startMs'] || $row['newEndMs'] !== $row['endMs']) === [];
                     ?>
                     <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sm-sync-cues sm-speech-cues<?= $movesNothing ? ' is-unchanged' : '' ?>" data-speech-cues>
@@ -206,7 +206,7 @@ $strip = $panel['strip'];
                             </tr>
                         </thead>
                         <tbody<?= $long ? ' data-long-body' : '' ?>>
-                            <?php if ($long): ?></tbody><?php LongList::begin(LongList::TABLE_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Taken out' : $row['newStart'], in_array($row['keep'] ?? '', ['can_keep', 'can_place', 'can_hold'], true) ? 'Keep, a button' : $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows']))); ?><?php endif; ?>
+                            <?php if ($long): ?></tbody><?php LongList::begin(LongList::SYNC_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Taken out' : $row['newStart'], in_array($row['keep'] ?? '', ['can_keep', 'can_place', 'can_hold'], true) ? 'Keep, a button' : $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows']))); ?><?php endif; ?>
                             <?php foreach ($panel['rows'] as $row): ?>
 <?php
 // A kept line is marked at its number. A line of a scene the video lacks is marked as placed, and

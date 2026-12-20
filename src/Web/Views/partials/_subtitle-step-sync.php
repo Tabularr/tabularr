@@ -45,7 +45,7 @@ $speedCombo = ViewEscape::jsonAttribute([
     'value' => $panel['speed'],
     'className' => 'sm-sync-speed-combo',
 ]);
-$long = count($panel['rows']) > LongList::TABLE_ROWS;
+$long = count($panel['rows']) > LongList::SYNC_ROWS;
 $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $row['removed']));
 ?>
 <div class="sm-act-head sm-act-head--video">
@@ -110,7 +110,7 @@ $removed = count(array_filter($panel['rows'], static fn(array $row): bool => $ro
                         </tr>
                     </thead>
                     <tbody<?= $long ? ' data-long-body' : '' ?>>
-                        <?php if ($long): ?></tbody><?php LongList::begin(LongList::TABLE_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Removed' : $row['newStart'], $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows']))); ?><?php endif; ?>
+                        <?php if ($long): ?></tbody><?php LongList::begin(LongList::SYNC_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['n'], $row['start'], $row['end'], $row['removed'] ? 'Removed' : $row['newStart'], $row['newEnd'], ...LongList::longestLine($row['lines'])], $panel['rows']))); ?><?php endif; ?>
                         <?php foreach ($panel['rows'] as $row): ?>
 <tr class="sm-sync-row<?= $row['removed'] ? ' is-removed' : '' ?>" data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>" data-action="subtitles.sync-seek"<?= $long ? LongList::size($row['lines']) : '' ?>><td class="data-table__num"><?= (int) $row['n'] ?></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['start']) ?></span></td><td class="data-table__num"><span class="sm-sync-was"><?= ViewEscape::escape($row['end']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="start"><?= ViewEscape::escape($row['removed'] ? 'Removed' : $row['newStart']) ?></span></td><td class="data-table__num"><span class="sm-sync-new" data-sync-new="end"><?= ViewEscape::escape($row['removed'] ? '' : $row['newEnd']) ?></span></td><td class="sm-sync-text <?= ViewEscape::escape($row['class']) ?>"><?php foreach ($row['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
                         <?php endforeach; ?>

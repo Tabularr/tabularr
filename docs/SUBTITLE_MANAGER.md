@@ -735,7 +735,24 @@ of each column, which stays in the page, so no column changes its width while th
 says its place and the number of rows to a screen reader, with `aria-rowindex` in a table and `aria-posinset` in a
 comparison. The browser's own search finds only the rows in the page of such a list, and every row of a shorter one.
 
-@@LIMITS@@
+A list that opens and plays without a pause is written whole, so each constant of `LongList` is the longest list
+its place writes as rows. The pauses were measured on 2026-12-20 with the app on a Debian 13 lab guest with 2 cores,
+with every cue changed, in milliseconds as the median of three runs, Chrome then Firefox, while other programs used
+80 percent of the computer the browsers ran on:
+
+| Place | Whole, 100 rows | Whole, 500 rows | Whole, 1,000 rows | Near the screen, any length | Written whole up to |
+|---|---|---|---|---|---|
+| Fix | 75, 163 | 364, 580 | 662, 1,243 | 24, 43 | 100 (`DIFF_ROWS`) |
+| Clean | 43, 138 | 215, 448 | 402, 842 | 16, 34 | 100 |
+| Convert | 30, 120 | 128, 498 | not measured | 21, 28 | 100 |
+| Cover Burned-in Subtitles | 71, 233 | 326, 885 | not measured | 23, 41 | 100 |
+| Basic Sync | 24, 116 | 120, 314 | 220, 544 | 24, 25 | 100 (`SYNC_ROWS`) |
+| Sync to Audio | 23, 60 | 107, 140 | 199, 401 | 9, 20 | 100 |
+| Label | 14, 18 | 42, 45 | 86, 90 | 14, 15 | 1,000 (`CUE_ROWS`) |
+
+A video that plays beside a whole comparison of 100 rows waits 21 ms at most in Firefox, and 79 ms beside one of 500.
+The compare of Staged Files and File History draws the rows of Fix. The preview panel shares the limit of Label,
+@@PREVIEW@@
 
 ### The video of a step and the subtitles of its file
 

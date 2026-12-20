@@ -30,10 +30,13 @@ final class LongList
     public const string TAG = '&~';
 
     /** The rows of Clean, Fix, Convert, Cover, and the compare, of two cells and a note line. */
-    public const int DIFF_ROWS = 500;
+    public const int DIFF_ROWS = 100;
 
-    /** The rows of Basic Sync and Sync to Audio, the cues of Label, and those of the preview panel. */
-    public const int TABLE_ROWS = 1000;
+    /** The rows of Basic Sync and Sync to Audio, each with its time now and its new one. */
+    public const int SYNC_ROWS = 100;
+
+    /** The cues of Label and those of the preview panel, each in one line of plain cells. */
+    public const int CUE_ROWS = 1000;
 
     /** How many bytes of rows are packed at a time, so a long list is never in memory as it was before. */
     private const int CHUNK_BYTES = 131072;

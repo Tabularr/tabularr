@@ -169,7 +169,7 @@ $state = $preview['state'] ?? 'missing';
 <?php endif; ?>
         <div class="sp-cues-scroll" data-list-scroll>
 <?php if ($state === 'ready' && $preview['cueCount'] > 0): ?>
-<?php $long = count($preview['rows']) > LongList::TABLE_ROWS; ?>
+<?php $long = count($preview['rows']) > LongList::CUE_ROWS; ?>
             <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sp-cues">
                 <thead data-list-head>
                 <tr>
@@ -181,7 +181,7 @@ $state = $preview['state'] ?? 'missing';
                 </tr>
                 </thead>
                 <tbody<?= $long ? ' data-long-body' : '' ?>>
-<?php if ($long): ?></tbody><?php LongList::begin(LongList::TABLE_ROWS, '.sp-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['index'], $row['start'], $row['end'], $row['length'], ...LongList::longestLine($row['lines'])], $preview['rows']))); ?><?php endif; ?>
+<?php if ($long): ?></tbody><?php LongList::begin(LongList::CUE_ROWS, '.sp-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['index'], $row['start'], $row['end'], $row['length'], ...LongList::longestLine($row['lines'])], $preview['rows']))); ?><?php endif; ?>
 <?php foreach ($preview['rows'] as $row): ?>
 <tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"<?= $long ? LongList::size($row['lines']) : '' ?>><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
 <?php endforeach; ?>

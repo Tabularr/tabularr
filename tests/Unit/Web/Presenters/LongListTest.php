@@ -17,7 +17,7 @@ final class LongListTest extends TestCase
 
         $list = self::written($rows);
 
-        self::assertStringStartsWith('<script type="text/plain" data-long-list="500" data-text=".words" data-wide="3 12">', $list);
+        self::assertStringStartsWith('<script type="text/plain" data-long-list="' . LongList::DIFF_ROWS . '" data-text=".words" data-wide="3 12">', $list);
         self::assertStringEndsWith('</script>', $list);
         self::assertSame(array_map(trim(...), $rows), self::read($list));
     }

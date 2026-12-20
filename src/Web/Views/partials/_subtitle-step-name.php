@@ -208,13 +208,13 @@ $flagChoices = ['keep' => 'Keep', 'on' => 'On', 'off' => 'Off'];
             <?php elseif ($cues['rows'] === []): ?>
                 <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
             <?php else: ?>
-                <?php $long = count($cues['rows']) > LongList::TABLE_ROWS; ?>
+                <?php $long = count($cues['rows']) > LongList::CUE_ROWS; ?>
                 <table class="data-table data-table--sm data-table--sticky data-table--top sm-label-cue-table" data-label-cues>
                     <thead data-list-head>
                         <tr><th scope="col" class="data-table__num">#</th><th scope="col" class="data-table__num">Start</th><th scope="col">Text</th></tr>
                     </thead>
                     <tbody<?= $long ? ' data-long-body' : '' ?>>
-                        <?php if ($long): ?></tbody><?php LongList::begin(LongList::TABLE_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $cue): array => [(string) $cue['n'], $cue['start'], ...LongList::longestLine($cue['lines'])], $cues['rows']))); ?><?php endif; ?>
+                        <?php if ($long): ?></tbody><?php LongList::begin(LongList::CUE_ROWS, '.sm-sync-text', LongList::widest(array_map(static fn(array $cue): array => [(string) $cue['n'], $cue['start'], ...LongList::longestLine($cue['lines'])], $cues['rows']))); ?><?php endif; ?>
                         <?php foreach ($cues['rows'] as $cue): ?>
                             <tr<?= $long ? LongList::size($cue['lines']) : '' ?>><td class="data-table__num"><?= (int) $cue['n'] ?></td><td class="data-table__num"><?= ViewEscape::escape($cue['start']) ?></td><td class="sm-sync-text <?= ViewEscape::escape($cue['class']) ?>"><?php foreach ($cue['lines'] as $line): ?><span class="sm-sync-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
                         <?php endforeach; ?>
