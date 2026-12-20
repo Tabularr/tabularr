@@ -979,8 +979,8 @@ export function mountVideoPlayer(host, options) {
             const note = createSeekNote(shakaHost, videoEl);
             seekNote = note;
             configureShaka(shakaPlayer);
-            watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
-            watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async () => {
+            const isCurrent = () => player === shakaPlayer && !destroyed;
+            const loadAgain = async () => {
                 const load = beginLoad();
                 try {
                     if (await unloadFor(load)) {
@@ -995,7 +995,9 @@ export function mountVideoPlayer(host, options) {
                     }
                     throw err;
                 }
-            }, note.nudge);
+            };
+            watchStreamingErrors(shakaPlayer, videoEl, isCurrent, loadAgain);
+            watchStalls(shakaPlayer, videoEl, isCurrent, loadAgain, note.nudge);
             watchFilePlay(videoEl, {
                 url: serveUrl,
                 isFilePlayed: () => player === shakaPlayer && !destroyed && canDirectPlay && activeBurnTrack === null,
@@ -1387,6 +1389,21 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
     });
 }
 
+/** shaka.util.Error.Code.BAD_HTTP_STATUS, whose data holds the address and then the status. */
+const HTTP_STATUS_ERROR = 1001;
+
+/** How many seconds of the stream the video still holds after the playhead. @param {HTMLVideoElement} videoEl */
+function secondsHeld(videoEl) {
+    const at = videoEl.currentTime;
+    for (let i = 0; i < videoEl.buffered.length; i++) {
+        if (videoEl.buffered.start(i) <= at + 0.1 && videoEl.buffered.end(i) >= at) {
+            return videoEl.buffered.end(i) - at;
+        }
+    }
+
+    return 0;
+}
+
 /**
  * Resumes streaming after a critical network error, a few times.
  *
@@ -1395,17 +1412,44 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
  * after a fresh transcode briefly saturated the media disk. The budget resets once playback
  * runs.
  *
+ * A conversion the server ended answers 409 for good, as it does on Windows when a task replaced the
+ * video, so no try of the same stream can pass. The stream is then loaded again, which starts a new
+ * conversion, once the video has played what it holds. A video that is paused starts none until a
+ * person plays it on, because nobody watches it.
+ *
  * @param {*} player
  * @param {HTMLVideoElement} videoEl
  * @param {() => boolean} isCurrent
+ * @param {() => Promise<void>} loadAgain loads the stream again where the video stands
  */
-function watchStreamingErrors(player, videoEl, isCurrent) {
+function watchStreamingErrors(player, videoEl, isCurrent, loadAgain) {
     let attempts = 0;
+    /** @type {ReturnType<typeof setInterval>|null} */
+    let ended = null;
+    const goOnOncePlayed = () => {
+        ended ??= setInterval(() => {
+            const gone = !isCurrent();
+            if (!gone && (videoEl.paused || secondsHeld(videoEl) > 1)) {
+                return;
+            }
+            clearInterval(/** @type {ReturnType<typeof setInterval>} */ (ended));
+            ended = null;
+            if (!gone) {
+                loadAgain().catch((e) => {
+                    console.warn("[player] could not start the ended stream again:", e);
+                });
+            }
+        }, 250);
+    };
     player.addEventListener("error", (event) => {
         const detail = /** @type {*} */ (event).detail;
         const isCritical = detail && detail.severity === shaka.util.Error.Severity.CRITICAL;
         const isNetwork = detail && detail.category === shaka.util.Error.Category.NETWORK;
         if (!isCritical || !isNetwork || attempts >= 5) {
+            return;
+        }
+        if (detail.code === HTTP_STATUS_ERROR && detail.data?.[1] === 409) {
+            goOnOncePlayed();
             return;
         }
         attempts += 1;

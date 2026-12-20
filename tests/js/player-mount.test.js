@@ -741,6 +741,36 @@ describe("mountVideoPlayer()", () => {
         expect(players[0].destroyed).toBe(true);
     });
 
+    /** The server ends a conversion on Windows when a task replaces its video, and answers 409 from then on. */
+    it("starts an ended conversion again once the video played what it holds, and not while it is paused", async () => {
+        vi.useFakeTimers();
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+        mounted.video.dispatchEvent(new Event("loadeddata"));
+        let paused = false;
+        Object.defineProperty(mounted.video, "paused", {configurable: true, get: () => paused});
+        Object.defineProperty(mounted.video, "buffered", {configurable: true, value: {length: 1, start: () => 0, end: () => 20}});
+        mounted.video.currentTime = 12;
+        const refuse = () => players[0].listeners.error({detail: {severity: 2, category: 1, code: 1001, data: ["/seg_00005.ts", 409]}});
+
+        refuse();
+        refuse();
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(players[0].loads).toHaveLength(1);
+        mounted.video.currentTime = 19.9;
+        paused = true;
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(players[0].loads).toHaveLength(1);
+        paused = false;
+        await vi.advanceTimersByTimeAsync(300);
+        vi.useRealTimers();
+
+        expect(players[0].loads).toHaveLength(2);
+        expect(players[0].loads[1].start).toBe(19.9);
+        expect(sessionOf({loads: [players[0].loads[1]]})).not.toBe(sessionOf(players[0]));
+        mounted.destroy();
+    });
+
     /** A read of the file that failed, as the browser reports it. @param {HTMLVideoElement} video @param {number} code */
     const failRead = (video, code = 2) => {
         Object.defineProperty(video, "error", {configurable: true, value: {code}});
