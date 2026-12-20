@@ -681,6 +681,12 @@ All notable changes to this project are documented here. The format follows
   file's own episodes or tracks as before. The column, its filter, its sort, and an export give the same
   number, which changes when you turn a connection on or off, change Metadata Priority, or put another
   source first for a title.
+- **UI — A row of Staged Files reads from its top, with the file name first.** The file name, the
+  checkbox, the size, the date, and the buttons all start on the row's first line, however tall the
+  row is. The file name comes first with more room, and the task, its run, and the tags stand under
+  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
+  The percentage and the bar show only where the new file's size differs by more than 1 percent, and
+  the date has a column and a heading of its own.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1415,6 +1421,10 @@ All notable changes to this project are documented here. The format follows
   both, and Compare in the Task Monitor opened with a message that the file could not be read. Compare
   now reads the version where it is now and names it by its new name, for a video, a song, and a subtitle
   file, and for the parts of a split.
+- **Tasks — The Staged button counts every waiting file while a run still works.** A file that waited
+  for your approval was left out of the number in the top bar until its run ended, and the number on
+  the Staged Files page counted a file that a split or a join was still putting in place. The button,
+  the page, its chips, and the Task Dashboard now count the same files.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you
