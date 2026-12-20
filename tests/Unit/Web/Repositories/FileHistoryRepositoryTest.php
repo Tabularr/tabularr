@@ -17,6 +17,7 @@ use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
 use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FileHistoryRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
 use Tests\Support\Json\JsonErrorText;
@@ -780,6 +781,47 @@ final class FileHistoryRepositoryTest extends TestCase
             self::assertCount(512, $payload['files']);
             self::assertContains($seed, array_column($payload['files'], 'id'));
         }
+    }
+
+    /**
+     * Two files at one path are versions of one file when the second took the place of the first. A
+     * file renamed away from a path, or to it, is not the version beside it, as a trailer renamed to
+     * a new name is not the trailer that came to its old one. Each row of `$rows` has a line of its
+     * own, so only the path can join them.
+     *
+     * @param list<array{string, string, string, string|null, string|null}> $rows Name, content, created, deleted, and reason.
+     * @param list<int> $versions The rows the history of the last one holds, by their number from 1.
+     */
+    #[DataProvider('filesOfOnePath')]
+    public function testAFileARenameTookFromAPathOrBroughtToItIsNotTheVersionBesideIt(array $rows, array $versions): void
+    {
+        foreach ($rows as $index => [$name, $content, $created, $deleted, $reason]) {
+            $line = 100 + $index;
+            $this->db->exec("INSERT INTO media_items (id, media_title_id, kind) VALUES ($line, $line, 'extra')");
+            $this->db->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, edge_hash, created_at, deleted_at, deleted_reason)
+                VALUES (" . ($index + 1) . ", $line, '/lib/Film/Trailers/$name', '$name', 'mkv', 5, '$content', '$created', " . ($deleted === null ? 'NULL' : "'$deleted'") . ', ' . ($reason === null ? 'NULL' : "'$reason'") . ')');
+        }
+
+        $history = self::assertSucceeded($this->makeRepo()->fetchFileHistoryByMediaFileId(count($rows)));
+
+        $own = array_column(array_filter($history['files'], static fn(array $file): bool => $file['line'] === FileHistoryIdentities::OWN_LINE), 'id');
+        sort($own);
+        self::assertSame($versions, $own);
+    }
+
+    /** @return iterable<string, array{list<array{string, string, string, string|null, string|null}>, list<int>}> */
+    public static function filesOfOnePath(): iterable
+    {
+        $one = '2026-12-01 10:00:00';
+        $two = '2026-12-02 10:00:00';
+        $three = '2026-12-03 10:00:00';
+        yield 'replaced at its path' => [[['a.mkv', 'A', $one, $two, 'changed'], ['a.mkv', 'B', $two, null, null]], [1, 2]];
+        yield 'gone, then another at its path' => [[['a.mkv', 'A', $one, $two, 'missing'], ['a.mkv', 'B', $three, null, null]], [1, 2]];
+        yield 'renamed away, then another at its path' => [[['a.mkv', 'A', $one, $two, 'renamed'], ['b.mkv', 'A', $two, null, null], ['a.mkv', 'B', $three, null, null]], [3]];
+        yield 'moved away, then another at its path' => [[['a.mkv', 'A', $one, $two, 'moved'], ['a.mkv', 'B', $three, null, null]], [2]];
+        yield 'gone, then another renamed to its path' => [[['a.mkv', 'A', $one, $two, 'missing'], ['b.mkv', 'B', $one, $three, 'renamed'], ['a.mkv', 'B', $three, null, null]], [3]];
+        yield 'renamed away and the same file back' => [[['a.mkv', 'A', $one, $two, 'renamed'], ['a.mkv', 'A', $three, null, null]], [1, 2]];
+        yield 'replaced once more after a rename to the path' => [[['a.mkv', 'A', $one, $two, 'missing'], ['b.mkv', 'B', $one, $two, 'renamed'], ['a.mkv', 'B', $two, $three, 'changed'], ['a.mkv', 'C', $three, null, null]], [3, 4]];
     }
 
     /** A refused source read keeps its database error and permits a later read. */

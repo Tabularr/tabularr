@@ -305,7 +305,8 @@ class FileHistoryRepository
      *   (a) A lineage edge, pairing media_file_id with new_media_file_id, recorded durably
      *       in media_file_events and, while still fresh, in runtime.job_files.
      *   (b) A shared file_path, from an in-place replacement, or from a file that went
-     *       missing and was later restored at the same path.
+     *       missing and was later restored at the same path, but not from a file that came to
+     *       the path, or left it, by a rename.
      *   (c) The same media_item, which is the line of versions of one file. Where an item of
      *       no episode holds several live files, it is not one line, and its primary media
      *       files are split by parsed entry.
@@ -532,9 +533,14 @@ class FileHistoryRepository
     }
 
     /**
-     * Ids of media_files that share a non-empty file_path with any of $ids. They are
-     * different versions of the same slot, such as a soft-deleted row and the live row that
-     * replaced it in place.
+     * Ids of the files that followed one another at a path with any of $ids, such as a
+     * soft-deleted row and the live row that replaced it in place.
+     *
+     * A rename or a move takes a file away from its path, so a file that arrives there later is
+     * another file, and a file that a rename brought to a path is not the next version of the one
+     * that left it. Neither joins the two, unless their size and edge hash are the same. A file
+     * that a rename brought has a row closed as renamed or moved at another path in the second its
+     * own row was written, with the same size and edge hash.
      *
      * @param list<int> $ids
      * @return list<int>
@@ -546,15 +552,23 @@ class FileHistoryRepository
             return [];
         }
 
-        $idRun = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $allocator = new SqlPlaceholderAllocator();
+        $idRun = SqlBoundValues::of($ids, $allocator, SQLITE3_INTEGER);
+        $reasons = SqlBoundValues::of([DeleteReason::RENAMED, DeleteReason::MOVED], $allocator, SQLITE3_TEXT);
 
         $fetch = $this->sqliteStatementRunner->fetchAll(
-            "SELECT id FROM media_files
-              WHERE file_path <> ''
-                AND file_path IN (
+            "SELECT at_path.id, at_path.file_path, at_path.file_size || ':' || COALESCE(hex(at_path.edge_hash), '') AS content,
+                    COALESCE(at_path.deleted_reason IN ({$reasons->sql}), 0) AS left_by_rename,
+                    EXISTS (SELECT 1 FROM media_files o
+                             WHERE o.deleted_at = at_path.created_at AND o.file_size = at_path.file_size AND o.edge_hash = at_path.edge_hash
+                               AND o.id < at_path.id AND o.file_path <> at_path.file_path AND o.deleted_reason IN ({$reasons->sql})) AS came_by_rename
+               FROM media_files at_path
+              WHERE at_path.file_path <> ''
+                AND at_path.file_path IN (
                     SELECT file_path FROM media_files WHERE id IN ({$idRun->sql}) AND file_path <> ''
-                )",
-            $idRun->bindings,
+                )
+              ORDER BY at_path.file_path, at_path.id",
+            [...$idRun->bindings, ...$reasons->bindings],
             'fetchSamePathNeighbors',
             LogCategory::forClass(self::class),
         );
@@ -562,15 +576,34 @@ class FileHistoryRepository
             return [];
         }
 
-        $out = [];
+        $runs = [];
+        $before = null;
         foreach ($fetch->getValue() as $row) {
             $id = RowCast::int($row['id'] ?? null);
-            if ($id > 0) {
-                $out[$id] = true;
+            if ($id < 1) {
+                continue;
+            }
+            $path = RowCast::string($row['file_path'] ?? null);
+            $content = RowCast::string($row['content'] ?? null);
+            $follows = $before !== null && $before['path'] === $path
+                && ($before['content'] === $content || (!$before['left'] && RowCast::int($row['came_by_rename'] ?? null) === 0));
+            if ($follows) {
+                $runs[array_key_last($runs) ?? 0][] = $id;
+            } else {
+                $runs[] = [$id];
+            }
+            $before = ['path' => $path, 'content' => $content, 'left' => RowCast::int($row['left_by_rename'] ?? null) === 1];
+        }
+
+        $seeds = array_fill_keys($ids, true);
+        $out = [];
+        foreach ($runs as $run) {
+            if (array_intersect_key($seeds, array_fill_keys($run, true)) !== []) {
+                array_push($out, ...$run);
             }
         }
 
-        return array_map('intval', array_keys($out));
+        return $out;
     }
 
     /**
