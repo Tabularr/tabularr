@@ -43,13 +43,13 @@ help:
 
 ## Choose a preset
 
-*Columns* in the toolbar lists your column presets, with a search box once there are more than ten. *Default* is the built-in set of columns the table shows until you save a preset of your own. [*Posters View*](views.md#what-the-titles-sort-by) remembers its own preset separately, and shows its columns after its five fixed ones. The table opens on the preset you used last, and {setting:ui.default_column_preset} on {page:Settings.MediaTable} can name a fixed one instead.
+*Columns* in the toolbar lists your column presets, with a search box once there are more than ten. *Built-In Columns* is the set of columns Tabularr comes with, which the table shows until you save a preset of your own. [*Posters View*](views.md#what-the-titles-sort-by) remembers its own preset separately, and shows its columns after its five fixed ones. The table opens on the preset you used last, and {setting:ui.default_column_preset} on {page:Settings.MediaTable} can name a fixed one instead.
 
-*Default* shows the file name, *Year*, *Resolution*, *Video Codec*, *File Type*, *File Size*, and *File Modified*. In a view of music libraries alone it leaves out *Resolution* and *Video Codec*, which music files do not have, as [Columns for one kind of file](#columns-for-one-kind-of-file) explains. A preset you saved keeps its own columns. The first scan of a library fills the year from each folder's name and reads the resolution and the codec from each file, so these columns have values before any connection is set up. Where a folder's name holds no year, *Year* shows the year TMDB or TVDB gives the title once one of them matches it, and *Release Date* shows that provider's date, while *Bulk Rename*, NFO files, and your apps get the year and the date only after you confirm the match in [Metadata Matches](metadata-matches.md). *File Type* names each file the way Windows Explorer names its type, such as MKV Video, FLAC Audio, SRT Subtitle, JPG Image, or NFO File. A file whose extension Tabularr doesn't know shows the extension in capitals and the word File, such as XYZ File, and a folder's row in *Folder View* shows Folder. A sort by *File Type* puts the files without an extension, whose type is File, ahead of every other type.
+*Built-In Columns* shows the file name, *Year*, *Resolution*, *Video Codec*, *File Type*, *File Size*, and *File Modified*. In a view of music libraries alone it leaves out *Resolution* and *Video Codec*, which music files do not have, as [Columns for one kind of file](#columns-for-one-kind-of-file) explains. A preset you saved keeps its own columns. The first scan of a library fills the year from each folder's name and reads the resolution and the codec from each file, so these columns have values before any connection is set up. Where a folder's name holds no year, *Year* shows the year TMDB or TVDB gives the title once one of them matches it, and *Release Date* shows that provider's date, while *Bulk Rename*, NFO files, and your apps get the year and the date only after you confirm the match in [Metadata Matches](metadata-matches.md). *File Type* names each file the way Windows Explorer names its type, such as MKV Video, FLAC Audio, SRT Subtitle, JPG Image, or NFO File. A file whose extension Tabularr doesn't know shows the extension in capitals and the word File, such as XYZ File, and a folder's row in *Folder View* shows Folder. A sort by *File Type* puts the files without an extension, whose type is File, ahead of every other type.
 
 ### Columns for one kind of file
 
-Some columns hold a value only for one kind of file. A music file has no resolution or video codec, and a movie or an episode has no album. *Default* and the column presets Tabularr ships mark such a column as a video column or a music column, so a view whose libraries cannot hold that kind of file leaves the column out rather than show a column of dashes.
+Some columns hold a value only for one kind of file. A music file has no resolution or video codec, and a movie or an episode has no album. *Built-In Columns* and the column presets Tabularr ships mark such a column as a video column or a music column, so a view whose libraries cannot hold that kind of file leaves the column out rather than show a column of dashes.
 
 - A video column, such as *Resolution*, *Video Codec*, or *HDR Format*, shows in a view that holds a movie library, a series library, or a library of *Other* paths, and stays out of a view of music libraries alone.
 - A music column, such as *Album* or *Track Title*, shows in a view that holds a music library or a library of *Other* paths, and stays out of a view of movie and series libraries alone.
@@ -57,9 +57,9 @@ Some columns hold a value only for one kind of file. A music file has no resolut
 
 A column that stays out of a view is left out of the table's widths and its sort too. A sort by that column, from the preset, from a header you clicked, or from {setting:ui.default_sort_field}, gives way to the default sort in that view. When you move to a library that can hold the column's kind of file, the column comes back where the preset puts it, with its width and its sort.
 
-A preset you build with *New Preset* shows every column it holds, in every library. A copy of *Default* or of a preset Tabularr ships, saved under a new name, keeps the marks of the columns it copied. A preset file carries a column's mark as `shows_for`, with the value `video` or `music`.
+A preset you build with *New Preset* shows every column it holds, in every library. A copy of *Built-In Columns* or of a preset Tabularr ships, saved under a new name, keeps the marks of the columns it copied. A preset file carries a column's mark as `shows_for`, with the value `video` or `music`.
 
-A saved preset whose columns Tabularr cannot read, such as one a newer version of Tabularr wrote with columns this version does not know, opens with the columns of *Default*. A warning above the table names the preset and says what to do: choose another preset in *Columns*, or choose the columns you want and save them under the preset's name again.
+A saved preset whose columns Tabularr cannot read, such as one a newer version of Tabularr wrote with columns this version does not know, opens with the columns of *Built-In Columns*. A warning above the table names the preset and says what to do: choose another preset in *Columns*, or choose the columns you want and save them under the preset's name again.
 
 A column preset only changes how the table looks. The filter, the library, and the folder stay as they are.
 
@@ -222,7 +222,7 @@ The menu beside *Preset* in the builder has the rest. This section and the ones 
 
 | Item | Does |
 |---|---|
-| *New Preset* | Starts a new preset with the columns of *Default* |
+| *New Preset* | Starts a new preset with the columns of *Built-In Columns* |
 | *Duplicate Preset* | Copies the open preset under a new name |
 | *Merge Presets* | [Saves several presets as one](#merge-presets) |
 | *Save as New* | Saves the columns in the builder under a name you type and shows that preset. The open preset keeps its saved columns |

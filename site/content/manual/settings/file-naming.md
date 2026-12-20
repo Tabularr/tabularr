@@ -59,7 +59,7 @@ A version tag is a short token in a file's name, such as `TBv1`, that marks the 
 | {setting:tasks.version_tag.enabled} | When this setting is on, new runs add the tag unless a run turns it off. It is off on a new install, and each run can still turn it on. |
 | {setting:tasks.version_tag.prefix} | The letters before `v` and the number, so `TB` gives `TBv1`. After you change the prefix, Tabularr no longer recognizes a tag written with the earlier one, so that tag stays as it is and the next change adds a tag with the new prefix beside it, as in `[TBv1][CMv1]`. Choose the prefix before the first run. |
 | {setting:tasks.version_tag.wrap} | How the tag is written: *Brackets* as `[TBv1]`, *Parentheses* as `(TBv1)`, *Dotted* between two dots, *Space* on its own, or *Automatic*, which follows the *Custom Formats* token of the file's format below. |
-| {setting:tasks.version_tag.placement} | Where a new tag goes: the *Custom Formats Slot*, before or after the quality, before the release group, or at the *End of Filename*. *Automatic* follows the layout. A tag already in the name stays where it is, and only its number goes up. |
+| {setting:tasks.version_tag.placement} | Where a new tag goes: the *Custom Formats Slot*, before or after the quality, before the release group, or at the *End of Filename*. *Automatic* follows the file's format below. A tag already in the name stays where it is, and only its number goes up. |
 
 The *Sample* under *Placement* shows an episode's file name with the tag, written as these settings and the *Standard Episode Format* below say, so a change to *Wrap* or *Placement* shows right next to it. It includes changes you haven't saved yet.
 
@@ -105,4 +105,4 @@ Both settings are advanced, and need a Sonarr or Radarr connection.
 
 ### Sonarr or Radarr renamed the tag away
 
-The custom format for that version number is missing, or the layout has no *Custom Formats* token. Create the formats again after raising {setting:tasks.version_tag.servarr_format_count}, and add `{Custom Formats}` to the naming format in Sonarr or Radarr.
+The custom format for that version number is missing, or the file's format has no *Custom Formats* token. Create the formats again after raising {setting:tasks.version_tag.servarr_format_count}, and add `{Custom Formats}` to the naming format in Sonarr or Radarr.

@@ -31,7 +31,7 @@ A container that falls short of the picture is reported and left as it was, beca
 
 1. It reads the file's lengths from MediaInfo, from the library or from the file itself.
 2. When the container or the video has no length, it remuxes the file in its own container: an MKV with mkvmerge, any other with FFmpeg. A remux writes both lengths.
-3. It reads the lengths again. A file where nothing runs past the video by more than *Duration Difference Tolerance* is done, and one whose container ends before the video by more than that is reported. One that runs past by more than *Auto-trim Limit* is reported and left as it was.
+3. It reads the lengths again. A file where nothing runs past the video by more than *Duration Difference Tolerance* is done, and one whose container ends before the video by more than that is reported. One that runs past by more than *Auto-Trim Limit* is reported and left as it was.
 4. On an MKV with SRT or ASS subtitles, in any language, it cuts them at the video's end. A line that starts after the end is dropped, and one that spans it is shortened. When nothing then runs past the video, the result is kept and the task is done.
 5. Otherwise FFmpeg copies the file, with the subtitles cut in step 4, and stops every track at the video's length. That drops the sound and the subtitle lines after it. When the copy's container or a track still runs past, it cuts one second shorter and tries again, up to five times.
 6. It keeps what could be read of a file that cannot be read whole, and its line says that a part could not be read.
@@ -59,15 +59,15 @@ An MKV needs {setting:tools.mkvmerge_path} to remux and to trim its subtitles, a
 
 The default of 10 seconds leaves alone the small gaps most files have, such as an audio track a second longer than the picture. It matches the default *Track Overrun Tolerance* of {task:ced1521b}.
 
-### Auto-trim Limit
+### Auto-Trim Limit
 
-A gap of a minute or more usually means the file is damaged rather than cut short, and cutting it to the picture's length might lose a scene. A subtitle track that runs on that far past the video may be the wrong subtitle, such as one made for a longer cut of the film or for another episode, and cutting its end would leave lines that do not match the picture. Such a file is reported, so you can look at it. Raise *Auto-trim Limit* once you have.
+A gap of a minute or more usually means the file is damaged rather than cut short, and cutting it to the picture's length might lose a scene. A subtitle track that runs on that far past the video may be the wrong subtitle, such as one made for a longer cut of the film or for another episode, and cutting its end would leave lines that do not match the picture. Such a file is reported, so you can look at it. Raise *Auto-Trim Limit* once you have.
 
 ## What it skips
 
 <!-- task:skips 8721b91f -->
 
-A file the remux settles reports the remux, not a skip. The same holds when the remux leaves a difference over *Auto-trim Limit*, or a container that ends before the video.
+A file the remux settles reports the remux, not a skip. The same holds when the remux leaves a difference over *Auto-Trim Limit*, or a container that ends before the video.
 
 ## What overrides it
 

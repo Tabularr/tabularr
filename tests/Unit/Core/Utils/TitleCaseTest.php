@@ -25,6 +25,8 @@ final class TitleCaseTest extends TestCase
         yield 'a small word in a compound' => ['burn-in at 480p', 'Burn-in at 480p'];
         yield 'a small word in a last compound' => ['install add-on', 'Install Add-On'];
         yield 'a part after a prefix' => ['re-read absolute numbers', 'Re-read Absolute Numbers'];
+        yield 'auto, which stands alone' => ['title folder auto-expand depth', 'Title Folder Auto-Expand Depth'];
+        yield 'auto with a capital left out' => ['Auto-scan Folders', 'Auto-Scan Folders'];
         yield 'a prefix before a fixed spelling' => ['re-MediaInfo', 'Re-MediaInfo'];
         yield 'a prefix before a proper noun' => ['remove non-English audio', 'Remove Non-English Audio'];
         yield 'inner capitals' => ['update MediaInfo', 'Update MediaInfo'];

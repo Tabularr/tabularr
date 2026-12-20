@@ -142,8 +142,8 @@ final class UpdateSettingsChannelTest extends TestCase
         self::assertSame(
             [
                 'Follows the Beta channel, which this build of Tabularr came from.',
-                'Follows the Beta channel by its name, even after this build of Tabularr stops coming from it.',
-                'Follows the Nightly channel, which this build of Tabularr has no name for.',
+                'Stays on the Beta channel, even after you install a version from another channel.',
+                'Follows the Nightly channel, which is not the one this build of Tabularr came from.',
             ],
             array_column(UpdateSettings::choicesFor('beta', 'nightly'), 'description'),
         );

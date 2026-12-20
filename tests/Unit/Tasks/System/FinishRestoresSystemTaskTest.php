@@ -140,8 +140,10 @@ final class FinishRestoresSystemTaskTest extends TestCase
         $client->expects(self::exactly(6))->method('requests')->willReturnCallback(
             static function (Connection $connection, string $url, array $updates) use (&$sent): MediaServerRequests {
                 self::assertSame([['path' => '/srv/Show {tvdb-123}', 'type' => MediaServerUpdateType::Created]], $updates);
-                return new MediaServerRequests([static function () use ($connection, &$sent): void {
+                return new MediaServerRequests([static function () use ($connection, &$sent): null {
                     $sent[] = $connection->id;
+
+                    return null;
                 }]);
             },
         );

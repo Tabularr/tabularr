@@ -1110,6 +1110,7 @@ final class MediaServerSyncPipelineTest extends TestCase
             new ResultHandler($logger),
             $logger,
             new \Tests\Support\MediaServer\NoKeptOrderReads(),
+            new \Tests\Support\MediaServer\NoLeftFolders(),
         );
         $adapter = self::createStub(\App\MediaServer\Sync\MediaServerSyncAdapter::class);
         $adapter->method('openWalk')->willReturn(new stdClass());
@@ -1200,6 +1201,7 @@ final class MediaServerSyncPipelineTest extends TestCase
             new ResultHandler($logger),
             $logger,
             new \Tests\Support\MediaServer\NoKeptOrderReads(),
+            new \Tests\Support\MediaServer\NoLeftFolders(),
         );
         $adapter = self::createStub(\App\MediaServer\Sync\MediaServerSyncAdapter::class);
         $adapter->method('openWalk')->willReturn(new stdClass());

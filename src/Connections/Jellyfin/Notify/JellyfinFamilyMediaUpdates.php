@@ -26,10 +26,12 @@ use App\MediaServer\Notify\MediaServerUpdateType;
  * such a path is left out of {@see send()} unless a person asked for the rescan, and the path and the
  * work that asked are logged. A title folder that holds another library's folder, as a series whose
  * season folder is a library of its own, is sent, because these servers read it as that one title in
- * the library that holds it, and a folder that holds a library's folder and lies in no library is
- * left out, because no library holds a title there ({@see LibraryFolderGuard::wholeLibraryAt()}). {@see sendWholeLibrary()} sends the
- * folders of one library, and only {@see JellyfinFamilyNotifyClient} calls it, for the request it
- * holds for the end of a run. The folders are the `Locations` of `/Library/VirtualFolders`, kept for
+ * the library that holds it. So is a title folder that is another library's own folder, as a library
+ * over one series' folder, where the update names it as its `title` and a library holds it below its
+ * own folder. A folder that holds a library's folder and lies in no library is left out, because no
+ * library holds a title there ({@see LibraryFolderGuard::wholeLibraryAt()}).
+ * {@see sendWholeLibrary()} sends the folders of one library, and only
+ * {@see JellyfinFamilyNotifyClient} calls it, for the request it holds for the end of a run. The folders are the `Locations` of `/Library/VirtualFolders`, kept for
  * {@see KEEP_SECONDS}. When the server does not list them, nothing can be checked, so no path is
  * sent either. A rescan a person asked for needs no list, because these servers have no forced
  * refresh. A client that builds its request before it sends it asks {@see kept()} first, so the work
@@ -54,7 +56,7 @@ final class JellyfinFamilyMediaUpdates
     /**
      * Tells the server the paths changed, without those that would scan a whole library.
      *
-     * @param list<array{path: string, type: MediaServerUpdateType}> $updates
+     * @param list<array{path: string, type: MediaServerUpdateType, title?: string}> $updates `title` is the folder of the title the path is or lies in, as the server names it
      * @return Result<null>
      */
     public function send(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): Result
@@ -67,7 +69,10 @@ final class JellyfinFamilyMediaUpdates
             return Result::success('', LogLevel::Debug);
         }
 
-        return $this->apiClient->notifyLibraryUpdates($baseUrl, $connection->apiKey, $kept->getValue());
+        return $this->apiClient->notifyLibraryUpdates($baseUrl, $connection->apiKey, array_map(
+            static fn(array $update): array => ['path' => $update['path'], 'type' => $update['type']],
+            $kept->getValue(),
+        ));
     }
 
     /**
@@ -87,12 +92,12 @@ final class JellyfinFamilyMediaUpdates
     }
 
     /**
-     * The updates without those whose path would scan a whole library, a library's own folder or a
-     * folder in no library that holds one, each of which is logged with its path and the work that
-     * asked.
+     * The updates without those whose path would scan a whole library, a library's own folder that is
+     * no title's folder in another library or a folder in no library that holds one, each of which is
+     * logged with its path and the work that asked.
      *
-     * @param list<array{path: string, type: MediaServerUpdateType}> $updates
-     * @return Result<list<array{path: string, type: MediaServerUpdateType}>>
+     * @param list<array{path: string, type: MediaServerUpdateType, title?: string}> $updates
+     * @return Result<list<array{path: string, type: MediaServerUpdateType, title?: string}>>
      */
     public function kept(Connection $connection, string $baseUrl, array $updates, MediaServerSender $sender): Result
     {
@@ -106,7 +111,7 @@ final class JellyfinFamilyMediaUpdates
         $folders = array_merge(...$libraries->getValue());
         $kept = [];
         foreach ($updates as $update) {
-            if (LibraryFolderGuard::wholeLibraryAt($update['path'], $folders) === null) {
+            if (LibraryFolderGuard::wholeLibraryAt($update['path'], $folders, isset($update['title']) && LibraryFolderGuard::isFolder($update['path'], $update['title'])) === null) {
                 $kept[] = $update;
                 continue;
             }
@@ -114,6 +119,37 @@ final class JellyfinFamilyMediaUpdates
         }
 
         return Result::successWithArray($kept, '', LogLevel::Debug);
+    }
+
+    /**
+     * The folders of each library that holds the title and that Emby does not read when it is sent the
+     * title's folder, because that folder is another library's own folder and Emby reads a path in the
+     * innermost library that holds it. None on Jellyfin, which reads the title in the library that
+     * holds it.
+     *
+     * @param list<non-empty-list<string>> $libraries
+     * @return list<non-empty-list<string>>
+     */
+    public static function librariesMissing(Connection $connection, ?string $title, array $libraries): array
+    {
+        $isOwnFolder = $title !== null && $connection->type !== 'jellyfin'
+            && array_any($libraries, static fn(array $folders): bool => array_any($folders, static fn(string $folder): bool => LibraryFolderGuard::isFolder($title, $folder)));
+
+        return $isOwnFolder ? self::librariesHolding($title, $libraries) : [];
+    }
+
+    /**
+     * The folders of each library that holds the path below its own folder.
+     *
+     * @param list<non-empty-list<string>> $libraries
+     * @return list<non-empty-list<string>>
+     */
+    public static function librariesHolding(string $path, array $libraries): array
+    {
+        return array_values(array_filter($libraries, static fn(array $folders): bool => array_any(
+            $folders,
+            static fn(string $folder): bool => LibraryFolderGuard::holds($folder, $path),
+        )));
     }
 
     /**

@@ -83,7 +83,7 @@ final class VersionTagSettingsController
 
         $payload = $fetched->getValue();
 
-        return $this->pullJson(true, 'Pulled from ' . $payload['connectionName'] . '.', 'success', 200, [
+        return $this->pullJson(true, 'Copied from ' . $payload['connectionName'] . '.', 'success', 200, [
             'layout'         => $payload['layout'],
             'connectionName' => $payload['connectionName'],
             'formats'        => $payload['formats'],

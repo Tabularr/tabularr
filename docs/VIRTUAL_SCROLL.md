@@ -195,7 +195,7 @@ row arrives present and unchanged, so no block waits on a share. Check Files on 
   reader scrolls and stops, so a slow share is not asked on every answer. A scroll while the
   check was out counts as that scroll. A new grid, after a filter, a sort, or a view change, asks
   about them on its first rest, because it may not scroll.
-- The files found missing or changed go to `ChangedFolderScan::queue()`, which queues Auto-scan
+- The files found missing or changed go to `ChangedFolderScan::queue()`, which queues Auto-Scan
   Folders with Changed Files for their folders. The queue writes the main database, so the
   controller hands it to `Response::afterSend()`, and `WebKernel::runAfterSend()` runs it once the
   client has the answer. A writer holding the main database then delays the PHP thread, up to the

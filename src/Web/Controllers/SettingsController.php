@@ -156,19 +156,19 @@ class SettingsController
         $filterPresets = [];
         $stylePresets = [];
         $libraries = [];
-        $cpResult = $this->uiPresetRepository->getColumnPresets();
+        $cpResult = $this->uiPresetRepository->getColumnPresets()->log($this->resultHandler, __METHOD__);
         if ($cpResult->isSuccess()) {
             $columnPresets = $cpResult->getValue()['presets'] ?? [];
         }
-        $fpResult = $this->uiPresetRepository->getFilterPresets();
+        $fpResult = $this->uiPresetRepository->getFilterPresets()->log($this->resultHandler, __METHOD__);
         if ($fpResult->isSuccess()) {
             $filterPresets = $fpResult->getValue()['presets'] ?? [];
         }
-        $spResult = $this->uiPresetRepository->getStylePresets();
+        $spResult = $this->uiPresetRepository->getStylePresets()->log($this->resultHandler, __METHOD__);
         if ($spResult->isSuccess()) {
             $stylePresets = $spResult->getValue()['presets'] ?? [];
         }
-        $libResult = $this->libraryRepository->listLibraries();
+        $libResult = $this->libraryRepository->listLibraries()->log($this->resultHandler, __METHOD__);
         if ($libResult->isSuccess()) {
             $libraries = $libResult->getValue();
         }
@@ -180,6 +180,7 @@ class SettingsController
             'filterPresets' => $filterPresets,
             'stylePresets'  => $stylePresets,
             'libraries'     => $libraries,
+            'listsRead'     => ['column' => $cpResult->isSuccess(), 'filter' => $fpResult->isSuccess(), 'style' => $spResult->isSuccess(), 'library' => $libResult->isSuccess()],
             'client_mounts' => $this->config->getMountMap()->all(),
             'client_filesystem' => $this->config->getMountMap()->clientFilesystem()->value,
             'transcodeDirDefault' => PathNormalizer::forDisplay($this->config->getTranscodeDir()),

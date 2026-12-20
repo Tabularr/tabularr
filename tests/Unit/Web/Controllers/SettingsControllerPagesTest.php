@@ -321,6 +321,7 @@ final class SettingsControllerPagesTest extends TestCase
         self::assertSame([['id' => 'f1']], $data['filterPresets']);
         self::assertSame([['id' => 's1']], $data['stylePresets']);
         self::assertSame([['id' => 1, 'name' => 'Movies']], $data['libraries']);
+        self::assertSame(['column' => true, 'filter' => true, 'style' => true, 'library' => true], $data['listsRead']);
         self::assertSame('/data/transcode', $data['transcodeDirDefault']);
     }
 
@@ -347,6 +348,7 @@ final class SettingsControllerPagesTest extends TestCase
         self::assertSame([], $data['filterPresets']);
         self::assertSame([], $data['stylePresets']);
         self::assertSame([], $data['libraries']);
+        self::assertSame(['column' => false, 'filter' => false, 'style' => false, 'library' => false], $data['listsRead'], 'The page keeps a stored default whose list it could not read.');
     }
 
     /**

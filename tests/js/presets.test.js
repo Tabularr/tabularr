@@ -337,6 +337,39 @@ describe("the tab's unsaved change to a column preset", () => {
             .toEqual([['__none__', undefined], ['5', 'Shows the codecs.'], ['6', undefined]]);
     });
 
+    it('lists Built-In Columns beside a preset a person gave the same name, and each keeps its own choice', async () => {
+        hold();
+        clearColumnDraft();
+        window.appState.columnPresets = [{id: '7', name: 'Built-In Columns', columns: SAVED}];
+        window.appState.currentColumnPresetId = '__none__';
+        document.getElementById('column-preset-id').value = '__none__';
+        renderColumnPresetSelect();
+        const combo = getCombobox('column-preset-combo');
+        expect(combo.getOptions().map((option) => [option.value, option.label]))
+            .toEqual([['__none__', 'Built-In Columns'], ['7', 'Built-In Columns']]);
+        await selectColumnPreset('7');
+        expect(document.getElementById('column-preset-id').value).toBe('7');
+        await selectColumnPreset('__none__');
+        expect(document.getElementById('column-preset-id').value).toBe('__none__');
+    });
+
+    it('names Built-In Columns when a person leaves its changed columns', async () => {
+        const bootstrap = window.mediaUiBootstrap;
+        window.mediaUiBootstrap = {...bootstrap, builtInColumns: {__none__: SAVED}};
+        hold();
+        clearColumnDraft();
+        window.appState.currentColumnPresetId = '__none__';
+        document.getElementById('column-preset-id').value = '__none__';
+        setTabColumns(withHighlightToggled(tabColumns(), 'file.filename'));
+        const switching = selectColumnPreset('6');
+        await settle();
+        expect(document.querySelector('.confirm-dialog__message').textContent)
+            .toBe("Switching presets discards this tab's column changes to Built-In Columns.");
+        document.querySelector('.confirm-dialog__ok').click();
+        await switching;
+        window.mediaUiBootstrap = bootstrap;
+    });
+
     it('is asked about before another preset is shown, and kept on Cancel', async () => {
         hold();
         const combo = getCombobox('column-preset-combo');
