@@ -673,6 +673,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The run that staged a rejected file offers Allow Again on its row.** After Reject with
+  Skip on Later Runs, the file's row in the run that staged it offers Allow Again for as long as the
+  task passes over the file, so the file can run again without first waiting for a later run to skip
+  it. The button leaves that row in every open tab once Allow Again on any run, or Return to Staged
+  Files on the Trash page, lets the task process the file again. Reject's question now names that row.
+- **Tasks — Staged Files and the top bar read at most once a second while a fast run stages files.**
+  While a run stages several files a second, an open Staged Files page reads its list at most once a
+  second and once more when the run stops staging, and a hidden tab reads once when it is shown
+  again, so many open tabs no longer read the list for every file.
+- **UI — A conversion's report on Staged Files leaves out the sentence about its sizes.** The row
+  shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux there no longer repeats
+  them as "4.49 GB to 4.47 GB, about the same size". The task monitor, which shows no sizes, keeps it.
+- **UI — The Metadata Matches page reads its counts again when it reconnects.** The heading, the
+  views' counts, and the Matches list read again once when a page reconnects to Tabularr, such as
+  after a restart, so they no longer show the counts from before. The open card, the place on the
+  page, and the focus stay as they are.
 - **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
   They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
   counted more people than its page shows, and they went on counting the cast of a media server that is
