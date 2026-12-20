@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\ProviderSetup\ProviderRequest;
@@ -91,11 +92,14 @@ final class PlexProviderController
     private function noted(ProviderRequest $note, Response $response): Response
     {
         $this->requests->record($note)->log($this->resultHandler, __METHOD__);
+        $numbers = count($note->fileEpisodes) > 1
+            ? ' ' . EpisodeCode::ofFile($note->fileEpisodes)
+            : ($note->season === null ? '' : ' season ' . $note->season) . ($note->episode === null ? '' : ' episode ' . $note->episode);
         Result::success(sprintf(
             'Plex on %s asked %s%s and got %d: %s',
             $note->server !== '' ? $note->server : 'a server with no name',
             $note->kind,
-            $note->titleId === null ? '' : ' of title ' . $note->titleId . ($note->season === null ? '' : ' season ' . $note->season) . ($note->episode === null ? '' : ' episode ' . $note->episode),
+            $note->titleId === null ? '' : ' of title ' . $note->titleId . $numbers,
             $response->getStatusCode(),
             $note->outcome->sentence($note->items),
         ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))->log($this->resultHandler, __METHOD__);

@@ -1159,7 +1159,9 @@ final class RuntimeSchema
      * was asked by the app's own title id, season, and episode, the name Plex gave for a match, the
      * outcome, how many items were answered, the key of the Plex connection whose address the
      * request came from, or '' for any other caller, and the ID Plex asked by, which is the key of an
-     * item without its signature or the GUID Plex sent with a match. It never holds an address, a
+     * item without its signature or the GUID Plex sent with a match. `episodes_json` holds every episode
+     * of a match for a file of more than one, as pairs of season and number, and `season` and
+     * `episode` then hold the first. It never holds an address, a
      * token, or a body. Each insert keeps the newest rows of its caller up to a cap, so one caller
      * cannot push out another's, and Prune History and Logs deletes rows older than seven days.
      *
@@ -1182,7 +1184,8 @@ final class RuntimeSchema
                 items      INTEGER NOT NULL DEFAULT 0,
                 connection_key TEXT NOT NULL DEFAULT '',
                 left_out_own_key INTEGER NOT NULL DEFAULT 0,
-                asked_id   TEXT
+                asked_id   TEXT,
+                episodes_json TEXT
             )",
             'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_provider_requests_asked ON mediaserver_provider_requests(asked_at)',
             'CREATE INDEX IF NOT EXISTS runtime.idx_mediaserver_provider_requests_server ON mediaserver_provider_requests(server_id, id)',

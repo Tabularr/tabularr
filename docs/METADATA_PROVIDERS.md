@@ -2481,7 +2481,8 @@ when that read fails, because it then cannot tell. A dry run still reads. `Provi
 
 `PlexProviderController` keeps each request it answers in `runtime.mediaserver_provider_requests`
 through `ProviderRequestLog`, a refusal for 413 included: the time, the ID and the name the server gave,
-what was asked by the app's title ID, season, and episode, the name Plex gave for a match, the ID it
+what was asked by the app's title ID, season, and episode, every episode of a match for a file of more
+than one in `episodes_json`, the name Plex gave for a match, the ID it
 asked by in `asked_id`, the outcome, how many items were answered, and the caller in `connection_key`.
 The ID is the item key without its signature, or the GUID that Plex sent with a match, so the list's
 Name or ID column says what Plex wanted even when the app does not have it. It keeps no address, secret, token, or

@@ -50,6 +50,7 @@ output identity contract, and the lab matrix that tests them on real mounts.
 | `putBackSetAsideSource()` | A source that a finish set aside under its `.move-finishing` name, in a process that ended before the delete, has its name again, so the caller's next step finds the file. |
 | `settleSetAsideSource()` | The same file, for the sweep of abandoned temp files: it is removed when the copy the ledger names is whole, and has its old name again when that copy is not. |
 | `isThere()` | Nothing changed. Whether a name is in its folder, read from the folder's listing as well, because an NFS client keeps finding a file at its old name for more than a minute after a process was killed in the middle of the rename. A name only the client still knows is renamed once, which the server refuses, so the client forgets it. |
+| `forgetFormerName()` | Nothing changed. Two paths that show one file, as the two names of a killed rename do on such a share, are each asked through `isThere()`, so a caller that decides by the file at a path decides right. Two files, and a path with no file, are told apart by the file number alone, so no folder is listed. |
 | `removeEmptyFile()` | A file the app emptied is gone, and one that holds anything stays. |
 | `opensForRewrite()` | Nothing changed. A file that refuses the rewrite, or one library access does, is known before a copy of it goes to the trash. |
 | `createDirectory()` | A folder and its missing parents, each taking its parent's group and mode, and the list of folders created so a failure can remove them. |

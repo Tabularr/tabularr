@@ -317,7 +317,7 @@ In Tabularr, *Last Asked* on {page:Settings.Metadata} first says how many season
 - The time and the server.
 - What Plex asked for.
 - *Name or ID*, the name Plex asked for, or the ID it asked by when it gave no name. Plex sends a name when it asks for a match and an ID when it asks for an item it matched before, so this shows what Plex wanted even when Tabularr does not have it. An item that Tabularr gave Plex reads as its kind and numbers, such as "Show 12, Season 3, Episode 4".
-- The show, the movie, or the episode, by its title in Tabularr.
+- The show, the movie, or the episode, by its title in Tabularr. A file of several episodes is listed with each of them, such as S02E18-E19.
 - What Tabularr answered, or why it answered nothing, such as that TVDB's text needs a key of your own.
 
 An answer that left fields out says how many, such as "Answered with 1 item. 2 fields were left out, because TVDB's text needs a key of your own in the TVDB connection." Choose a server or an answer above the list to see only those. The list keeps no address and no token.

@@ -525,7 +525,10 @@ names it, and every file of the ring keeps its name and says which one stopped i
 
 `FileTransfer::isThere()` reads those names. An NFS client keeps showing the old name of a file for more
 than a minute after a process was killed in the middle of the rename, and finds the file at both names,
-while a listing of the folder is right at once, so a name counts only while the folder lists it.
+while a listing of the folder is right at once, so a name counts only while the folder lists it. Undo,
+Restore File Version, the restore of a backup copy, Record Trash Moves, and Accept and Reject of a staged
+output call `FileTransfer::forgetFormerName()` for the two ends of a move that an earlier run may have been
+stopped in, before they decide by what is at either path.
 
 A claim is a mark on the run's own list row, so each such file is in the run's list while the
 claim holds it. A file the run lists, by its library ID or its path, takes the mark on its own
