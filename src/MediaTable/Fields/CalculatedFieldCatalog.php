@@ -7,6 +7,7 @@ namespace App\MediaTable\Fields;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Files\FileTypeService;
+use App\Core\Utils\NameMark;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Identity\SameIdentitySql;
 use App\Library\Scanner\FilmFileRoleParser;
@@ -1038,7 +1039,7 @@ final class CalculatedFieldCatalog
         ],
         'calc_entry.media_file_count'               => [
             'label'   => 'Media Files on This Episode / Track',
-            'help'    => 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. To find a file that holds several episodes, use Episodes in File.',
+            'help'    => 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. To find a file that holds several episodes, use ' . NameMark::OPEN . 'Episodes in File' . NameMark::CLOSE . '.',
             'type'    => 'integer',
             'derived' => 'entry_files',
             'sql'     => 'COALESCE(cef.media_file_count, 0)',

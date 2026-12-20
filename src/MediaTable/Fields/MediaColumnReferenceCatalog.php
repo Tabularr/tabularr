@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\SharedStrings;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 use App\Library\Extensions\FileTypeName;
 use App\Library\Files\LibraryOfPathSql;
@@ -1015,7 +1016,7 @@ class MediaColumnReferenceCatalog
                     $columns[$key]['preset_labels'] = self::SHIPPED_PRESET_LABELS[$key];
                 }
                 if (isset($meta['help'])) {
-                    $columns[$key]['help'] = $meta['help'];
+                    $columns[$key]['help'] = NameMark::plain($meta['help']);
                 }
             }
         }
@@ -1092,7 +1093,7 @@ class MediaColumnReferenceCatalog
                     'key'        => $column,
                     'label'      => $meta['label'],
                     'column_key' => $group . '.' . $column,
-                ] + (isset($meta['help']) ? ['help' => $meta['help']] : []);
+                ] + (isset($meta['help']) ? ['help' => NameMark::plain($meta['help'])] : []);
             }
 
             $groups[] = [
