@@ -78,7 +78,7 @@ final class SetupFeaturesStepTest extends SettingsControllerFixture
         $scanning = $this->settingsPage('pages/settings/scanning.php', fn(): mixed => $this->service(SettingsController::class)->scanning(new Request('GET', '/settings/scanning')));
         $row = $this->rowOf($scanning, SubtitleChecks::LIST_EMBEDDED_SETTING);
         self::assertStringContainsString('List Embedded Subtitles', $row);
-        self::assertStringContainsString(htmlspecialchars(NameMark::plain($embedded->description), ENT_QUOTES), $row);
+        self::assertStringContainsString(OptionName::marked($embedded->description), $row);
     }
 
     /** Setup saves nothing for a setting it does not show, so a person who turned it on keeps it on. */
