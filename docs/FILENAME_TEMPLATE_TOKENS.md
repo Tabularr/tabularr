@@ -80,9 +80,9 @@ Sonarr's Prefixed Range style writes it. `TemplateContextLoader` sets `lastepiso
 `lastabsolute` for such a file, and joins its episode titles with "and". The engine then
 renders `S{season:00}E{episode:00}` as `S01E01-E03` and `{absolute:000}` as `001-003`. The
 `E` or `x` right before `{episode}` starts the second number and keeps its case, so a
-template with no such letter skips the file. A file whose numbers have a gap gets no
-`lastepisode` and skips any template naming `{episode}`, because no range names 1 and 3
-alone.
+template with no such letter skips the file. A file whose numbers have a gap, or whose episodes
+are of two seasons, gets no `lastepisode` and skips any template naming `{episode}`, because no
+range names 1 and 3 alone, nor the last episode of one season and the first of the next.
 
 The range's first number is the lowest of the entries and its last the highest, whatever
 order the entries were linked in. Absolute numbers follow the same rule. A file with an
