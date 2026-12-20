@@ -13,6 +13,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
@@ -147,6 +148,21 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         foreach ($plans as $sql => $plan) {
             self::assertDoesNotMatchRegularExpression('/SCAN (c|o|p|runtime\.\w+)(?! USING)( |$)/', $plan, 'A read of the speech checks or profiles reads a whole table: ' . $sql);
         }
+    }
+
+    /**
+     * The unfinished trades of names, which a library scan and a task that registers a file no scan met
+     * ask about, seek the ledger's key by their reason, so neither reads the rest of the owed work.
+     */
+    public function testTheUnfinishedTradesOfNamesSeekTheirReason(): void
+    {
+        $trades = $this->service(OwedNameTradeRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $trades->all()->isSuccess());
+
+        $ledger = $this->naming($plans, 'scan_owed_work_items');
+        self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
+        self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
     }
 
     public function testTheServerItemsOfATitleSeekTheIndexOfTheirTitle(): void
