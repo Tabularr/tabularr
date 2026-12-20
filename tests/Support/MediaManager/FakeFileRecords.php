@@ -64,7 +64,7 @@ final class FakeFileRecords implements MediaManagerFileRecords
         // Each file has the details its earlier record gives it, and the group "given" in place of its own.
         $kept = [];
         foreach ($files as $file) {
-            $before = $file->undoes?->before ?? $file->own?->details;
+            $before = $file->undoes !== null ? $file->undoes->before : $file->own?->details;
             if ($before !== null) {
                 $kept[$file->newPath] = new RecordBeforeRename($before, $file->undoes !== null ? $before : $before->with(['releaseGroup' => 'given']));
             }

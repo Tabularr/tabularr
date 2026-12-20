@@ -87,7 +87,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
     {
         $title = $this->titleAt($titlePath);
         if ($title->isNoOp()) {
-            return Result::success('The media manager holds no such title any more.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], 'The media manager holds no such title any more.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($title->isFailure()) {
             return $title;
