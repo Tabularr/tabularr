@@ -2281,6 +2281,48 @@ included.
 | Search | 96 ms | 88 ms |
 | A pass that changes no row | 21 ms | 13 ms |
 
+The long lists of Edit Subtitles were measured on 2026-12-20 on a Debian 13 lab guest with 2 cores, against the
+version before them, on one subtitle in which every cue changes. Each figure is the longest pause in milliseconds
+while the step opens, the median of three runs up to 1,000 cues and one run above, with other programs using 80
+percent of the computer the browsers ran on. A step with no answer in 45 seconds had run out of memory on the
+server or never finished drawing.
+
+| Step | Cues | Chrome before | Chrome now | Firefox before | Firefox now |
+|---|---|---|---|---|---|
+| Fix | 30 | 42 | 19 | 46 | 33 |
+| Fix | 1,000 | 742 | 25 | 751 | 32 |
+| Fix | 10,000 | 7,298 | 115 | 8,160 | 129 |
+| Fix | 30,000 | no answer in 45 s | 218 | no answer in 45 s | 178 |
+| Clean | 30 | 17 | 10 | 35 | 33 |
+| Clean | 1,000 | 278 | 20 | 619 | 26 |
+| Clean | 10,000 | 2,991 | 111 | 6,880 | 63 |
+| Clean | 30,000 | no answer in 45 s | 288 | no answer in 45 s | 146 |
+| Cover Burned-in Subtitles | 30 | 47 | 18 | 72 | 35 |
+| Cover Burned-in Subtitles | 1,000 | 937 | 32 | 1,280 | 33 |
+| Cover Burned-in Subtitles | 10,000 | no answer in 45 s | 105 | no answer in 45 s | 94 |
+| Cover Burned-in Subtitles | 30,000 | no answer in 45 s | 219 | no answer in 45 s | 203 |
+| Convert | 30 | 13 | 17 | 32 | 21 |
+| Convert | 1,000 | 274 | 28 | 596 | 27 |
+| Convert | 10,000 | 2,863 | 78 | 6,543 | 61 |
+| Convert | 30,000 | no answer in 45 s | 176 | no answer in 45 s | 131 |
+| Basic Sync | 30 | 13 | 11 | 21 | 29 |
+| Basic Sync | 1,000 | 273 | 22 | 336 | 28 |
+| Basic Sync | 10,000 | 3,526 | 71 | 3,179 | 70 |
+| Basic Sync | 30,000 | 8,906 | 174 | 9,263 | 140 |
+| Sync to Audio | 30 | 22 | 11 | 26 | 20 |
+| Sync to Audio | 1,000 | 361 | 13 | 222 | 16 |
+| Sync to Audio | 10,000 | 3,296 | 27 | 2,388 | 50 |
+| Sync to Audio | 30,000 | 10,279 | 66 | 7,181 | 90 |
+| Label | 30 | 9 | 7 | 4 | 4 |
+| Label | 1,000 | 120 | 64 | 50 | 51 |
+| Label | 10,000 | 1,263 | 35 | 544 | 28 |
+| Label | 30,000 | 6,008 | 63 | 1,657 | 66 |
+
+While a video plays beside the list for 4 seconds, the longest pause is now 15 ms in every step at every length,
+where it was up to 2,253 ms in Fix at 10,000 cues and 1,751 ms in Sync to Audio at 30,000. A warm open of a
+subtitle of 30 cues in the Edit step took a median of 36 ms in Chrome and 47 ms in Firefox over 50 opens, where it
+took 39 and 53 ms before.
+
 ## Limits
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
