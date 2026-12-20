@@ -33,6 +33,21 @@ final class OwedSidecarMoveRepositoryTest extends TestCase
         self::assertEquals($moves, $row->moves);
     }
 
+    /** The row must reach the disk before the video moves, or a power cut after the move leaves the subtitles at the old name and nothing that knows of them. */
+    public function testARowIsOnTheDiskBeforeTheVideoMoves(): void
+    {
+        $owed = new OwedSidecarMovesFactory();
+        self::assertTrue($owed->db->exec('PRAGMA main.synchronous = NORMAL'));
+        self::assertTrue($owed->db->exec('CREATE TEMP TABLE seen_level (level INTEGER)'));
+        self::assertTrue($owed->db->exec('CREATE TEMP TRIGGER owed_level AFTER INSERT ON main.scan_owed_work_items
+            BEGIN INSERT INTO seen_level SELECT synchronous FROM pragma_synchronous; END'));
+
+        self::assertTrue($owed->repository->write('/a.mkv', '/b.mkv', [new SidecarMove('/a.srt', '/b.srt')], new ProcessIdentity(42, 'mark'), 1)->isSuccess());
+
+        self::assertSame(2, (int) $owed->db->querySingle('SELECT group_concat(level) FROM seen_level'));
+        self::assertSame(1, (int) $owed->db->querySingle('PRAGMA main.synchronous'));
+    }
+
     public function testARowIsTakenOverOnceAndThenDeleted(): void
     {
         $owed = new OwedSidecarMovesFactory();

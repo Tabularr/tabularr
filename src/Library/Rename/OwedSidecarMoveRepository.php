@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -39,6 +40,8 @@ final class OwedSidecarMoveRepository
 
     private readonly SqliteStatementRunner $runner;
 
+    private readonly SqliteConnection $db;
+
     public function __construct(
         MainDatabase $mainDatabase,
         LoggerInterface $logger,
@@ -46,7 +49,8 @@ final class OwedSidecarMoveRepository
         private readonly OwedWorkLedger $ledger,
         public readonly OwedRenameRows $rows,
     ) {
-        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
@@ -65,7 +69,8 @@ final class OwedSidecarMoveRepository
         if ($json === null || $note === null) {
             return Result::invalidJsonFailure('The sidecar moves of ' . LogText::path($videoPath) . ' could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
-        $rows = $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
+        // The row is on the disk before the video moves, so a power cut after the move finds it.
+        $rows = $this->db->withSyncedCommits(fn(): Result => $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
              VALUES (:reason, '', :seq, :video_path,
                      json_patch(:note, json_object('new_video_path', :new_video_path, 'moves', :moves_json, 'worker_pid', :worker_pid,
@@ -85,7 +90,7 @@ final class OwedSidecarMoveRepository
             ],
             'write down the sidecars that follow a video',
             $category,
-        ), 'write down the sidecars that follow a video');
+        ), 'write down the sidecars that follow a video'));
         if ($rows->isFailure()) {
             return $rows;
         }

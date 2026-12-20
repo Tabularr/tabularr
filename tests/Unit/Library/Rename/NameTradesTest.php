@@ -68,6 +68,28 @@ final class NameTradesTest extends TestCase
         self::assertSame(0, $this->owed->count(), 'the row goes once every file has its name');
     }
 
+    /**
+     * A computer that loses its power keeps the files where they were moved and can lose the last commits,
+     * and without the row nothing knows of the hidden folder. A commit synced to the disk is `synchronous = FULL`.
+     */
+    #[DataProvider('rings')]
+    public function testWhatAFileMoveNeedsIsOnTheDiskBeforeTheFileMoves(int $count, ?int $byApp): void
+    {
+        self::assertTrue($this->owed->db->exec('PRAGMA main.synchronous = NORMAL'));
+        self::assertTrue($this->owed->db->exec('CREATE TEMP TABLE seen_level (level INTEGER, written TEXT)'));
+        foreach (['INSERT', 'UPDATE'] as $write) {
+            self::assertTrue($this->owed->db->exec("CREATE TEMP TRIGGER level_of_{$write} AFTER {$write} ON main.scan_owed_work_items WHEN json_extract(NEW.detail, '$.ended') IS NULL
+                BEGIN INSERT INTO seen_level SELECT synchronous, '{$write}' FROM pragma_synchronous; END"));
+        }
+
+        $this->carryOut($this->owed->trades(), $this->ring($count, $byApp));
+
+        $this->assertTraded($count, true);
+        self::assertGreaterThan(1, (int) $this->owed->db->querySingle('SELECT count(*) FROM seen_level'));
+        self::assertSame(0, (int) $this->owed->db->querySingle('SELECT count(*) FROM seen_level WHERE level <> 2'));
+        self::assertSame(1, (int) $this->owed->db->querySingle('PRAGMA main.synchronous'));
+    }
+
     /** @return iterable<string, array{int, int|null, int}> */
     public static function stops(): iterable
     {

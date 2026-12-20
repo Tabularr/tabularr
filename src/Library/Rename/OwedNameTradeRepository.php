@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -23,11 +24,15 @@ use App\Library\Owed\OwedWorkLedger;
  *
  * {@see NameTrades} writes a trade here before it moves anything, writes each file it puts aside
  * before it does, and deletes the row once every file has a name of its own and the library lists it
- * there. A run that ends in between leaves the row, and the trade is finished without it.
+ * there. A run that ends in between leaves the row, and the trade is finished without it. What is
+ * written before a file moves is on the disk before it does, so a computer that loses its power right
+ * after the move still finds the row, because otherwise nothing would know of the hidden folder.
  */
 final class OwedNameTradeRepository
 {
     private readonly SqliteStatementRunner $runner;
+
+    private readonly SqliteConnection $db;
 
     public function __construct(
         MainDatabase $mainDatabase,
@@ -36,7 +41,8 @@ final class OwedNameTradeRepository
         private readonly OwedWorkLedger $ledger,
         public readonly OwedRenameRows $rows,
     ) {
-        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
@@ -58,7 +64,7 @@ final class OwedNameTradeRepository
         if ($json === null) {
             return Result::invalidJsonFailure('The trade of names could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
-        $rows = $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
+        $rows = $this->db->withSyncedCommits(fn(): Result => $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
              VALUES (:reason, '', :seq, :folder, json(:trade_json), datetime(:now, 'unixepoch'), :seq)
              RETURNING subject_id AS id",
@@ -71,7 +77,7 @@ final class OwedNameTradeRepository
             ],
             'write down a trade of names',
             $category,
-        ), 'write down a trade of names');
+        ), 'write down a trade of names'));
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -94,7 +100,7 @@ final class OwedNameTradeRepository
         if ($json === null) {
             return Result::invalidJsonFailure('The files a trade of names puts aside could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
-        $changed = $this->runner->execute(
+        $changed = $this->db->withSyncedCommits(fn(): Result => $this->runner->execute(
             "UPDATE scan_owed_work_items
                 SET detail = json_set(detail, '$.asides', json_extract(:json, '$.asides'), '$.back', json_extract(:json, '$.back'))
               WHERE reason = :reason AND subject_id = :id",
@@ -105,7 +111,7 @@ final class OwedNameTradeRepository
             ],
             'write down what a trade of names puts aside',
             $category,
-        );
+        ));
         if ($changed->isFailure()) {
             return $changed;
         }
@@ -124,7 +130,7 @@ final class OwedNameTradeRepository
      */
     public function moving(int $id, int $place): Result
     {
-        return $this->set($id, '$.moving', (string) $place, 'write down which file of a trade of names goes to another folder');
+        return $this->db->withSyncedCommits(fn(): Result => $this->set($id, '$.moving', (string) $place, 'write down which file of a trade of names goes to another folder'));
     }
 
     /**
@@ -182,7 +188,7 @@ final class OwedNameTradeRepository
 
         return $json === null
             ? Result::invalidJsonFailure('The paths the files of a trade of names get could not be written as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class))
-            : $this->set($id, '$.planned', $json, 'write down the paths the files of a trade of names get');
+            : $this->db->withSyncedCommits(fn(): Result => $this->set($id, '$.planned', $json, 'write down the paths the files of a trade of names get'));
     }
 
     /**
