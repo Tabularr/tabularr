@@ -221,9 +221,8 @@ final class CalculatedFieldCatalog
              SELECT _cpo.media_item_id FROM media_entry_items _cpe JOIN media_entry_items _cpo ON _cpo.media_entry_id = _cpe.media_entry_id
               WHERE _cpe.media_item_id = _cpf.media_item_id
              UNION ALL
-             SELECT _cpt.id FROM media_items _cpt
-              WHERE _cpt.media_title_id = mi_c.media_title_id AND _cpt.part_number > 1
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items _cpn WHERE _cpn.media_item_id = _cpf.media_item_id)
+             SELECT _cpt.id FROM (SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM media_entry_items _cpn WHERE _cpn.media_item_id = _cpf.media_item_id)) _cpz
+              CROSS JOIN media_items _cpt WHERE _cpt.media_title_id = mi_c.media_title_id AND _cpt.part_number > 1
          ) AND _cpi.part_number > 1 AND _cpi.video_item_id IS NULL
          CROSS JOIN media_files _cpl ON _cpl.media_item_id = _cpi.id AND _cpl.deleted_at IS NULL
           AND _cpl.directory = _cpf.directory AND length(_cpl.filename) = length(_cpf.filename)

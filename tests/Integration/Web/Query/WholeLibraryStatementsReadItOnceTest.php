@@ -32,7 +32,12 @@ use Tests\Support\DeclaredCatalogs;
  * many times the rows. One that searches the other rows of a title, a folder, or an identity for each
  * row visits more. The count is a count of rows, so it does not move with the machine's load. Every
  * rollup and every calculated field is read from the catalog, so a new one is covered without being
- * named here. A page's read of a rollup is held to more: it visits no more rows in a larger library.
+ * named here. A page's read of a rollup is held to more: it visits no more rows in a larger library,
+ * and for a value of one file or one episode no more rows in a longer season.
+ *
+ * A list a statement makes itself is no table, so its rows are not counted. The plan is asked instead
+ * whether the statement reads such a list to its end for each row, and the text whether it asks
+ * `NOT IN` over two columns, which SQLite answers by reading the list for each row it does not find.
  */
 final class WholeLibraryStatementsReadItOnceTest extends TestCase
 {
@@ -95,6 +100,33 @@ final class WholeLibraryStatementsReadItOnceTest extends TestCase
 
         self::assertGreaterThan(0, $small);
         self::assertLessThanOrEqual($small * self::SLACK, $grown, 'A page reads ' . $key . ' for files it does not show: ' . $sql);
+    }
+
+    /**
+     * A page reads what one file or one episode holds without reading the other episodes of its title.
+     * A condition on the file itself, asked beside each row of its title, once made every file of a
+     * long series read the whole series.
+     */
+    #[DataProvider('rollupsOfAFileOrAnEpisode')]
+    public function testAPageReadsAFilesOwnRollupWithoutItsTitle(string $key): void
+    {
+        $page = CalculatedFieldCatalog::pageJoins([$key], 'SELECT id FROM main.media_files ORDER BY id LIMIT 2');
+        $sql = 'WITH ' . implode(', ', $page['with']) . ' SELECT * FROM calc_page_' . $key;
+        $small = self::library([])->visits($sql);
+        $grown = self::library(['episodes' => GrowingLibrary::AXES['episodes'] * self::GROWTH])->visits($sql);
+
+        self::assertGreaterThan(0, $small);
+        self::assertLessThanOrEqual($small * self::SLACK, $grown, 'A page reads ' . $key . ' for episodes it does not show: ' . $sql);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function rollupsOfAFileOrAnEpisode(): iterable
+    {
+        foreach (DeclaredCatalogs::derivedTables() as $key => $table) {
+            if (preg_match('/ = (mf\.media_item_id|mei_primary\.media_entry_id)\b/', $table['scope']) === 1) {
+                yield $key => [$key];
+            }
+        }
     }
 
     /** The field with its rollup written into the statement, which a request reads when the rollup could not be stored. */
