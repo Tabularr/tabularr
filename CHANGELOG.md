@@ -648,6 +648,25 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
+  default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
+  Row Style, Working File Location, and Update Channel describe each option under its name, as
+  Detailed MediaInfo did, and the settings search still finds a row by those words. Long Name
+  Handling's Automatic says what it picks on this computer. The default option of every Settings
+  dropdown shows a Default badge, on the line of the option's name, so Detailed MediaInfo's
+  Automatic shows Default in place of Recommended.
+- **Settings — The Health row of Status names the connections that do not answer.** It reads
+  "Lidarr and Bazarr are unavailable" with one sentence of when each stopped answering, and a help
+  icon says what fails until they answer. What each check found stays on Settings → Connections.
+- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr stand at the top of Naming
+  Formats.** They were Pull Sonarr and Pull Radarr on the first format of each, and the section now
+  says what a format with Automatic checked does.
+- **Settings — The Metadata Enrichment section of Scanning is MediaInfo and Matching**, because it
+  decides which files MediaInfo reads and which Tabularr matches. Auto-Expand Columns and Title
+  Folder Auto-Expand Depth take a capital E, the Media Panel section says the panel opens above the
+  table, and the Updates card puts the sentence about a build newer than the newest release on a
+  line of its own.
+
 - **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
   reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
   task's description in Run Task and in File History, an option's description, the list of a

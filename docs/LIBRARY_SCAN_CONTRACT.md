@@ -435,8 +435,8 @@ The scan's log says how many of the files it found or changed wait, in one line 
 
 ## Detailed MediaInfo
 
-[Detailed MediaInfo](../site/content/manual/settings/scanning.md#metadata-enrichment) is a setting
-in the Metadata Enrichment section of Settings, Scanning, and the First Scan step of Setup offers
+[Detailed MediaInfo](../site/content/manual/settings/scanning.md#mediainfo-and-matching) is a setting
+in the MediaInfo and Matching section of Settings, Scanning, and the First Scan step of Setup offers
 the same choice. It is the approved exception to "fills in everything": by default a scan that
 finds more than 100 new files reads each file's MediaInfo with a fast read, `--ParseSpeed=0`,
 which takes the start of the file and stores every track, language, codec, resolution, and

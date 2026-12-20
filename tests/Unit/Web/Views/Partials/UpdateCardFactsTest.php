@@ -134,6 +134,21 @@ final class UpdateCardFactsTest extends TestCase
             '0.2.0.23410-beta Up to date This installation runs 0.2.0.25459-beta, which is newer than the newest release.',
             $this->fact($xpath, 'Latest Release'),
         );
+        // The sentence stands on its own line under the version and its badge, so the badge ends
+        // the version's line rather than standing between two pieces of sentence.
+        $captions = $xpath->query('//dt[normalize-space()="Latest Release"]/following-sibling::dd/span[contains(@class, "settings-fact-caption")]');
+        self::assertNotFalse($captions);
+        $caption = $captions->item(0);
+        self::assertInstanceOf(DOMElement::class, $caption);
+        self::assertStringContainsString('settings-fact-caption--own-line', $caption->getAttribute('class'));
+    }
+
+    /** An update that is available keeps its sentence beside its badge, because only the newer build's sentence moves. */
+    public function testAnAvailableUpdateKeepsItsSentenceBesideItsBadge(): void
+    {
+        $xpath = $this->xpath($this->render(['state' => 'available', 'latestVersion' => '0.3.0-beta']));
+
+        self::assertSame(0, $this->countNodes($xpath, '//*[contains(@class, "settings-fact-caption--own-line")]'));
     }
 
     /**

@@ -21,22 +21,21 @@ use Tests\Support\Web\CheckedViewRenderer;
 final class GeneralSettingsViewTest extends TestCase
 {
     /**
-     * Time-display options are names. What each produces lives in the field
-     * description, including the locale form that used to be the one nobody could
-     * choose on purpose because its month name and 12-hour clock were invisible.
+     * Time-display options are names. What each produces is its description in the open menu,
+     * the locale form included, because nobody can choose a month name and a 12-hour clock on
+     * purpose without seeing them.
      */
-    public function testTimeDisplayOptionsAreNamesAndTheDescriptionCarriesExamples(): void
+    public function testTimeDisplayOptionsAreNamesAndTheirDescriptionsCarryExamples(): void
     {
         $html = $this->render([]);
 
         $options = $this->comboOptions($html, 'general.date_format');
         self::assertSame(['relative' => 'Relative', 'iso' => 'Absolute', 'locale' => 'Local Format'], $options);
-        foreach (['Relative' => 'shows 3 hours ago.', 'Absolute' => 'shows 2026-05-31 14:22:00.', 'Local Format' => 'shows May 31, 2026, 2:22 PM, written in the language of your browser.'] as $name => $example) {
-            self::assertStringContainsString(
-                '<span class="option-name">' . $name . '</span> <span class="option-lines__effect">' . $example . '</span>',
-                $html,
-            );
-        }
+        self::assertSame([
+            'relative' => 'Shows 3 hours ago.',
+            'iso' => 'Shows 2026-05-31 14:22:00.',
+            'locale' => 'Shows May 31, 2026, 2:22 PM, written in the language of your browser.',
+        ], $this->comboOptions($html, 'general.date_format', 'description'));
     }
 
     /**
@@ -183,9 +182,9 @@ final class GeneralSettingsViewTest extends TestCase
         self::assertStringContainsString('&quot;name&quot;:&quot;ui.title_tag_style&quot;', $html);
         self::assertStringContainsString('&quot;label&quot;:&quot;Simple&quot;', $html);
         self::assertStringContainsString('&quot;label&quot;:&quot;Colorful&quot;', $html);
-        self::assertStringContainsString('&quot;value&quot;:&quot;colorful&quot;}', $html);
+        self::assertStringContainsString('&quot;value&quot;:&quot;colorful&quot;,&quot;defaultValues&quot;:[&quot;simple&quot;]}', $html);
         self::assertStringContainsString(
-            '&quot;value&quot;:&quot;simple&quot;}',
+            '&quot;value&quot;:&quot;simple&quot;,&quot;defaultValues&quot;:[&quot;simple&quot;]}',
             $this->render(['ui.title_tag_style' => 'loud']),
         );
     }
@@ -255,11 +254,11 @@ final class GeneralSettingsViewTest extends TestCase
 
 
     /**
-     * The value-to-label map of the combobox named `$name`, decoded from its `data-combo`.
+     * Each option's `$field` by its value, of the combobox named `$name`, decoded from its `data-combo`.
      *
      * @return array<string, string>
      */
-    private function comboOptions(string $html, string $name): array
+    private function comboOptions(string $html, string $name, string $field = 'label'): array
     {
         $nodes = $this->xpath($html)->query('//*[@data-combo and contains(@data-combo, \'"name":"' . $name . '"\')]');
         self::assertNotFalse($nodes);
@@ -272,7 +271,7 @@ final class GeneralSettingsViewTest extends TestCase
         $options = [];
         foreach ((array) ($config['options'] ?? []) as $option) {
             self::assertIsArray($option);
-            $options[Cast::toString($option['value'] ?? '')] = Cast::toString($option['label'] ?? '');
+            $options[Cast::toString($option['value'] ?? '')] = Cast::toString($option[$field] ?? '');
         }
 
         return $options;

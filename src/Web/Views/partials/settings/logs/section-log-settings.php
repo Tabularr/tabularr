@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Web\Config\Icon;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -31,7 +32,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">Only messages at or above this level are written to the log files.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     'name' => 'minimum_log_level',
                     'options' => $logLevelOptions,
                     'value' => $val('minimum_log_level') ?? $def('minimum_log_level'),

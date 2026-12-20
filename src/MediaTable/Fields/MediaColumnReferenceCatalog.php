@@ -2193,7 +2193,7 @@ class MediaColumnReferenceCatalog
     }
 
     /**
-     * The width an Auto column opens at, which it keeps while Auto-expand Columns is off and while
+     * The width an Auto column opens at, which it keeps while Auto-Expand Columns is off and while
      * none of its cells holds a value. It is the width of the column's level, or a narrower width
      * of its own for a field whose values are shorter than that, such as a count, a year, or a date,
      * which the level would spread over 160 pixels. The level still sets how wide Auto may grow the

@@ -767,6 +767,14 @@
     font-size: var(--text-caption);
 }
 
+/* A caption that starts a line of its own under the value and its badge, such as the sentence
+   of the Updates card that says the installation runs a build newer than the newest release, so
+   the badge ends the value's line rather than standing between two pieces of sentence. */
+.settings-fact-caption--own-line {
+    display: block;
+    margin-top: var(--space-1);
+}
+
 /* The buttons that act on a card of facts, such as Check Now under the Updates facts on
    Status, with any note about them under the buttons. The facts list above draws the
    divider, as it does under any list that something follows. */

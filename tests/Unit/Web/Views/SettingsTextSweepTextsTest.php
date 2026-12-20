@@ -57,11 +57,6 @@ final class SettingsTextSweepTextsTest extends TestCase
             '["value" => "__none__", "label" => "No Preset", "optClass" => "combobox-option--sentinel"]];',
             '["value" => "__none__", "label" => "Show All", "optClass" => "combobox-option--sentinel"]];',
         ];
-        yield 'The Filters menu of the Media Table page names this choice No Preset, so the default names it the same way (2)' => [
-            'partials/settings/media-table/section-defaults.php',
-            '\'No Preset\' => \'applies no filter preset.\',',
-            '\'Show All\' => \'applies no filter preset.\',',
-        ];
         yield 'Whole sentence: "When off" lacked its subject' => [
             'partials/settings/media-table/section-navigation.php',
             'When this is off, selecting a library switches to it and closes the menu.',
@@ -144,7 +139,7 @@ final class SettingsTextSweepTextsTest extends TestCase
         ];
         yield 'The second sentence said the first one again' => [
             'partials/settings/media-table/section-appearance.php',
-            'Folder rows stand apart from file rows in this style in every view.\'',
+            'Folder rows stand apart from file rows in this style in every view.</span>',
             'Folder rows stand apart from file rows in this style in every view. The style changes only folder rows.\'',
         ];
         yield 'Leads with the effect instead of Whether; the menu is called Styles, not Style, and the page is called Media T' => [
@@ -229,7 +224,7 @@ final class SettingsTextSweepTextsTest extends TestCase
         ];
         yield 'Two texts of one section said the same rule two ways; this one now matches Exclude Path Patterns under Indexin' => [
             'partials/settings/scanning/section-enrichment.php',
-            'stays indexed and is not enriched. Write one pattern per line.',
+            'stays indexed and is not read by MediaInfo or matched. Write one pattern per line.',
             'stays indexed and is not enriched. One pattern per line.',
         ];
         yield 'Scope and probe were jargon, and the default is a list that Use Default puts back, not every file (SettingsReg' => [

@@ -192,7 +192,7 @@ $showAdvancedSettings = (bool) ($showAdvancedSettings ?? false);
 $shellSections = [
     'defaults'          => ['title' => 'Defaults', 'icon' => Icon::SettingsGeneral, 'description' => 'What the ' . OptionName::html('Media Table') . ' opens with, unless its address names another choice.'],
     'appearance'        => ['title' => 'Appearance', 'icon' => Icon::Preview, 'description' => 'How the table and its scrollbars look.'],
-    'detail-panel'      => ['title' => 'Media Panel', 'icon' => Icon::BuilderColumns->glyph(), 'description' => 'The side panel that opens for a selected row.'],
+    'detail-panel'      => ['title' => 'Media Panel', 'icon' => Icon::BuilderColumns->glyph(), 'description' => 'The panel that opens above the table for a selected row.'],
     'folder-navigation' => ['title' => 'Navigation', 'icon' => 'fa-route', 'description' => 'Moving between folders, libraries, and paths.'],
     'filters'           => ['title' => 'Filters', 'icon' => Icon::BuilderFilter->glyph(), 'description' => 'What changing folder or library keeps, and where searches and tags look.'],
     'presets'           => ['title' => 'Presets', 'icon' => Icon::Website->glyph(), 'description' => 'Where the preset builders take presets from, and whether a menu of presets shows their descriptions.'],

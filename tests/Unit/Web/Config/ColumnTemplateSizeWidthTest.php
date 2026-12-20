@@ -12,7 +12,7 @@ use PHPUnit\Framework\TestCase;
 /**
  * The File Size column of every shipped column template is Auto and holds the widest size it shows,
  * such as "1,023.99 MB", which is about 84 pixels in the table's font, with the cell's 20 pixels of
- * padding, so no size is cut. While Auto-expand Columns is on the column fits its sizes, and while it
+ * padding, so no size is cut. While Auto-Expand Columns is on the column fits its sizes, and while it
  * is off the column stays at the width it opens at, so that width holds the size too. At 100 pixels
  * "1,016.31 MB" lost its last 2 pixels. The visual suite's own copy of Movie Browser, which
  * media-table-widths.spec.js opens, keeps the template's widths, so its pictures show what a

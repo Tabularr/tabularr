@@ -83,6 +83,35 @@ final class TaskSettingsFilenameLayoutViewTest extends TestCase
         self::assertSame(2, $this->queryCount($xpath, '//button[@data-layout-pull]'));
     }
 
+    /**
+     * Copy Formats from Sonarr and Copy Formats from Radarr fill every format of their media
+     * manager, so they stand in the section's header rather than on one format's row, each off while
+     * there is no such connection, and their status lines open the card.
+     */
+    public function testTheCopyButtonsStandAtTheTopOfTheSection(): void
+    {
+        $xpath = $this->xpath($this->renderFileNaming());
+        $header = '//section[@id="naming-formats"]/header[@class="settings-section-head"]/div[@class="settings-section-actions"]';
+
+        $labels = [];
+        foreach ($xpath->query($header . '/button[@data-layout-pull]') ?: [] as $button) {
+            $labels[] = trim((string) $button->nodeValue);
+        }
+        self::assertSame(['Copy Formats from Sonarr', 'Copy Formats from Radarr'], $labels);
+        self::assertSame(2, $this->queryCount($xpath, $header . '/button[@data-layout-pull][@disabled]'), 'No connection, so both are off.');
+        self::assertSame(0, $this->queryCount($xpath, '//div[contains(@class, "settings-row")]//button[@data-layout-pull]'));
+        self::assertSame(2, $this->queryCount($xpath, '//section[@id="naming-formats"]/div[@class="card"]/div[@class="filename-layout-pull-statuses"][1]/div[@role="status"][@id="sonarr-layout-pull-status" or @id="radarr-layout-pull-status"]'));
+
+        $connected = $this->xpath($this->renderer->render('pages/settings/file-naming.php', [
+            'values' => [],
+            'defaults' => SettingsRegistry::definitions(),
+            'sonarrConnectionName' => 'Sonarr',
+            'radarrConnectionName' => '',
+        ]));
+        self::assertSame(0, $this->queryCount($connected, $header . '/button[@data-layout-pull="sonarr"][@disabled]'));
+        self::assertSame(1, $this->queryCount($connected, $header . '/button[@data-layout-pull="radarr"][@disabled]'));
+    }
+
     public function testPreviewRefreshesFromTheLayoutFieldsOnTheSameForm(): void
     {
         $html = $this->renderFileNaming();

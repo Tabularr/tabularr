@@ -443,12 +443,12 @@
         "library.exclude.no_enrich_extensions": {
             "label": "Exclude Extensions",
             "page": "Settings.Scanning",
-            "description": "A file with one of these extensions stays indexed and is not enriched."
+            "description": "A file with one of these extensions stays indexed and is not read by MediaInfo or matched."
         },
         "library.exclude.no_enrich_patterns": {
             "label": "Exclude Path Patterns",
             "page": "Settings.Scanning",
-            "description": "A file whose path matches one of these patterns stays indexed and is not enriched. Write one pattern per line."
+            "description": "A file whose path matches one of these patterns stays indexed and is not read by MediaInfo or matched. Write one pattern per line."
         },
         "library.index.only_extensions": {
             "label": "Only These Extensions",
@@ -458,7 +458,7 @@
         "library.long_names": {
             "label": "Long Name Handling",
             "page": "Settings.FileNaming",
-            "description": "A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum. Refuse stops a task before it writes a file name longer than that. Fit File Names cuts the episode or movie title, or the end of a name with no title, until the file name is within that limit, and marks the cut with three dots. Fit Windows Paths cuts that title further, until the whole path, folders included, is within the Windows Path Limit."
+            "description": "A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum. Refuse stops a task before it writes a file name past the limit. Fit File Names cuts the episode title or the movie title, or the end of a file name with no title, until the file name is within the limit, and marks the cut with three dots. Fit Windows Paths cuts that title further, until the whole path, folders included, is within the Windows Path Limit."
         },
         "library.media_server_notify_gap_ms": {
             "label": "Scan Request Gap",
@@ -659,6 +659,16 @@
             "label": "Minimum Log Level",
             "page": "Settings.Logs",
             "description": "Only messages at or above this level are written to the log files."
+        },
+        "naming_formats.copy_from_radarr": {
+            "label": "Copy Formats from Radarr",
+            "page": "Settings.FileNaming",
+            "description": ""
+        },
+        "naming_formats.copy_from_sonarr": {
+            "label": "Copy Formats from Sonarr",
+            "page": "Settings.FileNaming",
+            "description": ""
         },
         "new_subtitles.enabled": {
             "label": "List New Subtitles",
@@ -893,7 +903,7 @@
         "skip_hidden": {
             "label": "Skip Hidden Paths",
             "page": "Settings.Scanning",
-            "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that a task wrote as hidden files are left out too."
+            "description": "Files whose names start with a dot, which Linux and macOS hide, are left out of a scan, and so are such folders inside a title. Tasks skip those files too. A title whose name starts with a dot is still indexed, and Tabularr's own trash and temp folders are left out whatever this setting says. Files that Tabularr wrote as hidden files are left out too."
         },
         "speech_profiles.keep_days": {
             "label": "Audio Reading Retention",
@@ -1128,7 +1138,7 @@
         "tasks.version_tag.wrap": {
             "label": "Wrap",
             "page": "Settings.FileNaming",
-            "description": "Automatic follows the Custom Formats token in the Sonarr or Radarr layout below. Brackets writes [TBv1]. Parentheses writes (TBv1). Dotted writes TBv1 between two dots. Space writes TBv1 on its own."
+            "description": "A new tag is set apart from the rest of the file name this way. Automatic follows the Custom Formats token in the Sonarr or Radarr layout below. Brackets writes [TBv1]. Parentheses writes (TBv1). Dotted writes TBv1 between two dots. Space writes TBv1 on its own."
         },
         "tasks_outside_libraries": {
             "label": "Tasks Outside Libraries",
@@ -1143,7 +1153,7 @@
         "temp_placement": {
             "label": "Working File Location",
             "page": "Settings.Tasks",
-            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder is as fast only when it is on the same drive as the library."
+            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder writes the output into a folder you choose, which is as fast only when it is on the same drive as the library."
         },
         "tools.dovi_tool_path": {
             "label": "dovi_tool",
@@ -1248,12 +1258,12 @@
         "ui.default_column_preset": {
             "label": "Default Column Preset",
             "page": "Settings.MediaTable",
-            "description": "The Media Table opens with this column preset. Default is the built-in column set. Last Used remembers your last choice across sessions."
+            "description": "The Media Table opens with this column preset. Default is the built-in column set, and Last Used remembers your last choice across sessions."
         },
         "ui.default_filter_preset": {
             "label": "Default Filter Preset",
             "page": "Settings.MediaTable",
-            "description": "The Media Table opens with this filter preset. No Preset applies no filter preset. Last Used remembers your last choice across sessions."
+            "description": "The Media Table opens with this filter preset. Last Used remembers your last choice across sessions."
         },
         "ui.default_header_visibility": {
             "label": "Default Panel Visibility",
@@ -1263,7 +1273,7 @@
         "ui.default_library": {
             "label": "Default Library",
             "page": "Settings.MediaTable",
-            "description": "The Media Table opens with these libraries selected. All Libraries shows the files of every library. Last Used remembers your last selection across sessions."
+            "description": "The Media Table opens with these libraries selected. Last Used remembers your last selection across sessions."
         },
         "ui.default_sort_direction": {
             "label": "Default Sort Direction",
@@ -1278,7 +1288,7 @@
         "ui.default_style_presets": {
             "label": "Default Style Presets",
             "page": "Settings.MediaTable",
-            "description": "These style presets are on when the Media Table opens. All Styles turns on every preset that is not hidden. Last Used remembers your last selection. None starts with no styles applied."
+            "description": "These style presets are on when the Media Table opens. All Styles turns on every preset that is not hidden, and Last Used remembers your last selection."
         },
         "ui.default_view_mode": {
             "label": "Default View Mode",
@@ -1298,7 +1308,7 @@
         "ui.folder_row_style": {
             "label": "Folder Row Style",
             "page": "Settings.MediaTable",
-            "description": "Folder rows stand apart from file rows in this style in every view. Normal draws a folder row as a file row. Dim draws a folder's name and values in a quieter color that still reads. Shaded gives folder rows a slightly different background. Accent draws a folder's name and values in the accent color."
+            "description": "Folder rows stand apart from file rows in this style in every view. Normal draws a folder row as a file row. Dim draws the folder name and values in a quieter color that still reads. Shaded gives folder rows a slightly different background. Accent draws the folder name and values in the accent color."
         },
         "ui.folder_values": {
             "label": "Show Folder Values",
@@ -1451,7 +1461,7 @@
             "description": "The media panel shows the selected title's poster."
         },
         "ui.table_auto_expand_columns": {
-            "label": "Auto-expand Columns",
+            "label": "Auto-Expand Columns",
             "page": "Settings.MediaTable",
             "description": "When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and they widen to fit the rows that load as you scroll and the files of a folder you open in Tree View. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes."
         },
@@ -1546,7 +1556,7 @@
             "description": "Tree View draws a thin line from each open folder down past its last row. Off draws the tree with indents alone."
         },
         "ui.tree_title_pre_expand_depth": {
-            "label": "Title Folder Auto-expand Depth",
+            "label": "Title Folder Auto-Expand Depth",
             "page": "Settings.MediaTable",
             "description": "Going to a title folder in Tree View also opens this many levels of its subfolders. 1 opens its immediate subfolders with their files, and 0 opens none."
         },
@@ -3601,6 +3611,8 @@
         "Convert to MKV",
         "Copy",
         "Copy Address",
+        "Copy Formats from Radarr",
+        "Copy Formats from Sonarr",
         "Copy Here",
         "Copy JSON",
         "Copy Kept Languages",
@@ -3797,8 +3809,6 @@
         "Previous file",
         "Previous page",
         "Previous preset",
-        "Pull Radarr",
-        "Pull Sonarr",
         "Purge Scanned Data",
         "Quit",
         "Quit Anyway",

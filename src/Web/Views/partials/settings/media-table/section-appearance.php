@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
 use App\Web\Config\Icon;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -37,18 +37,18 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Folder Row Style</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('Folder rows stand apart from file rows in this style in every view.', [
-                    'Normal' => 'draws a folder row as a file row.',
-                    'Dim' => 'draws a folder\'s name and values in a quieter color that still reads.',
-                    'Shaded' => 'gives folder rows a slightly different background.',
-                    'Accent' => 'draws a folder\'s name and values in the accent color.',
-                ]) ?></span>
+                <span class="settings-row-desc">Folder rows stand apart from file rows in this style in every view.</span>
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape(SettingsRegistry::folderRowStyle($val('ui.folder_row_style') ?? $def('ui.folder_row_style'))); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     'name'    => 'ui.folder_row_style',
-                    'options' => array_map(static fn(string $style): array => ['value' => $style, 'label' => ucfirst($style)], SettingsRegistry::FOLDER_ROW_STYLES),
+                    'options' => [
+                        ['value' => 'normal', 'label' => 'Normal', 'description' => 'Draws a folder row as a file row.'],
+                        ['value' => 'dim', 'label' => 'Dim', 'description' => 'Draws the folder name and values in a quieter color that still reads.'],
+                        ['value' => 'shaded', 'label' => 'Shaded', 'description' => 'Gives folder rows a slightly different background.'],
+                        ['value' => 'accent', 'label' => 'Accent', 'description' => 'Draws the folder name and values in the accent color.'],
+                    ],
                     'value'   => $current,
                 ]) ?>"></div>
             </div>
@@ -106,7 +106,7 @@ use App\Web\Presenters\ViewEscape;
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong id="setting-title-ui-table-auto-expand-columns">Auto-expand Columns</strong>
+                <strong id="setting-title-ui-table-auto-expand-columns">Auto-Expand Columns</strong>
                 <span class="settings-row-desc">When the table opens, the columns set to Auto or Fit Content fit the first rows, an Auto column up to its maximum width, and they widen to fit the rows that load as you scroll and the files of a folder you open in Tree View. This makes the table open a little more slowly. When this is off, each column opens at the width its column preset sets, and a column you resized by hand keeps that width until the page reloads, you choose another column preset, or the column preset's own width for that column changes.</span>
             </div>
             <div class="settings-row-value">
@@ -141,7 +141,7 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.posters_card_size') ?? $def('ui.posters_card_size')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     'name'    => 'ui.posters_card_size',
                     'options' => array_map(static fn(string $size): array => ['value' => $size, 'label' => ucfirst($size)], SettingsRegistry::POSTERS_CARD_SIZES),
                     'value'   => $current,

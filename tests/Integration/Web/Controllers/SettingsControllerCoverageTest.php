@@ -108,7 +108,7 @@ final class SettingsControllerCoverageTest extends SettingsControllerFixture
         self::assertSame($scrollbars === '1' ? '1' : '', $values['ui.thin_scrollbars'] ?? null);
         $html = $this->realRenderer->render('pages/settings/general.php', $data);
         self::assertStringContainsString('&quot;name&quot;:&quot;ui.title_tag_style&quot;', $html);
-        self::assertStringContainsString('&quot;value&quot;:&quot;' . $style . '&quot;}', $html);
+        self::assertStringContainsString('&quot;value&quot;:&quot;' . $style . '&quot;,&quot;defaultValues&quot;', $html);
         self::assertStringContainsString('name="ui.thin_scrollbars" value="' . $scrollbars . '"', $html);
         $controller->mediaTableSettings(new Request('GET', '/settings/media-table'));
         $mediaValues = $this->arrayValue($this->rendered['pages/settings/media-table.php']['values']);

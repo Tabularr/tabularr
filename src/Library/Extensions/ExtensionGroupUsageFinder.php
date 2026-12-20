@@ -28,9 +28,9 @@ class ExtensionGroupUsageFinder
     /** @var array<string, string> Setting key => the field's label on Settings, Scanning, and the section it is in. */
     private const array LABELED_KEYS = [
         'library.exclude.ignore_extensions'    => NameMark::OPEN . 'Exclude Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Indexing Scope' . NameMark::CLOSE,
-        'library.exclude.no_enrich_extensions' => NameMark::OPEN . 'Exclude Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Metadata Enrichment' . NameMark::CLOSE,
+        'library.exclude.no_enrich_extensions' => NameMark::OPEN . 'Exclude Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'MediaInfo and Matching' . NameMark::CLOSE,
         'library.index.only_extensions'        => NameMark::OPEN . 'Only These Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Indexing Scope' . NameMark::CLOSE,
-        'library.enrich.only_extensions'       => NameMark::OPEN . 'Only These Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'Metadata Enrichment' . NameMark::CLOSE,
+        'library.enrich.only_extensions'       => NameMark::OPEN . 'Only These Extensions' . NameMark::CLOSE . ' under ' . NameMark::OPEN . 'MediaInfo and Matching' . NameMark::CLOSE,
     ];
 
     public function __construct(

@@ -76,7 +76,7 @@ function renderLayoutField(opts = {}) {
                 <input type="checkbox" id="${id}-automatic"${source !== 'manual' ? ' checked' : ''}>
                 <span>Automatic</span>
             </label>
-            ${first ? `<button type="button" class="btn" data-layout-pull="${service}">Pull Sonarr</button>
+            ${first ? `<button type="button" class="btn" data-layout-pull="${service}">Copy Formats from Sonarr</button>
             <div id="${service}-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>` : ''}
         </div>
     </div>`;

@@ -25,7 +25,7 @@ Come here when the top bar shows a warning badge, or when something stopped work
 
 ## Health
 
-Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
+Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. An item with more to say, such as what fails until a connection answers again, has a help icon after its sentence. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
 
 A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, or running an older version while a newer one is out, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
 
@@ -36,7 +36,7 @@ The green line that says no problems were detected means that every check ran an
 The checks cover, among others:
 
 - A library folder that doesn't exist, that Windows doesn't let Tabularr open, or that can't be read or written to.
-- A connection that stopped answering, or that has no API key.
+- A connection that stopped answering, named with the time it stopped, or one that has no API key. What the connection's check found is on {page:Settings.Connections}, which the item's link opens.
 - A metadata provider such as TMDB that refused its key, or kept answering 429 Too Many Requests, in its last pass. The item clears after a pass that finishes without that happening.
 - An update feed whose signature doesn't check out.
 - A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.

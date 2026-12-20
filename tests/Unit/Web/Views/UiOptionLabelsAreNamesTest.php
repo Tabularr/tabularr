@@ -726,7 +726,9 @@ final class UiOptionLabelsAreNamesTest extends TestCase
             if (preg_match_all("/(?:'([^']*)'|\"([^\"]*)\")\\s*=>\\s*'((?:\\\\'|[^'])*)'/", $block, $pairs) > 0) {
                 foreach ($pairs[3] as $i => $label) {
                     $key = $pairs[1][$i] !== '' ? $pairs[1][$i] : $pairs[2][$i];
-                    if ($key === 'label' || $key === 'value' || $key === 'name' || str_starts_with($key, '$')) {
+                    // An option's description is a sentence its menu shows under the name, which
+                    // the description rules of descriptionsFromSource() read.
+                    if ($key === 'label' || $key === 'value' || $key === 'name' || $key === 'description' || str_starts_with($key, '$')) {
                         continue;
                     }
                     $hits[] = ['file' => $file, 'label' => stripcslashes($label)];

@@ -215,6 +215,19 @@
     margin-left: var(--space-2);
 }
 
+/* A setting's described option draws its badge at the end of its name's line, so the description
+   under the name keeps the menu's whole width. The badge keeps its size, and a long name wraps
+   beside it. */
+.combobox-option__name-line {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-4);
+}
+
+.combobox-option__name-line > .combobox-option__badge {
+    flex-shrink: 0;
+}
+
 /* System preset item (dimmed) */
 .combobox-option--system {
     color: var(--text);
