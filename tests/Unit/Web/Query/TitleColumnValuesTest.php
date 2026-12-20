@@ -389,14 +389,19 @@ final class TitleColumnValuesTest extends LibraryMutationDatabaseTest
             return array_sum(array_map(static fn(int $id): int => $id >= 900 ? 4100 + $id : 100 * $id, $listed));
         }
         if (in_array($key, ['general.duration', 'video.duration', 'audio.duration'], true)) {
-            $byItem = [];
-            foreach ($this->rows('SELECT f.id, COALESCE(f.media_item_id, -f.id) AS item, g.duration AS d FROM media_files f JOIN mediainfo_general_tracks g ON g.media_file_id = f.id WHERE g.duration IS NOT NULL') as $row) {
+            // The longest copy of each part of a film or an episode, where a file of several episodes gives each an equal share.
+            $longest = [];
+            foreach ($this->rows('SELECT f.id, g.duration / MAX(1, (SELECT COUNT(*) FROM media_entry_items n WHERE n.media_item_id = i.id)) AS d,
+                                         CASE WHEN i.id IS NULL THEN \'file \' || f.id ELSE i.media_title_id || \' \' || i.part_number || \' \' || IFNULL(l.media_entry_id, \'\') END AS held
+                                    FROM media_files f JOIN mediainfo_general_tracks g ON g.media_file_id = f.id
+                                    LEFT JOIN media_items i ON i.id = f.media_item_id LEFT JOIN media_entry_items l ON l.media_item_id = i.id WHERE g.duration IS NOT NULL') as $row) {
                 if (in_array(Cast::toInt($row['id']), $counted, true)) {
-                    $byItem[Cast::toInt($row['item'])] = max($byItem[Cast::toInt($row['item'])] ?? 0.0, Cast::toFloat($row['d']));
+                    $held = Cast::toString($row['held']);
+                    $longest[$held] = max($longest[$held] ?? 0.0, Cast::toFloat($row['d']));
                 }
             }
 
-            return $byItem === [] ? null : array_sum($byItem);
+            return $longest === [] ? null : array_sum($longest);
         }
 
         return $this->sharedOfFiles($key, $counted, $cells);

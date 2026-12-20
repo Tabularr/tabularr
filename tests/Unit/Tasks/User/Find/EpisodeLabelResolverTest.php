@@ -43,8 +43,8 @@ final class EpisodeLabelResolverTest extends TestCase
         self::assertSame('S02E04', $resolver->label($labels, $items[1], 'NULL'));
     }
 
-    /** A file of several episodes is labelled by all of them, still in one statement. */
-    public function testAFileOfSeveralEpisodesIsLabelledByAllOfThem(): void
+    /** A file of several episodes is named by all of them, still in one statement. */
+    public function testAFileOfSeveralEpisodesIsNamedByAllOfThem(): void
     {
         $db = $this->database();
         $db->exec('INSERT INTO media_volumes (id, number) VALUES (1, 2)');
