@@ -117,7 +117,7 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
             'key'         => 'cut_search_window_ratio',
             'type'        => 'number',
             'label'       => 'Cut Search Window',
-            'description' => 'A break between episodes is looked for this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A break is a black screen, a chapter mark, a nearly black screen, or a scene change during a silence. A wider window finds a break in more files, but a window that is too wide can pick a fade-out in the middle of a scene.',
+            'description' => 'A break between episodes is looked for this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A break is a black screen, a chapter mark, or a nearly black screen or a scene change while the sound is silent. A wider window finds a break in more files, but a window that is too wide can pick a fade-out in the middle of a scene.',
             'min'         => 0.01,
             'max'         => 0.5,
             'step'        => 0.01,

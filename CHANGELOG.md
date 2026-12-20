@@ -434,7 +434,7 @@ All notable changes to this project are documented here. The format follows
   again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
   choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
 - **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
-  skipped because nothing confirms a cut offers it on its row in the task monitor, and the
+  that it leaves whole because it finds no break offers it on its row in the task monitor, and the
   right-click menu of such a video, or of one whose split waits in Staged Files, offers the same
   timeline under Edit as Episode Cuts.
 - **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
@@ -1140,8 +1140,9 @@ All notable changes to this project are documented here. The format follows
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
   unless the task is unsure of it, and then keeps it in Staged Files with a sentence that says why.
-  Split Multi-Episode Files is unsure of a cut that nothing confirms, or one whose black screen or
-  chapter mark lies far from where the cut was expected. Split Multi-Episode Files and Join Video
+  Split Multi-Episode Files is unsure of a cut at a nearly black screen, at a scene change during a
+  silence, or at an even share of the file's length, or of one whose black screen or chapter mark
+  lies far from where the cut was expected. Split Multi-Episode Files and Join Video
   Parts still start at Always Wait.
 - **Connections — A library scan that reads a whole library is sent at most once per library in a
   run.** Tabularr no longer asks Plex, Jellyfin, or Emby on its own for a library scan of a
