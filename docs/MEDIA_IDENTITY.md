@@ -957,6 +957,12 @@ a person kept apart with Keep Both are copied to `media_title_split_choices`. A 
 left to the first scan after the update, which merges it by the rule above when its title emptied
 within the window.
 
+A library whose media location moves back to a folder where one of its titles was left, with no file
+of its own, takes that title the same way. Change Media Location merges the title without a file into
+the title of the library that moves to its folder, with the evidence `location`, before it rewrites a
+path, so the location changes and the history of both titles stays on one title, which Split Apart can
+take apart again. docs/PATHS.md "Change Media Location" has the rule.
+
 ### Title History
 
 `media_title_events` records each change to a title that would otherwise be lost: its folder
@@ -1644,6 +1650,16 @@ two songs is never relinked, and an untagged music file stays on its line withou
 a line of its own, which names no song, so it stays with the album when a song takes its track, and a
 lyrics file that names its song follows the song onto the track. Its Parse State is Companion, and a
 changed cover is a new version on its own line.
+
+A task can be handed a file that was renamed or moved after the last library scan. Before
+`LiveFileRegistrar::register()` takes a file no scan has met as new, it asks
+`FileChangeClassifier::goneSourceOf()`, the rule a library scan finds a renamed or moved file by,
+whether a live row lists a file that is gone and has the same size and edge hash. When one does, the
+old row is closed as renamed or moved, the new row continues its line through `insertNewFileRow()`
+with the old row as its own, and the release facts and the MediaInfo follow it, as a scan keeps them,
+so the file never has a second live row with a line of its own until the next scan. The question
+costs two reads of an index for each file that is new to the library, and nothing for a file the
+library already lists. A copy whose source is still at its path is a new file, as for a scan.
 
 #### A whole album in one file
 

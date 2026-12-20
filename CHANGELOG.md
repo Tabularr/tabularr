@@ -1436,6 +1436,24 @@ All notable changes to this project are documented here. The format follows
   that it took.** A media server can answer with the marks from before for a moment after Tabularr wrote
   the new ones. The task now reads the marks that differ once more, two seconds later, before it lists
   them as marks the server did not take.
+- **Settings — Change Media Location moves a library back to a folder where one of its titles was left
+  without files.** It refused such a location as one that already holds a title. That title now joins
+  the title that moves to its folder, with its history, and Title History says why, so Split Apart can
+  take it apart again. A title there that holds files, and a library path there, still keep the
+  location from changing.
+- **Tasks — A move that is stopped still tells Sonarr and Radarr where its titles went.** A Move Files
+  run that was canceled, or that stopped because its worker or Tabularr was closed, did not tell Sonarr
+  and Radarr of the titles it had moved whole, so they kept the old folders. Tabularr now tells them
+  once the run is over, before it scans the folders, with one request for each title it moved whole. A
+  title it moved in part is not told.
+- **Tasks — The reads a media server owes after a task are no longer lost on a busy database.** When
+  another task, such as Read Detailed MediaInfo, wrote while a task ended, Tabularr could give up on
+  writing down which titles each media server had to read again, so it never checked that the server
+  showed them. It now waits for the database, as for the task's other writes.
+- **Tasks — A task keeps the history of a file that was renamed before any library scan.** A task
+  handed a file that was renamed or moved after the last library scan took it as a new file, so the
+  library listed it twice, once without its history, until the next library scan. The task now finds
+  the file the library knew, by its size and contents, as a library scan does.
 - **Settings — Change Media Location no longer refuses a location for a library path you removed.** A
   library path that was removed, and the files of it that are gone, no longer hold a file name at the
   new location.

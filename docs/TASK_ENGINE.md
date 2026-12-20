@@ -145,16 +145,42 @@ has there, and the launch writes both rows in one transaction.
 A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
 every run of the same read with one query when the first of them is asked, `planChoices()` does the
 same for the plans without their entries, and `plan()` reads the one plan that is asked for, so a page
-of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs,
-repeats, or undoes a run asks `readInputs()` first. It fails when the run's row says that it has a list
-or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
-worker that meets such a run ends it as failed before it changes a file.
+of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs or
+repeats a run, a retry of some of its files and a dry run made real included, asks `readInputs()` first.
+It fails when the run's row says that it has a list or a plan that cannot be read, because a run without
+its list would work on its task's whole scope. A worker that meets such a run ends it as failed before it
+changes a file. Undo reads neither, because `RenameUndoLauncher` takes the moves the run recorded in its
+results, so a damaged list or plan leaves Undo as it was.
 
 A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
 folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
 scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
 [A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
 describes both sides. A new task that moves or renames files answers `movesFiles()` with true.
+
+Move Files tells Sonarr and Radarr the new folder of each title it moved whole at its end, which a run
+that was canceled, or whose worker or Tabularr was killed, never reaches. So a run that moves folders
+writes a row of the reason `stopped-move` in `scan_owed_work_items` before its first file moves, through
+`StoppedMoveTitles::open()`, and takes it away once it told them. When a run is over,
+`HeldFolderScans::settle()` asks `StoppedMoveTitles::tellOf()` first, from the worker for a canceled or
+failed run and from `HeldFolderDuty` for a run whose worker or Tabularr is gone. A row that is still
+there names a stopped run, so it reads the run's plan, finds the titles whose every file is at its new
+path and none at its old one, and has each of them take its new folder in Tabularr and, when the run
+asks connections, in Sonarr and Radarr, with one request for each title through
+`MediaManagerChangeSink`, which changes the title's folder and is never a refresh of the series or the
+movie. A title moved in part is not told. That comes before the library scan of the folders the run
+held, so the scan finds each title at its new folder.
+
+A run that changed files writes, through `MediaServerAppChangeReads`, the reads each media server owes
+those files, 500 files to a write, once its read of the files has ended. A write made while that read
+was still open ran on the read's snapshot, which SQLite refuses at once as locked when another process
+wrote in between, such as a Read Detailed MediaInfo that starts, so the reads were lost. Written after
+the read, each write waits for a busy database as the other writes at a run's end do.
+
+A task handed a file that no library scan has met yet asks first whether it is a file the library lists
+at another path, which was renamed or moved after the last library scan, as
+[MEDIA_IDENTITY.md "On-the-fly registration is episode-aware too"](MEDIA_IDENTITY.md#on-the-fly-registration-is-episode-aware-too)
+says, so the file keeps its line and its history.
 
 Data lands in two places, with different lifetimes:
 
