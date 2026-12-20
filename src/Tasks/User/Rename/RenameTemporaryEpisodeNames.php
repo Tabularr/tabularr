@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use App\MediaManager\MediaManagerFileRenamers;
@@ -87,6 +88,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
+        NameTrades                      $nameTrades,
     ) {
         parent::__construct(
             $config,
@@ -100,6 +102,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
             $remoteRenameWait,
             $renamedNameFitter,
             $libraryRows,
+            $nameTrades,
         );
     }
 

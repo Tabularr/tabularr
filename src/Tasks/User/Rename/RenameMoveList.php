@@ -58,6 +58,7 @@ final class RenameMoveList
         RenameFromTemplate::class,
         RenameToEpisodeOrder::class,
         RenameFromMediaInfo::class,
+        RenameFilesInMediaManager::class,
         StripSpecialCharacters::class,
         \App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::class,
         \App\Tasks\User\Subtitles\RenameSubtitles::class,

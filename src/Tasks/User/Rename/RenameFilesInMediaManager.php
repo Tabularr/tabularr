@@ -12,11 +12,13 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\Rename\SidecarFiles;
@@ -30,6 +32,7 @@ use App\MediaManager\Models\MediaManagerRenameAdjustments;
 use App\MediaManager\Models\MediaManagerTitle;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\EpisodeOrders\KeptOrderRepository;
+use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -103,6 +106,7 @@ use App\Tasks\Execution\TaskRunOptions;
             TaskPresetOptionsValidator::OF_ONE_RUN => true,
         ],
     ],
+    offersUndo: true,
     mutatesFiles: true,
     leavesDiscTreesWhole: true,
     // This run is the rename, so a "Rename in Media Managers" checkbox would be a control that
@@ -111,7 +115,7 @@ use App\Tasks\Execution\TaskRunOptions;
     requiredConnections: [ConnectionRole::MediaManager],
     connectionKinds: [MediaKind::Series, MediaKind::Movie],
 )]
-class RenameFilesInMediaManager extends AbstractMediaManagerRename
+class RenameFilesInMediaManager extends AbstractMediaManagerRename implements RecordsMovesForUndoInterface
 {
     public const string OPTION_RENAME_SHORTENED = 'rename_shortened';
 
@@ -155,6 +159,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
+        private readonly NameTrades     $nameTrades,
         private readonly ShortenedFileNameRepository $shortenedNames,
         private readonly KeptOrderRepository $keptOrders,
         private readonly MediaManagerScanSyncs $scanSyncs,
@@ -172,6 +177,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
             $remoteRenameWait,
             $renamedNameFitter,
             $libraryRows,
+            $nameTrades,
         );
     }
 
@@ -184,13 +190,12 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
     protected function beforeBatch(BatchContext $batch): void
     {
         $this->shortened = [];
-        parent::beforeBatch($batch);
-        $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
-        if ($this->flag(self::OPTION_RENAME_SHORTENED, self::DEFAULT_RENAME_SHORTENED)) {
-            return;
+        if (!$this->flag(self::OPTION_RENAME_SHORTENED, self::DEFAULT_RENAME_SHORTENED)) {
+            $paths = array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles()));
+            $found = $this->shortenedNames->shortenedAmong($paths)->log($this->resultHandler, __METHOD__);
+            $this->shortened = $found->isSuccess() ? $found->getValue() : [];
         }
-        $found = $this->shortenedNames->shortenedAmong($paths)->log($this->resultHandler, __METHOD__);
-        $this->shortened = $found->isSuccess() ? $found->getValue() : [];
+        parent::beforeBatch($batch);
     }
 
     /**
@@ -218,7 +223,12 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename
         if ($moves === []) {
             return null;
         }
-        $done = $renamer->moveToEpisodes($title, $moves)->log($this->resultHandler, __METHOD__);
+        // Sonarr's Manual Import deletes the subtitles and other files it knows of beside each file it moves.
+        $done = $this->nameTrades->without(
+            array_map(strval(...), array_keys($moves)),
+            static fn(): Result => $renamer->moveToEpisodes($title, $moves),
+            static fn(Result $answer): bool => $answer->isRuntimeFailure(),
+        )->log($this->resultHandler, __METHOD__);
         if ($done->isFailure()) {
             return TaskSkip::of(self::NOT_MOVED)->withDetail(FileReportDetail::output($done->getMessage()));
         }

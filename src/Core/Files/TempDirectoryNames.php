@@ -52,6 +52,14 @@ final class TempDirectoryNames
     public const string MOVE_FINISHING_SUFFIX = '.move-finishing';
 
     /**
+     * The end of the name a person's file or folder holds while files trade names, see
+     * {@see \App\Library\Rename\NameTrades}. No media server, media manager, or library scan of
+     * Tabularr reads a file with this ending, and the owed work ledger says which name each one
+     * takes back, so nothing removes one by its name alone.
+     */
+    public const string TRADING_NAMES_SUFFIX = '.trading-names';
+
+    /**
      * True when any segment of the path is the output temp directory.
      *
      * The comparison is segment-wise rather than `str_contains`, because a title folder
@@ -208,6 +216,19 @@ final class TempDirectoryNames
     private static function moveFinishingSuffixLength(): int
     {
         return 9 + strlen(self::MOVE_FINISHING_SUFFIX);
+    }
+
+    /** The name a file or folder named `$name` holds while files trade names, with the mark `$mark` of one trade. */
+    public static function tradingName(string $name, string $mark): string
+    {
+        return FittedFileName::fit('', $name, '.' . $mark . self::TRADING_NAMES_SUFFIX);
+    }
+
+    /** True when the path, or a folder it lies in, has a name {@see tradingName()} makes. */
+    public static function isTradingName(string $path): bool
+    {
+        return str_contains($path, self::TRADING_NAMES_SUFFIX)
+            && preg_match('#\.(?=[0-9]*[a-f])[0-9a-f]{8}' . preg_quote(self::TRADING_NAMES_SUFFIX, '#') . '(?:[/\\\\]|$)#', $path) === 1;
     }
 
     /** The name of a process's own folder in the Temp Directory, by the process as {@see \App\Core\Process\RuntimeProcessContext} names it. */

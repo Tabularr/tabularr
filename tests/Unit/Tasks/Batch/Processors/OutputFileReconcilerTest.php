@@ -1031,6 +1031,51 @@ final class OutputFileReconcilerTest extends TestCase
         self::assertFalse($this->outcomeOf($ctx, $item)->isFailed());
     }
 
+    /** Two files that traded names each keep their own row, the subtitle beside each included. */
+    public function testFilesThatTradedNamesEachKeepTheirOwnRow(): void
+    {
+        $dir = $this->createTemporaryDirectory('reconciler-traded');
+        foreach (['A.mkv', 'B.mkv', 'A.srt', 'B.srt'] as $name) {
+            file_put_contents($dir . '/' . $name, $name);
+        }
+        // The rows by path, which a lookup answers from as the library would, the newest first.
+        $rows = [$dir . '/A.mkv' => [1], $dir . '/B.mkv' => [2], $dir . '/A.srt' => [3], $dir . '/B.srt' => [4]];
+        $this->mediaFileRepository->method('findLiveFileByPath')->willReturnCallback(
+            static function (string $path) use (&$rows): Result {
+                return ($rows[$path] ?? []) === [] ? Result::successWithNullableArray(null) : FileRowLookup::found(['media_file_id' => $rows[$path][0]]);
+            },
+        );
+        $moved = [];
+        $this->lineage->method('recordFileMoved')->willReturnCallback(static function (int $oldId, string $path) use (&$rows, &$moved): Result {
+            $rows = array_map(static fn(array $ids): array => array_values(array_diff($ids, [$oldId])), $rows);
+            $rows[$path] = [$oldId + 10, ...$rows[$path] ?? []];
+            $moved[$oldId] = basename($path);
+
+            return Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 10]);
+        });
+        $items = [];
+        foreach ([['A', 'B'], ['B', 'A']] as [$from, $to]) {
+            $item = $this->item($dir . '/' . $from . '.mkv');
+            $item->setDbIdentityResolver(static function () use (&$rows, $dir, $from): array {
+                return ['media_file_id' => $rows[$dir . '/' . $from . '.mkv'][0]];
+            });
+            $items[] = $item;
+        }
+        $ctx = new BatchContext($items);
+        foreach ([['A', 'B'], ['B', 'A']] as $index => [$from, $to]) {
+            $ctx->setOutcome($items[$index], (new ProcessOutcomeBuilder())->markChanged()
+                ->withOutput(new OutputFile($dir . '/' . $to . '.mkv', OutputKind::Move))
+                ->withOutput(new OutputFile($dir . '/' . $to . '.srt', OutputKind::MoveAuxiliary, $dir . '/' . $from . '.srt'))
+                ->build());
+        }
+
+        $runHistoryIds = [];
+        $this->reconciler()->reconcile($items, $ctx, $runHistoryIds);
+
+        ksort($moved);
+        self::assertSame([1 => 'B.mkv', 2 => 'A.mkv', 3 => 'B.srt', 4 => 'A.srt'], $moved);
+    }
+
     /** A tracked sidecar an install renamed keeps its identity, beside the video's recorded replacement. */
     public function testASidecarAnInstallRenamedMovesItsRow(): void
     {
