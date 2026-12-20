@@ -123,9 +123,10 @@ $releaseNotes = $notesUrl !== ''
                     <?php if ($runsNewer): ?>
                         <?php
                         // A build made after the newest release, such as one from a checkout,
-                        // is no release, so the card names the release and says the build is newer.
+                        // is no release, so the card names the release and says the build is newer,
+                        // on a line of its own, so the badge ends the version's line.
                         ?>
-                        <span class="settings-fact-caption">This installation runs <code><?= ViewEscape::escape($currentVersion) ?></code>, which is newer than the newest release. <?= $releaseNotes ?></span>
+                        <span class="settings-fact-caption settings-fact-caption--own-line">This installation runs <code><?= ViewEscape::escape($currentVersion) ?></code>, which is newer than the newest release. <?= $releaseNotes ?></span>
                     <?php elseif ($releaseNotes !== ''): ?>
                         <span class="settings-fact-caption"><?= $releaseNotes ?></span>
                     <?php endif; ?>

@@ -6,6 +6,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\PathExample;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -38,7 +39,7 @@ $clientFilesystem = ClientFilesystem::tryFrom($client_filesystem) ?? ClientFiles
             </div>
             <div class="settings-row-value settings-row-value--path-display">
                 <?php $pathDisplay = $val('ui.path_display') ?? $def('ui.path_display'); ?>
-                <div class="path-display-combo" data-combo="<?= ViewEscape::jsonAttribute([
+                <div class="path-display-combo" data-combo="<?= SettingsDropdown::attribute([
                     'name' => 'ui.path_display',
                     'options' => [
                         ['value' => 'server', 'label' => 'Server Paths'],

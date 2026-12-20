@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
 
 /**
- * An Auto column opens at a width its usual values need, which it keeps while Auto-expand Columns is
+ * An Auto column opens at a width its usual values need, which it keeps while Auto-Expand Columns is
  * off, so a count does not open at 160 pixels over one digit.
  *
  * Version 333 set to Auto the columns of the shipped column templates that had a fixed width for no

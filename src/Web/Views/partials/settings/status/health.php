@@ -11,6 +11,7 @@ use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Help\HelpDialog;
 use App\Web\Presenters\AppLink;
+use App\Web\Presenters\HelpIcon;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\ModalChrome;
 use App\Web\Presenters\OptionName;
@@ -23,8 +24,8 @@ use App\Web\Presenters\ViewEscape;
  * in place, together with the top bar's health badge its refresh carries out of band.
  *
  * Every startup fault the app knows about, as a row with a colored gutter, its severity
- * icon, a title and a sentence, the action it offers and a dismiss button when it can
- * be dismissed. An action's button is disabled while its request runs, and htmx marks the row
+ * icon, a title and a sentence, a help icon after the sentence when the issue says more, the
+ * action it offers and a dismiss button when it can be dismissed. An action's button is disabled while its request runs, and htmx marks the row
  * meanwhile, which shows the button's working label and the row's working note, as the row's
  * is-working does on a page drawn while another request's action still runs. A check that could
  * not read what it looks at is a muted row, counted apart from the items that need attention.
@@ -190,7 +191,7 @@ if ($actionNote !== '') {
                         </span>
                         <div class="status-health-text">
                             <strong class="status-health-title"><?= ViewEscape::name($issue->title) ?></strong>
-                            <span class="status-health-message"><?= OptionName::marked($issue->message) ?></span>
+                            <span class="status-health-message"><?= OptionName::marked($issue->message) ?><?php if ($issue->help !== []): ?> <?= HelpIcon::popover($issue->helpTitle, $issue->help) ?><?php endif; ?></span>
                             <?php if ($issue->button !== null && $issue->button->workingNote !== ''): ?>
                                 <span class="status-health-message status-health-working" role="status"><?= ViewEscape::escape($issue->button->workingNote) ?></span>
                             <?php endif; ?>

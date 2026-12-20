@@ -408,7 +408,7 @@ final class SettingsInformationArchitectureRegressionTest extends TestCase
         $cases = [
             'scanning'    => [
                 [],
-                ['Indexing Scope', 'Metadata Enrichment', 'Extension Groups', 'New Library Paths', 'NFO Files', 'New Subtitles', 'Filesystem Watcher', 'Media Server Rescans', 'Safety', 'Performance'],
+                ['Indexing Scope', 'MediaInfo and Matching', 'Extension Groups', 'New Library Paths', 'NFO Files', 'New Subtitles', 'Filesystem Watcher', 'Media Server Rescans', 'Safety', 'Performance'],
             ],
             'tasks'       => [
                 ['automatic' => []],

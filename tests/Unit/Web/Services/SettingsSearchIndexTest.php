@@ -346,8 +346,10 @@ final class SettingsSearchIndexTest extends TestCase
     }
 
     /**
-     * A word from the last option line of each Settings row that `OptionLines` draws, which on
-     * a folded list is a line the page hides until its button opens it.
+     * A word that a Settings row's dropdown says about its options in its open menu, which an
+     * option list under the row's description said before, so the search still finds the row by
+     * it. The last four rows hold the person's own presets or libraries, whose options carry no
+     * description, so their words stay in the row's description.
      *
      * @return array<string, array{0: string, 1: string}>
      */
@@ -359,11 +361,11 @@ final class SettingsSearchIndexTest extends TestCase
             'wrap' => ['tasks.version_tag.wrap', 'between two dots'],
             'default view mode' => ['ui.default_view_mode', 'folder hierarchy'],
             'folder row style' => ['ui.folder_row_style', 'quieter color'],
-            'default style presets' => ['ui.default_style_presets', 'no styles applied'],
-            'default column preset' => ['ui.default_column_preset', 'built-in column set'],
-            'default filter preset' => ['ui.default_filter_preset', 'applies no filter preset'],
-            'default library' => ['ui.default_library', 'files of every library'],
             'working file location' => ['temp_placement', 'renamed into place'],
+            'default style presets' => ['ui.default_style_presets', 'not hidden'],
+            'default column preset' => ['ui.default_column_preset', 'built-in column set'],
+            'default filter preset' => ['ui.default_filter_preset', 'across sessions'],
+            'default library' => ['ui.default_library', 'last selection across sessions'],
         ];
     }
 
@@ -375,7 +377,7 @@ final class SettingsSearchIndexTest extends TestCase
         'settings/desktop/section-title-bar.php',
     ];
 
-    /** The settings search finds a row by a word from any of its option lines, folded or not. */
+    /** The settings search finds a row by a word its menu says about an option. */
     #[DataProvider('optionLineRows')]
     public function testTheSearchFindsAWordFromAnOptionLine(string $key, string $query): void
     {
@@ -387,8 +389,12 @@ final class SettingsSearchIndexTest extends TestCase
         self::assertContains($key, $keys, sprintf('"%s" does not find %s.', $query, $key));
     }
 
-    /** Every Settings row that draws option lines has its case above, so a new one is tested too. */
-    public function testEveryOptionLineRowIsListed(): void
+    /**
+     * A Settings dropdown that describes its options in its menu has its case above, so a new one
+     * is tested too, and the only option lines left under a Settings row are those of a choice
+     * that is no dropdown.
+     */
+    public function testEveryDescribedDropdownIsListed(): void
     {
         $calls = 0;
         $unindexed = [];
@@ -397,8 +403,11 @@ final class SettingsSearchIndexTest extends TestCase
             if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
                 continue;
             }
+            $source = (string) file_get_contents($file->getPathname());
             // A description may carry attributes before its option lines, each value its own PHP tag.
-            $count = (int) preg_match_all('/settings-row-desc"(?:[^\n]*?")?><\?= OptionLines::html\(/', (string) file_get_contents($file->getPathname()));
+            $count = (int) preg_match_all('/settings-row-desc"(?:[^\n]*?")?><\?= OptionLines::html\(/', $source);
+            // A dropdown whose options carry literal descriptions, which the search reads.
+            $count += (int) preg_match_all('/data-combo="<\?= SettingsDropdown::attribute\(\[(?:(?!\?>").)*?["\']description["\']\s*=>\s*\'/s', $source);
             $relative = str_replace('\\', '/', substr($file->getPathname(), strlen(self::VIEWS_DIR) + 1));
             foreach (self::UNINDEXED_OPTION_LINE_ROWS as $row) {
                 if (str_ends_with($relative, $row) && $count > 0) {
@@ -414,7 +423,36 @@ final class SettingsSearchIndexTest extends TestCase
         sort($expected);
         sort($unindexed);
         self::assertSame($expected, $unindexed);
-        self::assertSame(count(self::optionLineRows()), $calls);
+        // The four rows of presets and libraries draw neither.
+        self::assertSame(count(self::optionLineRows()) - 4, $calls);
+    }
+
+    public function testADropdownReadsAsItsDescriptionThenEachOptionAndWhatItsMenuSaysOfIt(): void
+    {
+        $index = $this->fixtureIndex(<<<'PHP'
+            <h1 class="settings-action-bar-title">General</h1>
+            <div class="settings-row">
+                <div class="settings-row-key">
+                    <strong>Wrap</strong>
+                    <span class="settings-row-desc">The token is set off this way.</span>
+                </div>
+                <div class="settings-row-value">
+                    <div data-combo="<?= SettingsDropdown::attribute([
+                        "name" => "tasks.version_tag.wrap",
+                        "options" => [
+                            ["value" => "brackets", "label" => "Brackets", "description" => 'Writes [' . AppVersion::INITIALS . 'v1].'],
+                            ["value" => "auto", "label" => "Automatic", "description" => 'Picks ' . $picked . '.'],
+                            ["value" => "dotted", "label" => "Dotted", "description" => 'Writes it between the name\'s dots.'],
+                        ],
+                    ]) ?>"></div>
+                </div>
+            </div>
+            PHP);
+
+        self::assertSame(
+            'The token is set off this way. Brackets writes [' . AppVersion::INITIALS . "v1]. Dotted writes it between the name's dots.",
+            $index->entries()[0]->description,
+        );
     }
 
     public function testAnOptionLinesCallReadsAsItsLeadThenEachNameAndEffect(): void

@@ -5,11 +5,12 @@ use App\Config\Automatic\AutomaticValue;
 use App\Config\SettingsRegistry;
 use App\Core\Files\LongNameMode;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -17,8 +18,9 @@ use App\Web\Presenters\ViewEscape;
  * Long Name Handling section of the File Naming settings page: what a task does with a name past
  * the limit of a file name, which is 255 characters on a local Windows drive and 255 bytes
  * elsewhere, or past the Windows Path Limit. The path limit row shows only while the resolved choice is Fit Windows Paths, which
- * `initResolvedChoiceRows()` keeps in step. The option lines are literals, which is what the
- * settings search reads, so they name both units rather than the host's.
+ * `initResolvedChoiceRows()` keeps in step. The descriptions of the options are literals, which is
+ * what the settings search reads, so they name both units rather than the host's, except
+ * Automatic's, which says what Automatic picks on this computer.
  *
  * @var callable(string): (string|null) $val Stored value for a config key (null when unset).
  * @var callable(string): string $def Official default for a config key.
@@ -38,20 +40,16 @@ $pathLimitShown = $resolvedLongNames === LongNameMode::FitWindowsPaths->value;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Long Name Handling</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video\'s name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum.', [
-                    'Refuse' => 'stops a task before it writes a file name longer than that.',
-                    'Fit File Names' => 'cuts the episode or movie title, or the end of a name with no title, until the file name is within that limit, and marks the cut with three dots.',
-                    'Fit Windows Paths' => 'cuts that title further, until the whole path, folders included, is within the Windows Path Limit.',
-                ]) ?></span>
+                <span class="settings-row-desc">A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum.</span>
             </div>
             <div class="settings-row-value settings-row-value--stack">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "library.long_names",
                     "options" => [
-                        ["value" => SettingsRegistry::AUTO, "label" => "Automatic"],
-                        ["value" => LongNameMode::Refuse->value, "label" => "Refuse"],
-                        ["value" => LongNameMode::FitFileNames->value, "label" => "Fit File Names"],
-                        ["value" => LongNameMode::FitWindowsPaths->value, "label" => "Fit Windows Paths"],
+                        ["value" => SettingsRegistry::AUTO, "label" => "Automatic", "description" => 'Picks ' . NameMark::plain($longNamesAutomatic->derivation) . '.'],
+                        ["value" => LongNameMode::Refuse->value, "label" => "Refuse", "description" => 'Stops a task before it writes a file name past the limit.'],
+                        ["value" => LongNameMode::FitFileNames->value, "label" => "Fit File Names", "description" => 'Cuts the episode title or the movie title, or the end of a file name with no title, until the file name is within the limit, and marks the cut with three dots.'],
+                        ["value" => LongNameMode::FitWindowsPaths->value, "label" => "Fit Windows Paths", "description" => 'Cuts that title further, until the whole path, folders included, is within the Windows Path Limit.'],
                     ],
                     "value" => $storedLongNames,
                 ]) ?>"></div>

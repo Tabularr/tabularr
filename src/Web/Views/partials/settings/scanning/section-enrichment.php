@@ -5,10 +5,11 @@ use App\MediaInfo\DetailedMediaInfoMode;
 use App\Web\Config\Icon;
 use App\Web\Presenters\ExtensionListField;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
- * Metadata Enrichment section of the Scanning settings page: which indexed files are
+ * MediaInfo and Matching section of the Scanning settings page: which indexed files are
  * probed for mediainfo and matched against Sonarr, Radarr and Plex. A file left out
  * stays indexed and visible. Its last row is Detailed MediaInfo, which chooses when a file's
  * detailed read happens. All variables and closures below are inherited from the page.
@@ -36,8 +37,8 @@ use App\Web\Presenters\ViewEscape;
                     </p>
                     <button type="button" class="btn btn--sm settings-suggestion-btn"
                             data-apply-suggestions
-                            data-suggestion-applied-message="Metadata Enrichment now uses audio, video, and disc image files."
-                            data-suggestion-current-message="Metadata Enrichment already uses audio, video, and disc image files.">
+                            data-suggestion-applied-message="MediaInfo and Matching now uses audio, video, and disc image files."
+                            data-suggestion-current-message="MediaInfo and Matching already uses audio, video, and disc image files.">
                         <i class="<?= Icon::AutomaticRule->classes() ?>" aria-hidden="true"></i> Use Default
                     </button>
                 </div>
@@ -48,7 +49,7 @@ use App\Web\Presenters\ViewEscape;
                     class: 'settings-input-path',
                     name: 'library.enrich.only_extensions',
                     value: $val('library.enrich.only_extensions') ?? $def('library.enrich.only_extensions'),
-                    label: 'Extensions to enrich',
+                    label: 'Extensions read by MediaInfo and matched',
                     suggested: $def('library.enrich.only_extensions'),
                 ) ?>
             </div>
@@ -57,7 +58,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Exclude Extensions</strong>
-                <span class="settings-row-desc">A file with one of these extensions stays indexed and is not enriched.</span>
+                <span class="settings-row-desc">A file with one of these extensions stays indexed and is not read by MediaInfo or matched.</span>
             </div>
             <div class="settings-row-value">
                 <?= ExtensionListField::html(
@@ -65,7 +66,7 @@ use App\Web\Presenters\ViewEscape;
                     class: 'settings-input-path',
                     name: 'library.exclude.no_enrich_extensions',
                     value: $val('library.exclude.no_enrich_extensions') ?? $def('library.exclude.no_enrich_extensions'),
-                    label: 'Extensions not enriched',
+                    label: 'Extensions not read by MediaInfo or matched',
                 ) ?>
             </div>
         </div>
@@ -73,7 +74,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Exclude Path Patterns</strong>
-                <span class="settings-row-desc">A file whose path matches one of these patterns stays indexed and is not enriched. Write one pattern per line.</span>
+                <span class="settings-row-desc">A file whose path matches one of these patterns stays indexed and is not read by MediaInfo or matched. Write one pattern per line.</span>
             </div>
             <div class="settings-row-value">
                 <textarea id="exclude-no-enrich-patterns" name="library.exclude.no_enrich_patterns"
@@ -91,13 +92,13 @@ use App\Web\Presenters\ViewEscape;
                 </details>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         'name' => 'scan.detailed_mediainfo',
                         'options' => array_map(static fn(DetailedMediaInfoMode $mode): array => [
                                 'value' => $mode->value,
                                 'label' => $mode->label(),
                                 'description' => $mode->description(),
-                        ] + ($mode === DetailedMediaInfoMode::Automatic ? ['badge' => 'Recommended'] : []), DetailedMediaInfoMode::cases()),
+                        ], DetailedMediaInfoMode::cases()),
                         'value' => DetailedMediaInfoMode::fromStored($val('scan.detailed_mediainfo') ?? $def('scan.detailed_mediainfo'))->value,
                         'ariaLabel' => 'Detailed MediaInfo',
                 ]) ?>"></div>

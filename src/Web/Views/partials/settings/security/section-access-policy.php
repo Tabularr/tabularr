@@ -7,6 +7,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Security\NetworkAccess;
 
@@ -44,7 +45,7 @@ use App\Web\Security\NetworkAccess;
             </div>
             <div class="settings-row-value">
                 <div id="listen_scope"
-                     data-combo="<?= ViewEscape::jsonAttribute($listenScopeComboConfig) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute($listenScopeComboConfig, 'server.listen') ?>"></div>
             </div>
         </div>
         <?php endif; ?>
@@ -68,7 +69,7 @@ use App\Web\Security\NetworkAccess;
             </div>
             <div class="settings-row-value settings-row-value--stack">
                 <div id="network_access"
-                     data-combo="<?= ViewEscape::jsonAttribute($networkAccessComboConfig) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute($networkAccessComboConfig, 'security_network_access') ?>"></div>
                 <p class="field-help" id="network-access-hint"<?= $showRemoteAccessHint ? '' : ' hidden' ?>>Remote access starts once a password is set.</p>
                 <?php if ($plainHttpPage): ?>
                     <p class="field-help" id="security-plain-http-note"
@@ -98,7 +99,7 @@ use App\Web\Security\NetworkAccess;
             </div>
             <div class="settings-row-value">
                 <div id="authentication_required"
-                     data-combo="<?= ViewEscape::jsonAttribute($requirementComboConfig) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute($requirementComboConfig, 'security_authentication_required') ?>"></div>
             </div>
         </div>
 

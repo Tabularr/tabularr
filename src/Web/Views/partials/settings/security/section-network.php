@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -93,7 +94,7 @@ use App\Web\Presenters\ViewEscape;
             </div>
             <div class="settings-row-value">
                 <div id="certificate_validation"
-                     data-combo="<?= ViewEscape::jsonAttribute($certificateComboConfig) ?>"></div>
+                     data-combo="<?= SettingsDropdown::attribute($certificateComboConfig, 'security_certificate_validation') ?>"></div>
             </div>
         </div>
 

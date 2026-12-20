@@ -127,7 +127,9 @@ final readonly class UpdateSettings
      *
      * The empty option stays first and stays the recommended one, for the reason the
      * registry row gives. Its label is the name Automatic alone, and the channel it follows
-     * goes on the option's second line, because an option's name carries no explanation. A
+     * goes on the option's second line, because an option's name carries no explanation. Every
+     * other option says on its second line what it follows too, because a menu describes every
+     * option or none. A
      * literal pin is a second copy of the channel to forget at 1.0, and an install pinned to a
      * channel the feed stopped publishing goes quiet with no error anywhere.
      *
@@ -135,7 +137,7 @@ final readonly class UpdateSettings
      * for, is appended rather than dropped, so opening the page cannot offer to replace a
      * deliberate choice with something else.
      *
-     * @return list<array{value: string, label: string, description?: string}>
+     * @return list<array{value: string, label: string, description: string}>
      */
     public function channelChoices(): array
     {
@@ -147,17 +149,17 @@ final readonly class UpdateSettings
      * `$pin`, apart so a test can ask for a beta build's list, which a repository whose version
      * constants are empty never builds.
      *
-     * @return list<array{value: string, label: string, description?: string}>
+     * @return list<array{value: string, label: string, description: string}>
      */
     public static function choicesFor(string $own, string $pin): array
     {
         $choices = [
             ['value' => '', 'label' => 'Automatic', 'description' => sprintf('Follows the %s channel, which this build of Tabularr came from.', ucfirst($own))],
-            ['value' => $own, 'label' => ucfirst($own)],
+            ['value' => $own, 'label' => ucfirst($own), 'description' => sprintf('Follows the %s channel by its name, even after this build of Tabularr stops coming from it.', ucfirst($own))],
         ];
 
         if ($pin !== '' && !in_array($pin, array_column($choices, 'value'), true)) {
-            $choices[] = ['value' => $pin, 'label' => ucfirst($pin)];
+            $choices[] = ['value' => $pin, 'label' => ucfirst($pin), 'description' => sprintf('Follows the %s channel, which this build of Tabularr has no name for.', ucfirst($pin))];
         }
 
         return $choices;

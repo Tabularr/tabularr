@@ -10,6 +10,7 @@ use App\Web\Presenters\Callout;
 use App\Web\Presenters\CalloutTone;
 use App\Web\Presenters\LanguageListField;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\ValueCatalogs\CatalogEntry;
@@ -135,7 +136,7 @@ $feature = static fn(string $key): FeatureSetting => Feature::NewSubtitles->sett
                 <?= Callout::html(ViewEscape::escape($speechSetting->warning), CalloutTone::Warning, small: true, extra: 'settings-row-extra', tag: 'p', bodyTag: '') ?>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     'name' => 'speech_sync.new_subtitles',
                     'options' => $speechSetting->choices,
                     'value' => SpeechCheckSetting::fromSetting($val(SpeechCheckSetting::KEY) ?? $def(SpeechCheckSetting::KEY))->value,

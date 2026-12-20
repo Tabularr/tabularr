@@ -8,9 +8,10 @@ use App\Web\Presenters\ViewEscape;
 
 /**
  * Naming Formats section of the File Naming settings page: every Sonarr and Radarr naming format,
- * one {@see NamingFormat} a row, then the full preview of the version tag. Each format is a wide
- * block: the format, then an Automatic checkbox, and on the first format of each media manager a
- * Pull button that fills every format of that media manager, and a status line. Automatic copies
+ * one {@see NamingFormat} a row, then the full preview of the version tag. The section's header
+ * holds Copy Formats from Sonarr and Copy Formats from Radarr, each of which fills every format of
+ * its media manager and is off while there is no such connection, and their status lines open the
+ * card. Each format is a wide block: the format, then an Automatic checkbox. Automatic copies
  * the format from the connection, and typing into the format turns it off. A format that is empty
  * shows the built-in format a rename uses in its place. Each row names its settings literally, so
  * the settings search finds it. The preview reads the Version Tag fields as well as these. All
@@ -34,10 +35,19 @@ $automaticTip = static fn(NamingFormat $format, string $manager, string $connect
     $manager,
 );
 $checked = static fn(NamingFormat $format): string => $source($format) !== 'manual' ? ' checked' : '';
+// The buttons fill every format of one media manager, so they stand in the section's header
+// rather than on one format's row.
+$copyButtonsHtml = '<button type="button" class="btn btn--sm" data-layout-pull="sonarr" data-setting-key="naming_formats.copy_from_sonarr" data-setting-section="naming-formats"' . ($sonarrConnectionName === '' ? ' disabled' : '') . '>Copy Formats from Sonarr</button>'
+    . '<button type="button" class="btn btn--sm" data-layout-pull="radarr" data-setting-key="naming_formats.copy_from_radarr" data-setting-section="naming-formats"' . ($radarrConnectionName === '' ? ' disabled' : '') . '>Copy Formats from Radarr</button>';
 ?>
 <section class="settings-section" id="naming-formats">
-    <?= $sectionHead('naming-formats') ?>
+    <?= $sectionHead('naming-formats', $copyButtonsHtml) ?>
     <div class="card">
+
+        <div class="filename-layout-pull-statuses">
+            <div id="sonarr-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>
+            <div id="radarr-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>
+        </div>
 
         <div class="settings-row settings-row--block" data-setting-key="library.sonarr_episode_filename_layout library.sonarr_layout_source">
             <div class="settings-row-key">
@@ -65,8 +75,6 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                         <input type="checkbox" id="naming-format-standardepisode-automatic"<?= $checked(NamingFormat::StandardEpisode) ?>>
                         <span>Automatic</span>
                     </label>
-                    <button type="button" class="btn btn--sm" data-layout-pull="sonarr"<?= $sonarrConnectionName === '' ? ' disabled' : '' ?>>Pull Sonarr</button>
-                    <div id="sonarr-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>
                 </div>
             </div>
         </div>
@@ -162,8 +170,6 @@ $checked = static fn(NamingFormat $format): string => $source($format) !== 'manu
                         <input type="checkbox" id="naming-format-standardmovie-automatic"<?= $checked(NamingFormat::StandardMovie) ?>>
                         <span>Automatic</span>
                     </label>
-                    <button type="button" class="btn btn--sm" data-layout-pull="radarr"<?= $radarrConnectionName === '' ? ' disabled' : '' ?>>Pull Radarr</button>
-                    <div id="radarr-layout-pull-status" class="filename-layout-pull-status" role="status" aria-live="polite"></div>
                 </div>
             </div>
         </div>

@@ -133,6 +133,22 @@ final class UpdateSettingsChannelTest extends TestCase
         self::assertSame(UpdateSettings::choicesFor(AppVersion::channelKey(), ''), $this->settings('')->channelChoices());
     }
 
+    /**
+     * The open menu describes every channel or none, so the channel named for this build and a
+     * pinned channel the build has no name for each say what they follow, as Automatic does.
+     */
+    public function testEveryChannelChoiceHasADescription(): void
+    {
+        self::assertSame(
+            [
+                'Follows the Beta channel, which this build of Tabularr came from.',
+                'Follows the Beta channel by its name, even after this build of Tabularr stops coming from it.',
+                'Follows the Nightly channel, which this build of Tabularr has no name for.',
+            ],
+            array_column(UpdateSettings::choicesFor('beta', 'nightly'), 'description'),
+        );
+    }
+
     /** Verifies channel labels and unique choices for known and custom pins. */
     public function testEveryNamedChannelHasOneCapitalizedChoice(): void
     {
