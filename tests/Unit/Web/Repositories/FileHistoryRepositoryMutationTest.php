@@ -85,7 +85,7 @@ final class FileHistoryRepositoryMutationTest extends TestCase
             'id' => 1, 'media_item_id' => 1, 'file_path' => '/library/' . $first,
             'filename' => $first, 'file_extension' => 'mkv', 'file_size' => 123,
             'file_mtime' => 456, 'created_at' => '2026-10-01 00:00:00',
-            'deleted_at' => null, 'deleted_reason' => null, 'trashed_path' => null, 'had_trash_copy' => false, 'has_snapshot' => false, 'line' => 'own',
+            'deleted_at' => null, 'deleted_reason' => null, 'trashed_path' => null, 'had_trash_copy' => false, 'has_snapshot' => false, 'line' => 'own', 'content' => '123:',
         ], $payload['files'][1]);
         self::assertSame([], $payload['task_rows']);
     }

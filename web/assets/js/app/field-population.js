@@ -53,7 +53,7 @@ export function isFieldEmpty(fieldKey) {
 function applyEmptyMarker(option, title) {
     option.icon = EMPTY_ICON;
     option.optClass = option.optClass ? option.optClass + " " + EMPTY_OPTION_CLASS : EMPTY_OPTION_CLASS;
-    option.title = title;
+    option.title = option.title ? title + "\n" + option.title : title;
     return option;
 }
 

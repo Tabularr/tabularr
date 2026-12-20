@@ -973,6 +973,12 @@ final class MediaRowPresenter
             // 2. Format for display.
             $shownPart = is_array($valueNames) ? FieldValueNames::name($valueNames, $rawPart) : $rawPart;
             $displayText = $this->formatByDisplay($shownPart, $displayType, $style);
+            if ($displayType === EpisodeOrdinal::FIELD) {
+                // The stored number is the first episode's, and the cell names each one the file holds.
+                /** @var list<array{int, int}> $episodes */
+                $episodes = is_array($row[$rowKey . EpisodeOrdinal::EPISODES] ?? null) ? $row[$rowKey . EpisodeOrdinal::EPISODES] : [];
+                $displayText = $episodes === [] ? $displayText : EpisodeCode::ofFile($episodes, $style);
+            }
             if ($suffix !== '' && $displayText !== '-') {
                 $displayText .= $suffix;
             }

@@ -587,6 +587,20 @@ A calculated count is empty where the averages of its group are: a count of a se
 a count of tracks for a file that was not analyzed. `CalculatedCountPresenceTest` holds every count
 of those groups to that.
 
+Four fields of `calc_file` say what a file holds, and each reads the file's own line, the
+`media_items` row it stands on:
+
+| Field | Value | Empty for |
+|---|---|---|
+| *Episodes in File*, `calc_file.entry_count` | The episodes or tracks the line links, so S01E01-E03 is 3 and each copy of it is 3. *Episodes in File > 1* finds every file that holds more than one episode. A side file counts the episodes of its video | A film, an extra, a picture of a title, and a file nothing identified, because they hold no episode |
+| *File Versions*, `calc_file.version_count` | The different contents the line has had, by size and edge hash, the current one included, so a file never replaced is 1. A rename, a move, and a restore of earlier bytes add none, and File History numbers its versions the same way | Never |
+| *Part Number*, `calc_file.part_number` | The part of an episode or a film the file is. A first part has no number on its line, because its name alone does not tell it from a whole file, so it is found by a later part beside it: in the same folder, under a name that differs only in the part's one digit or letter, as Plex stacks parts. A side file shows the part of its video | A whole file, a whole copy beside the parts, and a first part whose later parts are gone |
+| *Belongs to Video*, `calc_file.video_filename` | The file name of the video the line names in `video_item_id` | A video, a side file that follows none, and one whose video is gone from the disk |
+
+They differ from *Media Files on This Episode / Track*, which counts the video and audio files of one
+episode, so a file of three episodes with no copy is 1 there and 3 in *Episodes in File*.
+`FileIdentityFieldsTest` holds every case.
+
 A rule that compares a calculated value reads it for the whole library at once where working it out
 once a file costs seconds:
 

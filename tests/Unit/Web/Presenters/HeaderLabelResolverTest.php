@@ -188,6 +188,19 @@ final class HeaderLabelResolverTest extends TestCase
         self::assertSame('Calculated Season / Disc: Season / Disc Avg Size', $resolved['calc_volume.avg_file_size']['tooltip']);
     }
 
+    /** A field whose name does not say what it counts adds its help text under the identity. */
+    public function testATooltipEndsWithTheFieldsHelpText(): void
+    {
+        $resolved = $this->resolve(['calc_entry.media_file_count', 'calc_entry.file_count']);
+
+        self::assertSame(
+            "Calculated Episode / Track: Media Files on This Episode / Track\n"
+            . 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. To find a file that holds several episodes, use Episodes in File.',
+            $resolved['calc_entry.media_file_count']['tooltip'],
+        );
+        self::assertSame('Calculated Episode / Track: Files on This Episode / Track', $resolved['calc_entry.file_count']['tooltip']);
+    }
+
     /** The tooltip is the way back from a renamed column to what it actually is. */
     public function testTheTooltipReportsTheCatalogLabelNotTheCustomOne(): void
     {

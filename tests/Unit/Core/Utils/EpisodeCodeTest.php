@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Utils;
 
 use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -62,6 +63,39 @@ final class EpisodeCodeTest extends TestCase
         self::assertSame('E01-E02', EpisodeCode::range(null, 1, 2));
         self::assertSame('S02E04-E06', EpisodeCode::ofEpisodes(2, [5, 4, 6]));
         self::assertSame('', EpisodeCode::ofEpisodes(2, []));
+    }
+
+    /**
+     * Every episode of one file, in each style of the media table's column.
+     *
+     * @param list<array{int|null, int}> $episodes
+     */
+    #[DataProvider('filesOfEpisodes')]
+    public function testTheEpisodesOfOneFile(array $episodes, string $style, string $code): void
+    {
+        self::assertSame($code, EpisodeCode::ofFile($episodes, $style));
+    }
+
+    /** @return iterable<string, array{list<array{int|null, int}>, string, string}> */
+    public static function filesOfEpisodes(): iterable
+    {
+        $two = [[2, 18], [2, 19]];
+        yield 'two episodes' => [$two, 'standard', 'S02E18-E19'];
+        yield 'two episodes, dotted' => [$two, 'dotted', 'S02.E18-E19'];
+        yield 'two episodes, dash' => [$two, 'dash', 'S02 - E18-E19'];
+        yield 'two episodes, x padded' => [[[2, 1], [2, 2]], 'x_padded', '02 x 01-02'];
+        yield 'two episodes, x plain' => [$two, 'x_plain', '2 x 18-19'];
+        yield 'two episodes, numeric' => [[[2, 1], [2, 2]], 'numeric', '2.01-02'];
+        yield 'one episode' => [[[2, 18]], 'x_plain', '2 x 18'];
+        yield 'a gap between them' => [[[2, 18], [2, 20]], 'x_plain', '2 x 18, 20'];
+        yield 'a gap between them in the standard style' => [[[2, 18], [2, 20]], 'standard', 'S02E18, E20'];
+        yield 'a run and one more' => [[[2, 18], [2, 19], [2, 21]], 'standard', 'S02E18-E19, E21'];
+        yield 'two seasons' => [[[1, 24], [2, 1]], 'standard', 'S01E24, S02E01'];
+        yield 'two seasons, x plain' => [[[1, 23], [1, 24], [2, 1], [2, 2]], 'x_plain', '1 x 23-24, 2 x 1-2'];
+        yield 'out of order' => [[[2, 19], [2, 18]], 'standard', 'S02E18-E19'];
+        yield 'without a season' => [[[null, 18], [null, 20]], 'standard', 'E18, E20'];
+        yield 'an album of two discs' => [[[1, 1], [1, 2], [1, 3], [2, 1]], 'x_plain', '1 x 1-3, 2 x 1'];
+        yield 'none' => [[], 'standard', ''];
     }
 
     public function testASeasonAnEpisodeAloneAndAnAbsoluteNumber(): void

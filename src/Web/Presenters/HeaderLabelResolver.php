@@ -123,7 +123,8 @@ final class HeaderLabelResolver
         foreach ($visibleColumnKeys as $columnKey) {
             $out[$columnKey] = [
                 'label'   => $qualified[$columnKey] ?? $resolved[$columnKey]['label'],
-                'tooltip' => $this->tooltip($columnKey, $columnConfigByKey[$columnKey] ?? [], $metadataByKey),
+                'tooltip' => $this->tooltip($columnKey, $columnConfigByKey[$columnKey] ?? [], $metadataByKey)
+                    . (isset($metadataByKey[$columnKey]['help']) ? "\n" . Cast::toString($metadataByKey[$columnKey]['help']) : ''),
             ];
         }
 

@@ -67,7 +67,7 @@ A column preset only changes how the table looks. The filter, the library, and t
 
 ## Change columns from the table
 
-The presets that come with Tabularr have a short header over a short value, so a column of single digits stays narrow: *S & E* is the season and the episode, and *A:Tracks* is the number of audio tracks. Point at a header to see the column's full name.
+The presets that come with Tabularr have a short header over a short value, so a column of single digits stays narrow: *S & E* is the season and the episode, such as 2 x 18, or 2 x 18-19 for a file that holds both episodes, and *A:Tracks* is the number of audio tracks. Point at a header to see the column's full name.
 
 Almost every column of these presets is set to *Auto*, so a file with several audio or subtitle tracks shows the values of all of them, up to the column's maximum. Only a column that would become very wide has a fixed width, such as the track titles, the cast, and the summary.
 
@@ -126,13 +126,30 @@ The *Name* field at the top of the builder names the preset, and the *Descriptio
 | *Title*, *Season / Disc*, and *Episode / Track* | What the library knows about the title the file belongs to, one value per field, taken from the first source that has one in the order of [Metadata Priority](../settings/metadata.md#metadata-priority). [The title's own fields](#the-titles-own-fields) describes the ones that need more than a name |
 | *Container*, *Video*, *Audio*, and *Subtitle* | What is in the file's tracks, read when the file was scanned. *Container* holds the facts of the file as a whole, which MediaInfo calls its general track |
 | *Extra* | Facts from other places, such as the release details in the file's name |
-| *Calculated* | Values worked out from other files, such as a season's average size. *Calc: Subtitle* also has *Subtitle Provider* and *Subtitle Score*, which Bazarr's history recorded for a subtitle file that [New subtitles](new-subtitles.md) lists |
+| *Calculated* | Values worked out from other files, such as a season's average size. *Calc: File* also has the columns that say [what a file holds](#what-a-file-holds), such as *Episodes in File*. *Calc: Subtitle* also has *Subtitle Provider* and *Subtitle Score*, which Bazarr's history recorded for a subtitle file that [New subtitles](new-subtitles.md) lists |
 | *Media Manager*, *Plex*, *Jellyfin*, and *Emby* | What each connection reports about the title and the file. The media manager's *Season / Disc* and *Episode / Track* sources need a Sonarr or Lidarr connection, because Radarr keeps no seasons or episodes. Each source's *Season / Disc* group has a *Season Number*, and its *Episode / Track* group a *Season Number* and an *Episode Number*, the numbers that source shows, which can differ from the numbers in the file's name. The media manager's season group also has Sonarr's *Episodes with Files*, *Total Episodes*, and *Size on Disk* of the season, as Sonarr counts them. Plex's groups also have *Not Sent by Tabularr*, which [Columns Tabularr works out](#columns-tabularr-works-out) describes |
 | *NFO File*, *NFO Title*, *NFO Season*, and *NFO Episode* | How Tabularr read a video's or an album's [NFO file](../settings/libraries.md#nfo-files), in *NFO* and *NFO File*, and what the NFO file for the title, the season, or the episode says. They show up once a library path reads NFO files |
 | *TVDB* and *TMDB* | What the provider has about the title, its seasons, and its episodes, plots included, and how the title and each episode were matched. *Requested Language*, *Requested Country*, and *Fetched With Your API Key* show how Tabularr asked about the title, *Last Fetched* shows when it last asked, and *Match Score* shows how sure the match is, from 0 to 1. *Files at Their Number*, *Files at Another Number*, and *Files Without an Episode* count a series' files in the provider's order. The other facts a provider answers are listed in [TMDB and TVDB facts](#tmdb-and-tvdb-facts) |
 | *TMDB Details* and *TVDB Details* | What the provider keeps about the title while its connection's *Details to Keep* is *Detailed*, which [Keep more details](../../guides/connections/thetvdb-and-tmdb.md#keep-more-details) describes. *Keywords*, *Companies*, and *Ratings* list the title's keywords, its companies, and its rating in each country, and TVDB alone gives the *Official Lists* a title is on. *Releases* lists each release of a movie with its date, its country, or Worldwide for a release in every country, its kind, such as *Theatrical* or *Digital*, and its certification. *Creators*, *Showrunners*, *Executive Producers*, and *Hosts* list the people with those roles, for a title that takes its cast from the provider. TVDB alone gives *Trailers*, the awards a movie won or was nominated for under *Awards*, and what a movie is based on, such as a book, under *Based On*. *Official Site*, *Facebook*, *Instagram*, *X (Twitter)*, *YouTube*, *Reddit*, and *TikTok* hold the address of each page, where TMDB gives only the Facebook, Instagram, and X accounts |
 
 The names of the season and episode groups follow the libraries. With only series libraries the groups say *Season* and *Episode*, so Plex's season group reads Plex Season, with only music libraries they say *Disc* and *Track*, and with both they say *Season / Disc* and *Episode / Track*. The column list, the filter builder, and the *Calculated* groups use the same names.
+
+### What a file holds
+
+These columns of *Calc: File* and *Calc: Episode / Track* say how a file and its episodes or tracks belong together. A movie counts as one thing, as an episode does.
+
+| Column | Shows |
+|---|---|
+| *Episodes in File* | How many episodes or tracks this one file holds. A file named S01E01-E03 holds 3, and each copy of it holds 3 too. A subtitle or an NFO file beside a video shows the number of the video. It is empty for a movie, for an extra, and for a file that belongs to no title |
+| *File Versions* | How many versions this file has had, the current one included, so 1 means the file was never replaced, and 3 could mean it was converted once and upgraded once. Moving or renaming the file adds no version. [File History](../tasks/file-history.md) lists the same versions |
+| *Part Number* | Which part this file is when an episode or a movie is split into several files. It is empty for a file that holds all of it, and for the first part while no other part is beside it. A subtitle of a part shows the number of the part |
+| *Belongs to Video* | The file name of the video that a subtitle, an NFO file, or an image is named after. It is empty for a video, for a file that is named after no video, and for a file whose video is no longer on the disk |
+| *Files on This Item* | How many files there are of what this file holds, with every copy and every subtitle |
+| *Files on This Episode / Track* | How many files there are of one episode or track, with every copy and every subtitle |
+| *Media Files on This Episode / Track* | How many video or audio files there are of one episode or track, so 2 means two copies or two parts |
+| *Items on This Episode / Track* | How many different sets of episodes hold the episode. An episode that has a file of its own and is also in a double episode shows 2 |
+
+[What a file holds](filters.md#what-a-file-holds) on the filters page shows how to find such files.
 
 [MediaInfo fields](../reference/mediainfo-fields.md) lists every field of *Container*, *Video*, *Audio*, and *Subtitle*, the MediaInfo fields that have no column yet, and how to ask for one.
 

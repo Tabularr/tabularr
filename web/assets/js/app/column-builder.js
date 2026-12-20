@@ -196,6 +196,7 @@ function columnPickerCatalog() {
                 field: String(option.key),
                 label: String(option.label || option.key),
                 key: String(option.column_key || (String(group.key) + "." + String(option.key))),
+                help: String(option.help || ""),
             })),
         }))};
     }
