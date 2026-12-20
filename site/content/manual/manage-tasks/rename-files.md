@@ -106,7 +106,7 @@ While *Rename Sidecars* is on, a folder with the video's name and `.trickplay` a
 
 ### Files that trade names
 
-Two files can each get the name that the other one has, and three or more can pass their names on in a ring. The task puts one of the videos, and the subtitles and other files beside it, in a hidden folder beside it for a moment, renames the others, and then gives that one its new name. The hidden folder has a name that ends in `.trading-names`, and it is gone when the files have their names. Each file is renamed once in its [File History](/manual/tasks/file-history), and *Undo Rename* gives every file its old name back the same way.
+Two files can each get the name that the other one has, and three or more can pass their names on in a ring. The task puts one of the videos, and the subtitles and other files beside it, in a hidden folder beside it for a moment, renames the others, and then gives that one its new name. The hidden folder has a name that ends in `.trading-names`, and it is gone when the files have their names. Each file is renamed once in its [File History](/manual/tasks/file-history), and *Undo Rename* gives every file its old name back the same way. With *Rename Sidecars* off, the videos alone get their new names, so each subtitle then stands beside the other video.
 
 When one of the files cannot be renamed, such as one that another program holds open, a protected file, or one whose new name is too long, every file of the ring keeps its name. The task lists each of them with "It would trade file names with …, which cannot be renamed" and the reason.
 
