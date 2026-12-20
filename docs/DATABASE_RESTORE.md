@@ -133,9 +133,10 @@ current, which may be a restart later. `RestoredSettings::leaveWaiting()` writes
 staged database before the swap, as the `restore.waiting_settings` row of its `app_settings`: the
 snapshot, the connections of before, and what each served. They travel inside the file through every
 way the swap lands, in place, parked for the next start, or after the power went. The start that
-opens it, or the restore in place, calls `RestoredSettings::applyIfWaiting()`, which takes
-`restore.waiting_settings_claim` so the workers of one start apply them once, applies them, and
-deletes the row. A staged database that does not take the row refuses the restore before the swap.
+opens it, or the restore in place, calls `RestoredSettings::applyIfWaiting()`, which applies them in
+its turn under `LandedRestoreTurn`, the lock "The settings land only when the database does"
+describes, and deletes the row. So one worker of a start applies them and every other one waits
+until they are applied, because each goes on to read the settings and to close the report. A staged database that does not take the row refuses the restore before the swap.
 
 A restore whose settings turn a connection on or off closes through `ConnectionServingSave::afterSave()`,
 as a save on the Connections page does, so it records that connection, whose titles the run owes a
@@ -681,11 +682,13 @@ succeeds, and that rename is the report's whole handshake. `PendingRestoreReport
 boot from `Bootstrap::initialize()`, after `RestoredSettings::applyIfWaiting()`, which adds the
 settings' notes to that report.
 
-`LandedRestoreFile` applies the report. The file stays until it has been applied, and every thread
-and process of the start waits on `<db>.restored.lock` meanwhile, because each goes on to read the
-restored schedules. A start that dies while applying leaves the file for the next one, and a file
-that stopped two starts is removed, so it cannot stop every one. Exceptions in several threads of one
-launch count as one start. The promotion removes an older `<db>.restored-report` first, so a previous
+`LandedRestoreTurn` applies the settings and, through `LandedRestoreFile`, the report. Each stays
+until it has been applied, and every thread and process of the start waits on `<db>.restored.lock`
+meanwhile, because each goes on to read the restored settings and schedules. The system frees that
+lock when the process that holds it ends, so a start that dies while applying leaves the work to the
+next one in line at once. What stopped two starts is removed, so it cannot stop every one, and where
+that is the settings, or where they cannot be read, the report says that they were not applied.
+Exceptions in several threads of one launch count as one start. The promotion removes an older `<db>.restored-report` first, so a previous
 restore's never stands in for this one's.
 
 An ordinary boot reads one setting for the settings and costs one `is_file()` for the report, and

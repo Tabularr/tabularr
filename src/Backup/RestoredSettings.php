@@ -7,6 +7,7 @@ namespace App\Backup;
 use App\Config\AppSettingsRepository;
 use App\Config\Loading\ConfigNormalizer;
 use App\Config\Writing\LibrariesAndConnectionsCopy;
+use App\Core\Database\LandedRestoreTurn;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteFileSwap;
@@ -40,11 +41,6 @@ class RestoredSettings
 {
     /** The `app_settings` key of the restored database that holds the waiting settings. */
     public const string KEY = 'restore.waiting_settings';
-
-    /** The claim one process takes to apply them, so the workers of one start apply them once. */
-    private const string CLAIM_KEY = 'restore.waiting_settings_claim';
-
-    private const int CLAIM_SECONDS = 600;
 
     public function __construct(
         private readonly AppSettingsRepository $settings,
@@ -90,51 +86,68 @@ class RestoredSettings
     /**
      * Applies the settings a restore left waiting in the live database, if there are any.
      *
-     * A start with nothing waiting reads one setting. The notes go into the report that waits
-     * beside the database, when there is one, so Restore Complete names what the settings left out.
+     * A start with nothing waiting reads one setting. Every other thread and process of the start
+     * waits until they are applied, as {@see LandedRestoreTurn} says, because each goes on to read
+     * the settings and to close the restore's report. The notes go into the report that waits beside
+     * the database, when there is one, so Restore Complete names what the settings left out.
      *
      * @return Result<array{notes: list<string>, summary: array{libraries: int, connections: int, global: int, keys: int}}|array{}>
      */
     public function applyIfWaiting(): Result
     {
-        $waiting = $this->settings->getByKey(self::KEY)->log($this->resultHandler, __METHOD__);
-        if ($waiting->isFailure()) {
-            return $waiting;
+        $read = null;
+        $turn = LandedRestoreTurn::take(
+            $this->mainDatabase->getDatabasePath(),
+            self::KEY,
+            function () use (&$read): ?string {
+                $read = $this->settings->getByKey(self::KEY)->log($this->resultHandler, __METHOD__);
+                $raw = $read->isSuccess() ? Cast::toString($read->getValue()['value'] ?? '') : '';
+
+                return $raw === '' ? null : $raw;
+            },
+            fn(): bool => $this->settings->softDeleteKeys([self::KEY])->log($this->resultHandler, __METHOD__)->isSuccess(),
+            $this->apply(...),
+        );
+        if ($read instanceof Result && $read->isFailure()) {
+            $this->addToReport(['Tabularr could not read the settings of the backup, so they are not applied yet. Restart Tabularr to apply them.']);
+
+            return $read;
         }
-        $raw = Cast::toString($waiting->getValue()['value'] ?? '');
-        if ($raw === '') {
+        if ($turn === null) {
             return Result::successWithArray([], 'No restored settings wait.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        $claim = $this->settings->claimUntil(self::CLAIM_KEY, self::CLAIM_SECONDS)->log($this->resultHandler, __METHOD__);
-        if ($claim->isFailure() || !$claim->getValue()) {
-            return Result::successWithArray([], 'Another process applies the restored settings.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        if ($turn->applied === null) {
+            $this->addToReport(['The settings of the backup were not applied, because Tabularr stopped each time it began to apply them.']);
+
+            return Result::successWithArray([], 'The restored settings were given up, because ' . $turn->stops . ' starts stopped while applying them.', LogLevel::Warning)
+                ->withCategory(LogCategory::forClass(self::class));
         }
 
-        try {
-            $record = Json::decodeValue($raw, $problem);
-            $record = is_array($record) ? $record : [];
-            $before = $this->normalizer->normalizeConnections(is_array($record['connections_before'] ?? null) ? $record['connections_before'] : [])
-                ->log($this->resultHandler, __METHOD__);
-            $servingBefore = self::served($record['serving_before'] ?? null);
+        return $turn->applied;
+    }
 
-            /** @var list<string> $notes */
-            $notes = [];
-            $applied = $this->configRestoreSection->apply(
-                Cast::toString($record['snapshot'] ?? ''),
-                $before->isSuccess() ? $before->getValue() : [],
-                $notes,
-            )->log($this->resultHandler, __METHOD__);
-            // Each connection the restore made serve a library starts it unfilled, and one that
-            // serves its first library queues its Update, as a save of the settings does.
-            $this->connectionServing->afterSave($servingBefore);
-            // The restored database holds other libraries and connections than the copy beside
-            // config.json, which the Windows installer and a new database read, and a restore whose
-            // config.json holds none of them saves nothing that writes it.
-            $this->copy->write()->log($this->resultHandler, __METHOD__);
-            $this->settings->softDeleteKeys([self::KEY])->log($this->resultHandler, __METHOD__);
-        } finally {
-            $this->settings->releaseClaim(self::CLAIM_KEY)->log($this->resultHandler, __METHOD__);
-        }
+    /** @return Result<array{notes: list<string>, summary: array{libraries: int, connections: int, global: int, keys: int}}> */
+    private function apply(string $raw): Result
+    {
+        $record = Json::decodeValue($raw, $problem);
+        $record = is_array($record) ? $record : [];
+        $before = $this->normalizer->normalizeConnections(is_array($record['connections_before'] ?? null) ? $record['connections_before'] : [])
+            ->log($this->resultHandler, __METHOD__);
+
+        /** @var list<string> $notes */
+        $notes = [];
+        $applied = $this->configRestoreSection->apply(
+            Cast::toString($record['snapshot'] ?? ''),
+            $before->isSuccess() ? $before->getValue() : [],
+            $notes,
+        )->log($this->resultHandler, __METHOD__);
+        // Each connection the restore made serve a library starts it unfilled, and one that
+        // serves its first library queues its Update, as a save of the settings does.
+        $this->connectionServing->afterSave(self::served($record['serving_before'] ?? null));
+        // The restored database holds other libraries and connections than the copy beside
+        // config.json, which the Windows installer and a new database read, and a restore whose
+        // config.json holds none of them saves nothing that writes it.
+        $this->copy->write()->log($this->resultHandler, __METHOD__);
         $this->addToReport($notes);
 
         $summary = $applied->isSuccess() ? $applied->getValue() : ['libraries' => 0, 'connections' => 0, 'global' => 0, 'keys' => 0];
