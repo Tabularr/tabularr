@@ -3195,9 +3195,15 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         return $this->compose($this->groupBody(), $this->groupStepSuffix());
     }
 
+    /**
+     * Names the group as the settings do, in their MediaInfo and Matching section. A scan leaves
+     * the MediaInfo step out while Read MediaInfo in Library Scans is off.
+     */
     private function groupCompletionMessage(): string
     {
-        return $this->compose('Enrichment done', $this->groupStepSuffix());
+        $body = in_array(ScanPhase::mediaInfo(), $this->groupPhases, true) ? 'MediaInfo and matching done' : 'Matching done';
+
+        return $this->compose($body, $this->groupStepSuffix());
     }
 
     /**

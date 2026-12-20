@@ -128,7 +128,7 @@ class TaskLifecycleService
 
         /** @var TaskJob $job */
         $job = $jobResult->getValue();
-        $plan = $job->plan === [] ? Result::successWithArray([]) : $this->planAgainFromDetailedReads($job, $job->plan, !TaskExecutionContext::isPersonOrScheduleSource($origin));
+        $plan = $job->plan() === [] ? Result::successWithArray([]) : $this->planAgainFromDetailedReads($job, $job->plan(), !TaskExecutionContext::isPersonOrScheduleSource($origin));
         if ($plan->isFailure()) {
             return $plan->log($this->resultHandler, __METHOD__);
         }
@@ -243,7 +243,7 @@ class TaskLifecycleService
         $input = $foundFiles ? $this->foundFilesInput($job) : Result::successWithArray([
             'target_paths' => $job->targetPaths,
             'run_all' => $job->runsWholeScope(),
-            'plan' => $job->plan,
+            'plan' => $job->plan(),
         ]);
         if ($input->isFailureOrNoOp()) {
             return $input->log($this->resultHandler, __METHOD__);
@@ -315,7 +315,7 @@ class TaskLifecycleService
             return Result::commandFailure(NameMark::fromStars('*Run for Real* on the files a dry run found is not available.'))->withCategory(LogCategory::forClass(self::class));
         }
         $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
-        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan === []) {
+        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || $job->plan() === []) {
             // The real run names the dry run, whose found files it reads a page at a time, and keeps
             // its scope as its targets, which its path locks hold.
             $counted = $this->foundFiles->countsFor($job, time());
@@ -341,7 +341,7 @@ class TaskLifecycleService
         $files = $found->getValue();
         $paths = array_values(array_unique(array_column($files, 'path')));
         $units = count(array_unique(array_filter(array_column($files, 'unit_id'))));
-        $plan = $job->plan;
+        $plan = $job->plan();
         $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
         if ($validated->isFailure()) {
             return $validated;
@@ -695,11 +695,11 @@ class TaskLifecycleService
     private function planForPaths(TaskJob $job, array $paths): Result
     {
         $planClass = $this->taskRegistry->get($job->taskKey)?->getPlanClass();
-        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || ($job->plan === [] && !$this->isEditTracks($job))) {
+        if ($planClass === null || !is_a($planClass, PlanInterface::class, true) || ($job->plan() === [] && !$this->isEditTracks($job))) {
             return Result::successWithArray([], 'The task runs without a plan.', LogLevel::Debug);
         }
 
-        $plan = $job->plan;
+        $plan = $job->plan();
         $validated = $planClass::fromArray($plan)->log($this->resultHandler, __METHOD__);
         if ($validated->isFailure()) {
             return $validated;

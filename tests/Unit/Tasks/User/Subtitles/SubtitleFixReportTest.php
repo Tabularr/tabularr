@@ -63,6 +63,6 @@ final class SubtitleFixReportTest extends TestCase
 
         self::assertSame(['Fixed', 'No fix needed', 'Empty'], array_map(static fn(FileReportDetail $detail): string => $detail->label, $report->details));
         self::assertSame([['text' => 'Track 2, eng, SRT', 'title' => SubtitlesWorkflow::TRACK_IS_EMPTY]], $report->details[2]->items);
-        self::assertSame(['No fix needed', 'Empty'], array_map(static fn(FileReportDetail $detail): string => $detail->label, SubtitleFixReport::kept($outcome)));
+        self::assertSame(['No fix needed', 'Empty'], array_keys(SubtitleFixReport::kept($outcome)));
     }
 }

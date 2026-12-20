@@ -20,6 +20,7 @@ use App\Tasks\SubtitleChecks\TaskSubtitleCheckFollower;
 use App\Tasks\User\Convert\Remux;
 use App\Tasks\User\Manage\AcceptStagedOutput;
 use App\Tasks\User\Manage\JoinVideoParts;
+use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
 use App\Tasks\User\Subtitles\ExtractSubtitles;
 use App\Tasks\User\Subtitles\SyncSubtitleFiles;
@@ -37,6 +38,12 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
     private array $calls = [];
 
     private int $notices = 0;
+
+    /** Whether the page holds a subtitle of the files a batch changed, or null when the database does not answer. */
+    private ?bool $held = true;
+
+    /** @var list<list<int>> The files the page was asked about. */
+    private array $asked = [];
 
     /** @var list<int> The rows whose Bazarr toast was raised. */
     private array $toasts = [];
@@ -119,6 +126,19 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
         self::assertSame(2, $this->notices, 'A trashed subtitle leaves the list of what waits.');
     }
 
+    /** A notice is a request to the hub for each batch, so a move of videos the page holds nothing of sends none. */
+    public function testABatchOfFilesThePageHoldsNothingOfTellsNobody(): void
+    {
+        $this->held = false;
+        $this->follower()->follow(MoveFiles::class, [MediaMutationFact::moved(10, 11), MediaMutationFact::trashed(12)]);
+        self::assertSame(0, $this->notices);
+        self::assertSame([[11, 10, 12]], $this->asked, 'The page is asked once, about each file before and after the change.');
+
+        $this->held = null;
+        $this->follower()->follow(MoveFiles::class, [MediaMutationFact::moved(10, 11)]);
+        self::assertSame(1, $this->notices, 'A page never misses a change because the database did not answer.');
+    }
+
     public function testEveryFileARunRegistersArrivesAndABazarrRunsArrivesFromBazarr(): void
     {
         $this->follower()->inputRegistered(60, 'bazarr');
@@ -157,6 +177,13 @@ final class TaskSubtitleCheckFollowerTest extends TestCase
             $this->calls[] = ['subtitleArrived', array_values($args)];
 
             return $arrival;
+        });
+
+        $checks->method('holdsAnyOf')->willReturnCallback(function (array $files): Result {
+            /** @var list<int> $files */
+            $this->asked[] = $files;
+
+            return $this->held === null ? Result::databaseFailure('no answer') : Result::successWithBool($this->held);
         });
 
         $notifier = $this->createStub(NewSubtitlesNotifier::class);

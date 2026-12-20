@@ -23,8 +23,9 @@ use App\Tasks\Triggers\Trigger;
  * video split into parts puts its subtitles back on the list, and a part's subtitle cut from the
  * multi-episode subtitle takes that subtitle's row. A file another task made, which
  * Accept Staged Output installs, follows the task that made it. Every step is best effort, so a
- * failure is logged and never stops the task. A batch that changed a file tells the open pages
- * once, after its last fact, because a file it trashed or rewrote can change what waits. See docs/SUBTITLE_MANAGER.md "Subtitle checks".
+ * failure is logged and never stops the task. A batch that changed a file the New Subtitles page
+ * holds a subtitle of, or a file of the same media item, tells the open pages once, after its last
+ * fact, because a file it trashed or rewrote can change what waits. See docs/SUBTITLE_MANAGER.md "Subtitle checks".
  */
 class TaskSubtitleCheckFollower
 {
@@ -66,9 +67,32 @@ class TaskSubtitleCheckFollower
                 MediaMutationKind::Trashed, MediaMutationKind::AuxConsumed => null,
             };
         }
-        if ($facts !== []) {
+        if ($facts !== [] && $this->mayChangeThePages($facts)) {
             $this->notifier->changed();
         }
+    }
+
+    /**
+     * Whether the New Subtitles page holds a subtitle of a file these facts name, or of its media
+     * item. A run that moves or renames thousands of videos the page holds nothing of tells no
+     * page, because each notice is a request to the hub that costs milliseconds per file, and
+     * every open page answers it with a request of its own. A read that failed counts as yes, so
+     * a page never misses a change.
+     *
+     * @param list<MediaMutationFact> $facts
+     */
+    private function mayChangeThePages(array $facts): bool
+    {
+        $files = [];
+        foreach ($facts as $fact) {
+            array_push($files, ...array_values($fact->newMediaFileIds));
+            if ($fact->sourceMediaFileId !== null) {
+                $files[] = $fact->sourceMediaFileId;
+            }
+        }
+        $held = $this->checks->holdsAnyOf($files)->log($this->resultHandler, __METHOD__);
+
+        return $held->isFailure() || $held->getValue();
     }
 
     /**

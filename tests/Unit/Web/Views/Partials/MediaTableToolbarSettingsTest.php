@@ -169,6 +169,41 @@ final class MediaTableToolbarSettingsTest extends TestCase
     }
 
     /**
+     * While its list cannot be read, the row says so, and the box names the stored default as the
+     * person's own rather than show its ID or nothing at all.
+     */
+    public function testARowSaysThatItsListCouldNotBeRead(): void
+    {
+        $stored = ['ui.default_style_presets' => '41', 'ui.default_column_preset' => '43', 'ui.default_filter_preset' => '44', 'ui.default_library' => '45,46'];
+        $html = $this->render($stored, ['style' => false, 'column' => false, 'filter' => false, 'library' => false]);
+        $xpath = $this->xpath($html);
+
+        $labels = [];
+        foreach (array_keys($stored) as $name) {
+            $options = $this->comboConfig($xpath, $name)['options'];
+            self::assertIsArray($options);
+            $labels += array_column($options, 'label', 'value');
+        }
+        self::assertSame(['41' => 'Your Default', '43' => 'Your Default', '44' => 'Your Default', '45' => 'Your Default 1', '46' => 'Your Default 2'], array_intersect_key($labels, array_flip(['41', '43', '44', '45', '46'])));
+        foreach (['style presets', 'column presets', 'filter presets', 'libraries'] as $list) {
+            self::assertStringContainsString('The ' . $list . ' could not be read. Your default is kept. Reload the page to try again.', $html);
+        }
+        self::assertStringNotContainsString('could not be read', $this->render($stored));
+    }
+
+    /** A default that names no preset, such as Last Used, needs no name of its own. */
+    public function testAnUnreadListLeavesTheOtherChoicesAsTheyAre(): void
+    {
+        $xpath = $this->xpath($this->render(['ui.default_column_preset' => 'last_used', 'ui.default_library' => '__all__'], ['style' => false, 'column' => false, 'filter' => false, 'library' => false]));
+
+        foreach (['ui.default_column_preset', 'ui.default_library'] as $name) {
+            $options = $this->comboConfig($xpath, $name)['options'];
+            self::assertIsArray($options);
+            self::assertNotContains('Your Default', array_column(array_filter($options, is_array(...)), 'label'));
+        }
+    }
+
+    /**
      * @param array<string, string> $values
      * @param array{style: bool, column: bool, filter: bool, library: bool} $listsRead
      */

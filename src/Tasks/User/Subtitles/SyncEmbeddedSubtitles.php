@@ -18,6 +18,7 @@ use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
@@ -31,8 +32,10 @@ use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Streaming\SourceProbe;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
+use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -121,11 +124,23 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     #[SkipReason(when: 'No selected SRT track holds a cue time, as an empty track does.')]
     private const string NO_TIMING = 'No cue timing';
 
-    #[SkipReason(when: 'The *Sync Method* is Against the Audio, no selected track changed, and the audio could not line up at least one of them, because it does not line the track up clearly, the track has too few spoken lines, or the read of the audio was stopped. Nobody knows whether that track is in sync. The details list each track with its reason.', blocked: true)]
-    private const string NOT_SYNCED_TO_SPEECH = 'No track synced to the audio';
+    #[SkipReason(when: 'No selected track changed, because each came out with the cue times the video already holds.')]
+    private const string SAME_AS_VIDEO = 'The new cue times are the same as in the video';
+
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the audio could line up none of the selected tracks, for the one reason named, such as that it does not line the subtitle up clearly, or that the read of the audio was stopped. Nobody knows whether the tracks are in sync.', blocked: true)]
+    private const string NOT_SYNCED_TO_SPEECH = 'Not synced to the audio, because {reason}';
+
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the audio could line up none of the selected tracks for one reason whose figures differ, such as two tracks with too few spoken lines each. Nobody knows whether the tracks are in sync. The details list each track with its figure.', blocked: true)]
+    private const string NO_TRACK_SYNCED_TO_SPEECH = 'No track synced to the audio';
 
     #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, and the audio found every selected track that holds cues already in sync. The details list each track.')]
     private const string IN_SYNC_WITH_SPEECH = 'Every track is already in sync with the audio';
+
+    #[SkipReason(when: 'No selected track changed, and the tracks were left for different reasons that need nothing from a person, such as one the audio found in sync and one that holds no cue time. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.')]
+    private const string LEFT_FOR_REASONS = '{count} subtitles were left as they were, for {reasons} different reasons';
+
+    #[SkipReason(when: 'The *Sync Method* is *Against the Audio*, no selected track changed, the tracks were left for different reasons, and the audio could not line up at least one of them, so nobody knows whether that track is in sync. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string LEFT_NEEDING_A_LOOK = '{count} subtitles were left as they were, for {reasons} different reasons, and some need a look';
 
     public function __construct(
         Config $config,
@@ -292,18 +307,7 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
             return Result::invalidArgumentFailure(SubtitleRetimer::TOO_MANY_REMOVED . "\n" . SubtitleRetiming::EMPTIED, LogLevel::Error)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
         if ($outcome->fixed === []) {
-            $skip = match (true) {
-                $outcome->unchanged === [] => TaskSkip::of(self::NO_SRT_TRACK),
-                $speech && self::everyTrackInSync(array_column($outcome->unchanged, 'reason')) => TaskSkip::of(self::IN_SYNC_WITH_SPEECH),
-                $speech => TaskSkip::of(self::NOT_SYNCED_TO_SPEECH),
-                default => TaskSkip::of(self::NO_TIMING),
-            };
-            if ($speech) {
-                foreach (SubtitleSyncReport::leftDetails($outcome->unchanged) as $detail) {
-                    $skip = $skip->withDetail($detail);
-                }
-            }
-            return ItemResult::skipped($selection->skip($skip));
+            return ItemResult::skipped($selection->skip(self::nothingSynced($outcome->unchanged, $speech)));
         }
         if ($outcome->isDryRun()) {
             return Result::successWithObject(
@@ -322,24 +326,60 @@ class SyncEmbeddedSubtitles extends AbstractBatchProcessor
     }
 
     /**
-     * Whether every track that holds cues needed nothing, because the audio found it already in
-     * sync or its fixed copy came out the same as the track in the video, so the video needed
-     * nothing. An empty track is left out of the question. A track the audio could not line up
-     * keeps the video a file the run could not sync, because nobody knows whether it is in sync.
+     * The reason a video none of whose tracks changed gives. Where every track was left for one
+     * cause, that cause is the reason, with the tracks as its tags. Where the causes differ, the
+     * reason counts the tracks and the causes, with a row of tags for each cause, and the video is
+     * blocked when the audio could not line up one of its tracks, because nobody knows whether that
+     * track is in sync.
      *
-     * @param list<mixed> $reasons The reason each track was left as it was.
+     * An empty track and one whose text holds no cue time are one cause, because neither holds a cue
+     * to move. A track the audio moved by nothing, so it came out as the video holds it, is in sync.
+     * Two tracks the audio could not line up for one reason whose figures differ, such as their
+     * counts of spoken lines, are one cause too, and each keeps a row with its own figure.
+     *
+     * @param list<array{track: SubtitleTrackSummary, reason: string}> $left
      */
-    private static function everyTrackInSync(array $reasons): bool
+    private static function nothingSynced(array $left, bool $speech): TaskSkip
     {
-        $timed = array_values(array_filter(
-            $reasons,
-            static fn(mixed $reason): bool => $reason !== SubtitleRetimer::NO_TIMING && $reason !== SubtitlesWorkflow::TRACK_IS_EMPTY,
-        ));
+        if ($left === []) {
+            return TaskSkip::of(self::NO_SRT_TRACK);
+        }
+        $groups = [];
+        foreach ($left as ['track' => $track, 'reason' => $reason]) {
+            $reason = match (true) {
+                $reason === SubtitlesWorkflow::TRACK_IS_EMPTY => SubtitleRetimer::NO_TIMING,
+                $speech && $reason === SubtitlesWorkflow::SAME_AS_VIDEO => SpeechSyncedTrack::IN_SYNC,
+                default => $reason,
+            };
+            // The words before the first figure name the cause, as in "because the subtitle has 3 spoken lines".
+            $groups[substr($reason, 0, strcspn($reason, '0123456789'))][$reason][] = $track;
+        }
+        $notes = [];
+        $needsALook = false;
+        foreach ($groups as $reasons) {
+            $first = (string) array_key_first($reasons);
+            $cause = match ($first) {
+                SubtitleRetimer::NO_TIMING        => TaskSkip::of(self::NO_TIMING),
+                SubtitlesWorkflow::SAME_AS_VIDEO  => TaskSkip::of(self::SAME_AS_VIDEO),
+                SpeechSyncedTrack::IN_SYNC        => TaskSkip::of(self::IN_SYNC_WITH_SPEECH),
+                default => count($groups) === 1 && count($reasons) > 1
+                    ? TaskSkip::of(self::NO_TRACK_SYNCED_TO_SPEECH)
+                    : TaskSkip::of(self::NOT_SYNCED_TO_SPEECH, reason: SpeechSyncedTrack::whyNotSynced($first)),
+            };
+            $needsALook = $needsALook || BlockedReasons::contain(self::class, $cause->reason);
+            // A cause that heads the report says why in full, so its tags are only named Not synced there.
+            $saysWhy = str_starts_with($cause->reason, SpeechSyncedTrack::NOT_SYNCED);
+            foreach ($reasons as $reason => $tracks) {
+                $notes[] = new SkipNote(
+                    $cause->withDetail(SubtitleSyncReport::leftDetail($saysWhy ? 'Not synced' : (string) $reason, $tracks)),
+                    SubtitleSyncReport::leftDetail((string) $reason, $tracks),
+                );
+            }
+        }
 
-        return $timed !== [] && array_all(
-            $timed,
-            static fn(mixed $reason): bool => $reason === SpeechSyncedTrack::IN_SYNC || $reason === SubtitlesWorkflow::SAME_AS_VIDEO,
-        );
+        return $needsALook
+            ? TaskSkip::fromNotes(self::LEFT_NEEDING_A_LOOK, $notes, count: count($left))
+            : TaskSkip::fromNotes(self::LEFT_FOR_REASONS, $notes, count: count($left));
     }
 
     #[\Override]

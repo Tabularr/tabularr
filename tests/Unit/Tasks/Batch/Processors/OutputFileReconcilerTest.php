@@ -63,6 +63,12 @@ final class OutputFileReconcilerTest extends TestCase
     /** The title path every output resolves to. Empty means outside every library. */
     private string $titlePath = '/library/Show';
 
+    /** @var array<int, int> The new rows whose stored MediaInfo followed the moved file, by the old row. */
+    private array $mediaInfoFollows = [];
+
+    /** @var list<array{string, int, int}> The order in which the MediaInfo of an old row followed and its data went. */
+    private array $mediaInfoSteps = [];
+
     /** The reconciler's own logger. */
     private ?LoggerInterface $logger = null;
 
@@ -92,8 +98,16 @@ final class OutputFileReconcilerTest extends TestCase
         $regenerableCleaner->method('purgeByMediaFileIds')->willReturn(Result::success());
         $regenerableCleaner->method('purgeReplaced')->willReturnCallback(function (int $oldId, bool $factsCarried): Result {
             $this->purgedReplaced[] = [$oldId, $factsCarried];
+            $this->mediaInfoSteps[] = ['purged', $oldId, 0];
 
             return Result::success();
+        });
+
+        $mediaInfo = self::createStub(MediaInfoService::class);
+        $mediaInfo->method('followMovedFile')->willReturnCallback(function (int $oldId, int $newId): bool {
+            $this->mediaInfoSteps[] = ['asked', $oldId, $newId];
+
+            return ($this->mediaInfoFollows[$oldId] ?? null) === $newId;
         });
 
         $releaseRepository = $this->createMock(MediaFileReleaseRepository::class);
@@ -116,7 +130,7 @@ final class OutputFileReconcilerTest extends TestCase
             $this->mediaFileLifecycleRepository,
             $this->liveFileRegistrar,
             $regenerableCleaner,
-            self::createStub(MediaInfoService::class),
+            $mediaInfo,
             $titlePathResolver,
             $mediaManagerSatelliteRepository,
             new ResultHandler(self::createStub(LoggerInterface::class)),
@@ -1029,6 +1043,37 @@ final class OutputFileReconcilerTest extends TestCase
         self::assertSame(8, $facts[1]->sourceMediaFileId);
         self::assertSame([9], $facts[1]->newMediaFileIds);
         self::assertFalse($this->outcomeOf($ctx, $item)->isFailed());
+    }
+
+    /**
+     * A move changes no byte, so a moved file whose stored MediaInfo follows it is never read again,
+     * and the sidecar that moved with it follows the same rule on its own.
+     */
+    public function testAMovedFileWhoseMediaInfoFollowsIsNotReadAgain(): void
+    {
+        $dir = $this->createTemporaryDirectory('reconciler-mediainfo');
+        file_put_contents($dir . '/Film.mkv', 'x');
+        file_put_contents($dir . '/Film.en.srt', 'x');
+        $item = $this->item('/library/Show/Movie.mkv');
+        $item->setDbIdentityResolver(fn(): array => ['media_file_id' => 5, 'media_item_id' => 1]);
+        $ctx = new BatchContext([$item]);
+        $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()
+            ->withOutput(new OutputFile($dir . '/Film.mkv', OutputKind::Move))
+            ->withOutput(new OutputFile($dir . '/Film.en.srt', OutputKind::MoveAuxiliary, '/library/Show/Movie.en.srt'))
+            ->build());
+        $this->mediaFileRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 8]));
+        $this->lineage->expects(self::exactly(2))->method('recordFileMoved')->willReturnCallback(
+            static fn(int $oldId): Result => Result::successWithArray(['old_media_file_id' => $oldId, 'new_media_file_id' => $oldId + 1]),
+        );
+        $this->mediaInfoFollows = [5 => 6];
+        $runHistoryIds = [spl_object_id($item) => ['inputId' => 5, 'outputId' => null]];
+
+        self::assertSame([9], $this->reconciler()->reconcile([$item], $ctx, $runHistoryIds), 'Only the sidecar, whose stored read did not follow, is read.');
+        self::assertSame(
+            [['asked', 5, 6], ['purged', 5, 0], ['asked', 8, 9], ['purged', 8, 0]],
+            $this->mediaInfoSteps,
+            'The stored read follows before the old row loses its data.',
+        );
     }
 
     /** A tracked sidecar an install renamed keeps its identity, beside the video's recorded replacement. */

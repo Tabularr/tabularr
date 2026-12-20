@@ -35,6 +35,7 @@ use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
+use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Contracts\Schedulable;
@@ -138,6 +139,24 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
 
     #[SkipReason(when: 'Every selected track would come out of the fix with every cue as it was. The details name each track.')]
     private const string TRACKS_NEED_NO_FIX = '{count} subtitles need no fix';
+
+    #[SkipReason(when: 'No track changes, and the one selected track extracts as an empty file.')]
+    private const string TRACK_EMPTY = '1 subtitle is empty';
+
+    #[SkipReason(when: 'No track changes, and this many selected tracks extract as empty files.')]
+    private const string TRACKS_EMPTY = '{count} subtitles are empty';
+
+    #[SkipReason(when: 'No track changes, and the fix would take every cue out of the one selected track, or more than half the cues of a track of more than 10. The track stays as it is. Its tag says in its tooltip how many cues the fix would keep.', blocked: true)]
+    private const string TRACK_LOSES_TOO_MUCH = '1 subtitle would lose too many cues';
+
+    #[SkipReason(when: 'No track changes, and the fix would take every cue out of this many selected tracks, or more than half the cues of a track of more than 10. The tracks stay as they are. Each tag says in its tooltip how many cues the fix would keep.', blocked: true)]
+    private const string TRACKS_LOSE_TOO_MUCH = '{count} subtitles would lose too many cues';
+
+    #[SkipReason(when: 'No track changes, and the tracks were left for different reasons, such as one that needs no fix and one that is empty. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.')]
+    private const string LEFT_FOR_REASONS = '{count} subtitles were left as they were, for {reasons} different reasons';
+
+    #[SkipReason(when: 'No track changes, the tracks were left for different reasons, and the fix would take too many cues out of one of them, which a person looks at. A row of tags for each reason names its tracks. Where every track gives the same reason, that reason is the result instead.', blocked: true)]
+    private const string LEFT_NEEDING_A_LOOK = '{count} subtitles were left as they were, for {reasons} different reasons, and some need a look';
 
     public function __construct(
         Config                                             $config,
@@ -302,20 +321,33 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
         return Result::successWithObject($reviewReason === null ? $built : $built->needingALook($reviewReason));
     }
 
-    /** The reason a video whose selected tracks all stay as they were is left alone. */
+    /**
+     * The reason a video whose selected tracks all stay as they were is left alone. Where every track
+     * was left for one cause, that cause is the reason, and where the causes differ, the reason counts
+     * the tracks and the causes, with a row of tags for each cause. A video with a track whose fix
+     * would lose too many cues is blocked, because that track was not found in need of no fix.
+     */
     private function nothingFixed(EmbeddedFixOutcome $outcome): TaskSkip
     {
-        $left = count($outcome->unchanged);
-        $skip = match ($left) {
-            0       => TaskSkip::of(self::NO_SRT_TRACK),
-            1       => TaskSkip::of(self::TRACK_NEEDS_NO_FIX),
-            default => TaskSkip::of(self::TRACKS_NEED_NO_FIX, count: $left),
-        };
-        foreach (SubtitleFixReport::kept($outcome) as $kept) {
-            $skip = $skip->withDetail($kept);
+        if ($outcome->unchanged === []) {
+            return TaskSkip::of(self::NO_SRT_TRACK);
+        }
+        $notes = [];
+        $needsALook = false;
+        foreach (SubtitleFixReport::kept($outcome) as $label => $tags) {
+            $count = count($tags->items);
+            $cause = match ($label) {
+                SubtitleFixReport::EMPTY          => $count === 1 ? TaskSkip::of(self::TRACK_EMPTY) : TaskSkip::of(self::TRACKS_EMPTY, count: $count),
+                SubtitleFixReport::LOSES_TOO_MUCH => $count === 1 ? TaskSkip::of(self::TRACK_LOSES_TOO_MUCH) : TaskSkip::of(self::TRACKS_LOSE_TOO_MUCH, count: $count),
+                default                           => $count === 1 ? TaskSkip::of(self::TRACK_NEEDS_NO_FIX) : TaskSkip::of(self::TRACKS_NEED_NO_FIX, count: $count),
+            };
+            $needsALook = $needsALook || $label === SubtitleFixReport::LOSES_TOO_MUCH;
+            $notes[] = new SkipNote($cause->withDetail($tags), $tags);
         }
 
-        return $skip;
+        return $needsALook
+            ? TaskSkip::fromNotes(self::LEFT_NEEDING_A_LOOK, $notes, count: count($outcome->unchanged))
+            : TaskSkip::fromNotes(self::LEFT_FOR_REASONS, $notes, count: count($outcome->unchanged));
     }
 
     #[\Override]

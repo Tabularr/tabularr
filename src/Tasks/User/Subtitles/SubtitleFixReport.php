@@ -6,6 +6,7 @@ namespace App\Tasks\User\Subtitles;
 
 use App\Core\Utils\CountFormatter;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleTrackSummary;
+use App\MediaProcessing\Subtitles\Fixing\CueLossGuard;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
 use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\Tasks\Batch\Results\FileReport;
@@ -18,11 +19,20 @@ use App\Tasks\Batch\Results\FileReportTagTone;
  *
  * A dry run words the same report as what a real run would do. A video with no fixed track
  * takes the task's declared reason instead, with {@see kept()} as its details. An empty track is
- * listed under Empty rather than No fix needed, so the row says why it was left, as the rows of
- * the conversion tasks do.
+ * listed under Empty rather than No fix needed, and one whose fix was refused under Would lose too
+ * many cues, so the row says why it was left, as the rows of the conversion tasks do.
  */
 final class SubtitleFixReport
 {
+    /** The row of the tracks whose every cue would stay as it is. */
+    public const string NO_FIX_NEEDED = 'No fix needed';
+
+    /** The row of the empty tracks. */
+    public const string EMPTY = 'Empty';
+
+    /** The row of the tracks whose fix {@see CueLossGuard} refused, because it would lose too many cues. */
+    public const string LOSES_TOO_MUCH = 'Would lose too many cues';
+
     public static function of(EmbeddedFixOutcome $outcome): FileReport
     {
         $verb = $outcome->isDryRun() ? 'Would fix' : 'Fixed';
@@ -36,21 +46,27 @@ final class SubtitleFixReport
     }
 
     /**
-     * The tracks the fix looked at and left, each with its reason on hover: those that needed no
-     * fix, then the empty ones under a line of their own. None when every track was fixed.
+     * The tracks the fix looked at and left, each with its reason in its tooltip, as a row of tags
+     * for each cause, keyed by the row's label: those that needed no fix, then those whose fix would
+     * lose too many cues, then the empty ones. None when every track was fixed.
      *
-     * @return list<FileReportDetail>
+     * @return array<string, FileReportDetail>
      */
     public static function kept(EmbeddedFixOutcome $outcome): array
     {
-        $groups = ['No fix needed' => [], 'Empty' => []];
+        $groups = [self::NO_FIX_NEEDED => [], self::LOSES_TOO_MUCH => [], self::EMPTY => []];
         foreach ($outcome->unchanged as $left) {
-            $groups[$left['reason'] === SubtitlesWorkflow::TRACK_IS_EMPTY ? 'Empty' : 'No fix needed'][] = ['text' => self::tag($left['track'])['text'], 'title' => $left['reason']];
+            $label = match (true) {
+                $left['reason'] === SubtitlesWorkflow::TRACK_IS_EMPTY => self::EMPTY,
+                CueLossGuard::isRefusal($left['reason'])              => self::LOSES_TOO_MUCH,
+                default                                               => self::NO_FIX_NEEDED,
+            };
+            $groups[$label][] = ['text' => self::tag($left['track'])['text'], 'title' => $left['reason']];
         }
         $details = [];
         foreach ($groups as $label => $items) {
             if ($items !== []) {
-                $details[] = FileReportDetail::tags($label, $items, FileReportTagTone::Kept);
+                $details[$label] = FileReportDetail::tags($label, $items, FileReportTagTone::Kept);
             }
         }
 

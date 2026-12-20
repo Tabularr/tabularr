@@ -2725,6 +2725,9 @@ line with an empty message, in the element its row needs, as
   `--header-<tone>-text`, the tone's hue light enough to read at 4.5 to 1 on the band's slate over
   a white picture too, where the light theme's own tone text is too dark to read.
   `tests/js/header-status-contrast.test.js` measures every tone there in every theme.
+- A line that can cover other words takes the page's ground through `--inline-status-ground`, so its
+  letters do not mix with theirs. Save's line in a Settings header does, because large text can
+  leave it less room than it needs.
 - `inline-status--sm` is the caption size, for the tag sync footer, the memory panel, and a
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
   pages' Saved line does.

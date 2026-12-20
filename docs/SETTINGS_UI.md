@@ -17,6 +17,7 @@ covers:
   - web/assets/css/app/settings-shell.css
   - web/assets/css/app/settings.css
   - web/assets/js/app/settings-form.js
+  - web/assets/js/app/settings-header-lines.js
   - web/assets/js/app/settings-defaults.js
   - web/assets/js/app/settings-advanced.js
   - web/assets/js/app/settings-rail.js
@@ -132,7 +133,7 @@ the Show Advanced rule. A piece shared across the app is a component of
 | `.settings-page` | The page wrapper. A grid of the header across both columns, the sections column, and the rail. |
 | `.settings-page--wide` | A page whose content is a table, a master and detail, or read-only facts. It renders no rail, so the sections column spans the grid. |
 | `.settings-action-bar` | The sticky page header: the title on the left, the page actions on the right, and the description across the bar under both. `expectStickyActionBar` in the visual suite holds it. |
-| `.settings-header-text`, `.settings-action-bar-title`, `.settings-header-sub` | The title block. The `<h1>` holds one line, and the `<p>` reserves two lines whether it fills them or not, which holds every header to one height. |
+| `.settings-header-text`, `.settings-action-bar-title`, `.settings-header-sub` | The title and the description. The wrapper has no box, so both are items of the header's grid. The `<h1>` holds one line, and the `<p>` takes the header's whole width and reserves two lines whether it fills them or not, which holds every header to one height. |
 | `.settings-action-bar-actions` | Reset Defaults as `.btn.btn--ghost`, then Save as `.btn.btn--primary`. At most one primary button, and it is the last button. The page's help is the top bar's question mark. |
 | `.settings-page-main` | The sections column. |
 | `.settings-section` | One section, with an `id` the rail points at. |
@@ -252,14 +253,18 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
 </div>
 ```
 
-The save's answer is an `InlineStatus`. A success swaps into `#settings-save-status`, a line of
-its own under the buttons and inside the header, so it covers neither the description nor the
-first section, and fades. The buttons sit at the top of the header, level with the title, so the
-line appearing never moves them, and a message too long for one line wraps and grows the header. A refusal often takes a sentence of reasons, so
-`app/settings-form` swaps it instead into `.settings-save-error`, a danger callout it adds as a
-row of its own across the bottom of the header. The row sits in the header's flow, so the header
-grows by the message and covers nothing at any width. It stays until the next save, which
-empties it on success. A page keeps the markup above, and the row needs nothing of its own.
+The save's answer is an `InlineStatus`. A success swaps into `#settings-save-status` and fades. It
+stands at the right end of the description's second line, which the header keeps for it, so nothing
+in the header moves as it comes and goes. `app/settings-header-lines` measures the room there,
+because the description can end on that line and a second line of buttons can reach it. A message
+longer than the room is cut with an ellipsis. Where large text leaves less room than "Settings
+saved." needs, the message covers the end of the description until it fades.
+
+A refusal often takes a sentence of reasons, so `app/settings-form` swaps it instead into
+`.settings-save-error`, a danger callout it adds as a row of its own across the bottom of the
+header. The row sits in the header's flow, so the header grows by the message and covers nothing at
+any width. It stays until the next save, which empties it on success. A page keeps the markup above,
+and the row needs nothing of its own.
 
 A section partial is the `<section>`, its header from `$sectionHead()`, and the card.
 
@@ -396,6 +401,7 @@ nothing in the console.
 | Name | Read by |
 |---|---|
 | `form.js-settings-form`, `#settings-save-btn`, `#settings-save-status`, `data-defaults` | `app/settings-form` and `app/settings-defaults`: the dirty tracker, Save, the status strip, and Reset. |
+| `.settings-action-bar` | `app/settings-header-lines`: the room the description has beside a second line of buttons, and where Save's status stands. |
 | `.settings-action-bar` inside the form | `app/settings-form`: the header a refused save's `.settings-save-error` row goes into. |
 | `data-settings-form-post="changed"` | `app/settings-form`: a save leaves out every setting whose value equals the last saved one, unless a Reset loaded it. Security alone omits it, because its save needs every field. |
 | `#settings-reset-btn` with its three `data-action*` attributes | `app/settings-defaults`: preview on hover, restore on leave, commit on click. |

@@ -432,6 +432,35 @@ class MediaInfoService
     }
 
     /**
+     * Gives the stored MediaInfo of a file that moved to the file's new row, and says whether it did.
+     *
+     * A move or a rename changes no byte of the file, so the read the old row holds is the new
+     * row's too, as the library scan keeps it for a rename it finds. It follows only while it
+     * describes the file at `$newPath`, which is when a populate would read nothing for it. A file
+     * that was never read, or whose size or modified time differs, answers no, and its caller
+     * reads it.
+     */
+    public function followMovedFile(int $oldMediaFileId, int $newMediaFileId, string $newPath): bool
+    {
+        $stored = $this->mediainfoRepository->findGeneralByMediaFileId($oldMediaFileId)->log($this->resultHandler, __METHOD__);
+        $general = $stored->isSuccess() ? $stored->getValue() : null;
+        if (!$general instanceof MediaInfoGeneral) {
+            return false;
+        }
+        // A link whose target moves later in the same run has no size yet, which is no fault of the run.
+        $stats = $this->readSourceStats($newPath);
+        if ($stats->isFailure()) {
+            return false;
+        }
+        [$size, $mtime] = $stats->getValue();
+        if (!$this->isCacheFresh($general, $size, $mtime)) {
+            return false;
+        }
+
+        return $this->mediainfoRepository->relinkMediaFileId($oldMediaFileId, $newMediaFileId)->log($this->resultHandler, __METHOD__)->isSuccess();
+    }
+
+    /**
      * Runs one populate under `$shares`, or under a budget of its own that it reports once the
      * populate is done.
      *

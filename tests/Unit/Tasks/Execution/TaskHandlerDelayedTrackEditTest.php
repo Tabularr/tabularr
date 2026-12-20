@@ -175,6 +175,7 @@ final class TaskHandlerDelayedTrackEditTest extends TestCase
         });
         $queue = self::createStub(TaskQueueRepository::class);
         $queue->method('hasActiveJobForPath')->willReturn(Result::successWithBool(false));
+        $queue->method('hasActiveJobForAnyPath')->willReturn(Result::successWithBool(false));
         $queue->method('countRunningByTaskKey')->willReturn(Result::successWithInt(0));
         $queue->method('countTotalRunningWorkers')->willReturn(Result::successWithInt(0));
         $queue->method('findQueuedDuplicateJob')->willReturn(Result::successWithInt(0));
