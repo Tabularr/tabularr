@@ -481,10 +481,9 @@ final class StoppedSidecarMovesTest extends TestCase
         $path = fn(int $number): string => $this->folder . '/Show - S01E0' . $number . '.mkv';
         $this->trades = new OwedNameTradesFactory();
         $transfer = FileTransferFactory::stoppingAfterMoves(3);
-        $stopped = null;
         try {
             // The first file and its subtitle are aside, the second has the first one's name, and the run ends.
-            $this->trades->trades($transfer)->carryOut(
+            $stopped = $this->trades->trades($transfer)->carryOut(
                 [new NameTradeMember($path(1), $path(2), false), new NameTradeMember($path(2), $path(1), false)],
                 static fn(): Result => $transfer->rename($path(2), $path(1)),
             )->getMessage();
@@ -492,7 +491,7 @@ final class StoppedSidecarMovesTest extends TestCase
         } catch (\RuntimeException $e) {
             $stopped = $e->getMessage();
         }
-        self::assertStringContainsString('The run stopped', (string) $stopped);
+        self::assertStringContainsString('The run stopped', $stopped);
         self::assertSame(1, $this->trades->count());
         self::assertTrue($this->trades->db->exec("UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', 0) WHERE reason = 'name-trade'"));
         $rows = self::createMock(StoppedMoveLibraryRows::class);
