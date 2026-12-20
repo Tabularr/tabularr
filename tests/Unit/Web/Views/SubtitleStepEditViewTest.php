@@ -66,8 +66,8 @@ final class SubtitleStepEditViewTest extends TestCase
         foreach ($xpath->query('//div[@role="toolbar"]/div[@role="group"]') ?: [] as $group) {
             self::assertInstanceOf(\DOMElement::class, $group);
             $heading = $group->getAttribute('aria-labelledby');
-            $named = $heading === '' ? null : $xpath->query('.//*[@id="' . $heading . '"]', $group);
-            $name = $named === null ? $group->getAttribute('aria-label') : trim($named instanceof \DOMNodeList ? (string) $named->item(0)?->textContent : '');
+            $name = $heading === '' ? $group->getAttribute('aria-label') : $xpath->evaluate('normalize-space(.//*[@id="' . $heading . '"])', $group);
+            self::assertIsString($name);
             $controls = [];
             foreach ($xpath->query('.//button | .//a | .//input', $group) ?: [] as $control) {
                 self::assertInstanceOf(\DOMElement::class, $control);
@@ -88,7 +88,7 @@ final class SubtitleStepEditViewTest extends TestCase
             'Find and Replace' => ['Text to find', 'Text to put in its place', 'Find Next', 'Replace All'],
             'View' => ['Show Waveform', 'Auto Scroll'],
         ], $groups);
-        self::assertSame(0, $xpath->query('//div[@role="toolbar"]/*[not(@role="group")]')->length, 'Every button stands in a group.');
+        self::assertSame(0.0, $xpath->evaluate('count(//div[@role="toolbar"]/*[not(@role="group")])'), 'Every button stands in a group.');
     }
 
     public function testATipSaysHowTheArrowKeysChangeATimeUntilAPersonHidesIt(): void
