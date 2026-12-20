@@ -162,7 +162,7 @@ final class RewriteCommandBuilderTest extends TestCase
             'ffmpeg', '-y', '-i', '/media/in.mp4', '-i', '/tmp/new.srt',
             '-map', '0:0', '-map', '1:0', '-map', '0:2', '-map', '0:3', '-map', '0:4',
             '-map_metadata', '0', '-map_chapters', '0', '-c', 'copy',
-            '-c:1', 'mov_text',
+            '-c:1', 'mov_text', '-time_base:1', '1/1000',
             '-metadata:s:1', 'language=eng',
             '-metadata:s:1', 'handler_name=English',
             '-disposition:1', 'default',

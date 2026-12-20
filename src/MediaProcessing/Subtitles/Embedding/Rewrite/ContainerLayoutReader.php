@@ -52,13 +52,14 @@ class ContainerLayoutReader
 
         $run = $this->commandRunner->run($command, logDebug: $format !== ContainerFormat::Matroska, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)
             ->log($this->resultHandler, __METHOD__);
-        $output = $this->commandRunner->output();
         if ($run->isFailure()) {
-            return Result::commandFailure('Could not read the tracks of ' . LogText::path($path) . ': ' . ($format === ContainerFormat::Matroska ? MkvMergeIdentifyProblem::fromOutput($output, $run->getMessage()) : $run->getMessage()))
+            return Result::commandFailure('Could not read the tracks of ' . LogText::path($path) . ': ' . ($format === ContainerFormat::Matroska ? MkvMergeIdentifyProblem::fromOutput($this->commandRunner->output(), $run->getMessage()) : $run->getMessage()))
                 ->withCategory(LogCategory::forClass(self::class))->withCause($run);
         }
 
-        $json = Json::decodeValue($output, $jsonError, true, 512, JSON_BIGINT_AS_STRING);
+        // ffprobe also says what is wrong with a file, such as a chapter track it cannot find, beside
+        // the listing, so the listing is read from stdout alone.
+        $json = Json::decodeValue($this->commandRunner->stdout(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if (!is_array($json)) {
             return Result::invalidJsonFailure('The track listing of ' . LogText::path($path) . ' is not JSON: ' . $jsonError)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -94,7 +95,7 @@ class ContainerLayoutReader
             return Result::commandFailure('Could not read the tracks of ' . LogText::path($path) . ' with ffprobe: ' . $run->getMessage())
                 ->withCategory(LogCategory::forClass(self::class))->withCause($run);
         }
-        $json = Json::decodeValue($this->commandRunner->output(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
+        $json = Json::decodeValue($this->commandRunner->stdout(), $jsonError, true, 512, JSON_BIGINT_AS_STRING);
         if (!is_array($json)) {
             return Result::invalidJsonFailure('The track listing of ' . LogText::path($path) . ' is not JSON: ' . $jsonError)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -116,8 +117,7 @@ class ContainerLayoutReader
             ->with('-v', 'error', '-show_entries', 'stream=codec_type:stream_disposition=attached_pic', '-of', 'json', $path);
         $run = $this->commandRunner->run($command, logDebug: true, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS)
             ->log($this->resultHandler, __METHOD__);
-        $output = $this->commandRunner->output();
-        $json = $run->isFailure() ? null : Json::decodeValue($output, $jsonError, true);
+        $json = $run->isFailure() ? null : Json::decodeValue($this->commandRunner->stdout(), $jsonError, true);
         if (!is_array($json) || !is_array($json['streams'] ?? null)) {
             return Result::commandFailure("Could not count the tracks of the MKV with ffprobe, so nothing was changed\n"
                 . ($run->isFailure() ? $run->getMessage() : 'ffprobe printed no stream list') . ': ' . LogText::path($path))
