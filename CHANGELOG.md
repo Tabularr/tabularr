@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format follows
   episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
   before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
   to Wait When Unsure to check these parts before they replace the original.
+- **Settings — Tabularr needs at least 1 GB of memory, and Settings, Status says so on a server with
+  less.** With 512 MB of memory, a first library scan of 2,000 videos runs out of memory and fails. A
+  server or container with less than 1 GB, which the pages called enough before, shows the warning
+  "Less memory than Tabularr needs" after the update. Give it 1 GB, or 2 GB to be comfortable.
 
 ### Added
 
