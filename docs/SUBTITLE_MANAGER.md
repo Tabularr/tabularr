@@ -756,7 +756,8 @@ with every cue changed, in milliseconds as the median of three runs, Chrome then
 
 A video that plays beside a whole comparison of 100 rows waits 21 ms at most in Firefox, and 79 ms beside one of 500.
 The compare of Staged Files and File History draws the rows of Fix. The preview panel shares the limit of Label,
-@@PREVIEW@@
+because it opens a whole list of 1,000 cues with a pause of 78 ms in Chrome and 62 ms in Firefox, and one of 2,000 with
+151 and 139 ms, while near the screen it opens with 14 to 29 ms at any length.
 
 ### The video of a step and the subtitles of its file
 
