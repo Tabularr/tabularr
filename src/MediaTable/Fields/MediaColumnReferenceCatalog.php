@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionTypes;
 use App\Core\Database\SharedStrings;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\VisibleText;
 use App\Library\Extensions\FileTypeName;
 use App\Library\Files\LibraryOfPathSql;
@@ -984,7 +985,7 @@ class MediaColumnReferenceCatalog
         // declaration rather than from the name-based friendlyLabel() and
         // displayType() helpers, because a bare calculated column name is not unique
         // across subgroups. `file_count` means files in the title under calc_title and
-        // files on this entry under calc_entry, and only the declaration knows which.
+        // files on this episode or track under calc_entry, and only the declaration knows which.
         foreach (CalculatedFieldCatalog::subgroups() as $group => $_groupLabel) {
             foreach (CalculatedFieldCatalog::fieldsForSource($group) as $column => $meta) {
                 $key = $group . '.' . $column;
@@ -1013,6 +1014,9 @@ class MediaColumnReferenceCatalog
                 ];
                 if (isset(self::SHIPPED_PRESET_LABELS[$key])) {
                     $columns[$key]['preset_labels'] = self::SHIPPED_PRESET_LABELS[$key];
+                }
+                if (isset($meta['help'])) {
+                    $columns[$key]['help'] = NameMark::plain($meta['help']);
                 }
             }
         }
@@ -1089,7 +1093,7 @@ class MediaColumnReferenceCatalog
                     'key'        => $column,
                     'label'      => $meta['label'],
                     'column_key' => $group . '.' . $column,
-                ];
+                ] + (isset($meta['help']) ? ['help' => NameMark::plain($meta['help'])] : []);
             }
 
             $groups[] = [
@@ -2101,7 +2105,7 @@ class MediaColumnReferenceCatalog
             'encoded_library_settings' => '10',
             'encoded_library_version' => '10',
             'entry_number' => '2',
-            'filename' => '9',
+            'filename', 'video_filename' => '9',
             'file_extension' => '3',
             'file_type' => '4',
             'file_size' => '4',
@@ -2214,8 +2218,8 @@ class MediaColumnReferenceCatalog
                 'entry_count', 'entry_with_file_count', 'file_accessible', 'file_count', 'file_exists', 'format_count',
                 'genre_count', 'has_credits_marker', 'has_intro_marker', 'has_preview_thumbnails', 'hdr_track_count', 'height',
                 'is_streamable', 'item_file_count', 'kind', 'language_count', 'language_count_all', 'max_channels',
-                'missing_entry_count', 'monitored', 'original_year', 'proper', 'release_year', 'repack', 'sdh_count',
-                'track_count', 'track_count_total', 'undefined_language_count', 'version', 'volume_count', 'year' => 70,
+                'missing_entry_count', 'monitored', 'original_year', 'part_number', 'proper', 'release_year', 'repack', 'sdh_count',
+                'track_count', 'track_count_total', 'undefined_language_count', 'version', 'version_count', 'volume_count', 'year' => 70,
                 // A percentage, a score, a duration, and an ID.
                 'avg_duration', 'completion_percent', 'custom_format_score', 'file_size_deviation_pct', 'quality_cutoff_not_met',
                 'tmdb_id', 'total_duration', 'tvdb_id' => 80,

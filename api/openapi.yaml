@@ -8512,6 +8512,10 @@ components:
         calc_file.parse_state: {kind: text, operators: [eq, neq, is_null, is_not_null]}
         calc_file.duplicate_group_size: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         calc_file.item_file_count: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
+        calc_file.entry_count: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
+        calc_file.version_count: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
+        calc_file.part_number: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null]}
+        calc_file.video_filename: {kind: text, operators: [eq, neq, contains, not_contains, starts_with, ends_with, is_null, is_not_null]}
         calc_file.directory_file_count: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         calc_file.directory_extension_count: {kind: integer, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}
         calc_file.added_at: {kind: timestamp, operators: [eq, neq, gt, gte, lt, lte, is_null, is_not_null], compareTo: true}

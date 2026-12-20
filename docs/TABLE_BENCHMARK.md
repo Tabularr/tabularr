@@ -18,6 +18,17 @@ A slow case usually means a plan that does not use an index for what it filters 
 The report hands over the rules, the query plans, and the auditor's findings for every flagged
 case, so the investigation starts from evidence rather than from a reproduction.
 
+## When a change is timed
+
+A change is timed before it lands whenever it changes a statement the Media Table can read: the
+table's own statements, a calculated field, a filter, a sort, an index, or a part they share, such as
+`SameIdentitySql`. It is timed twice, against `develop` and against the last release, on the same
+snapshot of a large library. The comparison with `develop` shows what the branch does, and the one
+with the release shows what a person who updates will notice, which several small changes of one
+version can add up to without any of them standing out. For a calculated field, time it as a filter,
+as a sort, and as a column, the first time after a change to the library and the second, because a
+kept set answers the second in a few milliseconds and hides the read behind it.
+
 ## Routine
 
 | When | Command | What to read |
@@ -319,7 +330,8 @@ there. The snapshot itself is in the guest's temp directory and is made again on
 load benchmark times the table's repository in one process. It asks the Media Table in Flat and
 Folder view, the first blocks of both views and the second block of the Folder view, the top bar's
 two parts, the Metadata Matches overview and its menu, the page of the first title the table lists,
-and a search, each six times by default. The first time of each is its cold time and the median of
+a search, and the Flat view filtered by *Files on This Item*, a calculated field that is counted over
+the whole library, each six times by default. The first time of each is its cold time and the median of
 the rest its warm time. It then runs a plain library scan with the command it is given and times it.
 A page is asked for as a browser opens it, with no JSON in its Accept header, and a block, a search,
 and a top bar part as the page's scripts ask, because the app takes a request that accepts JSON for

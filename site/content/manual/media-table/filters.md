@@ -154,6 +154,20 @@ A value that takes a unit, such as a *File Size*, a *Duration*, or a *Bit Rate*,
 
 A track count on the *Container* source, such as *Text Count*, is 0 when a file has no track of that kind, and empty when the file hasn't been analyzed. *Text Count* `=` 0 with *Video Count* `≥` 1 finds the videos without subtitles, which is what the No Subtitles template does. A count on a *Calculated* source is empty for a file that hasn't been analyzed, and a season's count is empty for a film.
 
+### What a file holds
+
+The columns of *Calc: File* that [say what a file holds](columns.md#what-a-file-holds) find files that a name or a folder cannot find for sure:
+
+| Rule | Finds |
+|---|---|
+| *Episodes in File* `>` 1 | Files that hold several episodes, such as S01E01-E03, with the subtitles and NFO files beside them |
+| *Media Files on This Episode / Track* `>` 1 | Episodes that have two or more video files, which are copies or parts of the same episode |
+| *File Versions* `>` 1 | Files that were replaced at least once, such as by a conversion or an upgrade |
+| *Part Number* *is not empty* | Files that are one part of an episode or a movie |
+| *Belongs to Video* *contains* a word | The subtitles, NFO files, and images of the videos whose file names hold the word |
+
+To leave out the files beside the videos, add a second rule, *Video Count* `≥` 1 on the *Container* source.
+
 ### Dates
 
 A date with no time means the whole day, in the time zone set in {setting:general.timezone}. *File Modified* *on* `2025-08-31` finds every file changed that day, *newer than* starts with the next day, and *newer than or on* starts with that day. `today`, `yesterday`, and a weekday work as days too. A date with a time, such as `2025-08-31 14:30`, means that exact moment, and `7 days ago` counts back from now. A release date has no time zone, so it matches the day it says.

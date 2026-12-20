@@ -35,6 +35,9 @@ const SPEED_RUN_REQUESTS = [
     'folder view block' => '/ui/media/rows?view=folder&page=1',
     'flat view block' => '/ui/media/rows?view=flat&page=1',
     'folder view block, second page' => '/ui/media/rows?view=folder&page=2',
+    // [{"source":"calc_file","field":"item_file_count","operator":"gt","values":["1"]}]
+    'flat view block, calculated filter' => '/ui/media/rows?view=flat&page=1&temp_filters='
+        . '%5B%7B%22source%22%3A%22calc_file%22%2C%22field%22%3A%22item_file_count%22%2C%22operator%22%3A%22gt%22%2C%22values%22%3A%5B%221%22%5D%7D%5D',
     'top bar alerts' => '/partials/topbar-alerts',
     'top bar health' => '/partials/topbar-health',
     'metadata matches' => '/metadata-matches',

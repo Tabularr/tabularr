@@ -49,7 +49,7 @@ class FileHistoryRepository
      *     selected_media_file_id: int,
      *     media_item_id: int,
      *     scope_path: string,
-     *     files: list<array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: bool, has_snapshot: bool, line: string}>,
+     *     files: list<array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: bool, has_snapshot: bool, line: string, content: string}>,
      *     identities: list<array{key: string, kind: string, volume: int|null, number: int|null, held_before: bool, file_ids: list<int>}>,
      *     task_rows: list<array{task_file_history_id: int, media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, task_job_status: string, report_summary: string, effect: string|null, matched: int|null, result_match_word: string, first_output_id: int}>
      * }>
@@ -103,7 +103,7 @@ class FileHistoryRepository
         $in = SqlBoundList::in('mf.id', array_keys($lineOfFile), new SqlPlaceholderAllocator());
 
         $versionsFetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.id, mf.media_item_id, mf.file_path, mf.filename, mf.file_extension, mf.file_size, mf.file_mtime, mf.created_at, mf.deleted_at, mf.deleted_reason, CASE WHEN mft.deleted_at IS NULL THEN mft.trashed_path END AS trashed_path, mft.media_file_id IS NOT NULL AS had_trash_copy,
+            'SELECT mf.id, mf.media_item_id, mf.file_path, mf.filename, mf.file_extension, mf.file_size, mf.edge_hash, mf.file_mtime, mf.created_at, mf.deleted_at, mf.deleted_reason, CASE WHEN mft.deleted_at IS NULL THEN mft.trashed_path END AS trashed_path, mft.media_file_id IS NOT NULL AS had_trash_copy,
                     EXISTS (SELECT 1 FROM media_file_snapshots s WHERE s.media_file_id = mf.id) AS has_snapshot
              FROM media_files mf
              LEFT JOIN media_file_trash_entries mft ON mft.media_file_id = mf.id
@@ -126,7 +126,7 @@ class FileHistoryRepository
         $files = [];
         $fileIds = [];
         foreach ($versionsFetch->getValue() as $row) {
-            /** @var array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: int, has_snapshot: int} $row */
+            /** @var array{id: int, media_item_id: int, file_path: string, filename: string, file_extension: string, file_size: int, edge_hash: string|null, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, trashed_path: string|null, had_trash_copy: int, has_snapshot: int} $row */
             $fileId = (int) ($row['id'] ?? 0);
             if ($fileId < 1) {
                 continue;
@@ -148,6 +148,9 @@ class FileHistoryRepository
                 'had_trash_copy' => (int) $row['had_trash_copy'] === 1,
                 'has_snapshot'   => (int) $row['has_snapshot'] === 1,
                 'line'           => $lineOfFile[$fileId] ?? FileHistoryIdentities::OWN_LINE,
+                // Rows of the same size and edge hash are one version at several paths or times,
+                // which the calculated field File Versions counts by the same two values.
+                'content'        => (int) ($row['file_size'] ?? 0) . ':' . ($row['edge_hash'] ?? ''),
             ];
         }
 
@@ -303,15 +306,12 @@ class FileHistoryRepository
      *       in media_file_events and, while still fresh, in runtime.job_files.
      *   (b) A shared file_path, from an in-place replacement, or from a file that went
      *       missing and was later restored at the same path.
-     *   (c) The same media_item and the same episode. For an episode-level item every file
-     *       is that episode, and for a title-level item, meaning unmatched content with no
-     *       media_entry_items rows, primary media files are split by parsed entry.
+     *   (c) The same media_item, which is the line of versions of one file. Where an item of
+     *       no episode holds several live files, it is not one line, and its primary media
+     *       files are split by parsed entry.
      *
-     * media_item_id alone is not a grouping key. An unmatched title has one media_item
-     * spanning all of its episodes, so grouping by it turns one episode's history into
-     * every episode in the season. A real replacement here often records no lineage edge
-     * and lands at a new path, so (c) is what keeps successive versions of the same episode
-     * together.
+     * A real replacement often records no lineage edge and lands at a new path, so (c) is
+     * what keeps successive versions of the same file together.
      *
      * The walk is bounded on both iterations and total ids so a pathological
      * graph can never turn one file's history into an unbounded scan.
@@ -574,10 +574,10 @@ class FileHistoryRepository
     }
 
     /**
-     * Files that are the same logical episode as any of $ids: they share a
-     * media_item and, when that item is title-level (no media_entry_items rows),
-     * the same parsed episode key. An episode-level item's files are all the
-     * same episode, so they qualify without parsing.
+     * Files on the same line of versions as any of $ids, which are the files of its media_item.
+     * An item of no episode that holds several live files is no line of one file, as an
+     * unmatched title's item once held each of its episodes, so there the files that share
+     * the parsed episode key are the versions.
      *
      * The parsed key joins primary media only. A disc's `00800.clpi` shares its clip's
      * stem and a film's `.nfo` shares the film's, and neither is a version of the video.
@@ -595,7 +595,8 @@ class FileHistoryRepository
         $in = SqlBoundValues::of($ids, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
 
         $seedFetch = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.media_item_id AS item_id, mf.filename, (SELECT mei.media_entry_id FROM media_entry_items mei WHERE mei.media_item_id = mi.id AND mei.position = 1 LIMIT 1) AS episode_id
+            'SELECT mf.media_item_id AS item_id, mf.filename, (SELECT mei.media_entry_id FROM media_entry_items mei WHERE mei.media_item_id = mi.id AND mei.position = 1 LIMIT 1) AS episode_id,
+                    (SELECT COUNT(*) FROM media_files live WHERE live.media_item_id = mf.media_item_id AND live.deleted_at IS NULL) AS live_files
              FROM media_files mf
              LEFT JOIN media_items mi ON mi.id = mf.media_item_id
              WHERE mf.id IN (' . $in->sql . ') AND mf.media_item_id IS NOT NULL',
@@ -607,8 +608,8 @@ class FileHistoryRepository
             return [];
         }
 
-        /** @var array<int, bool> $episodeLevelItems item_id => include every file */
-        $episodeLevelItems = [];
+        /** @var array<int, bool> $lines item_id => include every file */
+        $lines = [];
         /** @var array<int, array<string, bool>> $titleLevelKeys item_id => episode keys to match */
         $titleLevelKeys = [];
         foreach ($seedFetch->getValue() as $row) {
@@ -617,8 +618,8 @@ class FileHistoryRepository
                 continue;
             }
             $episodeId = RowCast::nullableInt($row['episode_id'] ?? null);
-            if ($episodeId !== null && $episodeId > 0) {
-                $episodeLevelItems[$itemId] = true;
+            if (($episodeId !== null && $episodeId > 0) || RowCast::int($row['live_files'] ?? null) <= 1) {
+                $lines[$itemId] = true;
                 continue;
             }
             $filename = RowCast::string($row['filename'] ?? '');
@@ -627,7 +628,7 @@ class FileHistoryRepository
             }
         }
 
-        $itemIds = array_values(array_unique(array_merge(array_keys($episodeLevelItems), array_keys($titleLevelKeys))));
+        $itemIds = array_values(array_unique(array_merge(array_keys($lines), array_keys($titleLevelKeys))));
         if ($itemIds === []) {
             return [];
         }
@@ -651,7 +652,7 @@ class FileHistoryRepository
             if ($id < 1 || $itemId < 1) {
                 continue;
             }
-            if (isset($episodeLevelItems[$itemId])) {
+            if (isset($lines[$itemId])) {
                 $out[$id] = true;
                 continue;
             }

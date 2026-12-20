@@ -212,6 +212,14 @@ describe('the picker fields', () => {
         expect(matchPickerFields([field], 'resol')).toHaveLength(1);
     });
 
+    it('carry the help text of a field whose name does not say what it counts', () => {
+        const groups = [{key: 'calc_file', label: 'Calc: File', options: [
+            {key: 'entry_count', label: 'Episodes in File', column_key: 'calc_file.entry_count', help: 'Counts the episodes.'},
+            {key: 'parse_state', label: 'Parse State', column_key: 'calc_file.parse_state'},
+        ]}];
+        expect(pickerFields(groups, SAVED).map((field) => field.help)).toEqual(['Counts the episodes.', '']);
+    });
+
     it('match every word across the field and its source, best name first', () => {
         const fields = pickerFields(GROUPS, SAVED);
         expect(matchPickerFields(fields, 'language').map((field) => field.key)).toEqual(['audio.language', 'tmdb_title.original_language']);

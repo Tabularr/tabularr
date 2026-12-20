@@ -85,7 +85,7 @@ final class DeleteReasonVocabulary
         }
 
         if (str_contains($reason, 'moved') || str_contains($reason, 'rename')) {
-            return ['key' => 'moved', 'label' => 'Moved', 'icon' => 'fa-solid fa-arrow-right-arrow-left', 'explanation' => 'The file moved or was renamed; the entry at the new path is the next version.'];
+            return ['key' => 'moved', 'label' => 'Moved', 'icon' => 'fa-solid fa-arrow-right-arrow-left', 'explanation' => 'The file moved or was renamed, and the entry at the new path is the same version.'];
         }
         if (str_contains($reason, 'replace') || str_contains($reason, 'upgrade') || str_contains($reason, 'convert') || str_contains($reason, 'process') || str_contains($reason, 'consum')) {
             return ['key' => 'replaced', 'label' => 'Replaced', 'icon' => 'fa-solid fa-rotate', 'explanation' => 'A task rewrote this file and the rewritten copy took its place.'];
@@ -118,8 +118,8 @@ final class DeleteReasonVocabulary
     private static function typed(): array
     {
         return [
-            DeleteReason::MOVED                 => ['key' => 'moved', 'label' => 'Moved', 'icon' => 'fa-solid fa-arrow-right-arrow-left', 'explanation' => 'The file moved to a different folder; the entry at the new path is the next version.'],
-            DeleteReason::RENAMED               => ['key' => 'moved', 'label' => 'Renamed', 'icon' => Icon::RenamedFile->classes(), 'explanation' => 'The file was renamed in the same folder; the entry under the new name is the next version.'],
+            DeleteReason::MOVED                 => ['key' => 'moved', 'label' => 'Moved', 'icon' => 'fa-solid fa-arrow-right-arrow-left', 'explanation' => 'The file moved to a different folder, and the entry at the new path is the same version.'],
+            DeleteReason::RENAMED               => ['key' => 'moved', 'label' => 'Renamed', 'icon' => Icon::RenamedFile->classes(), 'explanation' => 'The file was renamed in the same folder, and the entry under the new name is the same version.'],
             DeleteReason::PROCESSED             => ['key' => 'replaced', 'label' => 'Replaced', 'icon' => 'fa-solid fa-rotate', 'explanation' => 'A task rewrote this file and the rewritten copy took its place; the original went to trash.'],
             DeleteReason::UPLOAD_REPLACED       => ['key' => 'replaced', 'label' => 'Replaced', 'icon' => Icon::Upload->classes(), 'explanation' => 'An upload replaced this file under the same name. The uploaded file is the next version.'],
             DeleteReason::CHANGED               => ['key' => 'replaced', 'label' => 'Changed', 'icon' => Icon::ChangedTo->classes(), 'explanation' => 'The file changed on disk at the same path. The entry with the new size and date is the next version.'],

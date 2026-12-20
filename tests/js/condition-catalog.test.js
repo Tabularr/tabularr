@@ -8,6 +8,7 @@ import {
     applySourceChange,
     applyTrackChange,
     buildComparisonOperatorOptions,
+    buildFieldOptions,
     buildTrackOptions,
     comparisonCatalog as comparableColumns,
     comparisonRuleError,
@@ -34,6 +35,19 @@ const comparisonCatalog = [
         {field: "duration", label: "Duration", comparison: {domain: "seconds", kind: "number", percent: true}},
     ]},
 ];
+describe('buildFieldOptions()', () => {
+    it('gives a field its help text as the tooltip of its entry', () => {
+        const catalog = [{group: 'calc_file', label: 'Calc: File', fields: [
+            {field: 'entry_count', label: 'Episodes in File', help: 'Counts the episodes.'},
+            {field: 'parse_state', label: 'Parse State'},
+        ]}];
+        expect(buildFieldOptions(catalog, 'calc_file', '', () => {}, false).slice(1)).toEqual([
+            {value: 'entry_count', label: 'Episodes in File', title: 'Counts the episodes.'},
+            {value: 'parse_state', label: 'Parse State'},
+        ]);
+    });
+});
+
 // fbNormalizeRuleValues
 
 describe('fbNormalizeRuleValues()', () => {

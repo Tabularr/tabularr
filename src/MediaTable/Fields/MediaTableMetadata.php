@@ -7,6 +7,7 @@ namespace App\MediaTable\Fields;
 use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Core\ValueCatalog;
 use App\MediaInfo\VideoResolution;
 use App\MediaServer\Support\MediaServerColumnGroups;
@@ -1334,6 +1335,9 @@ class MediaTableMetadata
                     'operators'  => $calcMeta['operators'] ?? $numOps,
                     'label'      => $calcMeta['label'],
                 ];
+                if (isset($calcMeta['help'])) {
+                    $calcFields[$calcField]['help'] = NameMark::plain($calcMeta['help']);
+                }
                 if (isset($calcMeta['static_values'])) {
                     $calcFields[$calcField]['static_values'] = $calcMeta['static_values'];
                 }

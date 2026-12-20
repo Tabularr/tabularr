@@ -590,9 +590,15 @@ A row that crosses the repository boundary becomes a typed model, which is the s
 
 ### Speed checks
 
+A change to a statement the Media Table can read is timed before it lands, and against the last
+release as well as against `develop`, because several small changes in one version add up to a
+slowdown that no single branch shows. Such a statement is one of the table's own, a calculated field
+of `CalculatedFieldCatalog`, a filter, a sort, or anything they share, such as `SameIdentitySql`.
+[TABLE_BENCHMARK.md](TABLE_BENCHMARK.md#when-a-change-is-timed) says how.
+
 A speedup carries a check that runs in the gate and fails when the speedup is undone, because a
 slowdown found in the live server's slow request lines has already made a person wait. A timing
-cannot be that check, since it moves with the machine's load, so the check is one of three things
+cannot be that check, since it moves with the machine's load, so the check is one of four things
 that do not:
 
 - A query plan. The plan seeks the index the speedup chose and scans no large table, on the schema
@@ -611,6 +617,13 @@ that do not:
   the kept count in `cache_folder_counts` answers. Its library has more folders than a block holds
   rows, so the Media Table in Folder view lists only some of them and cannot take the view's totals
   from the folders it lists, which is the page a person's first load after an update meets.
+- A count of rows read. `WholeLibraryStatementsReadItOnceTest` runs each statement that reads the
+  whole library, every rollup of `CalculatedFieldCatalog` and every field's filter included, over a
+  small library and over one that holds four times as many of one thing, such as the episodes of a
+  season, the copies of an episode, the tracks of a file, or the people credited, and counts the rows SQLite reads of each table. A statement that
+  searches again for every row reads many times more rows where one that reads the library once reads
+  as many more as the library grew, so the test fails on the first and passes on the second however
+  busy the machine is. A field added to the catalog is covered without a change to the test.
 
 Every class that runs SQL for a request a person waits on is named by a test that reads
 `EXPLAIN QUERY PLAN`. The requests are the Media table and its counts, the title page, search, the
@@ -732,7 +745,7 @@ makes history and self-healing (a returning file reconnects to the *same* item I
   `media`, `companion`, or `extra`, and a reader learns what a line holds from its links and its
   extra, never from its kind. A read that asks about the identity rather than one file's line, such
   as a count of the files on an episode or a title's running time, finds the other items through
-  `SameIdentitySql`, a read that asks whether an episode has a file on disk counts only a line that
+  `SameIdentitySql`, with `itemIds()` for one file or a page and `keyedItems()` for the whole library, a read that asks whether an episode has a file on disk counts only a line that
   holds its entries for itself, `MediaItemKind::holdsItsEntriesSql()`, and a read of a subtitle's
   checks or its row of the New Subtitles page goes to the video's line, `COALESCE(video_item_id, id)`.
   The link history of a line is kept in `media_entry_item_spans`, which `replaceItemEntryLinks()`
@@ -1321,7 +1334,8 @@ task takes, and the browser reads the preview's lists from the page, which
 `App\Core\Utils\EpisodeCode` writes the code a person reads for an episode, "S01E02", a run of
 episodes, "S01E01-E02", a season, "S01", a special, "S00E05", and an absolute number, "#12", and
 the media table's Episode column writes each of its styles through `styled()`. A double episode
-reads one way everywhere, from its first episode to its last. `app/episode-ordinal` writes the
+reads one way everywhere, from its first episode to its last, and `ofFile()` names every episode a file
+holds where they do not follow one another or belong to two seasons, as "S02E18, E20". `app/episode-ordinal` writes the
 standard code in the browser, and both test suites read `tests/Fixtures/episode-codes.json`.
 
 - A code another program reads is that program's format and a named method of `EpisodeCode`

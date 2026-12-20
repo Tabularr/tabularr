@@ -287,9 +287,10 @@ class CalculatedRollupMaterializer
      *
      * The table is keyed on the rollup's join columns, without a rowid, so its rows are written
      * once, in the B-tree the joins seek, rather than as a table and an index of it, which on a large
-     * library takes about 40 percent off the copy and its commit. A rollup groups by exactly its join columns, so each key is one row. The TEMP table
-     * holds its rows in the order of its GROUP BY, which is the key's, so each insert adds to the
-     * end of the B-tree. A group of no key is left out, because a join on it matches no file.
+     * library takes about 40 percent off the copy and its commit. A rollup groups by exactly its join columns, so each key is one row. A TEMP table
+     * that holds its rows in the order of its GROUP BY, which is the key's, adds each one to the end
+     * of the B-tree, and a rollup that reads its rows in another order, such as one that takes every
+     * file's count from a window over its identity, is sorted into it. A group of no key is left out, because a join on it matches no file.
      */
     private function copied(string $derivedKey, string $name, int $id): bool
     {

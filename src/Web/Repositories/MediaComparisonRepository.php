@@ -229,7 +229,7 @@ final class MediaComparisonRepository
      */
     private function filesFromRows(array $rows): Result
     {
-        /** @var array<int, array{row: array<string, mixed>, volume: int|null, entries: list<array{number: int, name: string}>, aired: string}> $byId */
+        /** @var array<int, array{row: array<string, mixed>, volume: int|null, entries: list<array{number: int, name: string, volume: int|null}>, aired: string}> $byId */
         $byId = [];
         foreach ($rows as $row) {
             $id = RowCast::int($row['id'] ?? 0);
@@ -238,7 +238,7 @@ final class MediaComparisonRepository
             }
             $number = RowCast::nullableInt($row['entry_number'] ?? null);
             if ($number !== null) {
-                $byId[$id]['entries'][] = ['number' => $number, 'name' => RowCast::string($row['entry_name'] ?? null)];
+                $byId[$id]['entries'][] = ['number' => $number, 'name' => RowCast::string($row['entry_name'] ?? null), 'volume' => RowCast::nullableInt($row['volume_number'] ?? null)];
             }
         }
         if ($byId === []) {
