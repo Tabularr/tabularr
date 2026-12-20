@@ -17,6 +17,7 @@ use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\WaitWhenUnsureSentence;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\User\Convert\ConvertToMp4;
 use App\Tasks\User\Convert\EditTracks;
@@ -234,6 +235,32 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][1]['tags']);
         self::assertNull($presented['rows'][0]['reviewReason']);
         self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][0]['tags']);
+    }
+
+    /**
+     * The page already shows that a row waits, so the reason Wait When Unsure kept it is given
+     * alone, while the task monitor keeps the whole sentence. That holds for every task that can be
+     * unsure, and a reason of another kind is given as it is.
+     */
+    public function testARowKeptByWaitWhenUnsureGivesOnlyTheReason(): void
+    {
+        $split = WaitWhenUnsureSentence::of('the cut at 10:28 can be in a dark scene', 'the parts wait');
+        $join = WaitWhenUnsureSentence::of('the part movie - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less', 'the joined file waits');
+        $other = 'The subtitle a.sub has no cue times, so it goes to the trash whole and no part gets it.';
+        $report = static fn(string $reason): FileReport => FileReport::summary('Split into 2 parts, waiting in Staged Files')->withDetail(FileReportDetail::text($reason));
+        $row = static fn(int $id, string $reason): StagedOutput => new StagedOutput($id, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 40 + $id, '/tv/Show/a' . $id . '.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report($reason), $reason);
+
+        $rows = $this->present($this->presenter(), [$row(1, $split), $row(2, $join), $row(3, $other)], [])['rows'];
+
+        self::assertSame(
+            [
+                3 => $other,
+                2 => 'The part movie - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less.',
+                1 => 'The cut at 10:28 can be in a dark scene.',
+            ],
+            array_column($rows, 'reviewReason', 'id'),
+        );
+        self::assertSame([[], [], []], array_column($rows, 'notes'), 'the whole sentence is not given again as a note');
     }
 
     /**

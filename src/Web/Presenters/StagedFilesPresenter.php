@@ -28,6 +28,7 @@ use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputInstaller;
 use App\Tasks\Staging\WaitingRowsSummary;
+use App\Tasks\Staging\WaitWhenUnsureSentence;
 use App\Tasks\User\Subtitles\AssSrtReport;
 use App\Web\Config\Icon;
 
@@ -325,8 +326,9 @@ final class StagedFilesPresenter
             'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
             // The reason of a row recorded before its install says the run stopped, which is not
-            // true while the run is still installing.
-            'reviewReason' => $installing ? null : $row->reviewReason,
+            // true while the run is still installing. The page shows that the row waits, so the
+            // reason Wait When Unsure kept it is given alone.
+            'reviewReason' => $installing || $row->reviewReason === null ? null : WaitWhenUnsureSentence::reasonOf($row->reviewReason),
             'notes'        => self::notes($row),
             'accepting'    => $accepting || $installing,
             'installing'   => $installing,

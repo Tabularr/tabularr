@@ -70,6 +70,7 @@ use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutputHolder;
 use App\Tasks\Staging\StagedOutputInstaller;
+use App\Tasks\Staging\WaitWhenUnsureSentence;
 
 /** @return Result<null> */
 #[Task(
@@ -271,8 +272,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
     private const string UNCUT_SUBTITLES = '%s cannot be cut at the parts, because %s, so %s to the trash with the original and no part gets %s.';
 
-    /** What a split says when Wait When Unsure keeps its parts, with why each unsure cut is unsure. */
-    private const string UNSURE_WAITS = NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . ', and %s, so the parts wait in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . '.';
 
     /** What the row of a split a person set the cuts of says, with the cuts. */
     private const string CUT_WHERE_SET = 'Cut at %s, where you set the %s.';
@@ -616,7 +615,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         ]);
         // Wait When Unsure keeps the parts of a split with an unsure cut, which the plan names.
         if ($reviewReason === null && $plan->unsure !== [] && $this->waitsWhenUnsure()) {
-            $reviewReason = sprintf(self::UNSURE_WAITS, ListWords::joined(array_values($plan->unsure)));
+            $reviewReason = WaitWhenUnsureSentence::of(ListWords::joined(array_values($plan->unsure)), 'the parts wait');
         }
 
         // The archive's trash destination is reserved only now, after the cut succeeded, so
