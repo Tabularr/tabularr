@@ -103,6 +103,40 @@ class ShortenedFileNameRepository
     }
 
     /**
+     * Hands the records of files that traded names on, as {@see putBack()} hands on one. Each file's new
+     * path is the path of another one, so every record first goes to a path below its file, which no file
+     * has, and from there to the new path.
+     *
+     * @param array<string, string> $moves The path an undo put each file back at, by the path it had.
+     * @return Result<int>
+     */
+    public function putBackTogether(array $moves): Result
+    {
+        $aside = static fn(string $path): string => PathNormalizer::normalize($path) . '/aside';
+        foreach (array_map(strval(...), array_keys($moves)) as $path) {
+            $put = $this->runner->execute(
+                'UPDATE OR REPLACE media_file_shortened_names SET file_path = :aside WHERE file_path = :path',
+                [':path' => [PathNormalizer::normalize($path), SQLITE3_TEXT], ':aside' => [$aside($path), SQLITE3_TEXT]],
+                'putBackAside',
+                LogCategory::forClass(self::class),
+            );
+            if ($put->isFailure()) {
+                return $put;
+            }
+        }
+        $handedOn = 0;
+        foreach ($moves as $path => $restoredPath) {
+            $put = $this->putBack($aside((string) $path), $restoredPath);
+            if ($put->isFailure()) {
+                return $put;
+            }
+            $handedOn += $put->getValue();
+        }
+
+        return Result::successWithInt($handedOn, 'The records of files that traded names followed them.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The name each of these files had before Shorten Long Paths for Windows shortened it, by the
      * path as given, for the files whose current path it gave them. A file it never shortened, or
      * that was renamed since, is left out.

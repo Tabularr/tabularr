@@ -1,7 +1,7 @@
 ---
 title: Read New Subtitles
 description: Read New Subtitles reads each subtitle the New Subtitles page lists, in the background, so the page shows its alerts as soon as you open it and its Alerts filter finds it.
-order: 61
+order: 62
 covers:
   - task:ea79ef4f
   - src/Tasks/System/ReadNewSubtitlesSystemTask.php

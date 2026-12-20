@@ -173,20 +173,23 @@ class LibraryChangeBroadcaster
     }
 
     /**
-     * Tells the media servers of the moves a run made for an earlier run that was stopped between a
-     * video and its sidecars, as a finished rename tells them, because the stopped run never did.
-     * The media managers are not asked, because the stopped run asked them about the video, or
-     * renamed it through them, and they find the sidecars at their next rescan of the title.
+     * Tells the media managers and the media servers of what Tabularr finished of a run that was
+     * stopped in the middle of a rename, as a finished rename tells them, because the stopped run never
+     * did. Each is asked for a library scan of the title's folder. A folder here is one beside a video,
+     * such as a folder of subtitles, and no title folder, so a media manager hears only of the files.
      *
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
      */
-    public function afterStoppedMoves(array $pathChanges, bool $askMediaServers): void
+    public function afterStoppedMoves(array $pathChanges): void
     {
-        if (!$askMediaServers || $pathChanges === []) {
+        if ($pathChanges === []) {
             return;
         }
-        $this->withUpdate($pathChanges[0]['newPath'], true, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, true));
-        $this->appChangeReads->record(array_column(array_filter($pathChanges, static fn(array $change): bool => $change['kind'] === 'file'), 'newPath'));
+        $files = array_values(array_filter($pathChanges, static fn(array $change): bool => $change['kind'] === 'file'));
+        $path = $pathChanges[0]['newPath'];
+        $this->withUpdate($path, $files !== [], fn() => $this->mediaManagers->afterMoveOrRename($files, true, null));
+        $this->withUpdate($path, true, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, true));
+        $this->appChangeReads->record(array_column($files, 'newPath'));
     }
 
     /**

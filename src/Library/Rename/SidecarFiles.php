@@ -38,8 +38,8 @@ use App\Library\Extensions\ExtensionGroupDefaults;
  * A task writes the sidecar moves down before the video moves, with {@see writeDown()} or
  * {@see renameVideoWith()}, because the run can end after the video moved and before its
  * sidecars followed. The video then has its new name and the sidecars keep the old one, which
- * no video has any more, so no later run would find them. The next run of a task that writes
- * files makes the moves a stopped run wrote down, see
+ * no video has any more, so no later run would find them. Finish Stopped Renames, or the next run of
+ * a task that writes files, makes the moves a stopped run wrote down, see
  * {@see \App\Tasks\Batch\Processors\StoppedSidecarMoves}.
  */
 class SidecarFiles
@@ -450,12 +450,13 @@ class SidecarFiles
     /**
      * The sidecars that follow the video at `$videoPath` to `$newVideoPath`, which may be in
      * another folder. Each takes the video's new stem in the video's new folder. One that
-     * `$heldKeys` names stays, as a file a plan moves or copies on its own does.
+     * `$heldKeys` names stays, as a file a plan moves or copies on its own does. A `$listing` that holds
+     * the folder answers in place of the disk.
      *
      * @param array<string, true> $heldKeys from {@see heldKeys()}
      * @return Result<list<SidecarMove>>
      */
-    public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = []): Result
+    public function planTo(string $videoPath, string $newVideoPath, array $heldKeys = [], ?SidecarFolderListing $listing = null): Result
     {
         if (!self::isMainFile(basename($videoPath))) {
             return Result::successWithArray([], LogText::name(basename($videoPath)) . ' is not a video, so no sidecars follow it.', LogLevel::Debug)
@@ -463,15 +464,19 @@ class SidecarFiles
         }
         $videoPath = PathNormalizer::normalize($videoPath);
         $directory = dirname($videoPath);
-        $listed = $this->folderNames($directory);
-        if ($listed->isFailure()) {
-            return $listed;
+        $folderNames = $listing?->names($directory);
+        if ($folderNames === null) {
+            $listed = $this->folderNames($directory);
+            if ($listed->isFailure()) {
+                return $listed;
+            }
+            $folderNames = $listed->getValue();
         }
 
         $videoName = basename($videoPath);
         $newDirectory = dirname(PathNormalizer::normalize($newVideoPath));
         $moves = [];
-        foreach (self::sidecarNames($videoName, $listed->getValue(), self::ignoresCase($directory, $listed->getValue())) as $name) {
+        foreach (self::sidecarNames($videoName, $folderNames, self::ignoresCase($directory, $folderNames)) as $name) {
             $oldPath = PathNormalizer::join($directory, $name);
             if (isset($heldKeys[PathNormalizer::onDiskKey($oldPath)])) {
                 continue;
@@ -490,9 +495,10 @@ class SidecarFiles
      * that keeps its stem.
      *
      * @param bool $isShared Whether another video had this name when the run began.
+     * @param SidecarFolderListing|null $listing The files of the video's folder, where the run knows them.
      * @return list<SidecarMove>
      */
-    public function folderMoves(string $videoPath, string $newVideoPath, bool $isShared = false): array
+    public function folderMoves(string $videoPath, string $newVideoPath, bool $isShared = false, ?SidecarFolderListing $listing = null): array
     {
         $videoPath = PathNormalizer::normalize($videoPath);
         $newVideoPath = PathNormalizer::normalize($newVideoPath);
@@ -511,7 +517,12 @@ class SidecarFiles
                 $moves[] = new SidecarMove((string) $folder, $newPath, true);
             }
         }
-        $listed = $moves === [] ? null : $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__);
+        $known = $listing?->names(dirname($videoPath));
+        $listed = match (true) {
+            $moves === []   => null,
+            $known !== null => Result::successWithArray($known, 'The run knows the files of the folder.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class)),
+            default         => $this->folderNames(dirname($videoPath))->log($this->resultHandler, __METHOD__),
+        };
         $ignoreCase = $listed !== null && !$listed->isFailure() && self::ignoresCase(dirname($videoPath), $listed->getValue());
         $videoKey = FolderCase::key(basename($videoPath), $ignoreCase);
         $shared = $listed !== null && ($listed->isFailure() || array_any(
@@ -697,7 +708,7 @@ class SidecarFiles
      * Writes down the sidecar moves {@see renameWith()} would make now for the video at
      * `$oldVideoPath`, before the caller moves the video to `$newVideoPath`, and gives the row's
      * id for {@see settle()}, or 0 when no sidecar would move. A run that ends after the video
-     * moved leaves the row, and the next run of a task that writes files makes the moves. A
+     * moved leaves the row, and Finish Stopped Renames makes the moves. A
      * failure means nothing was written down, and the caller leaves the video where it is,
      * because a stop after its move would leave its sidecars behind for good.
      *
@@ -707,9 +718,10 @@ class SidecarFiles
      *
      * @param list<string> $held Sidecars that stay, because the caller archives them.
      * @param (\Closure(string): string)|null $ownEnding
+     * @param bool $byMediaManager Whether Sonarr or Radarr renames the video, which it may still do after the run ended.
      * @return Result<int>
      */
-    public function writeDown(string $oldVideoPath, string $newVideoPath, ?LongNameMode $override = null, array $held = [], ?\Closure $ownEnding = null): Result
+    public function writeDown(string $oldVideoPath, string $newVideoPath, ?LongNameMode $override = null, array $held = [], ?\Closure $ownEnding = null, bool $byMediaManager = false): Result
     {
         if (PathNormalizer::normalize($oldVideoPath) === PathNormalizer::normalize($newVideoPath)) {
             return Result::successWithInt(0, 'The video keeps its path, so no sidecar is left behind.', LogLevel::Debug)
@@ -718,7 +730,7 @@ class SidecarFiles
         // The rename that follows logs each sidecar that stays at the level a person reads.
         $planned = $this->freeMoves($oldVideoPath, $newVideoPath, $override, $held, LogLevel::Debug, $ownEnding)->log($this->resultHandler, __METHOD__);
 
-        return $this->writeDownMoves($oldVideoPath, $newVideoPath, $planned->isSuccess() ? $planned->getValue() : []);
+        return $this->writeDownMoves($oldVideoPath, $newVideoPath, $planned->isSuccess() ? $planned->getValue() : [], $byMediaManager);
     }
 
     /**
@@ -729,13 +741,13 @@ class SidecarFiles
      * @param list<SidecarMove> $moves
      * @return Result<int>
      */
-    public function writeDownMoves(string $oldVideoPath, string $newVideoPath, array $moves): Result
+    public function writeDownMoves(string $oldVideoPath, string $newVideoPath, array $moves, bool $byMediaManager = false): Result
     {
         if ($moves === []) {
             return Result::successWithInt(0, 'No sidecar follows ' . LogText::name(basename($newVideoPath)) . ', so none is written down.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        $written = $this->owedMoves->write($oldVideoPath, $newVideoPath, $moves, ProcessIdentity::current(), time());
+        $written = $this->owedMoves->write($oldVideoPath, $newVideoPath, $moves, ProcessIdentity::current(), time(), $byMediaManager);
         if ($written->isFailure()) {
             return Result::databaseFailure('The sidecars of ' . LogText::name(basename($oldVideoPath)) . ' could not be written down before the rename')
                 ->withCause($written)->withCategory(LogCategory::forClass(self::class));
@@ -749,7 +761,7 @@ class SidecarFiles
      * Deletes what {@see writeDown()} or {@see writeDownMoves()} wrote once the video moved and
      * its sidecars were moved after it, unless a sidecar is still at its old name with its new
      * name free, as one that another program holds open on Windows is, because its rename
-     * failed. The row then goes to the next run of a task that writes files, which moves that
+     * failed. The row then goes to Finish Stopped Renames, which moves that
      * sidecar beside the video, see {@see \App\Tasks\Batch\Processors\StoppedSidecarMoves}. 0
      * names nothing.
      */
@@ -790,7 +802,7 @@ class SidecarFiles
         }
         $this->handOver($owed);
         $this->resultHandler->log(Result::success(
-            'These sidecars of ' . LogText::name(basename($row->newVideoPath)) . ' could not follow it now, and the next run of a task that changes files moves them beside it: ' . implode(', ', $left) . '.',
+            'These sidecars of ' . LogText::name(basename($row->newVideoPath)) . ' could not follow it now, and Tabularr moves them beside it by itself: ' . implode(', ', $left) . '.',
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
     }
@@ -850,12 +862,12 @@ class SidecarFiles
     {
         unset($this->open[$owed]);
         if ($owed > 0) {
-            $this->owedMoves->delete($owed)->log($this->resultHandler, __METHOD__);
+            $this->owedMoves->rows->delete($owed)->log($this->resultHandler, __METHOD__);
         }
     }
 
     /**
-     * Leaves what {@see writeDown()} wrote to the next run of a task that writes files, for a
+     * Leaves what {@see writeDown()} wrote to Finish Stopped Renames, for a
      * video whose rename may still finish after the caller stopped waiting for it, as a media
      * manager's can. That run moves the sidecars once the video has its new name.
      */
@@ -872,7 +884,7 @@ class SidecarFiles
      * of the task settled, followed, or handed it over, as when the task threw between writing the
      * moves down and settling them. A video that is still at its old name and not at its new one
      * never moved, so its row goes, unless `$mayStillMove` says a media manager may still move it.
-     * Any other row goes to the next run of a task that writes files, which moves the sidecars once
+     * Any other row goes to Finish Stopped Renames, which moves the sidecars once
      * the video has its new name, because the worker that threw may go on to other jobs for a long
      * time, and a row it still held would wait for it to end. A row a step already decided on is
      * left as that step left it, and 0 names nothing.
@@ -890,7 +902,7 @@ class SidecarFiles
             return;
         }
         $this->resultHandler->log(Result::success(
-            'The rename of ' . LogText::name(basename($row->videoPath)) . ' ended before its sidecars were settled, so the next run of a task that changes files finishes them.',
+            'The rename of ' . LogText::name(basename($row->videoPath)) . ' ended before its sidecars were settled, so Tabularr finishes them by itself.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class)), __METHOD__);
         $neverMoved = !$mayStillMove && is_file(WindowsLongPath::forPhp($row->videoPath)) && !is_file(WindowsLongPath::forPhp($row->newVideoPath));

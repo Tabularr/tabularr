@@ -150,6 +150,9 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
             return $this->skippedWith(TaskSkip::of(self::ALREADY_DECIDED));
         }
 
+        if (!$this->runOptions->isDryRun()) {
+            $this->installer->forgetFormerNames($staged->files);
+        }
         if (!$this->originalIsUnchanged($staged)) {
             return Result::logicFailure('The original changed after its output was staged. Reject the output and run the task again.')
                 ->withCategory(LogCategory::forClass(self::class));

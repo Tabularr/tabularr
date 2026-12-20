@@ -1,7 +1,7 @@
 ---
 title: Rebuild File Added Dates
 description: Rebuild File Added Dates gives the files of a media server that was turned on or off, or deleted, their File Added date again from the media servers still in use.
-order: 65
+order: 66
 covers:
   - task:a37d48ec
   - src/Tasks/System/RebuildFileAddedDatesSystemTask.php

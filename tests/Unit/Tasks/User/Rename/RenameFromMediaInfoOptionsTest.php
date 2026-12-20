@@ -32,6 +32,7 @@ use App\Tasks\User\Rename\RenameFromMediaInfo;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\MediaInfo\SizedMediaInfoRecords;
+use Tests\Support\MediaManager\RecordingFileRecords;
 
 /**
  * This task decided which files get an audio-language tag from three literals in its own
@@ -119,6 +120,7 @@ final class RenameFromMediaInfoOptionsTest extends TestCase
             FileTransferFactory::renamedNameFitter(),
             new AudioLanguageTag(new LanguageUtils()),
             self::createStub(RenamedFileQualities::class),
+            new RecordingFileRecords(),
         );
 
         return $task->processItem(new TaskRunFile($path));

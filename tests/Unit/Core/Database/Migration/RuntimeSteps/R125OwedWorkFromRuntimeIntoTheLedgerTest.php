@@ -135,7 +135,7 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         self::assertSame(['lib-1', 'mark-1', 'scan-1', true, 71], [$waits[0]['remote_library_id'], $waits[0]['library_mark'], $waits[0]['scan_mark'], $waits[0]['first_fill'], $waits[0]['media_file_id']]);
         self::assertEquals(
             [new OwedSidecarMoves(41, '/m/TV/Show/old.mkv', '/m/TV/Show/new.mkv', [new SidecarMove('/m/TV/Show/old.en.srt', '/m/TV/Show/new.en.srt')], new ProcessIdentity(321, 'start-mark'), 1765353600)],
-            self::assertSucceeded((new OwedSidecarMoveRepository($this->main, $this->logger, $this->factory, $ledger))->all()),
+            self::assertSucceeded((new OwedSidecarMoveRepository($this->main, $this->logger, $this->factory, $ledger, new \App\Library\Rename\OwedRenameRows($this->main, $this->logger, $this->factory, new \App\Core\Process\RuntimeProcessContext(), new \App\Core\Files\VolumeIdentity())))->all()),
         );
         $asks = new SpeechProfileAsks($this->main, $this->logger, $this->factory, $ledger);
         self::assertEquals(new SpeechProfileAsk(70, 'en', 1, '2026-12-10 12:00:00', '/m/TV/Show/S01E01.mkv', 100, 1700000000), self::assertSucceeded($asks->next()));
@@ -148,7 +148,7 @@ final class R125OwedWorkFromRuntimeIntoTheLedgerTest extends TestCase
         $this->apply();
         $ledger = new OwedWorkLedger($this->main, $this->logger, $this->factory);
 
-        $id = self::assertSucceeded((new OwedSidecarMoveRepository($this->main, $this->logger, $this->factory, $ledger))->write('/m/a.mkv', '/m/b.mkv', [], new ProcessIdentity(1, 'mark'), 1765353600));
+        $id = self::assertSucceeded((new OwedSidecarMoveRepository($this->main, $this->logger, $this->factory, $ledger, new \App\Library\Rename\OwedRenameRows($this->main, $this->logger, $this->factory, new \App\Core\Process\RuntimeProcessContext(), new \App\Core\Files\VolumeIdentity())))->write('/m/a.mkv', '/m/b.mkv', [], new ProcessIdentity(1, 'mark'), 1765353600));
 
         self::assertGreaterThan(41, $id);
     }

@@ -127,6 +127,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->settingsConfig = self::createStub(\App\Config\Config::class);
         $this->trackReverter = self::createStub(\App\Tasks\TrackEdit\TrackPropertyReverter::class);
         $this->taskResults = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $this->taskResults->method('findGroupValues')->willReturn(Result::successWithArray([]));
         $this->targetNotices = self::createStub(\App\Web\Services\TaskTargetNotices::class);
         $this->controller = new TaskPartialsController(
             $this->taskJobRepository,

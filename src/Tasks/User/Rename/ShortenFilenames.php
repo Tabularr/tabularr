@@ -31,6 +31,8 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarFolderListing;
 use App\Library\Rename\SidecarMove;
+use App\MediaManager\FileRecords\KeptFileRecords;
+use App\MediaManager\FileRecords\RenamedFilePlace;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
@@ -281,6 +283,7 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         private readonly FileTransfer      $fileTransfer,
         private readonly LibraryPathGuard  $libraryPathGuard,
         private readonly TitleFolderShortening $titleFolders,
+        private readonly KeptFileRecords $fileRecords,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -555,6 +558,13 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             return $claim;
         }
 
+        // What the media manager records for the file is written down too, so it has it again under the new name.
+        // By the path the run was given, where the title folder of the file was renamed since, as Undo reads it.
+        $noted = $this->writeMovesForUndo([$listedPath => $newFile])->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newFile], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
+        }
         // The fit reserved room for every sidecar at the target, so the sidecars are checked
         // against the name limit only. The setting's own Windows limit can be below the target.
         // They are written down before the video moves, so a run stopped in between leaves them

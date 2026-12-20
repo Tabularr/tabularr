@@ -37,6 +37,7 @@ use App\Web\Presenters\ViewEscape;
  * @param ReferenceIndex|null $references What the row ids of an option name, or null to show the ids.
  * @param StageSnapshot|null $sideStages A checklist to show here, or null for none.
  * @param bool $runOver
+ * @param \App\Web\Presenters\FinishedAfterStop|null $finishedAfter The files Tabularr finished after the run stopped.
  * @param int $undoCount The renames Undo would put back, or 0.
  * @param bool $undoMoves Whether Undo moves files back to the folders they came from rather than renaming them.
  * @param bool $undoPruned Whether the move list went with the pruned task history.
@@ -85,6 +86,7 @@ $markerClass = static fn(RunSettingSource $source): string => match ($source) {
 
         <?php
         $oob = false;
+        require __DIR__ . '/task-monitor-finished-after.php';
         require __DIR__ . '/task-monitor-renumbered-side.php';
         require __DIR__ . '/task-monitor-undo.php';
         require __DIR__ . '/task-monitor-undo-lock.php';

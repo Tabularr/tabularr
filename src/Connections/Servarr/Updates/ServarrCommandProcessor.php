@@ -104,6 +104,17 @@ class ServarrCommandProcessor
     }
 
     /**
+     * Whether an unfinished command may still rename or move files of one series or movie, see
+     * {@see ServarrCommandClient::hasUnfinishedRename()}.
+     *
+     * @return Result<bool>
+     */
+    public function hasUnfinishedRename(ServarrContext $context, int $itemId): Result
+    {
+        return $this->commandClient->hasUnfinishedRename($context, $itemId);
+    }
+
+    /**
      * Moves files already in the series' folder to other episodes, as Sonarr's Manage Episodes
      * does: one Manual Import command of every file, with the import mode `auto`, which Sonarr
      * reads for a file in the series' folder as keeping the file where it is with its name. One

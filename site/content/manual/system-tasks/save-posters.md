@@ -1,7 +1,7 @@
 ---
 title: Save Posters
 description: Save Posters saves the poster of each title a library scan or Get Latest fetched before you open a page that shows it, the newest title first, so the Recently Added strip finds its posters saved.
-order: 66
+order: 67
 covers:
   - task:a858a242
   - src/Tasks/System/SavePostersSystemTask.php

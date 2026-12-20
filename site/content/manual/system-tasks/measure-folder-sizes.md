@@ -1,7 +1,7 @@
 ---
 title: Measure Folder Sizes
 description: Measure Folder Sizes records the size and file count of Tabularr's data folders, for Settings → Status and the trash size warning.
-order: 49
+order: 50
 covers:
   - task:82ba9f5d
   - src/Tasks/System/MeasureFolderSizesSystemTask.php

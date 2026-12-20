@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
@@ -25,7 +26,7 @@ use App\Library\Owed\OwedWorkLedger;
  * A task that renames or moves a video and its sidecars writes the sidecar moves down before the
  * video moves and deletes them once the sidecars followed, see {@see SidecarFiles::writeDown()}.
  * A run that ends between the two, because its worker was ended or the computer stopped, leaves
- * its row, and the next run of a task that writes files makes the moves the row names. A row's
+ * its row, and Finish Stopped Renames makes the moves the row names. A row's
  * id is the number of the ledger's write that made it, its subject, which the ledger never gives
  * twice, so a run that holds the id of a row another run ended never reaches a later row.
  */
@@ -35,38 +36,45 @@ final class OwedSidecarMoveRepository
     private const string COLUMNS = "subject_id AS id, subject_path AS video_path, json_extract(detail, '$.new_video_path') AS new_video_path,
                     json_extract(detail, '$.moves') AS moves_json, json_extract(detail, '$.worker_pid') AS worker_pid,
                     json_extract(detail, '$.worker_start_mark') AS worker_start_mark, json_extract(detail, '$.written_at') AS written_at,
-                    json_extract(detail, '$.unfinished_since') AS unfinished_since";
+                    detail";
 
     private readonly SqliteStatementRunner $runner;
+
+    private readonly SqliteConnection $db;
 
     public function __construct(
         MainDatabase $mainDatabase,
         LoggerInterface $logger,
         SqliteRunnerFactory $sqliteRunnerFactory,
         private readonly OwedWorkLedger $ledger,
+        public readonly OwedRenameRows $rows,
     ) {
-        $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
+        $this->db = $mainDatabase->getDb();
+        $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $logger, SqliteRetryPolicy::defaultWrite());
     }
 
     /**
      * Writes down the sidecar moves that follow the video from `$videoPath` to `$newVideoPath`,
-     * by the process `$writer`, and gives the row's id.
+     * by the process `$writer` for the run it is in, and gives the row's id.
      *
      * @param list<SidecarMove> $moves
+     * @param bool $byMediaManager Whether Sonarr or Radarr renames the video, which it may still do after the run ended.
      * @return Result<int>
      */
-    public function write(string $videoPath, string $newVideoPath, array $moves, ProcessIdentity $writer, int $now): Result
+    public function write(string $videoPath, string $newVideoPath, array $moves, ProcessIdentity $writer, int $now, bool $byMediaManager = false): Result
     {
         $category = LogCategory::forClass(self::class);
         $json = Json::encodeStored(OwedSidecarMoves::stored($moves));
-        if ($json === null) {
+        $note = Json::encodeStored($this->rows->noteOf([dirname($videoPath), dirname($newVideoPath)])->stored() + ['by_media_manager' => $byMediaManager]);
+        if ($json === null || $note === null) {
             return Result::invalidJsonFailure('The sidecar moves of ' . LogText::path($videoPath) . ' could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }
-        $rows = $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
+        // The row is on the disk before the video moves, so a power cut after the move finds it.
+        $rows = $this->db->withSyncedCommits(fn(): Result => $this->ledger->write(fn(int $seq): Result => $this->runner->executeReturning(
             "INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, detail, written_at, written_seq)
              VALUES (:reason, '', :seq, :video_path,
-                     json_object('new_video_path', :new_video_path, 'moves', :moves_json, 'worker_pid', :worker_pid,
-                                 'worker_start_mark', :worker_start_mark, 'written_at', :now, 'unfinished_since', 0),
+                     json_patch(:note, json_object('new_video_path', :new_video_path, 'moves', :moves_json, 'worker_pid', :worker_pid,
+                                                   'worker_start_mark', :worker_start_mark, 'written_at', :now)),
                      datetime(:now, 'unixepoch'), :seq)
              RETURNING subject_id AS id",
             [
@@ -75,13 +83,14 @@ final class OwedSidecarMoveRepository
                 ':video_path'        => [$videoPath, SQLITE3_TEXT],
                 ':new_video_path'    => [$newVideoPath, SQLITE3_TEXT],
                 ':moves_json'        => [$json, SQLITE3_TEXT],
+                ':note'              => [$note, SQLITE3_TEXT],
                 ':worker_pid'        => [$writer->pid, SQLITE3_INTEGER],
                 ':worker_start_mark' => [$writer->startMark, SQLITE3_TEXT],
                 ':now'               => [$now, SQLITE3_INTEGER],
             ],
             'write down the sidecars that follow a video',
             $category,
-        ), 'write down the sidecars that follow a video');
+        ), 'write down the sidecars that follow a video'));
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -91,30 +100,9 @@ final class OwedSidecarMoveRepository
     }
 
     /**
-     * Deletes a row once its sidecars followed their video, or once nothing is left to do.
-     *
-     * @return Result<null>
-     */
-    public function delete(int $id): Result
-    {
-        $deleted = $this->runner->execute(
-            'DELETE FROM scan_owed_work_items WHERE reason = :reason AND subject_id = :id',
-            [':reason' => [OwedWorkLedger::SIDECAR_MOVE, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER]],
-            'delete the sidecar moves that were made',
-            LogCategory::forClass(self::class),
-        );
-        if ($deleted->isFailure()) {
-            return $deleted;
-        }
-
-        return Result::success('The sidecar moves of row ' . $id . ' are done.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Hands a row to the next run of a task that writes files, as a run whose process ended
-     * leaves it, for a video whose move may still finish after this run gave up on it. The row
-     * names {@see OwedSidecarMoves::HANDED_OVER} as its process, so the next run keeps it while
-     * the video still has its old name.
+     * Hands a row on, as a run whose process ended leaves it, for a video whose move may still
+     * finish after this run gave up on it. The row names {@see OwedSidecarMoves::HANDED_OVER} as
+     * its process, so it stays while the media manager may still rename the video.
      *
      * @return Result<null>
      */
@@ -124,14 +112,14 @@ final class OwedSidecarMoveRepository
             "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', 0, '$.worker_start_mark', :mark)
               WHERE reason = :reason AND subject_id = :id",
             [':reason' => [OwedWorkLedger::SIDECAR_MOVE, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER], ':mark' => [OwedSidecarMoves::HANDED_OVER, SQLITE3_TEXT]],
-            'hand the sidecar moves to the next run',
+            'hand the sidecar moves on',
             LogCategory::forClass(self::class),
         );
         if ($changed->isFailure()) {
             return $changed;
         }
 
-        return Result::success('The sidecar moves of row ' . $id . ' wait for the next run.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('The sidecar moves of row ' . $id . ' wait for the rename of their video.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -176,58 +164,5 @@ final class OwedSidecarMoveRepository
 
         return Result::successWithNullableObject($found === null ? null : OwedSidecarMoves::fromRow($found), OwedSidecarMoves::class, 'The sidecars owed a move of row ' . $id . ' are read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Takes a row over for the process `$taker` while it still names the process `$from`, and
-     * says whether it did, so of two runs that start at once only one makes the moves.
-     *
-     * @return Result<bool>
-     */
-    public function takeOver(int $id, ProcessIdentity $from, ProcessIdentity $taker): Result
-    {
-        $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', :pid, '$.worker_start_mark', :mark)
-              WHERE reason = :reason AND subject_id = :id
-                AND json_extract(detail, '$.worker_pid') = :from_pid AND json_extract(detail, '$.worker_start_mark') = :from_mark",
-            [
-                ':reason'    => [OwedWorkLedger::SIDECAR_MOVE, SQLITE3_TEXT],
-                ':pid'       => [$taker->pid, SQLITE3_INTEGER],
-                ':mark'      => [$taker->startMark, SQLITE3_TEXT],
-                ':id'        => [$id, SQLITE3_INTEGER],
-                ':from_pid'  => [$from->pid, SQLITE3_INTEGER],
-                ':from_mark' => [$from->startMark, SQLITE3_TEXT],
-            ],
-            'take over the sidecar moves of a stopped run',
-            LogCategory::forClass(self::class),
-        );
-        if ($changed->isFailure()) {
-            return $changed;
-        }
-
-        return Result::successWithBool($changed->getValue() === 1, 'Row ' . $id . ($changed->getValue() === 1 ? ' taken over.' : ' was taken over by another run.'), LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Notes `$now`, a Unix time, as the time at which a run first could not finish the row, unless
-     * an earlier run noted one, so the row is dropped once it stayed unfinished for 30 days.
-     *
-     * @return Result<null>
-     */
-    public function markUnfinished(int $id, int $now): Result
-    {
-        $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.unfinished_since', :now)
-              WHERE reason = :reason AND subject_id = :id AND json_extract(detail, '$.unfinished_since') = 0",
-            [':reason' => [OwedWorkLedger::SIDECAR_MOVE, SQLITE3_TEXT], ':id' => [$id, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_INTEGER]],
-            'note since when the sidecar moves could not be finished',
-            LogCategory::forClass(self::class),
-        );
-        if ($changed->isFailure()) {
-            return $changed;
-        }
-
-        return Result::success('The sidecar moves of row ' . $id . ' wait for a later run.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

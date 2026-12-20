@@ -18,6 +18,7 @@ use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
+use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\MediaManagerFileRenamers;
 use App\MediaManager\MediaManagerTitles;
 use App\MediaManager\Models\MediaManagerRenameAdjustments;
@@ -89,6 +90,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
         NameTrades                      $nameTrades,
+        KeptFileRecords                 $fileRecords,
     ) {
         parent::__construct(
             $config,
@@ -103,6 +105,7 @@ class RenameTemporaryEpisodeNames extends AbstractMediaManagerRename
             $renamedNameFitter,
             $libraryRows,
             $nameTrades,
+            $fileRecords,
         );
     }
 

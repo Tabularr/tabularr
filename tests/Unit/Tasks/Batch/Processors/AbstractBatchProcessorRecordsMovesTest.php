@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -26,6 +27,7 @@ use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * The batch writes down each move of a task that takes {@see RecordsMovesForUndoInterface}, as the
@@ -34,8 +36,65 @@ use Tests\Support\Logging\SpyLogger;
  */
 final class AbstractBatchProcessorRecordsMovesTest extends TestCase
 {
-    /** @var list<array{string, string, array<array-key, mixed>}> The group, the list, and the item of each append. */
+    use CreatesTemporaryDirectories;
+
+    /** @var array<int, array{string, string, array<array-key, mixed>}> The group, the list, and the item of each append. */
     private array $appended = [];
+
+    /** The folder the moves of {@see WritingFirstFixtureTask} are made in. */
+    private string $folder = '';
+
+    protected function setUp(): void
+    {
+        $this->folder = PathNormalizer::normalize($this->createTemporaryDirectory('moves-for-undo'));
+        file_put_contents($this->folder . '/a.mkv', 'a');
+    }
+
+    /** A move is on the disk before the file moves, and the result of the file does not write it twice. */
+    public function testAMoveWrittenDownBeforeItIsMadeIsInTheListOnce(): void
+    {
+        $seen = [];
+        $this->runWith(WritingFirstFixtureTask::class, $this->folder . '/a.mkv', $this->moved(), function () use (&$seen): void {
+            $seen = $this->moves();
+            rename($this->folder . '/a.mkv', $this->folder . '/b.mkv');
+        });
+
+        $move = ['old_path' => $this->folder . '/a.mkv', 'new_path' => $this->folder . '/b.mkv'];
+        self::assertSame([$move], $seen);
+        self::assertSame([$move], $this->moves());
+    }
+
+    /** A move that failed leaves the list, and one whose later step failed stays, because the file is at its new path. */
+    public function testAMoveThatWasNotMadeLeavesTheList(): void
+    {
+        $this->runWith(WritingFirstFixtureTask::class, $this->folder . '/a.mkv', null, static function (): void {});
+        self::assertSame([], $this->moves());
+
+        $this->runWith(WritingFirstFixtureTask::class, $this->folder . '/a.mkv', null, fn() => rename($this->folder . '/a.mkv', $this->folder . '/b.mkv'));
+        self::assertCount(1, $this->moves());
+    }
+
+    /** A task that threw before the file moved leaves nothing for Undo either. */
+    public function testAMoveThatATaskThrewBeforeLeavesTheList(): void
+    {
+        $this->expectException(\DivisionByZeroError::class);
+        try {
+            $this->runWith(WritingFirstFixtureTask::class, $this->folder . '/a.mkv', null, static fn(): int => intdiv(1, 0));
+        } finally {
+            self::assertSame([], $this->moves());
+        }
+    }
+
+    private function moved(): ProcessOutcome
+    {
+        return (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($this->folder . '/b.mkv', OutputKind::Move))->report(FileReport::summary('Renamed'))->build();
+    }
+
+    /** @return list<array<array-key, mixed>> */
+    private function moves(): array
+    {
+        return array_values(array_map(static fn(array $append): array => $append[2], array_filter($this->appended, static fn(array $append): bool => $append[1] === RenameMoveList::LIST_KEY)));
+    }
 
     public function testAMoveAndTheSidecarsThatFollowedItAreWrittenDown(): void
     {
@@ -81,19 +140,40 @@ final class AbstractBatchProcessorRecordsMovesTest extends TestCase
         self::assertSame([], $this->appended);
     }
 
-    /** @param class-string<RecordingFixtureTask|PlainMovingFixtureTask> $class */
-    private function runWith(string $class, string $path, ProcessOutcome $outcome): void
+    /**
+     * @param class-string<RecordingFixtureTask|PlainMovingFixtureTask|WritingFirstFixtureTask> $class
+     * @param ?\Closure(): mixed $moves What a {@see WritingFirstFixtureTask} does once the move is written down.
+     */
+    private function runWith(string $class, string $path, ?ProcessOutcome $outcome, ?\Closure $moves = null): void
     {
         $logger = new SpyLogger();
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
         $task = new $class($config, $logger, new ResultHandler($logger));
-        $task->result = Result::successWithObject($outcome);
+        $task->result = $outcome === null ? Result::fileSystemFailure('Could not rename the file') : Result::successWithObject($outcome);
+        if ($task instanceof WritingFirstFixtureTask) {
+            $task->moves = $moves;
+        }
         $repository = self::createStub(TaskResultRepository::class);
         $repository->method('appendToGroupList')->willReturnCallback(/** @param array<string, mixed> $item */ function (int $jobId, string $group, string $list, array $item): Result {
             $this->appended[] = [$group, $list, $item];
 
             return Result::success();
+        });
+        $repository->method('groupListItemsStartingWith')->willReturnCallback(function (string $group, string $list, string $field, string $prefix): Result {
+            $rows = [];
+            foreach ($this->appended as $index => [, $of, $item]) {
+                if ($of === $list && ($item[$field] ?? '') === $prefix) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item, 'since' => null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $repository->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position): Result {
+            unset($this->appended[$position]);
+
+            return Result::successWithInt(1);
         });
         $recorder = new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
 
@@ -124,6 +204,27 @@ final class RecordingFixtureTask extends AbstractBatchProcessor implements Recor
 
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        return $this->result ?? Result::noOp();
+    }
+}
+
+#[Task(key: 'fixture-writes-first', label: 'Writing First', writesFiles: false, mutatesFiles: false)]
+final class WritingFirstFixtureTask extends AbstractBatchProcessor implements RecordsMovesForUndoInterface
+{
+    /** @var Result<ProcessOutcome>|null */
+    public ?Result $result = null;
+
+    /** @var ?\Closure(): mixed */
+    public ?\Closure $moves = null;
+
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        $written = $this->writeMovesForUndo([$taskRunFile->getRealPath() => dirname($taskRunFile->getRealPath()) . '/b.mkv']);
+        if ($written->isFailure()) {
+            return $written;
+        }
+        ($this->moves ?? static fn(): null => null)();
+
         return $this->result ?? Result::noOp();
     }
 }

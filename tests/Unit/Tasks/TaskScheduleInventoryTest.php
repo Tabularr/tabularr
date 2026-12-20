@@ -99,6 +99,7 @@ final class TaskScheduleInventoryTest extends TestCase
         'Find Video Start Offsets'                     => Schedulable::Yes,
         'Finish Media Server Reads'                    => Schedulable::StartedByTabularr,
         'Finish Restores'                              => Schedulable::StartedByTabularr,
+        'Finish Stopped Renames'                       => Schedulable::StartedByTabularr,
         'Fix AAC 5.1 Channel Layout'                   => Schedulable::Yes,
         'Fix ASS Black Screen'                         => Schedulable::Yes,
         'Fix Audio Sync Delay'                              => Schedulable::Yes,
