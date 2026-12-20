@@ -413,7 +413,7 @@ final class AppMemoryProbeTest extends TestCase
             table: new MacOsProcessTable(new CountingCommandOutputReader($table), HostPlatform::MacOs),
             appDir: dirname($bin),
             tableCache: new AppProcessTableCache($this->procRoot . '/' . count($read) . '.json'),
-            footprint: static fn(int $pid): ?int => $read[$pid] ?? null,
+            footprint: self::footprintsOf($read),
         )->snapshot();
 
         $snapshot = $snapshotOf($footprints);
@@ -427,6 +427,17 @@ final class AppMemoryProbeTest extends TestCase
         $snapshot = $snapshotOf($footprints);
         self::assertSame(MemoryMetric::Rss, $snapshot->metric);
         self::assertSame(171 * 1048576 + 101152 * 1024, $snapshot->totalBytes);
+    }
+
+    /**
+     * A reader that knows the footprints of these processes and refuses every other.
+     *
+     * @param array<int, int> $footprints
+     * @return \Closure(int): ?int
+     */
+    private static function footprintsOf(array $footprints): \Closure
+    {
+        return static fn(int $pid): ?int => $footprints[$pid] ?? null;
     }
 
     /**

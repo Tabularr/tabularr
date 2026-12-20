@@ -8,6 +8,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Files\FolderListing;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * What an install has downloaded and not installed yet, in `<data root>/tools/.downloads/`.
@@ -159,7 +160,7 @@ final class UnfinishedDownloads
      * while an install uses it.
      *
      * @param list<ToolDownload> $pinned Every download this version installs.
-     * @return Result<int> How many files it deleted.
+     * @return Result<null>
      */
     public static function sweep(array $pinned, int $now): Result
     {
@@ -178,9 +179,8 @@ final class UnfinishedDownloads
             fclose($lock);
         }
 
-        return Result::successWithInt(
-            $deleted,
-            $deleted === 0 ? '' : 'Deleted ' . $deleted . ($deleted === 1 ? ' unfinished tool download' : ' unfinished tool downloads') . ' that no install goes on with.',
+        return Result::success(
+            $deleted === 0 ? '' : 'Deleted ' . CountFormatter::withNoun($deleted, 'unfinished tool download', 'unfinished tool downloads') . ' that no install goes on with.',
             $deleted === 0 ? LogLevel::Debug : LogLevel::Info,
         );
     }

@@ -42,7 +42,7 @@ final class UnfinishedDownloadsDuty implements BackgroundDuty
             : max(0, (int) ceil(self::PASS_SECONDS - ($this->clock->now() - $this->lastPass)));
     }
 
-    /** @return Result<int> */
+    /** @return Result<null> */
     #[Override]
     public function tick(): Result
     {

@@ -185,7 +185,7 @@ final class UnfinishedDownloadsTest extends TestCase
         $duty = new UnfinishedDownloadsDuty($catalog, $models, $clock);
 
         self::assertSame(0, $duty->secondsUntilNextTick(), 'The first pass runs as the runner starts, which every update does.');
-        self::assertSame(2, $duty->tick()->getValue());
+        self::assertSame('Deleted 2 unfinished tool downloads that no install goes on with.', $duty->tick()->getMessage());
         self::assertSame([basename($this->partOf($fresh))], $this->downloads());
         self::assertSame(86_400, $duty->secondsUntilNextTick());
     }

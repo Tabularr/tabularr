@@ -12,12 +12,14 @@ declare(strict_types=1);
  * an empty line, to `ranges`.
  */
 
-$folder  = $argv[1];
+$arguments  = array_values(array_filter(is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [], is_string(...)));
+[, $folder] = $arguments + ['', ''];
+/** @var list<array{head: list<string>, from: int, to: int}>|null $answers */
 $answers = json_decode((string) file_get_contents($folder . '/answers.json'), true);
 $body    = (string) file_get_contents($folder . '/body');
 $context = stream_context_create(['ssl' => ['local_cert' => $folder . '/server.pem']]);
 $server  = stream_socket_server('tls://127.0.0.1:0', $number, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context);
-if ($server === false || !is_array($answers)) {
+if ($server === false || $answers === null) {
     fwrite(STDERR, (string) $error);
     exit(1);
 }

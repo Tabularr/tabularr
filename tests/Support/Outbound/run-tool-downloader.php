@@ -12,18 +12,24 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../../vendor/autoload.php';
 
+$arguments = array_values(array_filter(is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [], is_string(...)));
+[, $url, $bytes, $file] = $arguments + ['', '', '', ''];
+if ($url === '') {
+    exit(1);
+}
 $figures = [];
+// @phpstan-ignore di.noNewOfInjectable (this process has no container)
 $result  = (new App\Tools\Provisioning\CurlToolDownloader(new Tests\Support\Logging\SpyLogger()))->download(
     new App\Tools\Provisioning\ToolDownload(
         package: App\Tools\Provisioning\ToolPackage::SpeechLanguageModel,
         version: '1.0',
-        url: $argv[1],
+        url: $url,
         sha256: str_repeat('0', 64),
-        bytes: (int) $argv[2],
+        bytes: (int) $bytes,
         stripPrefix: '',
         executables: [],
     ),
-    $argv[3],
+    $file,
     static function (int $received, int $_expected) use (&$figures): void {
         $figures[] = $received;
     },
