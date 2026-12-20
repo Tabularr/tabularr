@@ -1275,6 +1275,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
+  person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
+  Install Update to one of them. When that person switched to another account or disconnected without
+  answering, the offer stayed with them for up to 10 minutes, and the person at the screen was not
+  asked. The icon now takes its offer back, and the icon of the person at the screen offers the
+  update. The first person is offered it again if they come back before that.
 - **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, reading a
   video for its waveform or comparing its speech with a subtitle wrote the sound itself into the log
   as thousands of unreadable characters, and a task that reads an MKV file's tracks wrote mkvmerge's

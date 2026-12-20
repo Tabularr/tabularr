@@ -63,6 +63,60 @@ final class TrayAsksOnAScreenTest extends TestCase
     }
 
     /**
+     * An icon whose session leaves the screen after it offered the installer, and before its person
+     * clicked, takes its offer back and lets the claim go, so the icon of a person at a screen asks. Its
+     * own person is asked again when they come back before that.
+     */
+    public function testAnOfferOfASessionThatLeavesTheScreenIsTakenBackAndMadeAgainOnItsReturn(): void
+    {
+        $root = $this->createTemporaryDirectory('tray-leaves-the-screen');
+
+        $result = $this->trayCode(<<<'PS1'
+            $updates = Join-Path $env:ROOT 'runtime\updates'
+            $folder = Join-Path $updates 'tray'
+            $program = Join-Path $env:ROOT 'runtime\frankenphp'
+            New-Item -ItemType Directory -Force $folder, $program | Out-Null
+            # A stand-in for the check of the installer against the update feed, which finds nothing wrong.
+            Add-Type -OutputType ConsoleApplication -OutputAssembly "$program\php.exe" -TypeDefinition 'public static class Check { public static int Main() { return 0; } }'
+            Add-Type -TypeDefinition 'public static class Seen { public static int Offers; public static int Withdrawals; public static void Offer(string version) { Offers++; } public static void Withdraw() { Withdrawals++; } }'
+            [IO.File]::WriteAllText("$updates\Tabularr-setup.exe", 'not started')
+            $token = '0123456789abcdef0123456789abcdef'
+            [IO.File]::WriteAllText("$folder\request.txt", "$token`n0.2.0.1-beta`nbeta`nhttps://updates.example.test/updates.json`nTabularr-setup.exe`nsetup-outcome-1.txt`n")
+            $offer = [Delegate]::CreateDelegate([Action[string]], [Seen], 'Offer')
+            $withdrawn = [Delegate]::CreateDelegate([Action], [Seen], 'Withdraw')
+            function Look([bool] $onAScreen, [int] $offers) {
+                [void] (Invoke-Internal TrayUpdate Look @($env:ROOT, $env:ROOT, $onAScreen, $offer, $withdrawn))
+                for ($i = 0; $i -lt 200 -and [Seen]::Offers -lt $offers; $i++) { Start-Sleep -Milliseconds 50 }
+                Start-Sleep -Milliseconds 100
+                $held = $false
+                try { [IO.File]::Open("$updates\Tabularr-setup.exe", 'Open', 'ReadWrite', 'None').Dispose() } catch { $held = $true }
+                $state = Get-Content -LiteralPath (Get-ChildItem -LiteralPath $folder -Filter "answer-$token-*.txt").FullName -TotalCount 1
+                "$state, claimed $(Test-Path -LiteralPath "$folder\claim-$token.txt"), installer held $held, offered $([Seen]::Offers), taken back $([Seen]::Withdrawals)"
+            }
+            "asked: $(Look $true 1)"
+            "still there: $(Look $true 1)"
+            "gone: $(Look $false 1)"
+            "still gone: $(Look $false 1)"
+            "back: $(Look $true 2)"
+            # Nothing is started: the request is taken back, as the service does when its time is up.
+            Remove-Item -LiteralPath "$folder\request.txt"
+            "over: $(Look $true 2)"
+            PS1, ['ROOT' => $root]);
+
+        self::assertSame(
+            implode("\n", [
+                'asked: asked, claimed True, installer held True, offered 1, taken back 0',
+                'still there: asked, claimed True, installer held True, offered 1, taken back 0',
+                'gone: waiting, claimed False, installer held False, offered 1, taken back 1',
+                'still gone: waiting, claimed False, installer held False, offered 1, taken back 1',
+                'back: asked, claimed True, installer held True, offered 2, taken back 1',
+                'over: asked, claimed False, installer held False, offered 2, taken back 2',
+            ]),
+            $result,
+        );
+    }
+
+    /**
      * A session is on a screen when Windows reads it as active, which a remote session that is connected
      * is, or when it is the session at the computer's own screen. A disconnected session is not. A state
      * Windows did not give counts as on a screen, so nobody goes unasked because the question failed.
