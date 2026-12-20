@@ -12,6 +12,7 @@ use App\Backup\Recovery\BackgroundRestoreKind;
 use App\Backup\Recovery\DatabaseRecovery;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\AppAddress;
 use App\Core\Database\DatabaseDamageMarker;
 use App\Core\Database\DatabaseFileInspection;
@@ -127,6 +128,14 @@ final class DatabaseRecoveryGateTest extends TestCase
         self::assertStringContainsString('value="' . $this->codes->formToken() . '"', $html);
         self::assertStringContainsString('Restore Backup', $html);
         self::assertStringNotContainsString('Recovery Code', $html);
+    }
+
+    public function testThePageNamesTheFileANewDatabaseTakesTheLibrariesAndConnectionsFrom(): void
+    {
+        $html = $this->gate()->response(new Request('GET', '/media'), $this->damaged(), 'nonce')->getBody();
+
+        self::assertStringContainsString('takes them from the copy in <code>' . LibrariesAndConnectionsCopy::FILE_NAME . '</code>', $html);
+        self::assertStringNotContainsString('saved in <code>config.json', (string) preg_replace('/\s+/', ' ', $html));
     }
 
     public function testAFileThatMayBeFineOffersNoChoices(): void

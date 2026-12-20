@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
+use App\Config\Writing\LibrariesAndConnectionsCopy;
 use App\Core\AppVersion;
 use App\Core\Database\DatabaseFileState;
 use App\Core\Utils\Cast;
@@ -74,8 +75,8 @@ $name = ViewEscape::escape(AppVersion::NAME);
     <?php if ($offersChoices): ?>
         <p class="gate-lead">
             <?= $name ?> stopped before opening its database, so nothing was changed. Choose what
-            happens next. Libraries and connections are kept either way, because they are saved in
-            <code>config.json</code>.
+            happens next. A new database keeps your libraries and connections, because it
+            takes them from the copy in <code><?= ViewEscape::escape(LibrariesAndConnectionsCopy::FILE_NAME) ?></code>.
         </p>
     <?php elseif ($state === DatabaseFileState::DiskFull->value): ?>
         <p class="gate-lead">
