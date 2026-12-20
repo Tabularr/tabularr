@@ -116,6 +116,13 @@ final class OwedWorkLedger
      */
     public const string SPEECH_PROFILE = 'speech-profile';
 
+    /**
+     * The folders titles left whole when Tabularr moved them, at which a media server may go on
+     * listing a file. Source: the connection's config key. Path: the folder the title left. Detail:
+     * the folder it is in now. Due: when a read of the server saw a file there, and null until then.
+     */
+    public const string LEFT_FOLDER = 'left-folder';
+
     /** The name of the ledger's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_work_items';
 

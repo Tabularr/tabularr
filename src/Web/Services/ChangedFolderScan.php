@@ -21,7 +21,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskQueueRepository;
 
 /**
- * Queues Auto-scan Folders with Changed Files: one Scan & Update of the folders whose files
+ * Queues Auto-Scan Folders with Changed Files: one Scan & Update of the folders whose files
  * Check Files on Disk found missing or changed.
  *
  * A folder is queued once for one state of the disk. A scan's finish makes every open table
@@ -48,7 +48,7 @@ class ChangedFolderScan
 
     /**
      * Queues the folders of the files a check found missing or changed, when Check Files on Disk
-     * and Auto-scan Folders with Changed Files are both on. It is best effort: a failed read or
+     * and Auto-Scan Folders with Changed Files are both on. It is best effort: a failed read or
      * launch is logged and queues nothing, and a later check asks again.
      *
      * The launch is deferred, so it writes the job without the queue drain and the Mercure

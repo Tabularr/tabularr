@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\DetailsKept;
 use App\Core\Utils\ListWords;
@@ -13,8 +14,9 @@ use App\MetadataProvider\Support\MetadataProviderDetailFields;
  * The words that explain {@see DetailsKept::SETTING}, which the connection dialog and the
  * Connections step of Setup both show, so a person reads the same explanation in both places.
  *
- * The two choices come first and alone, and the lists Detailed adds sit in a section that stays
- * closed until a person opens it, because most people choose without them. The list is built
+ * Setup lists the two choices under the field and the dialog describes them in the open menu,
+ * because Setup draws a segmented control and the dialog a dropdown. The lists Detailed adds sit in a
+ * section that stays closed until a person opens it, because most people choose without them. The list is built
  * from the labels of the provider's Details columns, so it names what Detailed really stores.
  * docs/METADATA_PROVIDERS.md and the manual say how much room the lists take and which
  * connection a title is read from.
@@ -25,19 +27,48 @@ final class DetailsKeptWords
     public const string ADDS_TITLE = 'What Detailed Adds';
 
     /**
-     * What turning Detailed on or off for a connection that already holds titles does, which only
+     * What choosing Detailed or Standard later for a connection that already holds titles does, which only
      * the connection dialog says, because Setup chooses before the first scan fetches anything. The
      * dialog gives no number of days, because the manual says how the fetch is spread over them.
      */
-    public const string LATER = 'Turning it on later fills in the details in the background. Turning it off deletes them.';
+    public const string LATER = 'Choosing Detailed later fills in the details in the background, and choosing Standard again deletes them.';
 
-    /** What each choice does for one provider type, such as TMDB, as the option lines of the setting. */
+    /** What each choice does for one provider type, such as TMDB, as the option lines of Setup's row. */
     public static function choicesHtml(string $type): string
     {
-        return OptionLines::html('', [
-            DetailsKept::Standard->label() => 'stores the same core fields as every connection, such as titles, dates, genres, ratings, and episodes.',
-            DetailsKept::Detailed->label() => 'also stores the lists that ' . self::label($type) . ' gives beyond what most users need.',
-        ]);
+        $lines = [];
+        foreach (DetailsKept::cases() as $choice) {
+            $lines[$choice->label()] = lcfirst(self::description($choice, $type));
+        }
+
+        return OptionLines::html('', $lines);
+    }
+
+    /**
+     * The choices of each provider type that offers the setting, each with what it does, as the
+     * connection dialog's menu shows them.
+     *
+     * @return array<string, list<array{value: string, label: string, description: string}>>
+     */
+    public static function optionsByType(): array
+    {
+        $options = [];
+        foreach (ConnectionTypeCatalog::detailsTypes() as $type) {
+            $options[$type] = array_map(
+                static fn(DetailsKept $choice): array => ['value' => $choice->value, 'label' => $choice->label(), 'description' => self::description($choice, $type)],
+                DetailsKept::cases(),
+            );
+        }
+
+        return $options;
+    }
+
+    private static function description(DetailsKept $choice, string $type): string
+    {
+        return match ($choice) {
+            DetailsKept::Standard => 'Stores the same core fields as every connection, such as titles, dates, genres, ratings, and episodes.',
+            DetailsKept::Detailed => 'Also stores the lists that ' . self::label($type) . ' gives beyond what most users need.',
+        };
     }
 
     /** The lists Detailed adds for one provider type, as plain text for the caller to escape. */

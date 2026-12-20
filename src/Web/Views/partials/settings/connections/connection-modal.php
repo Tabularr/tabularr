@@ -23,7 +23,6 @@ use App\Web\Presenters\DetailsKeptWords;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\LearnMore;
 use App\Web\Presenters\ModalChrome;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrDivider;
 use App\Web\Presenters\StatusTone;
@@ -389,20 +388,13 @@ foreach (ConnectionRole::cases() as $role) {
                 </div>
                 <?php // The label and the help name the chosen service. One help set is a media
                 // server's and one a media manager's, and the script shows the one that fits. A
-                // media server's follow-up reads have no control, so its help says what they do.?>
+                // media server's follow-up reads have no control, so its help says what they do. The
+                // script gives the menu the choices of the chosen type, each with its description.?>
                 <div class="field modal-form-row" id="connection-scan-requests-row" hidden>
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="connection-scan-requests-input"><span data-connection-type-label></span> Scan Requests</label>
                         <p class="modal-form-desc" data-scan-requests-help="media_server">Asks <span data-connection-type-label></span> to scan a folder when its files change, so new files appear in <span data-connection-type-label></span> without waiting for its own scan. <?= ViewEscape::escape(AppVersion::NAME) ?> then reads each changed title again until <span data-connection-type-label></span> lists its new files.</p>
-                        <p class="modal-form-desc" data-scan-requests-help="media_server"><?= OptionLines::html('', [
-                            ScanRequests::App->label() => 'covers moves, renames, deletes, and task output.',
-                            ScanRequests::All->label() => 'also covers the changes from outside Tabularr that a library scan finds, when the scan changes videos, audio, or subtitles in 25 of its folders or fewer.',
-                        ]) ?></p>
                         <p class="modal-form-desc" data-scan-requests-help="media_manager" hidden>Asks <span data-connection-type-label></span> to rescan a title when its files change, so <span data-connection-type-label></span> keeps pointing at the right files.</p>
-                        <p class="modal-form-desc" data-scan-requests-help="media_manager" hidden><?= OptionLines::html('', [
-                            ScanRequests::App->label() => 'covers moves, renames, deletes, task output, folder path updates, and trashed files.',
-                            ScanRequests::All->label() => 'also covers changed files a library scan finds that the media manager has not listed.',
-                        ]) ?></p>
                     </div>
                     <div class="modal-form-control">
                         <div id="connection-scan-requests" data-combo="<?= ViewEscape::jsonAttribute([
@@ -441,11 +433,11 @@ foreach (ConnectionRole::cases() as $role) {
                      data-details-types="<?= ViewEscape::escape(implode(' ', ConnectionTypeCatalog::detailsTypes())) ?>" hidden>
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="connection-details-kept-input"><?= ViewEscape::escape(DetailsKept::SETTING) ?></label>
-                        <?php // Each provider keeps different lists, so each has its own choices and its own
-                        // closed list of what Detailed adds, which the script shows for the chosen type.
+                        <p class="modal-form-desc">The connection keeps this much of what <span data-connection-type-label></span> says about each title.</p>
+                        <?php // Each provider keeps different lists, so each has its own closed list of what
+                        // Detailed adds, which the script shows for the chosen type.
                         foreach (ConnectionTypeCatalog::detailsTypes() as $detailsType): ?>
                         <div data-details-help="<?= ViewEscape::escape($detailsType) ?>" hidden>
-                            <p class="modal-form-desc"><?= DetailsKeptWords::choicesHtml($detailsType) ?></p>
                             <?= DetailsKeptWords::addsHtml($detailsType, 'modal-form-desc') ?>
                         </div>
                         <?php endforeach; ?>
@@ -473,10 +465,7 @@ foreach (ConnectionRole::cases() as $role) {
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="<?= ViewEscape::escape($followsId) ?>-input"><?= ViewEscape::escape($followsLabel) ?> Connection</label>
                         <p class="modal-form-desc">The <?= ViewEscape::escape($followsLabel) ?> connection that <span data-connection-type-label></span> follows, whose IDs <span data-connection-type-label></span> uses for each video. Testing the connection fills it in from the settings of <span data-connection-type-label></span>. When the IDs of a video differ, the New Subtitles page shows no provider and no score for its subtitles and says that <span data-connection-type-label></span> follows another <?= ViewEscape::escape($followsLabel) ?>.</p>
-                        <p class="modal-form-desc"><?= OptionLines::html('', [
-                            $followsAsSet => 'uses the ' . $followsLabel . ' that the settings of ' . $followsService . ' name, when it is one of your connections.',
-                            'None' => 'finds each subtitle in the history of ' . $followsService . ' by its file path alone.',
-                        ]) ?></p>
+                        <p class="modal-form-desc"><?= OptionName::html($followsAsSet) ?> uses the <?= ViewEscape::escape($followsLabel) ?> that the settings of <?= ViewEscape::escape($followsService) ?> name, when it is one of your connections. <?= OptionName::html('None') ?> finds each subtitle in the history of <?= ViewEscape::escape($followsService) ?> by its file path alone.</p>
                     </div>
                     <div class="modal-form-control">
                         <div id="<?= ViewEscape::escape($followsId) ?>" data-combo="<?= ViewEscape::jsonAttribute([

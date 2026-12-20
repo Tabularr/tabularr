@@ -16,11 +16,13 @@ const combo = {
 const scanCombo = {
     getValue: vi.fn(() => document.querySelector('#connection-scan-requests input')?.value || 'off'),
     setValue: vi.fn(value => { const field = document.querySelector('#connection-scan-requests input'); if (field) field.value = value; }),
+    setOptions: vi.fn(),
     setDisabled: vi.fn(disabled => { const field = document.querySelector('#connection-scan-requests input'); if (field) field.disabled = disabled; }),
 };
 const detailsCombo = {
     getValue: vi.fn(() => document.querySelector('#connection-details-kept input')?.value || 'standard'),
     setValue: vi.fn(value => { const field = document.querySelector('#connection-details-kept input'); if (field) field.value = value; }),
+    setOptions: vi.fn(),
     setDisabled: vi.fn(disabled => { const field = document.querySelector('#connection-details-kept input'); if (field) field.disabled = disabled; }),
 };
 const createComboBox = vi.fn(() => combo);
@@ -1349,6 +1351,24 @@ describe('the connection type decides the port', () => {
         expect(visibleHelp()).toEqual(['manager help']);
         chooseType('jellyfin');
         expect(visibleHelp()).toEqual(['server help']);
+    });
+
+    it('gives the Scan Requests and Details to Keep menus the choices of the chosen type, each with its description', () => {
+        const described = (text) => [{value: 'off', label: 'Off', description: text}];
+        setDialogData({
+            ...dialogDataNow(),
+            scanRequestOptions: {sonarr: described('Asks Sonarr for nothing.'), jellyfin: described('Asks Jellyfin for nothing.')},
+            detailsKeptOptions: {themoviedb: described('What TMDB gives.')},
+        });
+        scanCombo.setOptions.mockClear();
+        detailsCombo.setOptions.mockClear();
+        chooseType('sonarr');
+        expect(scanCombo.setOptions.mock.lastCall[0]).toEqual(described('Asks Sonarr for nothing.'));
+        chooseType('jellyfin');
+        expect(scanCombo.setOptions.mock.lastCall[0]).toEqual(described('Asks Jellyfin for nothing.'));
+        expect(detailsCombo.setOptions).not.toHaveBeenCalled();
+        chooseType('themoviedb');
+        expect(detailsCombo.setOptions.mock.lastCall[0]).toEqual(described('What TMDB gives.'));
     });
 
     it('opens a media-server connection with Scan Requests off', () => {

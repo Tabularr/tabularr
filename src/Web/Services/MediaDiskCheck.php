@@ -119,7 +119,7 @@ class MediaDiskCheck
     }
 
     /**
-     * Queues Auto-scan Folders with Changed Files for the folders of the files a check found
+     * Queues Auto-Scan Folders with Changed Files for the folders of the files a check found
      * missing or changed. It writes the main database's jobs table, so it runs after the answer
      * is sent.
      *

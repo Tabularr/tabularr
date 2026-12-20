@@ -76,7 +76,7 @@ class MediaTableMetadata
 
     /** The built-in column presets and their names, which no row of `ui_presets` holds. */
     public const array BUILT_IN_COLUMN_PRESETS = [
-        self::SIMPLE_COLUMN_PRESET_ID => 'Default',
+        self::SIMPLE_COLUMN_PRESET_ID => 'Built-In Columns',
     ];
 
     /**

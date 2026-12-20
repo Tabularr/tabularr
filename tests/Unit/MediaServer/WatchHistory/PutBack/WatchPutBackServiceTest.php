@@ -12,6 +12,7 @@ use App\Connections\Registry\ConnectionsNotRead;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
+use App\MediaServer\Notify\LibraryScanAnswer;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackContents;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
@@ -56,7 +57,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
     public function testAMarkFollowsItsFileAndTheOneTheNumberHeldIsCleared(): void
     {
         $notifier = $this->createMock(MediaServerNotifier::class);
-        $notifier->expects(self::never())->method('rescanTitlesFor');
+        $notifier->expects(self::never())->method('askToScanTitles');
         $this->notifier = $notifier;
         // S02E01 was watched twice and S01E02 was started. After the rename the server shows the
         // marks of the numbers, so the file that takes S01E02 looks started.
@@ -161,7 +162,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->release();
         $notifier = $this->createMock(MediaServerNotifier::class);
         $this->notifier = $notifier;
-        $notifier->expects(self::once())->method('rescanTitlesFor')->with('plex-1', [self::SHOW])->willReturn([self::SHOW]);
+        $notifier->expects(self::once())->method('askToScanTitles')->with('plex-1', [self::SHOW])->willReturn([self::SHOW => LibraryScanAnswer::Sent]);
         $looks = 0;
 
         $outcome = $this->putBack(pause: function () use (&$looks): void {
@@ -178,20 +179,18 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
 
     /**
      * The line that says the server is asked again is written only when the request went out, so a
-     * library scan the connection's Scan Requests choice or the library folder guard left out is not
-     * told as one that was sent.
+     * library scan that a server in an outage did not take is not told as one that was sent.
      *
-     * @return iterable<string, array{list<string>, bool}>
+     * @return iterable<string, array{LibraryScanAnswer, bool}>
      */
     public static function askedAgain(): iterable
     {
-        yield 'sent' => [[self::SHOW], true];
-        yield 'left out' => [[], false];
+        yield 'sent' => [LibraryScanAnswer::Sent, true];
+        yield 'the server is away' => [LibraryScanAnswer::ServerAway, false];
     }
 
-    /** @param list<string> $asked */
     #[\PHPUnit\Framework\Attributes\DataProvider('askedAgain')]
-    public function testTheLineThatAsksAgainIsWrittenOnlyWhenTheRequestWentOut(array $asked, bool $written): void
+    public function testTheLineThatAsksAgainIsWrittenOnlyWhenTheRequestWentOut(LibraryScanAnswer $asked, bool $written): void
     {
         $spy = new \Tests\Support\Logging\SpyLogger();
         $this->logger = $spy;
@@ -201,7 +200,7 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $ledger->release();
         $notifier = $this->createMock(MediaServerNotifier::class);
         $this->notifier = $notifier;
-        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturn($asked);
+        $notifier->expects(self::once())->method('askToScanTitles')->willReturn([self::SHOW => $asked]);
         $looks = 0;
 
         $this->putBack(pause: function () use (&$looks): void {
@@ -231,10 +230,10 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         $askedAt = null;
         $notifier = $this->createMock(MediaServerNotifier::class);
         $this->notifier = $notifier;
-        $notifier->expects(self::once())->method('rescanTitlesFor')->willReturnCallback(function () use (&$askedAt): array {
+        $notifier->expects(self::once())->method('askToScanTitles')->willReturnCallback(function () use (&$askedAt): array {
             $askedAt = $this->clock->now();
 
-            return [self::SHOW];
+            return [self::SHOW => LibraryScanAnswer::Sent];
         });
         $looks = 0;
         $writtenAt = [];
@@ -305,6 +304,274 @@ final class WatchPutBackServiceTest extends WatchHistoryDatabaseTest
         self::assertSame([], $this->ledgers()->waiting());
         self::assertSame([], $this->server->writes);
         self::assertCount(1, (new WatchHistoryStore($this->logger))->saves(), 'The save is still there to restore.');
+    }
+
+    /**
+     * A server Tabularr does not ask for a library scan, as where Scan Requests is off, is not waited
+     * for past the one look that would ask it again. The message says that its marks are saved and
+     * what to do, the ledger stays for it however many tasks took it up, no other run on the series
+     * has to wait, and the marks go back once the server lists the files. Before 818 each of three
+     * tries waited 30 minutes (811 on lab guest 1565), and then the ledger went.
+     */
+    public function testAServerThatIsNotAskedIsNotWaitedForAndGetsItsMarksOnceItListsTheFiles(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::ScanRequestsOff]);
+        $sentence = 'Plex does not list the renamed files of Some Show, because ' . NameMark::fromStars('*Scan Requests* is set to *Off*') . ' in its connection. The watch history is saved. Scan the library in Plex, and Tabularr puts the watch history back once the files are listed.';
+        $began = $this->clock->now();
+
+        $outcome = $this->putBack(moved: true);
+
+        self::assertSame([[$sentence], false, []], [$outcome->problems, $outcome->again, $outcome->reports]);
+        self::assertLessThanOrEqual(SettingsRegistry::WATCH_PUT_BACK_ASK_AFTER_SECONDS + SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS, $this->clock->now() - $began);
+        for ($run = 1; $run <= SettingsRegistry::WATCH_PUT_BACK_TRIES; $run++) {
+            $began = $this->clock->now();
+            self::assertSame([$sentence], $this->putBackParked()->problems, 'A later run names the server again.');
+            self::assertEqualsWithDelta(0, $this->clock->now() - $began, 0.1, 'and does not wait for it.');
+        }
+        self::assertTrue($this->service()->free([self::SHOW])->isSuccess(), 'Nothing else has to wait for a server nobody asks.');
+        self::assertSame([], $this->server->writes);
+        self::assertFalse($this->service()->listsWhatItWaitedFor($this->parked()));
+
+        unset($this->server->items['5201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        self::assertTrue($this->service()->listsWhatItWaitedFor($this->parked()));
+        $outcome = $this->putBackParked();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5105']->watched);
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    /**
+     * Emby names no key of a mark, so each item stands under its own id, and the one file of a series
+     * that two libraries hold stands under another key in each, which says nothing about their episode orders. Its marks go back
+     * by file in both libraries (Emby 4.9.5, guest 1572, 2026-12-20).
+     */
+    public function testASeriesInTwoLibrariesThatEachKeepTheirOwnStateIsPutBackByFile(): void
+    {
+        foreach (['5101' => 'S01E01', '5102' => 'S01E02', '5201' => 'S02E01'] as $key => $name) {
+            $this->server->add('6' . substr((string) $key, 1), '/data/Some Show/' . $name . '.mkv', (int) $name[2], (int) $name[5], 'Episode', series: '901', library: '2');
+        }
+        $this->server->mark('1', '5201', new WatchState(true, 2, 100));
+        $this->server->mark('1', '6201', new WatchState(true, 3, 100));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S02E01.mkv', $this->real('S01E05.mkv'));
+        $ledger->release();
+        unset($this->server->items['5201'], $this->server->items['6201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        $this->server->add('6105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed', series: '901', library: '2');
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(0, $outcome->reports[0]['report']->total('not_found'));
+        self::assertSame([2, 3], [$this->server->states['1']['5105']->plays, $this->server->states['1']['6105']->plays]);
+    }
+
+    /**
+     * A library that had not read an earlier rename when the marks were saved lists other file names than
+     * the other library, so each file was one item then and is two now. Each mark goes to the file's item
+     * in its own library (Emby 4.9.5, guest 1572, 2026-12-20).
+     */
+    public function testAMarkGoesToTheItemOfItsOwnLibraryWhereTheOtherListedTheFileElsewhere(): void
+    {
+        $this->server->add('6105', '/data/Some Show/S01E05.mkv', 1, 5, 'Listed ahead', series: '901', library: '2');
+        $this->server->mark('1', '5201', new WatchState(true, 2, 100));
+        $this->server->mark('1', '6105', new WatchState(true, 3, 100));
+        $begun = $this->service()->begin([self::SHOW], ['plex-1' => ['900' => 'Some Show', '901' => 'Some Show']], 'Rename Files to Episode Order');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S02E01.mkv', $this->real('S01E05.mkv'));
+        $ledger->release();
+        unset($this->server->items['5201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+
+        $outcome = $this->putBack();
+
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertSame(0, $outcome->reports[0]['report']->total('not_found'));
+        self::assertSame([2, 3], [$this->server->states['1']['5105']->plays, $this->server->states['1']['6105']->plays]);
+    }
+
+    /**
+     * A server of which one library lists the new names and another still the old ones has not read the
+     * rename to its end, so the task is not started for it again (Plex, guest 1572, 2026-12-20).
+     */
+    public function testAServerWhoseOtherLibraryStillListsTheOldNamesIsWaitedForOn(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::WholeLibrary]);
+        self::assertCount(1, $this->putBack(moved: true)->problems);
+
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        self::assertFalse($this->service()->listsWhatItWaitedFor($this->parked()));
+        unset($this->server->items['5201']);
+        self::assertTrue($this->service()->listsWhatItWaitedFor($this->parked()));
+    }
+
+    /**
+     * Of two series of one run, one in a folder the server is asked to scan and one it is not, the
+     * first is waited for and put back, and the second alone is kept. A later run puts back the second
+     * alone, so a mark a person took away from the first since then stays away.
+     */
+    public function testTheTitlesTheServerWasAskedAboutArePutBackWhileTheOthersWait(): void
+    {
+        $this->twoSeries();
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->beginBoth()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->moving(self::OTHER . '/Other S01E01.mkv', self::OTHER . '/Other S01E02.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::WholeLibrary, self::OTHER => LibraryScanAnswer::Sent]);
+        $looks = 0;
+
+        $outcome = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 60) {
+                unset($this->server->items['7001']);
+                $this->server->add('7002', '/data/Other/Other S01E02.mkv', 1, 2, 'Other', series: '901');
+            }
+        }, moved: true);
+
+        self::assertCount(1, $outcome->problems);
+        self::assertStringContainsString('the renamed files of Some Show, because the folder is a whole library there', $outcome->problems[0]);
+        self::assertTrue($this->server->states['1']['7002']->watched, 'The series the server was asked about is put back.');
+        self::assertGreaterThan(60, $looks);
+
+        unset($this->server->states['1']['7002'], $this->server->items['5201']);
+        $this->server->add('5105', '/data/Some Show/S01E05.mkv', 1, 5, 'Renamed');
+        self::assertTrue($this->service()->listsWhatItWaitedFor($this->parked()));
+        self::assertSame([], $this->putBackParked()->problems);
+
+        self::assertTrue($this->server->states['1']['5105']->watched);
+        self::assertArrayNotHasKey('7002', $this->server->states['1'], 'What was put back before is not put back again.');
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    /** A server that could not be reached when it was to be asked is waited for as before, and tried again. */
+    public function testAServerThatWasAwayWhenItWasToBeAskedIsWaitedFor(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::ServerAway]);
+        $began = $this->clock->now();
+
+        $outcome = $this->putBack(moved: true);
+
+        self::assertSame([['Plex did not list the files in time.'], true], [$outcome->problems, $outcome->again]);
+        self::assertGreaterThanOrEqual(SettingsRegistry::WATCH_PUT_BACK_WAIT_SECONDS, $this->clock->now() - $began);
+    }
+
+    /** A rename of a series whose history waits for such a server takes that history over, as any other that is owed. */
+    public function testARenameTakesOverAHistoryThatWaitsForAServerThatIsNotAsked(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $ledger = $this->begun();
+        $ledger->moving(self::SHOW . '/S02E01.mkv', self::SHOW . '/S01E05.mkv');
+        $ledger->release();
+        $this->answering([self::SHOW => LibraryScanAnswer::NoLibrary]);
+        $this->putBack(moved: true);
+        self::assertTrue($this->parked()->isParked());
+
+        $undo = $this->begin();
+        self::assertNotNull($undo->ledger);
+        self::assertSame([], $undo->saved, 'The first save is still what people watched.');
+        $undo->ledger->moving(self::SHOW . '/S01E05.mkv', self::SHOW . '/S02E01.mkv');
+        self::assertFalse($undo->ledger->contents()->isParked(), 'A new rename is put back by a task of its own.');
+        $undo->ledger->release();
+        $this->putBack(moved: true);
+
+        self::assertTrue($this->server->states['1']['5201']->watched);
+        self::assertSame([], $this->ledgers()->waiting());
+    }
+
+    /**
+     * Plex lists every file of a series renamed whole at its new folder and one of them at the old folder
+     * too, for good, because that video has an identical copy elsewhere. The put-back has Plex drop the
+     * old path once two looks in a row saw it so, and does not wait out its 30 minutes (806, 818).
+     */
+    public function testAnOldPathTheServerKeepsBesideTheNewOneIsDropped(): void
+    {
+        $this->server->mark('1', '5201', new WatchState(true, 1, 100));
+        $begun = $this->service()->begin([self::SHOW, '/tv/Renamed Show'], ['plex-1' => ['900' => 'Some Show']], 'Rename Title Folders from Template');
+        self::assertTrue($begun->isSuccess(), $begun->getMessage());
+        $ledger = $begun->getValue()->ledger;
+        self::assertNotNull($ledger);
+        $ledger->movingFolder(self::SHOW, '/tv/Renamed Show');
+        $ledger->release();
+        foreach ($this->server->items as $id => $item) {
+            $this->server->items[$id]['paths'] = array_map(static fn(string $path): string => str_replace('/Some Show/', '/Renamed Show/', $path), $item['paths']);
+        }
+        $this->server->items['5201']['paths'][] = '/data/Some Show/S02E01.mkv';
+        $asked = [];
+        $looks = 0;
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $notifier->expects(self::never())->method('askToScanTitles');
+        $notifier->method('dropLeftFolder')->willReturnCallback(function (string ...$ask) use (&$asked, &$looks): bool {
+            $asked[] = [...$ask, $looks];
+
+            return true;
+        });
+        $this->notifier = $notifier;
+
+        $outcome = $this->putBack(pause: function () use (&$looks): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+            if (++$looks === 4) {
+                $this->server->items['5201']['paths'] = ['/data/Renamed Show/S02E01.mkv'];
+            }
+        }, moved: true);
+
+        self::assertSame([['plex-1', self::SHOW, '/tv/Renamed Show', 1]], $asked);
+        self::assertSame([[], false], [$outcome->problems, $outcome->again]);
+        self::assertTrue($this->server->states['1']['5201']->watched);
+    }
+
+    /** @param array<string, LibraryScanAnswer> $answers what the server answers for each title it is asked to scan */
+    private function answering(array $answers): void
+    {
+        $notifier = self::createStub(MediaServerNotifier::class);
+        $notifier->method('askToScanTitles')->willReturnCallback(static fn(string $connectionId, array $titlePaths): array => array_filter($answers, static fn(string $title): bool => in_array($title, $titlePaths, true), ARRAY_FILTER_USE_KEY));
+        $this->notifier = $notifier;
+    }
+
+    /** What the one ledger says. */
+    private function parked(): WatchPutBackContents
+    {
+        foreach (glob($this->directory() . '/*.ledger') ?: [] as $path) {
+            $this->age($path);
+        }
+        $ledgers = $this->ledgers()->waiting();
+        self::assertCount(1, $ledgers);
+        $contents = $ledgers[0]->contents();
+        $ledgers[0]->release();
+
+        return $contents;
+    }
+
+    /** Another task takes the one ledger up, with nothing written to it in between. */
+    private function putBackParked(): WatchPutBackOutcome
+    {
+        self::assertTrue($this->parked()->isParked());
+        $put = $this->service()->putBack($this->ledgers()->waiting()[0], 42, static fn(): bool => false, static fn(string $what): null => null, function (): void {
+            $this->clock->advance(SettingsRegistry::WATCH_PUT_BACK_LOOK_SECONDS);
+        }, $this->reach()->notRead());
+        self::assertTrue($put->isSuccess());
+
+        return $put->getValue();
     }
 
     public function testAStoppedPutBackIsKeptForNothing(): void

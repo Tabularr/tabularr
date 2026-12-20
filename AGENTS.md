@@ -31,20 +31,24 @@ for the reasoning.
   A library scan and a metadata refresh are two different requests: a library scan reads the disk
   for files that were added, moved, or removed, and is light, while a metadata refresh asks the
   agents and providers again, downloads images, and matches again, and is heavy. Tabularr never
-  asks Plex for a forced request (`force=1`), an analysis, or a metadata refresh of a whole library
-  or section, whoever starts it, a person's button included, because Plex turns `force=1` into a
-  metadata refresh of every item in the section. A metadata refresh it sends is of a single item by
-  its own ID, as Confirm on Metadata Matches sends for the one title a person confirmed. Its
-  library scans are of a changed title's folder, one per title per run, and one library scan of a
-  whole library per run only where no folder scan reaches the change: past 25 folders in a run, for
-  a file directly in a library's own folder, for a deleted folder whose copy stays under another
-  folder of the same Plex library, or where the server reads its whole library for any folder it is
-  asked about, as Jellyfin and Emby do for a title folder that is new, renamed, or gone, and
-  Jellyfin for a movie's folder. A call made outside a run is a run of its own. Lidarr is asked to
-  rescan a root folder once per run, however many tracks loose in it the run changed. Name which of the two requests you mean in every
-  sentence, comment, and test. A lab check of a request to another app uses a library of many
-  titles and counts what else the app did, because with one title a request for a folder and a
-  request for the whole library look the same. `MediaServerRequestMustStayOnOneTitleRule` and
+  asks Plex for a forced request (`force=1`), an analysis, or a metadata refresh of a whole
+  library or section, whoever starts it, a person's button included, because Plex turns `force=1`
+  into a metadata refresh of every item in the section. A metadata refresh it sends is of a
+  single item by its own ID, as Confirm on Metadata Matches sends for the one title a person
+  confirmed. Its library scans are of a changed title's folder, one per title per run, one more
+  of the folder a title left whole, for Plex alone and only while Plex lists each file it lists
+  there at the title's new folder too, one of the library's own folders holds both, and the old
+  folder is gone from the disk, and one library scan of a whole library per run only where no
+  folder scan reaches the change: past 25 folders in a run, for a file directly in a library's
+  own folder, for a deleted folder whose copy stays under another folder of the same Plex
+  library, or where the server reads its whole library for any folder it is asked about, as
+  Jellyfin and Emby do for a title folder that is new, renamed, or gone, Jellyfin for a movie's
+  folder, and Emby for a title folder that is another library's own folder. A call made outside a
+  run is a run of its own. Lidarr is asked to rescan a root folder once per run, however many
+  tracks loose in it the run changed. Name which of the two requests you mean in every sentence,
+  comment, and test. A lab check of a request to another app uses a library of many titles and
+  counts what else the app did, because with one title a request for a folder and a request for
+  the whole library look the same. `MediaServerRequestMustStayOnOneTitleRule` and
   `ServerScanRequestsPassTheGuardTest` hold this, and docs/MEDIA_SERVERS.md "Library scans and
   metadata refreshes" lists every request with which of the two it is.
 - Tabularr makes a move or a rename come out right in Plex only when Tabularr made it or asked

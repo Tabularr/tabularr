@@ -400,7 +400,7 @@ final class MediaTableContextResolverTest extends TestCase
             self::assertSame('11', $ctx['resolved_column_preset_id'], $case);
             self::assertSame(MediaColumnReferenceCatalog::defaultColumnKeys(), $this->visibleKeys($ctx), $case);
             self::assertSame(
-                'The column preset "Wide" could not be read, so the table shows the default columns. Choose another'
+                NameMark::fromStars('The column preset "Wide" could not be read, so the table shows *Built-In Columns* instead. Choose another')
                 . NameMark::fromStars(' preset in the *Columns* menu, or choose the columns you want and save them as "Wide" again.'),
                 $ctx['column_preset_notice'] ?? null,
                 $case,

@@ -179,6 +179,46 @@ final class SettingsConnectionsTableViewTest extends TestCase
     }
 
     /**
+     * The choices are described in the open menu, so the row draws no list of them and says what
+     * the setting decides. The connection a subtitle manager follows is chosen from the person's
+     * own connections, which have no description, so its two fixed choices stay under the field as
+     * sentences.
+     */
+    public function testTheDialogDescribesItsChoicesInTheirMenus(): void
+    {
+        $html = $this->renderer->render('pages/settings/connections.php', $this->payload());
+        $xpath = $this->xpath($html);
+        foreach (['connection-scan-requests-row', 'connection-details-kept-row'] as $row) {
+            self::assertSame(0, $this->nodeCount($xpath, '//*[@id="' . $row . '"]//*[contains(@class, "option-lines")]'), $row);
+        }
+        self::assertSame(0, $this->nodeCount($xpath, '//*[@data-follows-kind]//*[contains(@class, "option-lines")]'));
+        $row = $xpath->query('//*[@data-follows-kind="series"]//p[contains(@class, "modal-form-desc")][2]');
+        self::assertNotFalse($row);
+        self::assertSame(
+            'As Set in Bazarr uses the Sonarr that the settings of Bazarr name, when it is one of your connections. None finds each subtitle in the history of Bazarr by its file path alone.',
+            trim(preg_replace('/\s+/', ' ', (string) $row->item(0)?->nodeValue) ?? ''),
+        );
+        $kept = $xpath->query('//*[@id="connection-details-kept-row"]//p[contains(@class, "modal-form-desc")][1]');
+        self::assertNotFalse($kept);
+        self::assertStringStartsWith('The connection keeps this much of what', trim(preg_replace('/\s+/', ' ', (string) $kept->item(0)?->nodeValue) ?? ''));
+
+        self::assertSame(1, preg_match('~id="connection-dialog-data">(.*?)</script>~s', $html, $block));
+        $data = json_decode($block[1] ?? '', true);
+        self::assertIsArray($data);
+        foreach (['scanRequestOptions' => ['radarr', 'sonarr', 'lidarr', 'plex', 'jellyfin', 'emby'], 'detailsKeptOptions' => ['themoviedb', 'thetvdb']] as $name => $types) {
+            self::assertIsArray($data[$name] ?? null, $name);
+            self::assertEqualsCanonicalizing($types, array_keys($data[$name]), $name);
+            foreach ($data[$name] as $type => $options) {
+                self::assertIsArray($options);
+                foreach ($options as $option) {
+                    self::assertIsArray($option);
+                    self::assertNotSame('', $option['description'] ?? '', $name . ' of ' . $type);
+                }
+            }
+        }
+    }
+
+    /**
      * Turning Detailed on marks every title for a new fetch within the refresh's spread and leaves the
      * day it was fetched as it is, so the setting's description names the days the new fetches take
      * and says nothing of a moved date.
@@ -192,7 +232,7 @@ final class SettingsConnectionsTableViewTest extends TestCase
         }
 
         self::assertStringContainsString(
-            'Turning it on later fills in the details in the background. Turning it off deletes them.',
+            'Choosing Detailed later fills in the details in the background, and choosing Standard again deletes them.',
             $text,
         );
         self::assertStringNotContainsString('Last Fetched', $text);

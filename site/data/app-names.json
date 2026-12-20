@@ -458,7 +458,7 @@
         "library.long_names": {
             "label": "Long Name Handling",
             "page": "Settings.FileNaming",
-            "description": "A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum. Refuse stops a task before it writes a file name past the limit. Fit File Names cuts the episode title or the movie title, or the end of a file name with no title, until the file name is within the limit, and marks the cut with three dots. Fit Windows Paths cuts that title further, until the whole path, folders included, is within the Windows Path Limit."
+            "description": "A file name holds at most 255 characters on a local Windows drive and 255 bytes on Linux, on macOS, and on a network share, and a video's name leaves room in them for the names of its sidecar files, such as subtitles. A cut keeps the episode number, year, quality, tags, release group, extension, and folder names whole, and shortens the show name too once the episode title reaches its minimum. Refuse stops a task before it writes a file name past the limit. Fit File Names cuts the episode title or the movie title, or the end of a file name with no title, until the file name is within the limit, and marks the cut with three dots. Fit Windows Paths cuts the file name as Fit File Names does, and then further, until the whole path, folders included, is within the Windows Path Limit."
         },
         "library.media_server_notify_gap_ms": {
             "label": "Scan Request Gap",
@@ -761,12 +761,12 @@
             "description": "The option chosen here decides when Tabularr reads the Detailed MediaInfo of each file. A fast read takes only the start of a file, so a scan shows your files several times sooner, and for some video files it leaves a few audio and video details empty or wrong until the detailed read. A task that needs one of those details for a file leaves that file out until its Detailed MediaInfo is read."
         },
         "scan.parallel_enrichment": {
-            "label": "Parallel Enrichment",
+            "label": "Read Connections While Reading MediaInfo",
             "page": "Settings.Scanning",
             "description": "A scan with enough work contacts media managers and media servers while it reads MediaInfo. When this is off, it contacts them one after another once it has read the MediaInfo."
         },
         "scan.parallel_enrichment_processes": {
-            "label": "Parallel Enrichment Processes",
+            "label": "Connections Read at Once",
             "page": "Settings.Scanning",
             "description": "Each media manager and media server is contacted in its own process, which holds several hundred MB on a large library until it finishes. At most this many run at once, and the rest start as those finish. TMDB and TVDB each have a process of their own too, which starts at once and is not counted here. Automatic fits as many as the memory available when a scan starts them, after it sets aside memory for the scan and for the TMDB and TVDB processes."
         },
@@ -1123,7 +1123,7 @@
         "tasks.version_tag.placement": {
             "label": "Placement",
             "page": "Settings.FileNaming",
-            "description": "A new tag is inserted here, and Automatic follows the Sonarr or Radarr layout below. An existing tag bumps its version number in place."
+            "description": "A new tag is inserted here, and Automatic follows the Standard Episode Format or the Standard Movie Format below. An existing tag bumps its version number in place."
         },
         "tasks.version_tag.prefix": {
             "label": "Prefix",
@@ -1138,7 +1138,7 @@
         "tasks.version_tag.wrap": {
             "label": "Wrap",
             "page": "Settings.FileNaming",
-            "description": "A new tag is set apart from the rest of the file name this way. Automatic follows the Custom Formats token in the Sonarr or Radarr layout below. Brackets writes [TBv1]. Parentheses writes (TBv1). Dotted writes TBv1 between two dots. Space writes TBv1 on its own."
+            "description": "A new tag is set apart from the rest of the file name this way. Automatic follows the Custom Formats token in the Standard Episode Format or the Standard Movie Format below. Brackets writes [TBv1]. Parentheses writes (TBv1). Dotted writes TBv1 between two dots. Space writes TBv1 on its own."
         },
         "tasks_outside_libraries": {
             "label": "Tasks Outside Libraries",
@@ -1153,7 +1153,7 @@
         "temp_placement": {
             "label": "Working File Location",
             "page": "Settings.Tasks",
-            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder writes the output into a folder you choose, which is as fast only when it is on the same drive as the library."
+            "description": "A finished file is written here before it replaces the original. Beside the File writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place. Custom Folder writes the output into a folder you choose, which is slower unless it is on the same drive as the library."
         },
         "tools.dovi_tool_path": {
             "label": "dovi_tool",
@@ -1251,14 +1251,14 @@
             "description": "Each row's status lane shows when its file is missing from disk or has changed since the last scan, and fills in a moment after scrolling stops. Each check asks the disk for the file's size and time, which takes longer on a network share."
         },
         "ui.check_file_auto_scan": {
-            "label": "Auto-scan Folders with Changed Files",
+            "label": "Auto-Scan Folders with Changed Files",
             "page": "Settings.MediaTable",
             "description": "When the check above finds a missing or changed file, a scan of its folder is queued."
         },
         "ui.default_column_preset": {
             "label": "Default Column Preset",
             "page": "Settings.MediaTable",
-            "description": "The Media Table opens with this column preset. Default is the built-in column set, and Last Used remembers your last choice across sessions."
+            "description": "The Media Table opens with this column preset. Built-In Columns is the set of columns Tabularr comes with, and Last Used remembers your last choice across sessions."
         },
         "ui.default_filter_preset": {
             "label": "Default Filter Preset",
@@ -1448,7 +1448,7 @@
         "ui.preset_menu_descriptions": {
             "label": "Preset Descriptions in Menus",
             "page": "Settings.MediaTable",
-            "description": "A menu of presets shows each preset's description under its name under Show, and hides it under Hide. Automatic hides the descriptions in the Styles, Columns, and Filters menus of the Media Table page and in the Preset menus of the column, filter, and style builders, whose presets explain themselves, and shows them in every other menu of presets, such as the menus of task presets. A hidden description appears when you hover over the preset."
+            "description": "A menu of presets shows each preset's description under its name. Automatic hides the descriptions in the Styles, Columns, and Filters menus of the Media Table page and in the Preset menus of the column, filter, and style builders, whose presets explain themselves, and shows them in every other menu of presets, such as the menus of task presets. Show shows the descriptions in every menu of presets. Hide hides the descriptions in every menu of presets. A hidden description appears when you hover over the preset."
         },
         "ui.show_banner_in_detail": {
             "label": "Panel Background",

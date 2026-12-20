@@ -488,6 +488,40 @@ function helpBody(trigger) {
 }
 
 /**
+ * Writes what a trigger says into its popover, and marks the trigger as open.
+ *
+ * A live update can patch the trigger in place while its popover is open, with another title,
+ * another body, and the closed state the server draws, so the swap handler calls this again. The
+ * panel and its close button stay the same elements, so the focus inside it stays where it is.
+ *
+ * @param {HTMLElement} panel
+ * @param {HTMLElement} trigger
+ */
+function writeHelp(panel, trigger) {
+    const heading = trigger.dataset.helpTitle || "Help";
+    panel.setAttribute("aria-label", heading);
+    const title = panel.querySelector(".help-popover__title");
+    if (title) {title.textContent = heading;}
+    const body = panel.querySelector(".help-popover__body");
+    const words = helpBody(trigger);
+    // A body that says the same keeps its elements, so a selection or a link in it keeps its place.
+    if (body && !sameContent(body, words)) {body.replaceChildren(...words.childNodes);}
+    trigger.setAttribute("aria-expanded", "true");
+}
+
+/**
+ * Whether an element holds exactly the nodes of a fragment.
+ *
+ * @param {Element} element
+ * @param {DocumentFragment} fragment
+ * @returns {boolean}
+ */
+function sameContent(element, fragment) {
+    return element.childNodes.length === fragment.childNodes.length
+        && Array.from(element.childNodes).every((node, index) => node.isEqualNode(fragment.childNodes[index]));
+}
+
+/**
  * Opens the help popover for one trigger, pinned by a click or peeking on a hover or a focus.
  *
  * @param {HTMLElement} trigger
@@ -497,24 +531,18 @@ function openHelp(trigger, source = "click") {
     closeHelp();
     hideTooltip();
 
-    const heading = trigger.dataset.helpTitle || "Help";
     popoverEl = document.createElement("div");
     popoverEl.className = "help-popover";
     popoverEl.setAttribute("role", "dialog");
-    popoverEl.setAttribute("aria-label", heading);
     popoverEl.innerHTML = '<div class="help-popover__head">'
         + '<span class="help-popover__title"></span>'
         + '<button type="button" class="help-popover__close" aria-label="Dismiss">&times;</button>'
         + "</div>"
         + '<div class="help-popover__body"></div>';
-    const title = popoverEl.querySelector(".help-popover__title");
-    if (title) {title.textContent = heading;}
-    const body = popoverEl.querySelector(".help-popover__body");
-    if (body) {body.appendChild(helpBody(trigger));}
+    writeHelp(popoverEl, trigger);
 
     document.body.appendChild(popoverEl);
     popoverTrigger = trigger;
-    trigger.setAttribute("aria-expanded", "true");
     stopTrackingPopover = openLayer(trigger, popoverEl);
     if (source !== "click") {
         // A peek was never asked for, so it takes no other menu down with it and no keypress:
@@ -738,6 +766,8 @@ export function initTooltips() {
         }
         if (popoverTrigger && !popoverTrigger.isConnected) {
             closeHelp();
+        } else if (popoverTrigger && popoverEl) {
+            writeHelp(popoverEl, popoverTrigger);
         }
         if (describedControl && !describedControl.isConnected) {
             undescribeControl();

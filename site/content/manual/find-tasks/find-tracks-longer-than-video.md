@@ -74,7 +74,7 @@ By default the run leaves out every file under a folder named `Specials`, throug
 
 ### Repair Duration Mismatch has its own tolerance
 
-{task:8721b91f} uses its own *Duration Difference Tolerance*, 10 seconds by default, rather than this task's *Track Overrun Tolerance*. If you lowered *Track Overrun Tolerance* here, a listed file can read "The durations already match" there. Lower its tolerance too, or remove the track with {task:c89a360c}. A track that runs on by more than its *Auto-trim Limit*, a minute by default, is reported there and left as it was, because a gap that big usually means a damaged file, or a subtitle that is the wrong one for the video.
+{task:8721b91f} uses its own *Duration Difference Tolerance*, 10 seconds by default, rather than this task's *Track Overrun Tolerance*. If you lowered *Track Overrun Tolerance* here, a listed file can read "The durations already match" there. Lower its tolerance too, or remove the track with {task:c89a360c}. A track that runs on by more than its *Auto-Trim Limit*, a minute by default, is reported there and left as it was, because a gap that big usually means a damaged file, or a subtitle that is the wrong one for the video.
 
 ### Which subtitles carry a duration
 

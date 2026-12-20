@@ -34,7 +34,8 @@ use App\Web\Presenters\ViewEscape;
  * dismissed items says only that no problems are listed, and the header counts what it hides.
  * The whole section
  * swaps, header included, because the header's sentence counts the items and a dismiss
- * changes the count. The controller renders it for the page and again for the two
+ * changes the count. Each row's data-morph-key holds its issue's key, so a patch pairs a row with
+ * its own issue, and a row that comes or goes above it leaves its open help and the focus in place. The controller renders it for the page and again for the two
  * actions, so a Clear or a Dismiss swaps the same markup back in without a reload.
  *
  * Variables injected by SettingsStatusController:
@@ -185,7 +186,7 @@ if ($actionNote !== '') {
             <ul class="status-health-list">
                 <?php foreach ($issues as $issue): ?>
                     <li class="status-health-row <?= match ($issue->severity) { HealthSeverity::Reminder => 'status-health-row--reminder', HealthSeverity::NotChecked => 'status-health-row--not-checked', HealthSeverity::Warning => 'status-health-row--warning', HealthSeverity::Error => 'status-health-row--error' } ?><?= $issue->button?->running === true ? ' is-working' : '' ?>"
-                        data-health-key="<?= ViewEscape::escape($issue->key) ?>">
+                        data-health-key="<?= ViewEscape::escape($issue->key) ?>" data-morph-key="<?= ViewEscape::escape($issue->key) ?>">
                         <span class="status-health-icon" data-tooltip="<?= ViewEscape::escape($issue->severity->label()) ?>">
                             <?= match ($issue->severity) { HealthSeverity::Reminder => Icon::StatusInfo->html(), HealthSeverity::NotChecked => Icon::StatusNotChecked->html(), HealthSeverity::Warning => Icon::StatusWarning->html(), HealthSeverity::Error => Icon::StatusError->html() } ?>
                         </span>

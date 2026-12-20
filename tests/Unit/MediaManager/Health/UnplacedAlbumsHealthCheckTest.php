@@ -20,9 +20,9 @@ use Tests\Support\Health\AssertsNotChecked;
  * The warning for albums no media manager pass has answered.
  *
  * It sums every path a connection covers, names each connection, says what fixes it, and
- * stays quiet when every album is answered or the count fails, and each path's count is stored
- * once for every worker until a write leaves it stale, when the process that wrote counts it
- * again.
+ * stays quiet when every album is answered or the count fails, and the counts of every path are
+ * stored as one value for every worker until a write leaves it stale, when the process that wrote
+ * counts them again.
  */
 final class UnplacedAlbumsHealthCheckTest extends TestCase
 {
@@ -108,6 +108,65 @@ final class UnplacedAlbumsHealthCheckTest extends TestCase
         $this->commitElsewhere();
         self::assertCount(1, $check->issues());
         self::assertSame(4, $asked, 'A write counts both paths again.');
+    }
+
+    /**
+     * Every page asks, so the counts of every path are stored as one value, which one read of the
+     * store answers: a library of sixty paths over two media managers asks the store as often as one
+     * of a single path.
+     */
+    public function testAPageAsksTheStoreAsOftenForManyPathsAsForOne(): void
+    {
+        $asks = function (int $paths): int {
+            $list = [];
+            for ($i = 1; $i <= $paths; $i++) {
+                $list['/music/' . $i] = $i % 2 === 0 ? [5, 'Lidarr Main', Result::successWithInt(1)] : [7, 'Lidarr 4K', Result::successWithInt(0)];
+            }
+            $check = $this->check($list);
+            $check->issues();
+            $before = $this->keptCounts()->asks;
+            $check->issues();
+
+            return $this->keptCounts()->asks - $before;
+        };
+
+        self::assertSame(1, $asks(1));
+        self::assertSame(1, $asks(60));
+    }
+
+    /**
+     * One path bound to two media managers is counted for each, and the stored value keeps the two
+     * counts apart.
+     */
+    public function testOnePathOfTwoMediaManagersIsCountedForEach(): void
+    {
+        $repository = self::createStub(MediaManagerSatelliteRepository::class);
+        $repository->method('getLibraryPathConnections')->willReturn(Result::successWithArray([
+            new MediaManagerPathConnection('/music/a', 5, 'key5', 'Lidarr Main', 'lidarr', 'localhost', 8686, false, '', 'k', 'music'),
+            new MediaManagerPathConnection('/music/a', 7, 'key7', 'Lidarr 4K', 'lidarr', 'localhost', 8687, false, '', 'k', 'music'),
+        ]));
+        $repository->method('countUnansweredAlbumTitles')->willReturnCallback(static fn(string $path, int $id): Result => Result::successWithInt($id === 5 ? 0 : 2));
+        $check = new UnplacedAlbumsHealthCheck($repository, new ResultHandler(self::createStub(LoggerInterface::class)), $this->keptValues());
+
+        foreach ([$check->issues(), $check->issues()] as $issues) {
+            self::assertSame('2 albums are not matched to Lidarr 4K yet', $issues[0]->title);
+            self::assertSame('7', $issues[0]->fingerprint);
+        }
+    }
+
+    /** A count that fails is never stored, so the next page counts the paths again. */
+    public function testACountThatFailsIsNeverStored(): void
+    {
+        $check = $this->check([
+            '/music/a' => [5, 'Lidarr Main', Result::successWithInt(2)],
+            '/music/b' => [7, 'Lidarr 4K', Result::databaseFailure('locked', LogLevel::Debug)],
+        ], $asked);
+        $check->issues();
+        $first = $asked;
+        $check->issues();
+
+        self::assertSame(2, $first, 'Each path is counted once, the failed one included.');
+        self::assertSame(4, $asked, 'The second page counts both again.');
     }
 
     protected function tearDown(): void

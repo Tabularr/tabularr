@@ -760,7 +760,7 @@ final class RepairDurationMismatchTest extends TestCase
         );
     }
 
-    /** A track that runs on by more than Auto-trim Limit is reported and left as it was. */
+    /** A track that runs on by more than Auto-Trim Limit is reported and left as it was. */
     public function testATrackPastTheAutoTrimLimitIsLeftAsItWas(): void
     {
         $this->mediainfoService->method('getMediaInfoWithInMemoryFallback')

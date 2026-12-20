@@ -2017,6 +2017,43 @@ final class MediaServerSatelliteWriterTest extends TestCase
     /** @var array<int, list<string>> The paths of the files each series' kept read of the server holds, by title. */
     private array $keptPaths = [];
 
+    private ?\App\MediaServer\Repositories\MediaServerLeftFolderRepository $leftFolders = null;
+
+    /**
+     * A pass that sees a file at a folder a title left when Tabularr renamed it notes that folder once,
+     * so the server is asked to drop the old path, and reads the folders once for the whole pass. A
+     * file Tabularr does not track anywhere else notes nothing (806 5, 818).
+     */
+    public function testAFileAtAFolderATitleLeftIsNotedOnce(): void
+    {
+        $this->seedTitleChain(10, '/media/New', '/media/New/Season 01/a.mkv');
+        $noted = [];
+        $reads = 0;
+        $left = self::createStub(\App\MediaServer\Repositories\MediaServerLeftFolderRepository::class);
+        $left->method('unseen')->willReturnCallback(static function (int $connectionId) use (&$reads): Result {
+            $reads++;
+
+            return Result::successWithArray(['/media/Old']);
+        });
+        $left->method('noteListed')->willReturnCallback(static function (int $connectionId, string $folder) use (&$noted): Result {
+            $noted[] = [$connectionId, $folder];
+
+            return Result::success();
+        });
+        $this->leftFolders = $left;
+        $run = $this->syncRun();
+
+        $this->writer()->writeFiles($run, [
+            ['path' => '/media/New/Season 01/a.mkv', 'data' => ['remote_file_id' => '1', 'remote_id' => '100']],
+            ['path' => '/media/Older/Season 01/a.mkv', 'data' => ['remote_file_id' => '2', 'remote_id' => '101']],
+            ['path' => '/media/Old/Season 01/a.mkv', 'data' => ['remote_file_id' => '3', 'remote_id' => '100']],
+            ['path' => '/media/Old/Season 01/b.mkv', 'data' => ['remote_file_id' => '4', 'remote_id' => '102']],
+        ]);
+
+        self::assertSame([[[1, '/media/Old']], 1], [$noted, $reads]);
+        self::assertSame(3, $run->stats->getUnmatchedFiles());
+    }
+
     /** @var list<array{int, list<int>}> The kept reads each sync forgot: the connection and the titles. */
     private array $forgottenKept = [];
 
@@ -2060,6 +2097,7 @@ final class MediaServerSatelliteWriterTest extends TestCase
             new ResultHandler($logger),
             $logger,
             $this->keptOrders(),
+            $this->leftFolders ?? new \Tests\Support\MediaServer\NoLeftFolders(),
             $clock ?? new \App\Core\Utils\SystemMonotonicClock(),
             function (int $seconds): void {
                 $this->waits[] = $seconds;

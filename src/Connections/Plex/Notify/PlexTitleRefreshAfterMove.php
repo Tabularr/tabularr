@@ -9,7 +9,6 @@ use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
-use App\Core\Utils\Cast;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -41,9 +40,6 @@ final class PlexTitleRefreshAfterMove
 {
     /** How long one title waits for Plex to list it away from the folder it left, in seconds. */
     public const int WAIT_SECONDS = 60;
-
-    /** How many episodes of a show one read of its files lists. */
-    private const int LEAVES_PER_PAGE = 500;
 
     /** @var \Closure(int): void sleeps for the given number of microseconds */
     private readonly \Closure $sleep;
@@ -114,12 +110,12 @@ final class PlexTitleRefreshAfterMove
      */
     private function moved(Connection $connection, string $baseUrl, string $ratingKey, array $from): ?bool
     {
-        $read = $this->plex->getMetadata($baseUrl, $connection->apiKey, (int) $ratingKey)->log($this->resultHandler, __METHOD__);
+        $read = PlexTitleFiles::read($this->plex, $connection, $baseUrl, $ratingKey)->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
             return null;
         }
-        $item = $read->getValue();
-        if ($item === null) {
+        $title = $read->getValue();
+        if ($title === null) {
             $this->logger->info(sprintf(
                 '%s no longer holds item %s, which it adds again with every file it reads, so it was not sent a metadata refresh of it.',
                 LogText::name($connection->name),
@@ -128,48 +124,10 @@ final class PlexTitleRefreshAfterMove
 
             return null;
         }
-        $files = self::files($item);
-        if (Cast::toString($item['type'] ?? '') !== 'movie') {
-            $files = [];
-            for ($start = 0; ; $start += self::LEAVES_PER_PAGE) {
-                $page = $this->plex->getAllLeaves($baseUrl, $connection->apiKey, (int) $ratingKey, $start, self::LEAVES_PER_PAGE)->log($this->resultHandler, __METHOD__);
-                if ($page->isFailure()) {
-                    return null;
-                }
-                foreach ($page->getValue()['items'] as $leaf) {
-                    $files = [...$files, ...self::files($leaf)];
-                }
-                $total = $page->getValue()['total'] ?? null;
-                if (count($page->getValue()['items']) < self::LEAVES_PER_PAGE || ($total !== null && $start + self::LEAVES_PER_PAGE >= $total)) {
-                    break;
-                }
-            }
-        }
 
-        return $files !== [] && !array_any($files, static fn(string $file): bool => array_any(
+        return $title->files !== [] && !array_any($title->files, static fn(string $file): bool => array_any(
             $from,
             static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::toUnix($file), PathNormalizer::toUnix(rtrim($folder, '/\\'))),
         ));
-    }
-
-    /**
-     * The files of an item's parts.
-     *
-     * @param array<array-key, mixed> $item
-     * @return list<string>
-     */
-    private static function files(array $item): array
-    {
-        $files = [];
-        foreach (Cast::toList($item['Media'] ?? null) as $media) {
-            foreach (Cast::toList(Cast::toStringKeyedArray($media)['Part'] ?? null) as $part) {
-                $file = Cast::toString(Cast::toStringKeyedArray($part)['file'] ?? '');
-                if ($file !== '') {
-                    $files[] = $file;
-                }
-            }
-        }
-
-        return $files;
     }
 }

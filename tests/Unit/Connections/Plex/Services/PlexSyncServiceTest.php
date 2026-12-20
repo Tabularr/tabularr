@@ -4927,6 +4927,7 @@ final class PlexSyncServiceTest extends TestCase
                 $resultHandler,
                 $logger,
                 new \Tests\Support\MediaServer\NoKeptOrderReads(),
+                new \Tests\Support\MediaServer\NoLeftFolders(),
                 sleeper: static function (int $seconds): void {},
             ),
             $titles,

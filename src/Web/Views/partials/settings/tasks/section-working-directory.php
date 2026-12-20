@@ -46,7 +46,7 @@ $tempDirHint = SettingsDefaultHint::of(
                         "name" => "temp_placement",
                         "options" => [
                                 ["value" => "beside", "label" => "Beside the File", "description" => 'Writes the output into a .tmp folder next to the file being processed, so the finished result is renamed into place.'],
-                                ["value" => "custom", "label" => "Custom Folder", "description" => 'Writes the output into a folder you choose, which is as fast only when it is on the same drive as the library.'],
+                                ["value" => "custom", "label" => "Custom Folder", "description" => 'Writes the output into a folder you choose, which is slower unless it is on the same drive as the library.'],
                         ],
                         "value" => $placement,
                 ]) ?>"></div>
