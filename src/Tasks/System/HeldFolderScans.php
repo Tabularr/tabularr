@@ -37,6 +37,7 @@ class HeldFolderScans
         private readonly TaskRegistry $taskRegistry,
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
+        private readonly StoppedMoveTitles $stoppedMoves,
     ) {}
 
     /** Lets library scans read the folder of a title the open run has finished, where it may. */
@@ -51,6 +52,11 @@ class HeldFolderScans
     /** Lets library scans read every folder run `$jobId` held, or the one at `$folder`, and queues the scan of those a scan left. */
     public function settle(int $jobId, ?string $folder = null): void
     {
+        // A run that is over and did not tell Sonarr and Radarr of the titles it moved whole has them
+        // told before a library scan reads their folders, so the scan finds each title at its new folder.
+        if ($folder === null) {
+            $this->stoppedMoves->tellOf($jobId);
+        }
         $asked = $this->folders->release($jobId, $folder)->log($this->resultHandler, __METHOD__);
         if ($asked->isFailure() || !$this->queue($jobId, $asked->getValue())) {
             return;

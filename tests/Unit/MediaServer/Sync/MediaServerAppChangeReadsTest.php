@@ -21,6 +21,7 @@ final class MediaServerAppChangeReadsTest extends TestCase
 {
     public function testNoReadIsWrittenWhileTheFilesAreStillBeingRead(): void
     {
+        /** @var bool $reading Whether the read of the files is open, which the read's callback sets. */
         $reading = false;
         $files = $this->createStub(MediaFileScopeRepository::class);
         $files->method('streamLiveFilesByFolderPaths')->willReturnCallback(
