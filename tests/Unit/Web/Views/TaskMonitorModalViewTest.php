@@ -415,29 +415,38 @@ final class TaskMonitorModalViewTest extends TestCase
      */
     public function testTheRunCardSaysRanAgainAsForARunRunAgainStarted(): void
     {
-        $terms = function (array $retryIds, array $ranAgainIds): array {
-            $xpath = $this->xpath($this->renderFiles('failed', retryIds: $retryIds, ranAgainIds: $ranAgainIds));
-            $read = [];
-            foreach ($xpath->query('//section[@id="tm-side-run"]//dt') ?: [] as $term) {
-                $definition = $term->nextSibling;
-                while ($definition !== null && !$definition instanceof DOMElement) {
-                    $definition = $definition->nextSibling;
-                }
-                $ids = [];
-                foreach ($definition instanceof DOMElement ? $xpath->query('.//button', $definition) ?: [] : [] as $button) {
-                    self::assertInstanceOf(DOMElement::class, $button);
-                    $ids[] = (int) $button->getAttribute('data-job-id');
-                }
-                $read[trim($term->textContent)] = $ids;
+        self::assertSame(['Ran again as' => [50]], $this->runCardTerms([50], [50]));
+        self::assertSame(['Retried as' => [50]], $this->runCardTerms([50], []));
+        self::assertSame(['Retried as' => [52], 'Ran again as' => [50]], $this->runCardTerms([52, 50], [50]));
+        self::assertSame(['Ran again as' => [52], 'Retried as' => [50, 45]], $this->runCardTerms([52, 50, 45], [52]));
+    }
+
+    /**
+     * The terms of the Run card of a failed run with these retries, each with the runs it lists.
+     *
+     * @param list<int> $retryIds
+     * @param list<int> $ranAgainIds
+     * @return array<string, list<int>>
+     */
+    private function runCardTerms(array $retryIds, array $ranAgainIds): array
+    {
+        $xpath = $this->xpath($this->renderFiles('failed', retryIds: $retryIds, ranAgainIds: $ranAgainIds));
+        $read = [];
+        foreach ($xpath->query('//section[@id="tm-side-run"]//dt') ?: [] as $term) {
+            self::assertInstanceOf(DOMElement::class, $term);
+            $definition = $term->nextSibling;
+            while ($definition !== null && !$definition instanceof DOMElement) {
+                $definition = $definition->nextSibling;
             }
+            $ids = [];
+            foreach ($definition instanceof DOMElement ? $xpath->query('.//button', $definition) ?: [] : [] as $button) {
+                self::assertInstanceOf(DOMElement::class, $button);
+                $ids[] = (int) $button->getAttribute('data-job-id');
+            }
+            $read[trim($term->textContent)] = $ids;
+        }
 
-            return array_intersect_key($read, ['Ran again as' => 1, 'Retried as' => 1]);
-        };
-
-        self::assertSame(['Ran again as' => [50]], $terms([50], [50]));
-        self::assertSame(['Retried as' => [50]], $terms([50], []));
-        self::assertSame(['Retried as' => [52], 'Ran again as' => [50]], $terms([52, 50], [50]));
-        self::assertSame(['Ran again as' => [52], 'Retried as' => [50, 45]], $terms([52, 50, 45], [52]));
+        return array_intersect_key($read, ['Ran again as' => 1, 'Retried as' => 1]);
     }
 
     /** The Run card names the dry run a real run carries out, and the button opens its monitor. */

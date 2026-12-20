@@ -79,8 +79,10 @@ final class FileOperationNamePlannerScaleTest extends TestCase
         }
         $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => '/media/Series', 'entries' => $entries]);
         self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        $move = $plan->getValue();
+        self::assertInstanceOf(MovePlan::class, $move);
 
-        return $plan->getValue();
+        return $move;
     }
 
     /** Seconds to check the first `$count` files of the plan, as a run checks them one by one. */

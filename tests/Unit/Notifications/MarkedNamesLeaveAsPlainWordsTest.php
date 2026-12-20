@@ -45,11 +45,15 @@ final class MarkedNamesLeaveAsPlainWordsTest extends TestCase
         $body = (string) json_encode($envelope, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         $sent = json_decode($body, true);
         self::assertIsArray($sent);
+        $data = $sent['data'] ?? null;
+        self::assertIsArray($data);
+        $job = $data['job'] ?? null;
+        self::assertIsArray($job);
 
         self::assertSame(NameMark::plain($sentence), $sent['message'] ?? null);
         self::assertSame(
             [NameMark::plain($sentence), NameMark::plain($sentence), [self::ODD_PATH], [self::ODD_PATH]],
-            [$sent['data']['job']['errorMessage'] ?? null, $sent['data']['job']['latestLogLine'] ?? null, $sent['data']['job']['targetPaths'] ?? null, $sent['data']['targetPathsAfterRun'] ?? null],
+            [$job['errorMessage'] ?? null, $job['latestLogLine'] ?? null, $job['targetPaths'] ?? null, $data['targetPathsAfterRun'] ?? null],
         );
         self::assertStringContainsString('Press Install beside English on Settings → Media Tools.', $body);
         self::assertSame(2, substr_count($body, NameMark::OPEN), 'Only the two stored paths hold U+2061.');
@@ -61,9 +65,10 @@ final class MarkedNamesLeaveAsPlainWordsTest extends TestCase
         $body = json_decode($response->getBody(), true);
 
         self::assertIsArray($body);
-        self::assertIsArray($body['data'] ?? null);
-        self::assertSame('Tesseract\'s English model is not installed. Press Install beside English on Settings → Media Tools.', $body['data']['errorMessage'] ?? null);
-        self::assertSame([self::ODD_PATH], $body['data']['targetPaths'] ?? null);
+        $data = $body['data'] ?? null;
+        self::assertIsArray($data);
+        self::assertSame('Tesseract\'s English model is not installed. Press Install beside English on Settings → Media Tools.', $data['errorMessage'] ?? null);
+        self::assertSame([self::ODD_PATH], $data['targetPaths'] ?? null);
     }
 
     private static function job(string $sentence): TaskJob
