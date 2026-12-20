@@ -1289,6 +1289,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Connections — Jellyfin and Emby hear of a renamed file in a series whose season folder is a
+  library of its own.** A Jellyfin or Emby library whose own folder lies inside a series' folder,
+  such as a library over one season folder, kept Tabularr from sending either server the library
+  scan of that series' folder, so a rename of the series' files reached neither server and Restore
+  Watch History After Renames waited 30 minutes for them. Tabularr now sends the library scan of a
+  series folder that holds another library's folder, which these servers read as that one series,
+  and leaves out only a library scan of a library's own folder.
+- **Connections — A change in a Jellyfin or Emby library's own folder no longer scans a library inside
+  it.** When a run renamed a series folder directly in a library's own folder, Tabularr sent a library
+  scan of the whole library to every library whose folder lies inside that folder too, such as a
+  library over another series' season folder, which the run did not touch. It now sends that scan
+  only to the libraries whose own folder it is, and a renamed series folder that holds another
+  library's folder goes to the library that holds the series.
 - **Deploy — On Windows, a start of Tabularr no longer waits up to 12 seconds on a network that
   drops requests.** Each start reads which root certificates Windows trusts, and when Windows' own
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new

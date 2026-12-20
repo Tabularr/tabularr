@@ -21,7 +21,10 @@ use App\Core\Utils\PathNormalizer;
  * library's own folders, and by another library's folder only where the path is that folder, because
  * a library scan of a title folder that holds another library's folder reads the library it is sent
  * to and not the other library (Plex 1.43.6, 2026-12-19). A server that reads a path in whichever
- * library holds it judges it by the folder of every library.
+ * library holds it, as Jellyfin and Emby do, leaves out a path that is a library's own folder, and a
+ * path that holds a library's folder only where no library holds the path, because a title folder
+ * that holds another library's folder is read as that one title (Jellyfin 10.11.11 and Emby 4.9.5,
+ * 2026-12-19).
  */
 final class LibraryFolderGuard
 {
@@ -60,6 +63,28 @@ final class LibraryFolderGuard
             $libraryFolders,
             static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot(self::slashes($folder), $asked) && !PathNormalizer::isUnderRemoteRoot($asked, self::slashes($folder)),
         ));
+    }
+
+    /**
+     * The library folder the path is, as the server names it, or else, when no library folder holds
+     * the path, a library folder the path holds, which is what a server that reads a path in whichever
+     * library holds it would scan whole. Null when the path is no library's folder and some library
+     * holds it, as a title folder does, whatever library folder lies inside it.
+     *
+     * @param list<string> $libraryFolders
+     */
+    public static function wholeLibraryAt(string $path, array $libraryFolders): ?string
+    {
+        $own = array_find($libraryFolders, static fn(string $folder): bool => self::isFolder($path, $folder));
+        if ($own !== null) {
+            return $own;
+        }
+        $asked = self::slashes($path);
+        if (array_any($libraryFolders, static fn(string $folder): bool => PathNormalizer::isUnderRemoteRoot($asked, self::slashes($folder)))) {
+            return null;
+        }
+
+        return self::folderAt($path, $libraryFolders);
     }
 
     /** Whether the path is the library folder, as the server names it. */
