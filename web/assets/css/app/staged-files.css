@@ -373,6 +373,11 @@
     --progress-color: var(--warning);
 }
 
+/* The notch below hangs past the bar's end, so the bar leaves it room before the difference. */
+.sf-size--larger .sf-size-bar {
+    margin-right: 5px;
+}
+
 /* The notch past the bar's end that marks an output larger than its source. It sits outside
    the bar, whose track clips its fill. */
 .sf-size-over {
@@ -646,6 +651,10 @@
     /* The panels keep to the file's column, which starts after the card's padding and its checkbox. */
     .sf-fold {
         padding-inline: calc(var(--space-8) + 28px + var(--space-8)) var(--space-8);
+    }
+
+    .sf-out-row {
+        grid-template-columns: minmax(0, 1fr) 56px 56px 72px 230px;
     }
 
     .sf-head {
