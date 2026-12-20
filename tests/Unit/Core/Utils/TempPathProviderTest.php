@@ -48,6 +48,20 @@ final class TempPathProviderTest extends TestCase
         $this->assertSame(str_replace('\\', '/', $this->tempDir . '/scratch-worker-A'), str_replace('\\', '/', $dir));
     }
 
+    public function testEachPieceOfWorkGetsAFolderOfItsOwnInTheProcessFolder(): void
+    {
+        $provider = $this->tempPathProviderWithToken('worker');
+        $first = $provider->newWorkDirectory('track-text');
+        $second = $provider->newWorkDirectory('track-text');
+
+        self::assertNotSame($first, $second);
+        foreach ([$first, $second] as $folder) {
+            self::assertDirectoryExists($folder);
+            self::assertSame(realpath($provider->getProcessTempDir()), realpath(dirname($folder)));
+            rmdir($folder);
+        }
+    }
+
     private function tempPathProviderWithToken(string $token): TempPathProvider
     {
         $config = $this->createConfigMock();

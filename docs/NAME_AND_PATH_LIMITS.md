@@ -73,6 +73,9 @@ only past the name limit.
   both units.
 - A working name that `FittedFileName::fit()` makes, such as a temp or staging name, is fitted in
   bytes on every host, because it may be written to a share and nobody keeps it.
+- A name that `TempDirectoryNames::waitingName()` gives leaves 16 bytes free, because a tool adds an
+  ending to it, such as the splitter's `_segments.csv` and the joiner's `.chapters.xml`, and a name of
+  255 bytes with one more ending is a file that cannot be created.
 - `WindowsLongPath::MAX_USABLE_LENGTH` is the path default, MAX_PATH less its terminating NUL.
 - The client path is the real path on a Windows host. On any other host it is the path mapped
   through `path_mappings` by `MountMapResolver::clientPathForMeasurement()`. A path no mapping

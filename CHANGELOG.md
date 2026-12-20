@@ -1428,6 +1428,21 @@ All notable changes to this project are documented here. The format follows
   processed.** A file you copied once was skipped when you copied it to a second folder, with the
   reason "Already processed by this task", and a file you moved out of your libraries and back was
   skipped by its next move.
+- **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
+  Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
+  that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.
+  Tabularr now puts a dot in front of the name of every file it has not put in its place yet, and
+  Plex, Jellyfin, and Emby list no file with such a name. The file gets its real name when you accept
+  it. A file that was already waiting when you update keeps the name it has, and you accept or reject
+  it as before. If Plex still lists one after you reject it, choose Scan Library Files in Plex. A
+  task you wrote yourself gets such a name for its output too and needs no change.
+- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
+  few helper files beside the new one, named after it with an ending more. For such a name the
+  helper's name was too long for the disk, so the task failed.
+- **Processing — *Edit* opens a subtitle track of a waiting video every time.** On Staged Files, *Edit*
+  beside a subtitle track of a waiting MKV sometimes said that the track could not be read, because
+  the dialog asks for the track twice at once and one answer took the other's file away. The same
+  could give one track the text of another when two videos were read at the same moment.
 - **Library — A file keeps its versions wherever it is renamed or moved.** A file's History, its
   checked subtitles, and its File Versions belong to the file and go with it. A file that was renamed to
   another episode, moved to another title's folder, or traded names with another file could lose its

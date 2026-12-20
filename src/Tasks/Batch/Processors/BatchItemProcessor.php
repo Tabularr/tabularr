@@ -8,6 +8,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
 use App\Core\Exceptions\AbstractException;
 use App\Core\Files\HoldingShare;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferFailure;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
@@ -857,8 +858,10 @@ class BatchItemProcessor
         }
 
         // Hidden-file skipping is its own concern, separate from the in-use check, so
-        // turning off "check file in use" leaves --skip-hidden working.
-        if ($this->runOptions->isSkipHidden() && str_starts_with(basename($taskRunFile->getRealPath()), '.')) {
+        // turning off "check file in use" leaves --skip-hidden working. A file in an output temp
+        // directory is one the run's plan names, such as a copy that waits in Staged Files, and its
+        // name starts with a dot only to keep media servers from listing it.
+        if ($this->runOptions->isSkipHidden() && str_starts_with(basename($path), '.') && !TempDirectoryNames::isOutputTempDirectory(dirname($path))) {
             $this->logger->closeProgress();
             $this->logger->info('The hidden file is skipped.', LogCategory::forClass(self::class));
             return ProcessOutcome::skipped()->withReport(FileReport::summary(FileReport::REASON_HIDDEN));

@@ -106,8 +106,9 @@ Hide Output Files on and Extract Video does beside its source. Such a task decla
 on retires no row. Reconciliation finds the file on disk, `isIgnored()` does not cover it, and the
 row stays live.
 
-The app's own files never enter a library, whatever the toggle says.
-`ScanExclusionPolicy::isAppFile()` covers them.
+The app's own files never enter a Tabularr library, whatever the toggle says.
+`ScanExclusionPolicy::isAppFile()` covers them. Other apps have rules of their own, which
+[MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) measures.
 
 | The app's file | Told by |
 |---|---|

@@ -164,13 +164,13 @@ final class OutputTempPathProviderTest extends TestCase
 
     //  The name
 
-    public function testTheNameIsTheStemAnEightHexSuffixAndTheRealExtensionLast(): void
+    public function testTheNameIsADotTheStemAnEightHexSuffixAndTheRealExtensionLast(): void
     {
         $result = $this->provider()->forSource($this->source);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertMatchesRegularExpression(
-            '/^Movie\.2020\.[0-9a-f]{8}\.mkv$/',
+            '/^\.Movie\.2020\.[0-9a-f]{8}\.mkv$/',
             basename($result->getValue()),
         );
     }
@@ -191,7 +191,7 @@ final class OutputTempPathProviderTest extends TestCase
         @unlink($source);
 
         self::assertLessThanOrEqual(255, strlen($name));
-        self::assertMatchesRegularExpression('/^n+~[0-9a-f]{8}\.[0-9a-f]{8}\.mkv$/', $name);
+        self::assertMatchesRegularExpression('/^\.n+~[0-9a-f]{8}\.[0-9a-f]{8}\.mkv$/', $name);
     }
 
     public function testAForcedContainerReplacesTheExtensionAndStaysLast(): void
@@ -199,7 +199,7 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $this->provider()->forSource($this->source, 'mp4');
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertMatchesRegularExpression('/^Movie\.2020\.[0-9a-f]{8}\.mp4$/', basename($result->getValue()));
+        self::assertMatchesRegularExpression('/^\.Movie\.2020\.[0-9a-f]{8}\.mp4$/', basename($result->getValue()));
     }
 
     public function testTwoRequestsForOneSourceNeverCollide(): void
@@ -268,7 +268,7 @@ final class OutputTempPathProviderTest extends TestCase
 
         self::assertTrue($refused->isFailure());
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
-        self::assertStringStartsWith('Movie.2020.', basename($issued->getValue()));
+        self::assertStringStartsWith('.Movie.2020.', basename($issued->getValue()));
         self::assertStringEndsWith('.srt', $issued->getValue());
     }
 
@@ -327,7 +327,7 @@ final class OutputTempPathProviderTest extends TestCase
         self::assertTrue($refused->isFailure());
         self::assertStringContainsString('about 4 MB, was not written.', $refused->getMessage());
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
-        self::assertStringStartsWith('Movie.2020.', basename($issued->getValue()));
+        self::assertStringStartsWith('.Movie.2020.', basename($issued->getValue()));
     }
 
     /**
