@@ -157,3 +157,56 @@ describe("Escape in a text box of the dialog", () => {
         expect(closed).toEqual([]);
     });
 });
+
+describe("the edits a save was asked for", () => {
+    const cues = [{start: 0, end: 1000, text: "Hi.", from: "0:Hello."}];
+    const video = "embedded:9:uid:77";
+    const file = "external:9:/tv/Show/E01.en.srt";
+    const waiting = "staged:12:4:track:0";
+
+    /** Edits the three subtitles and saves them in two runs, a file in one and the videos in the other. */
+    function save() {
+        table.beginStep("edit", [video, file, waiting]);
+        [video, file, waiting].forEach((key) => table.setCues(key, cues));
+        table.setFingerprint(file, {size: 5, mtime: 6});
+        const unsaved = table.keepEdits([
+            {kind: "external", sources: [file], job: {job_id: 71}},
+            {kind: "embedded", sources: [video, waiting], job: {job_id: 72}},
+        ]);
+        table.endStep();
+        return unsaved;
+    }
+
+    it("come back in the next Edit step for each file the run did not write, with what was read of it", () => {
+        expect(save()).toBe(0);
+        table.beginStep("edit", [video, file, waiting]);
+        expect(table.restoreEdits()).toBe(0);
+
+        expect(table.settleEdits("71", [])).toBe(1);
+        expect(table.settleEdits("72", [{id: 9, path: "/tv/Show/E01.mkv"}])).toBe(1);
+        expect(table.restoreEdits()).toBe(2);
+        expect(table.cuesOf(file)).toEqual(cues);
+        expect(table.cuesOf(waiting)).toEqual(cues);
+        expect(table.cuesOf(video)).toBeNull();
+        expect(table.applySources().find((source) => source.key === file)?.fingerprint).toEqual({size: 5, mtime: 6});
+        expect(table.restoreEdits()).toBe(0);
+    });
+
+    it("are forgotten once the run wrote as many files as it was given, whatever it calls them", () => {
+        save();
+        expect(table.settleEdits("71", [{id: 30, path: "/tv/Show/E01.eng.srt"}])).toBe(0);
+        expect(table.settleEdits("72", [{id: 9, path: "/a"}, {id: 40, path: "/b"}])).toBe(0);
+        table.beginStep("edit", [video, file, waiting]);
+        expect(table.restoreEdits()).toBe(0);
+    });
+
+    it("are kept at once where no run was started for them", () => {
+        table.beginStep("edit", [video, file]);
+        table.setCues(video, cues);
+        table.setCues(file, cues);
+        expect(table.keepEdits([{kind: "external", sources: [file], job: null}, {kind: "embedded", sources: [video], job: {job_id: 72}}])).toBe(1);
+        table.beginStep("edit", [file]);
+        expect(table.restoreEdits()).toBe(1);
+        expect(table.cuesOf(file)).toEqual(cues);
+    });
+});

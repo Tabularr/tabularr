@@ -707,6 +707,39 @@ describe('the Edit Subtitles modal', () => {
         expect(post).not.toHaveBeenCalledWith(expect.stringContaining('/ui/subtitles/trash/waited'), expect.anything());
     });
 
+    it('says that a run of Edit left edits unsaved, and gives them back when Edit opens again', async () => {
+        const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Save 1 file</button></div>`;
+        const table = await import('app/subtitle-step-table');
+        const cues = [{start: 0, end: 1000, text: 'Hi.', from: '0:Hello.'}];
+        post.mockImplementation((url) => Promise.resolve(url === '/ui/subtitles/apply/edit'
+            ? new Response(JSON.stringify({ok: true, data: {routes: [{task_label: 'Edit Subtitle Files', kind: 'external', sources: ['1-a'], job: {job_id: 76}}], refused: []}}))
+            : (String(url).startsWith('/ui/subtitles/changed')
+                ? new Response(JSON.stringify({ok: true, data: {sentence: '', saved: []}}))
+                : new Response(step))));
+        const modal = mountModal();
+        chip('1-a').click();
+        const edit = document.createElement('button');
+        edit.dataset.action = 'subtitles.run-action';
+        edit.dataset.subtitleAction = 'edit';
+        edit.dataset.stepReady = '1';
+        button('name').after(edit);
+        edit.click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-step-slot="body"]').hidden).toBe(false));
+        const [key] = table.includedKeys();
+        table.setCues(key, cues);
+        modal.querySelector('[data-action="subtitles.apply"]').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-subtitle-body]').hidden).toBe(false));
+        expect(table.cuesOf(key)).toBeNull();
+
+        window.dispatchEvent(new CustomEvent('task-progress-event', {detail: JSON.stringify({task_job_id: 76, status: 'failed'})}));
+
+        await vi.waitFor(() => expect(document.querySelector('.toast--warning')?.textContent).toContain('The edits of 1 subtitle were not saved, and Edit shows them again when you open it.'));
+        edit.click();
+        await vi.waitFor(() => expect(table.cuesOf(key)).toEqual(cues));
+        expect(document.body.textContent).toContain('The edits that were not saved are back.');
+    });
+
     it('asks nothing about waiting files after a run that was not Move to Trash', async () => {
         const step = `<div data-step-part="header"></div><div data-step-part="body"></div>
             <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span><button data-action="subtitles.apply">Apply to 1 file</button></div>`;

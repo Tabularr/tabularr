@@ -25,7 +25,7 @@ import {
     WARN_EMPTY,
     WARN_OVERLAP,
 } from 'app/subtitle-step-edit';
-import {applySources, beginStep, setFocus} from 'app/subtitle-step-table';
+import {applySources, beginStep, setCues, setFocus} from 'app/subtitle-step-table';
 import {installActionDelegation} from 'app/actions';
 
 installActionDelegation();
@@ -192,5 +192,29 @@ describe('the panel', () => {
         root.querySelector('[data-action="subtitles.edit-undo"]').click();
 
         expect(applySources()[0].cues).toBeUndefined();
+    });
+
+    it('lets go of edits of a cue the subtitle no longer holds, and says so', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        setCues('external:1', [cue(1000, 2000, 'Hello there', '1000:Hello'), cue(5000, 6000, 'Inserted')]);
+        const root = panel([{key: '1000:Good day', start: 1000, end: 2000, text: 'Good day'}]);
+
+        paintEdit(root);
+
+        expect(root.querySelector('[data-edit-row="0"] textarea').value).toBe('Good day');
+        expect(applySources()[0].cues).toBeUndefined();
+        expect(document.body.textContent).toContain('This subtitle changed after you edited it, so the edits you had not saved no longer fit it.');
+    });
+
+    it('shows the edits a save did not write, where the subtitle still holds their cues', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        setCues('external:1', [cue(1000, 2000, 'Hello there', '1000:Hello'), cue(5000, 6000, 'Inserted')]);
+        const root = panel([{key: '1000:Hello', start: 1000, end: 2000, text: 'Hello'}, {key: '3000:Bye', start: 3000, end: 4000, text: 'Bye'}]);
+
+        paintEdit(root);
+
+        expect([...root.querySelectorAll('textarea')].map((box) => box.value)).toEqual(['Hello there', 'Inserted']);
     });
 });

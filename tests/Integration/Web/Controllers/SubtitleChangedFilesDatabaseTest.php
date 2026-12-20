@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Web\Controllers;
 
 use App\Core\Utils\NameMark;
+use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Batch\Results\TaskSkip;
 use App\Tasks\Execution\History\JobFileResult;
 use App\Tasks\Execution\History\JobListedFileRepository;
@@ -56,6 +57,34 @@ final class SubtitleChangedFilesDatabaseTest extends ControllerDatabaseTest
 
         $this->db->exec('DELETE FROM "runtime"."job_listed_files"');
         self::assertSame('', $this->sentence(), 'A run that left no changed file says nothing.');
+    }
+
+    /** The dialog keeps the edits of every file the run did not write, so only those it wrote are named as saved. */
+    public function testOnlyTheFilesTheRunWroteAreNamedAsSaved(): void
+    {
+        foreach ([4 => 'episode.en.srt', 5 => 'episode.fr.srt', 6 => 'episode.de.srt', 7 => 'episode.es.srt', 8 => 'episode.it.srt', 9 => 'episode.pt.srt'] as $id => $name) {
+            $this->subtitle($id, $name);
+        }
+        $files = $this->service(JobListedFileRepository::class);
+        self::assertTrue($files->seed(self::JOB, array_map(static fn(int $id): array => ['mediaFileId' => $id, 'path' => ''], range(4, 9)))->isSuccess());
+        self::assertTrue($files->resolveAll(self::JOB, [
+            new JobFileResult(4, 'evaluated', effect: JobFileEffect::Changed),
+            new JobFileResult(5, 'evaluated', effect: JobFileEffect::Staged),
+            new JobFileResult(6, 'failed'),
+            new JobFileResult(7, 'skipped'),
+            new JobFileResult(8, 'evaluated'),
+        ])->isSuccess());
+
+        $response = $this->service(SubtitleApplyController::class)->changedFiles(new Request('GET', '/ui/subtitles/changed', ['job' => (string) self::JOB]));
+        $json = json_decode($response->getBody(), true);
+
+        self::assertIsArray($json);
+        $data = $json['data'] ?? null;
+        self::assertIsArray($data);
+        self::assertSame([
+            ['id' => 4, 'path' => $this->libraryPath . '/Example/episode.en.srt'],
+            ['id' => 5, 'path' => $this->libraryPath . '/Example/episode.fr.srt'],
+        ], $data['saved'] ?? null);
     }
 
     public function testARequestWithNoRunIsRefused(): void

@@ -590,6 +590,12 @@ export function paintEdit(root, scrolled = 0) {
     const {cues: original} = sortCues(fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
+        const own = new Set(fileCues.map((cue) => cue.key));
+        if (cuesOf(key)?.some((cue) => cue.from !== "" && !own.has(cue.from))) {
+            setCues(key, null);
+            toast.warning("This subtitle changed after you edited it, so the edits you had not saved no longer fit it.");
+            requestStepRender();
+        }
         models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key))});
     }
     paintTable(root, key, scrolled);

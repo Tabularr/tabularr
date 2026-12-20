@@ -230,9 +230,12 @@
 }
 
 /* The waveform beside the list moves with every frame while the video plays. The list keeps its
-   painting to itself, so the browser does not go through each of its rows again for every one. */
+   painting to itself, so the browser does not go through each of its rows again for every one. Its
+   size comes from its grid area alone, never from its rows, so a letter typed in one of them has the
+   browser lay the list out once. Without that the panels around it ask for the list's size too, and
+   a list of 10,000 cues is laid out three times for each letter. */
 .sm-vl--edit .sm-vl-cues {
-    contain: paint;
+    contain: strict;
 }
 
 /* Edit beside a Large video: its buttons start at the video's upper edge, and the waveform takes

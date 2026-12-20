@@ -112,6 +112,69 @@ export function requestStepRender() {
     document.dispatchEvent(new CustomEvent(STEP_RENDER_EVENT));
 }
 
+/**
+ * The cue lists of the Edit step that a save was asked for, until its run has written them, by the
+ * subtitle. `job` is the run that writes the list, or empty once no run will.
+ *
+ * @type {Map<string, {job: string, cues: EditedCue[], fingerprint: {size: number, mtime: number} | undefined}>}
+ */
+const asked = new Map();
+
+/**
+ * Keeps every cue list the Edit step holds while its run saves it, so a run that fails, is stopped,
+ * or leaves a file loses no edit. A list whose run never started is kept from the start.
+ *
+ * @param {{kind?: string, sources?: string[], job?: {job_id?: unknown} | null}[]} routes what the Apply answered
+ * @returns {number} how many lists no run saves
+ */
+export function keepEdits(routes) {
+    let unsaved = 0;
+    step.cues.forEach((cues, key) => {
+        const job = String(routes.find((route) => route.job && route.sources?.includes(key))?.job?.job_id ?? "");
+        asked.set(key, {job, cues: cues.map((cue) => ({...cue})), fingerprint: step.fingerprints.get(key)});
+        unsaved += job === "" ? 1 : 0;
+    });
+    return unsaved;
+}
+
+/**
+ * Forgets the cue lists a run that has ended saved, and keeps every other one it was asked to save.
+ * A run that wrote as many files as it was given saved them all, and else a track counts as saved
+ * with its video and a file with its own path.
+ *
+ * @param {string} job
+ * @param {{id: number, path: string}[]} saved the files the run wrote
+ * @returns {number} how many lists the run did not save
+ */
+export function settleEdits(job, saved) {
+    const keys = Array.from(asked.keys()).filter((key) => asked.get(key)?.job === job);
+    const fileOf = (/** @type {string} */ key) => /^external:\d+:(.*)$/s.exec(key)?.[1] ?? /^\D+(\d+):/.exec(key)?.[1] ?? "";
+    const isWhole = new Set(keys.map(fileOf)).size <= saved.length;
+    const written = new Set(saved.flatMap((file) => [String(file.id), file.path]));
+    const left = keys.filter((key) => !isWhole && !written.has(fileOf(key)));
+    keys.filter((key) => !left.includes(key)).forEach((key) => asked.delete(key));
+    left.forEach((key) => Object.assign(asked.get(key) ?? {}, {job: ""}));
+    return left.length;
+}
+
+/**
+ * Puts the cue lists no run saved back into an Edit step that was just opened.
+ *
+ * @returns {number} how many subtitles got their edits back
+ */
+export function restoreEdits() {
+    const back = step.keys.filter((key) => asked.get(key)?.job === "");
+    back.forEach((key) => {
+        const kept = asked.get(key);
+        asked.delete(key);
+        setCues(key, kept?.cues ?? null);
+        if (kept?.fingerprint) {
+            setFingerprint(key, kept.fingerprint);
+        }
+    });
+    return back.length;
+}
+
 /** @returns {string} the action step 2 shows, or an empty string outside step 2 */
 export function stepAction() {
     return step.action;
