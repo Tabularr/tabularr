@@ -3861,7 +3861,8 @@ A library holds one row of a path, whatever letter case spells it. When a path m
 that holds a retired row of it from an earlier removal, the moved row stays the path's row, and the
 retired row is folded into it: the moved row takes the retired row's record of a first scan when it
 has none and a file row still lies under the path, and the retired row and its media server rows are
-deleted. A save of a library that holds a live row and a retired row of one path does the same, and
+deleted. Change Media Location does the same where a library moves back to a path it gave up. A save of
+a library that holds a live row and a retired row of one path does the same, and
 migration V317 folds every such pair an earlier move left.
 
 A path that is removed keeps its record on its removed row. A path added again at the same folder,

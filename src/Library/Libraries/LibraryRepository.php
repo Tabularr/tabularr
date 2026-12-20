@@ -1365,7 +1365,7 @@ class LibraryRepository
      * A library holds one row of a path. The rows of a path are matched without regard to letter
      * case, and when a library holds a live row and retired ones of a path, which a move into a
      * library that had retired the path left before, the live row is the path's row and the
-     * retired ones are folded into it, see {@see foldRetiredRows()}. Reviving a retired row beside
+     * retired ones are folded into it, see {@see RetiredPathRows::fold()}. Reviving a retired row beside
      * the live one would break the unique index of the live paths and fail the whole save.
      *
      * @param string $libraryName the library's name, which a failed write names to the reader
@@ -1393,7 +1393,7 @@ class LibraryRepository
         $existing = [];
         $retiredByKey = [];
         foreach ($existingResult->getValue() as $row) {
-            $key = strtolower(trim(RowCast::string($row['path'] ?? '')));
+            $key = RetiredPathRows::key(RowCast::string($row['path'] ?? ''));
             $candidate = [
                 'id'   => RowCast::int($row['id'] ?? 0),
                 'path' => trim(RowCast::string($row['path'] ?? '')),
@@ -1457,7 +1457,7 @@ class LibraryRepository
                     return LibrarySaveFailure::named($moveResult, $libraryName, $path);
                 }
 
-                $foldResult = $this->foldRetiredRows($movedRowId, [...($existingRow === null ? [] : [$existingRow['id']]), ...($retiredByKey[$key] ?? [])], $path);
+                $foldResult = RetiredPathRows::fold($this->sqliteStatementRunner, $this->logger, $movedRowId, [...($existingRow === null ? [] : [$existingRow['id']]), ...($retiredByKey[$key] ?? [])], $path);
                 if ($foldResult->isFailure()) {
                     return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
@@ -1495,7 +1495,7 @@ class LibraryRepository
                     return LibrarySaveFailure::named($updateResult, $libraryName, $path);
                 }
 
-                $foldResult = $this->foldRetiredRows(RowCast::int($existingRow['id']), $retiredByKey[$key] ?? [], $path);
+                $foldResult = RetiredPathRows::fold($this->sqliteStatementRunner, $this->logger, RowCast::int($existingRow['id']), $retiredByKey[$key] ?? [], $path);
                 if ($foldResult->isFailure()) {
                     return LibrarySaveFailure::named($foldResult, $libraryName, $path);
                 }
@@ -1621,80 +1621,6 @@ class LibraryRepository
         }
 
         return Result::success('Library paths synced.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * Folds the retired rows `$retiredIds` of a library's path into the row `$keptId` the library
-     * keeps for it, so the library holds one row of the path.
-     *
-     * The kept row takes the start of a first scan a retired row recorded when it has none and a
-     * file row still lies under the path, which is the rule a path added again follows, see
-     * docs/LIBRARY_SCAN_CONTRACT.md "Before a library's first scan has started". The retired rows
-     * and their media server rows are then deleted. Nothing else names a retired row: a file
-     * names its library, not its path row, and a rule that names a removed folder reads it as
-     * removed whether its row is kept or not. A live row in the list is left to the save, which
-     * retires it when the config no longer lists it.
-     *
-     * @param list<int> $retiredIds
-     * @return Result<null>
-     */
-    private function foldRetiredRows(int $keptId, array $retiredIds, string $path): Result
-    {
-        $retiredIds = array_values(array_diff(array_unique($retiredIds), [$keptId]));
-        if ($retiredIds === []) {
-            return Result::success('No retired row of the path to fold.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        $in = SqlFragment::placeholders($retiredIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        [$fileLo, $fileHi] = PathNormalizer::prefixRange($path);
-        $startResult = $this->sqliteStatementRunner->execute(
-            'UPDATE library_paths
-                SET first_scan_started_at = (SELECT MAX(retired.first_scan_started_at) FROM library_paths retired
-                                              WHERE retired.id IN (' . $in->sql . ') AND retired.deleted_at IS NOT NULL)
-              WHERE id = :kept_id
-                AND first_scan_started_at IS NULL
-                AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.file_path >= :file_lo AND mf.file_path < :file_hi)',
-            array_merge([
-                ':kept_id' => [$keptId, SQLITE3_INTEGER],
-                ':file_lo' => [$fileLo, SQLITE3_TEXT],
-                ':file_hi' => [$fileHi, SQLITE3_TEXT],
-            ], $in->bindings),
-            'foldRetiredRows first scan',
-            LogCategory::forClass(self::class),
-        );
-        if ($startResult->isFailure()) {
-            return $startResult;
-        }
-
-        $serversResult = $this->sqliteStatementRunner->execute(
-            'DELETE FROM library_path_media_servers
-              WHERE library_path_id IN (SELECT id FROM library_paths WHERE id IN (' . $in->sql . ') AND deleted_at IS NOT NULL)',
-            $in->bindings,
-            'foldRetiredRows media servers',
-            LogCategory::forClass(self::class),
-        );
-        if ($serversResult->isFailure()) {
-            return $serversResult;
-        }
-
-        $deleteResult = $this->sqliteStatementRunner->execute(
-            'DELETE FROM library_paths WHERE id IN (' . $in->sql . ') AND deleted_at IS NOT NULL',
-            $in->bindings,
-            'foldRetiredRows delete',
-            LogCategory::forClass(self::class),
-        );
-        if ($deleteResult->isFailure()) {
-            return $deleteResult;
-        }
-
-        $this->logger->info(sprintf(
-            'Folded %s of the library path "%s" into its row %d, so the library holds one row of it.',
-            CountFormatter::withNoun(count($retiredIds), 'retired row', 'retired rows'),
-            LogText::path($path),
-            $keptId,
-        ), LogCategory::forClass(self::class));
-
-        return Result::success('Retired rows of the path folded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

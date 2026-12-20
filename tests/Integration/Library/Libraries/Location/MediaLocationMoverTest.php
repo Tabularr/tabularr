@@ -297,13 +297,70 @@ final class MediaLocationMoverTest extends TestCase
     public function testARefusalNamesTheFirstRowsInTheWay(): void
     {
         $new = $this->newRoot;
-        $this->db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES (1, '{$new}/Old', '2026-10-01 00:00:00')");
+        $this->db->exec("INSERT INTO library_paths (library_id, path) VALUES (2, '{$new}/Old')");
+        $this->db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES (2, '{$new}/Gone', '2026-10-01 00:00:00')");
         $this->db->exec("INSERT INTO media_titles (title_path, created_at, updated_at) VALUES ('{$new}/Music/A', '2026-10-27', '2026-10-27'), ('{$new}/Music/B', '2026-10-27', '2026-10-27')");
         $this->insertFile($new . '/Music/A/01.mp3', 1, 1, false);
 
         $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
 
         self::assertSame([$new . ' already holds 1 file, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
+    }
+
+    /**
+     * A path that a person removed from a library holds no name, so a library moves back to a location
+     * it once had. The moved row then takes the place of the removed one, as it does when a person adds
+     * the path in the library's dialog: it keeps its own first scan and media servers, and takes the
+     * start of a first scan from the removed row only when it has none. A removed row of another
+     * library stays as it is.
+     */
+    public function testALibraryMovesBackToAPathThatWasRemovedFromIt(): void
+    {
+        $new = $this->newRoot;
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path, deleted_at, first_scan_started_at) VALUES
+            (21, 1, '{$new}/Music', '2026-10-01 00:00:00', '2026-09-01 00:00:00'),
+            (22, 2, '{$new}/Music', '2026-10-01 00:00:00', '2026-09-02 00:00:00'),
+            (23, 1, '{$new}/Retired', '2026-09-30 00:00:00', NULL)");
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type, enabled, address, port, api_key) VALUES (6, 'plex_main', 'Plex', 'plex', 1, 'plex.invalid', 32400, ''), (7, 'emby_main', 'Emby', 'emby', 1, 'emby.invalid', 8096, '')");
+        $this->db->exec('INSERT INTO library_path_media_servers (library_path_id, connection_id) VALUES (21, 6), (21, 7), (1, 6)');
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+        self::assertSame([], $preview->refusals);
+        self::assertSucceeded($this->mover()->move($this->move(self::OLD, $new)));
+
+        self::assertSame([
+            [1, 1, $new . '/Music', null, '2026-09-01 00:00:00'],
+            [2, 2, '/srv/library/media2/Other', null, null],
+            [22, 2, $new . '/Music', '2026-10-01 00:00:00', '2026-09-02 00:00:00'],
+            [23, 1, $new . '/Retired', '2026-09-30 00:00:00', null],
+        ], $this->rows('SELECT id, library_id, path, deleted_at, first_scan_started_at FROM library_paths ORDER BY id'));
+        self::assertSame([[1, 6]], $this->rows('SELECT library_path_id, connection_id FROM library_path_media_servers'), 'The servers are those of the moved path.');
+    }
+
+    /** The first scan and the media servers of the moved path are its own where it has them. */
+    public function testAMovedPathKeepsItsOwnFirstScan(): void
+    {
+        $this->db->exec("UPDATE library_paths SET first_scan_started_at = '2026-10-02 00:00:00', first_scanned_at = '2026-10-03 00:00:00' WHERE id = 1");
+        $this->db->exec("INSERT INTO library_paths (id, library_id, path, deleted_at, first_scan_started_at) VALUES (21, 1, '{$this->newRoot}/Music', '2026-10-01 00:00:00', '2026-11-01 00:00:00')");
+
+        self::assertSucceeded($this->mover()->move($this->move(self::OLD, $this->newRoot)));
+
+        self::assertSame([[1, '2026-10-02 00:00:00', '2026-10-03 00:00:00']], $this->rows("SELECT id, first_scan_started_at, first_scanned_at FROM library_paths WHERE path = '{$this->newRoot}/Music'"));
+    }
+
+    /** What stands at a removed path refuses the move as it did: a title, a live file, and the same path in use by another library. */
+    #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO media_titles (title_path, created_at, updated_at) VALUES ('{new}/Music/A', '2026-10-27', '2026-10-27')", '0 files, 1 title, and 0 library paths', '/Music/A'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('{new}/Music/a.mp3', 'a.mp3', 'mp3', 1, 1, '2026-10-27')", '1 file, 0 titles, and 0 library paths', '/Music/a.mp3'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO library_paths (library_id, path) VALUES (2, '{new}/Music')", '0 files, 0 titles, and 1 library path', '/Music'])]
+    public function testWhatStandsAtARemovedPathStillRefusesTheMove(string $standing, string $counts, string $example): void
+    {
+        $new = $this->newRoot;
+        $this->db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES (1, '{$new}/Music', '2026-10-01 00:00:00')");
+        $this->db->exec(str_replace('{new}', $new, $standing));
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+
+        self::assertSame($new . ' already holds ' . $counts . ' in the index, such as ' . $new . $example . ', so the move would leave two rows for one file.', $preview->refusals[0] ?? '');
     }
 
     /**

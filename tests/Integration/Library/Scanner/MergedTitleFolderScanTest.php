@@ -156,6 +156,28 @@ final class MergedTitleFolderScanTest extends TestCase
         self::assertSame([$second, $third], [$this->mergedInto($first), $this->mergedInto($second)]);
     }
 
+    /**
+     * A title folder takes a name that was a path of a library once, whether a task renames it or a task
+     * meets a file of a folder that was renamed already, because a removed path holds no name (824 2).
+     */
+    public function testAFolderTakesTheNameOfARemovedLibraryPath(): void
+    {
+        $this->writeAt($this->root . '/Movies/Heat (1995)/Heat.mkv');
+        $this->scan();
+        $title = $this->titleAt('Movies/Heat (1995)');
+        foreach (['Heat A', 'Heat A/Extras'] as $removed) {
+            $this->db?->exec("INSERT INTO library_paths (library_id, path, deleted_at) SELECT MIN(id), '{$this->root}/Movies/{$removed}', '2026-10-01 00:00:00' FROM libraries");
+        }
+
+        $this->renamedByTabularr('Movies/Heat (1995)', 'Movies/Heat A');
+
+        self::assertSame([$title => 'Movies/Heat A'], $this->titleFolders());
+        $this->scan();
+        self::assertSame([$title => 'Movies/Heat A'], $this->titleFolders());
+        self::assertSame([['Movies/Heat A/Heat.mkv', $title]], array_values($this->liveFiles()));
+        self::assertSame(2, RowCast::int($this->value('SELECT COUNT(*) FROM library_paths WHERE deleted_at IS NOT NULL')), 'The removed paths stay as they were.');
+    }
+
     /** A name held by another title, or by a title merged into another title, stays taken. */
     public function testANameAnotherTitleHoldsStaysTaken(): void
     {

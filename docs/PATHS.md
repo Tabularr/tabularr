@@ -343,6 +343,16 @@ describes. A title that is merged into one that moves, and whose stored folder i
 goes to, is the same title, so it does not refuse the move and gets the folder the move leaves, as
 docs/MEDIA_IDENTITY.md "A folder that takes back a name its title left" says.
 
+A folder that a person removed from a library keeps a retired row in `library_paths`, which names
+nothing, so `conflictsUnder()` counts only the library paths in use, and a library moves back to a
+location it once had. The same count decides whether a title folder may take a new name, for Rename
+Title Folders from Template, for a folder Sonarr or Radarr renamed, and for `MovedTitleClaims`. After
+the rewrite, a retired row that names a moved path of the same library is folded into the moved row by
+`RetiredPathRows::fold()`, as the library's dialog does when the folder is added there again. The moved
+row keeps its media servers and its record of a first scan, and takes the start of a first scan from
+the retired row only when it has none and a file row lies under the path. A retired row of another
+library stays as it is.
+
 Connection mappings follow. A mapping whose local side lies under the old prefix takes the new
 prefix, a connection bound to a moved library path with no mapping for the old prefix gains one
 from the old prefix to the new, and a mapping whose two sides end up equal is removed. The

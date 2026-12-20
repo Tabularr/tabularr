@@ -17,6 +17,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LibraryOfPathSql;
+use App\Library\Libraries\RetiredPathRows;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 
@@ -163,7 +164,8 @@ class MediaLocationMoveRepository
 
     /**
      * The rows already standing at or under `$prefix` that would collide with a move of
-     * `$movingFrom` into it: live files, titles, which are unique by path, and library paths.
+     * `$movingFrom` into it: live files, titles, which are unique by path, and library paths in use.
+     * A path that was removed from its library names nothing, so it holds no place.
      *
      * A title merged into a title that moves with the folder is no collision, because both are the
      * same title and the merged one only still has the folder the title came from. {@see rewrite()}
@@ -185,7 +187,7 @@ class MediaLocationMoveRepository
         if ($merged->isFailure()) {
             return $merged;
         }
-        $libraryPaths = $this->countRows('library_paths', 'path', $prefix, false);
+        $libraryPaths = $this->countRows('library_paths', 'path', $prefix, true);
         if ($libraryPaths->isFailure()) {
             return $libraryPaths;
         }
@@ -212,7 +214,7 @@ class MediaLocationMoveRepository
         $leftOut = array_fill_keys($merged->getValue(), true);
         [$lo, $hi] = PathNormalizer::prefixRange($prefix);
         $examples = [];
-        foreach ([['library_paths', 'path', false], ['media_titles', 'title_path', false], ['media_files', 'file_path', true]] as [$table, $column, $liveOnly]) {
+        foreach ([['library_paths', 'path', true], ['media_titles', 'title_path', false], ['media_files', 'file_path', true]] as [$table, $column, $liveOnly]) {
             $name = SqlIdentifier::quote($column);
             $rows = $this->runner->fetchAll(
                 'SELECT ' . $name . ' AS path FROM ' . SqlIdentifier::quote($table)
@@ -639,6 +641,11 @@ class MediaLocationMoveRepository
             $counts[$table . '.' . $column] = $changed->getValue();
         }
 
+        $folded = $this->foldRemovedPathsUnder($move->newPrefix);
+        if ($folded->isFailure()) {
+            return $folded;
+        }
+
         foreach (self::JSON_COLUMNS as [$table, $keyColumn, $jsonColumn]) {
             $changed = $this->rewriteJsonColumn($table, $keyColumn, $jsonColumn, $move);
             if ($changed->isFailure()) {
@@ -677,6 +684,46 @@ class MediaLocationMoveRepository
         $counts['runtime.directory_write_probes.path'] = $probes->getValue();
 
         return Result::successWithArray($counts, 'Stored paths moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Leaves each library one row of every path at or under `$prefix`, where a moved row came to a
+     * path that was removed from the same library before. The row in use stays, or the newest where
+     * none is, and the removed ones are folded into it as a save of the library folds them, see
+     * {@see RetiredPathRows::fold()}.
+     *
+     * @return Result<null>
+     */
+    private function foldRemovedPathsUnder(string $prefix): Result
+    {
+        [$lo, $hi] = PathNormalizer::prefixRange($prefix);
+        $rows = $this->runner->fetchAll(
+            'SELECT id, library_id, path FROM library_paths
+              WHERE path = :prefix OR (path >= :lo AND path < :hi)
+              ORDER BY deleted_at IS NOT NULL, id DESC',
+            [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'foldRemovedPathsUnder',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $idsByPath = [];
+        $paths = [];
+        foreach ($rows->getValue() as $row) {
+            $path = RowCast::string($row['path'] ?? '');
+            $key = RowCast::int($row['library_id'] ?? 0) . ' ' . RetiredPathRows::key($path);
+            $paths[$key] ??= $path;
+            $idsByPath[$key][] = RowCast::int($row['id'] ?? 0);
+        }
+        foreach ($idsByPath as $key => $ids) {
+            $folded = RetiredPathRows::fold($this->runner, $this->logger, $ids[0], array_slice($ids, 1), $paths[$key]);
+            if ($folded->isFailure()) {
+                return $folded;
+            }
+        }
+
+        return Result::success('Each library holds one row of a path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -761,8 +808,8 @@ class MediaLocationMoveRepository
     }
 
     /**
-     * Counts the rows of one column at or under `$prefix`, live files only when `$liveOnly`,
-     * which is a `media_files` read and names {@see LIVE_FILES_INDEX}.
+     * Counts the rows of one column at or under `$prefix`, without the deleted ones when
+     * `$liveOnly`, which a `media_files` read takes from {@see LIVE_FILES_INDEX}.
      *
      * @return Result<int>
      */
@@ -771,7 +818,7 @@ class MediaLocationMoveRepository
         [$lo, $hi] = PathNormalizer::prefixRange($prefix);
         $name = SqlIdentifier::quote($column);
 
-        $source = SqlIdentifier::quote($table) . ($liveOnly ? ' INDEXED BY ' . SqlIdentifier::quote(self::LIVE_FILES_INDEX) : '');
+        $source = SqlIdentifier::quote($table) . ($liveOnly && $table === 'media_files' ? ' INDEXED BY ' . SqlIdentifier::quote(self::LIVE_FILES_INDEX) : '');
 
         return $this->runner->fetchScalarInt(
             /* sql-identifier: $source joins SqlIdentifier::quote() of the table and of LIVE_FILES_INDEX */
