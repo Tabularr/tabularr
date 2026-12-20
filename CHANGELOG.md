@@ -1474,19 +1474,19 @@ All notable changes to this project are documented here. The format follows
   with no other change is Blocked, so you find it. Embed Subtitles told an MP4 whose only text
   subtitle file is in another language that an MP4 takes text subtitles only, and now names the
   language it looked for.
-- **Files — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
+- **Library — A renamed video's subtitles and other sidecars keep their whole ending on a Mac.** An accented
   letter can be stored in two ways, and where the video used one and its subtitle the other, a rename
   with Rename Sidecars on cut the subtitle's name in the wrong place, so `Amélie.en.srt` could become
   `New Name1).en.srt` or `New Namen.srt`. The ending is now kept as it is, and the same holds on a
   drive that ignores letter case for a letter that is longer in capitals.
-- **Player — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one with
+- **UI — An HEVC video in an MKV plays to its end in Safari and in the Mac app, and an H.264 one with
   open GOPs plays in every browser.** An HEVC video made with x265's own settings stopped about two
   seconds after it started, and a seek never found its picture. In another browser that plays HEVC, it
   lost a few pictures at each keyframe. An H.264 video whose keyframes depend on the pictures before
   them, as many recordings of a broadcast have, stopped at its second keyframe wherever Tabularr sends
   it in parts, such as an MKV in Safari or one with Dolby Digital sound in Chrome. Both now play, and a
   seek lands where you ask.
-- **Files — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
+- **Library — Renaming a folder in letter case alone works on Windows, on a Mac, and on a share that ignores
   letter case.** Renaming `the office` to `The Office` ended with "File is already in the destination
   folder" for every file, and the folder kept its name. The folder is now renamed, with everything in
   it, and Undo Move puts the old letter case back.
