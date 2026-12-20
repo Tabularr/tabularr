@@ -71,6 +71,8 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         // original back or added a file it made, and the outputs it left in Staged Files.
         $this->db->exec('CREATE TABLE media_file_events (id INTEGER PRIMARY KEY AUTOINCREMENT, media_file_id INTEGER NOT NULL, new_media_file_id INTEGER, job_id INTEGER, task_key TEXT, kind TEXT NOT NULL, details_json TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)');
         $this->db->exec('CREATE TABLE staged_outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL, media_file_id INTEGER NOT NULL, outputs_json TEXT NOT NULL)');
+        // A rejected row reads whether the task still skips its file from the task's processed memory.
+        $this->db->exec('CREATE TABLE task_processed_files (task_key TEXT NOT NULL, media_file_id INTEGER NOT NULL, status TEXT NOT NULL, job_id INTEGER, updated_at TEXT, PRIMARY KEY (task_key, media_file_id))');
 
         // Main-DB jobs table (normally created by SchemaMigrator).
         $this->db->exec("CREATE TABLE IF NOT EXISTS jobs (
@@ -848,6 +850,36 @@ final class TaskFileHistoryRepositoryTest extends TestCase
 
         self::assertSame(5, $rows[601]['retried_in_job_id']);
         self::assertNull($rows[602]['retried_in_job_id']);
+    }
+
+    /**
+     * A row whose staged output a person rejected reads whether its task still skips the file, from
+     * the task's processed memory, so the row offers Allow Again exactly while the skip stands. Any
+     * other status of the memory, another task's skip, and a row that was not rejected read 0.
+     */
+    public function testARejectedRowReadsWhetherItsTasksSkipOfTheFileStands(): void
+    {
+        $this->db->exec("INSERT INTO media_files (id, file_path, filename, file_extension)
+            VALUES (631, '/movies/skipped.mkv', 'skipped.mkv', 'mkv'),
+                   (632, '/movies/kept.mkv', 'kept.mkv', 'mkv'),
+                   (633, '/movies/other-task.mkv', 'other-task.mkv', 'mkv'),
+                   (634, '/movies/staged.mkv', 'staged.mkv', 'mkv')");
+        $this->db->exec("INSERT INTO \"runtime\".\"job_files\" (job_id, media_file_id, status, effect)
+            VALUES (1, 631, 'evaluated', 'rejected'), (1, 632, 'evaluated', 'rejected'),
+                   (1, 633, 'evaluated', 'rejected'), (1, 634, 'evaluated', 'staged')");
+        $this->db->exec("INSERT INTO task_processed_files (task_key, media_file_id, status, job_id)
+            VALUES ('test-task', 631, 'rejected', 1), ('test-task', 632, 'success', 1),
+                   ('another-task', 633, 'rejected', 7), ('test-task', 634, 'rejected', 1)");
+
+        $rows = $this->monitorRowsByFile();
+
+        self::assertSame(1, $rows[631]['skip_stands']);
+        self::assertSame(0, $rows[632]['skip_stands']);
+        self::assertSame(0, $rows[633]['skip_stands']);
+        self::assertSame(0, $rows[634]['skip_stands']);
+
+        $this->db->exec("DELETE FROM task_processed_files WHERE task_key = 'test-task' AND media_file_id = 631");
+        self::assertSame(0, $this->monitorRowsByFile()[631]['skip_stands']);
     }
 
     /** An original put back after the run marks its row restored, and one put back before the run does not. */
