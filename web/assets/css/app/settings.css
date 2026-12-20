@@ -762,6 +762,18 @@
     display: none;
 }
 
+/* The status lines of Copy Formats from Sonarr and Copy Formats from Radarr, which open the Naming
+   Formats card under the section header that holds the buttons. An empty line takes no room, a
+   line that says something stands as far from the top of the card as a row does, and a second one
+   stands close under the first. */
+.filename-layout-pull-statuses > .filename-layout-pull-status:not(:empty) {
+    margin-top: var(--space-7);
+}
+
+.filename-layout-pull-status:not(:empty) + .filename-layout-pull-status:not(:empty) {
+    margin-top: var(--space-3);
+}
+
 .js-version-tag-field:is(textarea) {
     overflow-y: hidden;
 }

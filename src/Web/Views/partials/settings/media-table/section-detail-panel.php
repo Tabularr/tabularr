@@ -3,11 +3,12 @@ declare(strict_types=1);
 use App\Web\Presenters\MediaComparisonTable;
 use App\Web\Presenters\MediaFolderFilesTable;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SettingsValueLabels;
 
 /**
- * Media Panel settings describe the side panel for a selected row.
+ * Media Panel settings describe the panel that opens above the table for a selected row.
  * All variables and closures below are inherited from the page.
  *
  * @var callable(string): (string|null) $val Stored value for a config key (null when unset).
@@ -50,7 +51,7 @@ use App\Web\Services\SettingsValueLabels;
                     $current = $def('ui.title_tags_in_detail');
                 }
                 ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.title_tags_in_detail",
                         "options" => $tagModes,
                         "value" => $current,
@@ -65,7 +66,7 @@ use App\Web\Services\SettingsValueLabels;
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.title_tags_order_in_detail') ?? $def('ui.title_tags_order_in_detail')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.title_tags_order_in_detail",
                         "options" => [
                                 ["value" => "manual_first", "label" => "Manual Tags First"],
@@ -93,7 +94,7 @@ use App\Web\Services\SettingsValueLabels;
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.show_banner_in_detail') ?? $def('ui.show_banner_in_detail')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute(["name" => "ui.show_banner_in_detail", "options" => [["value" => "none", "label" => "None"], ["value" => "banner", "label" => "Banner"], ["value" => "fanart", "label" => "Fanart"]], "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.show_banner_in_detail", "options" => [["value" => "none", "label" => "None"], ["value" => "banner", "label" => "Banner"], ["value" => "fanart", "label" => "Fanart"]], "value" => $current]) ?>"></div>
             </div>
         </div>
 
@@ -138,7 +139,7 @@ use App\Web\Services\SettingsValueLabels;
                 <span class="settings-row-desc"><?= OptionName::html('Full') ?> draws the band 122 px tall, with tabs that open the sheet, and <?= OptionName::html('Slim') ?> draws it as one line 44 px tall, whether it shows the library, a file, or a selection, so the table stays where it is when you click a row or clear the selection. On the slim line, the <?= OptionName::html('Explore Library') ?> button still opens the library's drawer under it, and the band options button beside it sets the band back to <?= OptionName::html('Full') ?>.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.media_panel_band",
                         "options" => $bandOptions,
                         "value" => $choice('ui.media_panel_band', $bandOptions),
@@ -172,7 +173,7 @@ use App\Web\Services\SettingsValueLabels;
                 <span class="settings-row-desc">The band's folder line shows the folder the choice names, and <?= OptionName::html('Off') ?> leaves the line out.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.media_panel_location",
                         "options" => $locationOptions,
                         "value" => $choice('ui.media_panel_location', $locationOptions),
@@ -246,7 +247,7 @@ use App\Web\Services\SettingsValueLabels;
                 <span class="settings-row-desc">The columns that the <?= OptionName::html('Episodes') ?> and <?= OptionName::html('Tracklist') ?> panes show for comparison. The <?= OptionName::html('Columns') ?> menu above those panes changes the same choice, which is kept separate from the media table's column preset.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.media_panel_episode_columns",
                         "options" => $comparisonColumns,
                         "value" => $val('ui.media_panel_episode_columns') ?? $def('ui.media_panel_episode_columns'),
@@ -263,7 +264,7 @@ use App\Web\Services\SettingsValueLabels;
                 <span class="settings-row-desc">The columns the selection band's <?= OptionName::html('Files') ?> pane compares when two or more rows are selected.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.media_panel_selection_columns",
                         "options" => $comparisonColumns,
                         "value" => $val('ui.media_panel_selection_columns') ?? $def('ui.media_panel_selection_columns'),
@@ -280,7 +281,7 @@ use App\Web\Services\SettingsValueLabels;
                 <span class="settings-row-desc">The columns a folder's <?= OptionName::html('Files') ?> pane lists beside each file's name: what each file is on disk, its subtitles and artwork included. The <?= OptionName::html('Columns') ?> menu over the list changes the same choice.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.media_panel_folder_files_columns",
                         "options" => $folderFileColumns,
                         "value" => $val('ui.media_panel_folder_files_columns') ?? $def('ui.media_panel_folder_files_columns'),

@@ -144,8 +144,10 @@ final class SettingsRegistry
         'path_nav_recent_paths' => ['type' => 'json', 'category' => 'path_nav', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
         'path_nav_tag_pins' => ['type' => 'json', 'category' => 'path_nav', 'default' => '[]', 'store' => self::STORE_DB, 'internal' => true],
         // What Edit Subtitles remembers between openings: its three kind filters, its language
-        // filter, the tree columns it shows, whether its preview column is folded, and the size of
-        // step 2's video. Cover keeps a size of its own. Empty is each action's own size.
+        // filter, the tree columns it shows, whether its preview column is folded, the size of
+        // step 2's video, and Auto Scroll of the Edit step. Cover keeps a size of its own. Empty is
+        // each action's own size.
+        'subtitle_manager.auto_scroll' => ['type' => 'bool', 'category' => 'ui', 'default' => '1', 'store' => self::STORE_DB, 'internal' => true],
         'subtitle_manager.columns' => ['type' => 'string', 'category' => 'ui', 'default' => 'language,flags,format,cues,status', 'store' => self::STORE_DB, 'internal' => true],
         'subtitle_manager.cover_video_size' => ['type' => 'string', 'category' => 'ui', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],
         'subtitle_manager.language' => ['type' => 'string', 'category' => 'ui', 'default' => '', 'store' => self::STORE_DB, 'internal' => true],

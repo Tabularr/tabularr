@@ -77,6 +77,21 @@ async function edited() {
 }
 
 describe('a change in the Edit step', () => {
+    it('leaves the list where it was scrolled when the first edit has the server draw the step again', () => {
+        const root = panel();
+        const list = root.querySelector('[data-edit-table]');
+        // The new step's list is empty until it is painted, so it could not be scrolled before.
+        let top = 0;
+        Object.defineProperty(list, 'scrollTop', {configurable: true, get: () => top, set: (value) => {
+            top = list.querySelector('[data-edit-row]') ? value : 0;
+        }});
+        list.replaceChildren();
+
+        paintEdit(root, 4200);
+
+        expect(top).toBe(4200);
+    });
+
     it('draws again only the row whose text changed, and the measures of the row before it', async () => {
         const root = await edited();
         const before = rows(root);

@@ -46,7 +46,7 @@ Come here when files you don't want, such as `.nfo` files or sample clips, show 
 
 ## Two questions for each file
 
-The page asks two questions about every file a scan finds. *Indexing Scope* decides whether the file is added to the library at all. *Metadata Enrichment* decides whether MediaInfo reads a file in the library and whether it is matched with Sonarr, Radarr, Lidarr, and the media servers. A file left out of enrichment still shows in the table, without tracks or metadata.
+The page asks two questions about every file a scan finds. *Indexing Scope* decides whether the file is added to the library at all. *MediaInfo and Matching* decides whether MediaInfo reads a file in the library and whether it is matched with Sonarr, Radarr, Lidarr, and the media servers. A file it leaves out still shows in the table, without tracks or metadata.
 
 In each section, the list of extensions to keep is applied first, and the exclusions are applied on top. An extension in both lists is left out.
 
@@ -54,7 +54,7 @@ In each section, the list of extensions to keep is applied first, and the exclus
 
 | Setting | What it does |
 |---|---|
-| {setting:skip_hidden} | Leaves out dot files, and dot folders inside a title, as Sonarr and Radarr do. Tasks skip dot files too. A title whose name starts with a dot, such as `.hack SIGN`, is still indexed. Files a task wrote as hidden are left out too, such as the ones {task:180b9ff0} writes with *Hide Output Files* on. Turning it on doesn't remove any file already in the library, because a hidden file that already has a row keeps it. On unless you turn it off. |
+| {setting:skip_hidden} | Leaves out dot files, and dot folders inside a title, as Sonarr and Radarr do. Tasks skip dot files too. A title whose name starts with a dot, such as `.hack SIGN`, is still indexed. Files Tabularr wrote as hidden are left out too, such as the ones {task:180b9ff0} writes with *Hide Output Files* on. Turning it on doesn't remove any file already in the library, because a hidden file that already has a row keeps it. On unless you turn it off. |
 | {setting:library.index.only_extensions} | Only files with one of these extensions are added to the library, and an indexed file without one is removed at the next scan. Blank, the default, indexes every file. |
 | {setting:library.exclude.ignore_extensions} | Files with one of these extensions are kept out of the library, and an indexed one is removed at the next scan. |
 | {setting:library.exclude.ignore_patterns} | Files whose path matches one of these patterns are kept out of the library, and an indexed one is removed at the next scan. One pattern per line. Blank on a new install. |
@@ -68,7 +68,7 @@ Some files are never read, whatever these settings say:
 - Tabularr's own files: everything in a `.trash` or `.tmp` folder, everything in the folder that {setting:trash_dir}, {setting:temp_dir}, or {setting:transcode_dir} points to when it is inside a library, however the path is written, and any file whose name ends in `.trashed`
 - a recycle bin, a snapshot folder, and the folders an operating system keeps beside the media, such as `#recycle`, `@eaDir`, or `System Volume Information`
 
-## Metadata Enrichment
+## MediaInfo and Matching
 
 | Setting | What it does |
 |---|---|
@@ -89,7 +89,7 @@ A pattern matches the whole path:
 
 ### Extension Groups
 
-An extension group is a named list of extensions that a field takes in one word. An extension field takes extensions such as `nfo, txt`, and extension groups written as `@name`, such as `@video`. The *Extension Groups* section, under *Metadata Enrichment*, lists every group with its extensions. *Edit* changes a group, even a built-in one, and *Add* makes your own. A `@name` that isn't a group can't be saved. When a group's new list would hide files already in the library, through one of the fields above that uses the group, saving says how many first and asks. The *Auto Tagging* rules on {page:Settings.Tags} name groups too, such as `@video, @disc`. Saving a shorter list, deleting a group, or resetting a built-in group to a shorter list asks first when a rule names the group, and lists those rules. A rule set to *Maintain* takes its tag off a title whose files it no longer looks at, at the next {task:15411cb5} run. A rule whose group is deleted leaves every title it looks at undecided, and keeps the tags it gave, until you change the extensions in its sentence.
+An extension group is a named list of extensions that a field takes in one word. An extension field takes extensions such as `nfo, txt`, and extension groups written as `@name`, such as `@video`. The *Extension Groups* section, under *MediaInfo and Matching*, lists every group with its extensions. *Edit* changes a group, even a built-in one, and *Add* makes your own. A `@name` that isn't a group can't be saved. When a group's new list would hide files already in the library, through one of the fields above that uses the group, saving says how many first and asks. The *Auto Tagging* rules on {page:Settings.Tags} name groups too, such as `@video, @disc`. Saving a shorter list, deleting a group, or resetting a built-in group to a shorter list asks first when a rule names the group, and lists those rules. A rule set to *Maintain* takes its tag off a title whose files it no longer looks at, at the next {task:15411cb5} run. A rule whose group is deleted leaves every title it looks at undecided, and keeps the tags it gave, until you change the extensions in its sentence.
 
 ## New Library Paths
 

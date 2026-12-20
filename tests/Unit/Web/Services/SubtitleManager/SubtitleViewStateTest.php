@@ -22,6 +22,7 @@ final class SubtitleViewStateTest extends TestCase
             ['subtitle_manager.show_embedded', false],
             ['subtitle_manager.show_image_based', true],
             ['subtitle_manager.preview_collapsed', false],
+            ['subtitle_manager.auto_scroll', true],
         ]);
         $config->method('settingString')->willReturnMap([
             ['subtitle_manager.language', 'ES'],
@@ -31,7 +32,7 @@ final class SubtitleViewStateTest extends TestCase
         ]);
 
         self::assertSame(
-            ['external' => true, 'embedded' => false, 'image_based' => true, 'preview_collapsed' => false, 'language' => 'es', 'columns' => ['flags', 'status'], 'video_size' => 'small', 'cover_video_size' => ''],
+            ['external' => true, 'embedded' => false, 'image_based' => true, 'preview_collapsed' => false, 'auto_scroll' => true, 'language' => 'es', 'columns' => ['flags', 'status'], 'video_size' => 'small', 'cover_video_size' => ''],
             $this->state($config, self::createStub(AppSettingsRepository::class))->read(),
         );
     }
@@ -56,7 +57,7 @@ final class SubtitleViewStateTest extends TestCase
     {
         $writes = [];
         $settings = $this->createMock(AppSettingsRepository::class);
-        $settings->expects(self::exactly(7))->method('upsertRaw')->willReturnCallback(static function (string $key, string $value) use (&$writes): Result {
+        $settings->expects(self::exactly(8))->method('upsertRaw')->willReturnCallback(static function (string $key, string $value) use (&$writes): Result {
             $writes[] = [$key, $value];
 
             return Result::successWithBool(true);
@@ -70,6 +71,7 @@ final class SubtitleViewStateTest extends TestCase
         self::assertTrue($state->write('columns', 'cues, language ,nothing')->isSuccess());
         self::assertTrue($state->write('video_size', 'large')->isSuccess());
         self::assertTrue($state->write('cover_video_size', 'hidden')->isSuccess());
+        self::assertTrue($state->write('auto_scroll', '0')->isSuccess());
 
         self::assertSame([
             ['subtitle_manager.show_embedded', '0'],
@@ -79,6 +81,7 @@ final class SubtitleViewStateTest extends TestCase
             ['subtitle_manager.columns', 'language,cues'],
             ['subtitle_manager.video_size', 'large'],
             ['subtitle_manager.cover_video_size', 'hidden'],
+            ['subtitle_manager.auto_scroll', '0'],
         ], $writes);
     }
 

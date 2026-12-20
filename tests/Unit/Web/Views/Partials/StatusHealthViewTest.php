@@ -67,6 +67,24 @@ final class StatusHealthViewTest extends TestCase
         );
     }
 
+    /**
+     * An issue's help, such as what fails until the connections answer, opens from a help icon
+     * after the message, so the message holds only the fault, and a row without help has no icon.
+     */
+    public function testAnIssuesHelpOpensFromAnIconAfterItsMessage(): void
+    {
+        $issue = new HealthIssue('connections.unavailable', HealthSeverity::Warning, 'Lidarr is unavailable', 'Lidarr has not answered since 2026-12-19 14:55:00.', helpTitle: 'What Fails Until It Answers', help: ['Syncs fail.', 'This item clears.']);
+
+        $html = $this->render([$issue]);
+
+        self::assertStringContainsString(
+            '<span class="status-health-message">Lidarr has not answered since 2026-12-19 14:55:00. <button type="button" class="help-icon" data-help data-help-title="What Fails Until It Answers"',
+            $html,
+        );
+        self::assertStringContainsString('<span class="help-popover-line">Syncs fail.</span><span class="help-popover-line">This item clears.</span>', $html);
+        self::assertStringNotContainsString('help-icon', $this->render([$this->warning()]));
+    }
+
     public function testHealthyStateRendersAsOneGreenLine(): void
     {
         $xpath = $this->xpath($this->render([]));

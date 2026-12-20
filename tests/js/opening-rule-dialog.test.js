@@ -15,7 +15,7 @@ import {installDesktopShell, resetDesktopShellForTests} from "app/desktop-shell"
 import "app/opening-rule-dialog";
 
 const GROUPS = [
-    {name: "video", title: "Video", extensions: ["mkv", "mp4"], usedBy: ["Only These Extensions under Metadata Enrichment"]},
+    {name: "video", title: "Video", extensions: ["mkv", "mp4"], usedBy: ["Only These Extensions under MediaInfo and Matching"]},
     {name: "image", title: "Image", extensions: ["jpg", "png"], usedBy: []},
     {name: "photos", title: "Photos", extensions: ["jpg", "png", "heic"], usedBy: []},
 ];
@@ -129,7 +129,7 @@ describe("editing a rule", () => {
         expect(document.activeElement).toBe(kindInput("default_app"));
         expect(browserValue()).toBe("preview");
         expect(el("opening-rule-extensions").textContent).toBe("2 extensions: mkv, mp4.");
-        expect(el("opening-rule-used-by").textContent).toBe("Scanning uses this group too, in Only These Extensions under Metadata Enrichment.");
+        expect(el("opening-rule-used-by").textContent).toBe("Scanning uses this group too, in Only These Extensions under MediaInfo and Matching.");
         expect(button("opening-rule-save").disabled).toBe(true);
         expect(el("opening-rule-delete").hidden).toBe(false);
     });

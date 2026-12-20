@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\MediaInfo\Display\MediaInfoDisplayLabels;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -34,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">The color scheme used on every page.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "general.theme",
                     "options" => $themeOptions,
                     "value" => Cast::toString($val('general.theme') ?? $def('general.theme')),
@@ -67,7 +68,7 @@ use App\Web\Presenters\ViewEscape;
                     $current = $def('ui.title_tag_style');
                 }
                 ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "ui.title_tag_style",
                         "options" => $tagStyles,
                         "value" => $current,

@@ -683,7 +683,7 @@ describe('column widths on the canvas grid', () => {
 
     const widthOf = (table, key) => table.querySelector(`col[data-column-key="${key}"]`).style.width;
 
-    it('opens at the configured widths while Auto-expand Columns is off', () => {
+    it('opens at the configured widths while Auto-Expand Columns is off', () => {
         const {table, grid} = mountForOpen(false);
         fitColumnsAtOpen(/** @type {any} */ (grid));
         expect(widthOf(table, 'file.filename')).toBe('460px');

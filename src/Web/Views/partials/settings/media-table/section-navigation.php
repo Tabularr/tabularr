@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Config\SettingsRegistry;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDefaultHint;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\SettingsValueLabels;
@@ -48,7 +49,7 @@ use App\Web\Services\SettingsValueLabels;
 
         <div class="settings-row">
             <div class="settings-row-key">
-                <strong>Title Folder Auto-expand Depth</strong>
+                <strong>Title Folder Auto-Expand Depth</strong>
                 <span class="settings-row-desc">Going to a title folder in <?= OptionName::html('Tree View') ?> also opens this many levels of its subfolders. 1 opens its immediate subfolders with their files, and 0 opens none.</span>
             </div>
             <div class="settings-row-value">
@@ -74,7 +75,7 @@ use App\Web\Services\SettingsValueLabels;
             </div>
             <div class="settings-row-value">
                 <?php $rowLimit = SettingsRegistry::treeExpandAllRows((int) ($val('ui.tree_expand_all_rows') ?? $def('ui.tree_expand_all_rows'))); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     'name'    => 'ui.tree_expand_all_rows',
                     'options' => array_map(static fn(int $limit, string $label): array => ['value' => (string) $limit, 'label' => $label], array_keys(SettingsValueLabels::treeExpandAllRows()), SettingsValueLabels::treeExpandAllRows()),
                     'value'   => (string) $rowLimit,

@@ -14,12 +14,23 @@
  * page, and the server stops the read, with FFmpeg, once no page waits for it.
  * The bytes it answers are one level for each hundredth of a second, on a scale of decibels.
  *
- * The view moves only when the person scrolls, zooms, or moves the line under the strip: a drag,
- * a click on a row, and the playing video leave it where it is. Each box sits on one of two rows,
- * the second for a cue that starts before the one on the first row ends, so overlapping cues stay
- * whole and draggable, and the rows are kept while a box is dragged, so the strip never jumps. A
- * drag shows its times in the cue's row as it goes and is one change for the undo list when the
- * box is let go, which the Edit step takes through the handlers it gives `onStrip()`.
+ * The view moves when the person scrolls, zooms, or moves the line under the strip, and for what
+ * the Edit step asks: `moveWave()` keeps the playing video's time at its center, and `showCue()`
+ * brings the box of a clicked row to its center. Both are told by the Edit step, which leaves them
+ * out while Auto Scroll is off. A person who moves the view stops the following, through
+ * `app/subtitle-step-follow`.
+ *
+ * The sound and the boxes are drawn on one track, wider than the view, which a moving view only
+ * shifts, so following a playing video draws nothing again until the view nears the track's end.
+ *
+ * Each box sits on a row of its own when it starts before the cue on the row above ends, so
+ * overlapping cues stay whole and draggable. The strip has as many rows as the whole subtitle
+ * needs, one when no cue overlaps another, and they are counted when the cues change and never
+ * while a box is dragged, so a drag and a scroll never change the strip's height. A drag shows its
+ * times in the cue's row as it goes and is one change for the undo list when the box is let go,
+ * which the Edit step takes through the handlers it gives `onStrip()`. Within the view the sound
+ * stays still under the dragged box, and while the pointer is past an edge the view scrolls that
+ * way, so a time out of view is reached without letting go.
  */
 
 import {registerActions} from "app/actions";
@@ -29,6 +40,7 @@ import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {payloadOf, readProgressText} from "app/subtitle-diff";
+import {glide, isFollowing, movedByPerson} from "app/subtitle-step-follow";
 
 /** How many levels the server sends for each second of sound. */
 export const RATE = 100;
@@ -49,9 +61,12 @@ export const SHORTEST = 100;
 const LANE = 24;
 const LANE_GAP = 3;
 
-/** The height of the strip with two rows of boxes, in pixels, as the stylesheet gives it. */
-const VIEW_HEIGHT = 128;
+/** The height of the strip with one row of boxes, in pixels, as the stylesheet gives it. */
+const VIEW_HEIGHT = 101;
 const TICKS = 16;
+
+/** How often the words and the frame that say where the view is change while it follows the video, in milliseconds. */
+const TELL_EVERY = 250;
 
 /**
  * @typedef {{start: number, end: number, text: string}} StripCue
@@ -67,8 +82,14 @@ const TICKS = 16;
  *   stream: number | null, progress: {read: number, total: number | null} | null, early: Record<string, unknown>[],
  *   page: string, asks: Set<AbortController>, released: boolean, stop: () => void}} Sound
  * @typedef {{zoom: number, start: number}} View
- * @typedef {{root: HTMLElement, key: string, cues: StripCue[], selected: Set<number>, lanes: number[],
- *   drag: {index: number, edge: string, x: number, start: number, end: number, moved: boolean} | null}} Strip
+ * @typedef {{from: number, to: number, total: number, span: number, width: number}} Track the stretch
+ *   of time drawn, in milliseconds, with the time and the width in pixels of the view it was drawn for
+ * @typedef {{index: number, edge: string, x: number, at: number, grabbed: number, start: number, end: number,
+ *   moved: boolean, frame: number, now: number}} Drag where the pointer was pressed and is, the time
+ *   it was pressed at, the cue's times then, and the frame that scrolls past the edge
+ * @typedef {{root: HTMLElement, key: string, cues: StripCue[], selected: Set<number>, playing: Set<number>, lanes: number[],
+ *   track: Track | null, ms: number | null, aim: number | null, told: number, drag: Drag | null}} Strip
+ *   `ms` is the video's time as the Edit step told it last, and `aim` where a following view aims
  */
 
 /** @type {Map<string, Sound>} the sound of each video, by its media file and the subtitle's language */
@@ -237,7 +258,9 @@ export function paintWave(root, key, cues, selected) {
     host.hidden = !shown;
     const known = strips.get(host);
     // A copy, because a drag moves its box before the Edit step takes the change.
-    const strip = {root, key, cues: cues.map((cue) => ({...cue})), selected, lanes: cueRows(cues), drag: known?.drag ?? null};
+    // The rows of boxes stay while a box is dragged.
+    const lanes = known?.drag && known.lanes.length === cues.length ? known.lanes : cueRows(cues);
+    const strip = {root, key, cues: cues.map((cue) => ({...cue})), selected, playing: known?.playing ?? new Set(), lanes, track: null, ms: known?.ms ?? null, aim: known?.aim ?? null, told: 0, drag: known?.drag ?? null};
     strips.set(host, strip);
     if (!shown) {
         return;
@@ -289,6 +312,106 @@ export function paintWaveSelection(root, selected) {
     host.querySelectorAll("[data-wave-cue]").forEach((box) => {
         box.classList.toggle("is-selected", selected.has(Number(/** @type {HTMLElement} */ (box).dataset.waveCue)));
     });
+}
+
+/**
+ * Marks the boxes of the cues being spoken, which the selection never changes with.
+ *
+ * @param {HTMLElement} root
+ * @param {number[]} playing
+ */
+export function paintWavePlaying(root, playing) {
+    const host = root.querySelector("[data-edit-wave]");
+    const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
+    if (!(host instanceof HTMLElement) || !strip) {
+        return;
+    }
+    strip.playing = new Set(playing);
+    host.querySelectorAll("[data-wave-cue]").forEach((box) => {
+        box.classList.toggle("is-playing", strip.playing.has(Number(/** @type {HTMLElement} */ (box).dataset.waveCue)));
+    });
+}
+
+/**
+ * Whether a person holds a box of the strip.
+ *
+ * @param {HTMLElement} root
+ * @returns {boolean}
+ */
+export function isDraggingBox(root) {
+    const host = root.querySelector("[data-edit-wave]");
+    return host instanceof HTMLElement && (strips.get(host)?.drag ?? null) !== null;
+}
+
+/**
+ * Moves the playhead to the video's time, and the view with it: while the view follows the playing
+ * video, the playhead stays at its center, except where the sound starts or ends, and a view that is
+ * only shown the time moves when the playhead is out of it.
+ *
+ * @param {HTMLElement} root
+ * @param {number} ms the video's time
+ * @param {import("app/subtitle-step-follow").How} how
+ * @param {number} dt the time since the last frame, in milliseconds
+ */
+export function moveWave(root, ms, how, dt) {
+    const host = root.querySelector("[data-edit-wave]");
+    const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
+    if (!(host instanceof HTMLElement) || !strip) {
+        return;
+    }
+    strip.ms = ms;
+    const levels = levelsOf(host);
+    if (!shown || !levels) {
+        return;
+    }
+    const total = levels.length * 1000 / RATE;
+    const at = viewOf(strip, total);
+    const span = spanAt(at.zoom, total);
+    const centered = clampStart(ms - span / 2, span, total);
+    if (how === "follow") {
+        // A view that was elsewhere glides to the playhead, and one further away jumps there.
+        const per = span / Math.max(1, strip.track?.width ?? 1);
+        const off = at.start - clampStart(strip.aim ?? centered, span, total);
+        at.start = centered + (Math.abs(off) > 2 * span ? 0 : glide(off / per, dt) * per);
+        strip.aim = ms - span / 2;
+        show(host, true);
+        return;
+    }
+    const out = how === "show" && (ms < at.start || ms > at.start + span);
+    at.start = out ? centered : at.start;
+    if (out || strip.aim !== null) {
+        // A view that stopped following says exactly where it stopped.
+        strip.aim = null;
+        show(host);
+        return;
+    }
+    paintPlayhead(host);
+}
+
+/**
+ * Brings the box of a cue to the center of the view when it is out of view or partly out of view,
+ * and the start of a cue longer than the view near its left edge.
+ *
+ * @param {HTMLElement} root
+ * @param {number} index
+ */
+export function showCue(root, index) {
+    const host = root.querySelector("[data-edit-wave]");
+    const strip = host instanceof HTMLElement ? strips.get(host) : undefined;
+    const levels = host instanceof HTMLElement ? levelsOf(host) : null;
+    const cue = strip?.cues[index];
+    if (!(host instanceof HTMLElement) || !shown || !strip || !levels || !cue) {
+        return;
+    }
+    const total = levels.length * 1000 / RATE;
+    const at = viewOf(strip, total);
+    const span = spanAt(at.zoom, total);
+    const from = Math.min(cue.start, cue.end);
+    const to = Math.max(cue.start, cue.end);
+    if (from >= at.start && to <= at.start + span) {
+        return;
+    }
+    moveView(host, strip, to - from > span ? from - span / 10 : (from + to - span) / 2, span, total);
 }
 
 /** @param {Element | null} toggle */
@@ -520,7 +643,7 @@ function build(host) {
         + "<div class=\"sm-wave-view\" data-wave-view tabindex=\"0\" role=\"group\" aria-label=\"Waveform of the video with a box for each cue\""
         + " aria-keyshortcuts=\"ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Control+ArrowLeft Control+ArrowRight Control+Shift+ArrowLeft Control+Shift+ArrowRight Plus Minus\""
         + " data-tooltip=\"Drag a cue's edge to change its start or end, or its middle to move it\">"
-        + "<canvas data-wave-canvas aria-hidden=\"true\"></canvas><div class=\"sm-wave-cues\" data-wave-cues></div>"
+        + "<div class=\"sm-wave-track\" data-wave-track><canvas data-wave-canvas aria-hidden=\"true\"></canvas><div class=\"sm-wave-cues\" data-wave-cues></div></div>"
         + "<div class=\"sm-wave-playhead\" data-wave-playhead hidden></div><p class=\"sm-wave-note\" data-wave-note hidden></p></div>"
         + "<div class=\"sm-wave-over\" data-wave-over aria-hidden=\"true\"><canvas data-wave-overview></canvas><div class=\"sm-wave-window\" data-wave-window></div></div>";
     listen(host);
@@ -576,7 +699,8 @@ function viewOf(strip, total) {
 }
 
 /**
- * Draws the sound, the boxes, the playhead, and the line under the strip.
+ * Draws the sound and the boxes on the track, which reaches half a view past either side of the
+ * view, the playhead, and the line under the strip.
  *
  * @param {HTMLElement} host
  */
@@ -591,39 +715,115 @@ function draw(host) {
     const at = viewOf(strip, total);
     const span = spanAt(at.zoom, total);
     at.start = clampStart(at.start, span, total);
-    // Two rows of boxes are always there, and a file with more cues at once gets a row for each,
-    // which the strip grows by. The rows are counted when the strip is drawn, not while a box is
-    // dragged, so a drag never makes it jump.
-    const rows = Math.max(2, ...strip.lanes.map((lane) => lane + 1));
+    const rows = strip.lanes.reduce((most, lane) => Math.max(most, lane + 1), 1);
+    const boxes = rows * LANE + (rows - 1) * LANE_GAP;
     const holder = host.querySelector("[data-wave-cues]");
     if (holder instanceof HTMLElement) {
-        holder.style.height = `${rows * LANE + (rows - 1) * LANE_GAP}px`;
+        holder.style.height = `${boxes}px`;
     }
-    view.style.height = `${VIEW_HEIGHT + (rows - 2) * (LANE + LANE_GAP)}px`;
+    view.style.setProperty("--sm-wave-height", `${VIEW_HEIGHT + (rows - 1) * (LANE + LANE_GAP)}px`);
     const width = view.clientWidth;
+    const track = {from: Math.max(0, at.start - span / 2), to: Math.min(total, at.start + span * 1.5), total, span, width};
+    strip.track = track;
     const css = getComputedStyle(view);
+    const ink = css.getPropertyValue("--sm-wave-ink");
     const canvas = host.querySelector("[data-wave-canvas]");
     if (canvas instanceof HTMLCanvasElement && width > 0) {
-        paintSound(canvas, levels, at.start, at.start + span, strip.cues, {ticks: true, ink: css.getPropertyValue("--sm-wave-ink"), band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: rows * LANE + (rows - 1) * LANE_GAP + 6});
+        canvas.style.width = `${(track.to - track.from) / span * width}px`;
+        paintSound(canvas, levels, track.from, track.to, strip.cues, {ticks: span, ink, band: css.getPropertyValue("--sm-wave-band"), muted: css.getPropertyValue("--sm-wave-tick"), boxes: boxes + 6});
     }
-    paintBoxes(host, strip, at.start, span, width);
-    paintPlayhead(host);
-    const over = host.querySelector("[data-wave-overview]");
-    if (over instanceof HTMLCanvasElement) {
-        paintSound(over, levels, 0, total, [], {ticks: false, ink: css.getPropertyValue("--sm-wave-ink"), band: "", muted: "", boxes: 0});
-    }
-    const frame = host.querySelector("[data-wave-window]");
-    if (frame instanceof HTMLElement) {
-        frame.style.left = `${at.start / total * 100}%`;
-        frame.style.width = `${Math.max(span / total * 100, 0.5)}%`;
-    }
-    const range = host.querySelector("[data-wave-range]");
-    if (range) {
-        range.textContent = `${clock(at.start)} to ${clock(at.start + span)}`;
-    }
+    paintBoxes(host, strip);
+    paintOverview(host, levels, ink);
     const shownSpan = host.querySelector("[data-wave-span]");
     if (shownSpan) {
         shownSpan.textContent = `${span / 1000} seconds`;
+    }
+    place(host, strip, at, false);
+}
+
+/** @type {WeakMap<HTMLCanvasElement, {levels: Uint8Array, look: string}>} what each line under a strip was drawn with */
+const overviews = new WeakMap();
+
+/**
+ * Draws the line under the strip, which shows the whole sound, so it is drawn again only when its
+ * size, its color, or the sound changed.
+ *
+ * @param {HTMLElement} host
+ * @param {Uint8Array} levels
+ * @param {string} ink
+ */
+function paintOverview(host, levels, ink) {
+    const over = host.querySelector("[data-wave-overview]");
+    if (!(over instanceof HTMLCanvasElement)) {
+        return;
+    }
+    const look = `${over.clientWidth} ${over.clientHeight} ${window.devicePixelRatio || 1} ${ink}`;
+    const drawn = overviews.get(over);
+    if (drawn?.levels === levels && drawn.look === look) {
+        return;
+    }
+    overviews.set(over, {levels, look});
+    paintSound(over, levels, 0, levels.length * 1000 / RATE, [], {ticks: 0, ink, band: "", muted: "", boxes: 0});
+}
+
+/**
+ * Shows where the view is now: the track shifts under it where the track reaches that far, and is
+ * drawn again where it does not.
+ *
+ * @param {HTMLElement} host
+ * @param {boolean} [following] whether the view follows the playing video, a frame at a time
+ */
+function show(host, following = false) {
+    const strip = strips.get(host);
+    const levels = levelsOf(host);
+    const view = host.querySelector("[data-wave-view]");
+    if (!strip || !levels || !(view instanceof HTMLElement)) {
+        return;
+    }
+    const track = strip.track;
+    const at = viewOf(strip, levels.length * 1000 / RATE);
+    const span = spanAt(at.zoom, levels.length * 1000 / RATE);
+    if (track === null || track.span !== span || track.width !== view.clientWidth || at.start < track.from || (at.start + span > track.to && track.to < track.total)) {
+        draw(host);
+        return;
+    }
+    place(host, strip, at, following);
+}
+
+/**
+ * Puts the track, the playhead, the frame on the line under the strip, and the words that say which
+ * time shows where the view is. The frame and the words keep their place for a moment while the view
+ * follows the video, because the words would change too fast to read.
+ *
+ * @param {HTMLElement} host
+ * @param {Strip} strip
+ * @param {View} at
+ * @param {boolean} following
+ */
+function place(host, strip, at, following) {
+    const track = strip.track;
+    const line = host.querySelector("[data-wave-track]");
+    if (track === null || !(line instanceof HTMLElement)) {
+        return;
+    }
+    const by = (track.from - at.start) / track.span * track.width;
+    line.style.transform = `translateX(${following ? by.toFixed(2) : Math.round(by)}px)`;
+    paintPlayhead(host);
+    const now = performance.now();
+    if (following && now - strip.told < TELL_EVERY) {
+        return;
+    }
+    strip.told = now;
+    const frame = host.querySelector("[data-wave-window]");
+    if (frame instanceof HTMLElement) {
+        frame.style.left = `${at.start / track.total * 100}%`;
+        frame.style.width = `${Math.max(track.span / track.total * 100, 0.5)}%`;
+    }
+    const range = host.querySelector("[data-wave-range]");
+    if (range) {
+        const words = range.firstChild ?? range.appendChild(document.createTextNode(""));
+        // New words in the same text node wake nobody who watches the page for what is added to it.
+        words.nodeValue = `${clock(at.start)} to ${clock(at.start + track.span)}`;
     }
 }
 
@@ -633,7 +833,8 @@ function draw(host) {
  * @param {number} from
  * @param {number} to
  * @param {StripCue[]} cues
- * @param {{ticks: boolean, ink: string, band: string, muted: string, boxes: number}} look
+ * @param {{ticks: number, ink: string, band: string, muted: string, boxes: number}} look `ticks` is the
+ *   time the view shows, which the marks of the ruler are spaced by, or 0 for no ruler
  */
 function paintSound(canvas, levels, from, to, cues, look) {
     const ratio = window.devicePixelRatio || 1;
@@ -647,7 +848,7 @@ function paintSound(canvas, levels, from, to, cues, look) {
     }
     pen.scale(ratio, ratio);
     const per = (to - from) / width;
-    const top = look.ticks ? TICKS : 1;
+    const top = look.ticks > 0 ? TICKS : 1;
     const room = Math.max(4, height - top - look.boxes - 2);
     if (look.band !== "") {
         // The cues are faint bands behind the sound, so a gap reads as a gap.
@@ -668,12 +869,12 @@ function paintSound(canvas, levels, from, to, cues, look) {
         const half = Math.max(0.5, heightAt(levelAt(levels, from + x * per, from + (x + 1) * per)) * room / 2);
         pen.fillRect(x, middle - half, 1, half * 2);
     }
-    if (!look.ticks) {
+    if (look.ticks === 0) {
         return;
     }
     pen.fillStyle = look.muted;
     pen.font = "10px ui-monospace, monospace";
-    const step = to - from > 30000 ? 5000 : to - from > 10000 ? 2000 : 1000;
+    const step = look.ticks > 30000 ? 5000 : look.ticks > 10000 ? 2000 : 1000;
     for (let ms = Math.ceil(from / step) * step; ms < to; ms += step) {
         const x = (ms - from) / per;
         pen.fillRect(x, 0, 1, 4);
@@ -682,31 +883,32 @@ function paintSound(canvas, levels, from, to, cues, look) {
 }
 
 /**
- * Draws a box for each cue in view, on its row, the selected ones marked.
+ * Draws a box for each cue the track reaches, on its row, with the selected ones, the ones being
+ * spoken, and the one a person drags marked.
  *
  * @param {HTMLElement} host
  * @param {Strip} strip
- * @param {number} start
- * @param {number} span
- * @param {number} width
  */
-function paintBoxes(host, strip, start, span, width) {
+function paintBoxes(host, strip) {
     const holder = host.querySelector("[data-wave-cues]");
-    if (!(holder instanceof HTMLElement)) {
+    const track = strip.track;
+    if (!(holder instanceof HTMLElement) || track === null) {
         return;
     }
-    const x = (/** @type {number} */ ms) => (ms - start) / span * width;
+    const x = (/** @type {number} */ ms) => (ms - track.from) / track.span * track.width;
+    const last = x(track.to);
+    const dragged = strip.drag?.moved ? strip.drag.index : -1;
     const parts = [];
     strip.cues.forEach((cue, index) => {
         const left = x(cue.start);
         const right = x(cue.end);
-        if (right < -8 || left > width + 8) {
+        if (right < -8 || left > last + 8) {
             return;
         }
         const number = index + 1;
         const wide = right - left > 34;
         const text = cue.text.replace(/\s*\n\s*/g, " ").replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"})[c] ?? c);
-        parts.push(`<div class="sm-wave-cue${strip.selected.has(index) ? " is-selected" : ""}" data-wave-cue="${index}"`
+        parts.push(`<div class="sm-wave-cue${strip.selected.has(index) ? " is-selected" : ""}${strip.playing.has(index) ? " is-playing" : ""}${index === dragged ? " is-dragged" : ""}" data-wave-cue="${index}"`
             + ` style="left:${left.toFixed(1)}px;width:${Math.max(3, right - left).toFixed(1)}px;top:${strip.lanes[index] * (LANE + LANE_GAP)}px"`
             + ` data-tooltip="Cue ${number}, ${clock(cue.start)} to ${clock(cue.end)}">`
             + (wide ? `<span class="sm-wave-cue-text"><b>${number}</b> ${text}</span>` : "")
@@ -716,7 +918,7 @@ function paintBoxes(host, strip, start, span, width) {
 }
 
 /**
- * Puts the playhead at the video's time while it is in view, without moving the view.
+ * Puts the playhead at the video's time while it is in view.
  *
  * @param {HTMLElement} host
  */
@@ -731,10 +933,16 @@ function paintPlayhead(host) {
     }
     const at = viewOf(strip, levels.length * 1000 / RATE);
     const span = spanAt(at.zoom, levels.length * 1000 / RATE);
-    const ms = video instanceof HTMLVideoElement ? video.currentTime * 1000 : -1;
+    const ms = video instanceof HTMLVideoElement ? strip.ms ?? video.currentTime * 1000 : -1;
     const left = (ms - at.start) / span * view.clientWidth;
-    head.hidden = ms < 0 || left < 0 || left > view.clientWidth;
-    head.style.left = `${left}px`;
+    const hidden = ms < 0 || left < 0 || left > view.clientWidth;
+    if (head.hidden !== hidden) {
+        // Writing the same value counts as a change to whoever watches the page, in every frame.
+        head.hidden = hidden;
+    }
+    if (!hidden) {
+        head.style.transform = `translateX(${left.toFixed(2)}px)`;
+    }
 }
 
 /**
@@ -753,12 +961,43 @@ function timeAt(host, clientX) {
     }
     const total = levels.length * 1000 / RATE;
     const at = viewOf(strip, total);
-    const box = view.getBoundingClientRect();
-    return at.start + (clientX - box.left) / Math.max(1, box.width) * spanAt(at.zoom, total);
+    return at.start + across(view, clientX) / Math.max(1, view.clientWidth) * spanAt(at.zoom, total);
 }
 
 /**
- * Zooms the strip by one step, keeping the time at `anchor` where it is on the view.
+ * How far a pointer is from the left edge of the view, in pixels, inside its border.
+ *
+ * @param {HTMLElement} view
+ * @param {number} clientX
+ * @returns {number}
+ */
+function across(view, clientX) {
+    return clientX - view.getBoundingClientRect().left - view.clientLeft;
+}
+
+/**
+ * Moves the view because a person asked for another place, which stops it from following the video.
+ *
+ * @param {HTMLElement} host
+ * @param {Strip} strip
+ * @param {number} start
+ * @param {number} span
+ * @param {number} total
+ */
+function moveView(host, strip, start, span, total) {
+    const at = viewOf(strip, total);
+    const to = clampStart(start, span, total);
+    if (to === at.start) {
+        return;
+    }
+    at.start = to;
+    movedByPerson(strip.root);
+    show(host);
+}
+
+/**
+ * Zooms the strip by one step, keeping the time at `anchor` where it is on the view. A view that
+ * follows the video keeps its center, where the playhead is, and goes on following.
  *
  * @param {HTMLElement} host
  * @param {number} by 1 to zoom out, -1 to zoom in
@@ -773,11 +1012,12 @@ function zoom(host, by, anchor) {
     const total = levels.length * 1000 / RATE;
     const at = viewOf(strip, total);
     const before = spanAt(at.zoom, total);
-    const keep = anchor ?? at.start + before / 2;
+    const keep = isFollowing(strip.root) ? at.start + before / 2 : anchor ?? at.start + before / 2;
     const share = (keep - at.start) / before;
     at.zoom = Math.max(0, Math.min(SPANS.length - 1, at.zoom + by));
     const after = spanAt(at.zoom, total);
     at.start = clampStart(keep - share * after, after, total);
+    strip.aim = null;
     draw(host);
 }
 
@@ -796,8 +1036,86 @@ function scroll(host, share) {
     const total = levels.length * 1000 / RATE;
     const at = viewOf(strip, total);
     const span = spanAt(at.zoom, total);
-    at.start = clampStart(at.start + span * share, span, total);
-    draw(host);
+    moveView(host, strip, at.start + span * share, span, total);
+}
+
+/** How fast a drag past the edge scrolls, in views a second: at the edge, for each pixel past it, and at most. */
+const PAST_SPEED = 0.3;
+const PAST_GROWTH = 1 / 60;
+const PAST_MOST = 4;
+
+/**
+ * How far past an edge of the view the pointer of a drag is, in pixels: below 0 past the left one,
+ * above 0 past the right one, and 0 inside the view.
+ *
+ * @param {HTMLElement} view
+ * @param {Drag} drag
+ * @returns {number}
+ */
+function pastEdge(view, drag) {
+    const x = across(view, drag.at);
+    return x < 0 ? x : Math.max(0, x - view.clientWidth);
+}
+
+/**
+ * Gives the dragged cue the times its pointer asks for, shows them in its row, and draws its box.
+ * A pointer past an edge counts as on that edge, so what it drags stays there.
+ *
+ * @param {HTMLElement} host
+ * @param {Strip} strip
+ * @param {Drag} drag
+ * @param {number} total
+ */
+function dragTo(host, strip, drag, total) {
+    const view = /** @type {HTMLElement} */ (host.querySelector("[data-wave-view]"));
+    const at = viewOf(strip, total);
+    const x = Math.max(0, Math.min(view.clientWidth, across(view, drag.at)));
+    const time = at.start + x / Math.max(1, view.clientWidth) * spanAt(at.zoom, total);
+    const times = dragged(drag, drag.edge, time - drag.grabbed, total);
+    strip.cues[drag.index] = {...strip.cues[drag.index], ...times};
+    paintBoxes(host, strip);
+    handlers?.preview(strip.root, drag.index, times.start, times.end);
+}
+
+/**
+ * Scrolls the view for as long as the pointer of a drag is past its edge, faster the further out it
+ * is, until it comes back, the box is let go, or the view or the dragged edge can go no further.
+ *
+ * @param {HTMLElement} host
+ * @param {Drag} drag
+ */
+function scrollPast(host, drag) {
+    if (drag.frame !== 0) {
+        return;
+    }
+    drag.now = 0;
+    const step = (/** @type {number} */ now) => {
+        drag.frame = 0;
+        const strip = strips.get(host);
+        const levels = levelsOf(host);
+        const view = host.querySelector("[data-wave-view]");
+        if (strip?.drag !== drag || !levels || !(view instanceof HTMLElement)) {
+            return;
+        }
+        const past = pastEdge(view, drag);
+        const cue = strip.cues[drag.index];
+        const stuck = (drag.edge === "start" && past > 0 && cue.start >= drag.end - SHORTEST) || (drag.edge === "end" && past < 0 && cue.end <= drag.start + SHORTEST);
+        if (past === 0 || stuck) {
+            return;
+        }
+        const total = levels.length * 1000 / RATE;
+        const at = viewOf(strip, total);
+        const span = spanAt(at.zoom, total);
+        const before = at.start;
+        const views = Math.min(PAST_MOST, PAST_SPEED + Math.abs(past) * PAST_GROWTH) * Math.min(50, drag.now === 0 ? 16 : now - drag.now) / 1000;
+        drag.now = now;
+        moveView(host, strip, before + Math.sign(past) * views * span, span, total);
+        dragTo(host, strip, drag, total);
+        if (at.start !== before) {
+            drag.frame = requestAnimationFrame(step);
+        }
+    };
+    drag.frame = requestAnimationFrame(step);
 }
 
 /**
@@ -819,7 +1137,7 @@ function listen(host) {
         const index = Number(box.dataset.waveCue);
         const cue = strip.cues[index];
         const edge = /** @type {HTMLElement} */ (event.target).dataset.waveEdge ?? "";
-        strip.drag = {index, edge, x: event.clientX, start: cue.start, end: cue.end, moved: false};
+        strip.drag = {index, edge, x: event.clientX, at: event.clientX, grabbed: timeAt(host, event.clientX), start: cue.start, end: cue.end, moved: false, frame: 0, now: 0};
         // The boxes are drawn again as the drag goes, so their holder keeps the pointer.
         boxes.setPointerCapture(event.pointerId);
         event.preventDefault();
@@ -836,14 +1154,11 @@ function listen(host) {
             return;
         }
         drag.moved = true;
-        const total = levels.length * 1000 / RATE;
-        const at = viewOf(strip, total);
-        const by = (event.clientX - drag.x) / Math.max(1, surface.clientWidth) * spanAt(at.zoom, total);
-        const times = dragged(drag, drag.edge, by, total);
-        strip.cues[drag.index] = {...strip.cues[drag.index], ...times};
-        paintBoxes(host, strip, at.start, spanAt(at.zoom, total), surface.clientWidth);
-        host.querySelector(`[data-wave-cue="${drag.index}"]`)?.classList.add("is-dragged");
-        handlers?.preview(strip.root, drag.index, times.start, times.end);
+        drag.at = event.clientX;
+        dragTo(host, strip, drag, levels.length * 1000 / RATE);
+        if (pastEdge(surface, drag) !== 0) {
+            scrollPast(host, drag);
+        }
     });
     const drop = (/** @type {PointerEvent} */ event) => {
         const strip = strips.get(host);
@@ -852,6 +1167,7 @@ function listen(host) {
             return;
         }
         strip.drag = null;
+        cancelAnimationFrame(drag.frame);
         if (!drag.moved) {
             handlers?.select(strip.root, drag.index, {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey});
             return;
@@ -894,8 +1210,7 @@ function listen(host) {
         const span = spanAt(at.zoom, total);
         const box = over.getBoundingClientRect();
         if (!/** @type {Element} */ (event.target).closest("[data-wave-window]")) {
-            at.start = clampStart((event.clientX - box.left) / box.width * total - span / 2, span, total);
-            draw(host);
+            moveView(host, strip, (event.clientX - box.left) / box.width * total - span / 2, span, total);
         }
         pan = {x: event.clientX, start: at.start, total, width: box.width};
         over.setPointerCapture(event.pointerId);
@@ -905,9 +1220,7 @@ function listen(host) {
         if (!strip || !pan) {
             return;
         }
-        const at = viewOf(strip, pan.total);
-        at.start = clampStart(pan.start + (event.clientX - pan.x) / pan.width * pan.total, spanAt(at.zoom, pan.total), pan.total);
-        draw(host);
+        moveView(host, strip, pan.start + (event.clientX - pan.x) / pan.width * pan.total, spanAt(viewOf(strip, pan.total).zoom, pan.total), pan.total);
     });
     over.addEventListener("pointerup", () => {
         pan = null;
@@ -974,19 +1287,6 @@ function clock(ms) {
     const minutes = Math.floor(value / 60000) % 60;
     const seconds = Math.floor(value / 1000) % 60;
     return `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}.${String(value % 1000).padStart(3, "0")}`;
-}
-
-// The playhead follows the video without moving the view. Media events do not bubble, so the
-// document hears them on their way down.
-for (const name of ["timeupdate", "seeked"]) {
-    document.addEventListener(name, (event) => {
-        const target = event.target;
-        const root = target instanceof HTMLElement ? target.closest("#subtitle-manager") : null;
-        const host = root?.querySelector("[data-edit-wave]");
-        if (host instanceof HTMLElement && !host.hidden && levelsOf(host)) {
-            paintPlayhead(host);
-        }
-    }, true);
 }
 
 /**

@@ -3,8 +3,8 @@ declare(strict_types=1);
 
 use App\Core\AppVersion;
 use App\Core\Utils\Cast;
-use App\Web\Presenters\OptionLines;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -53,23 +53,17 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Wrap</strong>
-                <span class="settings-row-desc"><?= OptionLines::html('', [
-                    'Automatic' => 'follows the Custom Formats token in the Sonarr or Radarr layout below.',
-                    'Brackets' => 'writes [' . AppVersion::INITIALS . 'v1].',
-                    'Parentheses' => 'writes (' . AppVersion::INITIALS . 'v1).',
-                    'Dotted' => 'writes ' . AppVersion::INITIALS . 'v1 between two dots.',
-                    'Space' => 'writes ' . AppVersion::INITIALS . 'v1 on its own.',
-                ]) ?></span>
+                <span class="settings-row-desc">A new tag is set apart from the rest of the file name this way.</span>
             </div>
             <div class="settings-row-value">
-                <div id="version-tag-wrap" class="js-version-tag-field" data-combo="<?= ViewEscape::jsonAttribute([
+                <div id="version-tag-wrap" class="js-version-tag-field" data-combo="<?= SettingsDropdown::attribute([
                     "name" => "tasks.version_tag.wrap",
                     "options" => [
-                        ["value" => "automatic", "label" => "Automatic"],
-                        ["value" => "brackets", "label" => "Brackets"],
-                        ["value" => "parens", "label" => "Parentheses"],
-                        ["value" => "dotted", "label" => "Dotted"],
-                        ["value" => "space", "label" => "Space"],
+                        ["value" => "automatic", "label" => "Automatic", "description" => 'Follows the Custom Formats token in the Sonarr or Radarr layout below.'],
+                        ["value" => "brackets", "label" => "Brackets", "description" => 'Writes [' . AppVersion::INITIALS . 'v1].'],
+                        ["value" => "parens", "label" => "Parentheses", "description" => 'Writes (' . AppVersion::INITIALS . 'v1).'],
+                        ["value" => "dotted", "label" => "Dotted", "description" => 'Writes ' . AppVersion::INITIALS . 'v1 between two dots.'],
+                        ["value" => "space", "label" => "Space", "description" => 'Writes ' . AppVersion::INITIALS . 'v1 on its own.'],
                     ],
                     "value" => Cast::toString($val('tasks.version_tag.wrap') ?? $def('tasks.version_tag.wrap')),
                 ]) ?>"></div>
@@ -82,7 +76,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">A new tag is inserted here, and <span class="option-name">Automatic</span> follows the Sonarr or Radarr layout below. An existing tag bumps its version number in place.</span>
             </div>
             <div class="settings-row-value">
-                <div id="version-tag-placement" class="js-version-tag-field" data-combo="<?= ViewEscape::jsonAttribute([
+                <div id="version-tag-placement" class="js-version-tag-field" data-combo="<?= SettingsDropdown::attribute([
                     "name" => "tasks.version_tag.placement",
                     "options" => [
                         ["value" => "automatic", "label" => "Automatic"],

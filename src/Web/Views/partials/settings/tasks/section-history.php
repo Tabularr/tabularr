@@ -5,6 +5,7 @@ use App\Core\Utils\Cast;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -34,7 +35,7 @@ use App\Web\Presenters\ViewEscape;
                 <span class="settings-row-desc">The task history stores messages at this level and above. The log files follow a level of their own, <?= OptionName::html('Minimum Log Level') ?> on the <?= AppLink::html(SettingsDestination::Logs, setting: 'minimum_log_level', section: 'log-settings') ?> page.</span>
             </div>
             <div class="settings-row-value">
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                         "name" => "task_log_level",
                         "options" => $logLevelOptions,
                         "value" => Cast::toString($val('task_log_level') ?? $def('task_log_level')),

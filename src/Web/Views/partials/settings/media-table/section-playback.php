@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\SettingsDefaultHint;
+use App\Web\Presenters\SettingsDropdown;
 use App\Web\Presenters\SettingsUnitChip;
 use App\Web\Presenters\ViewEscape;
 
@@ -73,7 +74,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.player_video_transcode') ?? $def('ui.player_video_transcode')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.player_video_transcode",
                     "options" => [
                         ["value" => "ask", "label" => "Ask Me Each Time"],
@@ -92,7 +93,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.player_transcode_resolution') ?? $def('ui.player_transcode_resolution')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.player_transcode_resolution",
                     "options" => [
                         ["value" => "source", "label" => "Source Resolution"],
@@ -112,7 +113,7 @@ $transcodeDirDefault = Cast::toString($transcodeDirDefault ?? '');
             </div>
             <div class="settings-row-value">
                 <?php $current = ViewEscape::escape($val('ui.player_bitmap_subtitle_mode') ?? $def('ui.player_bitmap_subtitle_mode')); ?>
-                <div data-combo="<?= ViewEscape::jsonAttribute([
+                <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.player_bitmap_subtitle_mode",
                     "options" => [
                         ["value" => "js", "label" => "Browser Renderer"],

@@ -312,6 +312,169 @@ describe('the strip in the panel', () => {
         expect(root.querySelector('[data-wave-range]').textContent).toBe(range);
     });
 
+    describe('the rows of the strip', () => {
+        const height = (root) => root.querySelector('[data-wave-view]').style.getPropertyValue('--sm-wave-height');
+        const apart = [
+            {key: 'a', start: 1000, end: 2000, text: 'One'},
+            {key: 'b', start: 3000, end: 4000, text: 'Two'},
+            {key: 'c', start: 40000, end: 41000, text: 'Three'},
+        ];
+
+        it('is one row tall when no cue overlaps another, and two when one does anywhere in the subtitle', async () => {
+            const flat = panel(apart);
+            await show(flat);
+            expect(height(flat)).toBe('101px');
+
+            document.body.replaceChildren();
+            resetEdit();
+            // The overlap is 40 seconds in, outside the 12 seconds in view.
+            const later = panel([...apart, {key: 'd', start: 40500, end: 42000, text: 'Four'}]);
+            await vi.waitFor(() => expect(later.querySelector('[data-wave-cue]')).not.toBeNull());
+            expect(height(later)).toBe('128px');
+        });
+
+        it('changes when the drag that makes the first overlap, or ends the last one, is let go, and never during it', async () => {
+            const root = panel(apart);
+            await show(root);
+            const boxes = () => root.querySelector('[data-wave-cues]');
+            const drawn = async () => {
+                await redrawn(root);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+            };
+
+            pointer(root.querySelector('[data-wave-cue="0"] [data-wave-edge="end"]'), 'pointerdown', {clientX: 200});
+            pointer(boxes(), 'pointermove', {clientX: 350});
+            expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:03.500');
+            expect(height(root)).toBe('101px');
+            expect(root.querySelector('[data-wave-cue="0"]').classList.contains('is-dragged')).toBe(true);
+            pointer(boxes(), 'pointerup', {clientX: 350});
+            await drawn();
+            expect(height(root)).toBe('128px');
+
+            pointer(root.querySelector('[data-wave-cue="0"] [data-wave-edge="end"]'), 'pointerdown', {clientX: 350});
+            pointer(boxes(), 'pointermove', {clientX: 200});
+            expect(height(root)).toBe('128px');
+            pointer(boxes(), 'pointerup', {clientX: 200});
+            await drawn();
+            expect(height(root)).toBe('101px');
+        });
+    });
+
+    describe('a drag past the edge', () => {
+        /** @type {((now: number) => void)[]} */
+        let frames;
+        let now;
+        const far = [{key: 'a', start: 1000, end: 2000, text: 'One'}, {key: 'b', start: 50000, end: 52000, text: 'Two'}];
+        const start = (root) => /^(\S+) to/.exec(root.querySelector('[data-wave-range]').textContent)[1];
+        const field = (root, name) => root.querySelector(`[data-edit-row="0"] [data-edit-field="${name}"]`).value;
+        const boxes = (root) => root.querySelector('[data-wave-cues]');
+
+        beforeEach(() => {
+            frames = [];
+            now = 0;
+            vi.stubGlobal('requestAnimationFrame', (run) => frames.push(run));
+            vi.stubGlobal('cancelAnimationFrame', (id) => {
+                if (id > 0 && frames[id - 1]) {
+                    frames.splice(id - 1, 1);
+                }
+            });
+        });
+
+        /** Runs the frames that wait, one after another, for `ms`. */
+        function run(ms) {
+            for (let gone = 0; gone < ms && frames.length > 0; gone += 16) {
+                now += 16;
+                frames.splice(0).forEach((frame) => frame(now));
+            }
+        }
+
+        it('scrolls that way while the pointer rests outside, keeps the edge at the view\'s edge, and stops when it comes back', async () => {
+            const root = panel(far);
+            await show(root);
+            pointer(root.querySelector('[data-wave-cue="0"] [data-wave-edge="end"]'), 'pointerdown', {clientX: 200});
+            pointer(boxes(root), 'pointermove', {clientX: 1260});
+            expect(field(root, 'end')).toBe('0:00:12.000');
+
+            run(1000);
+            const reached = start(root);
+            const seconds = Number(reached.slice(5));
+            expect(seconds).toBeGreaterThan(1);
+            // The end stays at the right edge of the 12 seconds in view.
+            expect(Number(field(root, 'end').slice(5))).toBeCloseTo(seconds + 12, 1);
+
+            pointer(boxes(root), 'pointermove', {clientX: 1100});
+            run(1000);
+            expect(start(root)).toBe(reached);
+            expect(Number(field(root, 'end').slice(5))).toBeCloseTo(seconds + 11, 1);
+
+            pointer(boxes(root), 'pointerup', {clientX: 1100});
+            await redrawn(root);
+            expect(root.querySelector('[data-action="subtitles.edit-undo"]').disabled).toBe(false);
+            click(root.querySelector('[data-action="subtitles.edit-undo"]'));
+            await redrawn(root);
+            expect(field(root, 'end')).toBe('0:00:02.000');
+            expect(root.querySelector('[data-action="subtitles.edit-undo"]').disabled).toBe(true);
+        });
+
+        it('goes faster the further out the pointer is', async () => {
+            const reach = async (clientX) => {
+                const root = panel(far);
+                await show(root);
+                pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 150});
+                pointer(boxes(root), 'pointermove', {clientX});
+                run(500);
+                pointer(boxes(root), 'pointerup', {clientX});
+                const seconds = Number(start(root).slice(5));
+                document.body.replaceChildren();
+                resetEdit();
+                resetStrip();
+                beginStep('', []);
+                return seconds;
+            };
+
+            const near = await reach(1210);
+            const further = await reach(1320);
+
+            expect(near).toBeGreaterThan(0);
+            expect(further).toBeGreaterThan(near * 2);
+        });
+
+        it('stops at the video\'s end and start, and when the box is let go', async () => {
+            const root = panel(far);
+            await show(root);
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 150});
+            pointer(boxes(root), 'pointermove', {clientX: 1500});
+            run(60000);
+            expect(frames).toHaveLength(0);
+            expect(start(root)).toBe('0:00:48.000');
+
+            pointer(boxes(root), 'pointermove', {clientX: -400});
+            run(60000);
+            expect(frames).toHaveLength(0);
+            expect(start(root)).toBe('0:00:00.000');
+            expect(field(root, 'start')).toBe('0:00:00.000');
+
+            pointer(boxes(root), 'pointermove', {clientX: 1400});
+            run(200);
+            const left = start(root);
+            expect(left).not.toBe('0:00:00.000');
+            pointer(boxes(root), 'pointerup', {clientX: 1400});
+            run(1000);
+            expect(start(root)).toBe(left);
+        });
+
+        it('does not scroll on where an edge can go no further', async () => {
+            const root = panel(far);
+            await show(root);
+            pointer(root.querySelector('[data-wave-cue="0"] [data-wave-edge="start"]'), 'pointerdown', {clientX: 100});
+            pointer(boxes(root), 'pointermove', {clientX: 1400});
+            run(1000);
+
+            expect(field(root, 'start')).toBe('0:00:01.900');
+            expect(start(root)).toBe('0:00:00.000');
+        });
+    });
+
     it('says so when the sound could not be read', async () => {
         fetched.mockImplementation(async () => new Response('', {status: 422}));
         const root = panel(two);

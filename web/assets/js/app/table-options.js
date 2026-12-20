@@ -522,7 +522,7 @@ async function stepDepth(button) {
         return;
     }
     if (!(await persistDepth(value))) {
-        toast.error("Could not save Title Folder Auto-expand Depth.");
+        toast.error("Could not save Title Folder Auto-Expand Depth.");
     }
     syncResetButton();
 }

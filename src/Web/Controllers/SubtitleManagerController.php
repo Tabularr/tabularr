@@ -420,7 +420,7 @@ final class SubtitleManagerController
         ]));
     }
 
-    /** POST /ui/subtitles/view, which remembers one filter, the columns, the preview's fold or a video size. */
+    /** POST /ui/subtitles/view, which remembers one filter, the columns, the preview's fold, a video size, or Auto Scroll. */
     public function saveView(Request $request): Response
     {
         $field = $request->getStringInput('field');

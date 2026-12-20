@@ -869,7 +869,7 @@ final class SettingsSaveControllerStoreRoutingTest extends TestCase
             'library.exclude.no_enrich_extensions' => 'jpg, @imagess',
         ]));
 
-        self::assertStringContainsString('Metadata Enrichment', $response->getBody());
+        self::assertStringContainsString('MediaInfo and Matching', $response->getBody());
         self::assertStringContainsString('Exclude Extensions', $response->getBody());
         self::assertNotContains('library.exclude.no_enrich_extensions', $this->upsertedKeys);
     }

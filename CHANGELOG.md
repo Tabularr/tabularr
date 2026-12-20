@@ -438,10 +438,10 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Edit step of Edit Subtitles measures each cue, selects rows by a click, and sets a
   cue's start and end from the video.** Three new columns show how long each cue shows, the gap to
   the next cue, and the cue's reading speed in characters a second, each tinted past the limits of
-  Netflix's subtitle guide, and they change as you type. The table takes only the width it needs,
-  at the left. A click on a row selects it, Ctrl and Shift add a row or a range as in the other
-  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row moves the
-  video to the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
+  Netflix's subtitle guide, and they change as you type. The columns stand together at the
+  left, and a row reaches the right edge of the table. A click anywhere on a row selects it, Ctrl and Shift add a row or a range as in the other
+  tables of Edit Subtitles, and a selected row is a checked row. A double-click on a row plays the
+  video from the cue's start. Set In and Set Out, or Alt+I and Alt+O, set the start or the end of the
   selected cue to the video's time, in place of the button beside each time. The up and down arrow
   keys in a time change the hours, minutes, seconds, or milliseconds the cursor is on, and the left
   and right arrow keys move the cursor between them. Download downloads the file as it was last saved, a file that waits in
@@ -449,13 +449,20 @@ All notable changes to this project are documented here. The format follows
 - **UI — The Edit step of Edit Subtitles draws the sound of the video, with a box for each cue to
   drag.** Show Waveform draws the waveform above the cues, and a box for each cue at its times. Drag
   an edge of a box to change the cue's start or end, or its middle to move the cue, and the cue's
-  row follows as you drag, with each drag one change for Undo. A cue that overlaps the one before
-  it sits on a second row, so both stay whole. The strip moves only when you scroll it, zoom it from
-  3 to 60 seconds, or drag the frame on the line under it, and a click on the sound moves the video
-  there. The waveform draws nothing for sound more than 42 dB below full scale and rises faster
+  row follows as you drag, with each drag one change for Undo. A subtitle with cues that overlap
+  has a second row for them, so both stay whole. Scroll the strip, zoom it from 3 to 60 seconds, or
+  drag the frame on the line under it, and click the sound to move the video there. A box dragged
+  past the edge of the strip scrolls it, faster the further out the pointer is. The waveform draws nothing for sound more than 42 dB below full scale and rises faster
   near the top, so speech stands out over music. The first time for a video, Tabularr reads its
   sound, which takes a few seconds for an episode, and keeps it under Audio Reading Retention and
   Most Space for Audio Readings.
+- **UI — The waveform and the cues of Edit Cues follow the video while it plays.** The blue line stays
+  at the center of the waveform, the table keeps the cue being spoken at its center, and that cue has
+  a blue mark on its number and on its box. Scroll the waveform or the table to look at another place,
+  and they follow again when you press Play or move the video. A click on a row brings its box into
+  view on the waveform, and a click on a box brings its row into view in the table. The new Auto
+  Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand
+  beside the video, so the waveform and the table have more of the dialog's height.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -640,6 +647,25 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
+  default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
+  Row Style, Working File Location, and Update Channel describe each option under its name, as
+  Detailed MediaInfo did, and the settings search still finds a row by those words. Long Name
+  Handling's Automatic says what it picks on this computer. The default option of every Settings
+  dropdown shows a Default badge, on the line of the option's name, so Detailed MediaInfo's
+  Automatic shows Default in place of Recommended.
+- **Settings — The Health row of Status names the connections that do not answer.** It reads
+  "Lidarr and Bazarr are unavailable" with one sentence of when each stopped answering, and a help
+  icon says what fails until they answer. What each check found stays on Settings → Connections.
+- **Settings — Copy Formats from Sonarr and Copy Formats from Radarr stand at the top of Naming
+  Formats.** They were Pull Sonarr and Pull Radarr on the first format of each, and the section now
+  says what a format with Automatic checked does.
+- **Settings — The Metadata Enrichment section of Scanning is MediaInfo and Matching**, because it
+  decides which files MediaInfo reads and which Tabularr matches. Auto-Expand Columns and Title
+  Folder Auto-Expand Depth take a capital E, the Media Panel section says the panel opens above the
+  table, and the Updates card puts the sentence about a build newer than the newest release on a
+  line of its own.
 
 - **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
   reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
