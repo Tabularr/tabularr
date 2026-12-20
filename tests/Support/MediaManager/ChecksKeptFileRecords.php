@@ -28,23 +28,25 @@ trait ChecksKeptFileRecords
     private function assertRecordsAreKeptBeforeTheRename(array $moves, RenamedFilePlace $place, \Closure $run): void
     {
         $contents = array_map(file_get_contents(...), array_combine(array_keys($moves), array_keys($moves)));
-        $this->fileRecords = new RecordingFileRecords(fails: true);
+        $refusing = new RecordingFileRecords(fails: true);
+        $this->fileRecords = $refusing;
         $run();
-        self::assertCount(1, $this->fileRecords->kept);
+        self::assertCount(1, $refusing->kept);
         foreach ($contents as $path => $content) {
             self::assertSame($content, file_get_contents($path), 'a file whose record could not be written down stays');
         }
 
-        $this->fileRecords = new RecordingFileRecords(onKeep: static function () use ($contents): void {
+        $keeping = new RecordingFileRecords(onKeep: static function () use ($contents): void {
             foreach ($contents as $path => $content) {
                 self::assertSame($content, file_get_contents($path), 'the record is written down before the file moves');
             }
         });
+        $this->fileRecords = $keeping;
         $run();
         foreach ($moves as $old => $new) {
             self::assertSame($contents[$old], file_get_contents($new));
         }
-        $plain = static function (array $paths): array {
+        $plain = /** @param array<array-key, string> $paths */ static function (array $paths): array {
             $named = [];
             foreach ($paths as $old => $new) {
                 $named[PathNormalizer::normalize((string) $old)] = PathNormalizer::normalize($new);
@@ -53,8 +55,8 @@ trait ChecksKeptFileRecords
 
             return $named;
         };
-        self::assertCount(1, $this->fileRecords->kept);
-        self::assertSame($plain($moves), $plain($this->fileRecords->kept[0]['moves']));
-        self::assertSame($place, $this->fileRecords->kept[0]['place']);
+        self::assertCount(1, $keeping->kept);
+        self::assertSame($plain($moves), $plain($keeping->kept[0]['moves']));
+        self::assertSame($place, $keeping->kept[0]['place']);
     }
 }

@@ -178,7 +178,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
                 if ($dropped->isFailure()) {
                     return $dropped;
                 }
-                $mapper = new PathMapper($context->getPathMappings());
+                $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
                 $own = DroppedFileRecord::of($dropped->getValue(), $known, static fn(string $path): bool => array_any(
                     $mapper->toLocalCandidates($path),
                     static fn(string $local): bool => PathNormalizer::equalsOnDisk($local, $file->oldPath),
@@ -291,7 +291,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
                 $on[Cast::toInt($entry[$fileKey] ?? 0)][] = Cast::toInt($entry['id'] ?? 0);
             }
         }
-        $mapper = new PathMapper($context->getPathMappings());
+        $mapper = (new PathMapper($context->getPathMappings()))->withRefusalLog($this->resultHandler, __METHOD__);
         $byPath = [];
         $paths = [];
         foreach ($files->getValue() as $file) {

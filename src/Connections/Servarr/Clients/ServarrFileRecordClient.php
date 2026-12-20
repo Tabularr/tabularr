@@ -7,6 +7,7 @@ namespace App\Connections\Servarr\Clients;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
@@ -129,7 +130,7 @@ class ServarrFileRecordClient extends AbstractServarrClient
         }
         $failure = $this->requestFailed($context, LogLevel::Warning, 'PUT', $url, $response);
 
-        return $failure->gaveNothing() ? $this->silent($context) : Result::commandFailure($context->label() . ' did not take the details of the files', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return $failure->gaveNothing() ? $this->silent($context) : Result::commandFailure(LogText::name($context->label()) . ' did not take the details of the files', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<list<array<string, mixed>>> */
@@ -152,6 +153,6 @@ class ServarrFileRecordClient extends AbstractServarrClient
     /** @return Result<never> The client has logged the request already. */
     private function silent(ServarrContext $context): Result
     {
-        return Result::dependencyFailure($context->label() . ' did not answer', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::dependencyFailure(LogText::name($context->label()) . ' did not answer', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

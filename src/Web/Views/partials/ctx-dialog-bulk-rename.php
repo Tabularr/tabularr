@@ -517,7 +517,7 @@ foreach ($renamePresets as $preset) {
                         <textarea class="control control--sm control--mono control--fill br-input br-name-list-input" id="br-name-list" name="name_list"
                                   rows="3" spellcheck="false" placeholder="One name per line, in the order above. A blank line keeps the name."><?= ViewEscape::escape($nameList) ?></textarea>
                         <div class="br-name-list-options">
-                            <label class="br-check" data-tooltip="Gives each file the extension it has now. An extension that you type is replaced, and any other text after a dot stays.">
+                            <label class="br-check" data-tooltip="Gives each file the extension it has now and replaces a typed one. Other text after a dot stays.">
                                 <input type="checkbox" id="br-keep-original-extension" name="keep_original_extension" value="1"<?= $keepOriginalExtension ? ' checked' : '' ?>>
                                 <span>Keep Original Extensions</span>
                             </label>
