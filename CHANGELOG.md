@@ -677,9 +677,9 @@ All notable changes to this project are documented here. The format follows
   no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
   black screen, such as a dark gray card or a black screen with a logo, and then for a scene change
   during a silence, and cuts there. The parts wait in Staged Files unless Finished Output is Install,
-  and the file's row says what was found, where, and which part to play to check it. A file in which
-  it finds none of these is not split, and its row names the time near which it found nothing and
-  says how to cut the file yourself.
+  and the file's row says where it was cut and at what, such as "Cut at 11:19, at a nearly black
+  screen." A file in which it finds none of these is not split, and its row names the time near which
+  it found nothing and says how to cut the file yourself.
 - **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
   whether a file in which the task finds no break is split into equal parts, such as in half for two
   episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
