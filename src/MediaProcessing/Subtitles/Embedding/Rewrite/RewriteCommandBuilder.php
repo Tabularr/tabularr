@@ -23,6 +23,14 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
  */
 final readonly class RewriteCommandBuilder
 {
+    /**
+     * The clock of a text track ffmpeg writes into an MP4, M4V, or MOV from an SRT file, in whole
+     * milliseconds as the file has. FFmpeg 9.1 gives it one of microseconds, and the video then gets a
+     * clock so fine that a chapter of more than about six minutes does not fit the chapter track, which
+     * ffmpeg leaves out of the new video.
+     */
+    public const string TEXT_CLOCK = '1/1000';
+
     /** mkvmerge's flag options, keyed by the names `TrackProperties::flags()` uses. */
     private const array MKVMERGE_FLAG_OPTIONS = [
         'default' => '--default-track-flag',
@@ -222,7 +230,7 @@ final readonly class RewriteCommandBuilder
                 $command = $command->with('-i', (string) $track->contentPath);
                 $maps[] = $inputs . ':0';
                 if ($muxer !== 'matroska') {
-                    $streamOptions = [...$streamOptions, '-c:' . $outputIndex, 'mov_text'];
+                    $streamOptions = [...$streamOptions, '-c:' . $outputIndex, 'mov_text', '-time_base:' . $outputIndex, self::TEXT_CLOCK];
                 }
             } else {
                 $maps[] = '0:' . $track->source->index;

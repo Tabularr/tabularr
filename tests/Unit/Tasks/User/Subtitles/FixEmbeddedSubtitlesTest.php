@@ -455,10 +455,11 @@ final class FixEmbeddedSubtitlesTest extends TestCase
 
         self::assertSame(SearchMode::QUERY, $this->task()->getDefaultSearchMode());
         self::assertNotNull($query);
-        self::assertStringContainsString("'S_TEXT/UTF8'", $query->sql);
-        self::assertStringContainsString("'TX3G'", $query->sql);
-        self::assertStringContainsString("'TIMED TEXT'", $query->sql);
-        self::assertStringNotContainsString('S_TEXT/ASS', $query->sql);
+        $values = array_column($query->bindings, 0);
+        foreach (['S_TEXT/UTF8', 'TX3G', 'TEXT', 'TIMED TEXT'] as $name) {
+            self::assertContains($name, $values);
+        }
+        self::assertNotContains('S_TEXT/ASS', $values);
     }
 
     /**

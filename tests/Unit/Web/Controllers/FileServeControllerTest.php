@@ -137,7 +137,14 @@ final class FileServeControllerTest extends TestCase
             self::createStub(StagedOutputLocator::class),
             new \App\Tasks\Execution\History\TrashCompanionLocator($this->copies(), \Tests\Support\TrashLocationsFactory::forConfig($this->config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             $this->downloadLocator(),
+            self::playedFile(),
         );
+    }
+
+    /** A player's answers as they are on a server that is not Windows, where a file that plays can be moved. */
+    private static function playedFile(): \App\Web\Http\PlayedFile
+    {
+        return new \App\Web\Http\PlayedFile(\App\Core\Platform\HostPlatform::Linux);
     }
 
     private function downloadLocator(): \App\Web\Services\Files\DownloadFileLocator
@@ -208,6 +215,20 @@ final class FileServeControllerTest extends TestCase
             ->willReturn(FileLookup::found($this->mediaFile($this->insideFile, deletedAt: '2026-01-01 00:00:00')));
 
         $this->assertApiError($this->controller()->serve($this->serveRequest(5)), 404, 'not_found');
+    }
+
+    /** A task replaced the video while it played, so the player that opened it goes on from the copy in the trash. */
+    public function testAPlayerGetsTheFileItOpenedFromTheTrash(): void
+    {
+        file_put_contents($this->trashAudioFile, '0123456789');
+        $this->mediaFileRepository->method('findFileById')
+            ->willReturn(FileLookup::found($this->mediaFile($this->insideAudioFile, deletedAt: '2026-01-01 00:00:00', ext: '')));
+        $this->libraryRepository->method('listPathStrings')->willReturn(Result::successWithArray([$this->libDir]));
+        $this->mediainfoRepository->method('findRecordByMediaFileId')->willReturn(Result::success());
+
+        $response = $this->controller()->serve(new Request('GET', '/ui/files/5/serve', ['play' => '1'], ['range' => 'bytes=4-6'], [], ['mediaFileId' => 5]));
+
+        self::assertSame([206, '456'], [$response->getStatusCode(), $this->responseBytes($response)]);
     }
 
     public function testServeReturnsNotFoundWhenPathNotOnDisk(): void
@@ -500,6 +521,7 @@ final class FileServeControllerTest extends TestCase
             $locator,
             new \App\Tasks\Execution\History\TrashCompanionLocator($this->copies(), \Tests\Support\TrashLocationsFactory::forConfig($this->config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             $this->downloadLocator(),
+            self::playedFile(),
         );
 
         $served = $controller->serveStagedOutput(new Request('GET', '/ui/staged/7/outputs/0/serve', [], [], [], ['id' => 7, 'index' => 0]));
@@ -532,6 +554,7 @@ final class FileServeControllerTest extends TestCase
             $staged,
             $companions,
             $this->downloadLocator(),
+            self::playedFile(),
         );
 
         $output = $controller->serveStagedOutput(new Request('GET', '/ui/staged/7/outputs/0/serve', [], [], [], ['id' => 7, 'index' => 0]));
@@ -633,6 +656,7 @@ final class FileServeControllerTest extends TestCase
             $staged,
             new \App\Tasks\Execution\History\TrashCompanionLocator($this->copies(), \Tests\Support\TrashLocationsFactory::forConfig($this->config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             $this->downloadLocator(),
+            self::playedFile(),
         );
         $request = new Request($method, '/bytes', ['filename' => 'song.mp3'], $range === null ? [] : ['range' => $range], [], ['mediaFileId' => 5, 'id' => 7, 'index' => 0]);
         $response = match ($action) {
@@ -758,6 +782,7 @@ final class FileServeControllerTest extends TestCase
             self::createStub(StagedOutputLocator::class),
             new \App\Tasks\Execution\History\TrashCompanionLocator($history, \Tests\Support\TrashLocationsFactory::forConfig($config), \Tests\Support\Files\ProbeGuardFactory::probesEverything()),
             $this->downloadLocator(),
+            self::playedFile(),
         );
         $response = $controller->serveTrashCompanion(new Request('GET', '/', [], [], [], ['id' => 1]));
         self::assertSame(200, $response->getStatusCode());

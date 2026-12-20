@@ -950,7 +950,7 @@ function paintBoxes(host, strip) {
         parts.push(`<div class="sm-wave-cue${strip.selected.has(index) ? " is-selected" : ""}${strip.playing.has(index) ? " is-playing" : ""}${index === dragged ? " is-dragged" : ""}" data-wave-cue="${index}"`
             + ` style="left:${left.toFixed(1)}px;width:${Math.max(3, right - left).toFixed(1)}px;top:${strip.lanes[index] * (LANE + LANE_GAP)}px"`
             + ` data-tooltip="Cue ${number}, ${clock(cue.start)} to ${clock(cue.end)}">`
-            + (wide ? `<span class="sm-wave-cue-text"><b>${number}</b> ${text}</span>` : "")
+            + (wide ? `<span class="sm-wave-cue-text"><b>${number}</b> <bdi>${text}</bdi></span>` : "")
             + "<i class=\"sm-wave-edge sm-wave-edge--start\" data-wave-edge=\"start\"></i><i class=\"sm-wave-edge sm-wave-edge--end\" data-wave-edge=\"end\"></i></div>");
     });
     holder.innerHTML = parts.join("");

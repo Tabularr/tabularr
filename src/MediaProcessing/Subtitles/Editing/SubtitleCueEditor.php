@@ -9,18 +9,12 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\ResultHandler;
-use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
 use App\MediaProcessing\Subtitles\Cleaning\CleanCueIdentity;
 use App\MediaProcessing\Subtitles\Cues\EditedCue;
 use App\MediaProcessing\Subtitles\Cues\WebVttCueText;
-use App\MediaProcessing\Subtitles\Formatting\SubtitleFormatter;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\LegacyEncoding;
-use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
-use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLayout;
-use App\MediaProcessing\Subtitles\SubtitleLine;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
 
 /**
@@ -35,19 +29,14 @@ use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
  *
  * A written cue starts from a copy of the cue it came from, and a cue the person inserted from the
  * cue before it, which gives it the style, layer, and margins of an ASS or SSA cue or the settings
- * of a WebVTT cue. {@see CueFile} writes those three formats and leaves every line the person did not
- * change as it was. An SRT file is written again whole, because its cues are numbered, and a cue's
- * time and text change only where the person changed them. A cue the person left with no text is
- * left out, because it would show nothing and break the cue after it.
+ * of a WebVTT cue. {@see CueFile} writes the file and leaves every line the person did not
+ * change as it was. A cue the person left with no text is left out, because it would show nothing and
+ * break the cue after it, while a cue that had none when they opened it stays.
  */
 final readonly class SubtitleCueEditor
 {
     public function __construct(
-        private SubtitleParser $parser,
         private SubtitleTextNormalizer $normalizer,
-        private SubtitleFormatter $formatter,
-        private TaskRunFileFactory $fileFactory,
-        private ResultHandler $resultHandler,
     ) {}
 
     /** Allows the Edit step to edit a subtitle file with this extension. */
@@ -102,8 +91,8 @@ final readonly class SubtitleCueEditor
             if ($source === null && $cue->from !== '') {
                 return self::changedSince($name);
             }
-            $hasText = trim($cue->text) !== '';
-            if ($hasText || ($source !== null && trim($source->text) === '')) {
+            $hasText = $cue->hasText();
+            if ($hasText || ($source !== null && EditedCue::isBlank($source->text))) {
                 $kept[] = $cue;
                 $showsText = $showsText || $hasText;
             }
@@ -111,61 +100,15 @@ final readonly class SubtitleCueEditor
         if (!$showsText) {
             return Result::unexpectedValueFailure('Saving would leave ' . LogText::name($name) . ' with no cue.')->withCategory(LogChannel::SUBTITLE_PLAN);
         }
-        $format = self::formatOf($name);
         $layout = SubtitleLayout::of($text);
-        $bytes = $format === null
-            ? $this->writtenSrt($text, $name, $kept)
-            : Result::successWithString($layout->encoded(CueFile::of($this->lines($text, $name), $format, $layout->lineEnding)->with($kept, $format)));
-        if ($bytes->isFailure()) {
-            return $bytes;
+        $format = self::formatOf($name);
+        $file = CueFile::of($this->lines($text, $name), $format, $layout->lineEnding);
+        if ($file === null) {
+            return self::unscanned($name);
         }
 
-        return Result::successWithArray(['bytes' => $bytes->getValue(), 'changed' => true], 'Subtitle cues written.', LogLevel::Debug)
+        return Result::successWithArray(['bytes' => $layout->encoded($file->with($kept, $format)), 'changed' => true], 'Subtitle cues written.', LogLevel::Debug)
             ->withCategory(LogChannel::SUBTITLE_PLAN);
-    }
-
-    /**
-     * An SRT file written again with the kept cues, numbered from 1.
-     *
-     * @param list<EditedCue> $ordered
-     * @return Result<string>
-     */
-    private function writtenSrt(string $text, string $name, array $ordered): Result
-    {
-        $read = $this->read($text, $name);
-        if ($read->isFailure()) {
-            return $read;
-        }
-        $file = $read->getValue();
-        $keyed = self::keyed($file->getLines());
-        usort($ordered, static fn(EditedCue $a, EditedCue $b): int => $a->startMs <=> $b->startMs);
-        $first = reset($keyed);
-        if ($first === false) {
-            return Result::parsingFailure('The subtitle holds no cue: ' . LogText::name($name));
-        }
-        $lines = [];
-        $previous = $first;
-        foreach ($ordered as $cue) {
-            $source = $cue->from === '' ? $previous : ($keyed[$cue->from] ?? null);
-            if ($source === null) {
-                return self::changedSince($name);
-            }
-            if (trim($cue->text) === '') {
-                continue;
-            }
-            $lines[] = self::written($source, $cue, $cue->from === '');
-            $previous = $source;
-        }
-        foreach ($lines as $index => $line) {
-            $line->setIndex($index + 1);
-        }
-        $file->setLines($lines);
-        $formatted = $this->formatter->formatToTarget($file)->log($this->resultHandler, __METHOD__);
-        if ($formatted->isFailure()) {
-            return $formatted;
-        }
-
-        return Result::successWithString(SubtitleLayout::of($text)->bytesFor($file->getContents()));
     }
 
     /**
@@ -236,13 +179,19 @@ final readonly class SubtitleCueEditor
             ->withCategory(LogChannel::SUBTITLE_PLAN);
     }
 
-    /** How the format of a file of this name keeps its cues' own lines, or null for SRT, which is written again whole. */
-    private static function formatOf(string $name): ?CueFileFormat
+    /** @return Result<never> */
+    private static function unscanned(string $name): Result
+    {
+        return Result::parsingFailure('Could not scan ' . LogText::name($name) . ' for cues: ' . preg_last_error_msg() . '.');
+    }
+
+    /** How the format of a file of this name keeps its cues' own lines. */
+    private static function formatOf(string $name): CueFileFormat
     {
         return match (SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))) {
             SubtitleFormat::WebVtt => new WebVttCueFormat(),
             SubtitleFormat::Ass, SubtitleFormat::Ssa => new EventCueFormat(),
-            default => null,
+            default => new SrtCueFormat(),
         };
     }
 
@@ -253,26 +202,24 @@ final readonly class SubtitleCueEditor
      */
     private function cuesOf(string $text, string $name): Result
     {
-        $format = self::formatOf($name);
-        if ($format === null) {
-            $read = $this->read($text, $name);
-            if ($read->isFailure()) {
-                return $read;
-            }
-            $cues = [];
-            foreach (self::keyed($read->getValue()->getLines()) as $key => $line) {
-                $cues[$key] = new CueFileCue(self::milliseconds($line->getStartTime()), self::milliseconds($line->getEndTime()), $line->getText(), [], 0, 0, 0);
-            }
-
-            return Result::successWithArray($cues);
+        if (!self::canEdit(pathinfo($name, PATHINFO_EXTENSION))) {
+            return Result::invalidFileExtensionFailure('The subtitle must be an SRT, ASS, SSA, or WebVTT file.');
         }
         $decoded = $this->normalizer->normalizeWithReasons($text, $name);
         if (!$decoded->encodingIsSure) {
             return Result::parsingFailure(LegacyEncoding::UNSURE);
         }
-        $cues = CueFile::of($this->lines($text, $name), $format, "\n")->cues();
+        $format = self::formatOf($name);
+        // The arrows are counted before an SRT file is read, because its reader takes a time that
+        // grows with them.
+        $cues = $format instanceof SrtCueFormat && substr_count($decoded->text, '-->') > SettingsRegistry::SUBTITLE_MAX_CUES
+            ? null
+            : CueFile::of($this->lines($text, $name), $format, "\n")?->cues() ?? self::unscanned($name);
+        if ($cues instanceof Result) {
+            return $cues;
+        }
 
-        return count($cues) > SettingsRegistry::SUBTITLE_MAX_CUES
+        return $cues === null || count($cues) > SettingsRegistry::SUBTITLE_MAX_CUES
             ? Result::parsingFailure('Too many cues in ' . LogText::name($name) . '.')
             : Result::successWithArray($cues);
     }
@@ -288,86 +235,25 @@ final readonly class SubtitleCueEditor
         return mb_check_encoding($utf8, 'UTF-8') ? $utf8 : SubtitleTextNormalizer::legacyToUtf8($utf8, $name)->text;
     }
 
-    /** @return Result<SubtitleFile> */
-    private function read(string $text, string $name): Result
-    {
-        if (!self::canEdit(pathinfo($name, PATHINFO_EXTENSION))) {
-            return Result::invalidFileExtensionFailure('The subtitle must be an SRT, ASS, SSA, or WebVTT file.');
-        }
-        $normalization = $this->normalizer->normalizeWithReasons($text, $name);
-        if (!$normalization->encodingIsSure) {
-            return Result::parsingFailure(LegacyEncoding::UNSURE);
-        }
-        $file = $this->fileFactory->createSubtitleFile($name);
-        $file->setContents($normalization->text);
-        $parsed = $this->parser->parseFile($file)->log($this->resultHandler, __METHOD__);
-        if ($parsed->isFailure()) {
-            return $parsed;
-        }
-
-        return Result::successWithObject($file);
-    }
-
     /**
-     * The cues by their keys, which add `#2` and on to a second cue with the same identity.
-     *
-     * @param array<SubtitleLine> $lines
-     * @return array<string, SubtitleLine>
-     */
-    private static function keyed(array $lines): array
-    {
-        $keyed = [];
-        $seen = [];
-        foreach ($lines as $line) {
-            $identity = CleanCueIdentity::forLine($line);
-            $seen[$identity] = ($seen[$identity] ?? 0) + 1;
-            $keyed[$seen[$identity] === 1 ? $identity : $identity . '#' . $seen[$identity]] = $line;
-        }
-
-        return $keyed;
-    }
-
-    /**
-     * Whether the person's list differs from the cues the file holds.
+     * Whether the person's list differs from the cues the file holds. The order of the list says
+     * nothing, because the step sorts the cues of a file that holds them out of order.
      *
      * @param array<string, CueFileCue> $cues
      * @param list<EditedCue> $edited
      */
     private static function changes(array $cues, array $edited): bool
     {
-        if (count($edited) !== count($cues)) {
+        if (count($edited) !== count($cues) || count(array_unique(array_column($edited, 'from'))) !== count($cues)) {
             return true;
         }
-        $index = 0;
-        foreach ($cues as $key => $source) {
-            $cue = $edited[$index++];
-            if ($cue->from !== (string) $key || $cue->startMs !== $source->startMs || $cue->endMs !== $source->endMs || $cue->text !== $source->text) {
+        foreach ($edited as $cue) {
+            $source = $cues[$cue->from] ?? null;
+            if ($source === null || $cue->startMs !== $source->startMs || $cue->endMs !== $source->endMs || $cue->text !== $source->text) {
                 return true;
             }
         }
 
         return false;
-    }
-
-    /** A copy of the source cue with the person's times and text, where they differ from the source's. */
-    private static function written(SubtitleLine $source, EditedCue $cue, bool $inserted): SubtitleLine
-    {
-        $line = clone $source;
-        if ($inserted || $cue->startMs !== self::milliseconds($source->getStartTime())) {
-            $line->setStartTime($cue->startMs / 1000);
-        }
-        if ($inserted || $cue->endMs !== self::milliseconds($source->getEndTime())) {
-            $line->setEndTime($cue->endMs / 1000);
-        }
-        if ($inserted || $cue->text !== $source->getText()) {
-            $line->setText($cue->text);
-        }
-
-        return $line;
-    }
-
-    private static function milliseconds(?float $seconds): int
-    {
-        return (int) round(($seconds ?? 0.0) * 1000);
     }
 }

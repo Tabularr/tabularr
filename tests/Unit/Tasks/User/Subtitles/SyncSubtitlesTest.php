@@ -494,6 +494,19 @@ final class SyncSubtitlesTest extends TestCase
         return new SubtitleTrackCollection([$track]);
     }
 
+    /** The timed text of an MP4 and of a MOV has another codec id in each, and the list finds both. */
+    public function testTheEmbeddedListHoldsEveryVideoWithATrackTheTaskReadsAsSrt(): void
+    {
+        $query = $this->embeddedTask(self::createStub(SubtitlesWorkflow::class), $this->tracks(), [], false)->getSearchQuery();
+
+        self::assertNotNull($query);
+        $values = array_column($query->bindings, 0);
+        foreach (['S_TEXT/UTF8', 'TX3G', 'TEXT', 'TIMED TEXT'] as $name) {
+            self::assertContains($name, $values);
+        }
+        self::assertNotContains('S_TEXT/ASS', $values);
+    }
+
     public function testAnEmbeddedRunWithNoChangeNeverExtracts(): void
     {
         $path = $this->createTemporaryFile('sync-embedded-idle', 'Movie.mkv');

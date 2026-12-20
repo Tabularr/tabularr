@@ -9,6 +9,7 @@ import {
     escapeHtml, groupedFieldName, isolate, isolatePath, nameHtml, partsHtml, partsHtmlOf, pathHtml, setParts,
     optionNameHtml, markedHtml, plainText,
     extractErrorMessage,
+    playedUrl,
     getDefaultPresetId,
     SHOW_ALL_FILTER_PRESET_ID,
     SIMPLE_COLUMN_PRESET_ID,
@@ -346,5 +347,12 @@ describe('core constants', () => {
 
     it('DETAIL_REQUEST_TIMEOUT_MS is 15000', () => {
         expect(DETAIL_REQUEST_TIMEOUT_MS).toBe(15000);
+    });
+});
+
+describe('playedUrl', () => {
+    it('says that a player asks, beside what the address already says', () => {
+        expect(playedUrl('/ui/files/7/serve')).toBe('/ui/files/7/serve?play=1');
+        expect(playedUrl('/ui/trash-copies/7/serve?v=2')).toBe('/ui/trash-copies/7/serve?v=2&play=1');
     });
 });

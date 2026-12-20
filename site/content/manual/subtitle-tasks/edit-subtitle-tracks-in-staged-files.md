@@ -25,7 +25,7 @@ It corrects a track before you accept it, such as a line Tesseract read wrong fr
 
 1. It takes the copy the *Edit* step names, with every cue of each track as you left it. A copy that changed since the *Edit* step read it, by its size or modified time, is skipped, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your changes never land on text you did not see. A copy that you accepted or rejected in the meantime is skipped too.
 2. It reads each track out of the copy in the format the run wrote it in, and a track whose cues are as the copy holds them needs no change.
-3. It writes each track's cues in that format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier. A cue with no text is left out. In an MP4, M4V, or MOV copy, a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue that holds both texts, because [such a video shows one cue at a time](/manual/subtitle-tasks/edit-embedded-subtitles#an-mp4-shows-one-cue-at-a-time).
+3. It writes each track's cues in that format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier. A cue whose text you empty is left out, and a cue that ends before it starts ends where it starts. In an MP4, M4V, or MOV copy, a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue that holds both texts, because [such a video shows one cue at a time](/manual/subtitle-tasks/edit-embedded-subtitles#an-mp4-shows-one-cue-at-a-time).
 4. It writes a new copy of the video with each edited track in its place, and every other track, attachment, and chapter as the copy had them, and it compares the new copy with the old one before it keeps it.
 5. The new copy takes the old copy's place in its row of *Staged Files*, which shows its size, and the old copy is deleted.
 
@@ -39,7 +39,7 @@ The video in your library is not touched, so there is nothing to undo there, and
 
 <!-- task:needs c0729c4a -->
 
-It needs FFmpeg to read the tracks out of the copy, and MKVToolNix to write a new MKV copy. FFmpeg writes an MP4 copy, and an MKV copy that MKVToolNix cannot read whole. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
+For an MKV copy it needs MKVToolNix, and FFmpeg for an MKV that MKVToolNix cannot read whole. For an MP4, M4V, or MOV copy it needs FFmpeg and FFprobe, and MediaInfo, which reads the names of its tracks. It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
 
 ## Options
 

@@ -98,6 +98,8 @@ The run takes every one of these choices with the step's options. *Clear the Cho
 
 Your choices and edits, and the cues you change in *Edit*, wait until you apply them. Esc or *Close* on a step that holds any asks first: *Discard Edits* closes the dialog and drops them, and *Keep Editing* takes you back to where you were. *Back* asks the same before it returns to the list of subtitles. Esc in a text box only leaves the box, and in a cue's box of *Edit* it also puts back what the box held.
 
+When a run that saves your cues fails or is stopped, a message says so, and *Edit* shows your edits again when you open the same subtitle. They are kept until you reload or leave the page. When the subtitle itself changed in the meantime, the edits no longer fit it, so *Edit* says that and shows the subtitle as it is now.
+
 ### Save again soon after
 
 A save writes a file only while its size and modified time are what the dialog read, so you can save a second edit of the same file a moment after the first. A file that another program changed after the dialog read it is left as it is, and the task monitor and the toast name it and tell you to open it in *Edit Subtitles* again, so your edits never land on text you did not see.
@@ -147,7 +149,7 @@ With *Auto Scroll* on, the waveform and the table follow the video while it play
 
 With *Auto Scroll* off, the waveform moves only when you move it, and a click on a box scrolls the table only as far as its row needs.
 
-A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. An MP4, M4V, or MOV video shows one cue at a time, so for a track inside one the line and the warning say what saving does to such a cue: a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue.
+A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. An MP4, M4V, or MOV video shows one cue at a time, so for a track inside one the line and the warning say what saving does to such a cue: a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue. In a track inside any video, a cue that ends before it starts ends where it starts when you save. When no cue has text anymore, the list marks the subtitle *No Cue Left* and *Save* leaves it out, and *Move to Trash* removes the whole subtitle.
 
 *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and each track inside a video with [Edit Embedded Subtitles](/manual/subtitle-tasks/edit-embedded-subtitles). Both keep the original in the trash, and you can save files and tracks together. Each subtitle keeps its format, and everything you did not change stays as it was. An image-based track, such as PGS, holds no text to edit, and the list says so beside it. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
 

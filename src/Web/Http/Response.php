@@ -49,6 +49,8 @@ class Response
      * @param bool $resolved Whether the caller resolved every link in `$filePath`, as
      *        {@see \App\Web\Services\Files\PlayableFileLocator} does, so a link found at its end
      *        means the path changed after the check.
+     * @param int $partBytes The most bytes a range is answered with, or 0 for all of it. Such a part
+     *        is read and the file closed before it is sent, for {@see PlayedFile}.
      */
     public static function serveFile(
         string  $filePath,
@@ -56,6 +58,7 @@ class Response
         int     $previewLimit = 0,
         ?string $rangeHeader = null,
         bool    $resolved = false,
+        int     $partBytes = 0,
     ): self {
         $file = OpenedFile::open($filePath, $resolved);
         if ($file === false) {
@@ -82,7 +85,7 @@ class Response
                         $end = -1;
                     } else {
                         $start = $parsed['start'];
-                        $end = $parsed['end'];
+                        $end = $partBytes > 0 ? min($parsed['end'], $start + $partBytes - 1) : $parsed['end'];
                         $statusCode = 206;
                         $headers['Content-Range'] = 'bytes ' . $start . '-' . $end . '/' . $fileSize;
                         $headers['Content-Length'] = (string) max(0, $end - $start + 1);
@@ -97,6 +100,13 @@ class Response
             $limit = min($fileSize, $previewLimit);
             $end = ($limit > 0) ? ($start + $limit - 1) : -1;
             $headers['Content-Length'] = (string) $limit;
+        }
+
+        if ($partBytes > 0 && $statusCode === 206 && $file !== null) {
+            $part = (string) stream_get_contents($file->handle, max(0, $end - $start + 1), $start);
+            fclose($file->handle);
+
+            return new self($part, $statusCode, $headers);
         }
 
         $instance = new self('', $statusCode, $headers);

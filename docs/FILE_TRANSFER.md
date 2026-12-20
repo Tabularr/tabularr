@@ -13,6 +13,9 @@ covers:
   - src/Core/Files/TempDirectoryNames.php
   - src/Core/Files/TempFileRegistry.php
   - src/Core/Files/EndedOutputTemps.php
+  - src/Core/Files/OwnFileReaders.php
+  - src/Core/Files/PageReads.php
+  - src/Streaming/TabularrFileReaders.php
   - src/Core/Files/OrphanedOutputTempSweeper.php
   - src/Core/Files/TempPlacement.php
   - src/MediaProcessing/Pipeline/Services/FileInstaller.php
@@ -329,6 +332,21 @@ most once every `TRANSFER_PROGRESS_MIN_INTERVAL_SECONDS`. A two-second copy repo
 a long copy over SMB reports every two seconds. The task monitor shows it beside the file, and
 the publisher sends only the newest progress event for a file, because frequent Mercure
 updates slow task processing.
+
+### Tabularr's own readers on Windows
+
+Windows refuses to move, rename, or delete a file while a program reads it, and Tabularr itself
+starts such programs for a page: the conversion of a player, and the runs that read a video's
+subtitles, its waveform, and the speech in its sound. `FileTransfer` therefore asks `OwnFileReaders`
+for a file just before it takes the file away, so every task that moves one gets the same answer and
+no task asks by itself. A refused move, a skipped file, and a dry run never reach that line, so they
+end nothing. A folder that moves whole asks for every file in it.
+
+`App\Streaming\TabularrFileReaders` is the implementation. It stops the conversions of exactly that
+file, and through `App\Core\Files\PageReads` it ends the other reads, each of which holds a lock in
+the runtime directory while it runs, and waits up to 5 seconds for them. A read that ended this way
+says that the file moved, not that the file is bad. On Linux and macOS it does nothing. A program of
+another app keeps its hold, and the move then fails with what Windows says.
 
 ## Where output temp files live
 

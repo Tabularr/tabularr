@@ -72,6 +72,9 @@ readonly class SubtitleApplyRouter
     public const string REASON_UNDONE_CHANGES = 'Changes left out apply only to Fix.';
     public const string REASON_EDITED_CUES = 'A whole list of cues applies only to ' . NameMark::OPEN . 'Edit' . NameMark::CLOSE . '.';
 
+    /** A person deleted every cue of the subtitle in the Edit step, or took the text out of each. */
+    public const string REASON_NO_CUE_LEFT = 'No cue of this subtitle has text anymore, so Tabularr does not save the edit. Bring a cue back, or remove the whole subtitle with ' . NameMark::OPEN . 'Move to Trash' . NameMark::CLOSE . '.';
+
     public const string REASON_UNKNOWN_LANGUAGE = 'This language is not one Tabularr knows.';
 
     public const string REASON_TRACKS_UNREADABLE = 'The tracks of its video could not be read.';
@@ -223,7 +226,7 @@ readonly class SubtitleApplyRouter
         if ($action->acceptsEditedCues()) {
             $edited = [];
             foreach ($accepted as $entry) {
-                if ($entry[1]->editedCues === []) {
+                if ($entry[1]->editedCues === null) {
                     $unchanged[] = $entry[1]->key;
                 } else {
                     $edited[] = $entry;
@@ -320,7 +323,7 @@ readonly class SubtitleApplyRouter
         if ($selection->undoneChanges !== [] && !$action->acceptsUndoneChanges()) {
             return self::REASON_UNDONE_CHANGES;
         }
-        if ($selection->editedCues !== [] && !$action->acceptsEditedCues()) {
+        if ($selection->editedCues !== null && !$action->acceptsEditedCues()) {
             return self::REASON_EDITED_CUES;
         }
         $language = $selection->nameChange->language ?? '';
@@ -338,7 +341,7 @@ readonly class SubtitleApplyRouter
             return self::REASON_VIDEO_CHANGED;
         }
 
-        return null;
+        return $selection->hasNoCueLeft() ? self::REASON_NO_CUE_LEFT : null;
     }
 
     /**
@@ -445,7 +448,7 @@ readonly class SubtitleApplyRouter
             $copies[$source->path]['tracks'][] = [
                 'track' => $source->stagedTrack,
                 'format' => $source->format->sidecarExtension(),
-                'cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues),
+                'cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues ?? []),
             ];
             $keys[] = $selection->key;
         }
@@ -464,7 +467,7 @@ readonly class SubtitleApplyRouter
         return [
             ...($selection->cueEdits === [] ? [] : ['cue_edits' => $selection->cueEdits]),
             ...($selection->undoneChanges === [] ? [] : ['undone_changes' => $selection->undoneChanges]),
-            ...($selection->editedCues === [] ? [] : ['cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues)]),
+            ...($selection->editedCues === null ? [] : ['cues' => array_map(static fn(EditedCue $cue): array => $cue->toArray(), $selection->editedCues)]),
         ];
     }
 

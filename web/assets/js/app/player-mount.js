@@ -1,4 +1,4 @@
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, playedUrl} from "app/core";
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
@@ -664,6 +664,8 @@ export function mountVideoPlayer(host, options) {
     let shakaUi = null;
     /** @type {*} */
     let jassub = null;
+    /** The font files the ASS renderer was started with. */
+    let assFaces = "";
     /** @type {number|null} */
     let activeBurnTrack = null;
     /** @type {string|null} */
@@ -716,7 +718,7 @@ export function mountVideoPlayer(host, options) {
     /** @param {number} audioIdx @param {number|null} [burnTrack] @param {string|null} [sessionId] */
     const buildSrcUrl = (audioIdx, burnTrack = null, sessionId = null) => {
         if (canDirectPlay && burnTrack === null) {
-            return serveUrl;
+            return playedUrl(serveUrl);
         }
         const base = fileBase + "/hls/" + audioIdx + "/playlist.m3u8?sid=" + encodeURIComponent(sessionId || playerId)
             + playbackTokenParam();
@@ -913,7 +915,22 @@ export function mountVideoPlayer(host, options) {
                     return;
                 }
             } else if (renderer === "ass") {
-                jassub = createJassub(videoEl, source);
+                assFaces = facesFor(typeof source.text === "string" ? source.text : null).join();
+                // A page that cannot draw the file's styles shows its words, rather than no subtitle.
+                const showWords = async () => {
+                    if (!isCurrent() || typeof source.text !== "string") {
+                        return;
+                    }
+                    destroyJassub();
+                    const {plainCues} = await import("app/subtitle-ass-file");
+                    if (isCurrent()) {
+                        cueLayer.set("bottom", plainCues(source.text));
+                    }
+                };
+                jassub = createJassub(videoEl, source, () => void showWords());
+                if (jassub === null) {
+                    await showWords();
+                }
             }
         }
         if (!shakaSelected && player) {
@@ -964,8 +981,8 @@ export function mountVideoPlayer(host, options) {
             const note = createSeekNote(shakaHost, videoEl);
             seekNote = note;
             configureShaka(shakaPlayer);
-            watchStreamingErrors(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed);
-            watchStalls(shakaPlayer, videoEl, () => player === shakaPlayer && !destroyed, async () => {
+            const isCurrent = () => player === shakaPlayer && !destroyed;
+            const loadAgain = async () => {
                 const load = beginLoad();
                 try {
                     if (await unloadFor(load)) {
@@ -980,7 +997,26 @@ export function mountVideoPlayer(host, options) {
                     }
                     throw err;
                 }
-            }, note.nudge);
+            };
+            watchStreamingErrors(shakaPlayer, videoEl, isCurrent, loadAgain);
+            watchStalls(shakaPlayer, videoEl, isCurrent, loadAgain, note.nudge);
+            watchFilePlay(videoEl, {
+                url: serveUrl,
+                isFilePlayed: () => player === shakaPlayer && !destroyed && canDirectPlay && activeBurnTrack === null,
+                signal: sessionAbort.signal,
+                reload: async (wasPlaying) => {
+                    const load = beginLoad();
+                    if (whileLoading !== null) {
+                        whileLoading.play = wasPlaying;
+                    }
+                    if (await unloadFor(load)) {
+                        await loadStream(load, audioIndex, null, null, false);
+                    }
+                },
+                refused: (refusal) => {
+                    shakaHost.innerHTML = playbackErrorHtml(refusal);
+                },
+            });
             shakaPlayer.addEventListener("gapjumped", note.nudge);
             watchStreamEnd(shakaPlayer, videoEl, note.nudge);
             shakaUi = mountShakaControls(shaka, shakaPlayer, shakaHost, videoEl);
@@ -1122,20 +1158,23 @@ export function mountVideoPlayer(host, options) {
          * such track is drawn, when the text names a face the renderer did not load, or when the
          * renderer refuses the text, and the caller sets the subtitles instead.
          * @param {string} text
+         * @param {string} [drawn] the text without the fonts inside it, which the renderer keeps from
+         *   the text it drew before, so it reads none of them again
          * @returns {Promise<boolean>}
          */
-        async replaceAssText(text) {
+        async replaceAssText(text, drawn = text) {
             const index = sources.findIndex((source) => source.kind === "ass" && typeof source.text === "string");
             if (destroyed || !jassub?.renderer || index < 0) {
                 return false;
             }
             // A script naming a face the renderer did not load needs a new renderer, which the
             // caller makes when this returns false.
-            if (facesFor(text).join() !== facesFor(String(sources[index].text)).join()) {
+            const faces = facesFor(drawn).join();
+            if (faces !== assFaces) {
                 return false;
             }
             try {
-                await jassub.renderer.setTrack(text);
+                await jassub.renderer.setTrack(drawn);
                 await jassub.resize(true);
             } catch (e) {
                 console.warn("[JASSUB] refused the new text:", e);
@@ -1352,6 +1391,21 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
     });
 }
 
+/** shaka.util.Error.Code.BAD_HTTP_STATUS, whose data holds the address and then the status. */
+const HTTP_STATUS_ERROR = 1001;
+
+/** How many seconds of the stream the video still holds after the playhead. @param {HTMLVideoElement} videoEl */
+function secondsHeld(videoEl) {
+    const at = videoEl.currentTime;
+    for (let i = 0; i < videoEl.buffered.length; i++) {
+        if (videoEl.buffered.start(i) <= at + 0.1 && videoEl.buffered.end(i) >= at) {
+            return videoEl.buffered.end(i) - at;
+        }
+    }
+
+    return 0;
+}
+
 /**
  * Resumes streaming after a critical network error, a few times.
  *
@@ -1360,17 +1414,44 @@ export function watchStreamEnd(player, media, moved = () => undefined) {
  * after a fresh transcode briefly saturated the media disk. The budget resets once playback
  * runs.
  *
+ * A conversion the server ended answers 409 for good, as it does on Windows when a task replaced the
+ * video, so no try of the same stream can pass. The stream is then loaded again, which starts a new
+ * conversion, once the video has played what it holds. A video that is paused starts none until a
+ * person plays it on, because nobody watches it.
+ *
  * @param {*} player
  * @param {HTMLVideoElement} videoEl
  * @param {() => boolean} isCurrent
+ * @param {() => Promise<void>} loadAgain loads the stream again where the video stands
  */
-function watchStreamingErrors(player, videoEl, isCurrent) {
+function watchStreamingErrors(player, videoEl, isCurrent, loadAgain) {
     let attempts = 0;
+    /** @type {ReturnType<typeof setInterval>|null} */
+    let ended = null;
+    const goOnOncePlayed = () => {
+        ended ??= setInterval(() => {
+            const gone = !isCurrent();
+            if (!gone && (videoEl.paused || secondsHeld(videoEl) > 1)) {
+                return;
+            }
+            clearInterval(/** @type {ReturnType<typeof setInterval>} */ (ended));
+            ended = null;
+            if (!gone) {
+                loadAgain().catch((e) => {
+                    console.warn("[player] could not start the ended stream again:", e);
+                });
+            }
+        }, 250);
+    };
     player.addEventListener("error", (event) => {
         const detail = /** @type {*} */ (event).detail;
         const isCritical = detail && detail.severity === shaka.util.Error.Severity.CRITICAL;
         const isNetwork = detail && detail.category === shaka.util.Error.Category.NETWORK;
         if (!isCritical || !isNetwork || attempts >= 5) {
+            return;
+        }
+        if (detail.code === HTTP_STATUS_ERROR && detail.data?.[1] === 409) {
+            goOnOncePlayed();
             return;
         }
         attempts += 1;
@@ -1472,6 +1553,90 @@ function watchStalls(player, videoEl, isCurrent, reload, nudged) {
 }
 
 /**
+ * The reason the server gave for refusing a stream or a file, or `fallback` when it gave none.
+ *
+ * @param {Response} response
+ * @param {string} fallback
+ * @returns {Promise<StreamRefusal>}
+ */
+async function refusalOf(response, fallback) {
+    const said = await response.json().catch(() => (/** @type {*} */ ({})));
+
+    return new StreamRefusal(extractErrorMessage(said, fallback), response.status);
+}
+
+/** How long a file that plays itself waits before each try to go on after a failed read, in milliseconds. */
+const FILE_PLAY_RETRY_MS = [500, 1500, 3000, 6000];
+
+const FILE_UNREADABLE = "The video can no longer be read.";
+
+/**
+ * Goes on with a file the browser plays itself after one of its reads failed.
+ *
+ * A media element gives up at the first part of the file it cannot read, with no word to the page,
+ * so a save that replaced the video left a stopped picture. The server answers the address of a
+ * replaced video with the version in the trash, so the player goes on where it was once the move is
+ * done. An address that stays refused shows the server's reason in the player's place.
+ *
+ * @param {HTMLVideoElement} videoEl
+ * @param {{
+ *   url: string,
+ *   isFilePlayed: () => boolean,
+ *   signal: AbortSignal,
+ *   reload: (wasPlaying: boolean) => Promise<void>,
+ *   refused: (refusal: StreamRefusal) => void,
+ * }} file
+ */
+export function watchFilePlay(videoEl, {url, isFilePlayed, signal, reload, refused}) {
+    let playing = false;
+    let recovering = false;
+    let tries = 0;
+    videoEl.addEventListener("play", () => {
+        playing = true;
+    });
+    // The browser pauses a video whose read failed, which nobody asked for.
+    videoEl.addEventListener("pause", () => {
+        playing = playing && videoEl.error !== null;
+    });
+    videoEl.addEventListener("timeupdate", () => {
+        tries = videoEl.error === null && !recovering ? 0 : tries;
+    });
+    videoEl.addEventListener("error", () => {
+        if (recovering || !isFilePlayed() || videoEl.error?.code !== MediaError.MEDIA_ERR_NETWORK) {
+            return;
+        }
+        recovering = true;
+        void (async () => {
+            let refusal = new StreamRefusal(FILE_UNREADABLE);
+            try {
+                while (tries < FILE_PLAY_RETRY_MS.length) {
+                    await new Promise((resolve) => {
+                        setTimeout(resolve, FILE_PLAY_RETRY_MS[tries]);
+                    });
+                    tries += 1;
+                    if (!isFilePlayed()) {
+                        return;
+                    }
+                    const answer = await fetch(playedUrl(url), {credentials: "same-origin", headers: {Range: "bytes=0-0"}, signal}).catch(() => null);
+                    if (answer?.ok) {
+                        await reload(playing);
+                        return;
+                    }
+                    refusal = answer === null ? refusal : await refusalOf(answer, FILE_UNREADABLE);
+                }
+                if (isFilePlayed()) {
+                    refused(refusal);
+                }
+            } catch (e) {
+                console.warn("[player] could not go on with the file:", e);
+            } finally {
+                recovering = false;
+            }
+        })();
+    });
+}
+
+/**
  * Asks the server to start the HLS encode and waits for its first segment, under a notice.
  *
  * The probe runs before the playlist reaches shaka, so shaka never makes parallel segment
@@ -1502,8 +1667,7 @@ async function probeStream(shakaHost, signal, probe) {
     try {
         const response = await fetch(probe.url, {credentials: "same-origin", signal});
         if (!response.ok) {
-            const errJson = await response.json().catch(() => (/** @type {*} */ ({})));
-            throw new StreamRefusal(extractErrorMessage(errJson, "Transcode failed (HTTP " + response.status + ")"), response.status);
+            throw await refusalOf(response, "Transcode failed (HTTP " + response.status + ")");
         }
     } catch (e) {
         settle();
@@ -1576,9 +1740,10 @@ export async function loadWithRetries(player, srcUrl, startTime, signal, isWante
  *
  * @param {HTMLVideoElement} videoEl
  * @param {SubtitleSource} source
+ * @param {() => void} onFailure called when the renderer was made and then could not start
  * @returns {*}
  */
-function createJassub(videoEl, source) {
+function createJassub(videoEl, source, onFailure) {
     if (typeof JASSubModule === "undefined") {
         console.warn("[JASSUB] JASSubModule is not defined — jassub.js may not have loaded");
         return null;
@@ -1611,7 +1776,10 @@ function createJassub(videoEl, source) {
             if (videoEl.paused && videoEl.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
                 void instance.manualRender({mediaTime: videoEl.currentTime, width: videoEl.videoWidth, height: videoEl.videoHeight});
             }
-        }).catch((e) => console.error("[JASSUB] renderer ready FAILED:", e));
+        }).catch((e) => {
+            console.error("[JASSUB] renderer ready FAILED:", e);
+            onFailure();
+        });
 
         return instance;
     } catch (e) {
@@ -1675,6 +1843,7 @@ function createCueLayer(shakaHost, videoEl) {
             const region = regions[position];
             if (!region.element) {
                 region.element = document.createElement("div");
+                region.element.dir = "auto";
                 region.element.className = "preview-subtitle-overlay" + (position === "top" ? " preview-subtitle-overlay--top" : "");
                 region.element.hidden = true;
                 shakaHost.appendChild(region.element);

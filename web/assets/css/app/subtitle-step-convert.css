@@ -37,6 +37,8 @@
 }
 
 .sm-cv-cue {
+    /* Each line of a cue takes its own direction, as a player gives it. */
+    unicode-bidi: plaintext;
     position: absolute;
     right: 4%;
     bottom: 7%;

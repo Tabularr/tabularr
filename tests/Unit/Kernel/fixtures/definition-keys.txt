@@ -137,6 +137,7 @@ App\Core\Files\NamingFormatOfFile
 App\Core\Files\NetworkShareLookup
 App\Core\Files\OrphanedOutputTempSweeper
 App\Core\Files\OutputTempPathProvider
+App\Core\Files\OwnFileReaders
 App\Core\Files\PathAnswerPoller
 App\Core\Files\PathAnswerProbe
 App\Core\Files\RemoteRenameWait

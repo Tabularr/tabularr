@@ -34,7 +34,7 @@ use App\Web\Services\SubtitleManager\SubtitleTrashWaits;
  * dialog started has ended, the sentence about the files it left because a program wrote them
  * too recently, and `GET /ui/subtitles/changed` answers, once a run of Edit, Clean, or Fix Subtitle
  * Files the dialog started has ended, the sentence about the files it left because they changed
- * after the dialog read them. `AuthGuard` and the kernel's CSRF check cover every route.
+ * after the dialog read them and the files it wrote. `AuthGuard` and the kernel's CSRF check cover every route.
  */
 final readonly class SubtitleApplyController
 {
@@ -49,7 +49,10 @@ final readonly class SubtitleApplyController
         private SubtitleChangedFiles     $changedFiles,
     ) {}
 
-    /** GET /ui/subtitles/changed?job=ID: `sentence`, empty when the run left no file that changed. */
+    /**
+     * GET /ui/subtitles/changed?job=ID: `sentence`, empty when the run left no file that changed, and
+     * `saved`, the ID and path of each file the run wrote.
+     */
     public function changedFiles(Request $request): Response
     {
         $jobId = $request->getIntQuery('job');
@@ -63,7 +66,13 @@ final readonly class SubtitleApplyController
             return ApiResponder::error('The files that changed could not be read.', 500, 'read_failed');
         }
 
-        return ApiResponder::ok(['sentence' => $sentence->getValue()]);
+        $saved = $this->changedFiles->saved($jobId)->log($this->resultHandler, __METHOD__);
+        if ($saved->isFailure()) {
+            $this->logger->error('Could not read the files that run ' . $jobId . ' wrote: ' . $saved->getMessage(), LogCategory::forClass(self::CATEGORY));
+            return ApiResponder::error('The files the run wrote could not be read.', 500, 'read_failed');
+        }
+
+        return ApiResponder::ok(['sentence' => $sentence->getValue(), 'saved' => $saved->getValue()]);
     }
 
     /** GET /ui/subtitles/trash/waited?job=ID: `sentence`, empty when the run left no file it waited for. */

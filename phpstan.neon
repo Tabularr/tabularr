@@ -486,6 +486,10 @@ services:
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches
+                # The two libraries the calculated fields are read over build the schema a fresh install
+                # has in a database in memory, so the statements run against the real tables and triggers.
+                - Tests\Support\Database\GrowingLibrary
+                - Tests\Support\Database\IdentityLibrary
                 # StatisticsWriterReaders builds the real StatisticsWriterReader over an ffprobe no
                 # machine has, so a MediaInfo test reads no statistics tags and the service asks the
                 # reader it ships with.
@@ -924,6 +928,8 @@ services:
             allowlistedClasses:
                 # The unit test that exercises the low-level install swap in isolation.
                 - Tests\Unit\Core\Files\FileTransferInstallNewVersionTest
+                # The readers the swap asks to let go of the original.
+                - Tests\Unit\Core\Files\FileTransferOwnReadersTest
                 # The same swap with its output on another disk.
                 - Tests\Unit\Core\Files\FileTransferInstallFromAnotherDiskTest
                 # The swap over an NFO file, which the write switch refuses.
@@ -1081,6 +1087,9 @@ services:
                 - App\Streaming\HlsProcessSupervisor
                 - App\Streaming\HlsSessionManager
                 - App\Web\Controllers\FileStreamController
+                # The record of each long read a page waits for, under `<data root>/runtime`, which a
+                # move of the file on Windows ends.
+                - App\Core\Files\PageReads
                 # The app's own state under the data root: runtime markers, locks, caches,
                 # logs, the config document, the claim code, the network notice, the notice of a
                 # removed claim code, the record of a port change, the earlier hub history note, the

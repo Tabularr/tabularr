@@ -55,7 +55,7 @@ final class MediaComparisonRepositoryTest extends TestCase
 
         self::assertSame([1, 2, 3], array_map(static fn(MediaComparisonFile $file): int => $file->id, $files));
         self::assertSame([1, 1, 2], array_map(static fn(MediaComparisonFile $file): ?int => $file->volume, $files));
-        self::assertSame([['number' => 1, 'name' => 'Pilot']], $files[0]->entries);
+        self::assertSame([['number' => 1, 'name' => 'Pilot', 'volume' => 1]], $files[0]->entries);
         self::assertSame('2020-01-01', $files[0]->aired);
         self::assertSame(1800.0, $files[0]->duration);
         self::assertSame(3000000, $files[0]->bitrate);
@@ -189,7 +189,7 @@ final class MediaComparisonRepositoryTest extends TestCase
         self::assertSame([4, 1, 3], array_map(static fn(MediaComparisonFile $file): int => $file->id, $files));
         self::assertSame(['Example', 'Example', 'Example'], array_map(static fn(MediaComparisonFile $file): string => $file->titleName, $files));
         self::assertSame('series', $files[1]->titleKind);
-        self::assertSame([['number' => 1, 'name' => 'Pilot']], $files[1]->entries);
+        self::assertSame([['number' => 1, 'name' => 'Pilot', 'volume' => 1]], $files[1]->entries);
         self::assertSame('NTb', $files[1]->releaseGroup);
         self::assertSame([], $this->repository->listFiles([])->getValue());
     }

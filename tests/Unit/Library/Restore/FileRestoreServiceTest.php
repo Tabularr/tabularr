@@ -51,7 +51,6 @@ use App\MediaProcessing\Metadata\VersionTagEditor;
 use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\Streaming\HlsSessionStopper;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -1620,7 +1619,6 @@ final class FileRestoreServiceTest extends TestCase
             FileTransferFactory::sameDevice(),
             OutputTempPaths::alwaysReturning('unused'),
             FixedLongNameConfig::policy(),
-            self::createStub(HlsSessionStopper::class),
         );
     }
 

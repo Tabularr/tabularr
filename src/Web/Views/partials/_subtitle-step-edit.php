@@ -58,7 +58,7 @@ $ready = $panel['state'] === 'ready';
                 ?>
                 <div class="sm-vl-side">
                     <div class="sm-vl-slot">
-                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
+                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="<?= in_array($panel['format'] ?? '', ['ass', 'ssa'], true) ? 'ass' : 'text' ?>" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
                     </div>
                     <div class="sm-vl-controls">
                         <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues" data-step-keep="tools:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always>
@@ -88,8 +88,8 @@ $ready = $panel['state'] === 'ready';
                             </div>
                             <div class="sm-edit-group" role="group" aria-labelledby="sm-edit-find-heading">
                                 <div class="sm-edit-heading"><div class="modal-form-section modal-form-section--tight" id="sm-edit-find-heading">Find and Replace</div></div>
-                                <input type="search" class="control control--sm sm-edit-find" data-edit-find placeholder="Find" aria-label="Text to find">
-                                <input type="text" class="control control--sm sm-edit-find" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
+                                <input type="search" class="control control--sm sm-edit-find" dir="auto" data-edit-find placeholder="Find" aria-label="Text to find">
+                                <input type="text" class="control control--sm sm-edit-find" dir="auto" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
                                 <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
                                 <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
                             </div>

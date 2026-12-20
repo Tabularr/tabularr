@@ -24,6 +24,7 @@ use App\MediaProcessing\Subtitles\Cleaning\ThresholdRemovalWords;
 use App\MediaProcessing\Subtitles\Conversion\SubtitleConversionOutcome;
 use App\MediaProcessing\Subtitles\Conversion\TrackLeftReason;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleTrackFormatCondition;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -201,17 +202,9 @@ class CleanEmbeddedSubtitles extends AbstractBatchProcessor
 
         $where = SqlFragment::merge(
             '',
-            SqlFragment::raw(
-                <<<SQL
-            (
-                mt.codec_id IN ('S_TEXT/SSA', 'S_TEXT/ASS', 'S_SSA', 'S_ASS', 'S_TEXT/UTF8', 'S_TEXT/ASCII')
-                OR UPPER(mt.codec_id) = 'TX3G'
-                OR UPPER(mt.format) IN ('ASS', 'SSA', 'UTF-8', 'UTF8', 'SUBRIP', 'TIMED TEXT')
-              )
-              AND
-            SQL,
-            ),
             $languages,
+            SqlFragment::raw(' AND '),
+            SubtitleTrackFormatCondition::resolvingTo($this->resolveSubtitleTypes(), $allocator),
         );
 
         return $this->liveFileQuery->select($this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', $where), $allocator);

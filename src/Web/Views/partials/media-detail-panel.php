@@ -274,9 +274,8 @@ $entries = is_array($detail['entries'] ?? null) ? array_values($detail['entries'
 $entry = $entries[0] ?? null;
 $code = '';
 if ($kind === MediaKind::Series && $entry !== null && ($entry['number'] ?? null) !== null) {
-    $last = $entries[count($entries) - 1];
-    $lastNumber = count($entries) > 1 && ($last['number'] ?? null) !== null ? Cast::toInt($last['number']) : Cast::toInt($entry['number']);
-    $code = EpisodeCode::range(Cast::toInt($entry['volume'] ?? 0), Cast::toInt($entry['number']), $lastNumber);
+    $numbered = array_values(array_filter($entries, static fn(array $held): bool => ($held['number'] ?? null) !== null));
+    $code = EpisodeCode::ofFile(array_map(static fn(array $held): array => [Cast::toInt($held['volume'] ?? $entry['volume'] ?? 0), Cast::toInt($held['number'] ?? 0)], $numbered));
 } elseif ($isAlbum) {
     $trackPos = Cast::toInt($detail['track_position'] ?? 0);
     $trackTotal = Cast::toInt($detail['track_total'] ?? 0);

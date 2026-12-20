@@ -16,8 +16,8 @@ use PHPUnit\Framework\TestCase;
 /**
  * `calc_entry.media_file_count` against a real schema, through the real query builder.
  *
- * Files on This Entry counts every file on an episode, so an episode with one video and its
- * subtitle has two. Media Files on This Entry counts only the files that carry media, so it
+ * Files on This Episode / Track counts every file on an episode, so an episode with one video and its
+ * subtitle has two. Media Files on This Episode / Track counts only the files that carry media, so it
  * finds the episode that has two copies or versions and passes the one with a subtitle by.
  * A track counts the same way, so an album cover left on track 1 adds nothing.
  */
@@ -98,7 +98,7 @@ final class EntryMediaFileCountExecutionTest extends TestCase
         self::assertSame([1, 2], $this->runFilter($db, 'media_file_count', 'gt', ['1']));
     }
 
-    /** Files on This Entry still counts the subtitle and the cover, which is what it is for. */
+    /** Files on This Episode / Track still counts the subtitle and the cover, which is what it is for. */
     public function testFilesOnThisEntryStillCountsEveryFile(): void
     {
         $db = $this->createDb();

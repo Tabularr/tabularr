@@ -90,19 +90,6 @@ final class SubtitleCleanerFactory
     /** The cue editor of the Edit step over the real parser and writers. */
     public static function cueEditor(): SubtitleCueEditor
     {
-        $logger = FileTransferFactory::silentLogger();
-        $handler = new ResultHandler($logger);
-        $strings = new StringUtils($logger);
-        $normalizer = new SubtitleTextNormalizer($logger);
-        $lineFactory = new SubtitleLineFactory();
-        $srt = new SrtParsingRule($logger, $lineFactory, $strings);
-
-        return new SubtitleCueEditor(
-            new SubtitleParser($handler, new SubtitleFileReader($logger, $normalizer), $srt, new AssParsingRule($lineFactory, $strings), new VttParsingRule($srt, $handler)),
-            $normalizer,
-            new SubtitleFormatter($handler, new SrtFormattingPolicy($logger, $strings), new AssFormattingPolicy($strings)),
-            new TaskRunFileFactory(),
-            $handler,
-        );
+        return new SubtitleCueEditor(new SubtitleTextNormalizer(FileTransferFactory::silentLogger()));
     }
 }

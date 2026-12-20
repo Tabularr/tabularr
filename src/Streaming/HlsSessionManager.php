@@ -72,6 +72,9 @@ final class HlsSessionManager
      */
     public const string SOURCE_FILE = '.source';
 
+    /** The session file holding the path of the file the session reads, so a move of that file ends this session and no other. */
+    public const string SOURCE_PATH_FILE = '.source_path';
+
     /**
      * The session file holding the size and the modified time the source had when the last run
      * started, which {@see lastRun()} compares with the file's own to tell a file still being
@@ -170,6 +173,8 @@ final class HlsSessionManager
             );
             $layout = null;
             $skeletonWritten = false;
+            // Written before ffprobe reads the file, so a move that comes now ends this session too.
+            @file_put_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_PATH_FILE, $realFilePath);
             $source = $this->sourceProbe->read($realFilePath);
             @file_put_contents($hlsDir . DIRECTORY_SEPARATOR . self::SOURCE_FILE, $source->serialize());
             $totalDuration = $this->lengthOnTheClock($subject->duration(), $realFilePath, $source);

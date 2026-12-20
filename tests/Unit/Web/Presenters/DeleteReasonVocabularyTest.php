@@ -114,7 +114,7 @@ final class DeleteReasonVocabularyTest extends TestCase
      *
      * The order is the contract, not an accident: a note carrying both senses. "replaced,
      * moved to archive". Is read as the move, because the file went somewhere and the
-     * entry at the new path is the next version. Reordering the branches would file it as
+     * entry at the new path is the same version. Reordering the branches would file it as
      * a rewrite and break the successor link the timeline draws from it.
      *
      * The match is on the whole word `moved`, not on `move`, which is why "replaced by
@@ -184,11 +184,11 @@ final class DeleteReasonVocabularyTest extends TestCase
     public function testATypedReasonKeepsItsOwnExplanationRatherThanTheHeuristics(): void
     {
         self::assertSame(
-            'The file moved to a different folder; the entry at the new path is the next version.',
+            'The file moved to a different folder, and the entry at the new path is the same version.',
             DeleteReasonVocabulary::of(DeleteReason::MOVED)['explanation'],
         );
         self::assertSame(
-            'The file was renamed in the same folder; the entry under the new name is the next version.',
+            'The file was renamed in the same folder, and the entry under the new name is the same version.',
             DeleteReasonVocabulary::of(DeleteReason::RENAMED)['explanation'],
         );
         self::assertSame(
@@ -202,7 +202,7 @@ final class DeleteReasonVocabularyTest extends TestCase
 
         // The heuristic's own wording, for contrast. The two must not be the same string.
         self::assertSame(
-            'The file moved or was renamed; the entry at the new path is the next version.',
+            'The file moved or was renamed, and the entry at the new path is the same version.',
             DeleteReasonVocabulary::of('moved by hand')['explanation'],
         );
     }

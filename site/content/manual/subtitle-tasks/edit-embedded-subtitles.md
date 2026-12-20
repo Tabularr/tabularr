@@ -25,7 +25,7 @@ It corrects a subtitle that is a track inside the video, such as a wrong word or
 
 1. It takes the videos the *Edit* step lists, with every cue of each edited track as you left it. A video that changed since the *Edit* step read it, by its size or modified time, is skipped, so your changes never land on text you did not see. Open the video in *Edit Subtitles* again to edit it as it is now.
 2. It reads each edited track out of the video. A track whose cues are as the video holds them needs no change.
-3. It writes each track's cues in the track's own format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier, which the *Edit* step does not show. A cue you inserted takes the style or position of the cue before it, and a cue with no text is left out.
+3. It writes each track's cues in the track's own format. A cue you did not change stays as it was. An ASS or SSA cue keeps its style, and a WebVTT cue keeps its position and its identifier, which the *Edit* step does not show. A cue you inserted takes the style or position of the cue before it, and a cue whose text you empty is left out. A cue that ends before it starts ends where it starts, because a track cannot hold it otherwise.
 4. In an MP4, M4V, or MOV video, it ends a cue that overlaps the next one where the next one starts, and joins cues that start at the same time. [An MP4 shows one cue at a time](#an-mp4-shows-one-cue-at-a-time) says why.
 5. It writes a new video with every edited track in its place, in one pass however many tracks you edited. Each track keeps its name, language, and flags, and every other track, attachment, and chapter stays as it was. It compares the new video with the old one before it goes further.
 6. It keeps the original video and installs the new one in its place, or holds it in *Staged Files*.
@@ -46,7 +46,7 @@ With {setting:tasks.version_tag.enabled} on {page:Settings.FileNaming}, the file
 
 <!-- task:needs b6201732 -->
 
-For an MKV it needs MKVToolNix, and FFmpeg for an MKV that MKVToolNix cannot read whole. For an MP4, M4V, or MOV it needs FFmpeg and FFprobe. {page:Settings.Tools} shows where Tabularr finds each tool.
+For an MKV it needs MKVToolNix, and FFmpeg for an MKV that MKVToolNix cannot read whole. For an MP4, M4V, or MOV it needs FFmpeg and FFprobe, and MediaInfo, which reads the names of its tracks. {page:Settings.Tools} shows where Tabularr finds each tool.
 
 It needs the cues of the *Edit* step of *Edit Subtitles*, so it runs only from there.
 
@@ -76,6 +76,14 @@ A text track in an MP4, M4V, or MOV video can show only one cue at any moment. W
 
 A cue that shows for 10 seconds with a short cue in the middle therefore ends where the short one starts, and does not come back after it. To keep it on screen, split it into two cues in the *Edit* step, one on each side of the short cue.
 
+### A subtitle with no text left is not saved
+
+When no cue of a subtitle has text anymore, *Save* leaves that subtitle out, and the list on the left marks it *No Cue Left*. To remove a whole track, use *Move to Trash* in *Edit Subtitles*.
+
+### Saving while the video plays
+
+You can save while the video plays in Tabularr, also in another tab. A player that is open plays the video from before the save to its end, and the next player you open plays the new one. On Windows, a player whose video Tabularr converts can pause for a moment at the save, because Windows does not let a file move while a program reads it.
+
 ### Image-based tracks and other containers
 
 An image-based track, such as PGS or VobSub, holds pictures and no text. Read its text into an SRT track with {task:2cb5ac23}, and then edit that track.
@@ -84,7 +92,7 @@ Tabularr writes tracks only into an MKV, MP4, M4V, or MOV video. Run {task:4c046
 
 ### A whole video is written for one cue
 
-A video holds its tracks and its picture in one file, so a change to one cue writes the whole video again, without converting the picture or the sound. A large video takes longer than a small one, and the run needs free room for a second copy of it.
+A video holds its tracks and its picture in one file, so a change to one cue writes the whole video again, without converting the picture or the sound. A large video takes longer than a small one, and the run needs free room for a second copy of it. A run that fails or that you stop leaves the video as it was, and *Edit Subtitles* [keeps your edits](/manual/media-table/edit-subtitles#close-with-unsaved-edits) so you can save them again.
 
 ## Examples
 

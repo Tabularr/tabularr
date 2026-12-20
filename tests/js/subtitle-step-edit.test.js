@@ -21,10 +21,14 @@ import {
     splitCue,
     srtOf,
     WARN_BACKWARDS,
+    WARN_BLANK,
     WARN_EMPTY,
+    WARN_ENDED,
     WARN_OVERLAP,
 } from 'app/subtitle-step-edit';
-import {applySources, beginStep, setFocus} from 'app/subtitle-step-table';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {applySources, beginStep, setCues, setFocus} from 'app/subtitle-step-table';
 import {installActionDelegation} from 'app/actions';
 
 installActionDelegation();
@@ -62,6 +66,18 @@ describe('warnings', () => {
         expect(warnings[1]).toEqual([WARN_BACKWARDS]);
         expect(warnings[2]).toEqual([WARN_EMPTY]);
     });
+
+    it('says that a save ends a cue of a track where it starts, when it ends before that', () => {
+        expect(cueWarnings([cue(1000, 900, 'Two')], false, new Set(), true)).toEqual([[WARN_ENDED]]);
+        expect(cueWarnings([cue(1000, 900, 'Two')], true, new Set(), true)).toEqual([[WARN_ENDED]]);
+    });
+
+    it('tells a cue that had no text in the file, which a save keeps, from one a person emptied', () => {
+        const cues = [cue(0, 900, '', 'a'), cue(1000, 1900, '', 'b'), cue(2000, 2900, '')];
+
+        expect(cueWarnings(cues, false, new Set(['a']))).toEqual([[WARN_BLANK], [WARN_EMPTY], [WARN_EMPTY]]);
+        expect(cueWarnings(cues, true, new Set(['a']))[0]).toEqual([WARN_EMPTY]);
+    });
 });
 
 describe('a video that shows one cue at a time', () => {
@@ -69,6 +85,10 @@ describe('a video that shows one cue at a time', () => {
 
     it('says which cues a save ends sooner and which it joins', () => {
         expect(cueWarnings(cues, true)).toEqual([[WARN_SHORTENED], [], [WARN_JOINED], [WARN_JOINED, WARN_SHORTENED], [], [WARN_EMPTY]]);
+    });
+
+    it.each(JSON.parse(readFileSync(resolve(process.cwd(), 'tests/Fixtures/one-cue-at-a-time.json'), 'utf8')))('writes what the server does: $name', ({cues: own, saved}) => {
+        expect(oneCueAtATime(own)).toEqual(saved);
     });
 
     it('keeps the warning of an overlap for every other video and file', () => {
@@ -184,5 +204,29 @@ describe('the panel', () => {
         root.querySelector('[data-action="subtitles.edit-undo"]').click();
 
         expect(applySources()[0].cues).toBeUndefined();
+    });
+
+    it('lets go of edits of a cue the subtitle no longer holds, and says so', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        setCues('external:1', [cue(1000, 2000, 'Hello there', '1000:Hello'), cue(5000, 6000, 'Inserted')]);
+        const root = panel([{key: '1000:Good day', start: 1000, end: 2000, text: 'Good day'}]);
+
+        paintEdit(root);
+
+        expect(root.querySelector('[data-edit-row="0"] textarea').value).toBe('Good day');
+        expect(applySources()[0].cues).toBeUndefined();
+        expect(document.body.textContent).toContain('This subtitle changed after you edited it, so the edits you had not saved no longer fit it.');
+    });
+
+    it('shows the edits a save did not write, where the subtitle still holds their cues', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        setCues('external:1', [cue(1000, 2000, 'Hello there', '1000:Hello'), cue(5000, 6000, 'Inserted')]);
+        const root = panel([{key: '1000:Hello', start: 1000, end: 2000, text: 'Hello'}, {key: '3000:Bye', start: 3000, end: 4000, text: 'Bye'}]);
+
+        paintEdit(root);
+
+        expect([...root.querySelectorAll('textarea')].map((box) => box.value)).toEqual(['Hello there', 'Inserted']);
     });
 });

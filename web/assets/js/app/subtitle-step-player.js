@@ -20,7 +20,8 @@ import {registerActions} from "app/actions";
 
 /**
  * @typedef {{kind: "ass" | "text", text: string}} StepSubtitle
- * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: string, tracks: Array<*>, audio: number | null}} Mount
+ * @typedef {{text: string, drawn: string}} EditedAss the whole ASS text, and the part of it the renderer needs when it drew the file before
+ * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: StepSubtitle[] | null, tracks: Array<*>, audio: number | null}} Mount
  */
 
 /** @type {Map<HTMLElement, Mount>} */
@@ -28,6 +29,9 @@ const mounts = new Map();
 
 /** @type {WeakMap<HTMLElement, StepSubtitle[]>} the subtitle a panel asked a host to show in place of its source */
 const chosen = new WeakMap();
+
+/** @type {WeakMap<HTMLElement, (source: string) => EditedAss | null>} what turns the file's ASS text into the text a panel shows */
+const edits = new WeakMap();
 
 /**
  * Shows these subtitles on the panel's video in place of the focused subtitle as it is now,
@@ -41,6 +45,7 @@ export function useSubtitles(root, subtitles) {
     if (!(host instanceof HTMLElement)) {
         return;
     }
+    edits.delete(host);
     if (subtitles === null) {
         chosen.delete(host);
     } else {
@@ -53,13 +58,45 @@ export function useSubtitles(root, subtitles) {
 }
 
 /**
+ * Shows the panel's ASS file with a person's unsaved edits, which `write` puts in the file's own text,
+ * and draws it in place of the text shown before, so the video plays on. A host not mounted yet
+ * asks `write` once it has read the file. Where `write` gives no text, or the video's subtitle
+ * could not be read, the panel shows what `fallback` gives.
+ *
+ * @param {ParentNode} root
+ * @param {(source: string) => EditedAss | null} write
+ * @param {() => StepSubtitle[]} fallback
+ */
+export function useEditedAss(root, write, fallback) {
+    const host = root.querySelector("[data-step-player]");
+    if (!(host instanceof HTMLElement)) {
+        return;
+    }
+    const state = mounts.get(host);
+    const source = state?.source[0];
+    const edited = source?.kind === "ass" ? write(source.text) : null;
+    if (edited !== null) {
+        replaceAss(root, edited.text, edited.drawn);
+    } else if (state?.player) {
+        useSubtitles(root, fallback());
+    }
+    edits.set(host, (text) => {
+        const own = write(text);
+        chosen.set(host, own === null ? fallback() : [{kind: "ass", text: own.text}]);
+        return own;
+    });
+}
+
+/**
  * Draws this ASS text on the panel's video at once, in place of the ASS the panel shows, and
  * remembers it, so the redraw that brings the same script restarts nothing.
  *
  * @param {ParentNode} root
  * @param {string} text
+ * @param {string} [drawn] the text without what the renderer holds from the text it drew before, as
+ *   the fonts inside the file
  */
-export function replaceAss(root, text) {
+export function replaceAss(root, text, drawn = text) {
     const host = root.querySelector("[data-step-player]");
     if (!(host instanceof HTMLElement)) {
         return;
@@ -67,13 +104,13 @@ export function replaceAss(root, text) {
     const subtitles = [{kind: /** @type {"ass"} */ ("ass"), text}];
     chosen.set(host, subtitles);
     const state = mounts.get(host);
-    if (!state?.player) {
+    if (!state?.player || sameSubtitles(state.shown, subtitles)) {
         return;
     }
-    state.shown = JSON.stringify(subtitles);
-    void state.player.replaceAssText(text).then((done) => {
-        if (!done) {
-            state.shown = "";
+    state.shown = subtitles;
+    void state.player.replaceAssText(text, drawn).then((done) => {
+        if (!done && state.shown === subtitles) {
+            state.shown = null;
             showSubtitles(host, state);
         }
     });
@@ -91,6 +128,16 @@ export function stepPlayer(root) {
 }
 
 /**
+ * @param {StepSubtitle[] | null} shown
+ * @param {StepSubtitle[]} wanted
+ * @returns {boolean}
+ */
+function sameSubtitles(shown, wanted) {
+    return shown !== null && shown.length === wanted.length
+        && wanted.every((subtitle, index) => subtitle.kind === shown[index].kind && subtitle.text === shown[index].text);
+}
+
+/**
  * Gives the player the subtitles its host should show, unless it shows them already, so a
  * redraw that changed nothing never restarts the renderer.
  *
@@ -99,9 +146,8 @@ export function stepPlayer(root) {
  */
 function showSubtitles(host, state) {
     const wanted = chosen.get(host) ?? state.source;
-    const signature = JSON.stringify(wanted);
-    if (state.player && signature !== state.shown) {
-        state.shown = signature;
+    if (state.player && !sameSubtitles(state.shown, wanted)) {
+        state.shown = wanted;
         void state.player.setSubtitles(wanted);
     }
 }
@@ -210,7 +256,7 @@ async function mount(host, consent = {}) {
     // 1.43 to 1 on that black.
     host.dataset.theme = "dark";
     /** @type {Mount} */
-    const state = {abort: new AbortController(), player: null, source: [], shown: "", tracks: [], audio: null};
+    const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null};
     mounts.set(host, state);
     const [info, text] = await Promise.all([
         requestJson(`/ui/files/${videoId}/mediainfo`, {signal: state.abort.signal}).then((result) => {
@@ -238,8 +284,11 @@ async function mount(host, consent = {}) {
     }
     host.replaceChildren();
     state.source = text === null ? [] : [{kind: host.dataset.playerKind === "ass" ? "ass" : "text", text}];
+    if (text !== null) {
+        edits.get(host)?.(text);
+    }
     const subtitles = chosen.get(host) ?? state.source;
-    state.shown = JSON.stringify(subtitles);
+    state.shown = subtitles;
     const tracks = info?.data?.audio_tracks ?? [];
     const audioIndex = startingAudio(videoId, tracks, subtitleLanguage(String(host.dataset.source || "")), playback.audioIndex, listenedAudio(host));
     state.tracks = tracks;

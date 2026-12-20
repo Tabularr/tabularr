@@ -14,6 +14,7 @@ use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\PgsTimingReader;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
 use Tests\Support\FileTransferFactory;
+use Tests\Support\PageReadsFactory;
 use Tests\Support\Streaming\AnswersSourceProbes;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolPaths;
@@ -85,7 +86,7 @@ trait ReadsSubtitleTracks
             ToolPaths::offPath(),
             $handler,
             $probe,
-            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer()),
+            new EmbeddedTextExtractor($runner, self::createStub(FfprobeClient::class), new PgsTimingReader(), ToolPaths::offPath(), $handler, $logger, $probe, new SubtitleRetimer(), PageReadsFactory::none()),
             TempPathProviderFactory::under($folder),
         );
     }

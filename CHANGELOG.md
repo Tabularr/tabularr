@@ -74,18 +74,28 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
+  and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
+  tracks one file holds, so Episodes in File > 1 finds every file that holds more than one episode,
+  with the subtitles beside it. File Versions counts the versions a file has had, the current one
+  included, so 1 means it was never replaced. Part Number says which part a file is when an episode
+  or a movie is split into several files. Belongs to Video shows the file name of the video that a
+  subtitle, an NFO file, or an image is named after. Point at one of them in the column list or at
+  its header to read what it counts and when it is empty.
 - **Processing — Edit Subtitles edits the subtitle tracks inside a video.** The Edit step opens an
   SRT, ASS, SSA, or WebVTT track of an MKV, MP4, M4V, or MOV video, and saving writes your cues into
   the track with the new Edit Embedded Subtitles. The track keeps its name, language, flags, and
   place, every other track, attachment, and chapter stays as it was, and the original video goes to
   the trash or stays in place while the new one waits in Staged Files, as Finished Output says. One
   save writes every track you edited in one pass, and files, tracks, and waiting copies can be saved
-  together.
+  together. When a save fails or is stopped, Edit shows your edits again the next time you open the
+  subtitle. A subtitle with no text left is not saved, because Move to Trash is what removes one.
 - **Processing — Edit Subtitles edits WebVTT and SSA subtitles.** The Edit step opens them as files
   beside a video, as tracks inside one, and where they wait in Staged Files. A subtitle keeps its
   format, and everything you did not change stays as it was, such as the styles, the notes, and each
   cue's position. An ampersand, a less-than sign, an arrow, or an empty line you type into a WebVTT
-  cue shows in the player as you typed it.
+  cue shows in the player as you typed it. While an edit of an ASS or SSA subtitle is not saved yet,
+  the video beside the cues shows it with the subtitle's styles, as the saved file will.
 - **Processing — A subtitle track in a copy that waits in Staged Files is edited before you accept
   it.** Edit on the track's row in Staged Files, or in the Files menu of its run in the task
   monitor, opens Edit Subtitles at the Edit step with the track's cues as the run left them. Saving
@@ -663,6 +673,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
+  S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
+  file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
+  Compare, and Copy show the same, and the sort, the filters, and the column's header stay as they
+  were.
+- **UI — Three columns name the episode or the track instead of an entry.** Files on This
+  Entry is now Files on This Episode / Track, Media Files on This Entry is Media Files on This
+  Episode / Track, and Items on This Entry is Items on This Episode / Track. They count what they
+  counted before, and every saved preset and header stays as it is.
+- **UI — A file that was only moved or renamed keeps its version number.** File History gave
+  each place the file had been a number of its own, so a file that was renamed twice and never
+  changed was at v3. Its rows now share one number, a version a restore brought back has the number
+  it had before, and the number of versions at the top is the one File Versions shows in the Media
+  Table.
 - **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
   does in their open menus.** Each option is described under its name, for the connection's own type,
   and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
@@ -1402,10 +1426,27 @@ All notable changes to this project are documented here. The format follows
 - **Processing — A subtitle track that a task rewrites in an MKV no longer reads as a dubbed track.**
   A rewrite wrote every flag the track never had as off, and a player takes an Original flag that is
   off to mean a dub. A rewritten track now names only the flags it had.
-- **Processing — On Windows, a task replaces a video that plays in Tabularr's own player.** Windows
-  does not move a file that is being read, so fixing, retiming, or editing the subtitles of a video
-  could fail with "being used by another process" while its preview was converting. The preview now
-  stops just before the video is replaced.
+- **Processing — On Windows, a video that plays in Tabularr's own player can be replaced, moved,
+  renamed, deleted, and restored.** Windows does not move a file that is being read, so a task, Move,
+  Rename, Move to Trash, or Restore could fail with "being used by another process" while the video
+  played, or while Tabularr read its subtitles or its waveform for a page. Tabularr now ends its own
+  reads of a file just before it moves the file. The player goes on with the video it opened, after a
+  short pause when Tabularr converts it.
+- **UI — A video goes on playing after a task replaced it.** A video the browser plays without a
+  conversion stopped without a word once its next part was read, and one that Tabularr converts
+  waited about 30 seconds. Both now go on where they were, and a video that can no longer be played
+  says why.
+- **Processing — The text subtitles of a MOV video are read.** Extract Subtitles, Fix, Clean, and
+  Retime Embedded Subtitles, Remove ASS Tags from Embedded SRT, and Check Actual Subtitle Language
+  failed on them or passed them by, because a MOV names its text tracks in another way than an MP4.
+- **Processing — An MP4 with chapters keeps its chapter track with FFmpeg 9.1.** With that version, a
+  task that wrote a subtitle track into an MP4, M4V, or MOV video with chapters of more than about six
+  minutes failed with "The track listing is not JSON", or left the chapter track out.
+- **Processing — Fix, Clean, and Convert read every cue of a WebVTT subtitle.** Text after a line that
+  holds only spaces was lost, and a cue that follows another with no empty line between them was read
+  as text of the one before it.
+- **Tasks — A stopped run leaves no track file behind.** A run that writes a subtitle track into an MKV
+  and was stopped during the write left a small file in the folder `.tmp` beside the video.
 - **Processing — Two tasks that write into one folder at the same moment no longer fail each other.**
   The task that finished first could remove the temporary folder that both use just before the other
   wrote its file there, and the other then failed with "Failed to open stream".

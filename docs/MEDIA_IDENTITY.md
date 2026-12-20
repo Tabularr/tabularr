@@ -416,8 +416,12 @@ whose line holds the same episodes as the closed row's line continues it, a side
 its video's, and where none or more than one does, neither continues it, so a file's History never
 lists another episode's files by their checksum alone.
 
-The History dialog of a file lists the file's own versions first and numbers only those, then
-under "Other Files of Episode S01E02", "Other Files of This Movie", or "Other Files of This Extra"
+The History dialog of a file lists the file's own versions first and numbers only those. A version
+is the content of the file, its size and its edge hash, so a row that a rename, a move, or a scan
+wrote for the same bytes has the number of the row before it, and the timeline says what became of
+it through its badge. A restore brings back an earlier version with the number it had. *File
+Versions* of the Media Table, `calc_file.version_count`, counts the same contents on the file's own
+line, and `FileIdentityFieldsTest` holds the two to the same number. The dialog then lists under "Other Files of Episode S01E02", "Other Files of This Movie", or "Other Files of This Extra"
 the files of each other line of the identities the file holds or held, with the note "An earlier
 version of this file was on this episode." over an episode it held before. `FileHistoryIdentities`
 reads them, and Compare stays within one line. The API's file History marks each version with
@@ -430,6 +434,14 @@ of a video that links nothing and is no film's is only itself, with its side fil
 server's count of the files on an episode, the media table's running time of a title and its item
 and file counts, the Library History's removal of an episode, and the stand-in a missing file has in
 a new file all count an identity once however many lines hold it.
+
+A statement about one file or one page asks `SameIdentitySql::itemIds()`, which seeks the lines of
+the identity. A statement about the whole library never asks that for each row, because a title with
+many episodes has every one of its lines read again for every one of its files. It joins
+`keyedItems()` instead, which reads every line once and gives it `key()`, a text two lines share
+exactly when they hold one identity, and it counts or groups by that key.
+`WholeLibraryStatementsReadItOnceTest` fails when a statement over the whole library searches again
+for each row, and `FileIdentityFieldsTest` holds `key()` and `itemIds()` to the same answer.
 
 ### A line per file
 

@@ -18,6 +18,7 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\RewriteCommandBuilder;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
@@ -124,7 +125,8 @@ class SubtitleEmbedderUsingFfmpeg
         if ($preserveOtherStreams) {
             $command = $command->with('-c', 'copy');
             for ($i = 0; $i < $tracks->count(); $i++) {
-                $command = $command->with('-c:s:' . $i, $this->resolveSubtitleCodec($ext));
+                $command = $command->with('-c:s:' . $i, $this->resolveSubtitleCodec($ext))
+                    ->withWhen($this->resolveSubtitleCodec($ext) === 'mov_text', '-time_base:s:' . $i, RewriteCommandBuilder::TEXT_CLOCK);
             }
         } else {
             $subtitleCodec = $this->resolveSubtitleCodec($ext);

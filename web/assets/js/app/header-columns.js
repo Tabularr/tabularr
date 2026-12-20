@@ -213,7 +213,7 @@ function openHeaderMenu(header, x, y) {
 /**
  * A field the picker offers.
  *
- * @typedef {{key: string, label: string, group: string, source: string, detail: string, search: string, state: "" | "shown" | "hidden"}} PickerField
+ * @typedef {{key: string, label: string, group: string, source: string, detail: string, search: string, help: string, state: "" | "shown" | "hidden"}} PickerField
  */
 
 /**
@@ -237,6 +237,7 @@ export function pickerFields(groups, columns) {
                 key, label, group: String(group.key), source,
                 detail: label === name ? source : `${source}: ${name}`,
                 search: `${label} ${name} ${source}`.toLowerCase(),
+                help: String(option.help || ""),
                 state: /** @type {"" | "shown" | "hidden"} */ (!column ? "" : column.enabled === false ? "hidden" : "shown"),
             };
         });
@@ -287,7 +288,7 @@ function anchorColumnKey(header) {
  * @returns {string}
  */
 function pickerRowHtml(field) {
-    const option = decorateFieldOption(/** @type {import("app/combobox").ComboboxOption} */ ({value: field.key, label: field.label}), field.key);
+    const option = decorateFieldOption(/** @type {import("app/combobox").ComboboxOption} */ ({value: field.key, label: field.label, title: field.help}), field.key);
     const shown = field.state === "shown";
     const icon = shown ? iconClasses("selected-check") : typeof option.icon === "string" ? option.icon : "";
     const title = shown ? "Already in the table" : option.title || "";

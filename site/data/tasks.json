@@ -17607,6 +17607,10 @@
                             {
                                 "name": "mkvmerge",
                                 "setting": "tools.mkvmerge_path"
+                            },
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
                             }
                         ]
                     },
@@ -17620,6 +17624,10 @@
                             {
                                 "name": "FFmpeg",
                                 "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
                             }
                         ]
                     }
@@ -17660,6 +17668,10 @@
                 {
                     "reason": "No cue of the subtitle tracks was edited",
                     "when": "The *Edit Subtitles* plan names the video, and its cues are the cues each track holds."
+                },
+                {
+                    "reason": "Tabularr cannot write cues in the format of the subtitle tracks",
+                    "when": "The *Edit Subtitles* plan names only tracks whose format Tabularr cannot write cues in."
                 },
                 {
                     "reason": "Not named by the plan",
@@ -18869,6 +18881,10 @@
                             {
                                 "name": "FFmpeg",
                                 "setting": "tools.ffmpeg_path"
+                            },
+                            {
+                                "name": "MediaInfo",
+                                "setting": "tools.mediainfo_path"
                             }
                         ]
                     }

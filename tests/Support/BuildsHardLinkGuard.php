@@ -18,7 +18,6 @@ use App\MediaProcessing\Metadata\VersionTagStyleFactory;
 use App\MediaProcessing\Pipeline\Models\HardLinkPolicy;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
-use App\Streaming\HlsSessionStopper;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Config\FixedSettingsConfig;
 use Tests\Support\Files\FixedWritePolicy;
@@ -68,7 +67,6 @@ trait BuildsHardLinkGuard
             FileTransferFactory::sameDevice(),
             OutputTempPaths::under($tempDir),
             FixedLongNameConfig::policy(),
-            self::createStub(HlsSessionStopper::class),
         );
 
         return new HardLinkGuard($config, $installer, FixedWritePolicy::readAndWrite(), $logger, $handler);

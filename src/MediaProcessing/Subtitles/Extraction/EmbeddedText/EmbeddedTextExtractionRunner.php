@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
+use App\Core\Files\PageReadEnd;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -103,6 +104,9 @@ final class EmbeddedTextExtractionRunner
         $started = $this->monotonicClock->now();
         $extracted = $this->extractor->extract($videoPath, $this->store->entryDirectory($key))->log($this->resultHandler, __METHOD__);
         if ($extracted->isFailure()) {
+            if ($extracted->getFailureReason() === PageReadEnd::FileMoves) {
+                return $this->fail($key, 'A task moved or replaced the video while Tabularr read its subtitles.');
+            }
             $now = EmbeddedTextKey::forFile($key->mediaFileId, $videoPath);
             if ($now === null) {
                 return $this->fail($key, 'The video cannot be read.');

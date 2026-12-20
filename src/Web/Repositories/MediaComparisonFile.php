@@ -16,7 +16,7 @@ namespace App\Web\Repositories;
 final readonly class MediaComparisonFile
 {
     /**
-     * @param list<array{number: int, name: string}> $entries in the file's own order
+     * @param list<array{number: int, name: string, volume?: int|null}> $entries in the file's own order
      * @param list<MediaComparisonTrack> $tracks the video first, then audio, then subtitles
      * @param string $titleName the title the file belongs to, read for a selection's files only
      * @param string $titleKind that title's kind, such as `series`, read with its name

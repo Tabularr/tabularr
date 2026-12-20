@@ -566,6 +566,27 @@ function identitiesOf(identity) {
     return identity.split(" ").filter((part) => part !== "");
 }
 
+/** A letter of a script written from right to left, and one of any other script. */
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+const LETTER = /\p{L}/u;
+
+/**
+ * The direction a box of a cue's text is laid out in. The browser finds it by itself, for each line,
+ * from the first letter. In a cue with tags that would be a letter of a tag, as the `i` of `<i>`, so
+ * there the words decide, and the box takes their direction as a whole.
+ *
+ * @param {string} text
+ * @returns {"auto" | "rtl" | "ltr"}
+ */
+export function cueDirection(text) {
+    const words = text.replace(/\{[^}]*\}|<[^<>\n]*>|&[A-Za-z]+;/g, "");
+    const first = words === text ? null : LETTER.exec(words)?.[0] ?? null;
+    if (first === null) {
+        return "auto";
+    }
+    return RIGHT_TO_LEFT.test(first) ? "rtl" : "ltr";
+}
+
 /**
  * Opens the editor of a cue's text in place of the cue, from its pencil.
  *
@@ -589,6 +610,7 @@ function openCueEditor(pencil) {
     text.className = "control control--sm control--fill cue-diff__editor-text";
     text.value = String(pencil.dataset.editText || "");
     text.rows = Math.max(2, text.value.split("\n").length);
+    text.dir = cueDirection(text.value);
     text.setAttribute("aria-label", "Text of the cue");
     const actions = document.createElement("div");
     actions.className = "cue-diff__editor-actions";
@@ -607,6 +629,9 @@ function openCueEditor(pencil) {
     };
     paintSave();
     text.addEventListener("input", paintSave);
+    text.addEventListener("input", () => {
+        text.dir = cueDirection(text.value);
+    });
     text.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();

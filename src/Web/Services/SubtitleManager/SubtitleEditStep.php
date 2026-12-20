@@ -17,6 +17,7 @@ use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\SubtitleApply\SubtitleApplySelection;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
 /**
@@ -47,6 +48,16 @@ final readonly class SubtitleEditStep
         private LanguageUtils $languages,
     ) {}
 
+    /** @return array{text: string, kind: string} what an Apply makes of one subtitle's cues */
+    private static function chip(SubtitleApplySelection $selection): array
+    {
+        return match (true) {
+            $selection->editedCues === null => ['text' => 'No Change', 'kind' => 'muted'],
+            $selection->hasNoCueLeft() => ['text' => 'No Cue Left', 'kind' => 'warn'],
+            default => ['text' => 'Edited', 'kind' => 'note'],
+        };
+    }
+
     /**
      * @param list<string> $excluded
      * @return array{panel: EditPanel, results: array<string, RowResult>, focus: string}
@@ -57,15 +68,16 @@ final readonly class SubtitleEditStep
         $keys = [];
         $results = [];
         foreach ($request->selections as $selection) {
-            if (in_array($selection->key, $excluded, true) || in_array($selection->key, $refused, true) || $inventory->find($selection->key) === null) {
+            // A subtitle whose cues a person took away is refused, and stays in the step, so the person can bring one back.
+            $stays = $selection->hasNoCueLeft() || !in_array($selection->key, $refused, true);
+            if (in_array($selection->key, $excluded, true) || !$stays || $inventory->find($selection->key) === null) {
                 continue;
             }
             $keys[] = $selection->key;
-            $edited = $selection->editedCues !== [];
             $fingerprint = $selection->fingerprint();
             $results[$selection->key] = [
-                'chips' => [$edited ? ['text' => 'Edited', 'kind' => 'note'] : ['text' => 'No Change', 'kind' => 'muted']],
-                'changed' => $edited,
+                'chips' => [self::chip($selection)],
+                'changed' => $selection->editedCues !== null && !$selection->hasNoCueLeft(),
                 'fingerprint' => $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime],
             ];
         }

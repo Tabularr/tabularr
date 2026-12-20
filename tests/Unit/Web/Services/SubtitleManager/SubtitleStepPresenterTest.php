@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Services\SubtitleManager;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions;
 use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -20,6 +21,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleFlagChoice;
 use App\MediaProcessing\Subtitles\Naming\SubtitleNameChange;
 use App\Tasks\SubtitleApply\SubtitleApplyAction;
 use App\Tasks\SubtitleApply\SubtitleApplyRoute;
+use App\Tasks\SubtitleApply\SubtitleApplyRouter;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
 use App\Tasks\User\Convert\EditTracks;
 use App\Tasks\User\Manage\MoveToTrash;
@@ -57,6 +59,22 @@ final class SubtitleStepPresenterTest extends TestCase
     {
         self::assertSame($expected, SubtitleStepPresenter::highlight($before, $after));
         self::assertSame($after, implode('', $expected));
+    }
+
+    /** The step names a subtitle that a save leaves out because no cue of it has text, before the person saves, and keeps its row. */
+    public function testASubtitleWithNoCueLeftIsNamedBeforeTheSaveAndKeepsItsRow(): void
+    {
+        $file = SubtitleSourceBuilder::external(4, self::STEM . '.en.srt');
+        $inventory = self::inventory([$file]);
+        $routing = new SubtitleApplyRouting([], [['key' => $file->key(), 'reason' => SubtitleApplyRouter::REASON_NO_CUE_LEFT]], inventory: $inventory);
+        $results = [$file->key() => ['chips' => [['text' => 'No Cue Left', 'kind' => 'warn']], 'changed' => false, 'fingerprint' => null]];
+
+        $view = $this->presenter()->present(SubtitleApplyAction::Edit, $routing, $inventory, [$file->key()], [], [], [], null, $results, $file->key());
+
+        self::assertSame([], $view['refused']);
+        self::assertSame([$file->key()], array_column($view['groups'][0]['rows'], 'key'));
+        self::assertSame('Nothing is saved.', $view['footerNote']);
+        self::assertSame(['1 subtitle has no cue with text left, so Tabularr does not save it. Bring a cue back, or remove the whole subtitle with ' . NameMark::OPEN . 'Move to Trash' . NameMark::CLOSE . '.'], $view['footerWarnings']);
     }
 
     /** A Save of the Edit step can write files, tracks of library videos, and tracks of waiting copies at once. */

@@ -6,7 +6,6 @@ namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
-use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -25,6 +24,7 @@ use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixFailureReason;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedFixOutcome;
 use App\MediaProcessing\Subtitles\Fixing\EmbeddedSubtitleFixer;
 use App\MediaProcessing\Subtitles\Fixing\FixPreview;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleTrackFormatCondition;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -187,13 +187,7 @@ class FixEmbeddedSubtitles extends AbstractBatchProcessor
     public function getSearchQuery(): ?BuiltQuery
     {
         $allocator = new SqlPlaceholderAllocator();
-        $where = SqlFragment::raw(<<<SQL
-            (
-                mt.codec_id IN ('S_TEXT/UTF8', 'S_TEXT/ASCII')
-                OR UPPER(mt.codec_id) = 'TX3G'
-                OR UPPER(mt.format) IN ('UTF-8', 'SUBRIP', 'TIMED TEXT')
-              )
-            SQL);
+        $where = SubtitleTrackFormatCondition::resolvingTo(['srt'], $allocator);
 
         return $this->liveFileQuery->select($this->liveFileQuery->hasTrack('mediainfo_text_tracks', 'mt', $where), $allocator);
     }

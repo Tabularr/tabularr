@@ -27,6 +27,12 @@ final class EpisodeOrdinal
     /** The filter field and display type that hold the number. */
     public const string FIELD = 'volume_plus_entry';
 
+    /**
+     * What follows the column's row key in the key of every episode of a file that holds several,
+     * which the cell shows. The number is the first one's, by which the column sorts and filters.
+     */
+    public const string EPISODES = '_episodes';
+
     private const int VOLUME_STEP = 1000;
     private const int LAST_WHOLE_ENTRY = 999;
     private const int ENTRY_FRACTION = 1_000_000;

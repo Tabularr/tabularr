@@ -23,7 +23,6 @@ use App\MediaProcessing\Subtitles\Cover\CoverEvent;
 use App\MediaProcessing\Subtitles\Cover\CoverOutputName;
 use App\MediaProcessing\Subtitles\Cover\CoverTaskOptions;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
-use App\Streaming\HlsSessionStopper;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\Task;
@@ -385,7 +384,6 @@ final class CoverBurnedInSubtitlesTest extends TestCase
                 $transfer,
                 $tempPaths,
                 FixedLongNameConfig::policy(),
-                self::createStub(HlsSessionStopper::class),
             ),
             FixedLongNameConfig::policy(),
             $trashPaths,

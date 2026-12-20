@@ -19,7 +19,6 @@ use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedTrackFacts;
-use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Metadata\ContainerSubtitleTracks;
 use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
@@ -83,8 +82,8 @@ use App\Tasks\SubtitleApply\VideoSubtitlePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
     toolsFor             : [
-        ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract, ExternalTool::MkvMerge],
-        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg],
+        ToolFiles::MKV        => [ExternalTool::Ffmpeg, ExternalTool::MkvExtract, ExternalTool::MkvMerge, ExternalTool::MkvPropEdit],
+        ToolFiles::OTHER_FILE => [ExternalTool::Ffprobe, ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
     ],
 )]
 class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNoteInterface, RunStartProcessorInterface
@@ -96,6 +95,9 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
 
     #[SkipReason(when: 'The *Edit Subtitles* plan names the video, and its cues are the cues each track holds.')]
     private const string NO_EDIT = 'No cue of the subtitle tracks was edited';
+
+    #[SkipReason(when: 'The *Edit Subtitles* plan names only tracks whose format Tabularr cannot write cues in.')]
+    private const string NOT_WRITABLE = 'Tabularr cannot write cues in the format of the subtitle tracks';
 
     public function __construct(
         Config                                      $config,
@@ -162,7 +164,7 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
         }
         $written = $prepared->getValue();
         if ($written->rewrites === []) {
-            return ItemResult::unchanged(TaskSkip::of(self::NO_EDIT))->withCategory(LogChannel::SUBTITLE_PLAN);
+            return ItemResult::unchanged(EditedTracksReport::withTracksLeft($written->unwritable === [] ? TaskSkip::of(self::NO_EDIT) : TaskSkip::of(self::NOT_WRITABLE), $written))->withCategory(LogChannel::SUBTITLE_PLAN);
         }
         try {
             $report = EditedTracksReport::of($written, $dryRun);
@@ -210,7 +212,7 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
         foreach ($tracks as $index => $track) {
             /** @var SubtitleTrack $track */
             $order = $track->getStreamOrder();
-            if ($order === null || !isset($cues[$order]) || !SubtitleFormat::fromExtension($track->getExtension())->canEdit()) {
+            if ($order === null || !isset($cues[$order])) {
                 continue;
             }
             $edits[] = new EditedTrack($track->getSourceKindOrder() ?? $index, $track->getExtension(), $cues[$order], TrackRewrite::atStreamIndex($order, $track->getUid()));

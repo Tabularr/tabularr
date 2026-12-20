@@ -95,7 +95,7 @@ Events come from Tabularr's own records, so they don't name an indexer, a releas
 
 ## Read the timeline
 
-The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one.
+The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one. A file that was only moved or renamed is the same version at its new path, so both rows show the same number, and a version that a restore brought back keeps the number it had. The number of versions at the top is the one *File Versions* shows in the [Media Table](../media-table/columns.md#what-a-file-holds).
 
 Between two versions is the task that made the newer one, with its result and its one-line note about the file, such as {task:3bb18fdb}, *Changed*, and "Removed 1 audio track".
 
@@ -106,7 +106,7 @@ Each version's badge says what became of it.
 | *Live* | The version on disk now |
 | A task's own word, such as Edited | A task changed the file, and this version went to the trash unless the row reads *No copy was kept* |
 | *Replaced* | A rewritten copy took this version's place |
-| *Moved* or *Renamed* | The file moved or took a new name, and the next version is at the new path |
+| *Moved* or *Renamed* | The file moved or took a new name, and the row above it, with the same version number, is the file at its new path |
 | *Changed* | The file changed on disk at the same path, outside Tabularr |
 | *Missing* | A library scan found the path gone, and nothing in Tabularr removed it |
 | *Hidden by an exclusion rule* | A library scan hid the file because an exclusion rule now covers its path, and the file on disk was not touched |

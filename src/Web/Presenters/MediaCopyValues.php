@@ -108,8 +108,8 @@ final class MediaCopyValues
     }
 
     /**
-     * `S01E09`, or `S01E02-E03` for a file of two episodes, from its first volume. A file
-     * outside every volume has no code.
+     * `S01E09`, or `S01E02-E03` for a file of two episodes, as {@see EpisodeCode::ofFile()} writes
+     * them. A file outside every volume has no code.
      *
      * @param list<array{volume: int|null, number: int, name: string}> $entries
      */
@@ -118,9 +118,7 @@ final class MediaCopyValues
         if ($entries === [] || $entries[0]['volume'] === null) {
             return '';
         }
-        $first = $entries[0]['number'];
-        $last = $entries[count($entries) - 1]['number'];
 
-        return EpisodeCode::range($entries[0]['volume'], $first, $last);
+        return EpisodeCode::ofFile(array_map(static fn(array $entry): array => [$entry['volume'] ?? $entries[0]['volume'], $entry['number']], $entries));
     }
 }

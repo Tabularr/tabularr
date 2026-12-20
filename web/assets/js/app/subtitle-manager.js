@@ -44,13 +44,16 @@ import {
     beginUploadStep,
     beginStep,
     endStep,
+    keepEdits,
     leaveStepAsking,
     leaveTextBoxesOnEscape,
     paintRows,
+    restoreEdits,
     selectRow,
     setIncluded,
     setOption,
     setRowValue,
+    settleEdits,
     setValue,
     STEP_RENDER_EVENT,
     stepAction,
@@ -367,6 +370,9 @@ function openStep(action, options = {}, rows = {}) {
     resetSync();
     speechModule?.resetSpeech();
     resetLayout();
+    if (action === "edit" && restoreEdits() > 0) {
+        toast.info("The edits that were not saved are back.");
+    }
     Object.entries(options).forEach(([key, value]) => setOption(key, value));
     Object.entries(rows).filter(([key]) => keys.includes(key)).forEach(([key, values]) => {
         Object.entries(values).forEach(([field, value]) => setRowValue(key, field, value));
@@ -768,11 +774,25 @@ async function applyStep(button) {
     if (READ_COMPARED_ACTIONS.includes(action)) {
         started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
     }
+    const unsaved = keepEdits(routes);
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
     setNote(startedNote(started, failed, action === "upload" ? 0 : refused), failed.length > 0);
+    if (unsaved > 0) {
+        toast.warning(unsavedNote(unsaved));
+    }
     watchJobs(started.map((route) => String(route.job?.job_id ?? "")));
+}
+
+/**
+ * What a toast says once the runs of a save have left edits of a person unsaved.
+ *
+ * @param {number} subtitles how many subtitles
+ * @returns {string}
+ */
+function unsavedNote(subtitles) {
+    return `The edits of ${countText(subtitles, "subtitle", "subtitles")} were not saved, and Edit shows them again when you open it.`;
 }
 
 /**
@@ -887,18 +907,24 @@ async function reportTrashWaits() {
 
 /**
  * Says in a warning toast which files the ended runs of Edit, Clean, and Fix left because another
- * program changed them after the dialog read them, so the person opens them again. A run that left
- * none says nothing.
+ * program changed them after the dialog read them, so the person opens them again, and how many
+ * subtitles of the Edit step keep edits a run did not save. A run that left none says nothing.
  */
 async function reportChangedFiles() {
     const ids = endedComparedJobs.splice(0);
     const sentences = [];
+    let unsaved = 0;
     for (const id of ids) {
         const response = await requestJson(`/ui/subtitles/changed?job=${encodeURIComponent(id)}`, {cache: "no-store"});
         const sentence = response.ok ? String(response.data?.data?.sentence ?? "") : "";
         if (sentence !== "") {
             sentences.push(sentence);
         }
+        const saved = response.ok ? response.data?.data?.saved : null;
+        unsaved += Array.isArray(saved) ? settleEdits(id, saved) : 0;
+    }
+    if (unsaved > 0) {
+        sentences.push(unsavedNote(unsaved));
     }
     if (sentences.length > 0) {
         toast.warning(sentences.join(" "));

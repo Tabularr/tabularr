@@ -290,7 +290,7 @@ final class SubtitleEmbedderUsingFfmpegTest extends TestCase
             '-i', $track->getSubtitleFile()->getRealPath(),
             '-map', '0', '-map', '-0:s',
             '-map', '1:0', '-map', '0:s?',
-            '-c', 'copy', '-c:s:0', 'mov_text',
+            '-c', 'copy', '-c:s:0', 'mov_text', '-time_base:s:0', '1/1000',
             '-disposition:s:0', '0',
             '-f', 'mp4',
             $this->outputPath,

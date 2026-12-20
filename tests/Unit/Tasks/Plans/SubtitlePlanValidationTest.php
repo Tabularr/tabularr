@@ -57,6 +57,19 @@ final class SubtitlePlanValidationTest extends TestCase
         self::assertTrue(SubtitlePlanValidation::undoneChanges(['x' => ['1:a']], 'entry 0')->isFailure());
     }
 
+    /** A plan that names a cue list with no text is refused, so a run never passes the subtitle by without a word. */
+    public function testAPlanRefusesACueListWithNoCueThatHasText(): void
+    {
+        $cue = static fn(string $text): array => ['start' => 0, 'end' => 900, 'text' => $text, 'from' => ''];
+
+        self::assertSame([], SubtitlePlanValidation::editedCues(null, 'entry 0')->getValue());
+        self::assertCount(2, SubtitlePlanValidation::editedCues([$cue(''), $cue('Hello.')], 'entry 0')->getValue());
+        foreach ([[], [$cue(''), $cue(" \u{a0}\n")]] as $cues) {
+            self::assertSame('The cues at entry 0 have no text, and a subtitle needs at least one cue with text.', SubtitlePlanValidation::editedCues($cues, 'entry 0')->getMessage());
+            self::assertCount(count($cues), SubtitlePlanValidation::cueList($cues, 'entry 0')->getValue());
+        }
+    }
+
     public function testARefusalIsAWarningLevelInvalidArgument(): void
     {
         $refused = SubtitlePlanValidation::refuse('No.');
