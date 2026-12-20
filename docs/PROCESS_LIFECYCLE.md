@@ -2,6 +2,7 @@
 covers:
   - src/Core/Lifecycle
   - src/Core/Diagnostics/AppMemorySnapshot.php
+  - src/Core/Diagnostics/FreedHeap.php
   - src/Core/Diagnostics/LibcMallocTrimmer.php
   - src/Core/Diagnostics/MemoryReclaimer.php
   - src/Core/Diagnostics/MemoryReclaimResult.php
@@ -851,7 +852,8 @@ to `bin/library-scan.php` before the scan it starts, which takes the limit of th
 runs as, because no install's php.ini sets a limit for a command line run.
 A task that declares none gets `SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB`, not
 the CLI php.ini's limit, which is often 128 MB. A worker takes that default before it reads its
-job, because the plan of a move of 50,000 files does not fit in 128 MB. The Caddyfile's `memory_limit`
+job, because the plan of a move of 50,000 files does not fit in 128 MB, and again after each run, so
+a lower limit a person set for one run never holds for the next one. The Caddyfile's `memory_limit`
 reaches only the web workers. A scan logs its memory at each phase boundary on the
 `ScanMemory` channel at info, so an out-of-memory failure names the phase that held the heap.
 
@@ -869,6 +871,13 @@ says.
 next allocation, so the C allocator never sees those blocks free. Measured on PHP 8.5, 64 MB of
 freed strings left 48 MB held until it ran and 4 MB after it, but when one string in 50 stayed
 alive it gave back nothing, because a live string anywhere in a block keeps the whole block.
+
+A web worker also gives those blocks back by itself, with `FreedHeap` after each request that leaves at
+least 32 MB of them, because PHP does so only when a script ends and a worker's script never does.
+The Undo of a move of 50,000 files left 142 MB of heap held for 29 MB in use, the call took 15 ms, and
+the web server went from 245 to 157 MB. Without it the run's own task worker started beside the larger
+web server, and a server with 1 GB of memory and no swap ran out of it. The page cache is left
+alone, so the next page is as fast as before.
 
 The trim is what returns the memory. `shrink_memory` hands pages to the C allocator, and in a
 live worker the cache pages interleave with long-lived allocations, so no glibc arena ever

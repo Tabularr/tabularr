@@ -117,18 +117,14 @@ class MetadataLockRun
         $details = [];
         $episodes = [];
         $seen = [];
-        $left = 0;
-        $already = 0;
-        $blocked = '';
-        $anotherWork = false;
+        $refusals = [];
         foreach ($servers as $server) {
             $planned = $this->lockPlanner->plan($server, $targets[$server->connection->id], $options, $preview)->log($this->resultHandler, __METHOD__);
             if ($planned->isFailure()) {
                 return self::unfinished($counts, $items, $planned);
             }
             $plan = $planned->getValue();
-            $already += array_sum($plan->already);
-            $anotherWork = $anotherWork || $plan->anotherWork;
+            $left = 0;
             $says = LockText::left($plan, $server->connection->type);
             foreach (['Shown as another episode' => $plan->another, 'No match' => $plan->unmatched] as $label => $of) {
                 if ($of !== []) {
@@ -138,7 +134,7 @@ class MetadataLockRun
             if ($plan->locks !== [] && !LockServers::allowed($server)) {
                 $says[] = ConnectionChange::MetadataLocks->isOffIn($server->connection);
                 if (!$options->dryRun) {
-                    $blocked = $server->connection->name;
+                    $refusals[] = new ServerRefusal(LockRefusal::NotAllowed, $server->connection->name);
                     array_push($details, ...self::named($server, $says, $servers));
                     continue;
                 }
@@ -163,10 +159,16 @@ class MetadataLockRun
                     $says[] = CountFormatter::withNoun($write->changed, 'text changed in ' . self::app($server) . ' as it was locked, and is locked as it shows now.', 'texts changed in ' . self::app($server) . ' as they were locked, and are locked as they show now.');
                 }
                 if ($write->left > 0) {
-                    $left += $write->left;
+                    $left = $write->left;
                     $says[] = CountFormatter::withNoun($write->left, 'field was not locked.', 'fields were not locked.');
                 }
             }
+            $refusals[] = new ServerRefusal(match (true) {
+                $left > 0                                                                  => LockRefusal::NothingToLock,
+                array_sum($plan->already) > 0                                              => LockRefusal::LockedAlready,
+                $plan->anotherWork && $plan->another === [] && $plan->unmatched === [] => LockRefusal::AnotherWork,
+                default                                                                    => LockRefusal::NothingToLock,
+            }, $server->connection->name);
             $counts = self::add($counts, $done);
             array_push($details, ...self::named($server, [...$says, ...$this->otherLibraries($server, $plan)], $servers));
         }
@@ -185,15 +187,8 @@ class MetadataLockRun
                 fields: LockText::of(array_count_values($items), $counts),
             );
         }
-        $refusal = match (true) {
-            $blocked !== ''                     => LockRefusal::NotAllowed,
-            $left > 0                           => LockRefusal::NothingToLock,
-            $already > 0                        => LockRefusal::LockedAlready,
-            $anotherWork && $episodes === []    => LockRefusal::AnotherWork,
-            default                             => LockRefusal::NothingToLock,
-        };
 
-        return new LockResult(LockResultKind::Refused, details: $details, episodes: $episodes, refusal: $refusal, server: $blocked);
+        return LockResult::leftByServers($refusals, $details, $episodes);
     }
 
     /** @param list<string> $paths */
@@ -222,21 +217,19 @@ class MetadataLockRun
         $counts = [];
         $items = [];
         $details = [];
-        $blocked = '';
-        $left = 0;
-        $elsewhere = false;
+        $refusals = [];
         foreach ($servers as $key => $server) {
             $planned = $this->unlockPlanner->plan($server, $showIds[$key] ?? [], $targets[$key] ?? [], $options)->log($this->resultHandler, __METHOD__);
             if ($planned->isFailure()) {
                 return self::unfinished($counts, $items, $planned);
             }
             $plan = $planned->getValue();
-            $elsewhere = $elsewhere || $plan->elsewhere > 0;
+            $left = 0;
             $says = LockText::kept($plan, $server->connection->type);
             if ($plan->locks !== [] && !LockServers::allowed($server)) {
                 $says[] = ConnectionChange::MetadataLocks->isOffIn($server->connection);
                 if (!$options->dryRun) {
-                    $blocked = $server->connection->name;
+                    $refusals[] = new ServerRefusal(LockRefusal::NotAllowed, $server->connection->name);
                     array_push($details, ...self::named($server, $says, $servers));
                     continue;
                 }
@@ -259,10 +252,15 @@ class MetadataLockRun
                     $this->ended = $write->withdrawn;
                 }
                 if ($write->left > 0) {
-                    $left += $write->left;
+                    $left = $write->left;
                     $says[] = CountFormatter::withNoun($write->left, 'field was not unlocked.', 'fields were not unlocked.');
                 }
             }
+            $refusals[] = new ServerRefusal(match (true) {
+                $left > 0            => LockRefusal::NotThere,
+                $plan->elsewhere > 0 => LockRefusal::AnotherServer,
+                default              => LockRefusal::NothingToUnlock,
+            }, $server->connection->name);
             $counts = self::add($counts, $done);
             array_push($details, ...self::named($server, $says, $servers));
         }
@@ -278,14 +276,7 @@ class MetadataLockRun
             );
         }
 
-        $refusal = match (true) {
-            $blocked !== '' => LockRefusal::NotAllowed,
-            $left > 0       => LockRefusal::NotThere,
-            $elsewhere      => LockRefusal::AnotherServer,
-            default         => LockRefusal::NothingToUnlock,
-        };
-
-        return LockResult::refused($refusal, $details, $blocked);
+        return LockResult::leftByServers($refusals, $details);
     }
 
     /**

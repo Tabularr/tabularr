@@ -38,7 +38,7 @@ import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, video
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
-import {releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
+import {dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
 import {
     applySources,
     beginUploadStep,
@@ -492,6 +492,7 @@ function closeStep() {
     }
     showStep(root, false);
     root.querySelectorAll("[data-step-slot]").forEach((slot) => slot.replaceChildren());
+    dropParked(root);
     releaseDetached();
     resetDiff();
 }
@@ -611,8 +612,9 @@ function restoreScroll(root, scrolled, selectors) {
  *
  * An element marked `data-step-keep` survives the redraw when the new step has one with the
  * same value, if it is marked `data-step-keep-always` or holds the focus. The panel's video
- * and a field being edited keep their state that way. Moving a kept element blurs it, so the
- * element that held the focus takes it back, as a token field does after each value.
+ * and a field being edited keep their state that way. The video stays for every subtitle of its file,
+ * and waits out of sight while the step of one of them has no place for it. Moving a kept element blurs
+ * it, so the element that held the focus takes it back, as a token field does after each value.
  *
  * @param {HTMLElement} root
  * @param {string} html
@@ -641,6 +643,10 @@ function placeStep(root, html) {
             kept.set(String(node.getAttribute("data-step-keep")), node);
         }
     });
+    const waiting = parkedPlayer(root);
+    if (waiting) {
+        kept.set(String(waiting.dataset.stepKeep), waiting);
+    }
     ["header", "body", "footer"].forEach((part) => {
         const source = template.content.querySelector(`[data-step-part="${part}"]`);
         const slot = root.querySelector(`[data-step-slot="${part}"]`);
@@ -648,7 +654,7 @@ function placeStep(root, html) {
             slot.replaceChildren(...Array.from(source.childNodes));
         }
     });
-    kept.forEach((node, value) => root.querySelector(`[data-step-slot] [data-step-keep="${CSS.escape(value)}"]`)?.replaceWith(node));
+    kept.forEach((node, value) => keepNode(root, node, value));
     showStep(root, true);
     initComboboxAuto();
     restoreScroll(root, scrolled, LIST_SCROLLERS);
@@ -690,6 +696,35 @@ function placeStep(root, html) {
         focused.focus({preventScroll: true});
     }
     releaseDetached();
+}
+
+/**
+ * Puts an element that survives a redraw in the place of the one the server drew for it. A video whose
+ * step has no place for it now waits while the step is still about a subtitle of it, and goes otherwise.
+ *
+ * @param {HTMLElement} root
+ * @param {Element} node
+ * @param {string} value its `data-step-keep`
+ */
+function keepNode(root, node, value) {
+    const drawn = root.querySelector(`[data-step-slot] [data-step-keep="${CSS.escape(value)}"]`);
+    if (drawn) {
+        drawn.replaceWith(node);
+        if (value.startsWith("player:")) {
+            keepPlayer(node, drawn);
+            dropParked(root);
+        }
+        return;
+    }
+    if (!value.startsWith("player:") || !(node instanceof HTMLElement)) {
+        return;
+    }
+    const focus = String(root.querySelector("[data-step-slot] [data-step-focus]")?.getAttribute("data-step-focus"));
+    if (/^\w+:(\d+):/.exec(focus)?.[1] === node.dataset.videoId) {
+        parkPlayer(root, node);
+    } else {
+        dropParked(root);
+    }
 }
 
 /**

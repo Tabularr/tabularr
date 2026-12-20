@@ -620,10 +620,19 @@ that do not:
 - A count of rows read. `WholeLibraryStatementsReadItOnceTest` runs each statement that reads the
   whole library, every rollup of `CalculatedFieldCatalog` and every field's filter included, over a
   small library and over one that holds four times as many of one thing, such as the episodes of a
-  season, the copies of an episode, the tracks of a file, or the people credited, and counts the rows SQLite reads of each table. A statement that
-  searches again for every row reads many times more rows where one that reads the library once reads
-  as many more as the library grew, so the test fails on the first and passes on the second however
-  busy the machine is. A field added to the catalog is covered without a change to the test.
+  season, the copies of an episode, the tracks of a file, or the people credited, and counts the rows
+  SQLite reads of each table. A statement that searches again for every row reads many times more
+  rows where one that reads the library once reads as many more as the library grew, so the test
+  fails on the first and passes on the second however busy the machine is. A page's read of a rollup
+  reads no more rows in a larger library, and for a value of one file or one episode no more in a
+  longer season. A field added to the catalog is covered without a change to the test.
+
+The count holds rows of tables only, so the test asks the plan whether a statement reads a list it
+made itself, such as a `WITH` table or the values of a JSON text, to its end for each row, and it
+refuses `NOT IN` over two columns, which reads its whole list for each row it does not find. It does
+not see a window whose frame excludes rows, which SQLite works out again for each row, or the time a
+function or a long text takes, because neither reads a row of a table. Time a statement that uses
+one over a large library by hand.
 
 Every class that runs SQL for a request a person waits on is named by a test that reads
 `EXPLAIN QUERY PLAN`. The requests are the Media table and its counts, the title page, search, the
@@ -1336,10 +1345,11 @@ task takes, and the browser reads the preview's lists from the page, which
 
 `App\Core\Utils\EpisodeCode` writes the code a person reads for an episode, "S01E02", a run of
 episodes, "S01E01-E02", a season, "S01", a special, "S00E05", and an absolute number, "#12", and
-the media table's Episode column writes each of its styles through `styled()`. A double episode
-reads one way everywhere, from its first episode to its last, and `ofFile()` names every episode a file
-holds where they do not follow one another or belong to two seasons, as "S02E18, E20". `app/episode-ordinal` writes the
-standard code in the browser, and both test suites read `tests/Fixtures/episode-codes.json`.
+the media table's Episode column writes each of its styles through `styled()`. Every text
+that names the episodes of a file writes them through `ofFile()`, so a double episode reads one way
+everywhere, and a file whose episodes do not follow one another or belong to two seasons names each
+of them, as "S02E18, E20" and "S01E24, S02E01". `app/episode-ordinal` writes the standard code in the
+browser, and both test suites read `tests/Fixtures/episode-codes.json`.
 
 - A code another program reads is that program's format and a named method of `EpisodeCode`
   with the program it serves, such as `plexmatch()` for a `.plexmatch` line, so a change to

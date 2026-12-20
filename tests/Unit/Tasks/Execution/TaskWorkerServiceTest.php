@@ -630,6 +630,33 @@ final class TaskWorkerServiceTest extends TestCase
         self::assertSame(SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB . 'M', $this->memoryLimitAtRead);
     }
 
+    /** A limit a person set for one run is that run's, so the queue and the next run are read under the worker's own. */
+    public function testALowerLimitOfOneRunEndsWithIt(): void
+    {
+        $atClaim = null;
+        $gate = self::createStub(QueuedJobGate::class);
+        $gate->method('allTaskKeys')->willReturn([]);
+        $gate->method('claimNextEligible')->willReturnCallback(static function () use (&$atClaim): null {
+            $atClaim = (string) ini_get('memory_limit');
+
+            return null;
+        });
+        $before = (string) ini_get('memory_limit');
+        try {
+            self::assertSucceeded($this->runWithExecuteResult(
+                Result::success('', LogLevel::Debug),
+                onExecute: static function (): void {
+                    ini_set('memory_limit', SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_MIN_MB . 'M');
+                },
+                queuedJobGate: $gate,
+            ));
+        } finally {
+            ini_set('memory_limit', $before);
+        }
+
+        self::assertSame(SettingsRegistry::TASK_WORKER_MEMORY_LIMIT_DEFAULT_MB . 'M', $atClaim);
+    }
+
     /**
      * What a person wrote on the command line is meant for the run it started. The run the same
      * process takes from the queue afterwards has folders, files, and options of its own.

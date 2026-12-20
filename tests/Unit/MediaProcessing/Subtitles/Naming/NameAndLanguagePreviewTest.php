@@ -209,7 +209,7 @@ final class NameAndLanguagePreviewTest extends TestCase
      */
     private function preview(array $items, array $listed): array
     {
-        $video = new VideoSubtitles(7, self::STEM . '.mkv', 'Harbor Lights', 1, [7], 'Undertow', 3000.0, new SourceFingerprint(1, 1), $listed);
+        $video = new VideoSubtitles(7, self::STEM . '.mkv', 'Harbor Lights', [[1, 7]], 'Undertow', 3000.0, new SourceFingerprint(1, 1), $listed);
 
         return (new NameAndLanguagePreview(new SubtitleFileNamer(new SubtitleNameParser(new LanguageUtils()))))
             ->preview($items, new SubtitleInventory([$video], [], [], false));

@@ -242,6 +242,20 @@ final class TaskJobTest extends TestCase
         self::assertSame($plan, $job->plan());
     }
 
+    /** A launch, a retry, and an undo each ask for the plan several times, and one decode answers them all. */
+    public function testThePlanOfARunIsDecodedOnce(): void
+    {
+        $entries = array_map(static fn(int $id): array => ['media_file_id' => $id, 'path' => '/media/Show/' . $id . '.mkv'], range(1, 4000));
+        $job = TaskJob::fromRow(['id' => 5, 'task_key' => 'move', 'status' => 'queued', 'plan_json' => json_encode(['entries' => $entries], JSON_THROW_ON_ERROR)])->getValue();
+        $first = $job->plan();
+
+        $before = memory_get_usage();
+        $again = $job->withOptions(['a' => 1])->plan();
+
+        self::assertSame($first, $again);
+        self::assertLessThan(10_000, memory_get_usage() - $before, 'a second array of the entries would take hundreds of kilobytes');
+    }
+
     /** A plan that cannot be read still names the column, whenever the run is read. */
     public function testARunWhosePlanIsNoListNamesTheProblem(): void
     {

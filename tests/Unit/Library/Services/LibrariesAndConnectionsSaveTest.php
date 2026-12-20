@@ -131,11 +131,6 @@ final class LibrariesAndConnectionsSaveTest extends TestCase
         // Status reads default to "no stored setting" unless a test overrides.
         $this->appSettingsRepository->method('getByKey')->willReturnCallback(fn(string $key): Result
             => Result::successWithArray(isset($this->storedSettings[$key]) ? ['value' => $this->storedSettings[$key]] : [], '', LogLevel::Debug));
-        // The cross-worker sync claim is won unless a test says otherwise.
-        $this->appSettingsRepository->method('claimUntil')
-            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
-        $this->appSettingsRepository->method('releaseClaim')
-            ->willReturn(Result::successWithBool(true, '', LogLevel::Debug));
         // Retiring the guard's blocked-removal record happens on every completed sync.
         $this->appSettingsRepository->method('softDeleteKeys')
             ->willReturn(Result::successWithInt(0, '', LogLevel::Debug));

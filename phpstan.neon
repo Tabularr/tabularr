@@ -486,10 +486,11 @@ services:
                 # ConnectionReaches builds the real ConnectionReach over a stubbed connection
                 # monitor, so a task test words the outage sentence with the dates it ships with.
                 - Tests\Support\Connections\ConnectionReaches
-                # The two libraries the calculated fields are read over build the schema a fresh install
+                # The libraries the calculated fields are read over build the schema a fresh install
                 # has in a database in memory, so the statements run against the real tables and triggers.
                 - Tests\Support\Database\GrowingLibrary
                 - Tests\Support\Database\IdentityLibrary
+                - Tests\Support\Database\MadeUpLibrary
                 # StatisticsWriterReaders builds the real StatisticsWriterReader over an ffprobe no
                 # machine has, so a MediaInfo test reads no statistics tags and the service asks the
                 # reader it ships with.
@@ -1216,7 +1217,7 @@ services:
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadLock
                 - App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests
                 - App\Library\Libraries\LibraryEditLock
-                - App\Core\Database\LandedRestoreFile
+                - App\Core\Database\LandedRestoreTurn
                 - App\Auth\RecoveryAccount
                 - App\Web\Services\DatabaseRecoveryCodes
                 # Backups, support bundles and the restore report, in folders the user chose

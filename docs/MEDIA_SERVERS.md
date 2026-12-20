@@ -1871,7 +1871,7 @@ because Emby on the lab gave no season such an ID, and the lock reaches a season
 | `LockWriter` | Keeps, sets, and takes away locks, and reads the items again. |
 | `FieldLockRepository` | Keeps `mediaserver_field_locks`: each field the app locked, the hash of its text, the server, and the run. |
 | `LockServers` | Opens the servers, and says whether the run may still write to one. |
-| `MetadataLockRun` | Runs one series or movie after another over every server that holds it, and counts what it did by kind of item. |
+| `MetadataLockRun` | Runs one series or movie after another over every server that holds it, and counts what it did by kind of item. Where it changed none of them, the result holds the reason of each server as a `ServerRefusal`. |
 
 - An item is locked only while its page is an episode or a movie with the GUID the sync read and holds the
   chosen file. A run that carries out a dry run also needs the GUID, title, and summary the dry run showed.
@@ -1971,7 +1971,7 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
 | Class | Does |
 |---|---|
 | `PlexmatchDecider` | Says whether a series gets a file, in which order's numbers, and why not. |
-| `PlexmatchPlanner` | Plans the lines from the episode map and the order's members, and a plan with no line says why through `PlexmatchNoLine`, which the run's row of the series names. |
+| `PlexmatchPlanner` | Plans the lines from the episode map and the order's members, and a plan with no line says why through `PlexmatchNoLine`, which the run's row of the series names. The plan counts the files of each cause too, and the row has a line for each, while the series' card names the one cause alone. |
 | `PlexmatchDisk` | Says whose the file is, and writes, empties, and deletes it through `FileTransfer`. |
 | `PlexmatchRepository` | Keeps `plexmatch_files`: the folder and the hash of the file, its lines, its order, and whether Plex was seen to read it. |
 | `PlexmatchFinder` | Finds the app's file in a folder, also where it came along with a folder something else moved. |

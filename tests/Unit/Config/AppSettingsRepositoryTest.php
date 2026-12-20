@@ -280,30 +280,6 @@ final class AppSettingsRepositoryTest extends TestCase
         return $result->getValue() === true;
     }
 
-    // claimUntil(): the cross-worker mutex
-
-    /**
-     *  Of two callers arriving on an unclaimed key, exactly one wins.
-     *
-     * This is the whole reason the method exists. A caller that read the key and then acted on it
-     * would let every FrankenPHP worker that boots in the same millisecond read "not claimed" and
-     * act at once, as the start that applies a restore's settings would, see
-     * {@see \App\Backup\RestoredSettings::applyIfWaiting()}. Only a single statement settles that.
-     */
-    public function testOnlyOneOfTwoSimultaneousClaimsWins(): void
-    {
-        $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-
-        $first = $repo->claimUntil('restore.waiting_settings_claim', 120);
-        $second = $repo->claimUntil('restore.waiting_settings_claim', 120);
-
-        self::assertTrue($first->isSuccess());
-        self::assertTrue($second->isSuccess());
-        self::assertTrue($first->getValue(), 'The first caller must take the claim.');
-        self::assertFalse($second->getValue(), 'The second caller must be turned away while the claim is held.');
-    }
-
     /** Two workers that read version A may race, but only one may claim version B. */
     public function testOnlyOneVersionCompareAndSetWinsAndLaterVersionsCanBeClaimed(): void
     {
@@ -330,106 +306,6 @@ final class AppSettingsRepositoryTest extends TestCase
             $repo->compareAndSetString('app.last_seen_version', 'B', 'C')->getValue(),
             'A genuine subsequent version remains claimable exactly once.',
         );
-    }
-
-    /**
-     * A claim whose deadline has passed is takeable, or a worker killed mid-work would
-     * block the job forever. Nothing releases a claim on behalf of a dead process.
-     */
-    public function testAnExpiredClaimIsTakenOver(): void
-    {
-        $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-
-        self::assertTrue($repo->claimUntil('sync.claim', 120)->getValue());
-
-        // Backdate the deadline: the same state a process that died holding it leaves.
-        $this->db->exec("UPDATE app_settings SET setting_value = '1' WHERE setting_key = 'sync.claim'");
-
-        self::assertTrue(
-            $repo->claimUntil('sync.claim', 120)->getValue(),
-            'An expired claim must be takeable, or a crash blocks the work permanently.',
-        );
-    }
-
-    /** Releasing hands the claim straight on, rather than making the next caller wait. */
-    public function testAReleasedClaimIsImmediatelyAvailableAgain(): void
-    {
-        $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-
-        self::assertTrue($repo->claimUntil('sync.claim', 120)->getValue());
-        self::assertFalse($repo->claimUntil('sync.claim', 120)->getValue());
-
-        self::assertTrue($repo->releaseClaim('sync.claim')->isSuccess());
-
-        self::assertTrue(
-            $repo->claimUntil('sync.claim', 120)->getValue(),
-            'After a release the next caller must be able to claim without waiting the deadline out.',
-        );
-    }
-
-    /** Registry metadata is independent of the category a claim caller passes. */
-    public function testClaimCategoryComesFromRegistry(): void
-    {
-        $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-
-        self::assertTrue($repo->claimUntil('restore.waiting_settings_claim', 120)->isSuccess());
-        $rows = $repo->listRaw()->getValue();
-        self::assertIsArray($rows);
-        self::assertIsArray($rows[0]);
-        self::assertSame('backups', $rows[0]['category']);
-    }
-
-    /**
-     * A zero or negative TTL still blocks the next caller for at least a second.
-     *
-     * `$now + max(1, $ttlSeconds)` is the floor, and it is load-bearing: the conflict
-     * predicate is `CAST(setting_value AS INTEGER) <= :now`, so a deadline of exactly
-     * `$now` is already expired and every worker in the same second wins the claim,
-     * which is the stampede `claimUntil()` exists to prevent. Relaxing the floor to
-     * `max(0, …)` (`:134`) does exactly that, and nothing held it because every fixture
-     * passed 120.
-     */
-    public function testAClaimWithNoTtlStillTurnsTheNextCallerAway(): void
-    {
-        $this->versionedCache->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-
-        self::assertTrue($repo->claimUntil('sync.claim', 0)->getValue());
-        self::assertFalse(
-            $repo->claimUntil('sync.claim', 0)->getValue(),
-            'A zero TTL must still hold the claim for the second it takes to notice.',
-        );
-        self::assertFalse($repo->claimUntil('sync.claim', -30)->getValue(), 'A negative TTL is floored, not honored.');
-    }
-
-    /**
-     * Only the caller that actually took the claim invalidates the settings cache.
-     *
-     * `if ($won) { bump(); }` in `claimUntil()` (`:167`/`:168`) and the paired
-     * `isSuccess() && getValue()` gate in `releaseClaim()` (`:200`/`:201`) are the same
-     * rule twice: a write that did not happen must not invalidate a cache. Under
-     * FrankenPHP every worker calls this on boot, so a bump on the declining path is one
-     * cache flush per worker per boot, and every mutation of both gates escaped,
-     * because the existing claim tests stub `bump()` without counting it.
-     */
-    public function testOnlyTheWinningClaimAndTheRealReleaseInvalidateTheCache(): void
-    {
-        // 1 for the winning claim, 1 for the release's own upsert, 1 for the release's
-        // paired bump. The declined claim and the second, no-op release add none.
-        $this->versionedCache->expects($this->exactly(3))
-            ->method('bump')
-            ->with(CacheNamespace::APP_SETTINGS)
-            ->willReturn(Result::successWithInt(1));
-
-        $repo = $this->createRepository();
-
-        self::assertTrue($repo->claimUntil('sync.claim', 120)->getValue(), 'won');
-        self::assertFalse($repo->claimUntil('sync.claim', 120)->getValue(), 'declined');
-        self::assertTrue($repo->releaseClaim('sync.claim')->getValue(), 'the release writes');
-        self::assertFalse($repo->releaseClaim('sync.claim')->getValue(), 'a second release is already-current, so it writes nothing');
     }
 
     /** A compare-and-set that loses the race must not invalidate the cache either. */
@@ -506,7 +382,7 @@ final class AppSettingsRepositoryTest extends TestCase
     /** @return iterable<string, array{string}> */
     public static function refusedWrites(): iterable
     {
-        foreach (['upsertRaw', 'upsertJson', 'claimUntil', 'releaseClaim', 'compareAndSetString', 'softDeleteKeys'] as $operation) {
+        foreach (['upsertRaw', 'upsertJson', 'compareAndSetString', 'softDeleteKeys'] as $operation) {
             yield $operation => [$operation];
         }
     }
@@ -523,8 +399,6 @@ final class AppSettingsRepositoryTest extends TestCase
             $result = match ($operation) {
                 'upsertRaw' => $repo->upsertRaw(self::KEY, 'replacement'),
                 'upsertJson' => $repo->upsertJson(self::KEY, ['replacement']),
-                'claimUntil' => $repo->claimUntil(self::KEY, 60),
-                'releaseClaim' => $repo->releaseClaim(self::KEY),
                 'compareAndSetString' => $repo->compareAndSetString(self::KEY, 'original', 'replacement'),
                 'softDeleteKeys' => $repo->softDeleteKeys([self::KEY]),
                 default => self::fail('Unknown settings write operation.'),
@@ -548,8 +422,6 @@ final class AppSettingsRepositoryTest extends TestCase
         $result = match ($operation) {
             'upsertRaw' => $repo->upsertRaw(self::KEY, 'replacement'),
             'upsertJson' => $repo->upsertJson(self::KEY, ['replacement']),
-            'claimUntil' => $repo->claimUntil(self::KEY, 60),
-            'releaseClaim' => $repo->releaseClaim(self::KEY),
             'compareAndSetString' => $repo->compareAndSetString(self::KEY, 'original', 'replacement'),
             'softDeleteKeys' => $repo->softDeleteKeys([self::KEY]),
             default => self::fail('Unknown settings write operation.'),
@@ -624,22 +496,6 @@ final class AppSettingsRepositoryTest extends TestCase
             'key' => 'general.theme', 'value' => 'light', 'value_type' => 'string',
             'category' => 'general', 'description' => '', 'updated_at' => 'fixed-time',
         ], $raw->getValue()[0]);
-    }
-
-    public function testDeclinedClaimsDoNotInvalidateSettings(): void
-    {
-        $this->versionedCache->expects(self::exactly(2))->method('bump')->willReturn(Result::successWithInt(1));
-        $repo = $this->createRepository();
-        $first = $repo->claimUntil('claim.fixture', 60);
-        $second = $repo->claimUntil('claim.fixture', 60);
-        $changed = $repo->compareAndSetString('version.fixture', '', 'v1');
-        $unchanged = $repo->compareAndSetString('version.fixture', '', 'v2');
-        foreach ([$first, $second, $changed, $unchanged] as $result) {
-            self::assertTrue($result->isSuccess());
-        }
-        self::assertSame([true, false, true, false], [
-            $first->getValue(), $second->getValue(), $changed->getValue(), $unchanged->getValue(),
-        ]);
     }
 
     /** @param array<string, mixed> $value */

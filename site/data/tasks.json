@@ -3630,6 +3630,10 @@
                     "when": "The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run's message names the server once, and why follows the reason."
                 },
                 {
+                    "reason": "Its {count} media servers stay as they are, for {reasons} reasons",
+                    "when": "Several media servers hold the series or the movie, none of them was changed, and not all of them for the same reason. A line for each reason names its media servers."
+                },
+                {
                     "reason": "The run ended before it reached the series or movie",
                     "when": "The connection or its permission was changed while the task ran, or the media server stopped answering, and every series and movie after that is left."
                 }
@@ -26049,6 +26053,10 @@
                 {
                     "reason": "{server} was not asked",
                     "when": "The media server did not answer earlier in the run, or the connection monitor holds it unavailable, so the run asks it nothing more. The run's message names the server once, and why follows the reason."
+                },
+                {
+                    "reason": "Its {count} media servers stay as they are, for {reasons} reasons",
+                    "when": "Several media servers hold the series or the movie, none of them was changed, and not all of them for the same reason. A line for each reason names its media servers."
                 },
                 {
                     "reason": "The run ended before it reached the series or movie",

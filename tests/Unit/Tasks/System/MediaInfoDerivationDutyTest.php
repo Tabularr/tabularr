@@ -463,6 +463,22 @@ final class MediaInfoDerivationDutyTest extends TestCase
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . MediaInfoDerivation::VERSION), 'The pass worked out every file.');
     }
 
+    /** A run gives a file it moves a new row above the one the duty began with, and its values wait on there. */
+    public function testAFileThatMovesWhileTheDutyWorksIsWorkedOutBeforeItSettles(): void
+    {
+        $this->released(1, ['duration' => 60.0]);
+        $this->followUp = self::createStub(MediaInfoReadFollowUp::class);
+        $this->followUp->method('filesRead')->willReturnCallback(function (): void {
+            if ($this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks') === 1) {
+                $this->released(9, ['duration' => 60.0]);
+            }
+        });
+
+        $this->runToTheEnd();
+
+        self::assertSame(2, $this->db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks'));
+    }
+
     private function runToTheEnd(): void
     {
         $duty = $this->duty();

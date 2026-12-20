@@ -123,8 +123,8 @@ final class MediaTableJoinDependencyOwnerTest extends TestCase
             ['source' => 'thetvdb_title', 'field' => 'title', 'operator' => 'neq', 'values' => [], 'compare_to' => ['source' => 'themoviedb_title', 'field' => 'title']],
             'LEFT JOIN media_titles mt ON mt.id = mi.media_title_id',
         ];
-        yield 'calculated people field read by its expression pulls the title join' => [
-            ['source' => 'calc_people', 'field' => 'credit_count', 'operator' => 'is_null', 'values' => []],
+        yield 'calculated genre field pulls the title join' => [
+            ['source' => 'calc_title', 'field' => 'genre_count', 'operator' => 'gt', 'values' => ['1']],
             'LEFT JOIN media_titles mt ON mt.id = mi.media_title_id',
         ];
         yield 'calculated volume field pulls the entry chain' => [
@@ -237,7 +237,8 @@ final class MediaTableJoinDependencyOwnerTest extends TestCase
         // compiles to its own EXISTS and never asks for the join.
         yield 'media server file column' => ['plex_file.remote_id', 'LEFT JOIN mediaserver_files pf ON pf.id ='];
         yield 'media server title column' => ['plex_title.studio', 'LEFT JOIN mediaserver_titles pt ON pt.id ='];
-        yield 'calculated column' => ['calc_people.credit_count', 'LEFT JOIN media_titles mt ON mt.id = mi.media_title_id'];
+        yield 'calculated column' => ['calc_title.genre_count', 'LEFT JOIN media_titles mt ON mt.id = mi.media_title_id'];
+        yield 'calculated column of two rollups' => ['calc_people.credit_count', 'LEFT JOIN media_items mi ON mi.id = mf.media_item_id'];
     }
 
     #[DataProvider('projectionDrivenFlagProvider')]

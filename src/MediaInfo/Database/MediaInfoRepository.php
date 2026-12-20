@@ -925,20 +925,20 @@ class MediaInfoRepository
 
     /**
      * Live files whose stored MediaInfo needs the name of the program that wrote their statistics
-     * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each under
-     * `$below`, which the general row's `waits_for_read` marks, so the background runner's
+     * tags, as {@see VideoBitrate::needsStatisticsWriter()} says, the newest first and each between
+     * `$above` and `$below`, which the general row's `waits_for_read` marks, so the background runner's
      * StatisticsWriterBackfillDuty reads a batch at a time from a partial index, each under the last
      * file of the batch before.
      *
      * @return Result<list<array{id: int, path: string}>>
      */
-    public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX): Result
+    public function filesNeedingStatisticsWriter(int $limit, int $below = PHP_INT_MAX, int $above = 0): Result
     {
         $rows = $this->runner->fetchAll(
             'SELECT f.id, f.file_path FROM mediainfo_general_tracks g JOIN media_files f ON f.id = g.media_file_id
-              WHERE g.waits_for_read = 1 AND g.media_file_id < :below AND f.deleted_at IS NULL
+              WHERE g.waits_for_read = 1 AND g.media_file_id < :below AND g.media_file_id > :above AND f.deleted_at IS NULL
               ORDER BY g.media_file_id DESC LIMIT :limit',
-            [':below' => [$below, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
+            [':below' => [$below, SQLITE3_INTEGER], ':above' => [$above, SQLITE3_INTEGER], ':limit' => [$limit, SQLITE3_INTEGER]],
             'filesNeedingStatisticsWriter',
             LogCategory::forClass(self::class),
         );
@@ -1010,12 +1010,12 @@ class MediaInfoRepository
 
     /**
      * The files whose general row stamps a version of {@see MediaInfoDerivation} older than the present
-     * one, the newest first and each under `$below`. The index on the stamp says whether any file
+     * one, the newest first and each between `$above` and `$below`. The index on the stamp says whether any file
      * waits, so a look that finds none reads no file's row.
      *
      * @return Result<list<int>>
      */
-    public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX): Result
+    public function filesWaitingForDerivation(int $limit, int $below = PHP_INT_MAX, int $above = 0): Result
     {
         // Whether any file waits is asked first, from the index of the stamp, so a look that finds
         // none reads no other row.
@@ -1033,11 +1033,12 @@ class MediaInfoRepository
             // every file waits, and SQLite would otherwise read them through the stamp's index and sort
             // every one below the last batch for each batch.
             'SELECT media_file_id FROM mediainfo_general_tracks INDEXED BY idx_mediainfo_general_tracks_media_file_id
-              WHERE derivation_version < :version AND media_file_id < :below
+              WHERE derivation_version < :version AND media_file_id < :below AND media_file_id > :above
               ORDER BY media_file_id DESC LIMIT :limit',
             [
                 ':version' => [MediaInfoDerivation::VERSION, SQLITE3_INTEGER],
                 ':below'   => [$below, SQLITE3_INTEGER],
+                ':above'   => [$above, SQLITE3_INTEGER],
                 ':limit'   => [$limit, SQLITE3_INTEGER],
             ],
             'filesWaitingForDerivation',
@@ -1585,12 +1586,50 @@ class MediaInfoRepository
         }, 'deleteByMediaFileIds');
     }
 
-    /** @return Result<int> */
+    /**
+     * Gives the stored MediaInfo of a file that moved to the file's new row, and answers with how
+     * many rows describe the file there. Zero says that none does, so the file has to be read.
+     *
+     * Two reads do not follow, and {@see readFollowsTheFile()} names them. A library scan or the
+     * folder watcher may have read the file through its new row already, because the write of the
+     * move and this one are two transactions. The better of the two reads then stays, and the
+     * other goes, so the file never ends with two reads or with a write the database refuses.
+     *
+     * @return Result<int>
+     */
     public function relinkMediaFileId(int $oldMediaFileId, int $newMediaFileId): Result
     {
         return $this->transactions->runSavepoint(function () use ($oldMediaFileId, $newMediaFileId): Result {
             if ($oldMediaFileId === $newMediaFileId) {
                 return Result::successWithInt(0);
+            }
+
+            $stored = $this->findGeneralByMediaFileId($oldMediaFileId);
+            if ($stored->isFailure()) {
+                return $stored;
+            }
+            $read = $stored->getValue();
+            $follows = $read instanceof MediaInfoGeneral ? $this->readFollowsTheFile($read, $newMediaFileId) : Result::successWithBool(false, '', LogLevel::Debug);
+            if ($follows->isFailure()) {
+                return $follows;
+            }
+            if (!$read instanceof MediaInfoGeneral || !$follows->getValue()) {
+                return Result::successWithInt(0);
+            }
+
+            $there = $this->findGeneralByMediaFileId($newMediaFileId);
+            if ($there->isFailure()) {
+                return $there;
+            }
+            $newer = $there->getValue();
+            if ($newer instanceof MediaInfoGeneral) {
+                if (self::isBetterRead($newer, $read)) {
+                    return Result::successWithInt(1);
+                }
+                $cleared = $this->deleteByMediaFileId($newMediaFileId);
+                if ($cleared->isFailure()) {
+                    return $cleared;
+                }
             }
 
             $this->logger->debug(sprintf(
@@ -1619,6 +1658,55 @@ class MediaInfoRepository
 
             return Result::successWithInt($total);
         }, 'relinkMediaFileId');
+    }
+
+    /**
+     * Whether the read of a file still describes it at the path of its new row.
+     *
+     * MediaInfo reports the extension and whether it fits the format, so a name with another
+     * extension has another answer. Reads that timed out say how the drive or the share answered
+     * and nothing about the file, so in another folder, which may be on another drive, the file is
+     * read again. Everything else comes from the bytes, which a move keeps.
+     *
+     * @return Result<bool>
+     */
+    private function readFollowsTheFile(MediaInfoGeneral $read, int $newMediaFileId): Result
+    {
+        $paths = $this->runner->fetchOne(
+            'SELECT o.file_path AS old_path, n.file_path AS new_path
+               FROM media_files o JOIN media_files n ON n.id = :new_id
+              WHERE o.id = :old_id',
+            [':old_id' => [$read->mediaFileId, SQLITE3_INTEGER], ':new_id' => [$newMediaFileId, SQLITE3_INTEGER]],
+            'readFollowsTheFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($paths->isFailure()) {
+            return Result::databaseFailure('readFollowsTheFile: ' . $paths->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $row = $paths->getValue();
+        $old = RowCast::string($row['old_path'] ?? null);
+        $new = RowCast::string($row['new_path'] ?? null);
+
+        return Result::successWithBool(
+            pathinfo($old, PATHINFO_EXTENSION) === pathinfo($new, PATHINFO_EXTENSION)
+                && !($read->readsTimedOut() && dirname($old) !== dirname($new)),
+            '',
+            LogLevel::Debug,
+        );
+    }
+
+    /**
+     * Whether the read the new row holds already is worth more than the one the old row hands over.
+     * A read of another size or time never is, because the file has the ones of the read handed
+     * over, which every caller checks first. Neither is a read that found no content, nor a fast
+     * one while the other is detailed.
+     */
+    private static function isBetterRead(MediaInfoGeneral $there, MediaInfoGeneral $handedOver): bool
+    {
+        return $there->sourceSize === $handedOver->sourceSize
+            && $there->sourceMtime === $handedOver->sourceMtime
+            && !$there->describesNoContent()
+            && (!$there->isFastRead() || $handedOver->isFastRead());
     }
 
     /**

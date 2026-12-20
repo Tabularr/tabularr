@@ -142,7 +142,11 @@
     white-space: pre;
 }
 
+/* The margins add to the gap of the columns, so a sentence ends 32px before the links and the
+   widest link 24px before the dismiss buttons. They are part of the action column, which every
+   row shares, so a row without an action keeps the same spaces. */
 .status-health-action {
+    margin-inline: calc(var(--space-12) - var(--space-5)) calc(var(--space-10) - var(--space-5));
     color: var(--accent-text);
     font-size: var(--text-label);
     white-space: nowrap;
@@ -315,7 +319,7 @@
 }
 
 /* Narrow: a health row is the tile, the text and the dismiss button, with the action
-   under the text. */
+   under the text at its left edge, so it has no margins. */
 @media (width < 960px) {
     .status-health-list {
         grid-template-columns: calc(var(--space-10) + 30px) minmax(0, 1fr) calc(28px + var(--space-10));
@@ -323,6 +327,7 @@
 
     .status-health-action {
         grid-column: 2;
+        margin-inline: 0;
     }
 
     .status-health-dismiss {
