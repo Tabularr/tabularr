@@ -33,6 +33,23 @@ final class OcrMisreadings
         '/(?<=\p{L})(?<!\\\\\p{L})(?<!\\\\\p{L}\p{L})0(?=\p{L})/u' => 'o',
     ];
 
+    /**
+     * No read in a dialogue line as one or two backslashes, a bracket, an e or an o, and a brace for
+     * its full stop, as in = \[e}, which Tesseract writes for - No. in a large picture whatever the
+     * model, and the dialogue dash before it, which it reads as an equals sign, a 2, a 3, an a, or
+     * two letters, as a dash. A bracket that closes it before an exclamation or a question mark keeps
+     * that mark. No typed subtitle line holds a backslash before a bracket, so the brace was a full
+     * stop in 15 of the 28 lines read on 2026-12-20, a comma in 11, and an exclamation mark in 2, and
+     * the full stop is written, which a person who checks the subtitle sees as any other OCR line.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array NO_READ_AS_BACKSLASH = [
+        '/^(?:=|[23a]|S[lHN])\h+(?=\\\\{1,2}\'?\h?\[[eo][}\]])/mu' => '- ',
+        '/\\\\{1,2}\'?\[[eo]\}/u' => 'No.',
+        '/\\\\{1,2}\'?\[[eo]\](?=[!?])/u' => 'No',
+    ];
+
     /** The ISO 639-2 codes of the languages that have a list. */
     public const array LANGUAGES = ['eng', 'fra', 'swe', 'spa'];
 
@@ -43,6 +60,8 @@ final class OcrMisreadings
      * @var array<string, array<non-empty-string, string>>
      */
     public const array ENGLISH = [
+        // No read as a backslash and a bracket, as in = \[e}, which {@see NO_READ_AS_BACKSLASH} says, first, so the repairs of a dash and a pipe meet the word.
+        FixRule::NoReadAsBackslash->value => self::NO_READ_AS_BACKSLASH,
         // A closing bracket read as I, a small L, a pipe, a one, or J before a colon, as in [ON TVI:, where no bracket closes later in the cue, and one read as a pipe at the end of a line, as in [ Screaming |. It comes before the repairs of a pipe, which would read that pipe as I.
         FixRule::BracketReadAsLetter->value => [
             '/\[([^\[\]\n]*\p{Lu})[Il|1J](?=:)(?![^\[]*\])/u' => '[$1]',
@@ -126,6 +145,7 @@ final class OcrMisreadings
      * @var array<string, array<non-empty-string, string>>
      */
     public const array FRENCH = [
+        FixRule::NoReadAsBackslash->value => self::NO_READ_AS_BACKSLASH,
         // Il read as ll, a capital I and a one, a pipe and an exclamation mark, or two pipes before a word, and Ils read as lls. Inside a sentence, after a word, a comma, a semicolon, or a colon, or after the hyphen of a question such as fait-il, the word is il or ils in small letters, and elsewhere it opens a sentence and takes its capital.
         FixRule::FrenchIlMisread->value => [
             '/(?<=[\p{L}\p{N},;:]\h|\p{L}-)(?:I1|\|!|ll|\|\|)(?=\h+\p{L})/u' => 'il',
@@ -154,6 +174,7 @@ final class OcrMisreadings
      * @var array<string, array<non-empty-string, string>>
      */
     public const array SWEDISH = [
+        FixRule::NoReadAsBackslash->value => self::NO_READ_AS_BACKSLASH,
         // A small o read as a capital after the capital that starts a word, as in SOm. A word in capitals, such as SOS, stays.
         FixRule::CapitalOAfterACapital->value => ['/(?<![\p{L}\p{N}\'’])(\p{Lu})O(?=\p{Ll}+(?![\p{L}\p{N}]))/u' => '$1o'],
         FixRule::ZeroForO->value => self::ZERO_INSIDE_A_WORD,
@@ -165,6 +186,7 @@ final class OcrMisreadings
      * @var array<string, array<non-empty-string, string>>
      */
     public const array SPANISH = [
+        FixRule::NoReadAsBackslash->value => self::NO_READ_AS_BACKSLASH,
         FixRule::ZeroForO->value => self::ZERO_INSIDE_A_WORD,
         // The ¡ that opens an exclamation read as a small i before the capital of its first word, as in iVamos! or -iNo, where this line of the cue or a later one ends in an exclamation mark. A word written with a small i before a capital, such as iPhone, is one of {@see I_BEFORE_A_CAPITAL} and stays.
         FixRule::InvertedExclamationMarkReadAsI->value => [

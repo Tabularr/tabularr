@@ -211,6 +211,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `I'am`, `Iam here`, `itis`, `ofthe` | `I'm`, `I am here`, `it is`, `of the` |
 | `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
 | `lan` | `Ian` |
+| `= \[e}`, `2 \\[o}`, `\[o]!` | `- No.`, `- No!` |
 
 Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 
@@ -228,6 +229,7 @@ French, Swedish, and Spanish text get the repairs of their own language:
 | Swedish | `SOm` | `Som` |
 | Swedish, Spanish | `g0tt`, `s0y` | `gott`, `soy` |
 | Spanish | `iVamos!`, `-iNo, que es para el viaje!` | `¡Vamos!`, `-¡No, que es para el viaje!` |
+| French, Swedish, Spanish | `= \[e}`, `a \\[o}` | `- No.` |
 
 The French repair of `Ca` and `ca` also restores a cedilla that a person left out when typing the subtitle, and not only one OCR misread, because a French subtitle without its cedilla is wrong whoever wrote it. French text keeps `Louis II`, `5 lbs`, an English `I'm` inside a French line, `CA` in capitals, and the abbreviation `ca.` before a year. Spanish writes a small `i` before a capital as `¡` only where the line, or a later line of the same cue, ends in an exclamation mark, and keeps names that start that way, such as `iPhone`, `iPad`, and `iTunes`.
 
