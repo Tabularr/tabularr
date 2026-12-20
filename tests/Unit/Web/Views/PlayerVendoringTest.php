@@ -85,6 +85,26 @@ final class PlayerVendoringTest extends TestCase
         }
     }
 
+    /**
+     * The vendored Shaka Player is the published file with the corrections tools/shaka.json lists,
+     * and nothing else. An upgrade that leaves them out fails here, and tests/js/shaka-open-gop.test.js
+     * says what each is for.
+     */
+    public function testShakaPlayerIsThePublishedFileWithTheListedCorrections(): void
+    {
+        /** @var array{version: string, file: string, upstream: string, corrections: list<array{why: string, from: string, to: string}>} $pin */
+        $pin = json_decode((string) file_get_contents(self::projectRoot() . '/tools/shaka.json'), true, 16, JSON_THROW_ON_ERROR);
+        $code = (string) file_get_contents(self::projectRoot() . '/' . $pin['file']);
+        self::assertStringContainsString('/shaka-player@' . $pin['version'] . '/', $code);
+
+        foreach (array_reverse($pin['corrections']) as $correction) {
+            self::assertSame(1, substr_count($code, $correction['to']), 'Run node tools/correct-shaka.mjs. The file misses this correction: ' . $correction['why']);
+            $code = str_replace($correction['to'], $correction['from'], $code);
+        }
+
+        self::assertSame($pin['upstream'], hash('sha256', $code), 'The vendored Shaka Player differs from the published file in more than tools/shaka.json lists.');
+    }
+
     /** The wasm is a wasm, which a truncated download would not be. */
     public function testTheWasmIsAWasm(): void
     {
@@ -96,7 +116,7 @@ final class PlayerVendoringTest extends TestCase
     /**
      * Nothing the player loads names an origin off this server.
      *
-     * The Shaka stylesheet is the one vendored file this repository changed: upstream's
+     * The Shaka stylesheet is changed in one place: upstream's
      * `@font-face` names a Roboto `.ttf` on `fonts.gstatic.com`, which `font-src 'self'`
      * refuses, so the URL points at the copy beside it. The single deviation is asserted
      * here so it cannot be lost in an upgrade without the build saying so.

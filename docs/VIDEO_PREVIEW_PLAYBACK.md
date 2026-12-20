@@ -298,6 +298,27 @@ Notes on the encode:
   tone mapping costs more than the encode. Tone mapping is a change of its own, not a side
   effect of making playback work.
 
+## A copied video with open GOPs
+
+In an open GOP some of the pictures shown just before a keyframe follow it in the file, and the
+keyframe is no IDR picture. x265 writes open GOPs unless it is told otherwise, and many H.264
+broadcasts and discs have them. Shaka packages each MPEG-TS segment again as an MP4 part in the
+browser, so each segment has to hold all that its pictures need, and Shaka has to know each kind
+of picture. Two corrections see to that.
+
+- ffmpeg puts H.264's decoding parameters before an IDR picture alone. When ffprobe says that the
+  file holds them apart from the pictures (`is_avc`, kept in `SourceFacts::$parametersApart`),
+  `HlsFfmpegCommandBuilder` puts them before every keyframe with
+  `-bsf:v h264_mp4toannexb,dump_extra=freq=keyframe`. Without it, Shaka stops with its error 3018
+  at the first segment that starts at another keyframe. HEVC needs no filter, because ffmpeg puts
+  its parameters before every keyframe itself.
+- Shaka 5.1.12 knows neither the pictures of an HEVC open GOP nor an H.264 keyframe that is no IDR
+  picture. It left an empty sample in place of each of the former, at which Safari and the window of
+  the Mac app stopped with "Media failed to decode" about two seconds into the video, and it found
+  no point to start at after a seek to the latter. `tools/correct-shaka.mjs` corrects the vendored
+  file as `tools/shaka.json` lists, and says what to do when a newer version is taken.
+  `tests/js/shaka-open-gop.test.js` packages one segment of each kind and looks at every sample.
+
 ## Where a seek lands
 
 A seek lands at the time it asks for in every file whose keyframes Tabularr knows before ffmpeg
