@@ -4,8 +4,10 @@ declare(strict_types=1);
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Web\Presenters\DefaultSortFields;
+use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDropdown;
+use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
 /**
@@ -24,6 +26,30 @@ use App\Web\Presenters\ViewEscape;
  *      sends every row and would write another default over the one it only failed to find.
  */
 $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
+
+// The line under a row whose list was not read, which says why the row names no preset or library.
+$unreadNote = static fn(string $list, string $what): string => $listRead($list)
+    ? ''
+    : InlineStatus::html('The ' . $what . ' could not be read. Your default is kept. Reload the page to try again.', StatusTone::Warning, small: true);
+
+/**
+ * The options of a row with the stored default among them. While its list was not read, the default
+ * is named as the person's own, because its ID means nothing to them.
+ *
+ * @param list<array<string, mixed>> $options
+ * @return list<array<string, mixed>>
+ */
+$withStoredDefault = static function (string $list, string $stored, array $options) use ($listRead): array {
+    if ($listRead($list)) {
+        return $options;
+    }
+    $unnamed = array_values(array_diff(array_filter(array_map(trim(...), explode(',', $stored)), static fn(string $id): bool => $id !== ''), array_column($options, 'value')));
+    foreach ($unnamed as $index => $id) {
+        $options[] = ['value' => $id, 'label' => count($unnamed) === 1 ? 'Your Default' : 'Your Default ' . ($index + 1)];
+    }
+
+    return $options;
+};
 ?>
 <section class="settings-section" id="defaults">
     <?= $sectionHead('defaults') ?>
@@ -123,10 +149,10 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                 <strong>Default Style Presets</strong>
                 <span class="settings-row-desc">These style presets are on when the <?= OptionName::html('Media Table') ?> opens. <?= OptionName::html('All Styles') ?> turns on every preset that is not hidden, and <?= OptionName::html('Last Used') ?> remembers your last selection.</span>
             </div>
-            <div class="settings-row-value">
+            <div class="settings-row-value settings-row-value--stack">
                 <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.default_style_presets",
-                    "options" => $styleOptions,
+                    "options" => $withStoredDefault('style', $currentStyleVal, $styleOptions),
                     "value" => $currentStyleVal,
                     "multiSelect" => true,
                     "checkmark" => true,
@@ -135,6 +161,7 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                     "allValue" => "__all__",
                     "separators" => ["__all__", "last_used", "__none__"],
                 ]) ?>"></div>
+                <?= $unreadNote('style', 'style presets') ?>
             </div>
         </div>
 
@@ -161,13 +188,14 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                 <strong>Default Column Preset</strong>
                 <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this column preset. <?= OptionName::html('Built-In Columns') ?> is the set of columns Tabularr comes with, and <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
-            <div class="settings-row-value">
+            <div class="settings-row-value settings-row-value--stack">
                 <?php
                 $current = Cast::toString($val('ui.default_column_preset') ?? $def('ui.default_column_preset'));
                 // The default can name a preset that is gone, and the Media Table then opens with no preset.
                 $current = !$listRead('column') || in_array($current, array_column($colOptions, 'value'), true) ? $current : '__none__';
                 ?>
-                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_column_preset", "options" => $colOptions, "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_column_preset", "options" => $withStoredDefault('column', $current, $colOptions), "value" => $current]) ?>"></div>
+                <?= $unreadNote('column', 'column presets') ?>
             </div>
         </div>
 
@@ -191,13 +219,14 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                 <strong>Default Filter Preset</strong>
                 <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with this filter preset. <?= OptionName::html('Last Used') ?> remembers your last choice across sessions.</span>
             </div>
-            <div class="settings-row-value">
+            <div class="settings-row-value settings-row-value--stack">
                 <?php
                 $current = Cast::toString($val('ui.default_filter_preset') ?? $def('ui.default_filter_preset'));
                 // The default can name a preset that is gone, and the Media Table then opens with no preset.
                 $current = !$listRead('filter') || in_array($current, array_column($filtOptions, 'value'), true) ? $current : '__none__';
                 ?>
-                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_filter_preset", "options" => $filtOptions, "value" => $current]) ?>"></div>
+                <div data-combo="<?= SettingsDropdown::attribute(["name" => "ui.default_filter_preset", "options" => $withStoredDefault('filter', $current, $filtOptions), "value" => $current]) ?>"></div>
+                <?= $unreadNote('filter', 'filter presets') ?>
             </div>
         </div>
 
@@ -229,7 +258,7 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                 <strong>Default Library</strong>
                 <span class="settings-row-desc">The <?= OptionName::html('Media Table') ?> opens with these libraries selected. <?= OptionName::html('Last Used') ?> remembers your last selection across sessions.</span>
             </div>
-            <div class="settings-row-value">
+            <div class="settings-row-value settings-row-value--stack">
                 <?php
                 // "All Libraries" is both the clear sentinel and the "everything" sentinel: the
                 // stored value for it is "", which is what `clearValue` commits, and it is what
@@ -239,7 +268,7 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                 ?>
                 <div data-combo="<?= SettingsDropdown::attribute([
                     "name" => "ui.default_library",
-                    "options" => $libOptions,
+                    "options" => $withStoredDefault('library', $currentLibVal, $libOptions),
                     "value" => $currentLibVal,
                     "multiSelect" => true,
                     "checkmark" => true,
@@ -248,6 +277,7 @@ $listRead = static fn(string $list): bool => ($listsRead ?? [])[$list] ?? true;
                     "allValue" => "__all__",
                     "separators" => ["__all__", "last_used"],
                 ]) ?>"></div>
+                <?= $unreadNote('library', 'libraries') ?>
             </div>
         </div>
 
