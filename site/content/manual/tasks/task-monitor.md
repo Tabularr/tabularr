@@ -180,7 +180,7 @@ A run of {task:3b3ffe32} has a line above each series' files that says what the 
 
 A dry run of a rename highlights what changes in each name, as a real run does.
 
-A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. A run of {task:1cd7fc9a}, {task:61183c70}, or {task:70f261a3} that moved its files offers *Undo Move* instead, which moves each file back to the folder it came from, and the undo of {task:61183c70} and {task:70f261a3} is a {task:61183c70} run, because it can take a file back to another title folder or another library. Either stays available as long as the run's file list is kept.
+A run that renamed files offers *Undo Rename* in its *Run Info* panel and on its row of the {page:Tasks}, also when the run was canceled or failed. It starts a {task:ee3206ea} run that gives each file its previous name back. A run of {task:1cd7fc9a}, {task:61183c70}, or {task:70f261a3} that moved its files offers *Undo Move* instead, which moves each file back to the folder it came from, and the undo of {task:61183c70} and {task:70f261a3} is a {task:61183c70} run, because it can take a file back to another title folder or another library, also from a folder outside every library. Either stays available as long as the run's file list is kept.
 
 A run that locked titles or summaries in Plex, Jellyfin, or Emby offers *Undo Lock* in the same places, which unlocks what that run locked. {task:20c92dd9} says what it leaves.
 
