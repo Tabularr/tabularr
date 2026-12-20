@@ -621,11 +621,21 @@ Shift-click from the row clicked last, which `clickSelection()` of `subtitle-ste
 both, and its checkbox is the same selection, so every button that acts on checked cues acts on the
 selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
-listener on the document steps the unit of a time box under the caret, and the stepped time reaches
-the undo history as one change when the box loses the focus. Set In and Set Out act on exactly one
+listener on the document steps the unit of a time box under the caret, by one or, with Shift, by ten,
+and the stepped time reaches the undo history as one change when the box loses the focus. A guide
+callout above the table, `HelpTip::SubtitlesEditTimes`, says so until a person hides it, and a low
+dialog with a Large or Hidden video leaves it out, because the list is at its least there. Set In and Set Out act on exactly one
 selected cue while the video shows. A double-click on a row, outside its boxes, plays the video from
 the cue's start, as a click on the cue's number does. Download is a link to `/ui/subtitles/source-file` with
 `download=1`, so it serves the file as last saved, a waiting staged file included.
+
+The buttons stand in groups named with `.modal-form-section` headings, Cues, Times, Find and
+Replace, and View, under Undo, Redo, and Download, and in the compact form above the cues, where the
+headings are hidden, each group keeps its name for a screen reader. The warning sign of a cue stands left of
+its number in a width every row keeps, so no number and no column moves when the first warning comes
+or the last one goes. After an edit, `patchRows()` keeps the row of every cue that did not change,
+and the row a person typed in with its boxes and cursor, because the server draws step 2 again at
+the first edit, while the person may type on.
 
 ### The waveform of the Edit step
 
@@ -671,17 +681,24 @@ while it scrolls and while a box is dragged. A drag past an edge of the strip sc
 as the pointer rests there, faster the further out it is, up to four views a second, and the box
 keeps to the pointer. A drag writes its times into the cue's row as it
 goes and is taken by the Edit step as one change when the box is let go, through the handlers the
-step gives `onStrip()`, and a click on a box selects its row through `clickSelection()`. The strip
+step gives `onStrip()`, and a click on a box selects its row through `clickSelection()`. Escape gives
+the cue the times it had before the drag and leaves the dialog open, and a step that changes the list
+during a drag, such as Ctrl+Z, ends the drag in the same way. The strip
 is kept when step 2 is drawn again, as the video is, so its view and the sound it fetched last
 while the dialog is open.
 
 `subtitle-step-follow` tells the Edit step the video's time for every frame while the video plays,
 from a clock that closes in on the video's own time, because `timeupdate` comes only a few times a
 second. The Edit step marks the rows and the boxes of the cues being spoken, with `.is-playing`,
-which is apart from the selection, and `subtitle-step-waveform` and `subtitle-step-cue-list` move the
+which is apart from the selection and changes colors alone, because a bolder number laid out all
+the rows of the table again at each cue, and `subtitle-step-waveform` and `subtitle-step-cue-list` move the
 strip and the table. Play and a move of the video start following. A person's scroll of
 either, or a click that moves one of them, stops it through `movedByPerson()`, until the next Play or
-the next move of the video, while a zoom keeps following around the playhead. A dragged box and a cursor in a box of a row hold both views still. Auto
+the next move of the video, while a zoom keeps following around the playhead. The list knows a
+person's scroll by the wheel, a pointer held on it, or a key pressed within the last half second, and
+it looks for one before each step of its own glide as well, because the browser tells of a scroll only
+after the frame that drew over it. It notes any other scroll, such as the one the browser makes to
+show the box a person types in, and that one stops nothing. A dragged box and a cursor in a box of a row hold both views still. Auto
 Scroll, stored as `subtitle_manager.auto_scroll`, turns off following and the centering of a clicked
 cue, and leaves the marks.
 

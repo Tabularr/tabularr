@@ -303,9 +303,10 @@
     cursor: pointer;
 }
 
-/* The line a click on the strip moved the lines to. */
+/* The line a click on the strip moved the lines to, and the video plays from, in the blue that marks
+   the place of the video in Edit Cues. */
 .sm-sync-row.is-located > td {
-    background: var(--accent-bg);
+    background: var(--playhead-bg);
 }
 
 /* The Audio Track and Speeds to Try menus are wide enough for their longest choice,

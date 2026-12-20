@@ -462,7 +462,10 @@ All notable changes to this project are documented here. The format follows
   and they follow again when you press Play or move the video. A click on a row brings its box into
   view on the waveform, and a click on a box brings its row into view in the table. The new Auto
   Scroll switch turns the scrolling off, and Tabularr remembers it. The buttons of Edit Cues stand
-  beside the video, so the waveform and the table have more of the dialog's height.
+  in named groups beside the video, so the waveform and the table have more of the dialog's height.
+- **UI — Shift with the up or down arrow key changes a cue's time by ten in Edit Cues.** In the Start
+  or the End of a cue, the arrow keys alone still change the hours, minutes, seconds, or milliseconds
+  the cursor is on by one. A tip above the table says so until you hide it.
 
 - **Tasks — A finished dry run runs for real on the files it found.** The task monitor of a dry
   run that found files offers Run for Real on 5 Files, which runs the task only on the files the dry
@@ -707,6 +710,10 @@ All notable changes to this project are documented here. The format follows
 - **Processing — Most Space for Audio Readings holds the speech profiles and the waveforms
   together.** The setting is one space for both, and past it the least recently used of either is
   deleted first, where each had a space of that size of its own.
+
+- **UI — The preview panel of Edit Subtitles marks the cue being spoken in blue.** The line of Sync to
+  Audio that the video plays from has the same blue, which marks the place of the video in Edit Cues as
+  well, so it no longer looks like the teal of a selected cue.
 
 - **UI — A change in Edit Cues draws again only the rows it changed.** On a subtitle of 3,000
   cues, a change takes about a third of the time it took, because the other rows stay as they are.
@@ -1522,6 +1529,10 @@ All notable changes to this project are documented here. The format follows
   a link to a file outside every library, and showed no cues, and Save said the file was not in the
   library. The Edit step, the player, and Download now read it there, and Save writes it where it
   waits.
+- **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
+  window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off at the
+  edge of the panel. It now gets narrower with the window and then takes a line of its own.
+
 - **UI — Edit Cues says that a cue ends before it starts.** The Duration of such a cue said it
   showed for less than 0.833 seconds.
 

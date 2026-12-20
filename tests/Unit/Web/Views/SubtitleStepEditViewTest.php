@@ -48,7 +48,7 @@ final class SubtitleStepEditViewTest extends TestCase
         self::assertLessThan($at('data-edit-table'), $at('data-edit-wave data-video-id'));
         self::assertLessThan($at('data-edit-table'), $controls, 'The Tab key reaches the buttons before the rows.');
         $last = $controls;
-        foreach (['edit-undo', 'edit-redo', 'edit-set-in', 'edit-set-out', 'edit-insert', 'edit-delete', 'edit-split', 'edit-merge', 'edit-shift', 'edit-find', 'edit-replace', 'edit-wave'] as $action) {
+        foreach (['edit-undo', 'edit-redo', 'edit-insert', 'edit-delete', 'edit-split', 'edit-merge', 'edit-set-in', 'edit-set-out', 'edit-shift', 'edit-find', 'edit-replace', 'edit-wave'] as $action) {
             $next = $at('data-action="subtitles.' . $action . '"');
             self::assertGreaterThan($last, $next, $action . ' stands after the button before it, in the controls.');
             $last = $next;
@@ -58,11 +58,77 @@ final class SubtitleStepEditViewTest extends TestCase
         }
     }
 
+    /** The Tab key follows the order of the page, so a group's controls stand in it as they do on the screen. */
+    public function testTheButtonsStandInNamedGroupsInTheOrderOfTheScreen(): void
+    {
+        $xpath = new \DOMXPath($this->document($this->render('external:41:/tv/Show/Show S01E01.en.srt')));
+        $groups = [];
+        foreach ($xpath->query('//div[@role="toolbar"]/div[@role="group"]') ?: [] as $group) {
+            self::assertInstanceOf(\DOMElement::class, $group);
+            $heading = $group->getAttribute('aria-labelledby');
+            $named = $heading === '' ? null : $xpath->query('.//*[@id="' . $heading . '"]', $group);
+            $name = $named === null ? $group->getAttribute('aria-label') : trim($named instanceof \DOMNodeList ? (string) $named->item(0)?->textContent : '');
+            $controls = [];
+            foreach ($xpath->query('.//button | .//a | .//input', $group) ?: [] as $control) {
+                self::assertInstanceOf(\DOMElement::class, $control);
+                $says = trim((string) preg_replace('~\s+~', ' ', $control->textContent));
+                $controls[] = match (true) {
+                    $control->getAttribute('aria-label') !== '' => $control->getAttribute('aria-label'),
+                    $says !== '' => $says,
+                    default => trim((string) $control->parentNode?->textContent),
+                };
+            }
+            $groups[$name] = $controls;
+        }
+
+        self::assertSame([
+            'Undo and download' => ['Undo', 'Redo', 'Download'],
+            'Cues' => ['Insert Cue', 'Delete', 'Split at Cursor', 'Merge with Next'],
+            'Times' => ['Set In', 'Set Out', 'Seconds to shift the checked cues by', 'Shift Checked Cues'],
+            'Find and Replace' => ['Text to find', 'Text to put in its place', 'Find Next', 'Replace All'],
+            'View' => ['Show Waveform', 'Auto Scroll'],
+        ], $groups);
+        self::assertSame(0, $xpath->query('//div[@role="toolbar"]/*[not(@role="group")]')->length, 'Every button stands in a group.');
+    }
+
+    public function testATipSaysHowTheArrowKeysChangeATimeUntilAPersonHidesIt(): void
+    {
+        $tip = new \DOMXPath($this->document($this->render('external:41:/tv/Show/Show S01E01.en.srt')));
+        $found = $tip->query('//*[@data-edit-wave]/following-sibling::*[contains(@class, "callout--guide")]');
+        self::assertNotFalse($found);
+
+        self::assertStringContainsString("In a cue's start or end, the up and down arrow keys change the part of the time the cursor is on by 1, or by 10 while you hold Shift.", str_replace("\u{a0}", ' ', (string) $found->item(0)?->textContent));
+        self::assertSame(1, $tip->query('//*[contains(@class, "callout--guide")]//*[@data-action="tip.hide"][@data-notice-key="help.subtitles.edit-times"]')->length);
+    }
+
+    /** What a person types in a row, in Find, or in Shift while the server draws the step again stays. */
+    public function testTheRowsAndTheButtonsStayInThePageWhenTheStepIsDrawnAgain(): void
+    {
+        $xpath = new \DOMXPath($this->document($this->render('external:41:/tv/Show/Show S01E01.en.srt')));
+
+        foreach (['@role="toolbar"' => 'tools', '@data-edit-table' => 'cues'] as $part => $name) {
+            $kept = $xpath->query('//*[' . $part . '][@data-step-keep-always]/@data-step-keep');
+            self::assertNotFalse($kept);
+            self::assertSame($name . ':external:41:/tv/Show/Show S01E01.en.srt', $kept->item(0)?->nodeValue);
+        }
+    }
+
     public function testAutoScrollIsOnAndSaysWhatItDoes(): void
     {
         $html = $this->render('external:41:/tv/Show/Show S01E01.en.srt');
 
         self::assertMatchesRegularExpression('~<label class="switch switch--sm" data-tooltip="[^"]+"><input type="checkbox" role="switch" data-auto-scroll-toggle data-action-change="subtitles\.auto-scroll" checked>.*<span class="switch-label">Auto Scroll</span></label>~s', $html);
+    }
+
+    private function document(string $html): \DOMDocument
+    {
+        $document = new \DOMDocument();
+        $errors = libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        libxml_clear_errors();
+        libxml_use_internal_errors($errors);
+
+        return $document;
     }
 
     private function render(string $focus, string $language = 'en'): string
