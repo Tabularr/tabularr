@@ -1449,6 +1449,18 @@ All notable changes to this project are documented here. The format follows
   and the notifications took these two characters out of every text they sent, a path included, so
   a script that sent such a path back named another file. Paths, file names, folder names, and
   titles now keep every character, and the sentences Tabularr wrote are still plain words.
+- **Tasks — A moved or renamed file keeps its MediaInfo in place of having it read again.** Move
+  Files, Rename Files, and every other task that moves a file read the whole MediaInfo of each file
+  again at its new path, though the bytes are the same. In a move of 6,004 files on a test server
+  that read took most of the time of each file, and the run now takes about a tenth of the time. A
+  file whose size or time is not what Tabularr holds is read as before.
+- **Tasks — A move of a whole library starts in seconds, and runs on every install.** Before a run
+  that changes files starts, Tabularr asks whether another run holds one of them. It asked once for
+  each file, so a move of 50,273 files took over two minutes to start, and its worker then stopped
+  with an error about memory, because the list of files did not fit in the memory a worker starts
+  with. Tabularr now asks once for all of the files, a worker takes its full memory limit before it
+  reads the list, and Move Files finds the files of each moved folder in one reading of the list,
+  which took about a minute before the first file and again after the last one.
 - **Tasks — A large Move Files, Copy Files, Import Files, or Upload Files run checks each new name
   against its own folder alone.** Each file's new name was checked against every destination of
   the run, so each file of a move of thousands of files took longer than a file of a small move,
