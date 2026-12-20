@@ -80,6 +80,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-4);
+    min-width: 0;
+}
+
+/* A chip is never wider than the page. The end of a task's long name is cut then, and the chip's
+   title gives the whole name. */
+.sf-filters > .chip {
+    max-width: 100%;
+}
+
+.sf-pill-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.5;
 }
 
 .sf-runs {
@@ -166,8 +180,20 @@
     display: flex;
 }
 
-.sf-list-head + .sf-item {
+.sf-list-head + .sf-item,
+.sf-list-head + .sf-group,
+.sf-group + .sf-item {
     border-top: 0;
+}
+
+/* The heading over the rows being installed, and the one over the rows that wait below them. They
+   show only while a file is being installed, and start at the file's column. */
+.sf-group {
+    padding: var(--space-5) var(--space-10) 0 calc(var(--space-10) + 28px + var(--space-8));
+    border-top: 1px solid var(--border-muted);
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    font-weight: 600;
 }
 
 /* The size header's two sorts stand over what they sort: the percentage at the start of the
@@ -274,6 +300,12 @@
     min-width: 0;
     color: var(--text-muted);
     font-size: var(--text-caption);
+}
+
+/* A person writes a script task's name, so a long one with no space breaks where its line ends. */
+.sf-task-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .sf-run-link {
@@ -650,6 +682,10 @@
 
     /* The panels keep to the file's column, which starts after the card's padding and its checkbox. */
     .sf-fold {
+        padding-inline: calc(var(--space-8) + 28px + var(--space-8)) var(--space-8);
+    }
+
+    .sf-group {
         padding-inline: calc(var(--space-8) + 28px + var(--space-8)) var(--space-8);
     }
 

@@ -35,7 +35,8 @@ use App\Web\Config\Icon;
  * per original waiting for a decision on the page a {@see StagedFilesQuery} asks for. A row
  * whose task was unsure of its output carries the reason, and the Needs a look pill counts
  * those rows. A row whose own run is putting its output in place right now reads Installing and
- * takes no decision until its run ends, so the page lists it and no count holds it. The totals,
+ * takes no decision until its run ends, so the page lists it apart from the rows that wait, and no
+ * count or pager holds it. The totals,
  * pills and runs cover every waiting row, from a {@see WaitingRowsSummary} the database sums, and only the
  * page's rows are read and presented, because presenting one reads its outputs' sizes from disk.
  *
@@ -58,6 +59,7 @@ use App\Web\Config\Icon;
  *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
  *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
  *     rows: list<StagedRowView>,
+ *     installingRows: list<StagedRowView>,
  * }
  */
 final class StagedFilesPresenter
@@ -79,7 +81,7 @@ final class StagedFilesPresenter
     ) {}
 
     /**
-     * @param array{total: int, page: int, rows: list<StagedOutput>} $page The page's rows in order, how many rows the query's filter names, and the page they are.
+     * @param array{total: int, page: int, rows: list<StagedOutput>, installing: list<StagedOutput>} $page The page's rows in order, how many rows the query's filter names, the page they are, and the rows being installed that the page lists apart.
      * @param array<int, TaskJob> $jobs The staging runs, by job id.
      * @param array<int, true> $beingAccepted The rows an unfinished Accept run covers.
      * @param array<int, true> $beingInstalled The rows whose own run is putting the output in place now.
@@ -110,14 +112,16 @@ final class StagedFilesPresenter
         $total = $page['total'];
         $current = $page['page'];
         $offset = ($current - 1) * $query->pageSize;
-        $presented = [];
+        $presented = ['rows' => [], 'installing' => []];
         $trashAnswers = [];
-        foreach ($page['rows'] as $row) {
-            if ($row->report !== null) {
-                $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
+        foreach (['rows', 'installing'] as $list) {
+            foreach ($page[$list] as $row) {
+                if ($row->report !== null) {
+                    $row = $row->withReport(ReportFormatNames::shown($row->report, $friendlyLabels));
+                }
+                [$label] = $this->task($row->taskKey);
+                $presented[$list][] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
             }
-            [$label] = $this->task($row->taskKey);
-            $presented[] = $this->row($row, $label, isset($beingAccepted[$row->id]), $this->goesToTrash($row, $trashAnswers), isset($beingInstalled[$row->id]));
         }
         $run = $query->job !== 0 ? ($runs[$query->job] ?? null) : null;
         // Originals, Outputs, and Change count only the rows that replace a file, and the files
@@ -158,7 +162,8 @@ final class StagedFilesPresenter
                 'rangeEnd'   => min($offset + $query->pageSize, $total),
             ],
             'sort'   => self::sort($query),
-            'rows'   => $presented,
+            'rows'   => $presented['rows'],
+            'installingRows' => $presented['installing'],
         ];
     }
 

@@ -702,12 +702,46 @@ final class StagedFilesViewTest extends TestCase
             reviewReason: StagedOutputRepository::INSTALL_UNFINISHED,
         )], installing: [9 => true]);
 
-        self::assertStringNotContainsString('No files are waiting for approval.', $html);
-        self::assertStringContainsString('data-staged-row data-id="9"', $html);
+        self::assertMatchesRegularExpression('~id="staged-group-installing"[^>]*><span role="cell" aria-colspan="5">Being installed now</span></div>\s*<div class="sf-item is-accepting" data-staged-row data-id="9"~', $html);
+        self::assertStringContainsString('No files are waiting for approval.', $html, 'The list of the rows that wait is empty, as All 0 says.');
+        self::assertStringNotContainsString('staged-group-waiting', $html);
+        self::assertStringNotContainsString('staged-files-pagination', $html, 'The pager counts the rows that wait, and there are none.');
         self::assertStringContainsString('Installing', $html);
         self::assertMatchesRegularExpression('~All <b class="chip__count">0</b>~', $html);
         self::assertStringNotContainsString('<dt>Waiting</dt>', $html);
         self::assertStringNotContainsString('sf-warnline', $html, 'the reason says the run stopped, which is not true while it installs');
+    }
+
+    /** The rows that wait follow the rows being installed under a heading of their own, and every number counts the rows under that heading. */
+    public function testTheRowsThatWaitStandApartFromTheOneBeingInstalled(): void
+    {
+        $row = static fn(int $id, ?string $reason = null): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Show S01E0' . $id . '.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:0' . $id,
+            reviewReason: $reason,
+        );
+        $rows = [$row(1), $row(2, StagedOutputRepository::INSTALL_UNFINISHED), $row(3)];
+
+        $html = $this->render($rows, installing: [2 => true]);
+        preg_match_all('~<div class="sf-group" id="([a-z-]+)"|data-staged-row data-id="(\d+)"~', $html, $found, PREG_SET_ORDER);
+        self::assertSame(
+            ['staged-group-installing', '2', 'staged-group-waiting', '3', '1'],
+            array_map(static fn(array $match): string => $match[2] ?? $match[1], $found),
+        );
+        self::assertMatchesRegularExpression('~All <b class="chip__count">2</b>~', $html);
+        self::assertStringContainsString('of 2 files', $html);
+
+        $searched = $this->render($rows, query: new StagedFilesQuery(search: 's01e02'), installing: [2 => true]);
+        self::assertStringContainsString('No other staged file matches this filter.', $searched);
+        self::assertStringNotContainsString('sf-group', $this->render($rows), 'With nothing being installed the list needs no headings.');
     }
 
     /** The folder is the file name's tooltip rather than a line of its own. */
@@ -820,7 +854,7 @@ final class StagedFilesViewTest extends TestCase
         $page = $table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)->getValue();
         self::assertInstanceOf(WaitingRowsSummary::class, $summary);
         self::assertIsArray($page);
-        /** @var array{total: int, page: int, rows: list<StagedOutput>} $page */
+        /** @var array{total: int, page: int, rows: list<StagedOutput>, installing: list<StagedOutput>} $page */
         $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($summary, $page, [], $beingAccepted, $query, $installing);
 
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['staged' => $staged]);

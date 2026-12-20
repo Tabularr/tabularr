@@ -84,7 +84,7 @@ While a new file waits, the things that normally follow a change are held back:
 
 A task can also hold back a new file for a look whatever *Finished Output* says, such as a split whose subtitle file cannot be cut at the parts. That file is marked *Needs a look*, and the task's reason stands under its file name.
 
-A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing*, and neither *Accept* nor *Reject* touches it. It waits for nobody, so nothing that counts waiting files counts it: the *Staged* button, the totals at the top of the page, the chips, the *All Runs* menu, and the count under the run on the [Task Dashboard](task-dashboard.md). A run that replaces a split or a join waiting here records nothing, because the waiting row stays until the new output is in the folder.
+A split that {task:0dd0c39e} installs straight away records itself here first, and so does a join that {task:5819ec84} installs straight away. The row goes once the output is in the folder. When the run stops partway, the row stays and says that the run stopped while it put the output in place, so *Accept* can put the rest in place, and *Reject* puts back everything the run moved, so the folder holds the original and its files as it did before, each with the modified time it had. While that run is still working, the row is marked *Installing* and stands above the list under *Being installed now*, with the other files under *Waiting for approval*, and neither *Accept* nor *Reject* touches it. It waits for nobody, so nothing that counts waiting files counts it: the *Staged* button, the totals at the top of the page, the chips, the *All Runs* menu, the number of files under the list, and the count under the run on the [Task Dashboard](task-dashboard.md). Once the run has ended, whether it finished, failed, or was stopped, every open page counts the row, shows its reason, and turns its buttons on. A run that replaces a split or a join waiting here records nothing, because the waiting row stays until the new output is in the folder.
 
 ## The page
 
@@ -138,7 +138,7 @@ Each of them runs the task again and replaces the output that waits here as *Run
 
 ## Accept
 
-*Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. The row says *Being accepted* until it finishes.
+*Accept* runs {task:484d8c6c}, which shows on the {page:Tasks} with its own task monitor. Until it finishes, the row is dimmed, its buttons are off, and the tooltip of its *Accept* says *Being accepted*.
 
 It first checks that the original is still the file the task read, with the same size and modification time, and on a share whose file numbers do not last, such as a Windows share a Linux computer mounted without `serverino` or an sshfs or rclone mount, with the same first and last 64 KB. If the original changed after the new file was staged, the accept fails with "The original changed after its output was staged", and the original is left alone. To get a fresh one, reject the new file and run the task again. The task won't touch a file while its output is waiting here.
 
@@ -152,7 +152,7 @@ Otherwise the new file takes the original's place and the original goes to [the 
 
 With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
 
-1. Open the run on the {page:Tasks}.
+1. Open a later run of the task that passed over the file on the {page:Tasks}. The run that staged the file does not list it as skipped.
 2. Go to its *Skipped* tab.
 3. Choose *Allow Again* on the file.
 

@@ -41,11 +41,12 @@ use App\Web\Presenters\ViewEscape;
  *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
  *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
  *     rows: list<array<string, mixed>>,
+ *     installingRows: list<array<string, mixed>>,
  * } $staged
  * @param DateFormatter|null $dateFormatter The per-request template global.
  */
 
-/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, installing: int, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>} $staged */
+/** @var array{totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string}, installing: int, pills: list<array{taskKey: string, label: string, icon: string, count: int}>, needsLook: int, runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>, filter: array{task: string, job: int, search: string, runLabel: string}, pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int}, sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>}, rows: list<array<string, mixed>>, installingRows: list<array<string, mixed>>} $staged */
 $formatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormatter : null;
 $when = static fn(string $at): string => $formatter !== null ? $formatter->eventHtml($at) : ViewEscape::escape($at);
 $totals = $staged['totals'];
@@ -111,8 +112,8 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
             All <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($totals['count'])) ?></b>
         </button>
         <?php foreach ($staged['pills'] as $pill): ?>
-            <button type="button" class="chip<?= $pressed($filter['task'] === $pill['taskKey']) ?>" data-action="staged.filter-task" data-task="<?= ViewEscape::escape($pill['taskKey']) ?>">
-                <i class="fa-solid <?= ViewEscape::escape($pill['icon']) ?>" aria-hidden="true"></i> <?= ViewEscape::escape($pill['label']) ?> <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($pill['count'])) ?></b>
+            <button type="button" class="chip<?= $pressed($filter['task'] === $pill['taskKey']) ?>" data-action="staged.filter-task" data-task="<?= ViewEscape::escape($pill['taskKey']) ?>"<?= ValueTitle::attribute($pill['label']) ?>>
+                <i class="fa-solid <?= ViewEscape::escape($pill['icon']) ?>" aria-hidden="true"></i> <span class="sf-pill-name"><?= ViewEscape::escape($pill['label']) ?></span> <b class="chip__count"><?= ViewEscape::escape(CountFormatter::format($pill['count'])) ?></b>
             </button>
         <?php endforeach; ?>
         <?php if ($staged['needsLook'] > 0): ?>
@@ -167,14 +168,25 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         <span role="columnheader" class="sf-date-head"<?= $ariaSort('date') ?>><?= $sortButton('date', 'Date', 'Sort by the date the file was staged') ?></span>
         <span role="columnheader" class="sf-actions-head">Actions</span>
     </div>
-    <?php foreach ($staged['rows'] as $row):
+    <?php
+    // A row its own run is installing is in no count and on no page of the pager, so it stands
+    // above the rows that wait, under a heading of its own, and every number stands over its rows.
+    $group = static fn(string $id, string $label): string => '<div class="sf-group" id="' . $id . '" role="row"><span role="cell" aria-colspan="5">' . $label . '</span></div>';
+    $installingCount = count($staged['installingRows']);
+    if ($installingCount > 0) {
+        echo $group('staged-group-installing', 'Being installed now');
+    }
+    foreach ([...$staged['installingRows'], ...$staged['rows']] as $at => $row):
+        if ($installingCount > 0 && $at === $installingCount) {
+            echo $group('staged-group-waiting', 'Waiting for approval');
+        }
         /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
         ?>
         <?php // A row an Accept run already covers stays until the run installs it, and takes no second decision.?>
-        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?>
+        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?><?= $row['installing'] ? ' data-installing="' . $row['mediaFileId'] . '"' : '' ?>
              data-original-bytes="<?= ViewEscape::escape($row['originalBytes']) ?>" data-output-bytes="<?= ViewEscape::escape($row['outputBytes']) ?>"<?= RowMenu::row('staged-file', $row['fileName']) ?><?= RowMenu::paths([['path' => $row['path'], 'folder' => false]]) ?>>
             <div class="sf-row" role="row">
                 <span role="cell" class="sf-check-cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>
@@ -211,7 +223,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
                 </div>
                 <?php else: ?>
                 <div role="cell" class="sf-size sf-size--<?= ViewEscape::escape($size['state']) ?>">
-                    <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>
+                    <span class="sf-size-line"><b><?= ViewEscape::escape($size['original']) ?></b><i class="<?= Icon::ChangedTo->classes() ?>" role="img" aria-label="to"></i><b><?= ViewEscape::escape($size['output']) ?></b></span>
                     <?php if ($size['changed']): ?>
                         <strong class="sf-size-percent"><?= ViewEscape::escape($size['percent']) ?></strong>
                         <div class="sf-size-bar" aria-hidden="true">
@@ -386,7 +398,7 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
         </div>
     <?php endforeach; ?>
     <?php if ($staged['rows'] === []): ?>
-        <?= EmptyState::line('No staged file matches this filter.') ?>
+        <?= EmptyState::line($totals['count'] === 0 ? 'No files are waiting for approval.' : ($installingCount > 0 ? 'No other staged file matches this filter.' : 'No staged file matches this filter.')) ?>
     <?php endif; ?>
 </div>
 

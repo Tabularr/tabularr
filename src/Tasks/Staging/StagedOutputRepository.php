@@ -408,8 +408,12 @@ class StagedOutputRepository implements HeldOutputTemps
      * names. Only the page's rows are decoded. A page past the last is the last page, and the
      * page read is returned with the rows. Rows that tie in the order stay newest first.
      *
-     * @param array<int, true> $installingIds the rows their own run is installing, which need no look
-     * @return Result<array{total: int, page: int, rows: list<StagedOutput>}>
+     * A row its own run is installing waits for nobody, so it is on no page and in no total, as
+     * {@see waitingSummary()} counts it in no sum. The first page carries the ones the filter names
+     * apart, as `installing`, so the page can still list them.
+     *
+     * @param array<int, true> $installingIds
+     * @return Result<array{total: int, page: int, rows: list<StagedOutput>, installing: list<StagedOutput>}>
      */
     public function waitingPage(WaitingRowsFilter $filter, WaitingRowsOrder $order, bool $descending, int $page, int $pageSize, array $installingIds = []): Result
     {
@@ -418,9 +422,10 @@ class StagedOutputRepository implements HeldOutputTemps
             return $registered;
         }
         $where = '(:task = \'\' OR s.task_key = :task)
-              AND (:needs_look = 0 OR (s.review_reason IS NOT NULL AND s.id NOT IN (SELECT value FROM json_each(:installing))))
+              AND (:needs_look = 0 OR s.review_reason IS NOT NULL)
               AND (:job = 0 OR s.job_id = :job)
-              AND (:search = \'\' OR instr(' . self::searchTextSql() . ', :search) > 0)';
+              AND (:search = \'\' OR instr(' . self::searchTextSql() . ', :search) > 0)
+              AND (s.id IN (SELECT value FROM json_each(:installing))) = ';
         $bindings = [
             ':task'       => [$filter->taskKey, SQLITE3_TEXT],
             ':needs_look' => [$filter->needsLook ? 1 : 0, SQLITE3_INTEGER],
@@ -430,7 +435,7 @@ class StagedOutputRepository implements HeldOutputTemps
         ];
         /* sql-identifier: the WHERE clause is fixed SQL text of this method */
         $counted = $this->sqliteStatementRunner->fetchScalarInt(
-            "SELECT COUNT(*) FROM staged_outputs s WHERE {$where}",
+            "SELECT COUNT(*) FROM staged_outputs s WHERE {$where} 0",
             $bindings,
             'waitingPage count',
             LogCategory::forClass(self::CATEGORY),
@@ -441,13 +446,39 @@ class StagedOutputRepository implements HeldOutputTemps
         $total = $counted->getValue();
         $pageSize = max(1, $pageSize);
         $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
+        $ordered = self::orderSql($order, $descending);
         /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
-        $rowsResult = $this->sqliteStatementRunner->fetchAll(
-            "SELECT s.* FROM staged_outputs s WHERE {$where} ORDER BY " . self::orderSql($order, $descending) . ' LIMIT :limit OFFSET :offset',
+        $rows = $this->decodedRows(
+            "SELECT s.* FROM staged_outputs s WHERE {$where} 0 ORDER BY {$ordered} LIMIT :limit OFFSET :offset",
             $bindings + [':limit' => [$pageSize, SQLITE3_INTEGER], ':offset' => [($page - 1) * $pageSize, SQLITE3_INTEGER]],
             'waitingPage',
-            LogCategory::forClass(self::CATEGORY),
         );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $installing = [];
+        if ($installingIds !== [] && $page === 1 && !$filter->needsLook) {
+            /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
+            $installingRows = $this->decodedRows("SELECT s.* FROM staged_outputs s WHERE {$where} 1 ORDER BY {$ordered}", $bindings, 'waitingPage installing');
+            if ($installingRows->isFailure()) {
+                return $installingRows;
+            }
+            $installing = $installingRows->getValue();
+        }
+
+        return Result::successWithArray(['total' => $total, 'page' => $page, 'rows' => $rows->getValue(), 'installing' => $installing], 'A page of staged outputs read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * The rows a SELECT of whole `staged_outputs` rows returns, decoded, or the first failure.
+     *
+     * @param array<string, array{mixed, int}> $bindings
+     * @return Result<list<StagedOutput>>
+     */
+    private function decodedRows(string $sql, array $bindings, string $operation): Result
+    {
+        $rowsResult = $this->sqliteStatementRunner->fetchAll($sql, $bindings, $operation, LogCategory::forClass(self::CATEGORY));
         if ($rowsResult->isFailure()) {
             return $rowsResult;
         }
@@ -460,8 +491,7 @@ class StagedOutputRepository implements HeldOutputTemps
             $outputs[] = $decoded->getValue();
         }
 
-        return Result::successWithArray(['total' => $total, 'page' => $page, 'rows' => $outputs], 'A page of staged outputs read.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::CATEGORY));
+        return Result::successWithArray($outputs, 'Staged outputs decoded.', LogLevel::Debug);
     }
 
     /**
@@ -921,6 +951,29 @@ class StagedOutputRepository implements HeldOutputTemps
         }
 
         return Result::successWithArray($ids, 'Rows being installed loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * Whether one of these runs left a row of an install it did not finish, so the page that read
+     * the row while the run worked shows it as being installed.
+     *
+     * @param list<int> $jobIds
+     * @return Result<bool>
+     */
+    public function anyInstallLeftBy(array $jobIds): Result
+    {
+        $found = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM staged_outputs WHERE job_id IN (SELECT value FROM json_each(:jobs)) AND review_reason = :installing)',
+            [
+                ':jobs'       => ['[' . implode(',', $jobIds) . ']', SQLITE3_TEXT],
+                ':installing' => [self::INSTALL_UNFINISHED, SQLITE3_TEXT],
+            ],
+            'anyInstallLeftBy',
+            LogCategory::forClass(self::CATEGORY),
+        );
+
+        return $found->isFailure() ? $found : Result::successWithBool($found->getValue() === 1, 'Unfinished installs looked for.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

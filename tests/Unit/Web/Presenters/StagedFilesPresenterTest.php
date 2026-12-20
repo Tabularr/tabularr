@@ -302,12 +302,14 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame(0, $presented['needsLook']);
         self::assertSame([0, 1], [$presented['totals']['count'], $presented['installing']], 'A row its run is installing waits for nobody, and the page still lists it.');
         self::assertSame([[], []], [$presented['pills'], $presented['runs']]);
-        self::assertTrue($presented['rows'][0]['installing']);
-        self::assertTrue($presented['rows'][0]['accepting'], 'Accept is off while the run installs the row.');
-        self::assertNull($presented['rows'][0]['reviewReason']);
-        self::assertContains(['text' => 'Installing', 'kind' => 'installing'], $presented['rows'][0]['tags']);
-        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['rows'][0]['tags']);
-        self::assertSame([], $this->present($this->presenter(), [$installing], [], [], new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK), [1 => true])['rows']);
+        self::assertSame([[], 0], [$presented['rows'], $presented['pagination']['total']], 'The list and the pager hold the rows that wait, so each number stands over its own rows.');
+        self::assertTrue($presented['installingRows'][0]['installing']);
+        self::assertTrue($presented['installingRows'][0]['accepting'], 'Accept is off while the run installs the row.');
+        self::assertNull($presented['installingRows'][0]['reviewReason']);
+        self::assertContains(['text' => 'Installing', 'kind' => 'installing'], $presented['installingRows'][0]['tags']);
+        self::assertNotContains(['text' => 'Needs a look', 'kind' => 'warn'], $presented['installingRows'][0]['tags']);
+        $needsLook = $this->present($this->presenter(), [$installing], [], [], new StagedFilesQuery(task: StagedFilesQuery::NEEDS_LOOK), [1 => true]);
+        self::assertSame([[], []], [$needsLook['rows'], $needsLook['installingRows']]);
 
         $stopped = $this->present($this->presenter(), [$installing], [])['rows'][0];
         self::assertFalse($stopped['installing'], 'A row whose run has ended needs a look.');
