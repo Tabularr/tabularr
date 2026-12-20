@@ -533,8 +533,9 @@ a line.
 
 Schema step 368 puts the earlier versions of a file that was renamed or moved by an earlier version of
 Tabularr on the line the file is on now. It joins two rows where an event of a task names both, or where
-a scan closed the one and wrote the other in the same second with the same size and edge hash and no
-other file fits. It leaves the files of merged titles as they are, because Split Apart reads the rows
+a scan closed the one and wrote the other in the same title and second, with the same size and edge hash,
+and no other file fits. A file that a person had moved to another title by hand keeps its earlier versions
+with the title it left, where File History showed them before the step. The step leaves the files of merged titles as they are, because Split Apart reads the rows
 its merge recorded.
 
 A side file has a line of its own that names the line of the video its name belongs to, the longest

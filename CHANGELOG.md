@@ -1393,7 +1393,8 @@ All notable changes to this project are documented here. The format follows
   that the task was still filling, and then the task could not give the title its new folder. The scan
   now leaves the folders the task is working on as they are and reads every other folder. Its closing
   line says how many folders it left, and Tabularr scans them by itself once the task has ended, also
-  after the task was stopped.
+  after the task was stopped. A title that an earlier move left twice becomes one title again at the
+  next library scan, also where the move had emptied its whole library folder.
 - **Tasks — One title that cannot take its new folder no longer keeps the others from being updated.**
   When another title held the new folder, the task did not tell Sonarr, Radarr, Lidarr, or the media
   servers about that title's files, and Lidarr's other albums kept their old folders in Tabularr. Every

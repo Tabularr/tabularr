@@ -97,7 +97,7 @@ class LeftTitleRepository
     public function findFilesThatLeft(int $titleId): Result
     {
         $read = $this->runner->fetchAll(
-            'SELECT mf.id, mf.file_extension, mf.deleted_reason, mf.deleted_at, mi.media_title_id
+            'SELECT /* bulk-read-allow: the lines that left one title, one row for each */ mf.id, mf.file_extension, mf.deleted_reason, mf.deleted_at, mi.media_title_id
                FROM scan_owed_work_items o
                JOIN media_titles t ON t.id = o.subject_id
                JOIN media_items mi ON mi.id = CAST(o.subject_path AS INTEGER) AND mi.media_title_id <> o.subject_id
