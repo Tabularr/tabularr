@@ -16,9 +16,10 @@ import {registerActions} from "app/actions";
 import {postJson} from "app/csrf";
 import {requestJson} from "app/json-request";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
-import {paintDiffScope, resetDiffState} from "app/diff-view";
+import {diffRows, paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
+import {reachListRow, settleRows} from "app/subtitle-step-rows";
 import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest} from "app/subtitle-step-table";
 import {toast} from "app/toast";
 
@@ -121,6 +122,7 @@ export function paintStep(root) {
         const scroller = root.querySelector(".sm-diff-scroll");
         if (scroller) {
             scroller.scrollTop = 0;
+            settleRows(/** @type {HTMLElement} */ (scroller));
         }
         paintedFocus = focus;
     }
@@ -550,6 +552,15 @@ function restoreFocus(root) {
     }
     focusAfterRender = null;
     const selector = `.diff-view [data-identity="${CSS.escape(wanted.identity)}"]`;
+    const diff = root.querySelector("[data-diff]");
+    if (diff instanceof HTMLElement && root.querySelector(selector) === null) {
+        // The row of a long list is not in the page when the change moved it away from the screen.
+        const named = `data-identity="${wanted.identity}"`;
+        const row = diffRows(diff).find((each) => each.html.includes(named));
+        if (row) {
+            reachListRow(diff, row);
+        }
+    }
     const buttons = /** @type {HTMLElement[]} */ (Array.from(root.querySelectorAll(selector)));
     const target = buttons.find((button) => button.dataset.action === wanted.action) ?? buttons[0];
     target?.focus({preventScroll: true});

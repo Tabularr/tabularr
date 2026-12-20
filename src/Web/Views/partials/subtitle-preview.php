@@ -7,6 +7,7 @@ use App\Web\Presenters\DataTable;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\FileNameText;
+use App\Web\Presenters\LongList;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SearchField;
 use App\Web\Presenters\Spinner;
@@ -166,10 +167,11 @@ $state = $preview['state'] ?? 'missing';
 <?php endif; ?>
         </div>
 <?php endif; ?>
-        <div class="sp-cues-scroll">
+        <div class="sp-cues-scroll" data-list-scroll>
 <?php if ($state === 'ready' && $preview['cueCount'] > 0): ?>
+<?php $long = count($preview['rows']) > LongList::TABLE_ROWS; ?>
             <table class="data-table data-table--sm data-table--sticky data-table--top data-table--hover sp-cues">
-                <thead>
+                <thead data-list-head>
                 <tr>
                     <?= DataTable::sortHead('#', 'asc', class: 'data-table__num', attributes: ['data-action' => 'subtitle-preview.sort'], cellAttributes: ['data-sort-key' => 'index'], defaultDirection: 'asc') ?>
                     <?= DataTable::sortHead('Start', null, class: 'data-table__num', attributes: ['data-action' => 'subtitle-preview.sort'], cellAttributes: ['data-sort-key' => 'start']) ?>
@@ -178,11 +180,12 @@ $state = $preview['state'] ?? 'missing';
                     <?= DataTable::sortHead('Text', null, attributes: ['data-action' => 'subtitle-preview.sort'], cellAttributes: ['data-sort-key' => 'text']) ?>
                 </tr>
                 </thead>
-                <tbody>
+                <tbody<?= $long ? ' data-long-body' : '' ?>>
+<?php if ($long): ?></tbody><?php LongList::begin(LongList::TABLE_ROWS, '.sp-text', LongList::widest(array_map(static fn(array $row): array => [(string) $row['index'], $row['start'], $row['end'], $row['length'], ...LongList::longestLine($row['lines'])], $preview['rows']))); ?><?php endif; ?>
 <?php foreach ($preview['rows'] as $row): ?>
-<tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr>
+<tr data-start="<?= (int) $row['startMs'] ?>" data-end="<?= (int) $row['endMs'] ?>"<?= $long ? LongList::size($row['lines']) : '' ?>><td class="data-table__num"><?= (int) $row['index'] ?></td><td class="data-table__num"><?= ViewEscape::escape($row['start']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['end']) ?></td><td class="data-table__num"><?= ViewEscape::escape($row['length']) ?></td><td class="sp-text <?= ViewEscape::escape($row['class']) ?>"><?php if ($row['lines'] === []): ?><span class="sp-picture">Picture</span><?php endif; ?><?php foreach ($row['lines'] as $line): ?><span class="sp-cue-line" dir="auto"><?= ViewEscape::escape($line) ?></span><?php endforeach; ?></td></tr><?= $long ? LongList::END : '' ?>
 <?php endforeach; ?>
-                </tbody>
+                <?php if ($long): ?><?php LongList::end(); ?><?php else: ?></tbody><?php endif; ?>
             </table>
 <?php elseif ($state === 'ready'): ?>
             <?= EmptyState::line('This subtitle holds no cues.') ?>

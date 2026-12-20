@@ -36,35 +36,52 @@ final readonly class CueFile
      */
     public static function of(string $text, CueFileFormat $format, string $lineEnding): ?self
     {
-        $pieces = $format->pieces($text, $lineEnding);
-        if ($pieces === null) {
-            return null;
-        }
-        $keys = $seen = [];
-        foreach ($pieces as $place => $piece) {
-            if ($piece->cue === null) {
-                continue;
+        $pieces = $keys = $seen = [];
+        foreach ($format->pieces($text, $lineEnding) as $place => $piece) {
+            if ($piece === null) {
+                return null;
             }
-            $identity = CleanCueIdentity::of($piece->cue->startMs, $piece->cue->text);
-            $seen[$identity] = ($seen[$identity] ?? 0) + 1;
-            $keys[$seen[$identity] === 1 ? $identity : $identity . '#' . $seen[$identity]] = $place;
+            $pieces[] = $piece;
+            if ($piece->cue !== null) {
+                $keys[self::key($piece->cue, $seen)] = $place;
+            }
         }
 
         return new self($pieces, $keys, $lineEnding);
     }
 
-    /** @return array<string, CueFileCue> The cues by their keys, in the file's order. */
-    public function cues(): array
+    /**
+     * The cues of a file's UTF-8 text by their keys, in the file's order, without the parts of their
+     * lines, or null when the text cannot be read to its end.
+     *
+     * @return array<string, CueFileCue>|null
+     */
+    public static function cues(string $text, CueFileFormat $format): ?array
     {
-        $cues = [];
-        foreach ($this->keys as $key => $place) {
-            $cue = $this->pieces[$place]->cue;
-            if ($cue !== null) {
-                $cues[$key] = $cue;
+        $cues = $seen = [];
+        foreach ($format->pieces($text, "\n") as $piece) {
+            if ($piece === null) {
+                return null;
+            }
+            if ($piece->cue !== null) {
+                $cues[self::key($piece->cue, $seen)] = $piece->cue->withoutParts();
             }
         }
 
         return $cues;
+    }
+
+    /**
+     * The key of a file's next cue, which tells two cues with one start and one text apart by their count.
+     *
+     * @param array<string, int> $seen How many cues of each identity came before.
+     */
+    private static function key(CueFileCue $cue, array &$seen): string
+    {
+        $identity = CleanCueIdentity::of($cue->startMs, $cue->text);
+        $seen[$identity] = ($seen[$identity] ?? 0) + 1;
+
+        return $seen[$identity] === 1 ? $identity : $identity . '#' . $seen[$identity];
     }
 
     /**

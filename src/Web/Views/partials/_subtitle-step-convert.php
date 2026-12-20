@@ -88,7 +88,7 @@ $styleAttr = $style === null ? '' : sprintf(
                     <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-step-after-text><?= ViewEscape::jsonElement($panel['after']) ?></script>
                 <?php endif; ?>
             <?php endif; ?>
-            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues">
+            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues" data-list-scroll>
                 <?php if ($panel['state'] === 'pending'): ?>
                     <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) (int) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                         <?= Spinner::html() ?>
@@ -97,7 +97,7 @@ $styleAttr = $style === null ? '' : sprintf(
                     <?= EmptyState::close() ?>
                 <?php elseif ($panel['state'] !== 'ready'): ?>
                     <?= EmptyState::open(small: true, error: true, tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
-                <?php elseif ($diff !== null && $diff->rows === []): ?>
+                <?php elseif ($diff !== null && $diff->rowCount === 0): ?>
                     <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null): ?>
                     <?php include __DIR__ . '/_cue-diff.php'; ?>

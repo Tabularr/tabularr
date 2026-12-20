@@ -196,8 +196,7 @@ final readonly class SubtitleCoverStep
             ? $cover['fixGroups']
             : self::oneToOne($cover['before'], $cover['fixed'], !$fixFirst);
         $bridged = array_fill_keys($cover['bridgedIndexes'], true);
-        $groups = [];
-        foreach ($fixGroups as $group) {
+        $groupOf = static function (FixPreviewGroup $group) use ($cover, $bridged): CueDiffGroup {
             $kinds = $group->changed ? array_map(static fn($kind): string => $kind->value, $group->kinds) : [];
             $notes = $group->changed
                 ? array_map(static fn(FixReason $reason): CueDiffNote => new CueDiffNote($reason->label(), $reason->optionKey()), $group->reasons)
@@ -212,8 +211,14 @@ final readonly class SubtitleCoverStep
                 $kinds[] = SubtitleDiffKinds::BRIDGED;
                 $notes[] = new CueDiffNote('Close Box Gaps', CoverTaskOptions::CLOSE_GAPS);
             }
-            $groups[] = new CueDiffGroup($group->before, $group->after, $kinds, notes: $notes, afterMarks: $marks);
-        }
+
+            return new CueDiffGroup($group->before, $group->after, $kinds, notes: $notes, afterMarks: $marks);
+        };
+        $groups = static function () use ($fixGroups, $groupOf): \Generator {
+            foreach ($fixGroups as $group) {
+                yield $groupOf($group);
+            }
+        };
         $diff = CueDiffBuilder::build($cover['before'], $cover['after'], $groups, SubtitleDiffKinds::cover(), timing: true, reference: $cover['fixed'], seekAfter: true);
 
         return $diff->timingOnly > 0 ? $diff->withSame('Timing only', 'cue with cover timing only|cues with cover timing only') : $diff;

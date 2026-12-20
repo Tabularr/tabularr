@@ -265,7 +265,7 @@ final readonly class SubtitleFixStep
             $identity = CueHolds::identity($cue);
             $count[$identity] = ($count[$identity] ?? 0) + 1;
         }
-        $groups = array_map(static function (FixPreviewGroup $group) use ($fix, $holds, $count): CueDiffGroup {
+        $groupOf = static function (FixPreviewGroup $group) use ($fix, $holds, $count): CueDiffGroup {
             $identities = array_map(static fn(int $offset): string => CueHolds::identity($fix['before']->cues[$offset]), $group->before);
             $unique = $identities !== [] && array_filter($identities, static fn(string $identity): bool => ($count[$identity] ?? 0) !== 1) === [];
             $edited = count($identities) === 1 && isset($holds->edits[$identities[0]]);
@@ -300,7 +300,12 @@ final readonly class SubtitleFixStep
                 labelTooltip: $edited || $undone ? '' : implode(' ', $group->sentences()),
                 edit: $editable && $shown !== null ? new CueDiffEdit($identities[0], $holds->edits[$identities[0]] ?? SubtitleCleanDiff::editable($shown->markup), $edited) : null,
             );
-        }, $fix['groups']);
+        };
+        $groups = static function () use ($fix, $groupOf): \Generator {
+            foreach ($fix['groups'] as $group) {
+                yield $groupOf($group);
+            }
+        };
 
         // A Before cue that shows nothing, as many a cue Fix removes does, writes Empty, so its row
         // says why its Before is blank.

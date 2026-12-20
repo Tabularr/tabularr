@@ -117,6 +117,7 @@ class SrtFile
         $this->repairLanguage = $this->repairLanguageRule->languageOf($cueText);
         $this->englishRepairs = $this->repairLanguage === 'eng';
         $this->lostMusicNotes = $this->englishRepairs && LostMusicNotes::foundIn($this->textBeforeClean ?? $cueText);
+        unset($cueText);
         // No step runs while the text rules do, because each rule records its own reason.
         $this->initLines();
         $this->initStats();
@@ -223,19 +224,36 @@ class SrtFile
         $this->droppedLines[] = $line;
     }
 
-    /** Where each cue of the last {@see process()} came from. */
-    public function provenance(): FixProvenance
+    /**
+     * Where each cue of the last {@see process()} came from, which ends the run: each line goes as
+     * its cue is traced, because the lines of a long subtitle take more memory than all the rest, and
+     * they and this file name each other, so nothing else lets go of them at once.
+     */
+    public function takeProvenance(): FixProvenance
     {
-        $output = [];
-        foreach (array_values($this->lines) as $position => $line) {
-            $output[] = self::traced($position + 1, $line);
-        }
-        $dropped = [];
-        foreach ($this->droppedLines as $position => $line) {
-            $dropped[] = self::traced($position + 1, $line);
+        $provenance = new FixProvenance($this->sourceCues, self::tracedFrom($this->lines), self::tracedFrom($this->droppedLines));
+        $this->sourceCues = [];
+        // PHP keeps the memory of the lines for more lines until it is told that none come.
+        gc_mem_caches();
+
+        return $provenance;
+    }
+
+    /**
+     * The cues of the lines, which are taken out of the list one by one.
+     *
+     * @param array<int|string, SrtLine> $lines
+     * @return list<TracedCue>
+     */
+    private static function tracedFrom(array &$lines): array
+    {
+        $lines = array_reverse(array_values($lines));
+        $cues = [];
+        while (($line = array_pop($lines)) !== null) {
+            $cues[] = self::traced(count($cues) + 1, $line);
         }
 
-        return new FixProvenance($this->sourceCues, $output, $dropped);
+        return $cues;
     }
 
     private static function traced(int $index, SrtLine $line): TracedCue
@@ -335,7 +353,29 @@ class SrtFile
 
             return;
         }
-        $matched = preg_match_all(self::CUE_PATTERN, $contents, $lines, PREG_SET_ORDER);
+        $lines = [];
+        $read = 0;
+        // One cue at a time, because every match of a long subtitle together takes as much memory
+        // as its lines do.
+        while (($matched = preg_match(self::CUE_PATTERN, $contents, $found, PREG_OFFSET_CAPTURE, $read)) === 1) {
+            $read = $found[0][1] + strlen($found[0][0]);
+            $key = count($lines);
+            $start = $this->utils->convertToMs($found[1][0]);
+            $end = $this->utils->convertToMs($found[2][0]);
+            $text = trim($found[3][0]);
+            $line = $this->srtLineFactory->createFromCue(
+                srtFile: $this,
+                key: $key,
+                index: $key + 1,
+                txtStart: $found[1][0],
+                txtEnd: $found[2][0],
+                start: $start,
+                end: $end,
+                text: $text,
+            );
+            $lines[] = $line;
+            $this->sourceCues[] = new TracedCue($key + 1, $start, $end, $text, $line->getSourceIndexes(), []);
+        }
         if ($matched === false) {
             // Backtrack limit, most likely: a multi-megabyte cue with no terminator. Zero
             // cues is the same shape as an empty file, and the caller's CueLossGuard check
@@ -344,33 +384,10 @@ class SrtFile
                 PHP_EOL . 'Error: could not scan ' . basename($this->realPath)
                 . ' for cues: ' . preg_last_error_msg() . '.' . PHP_EOL,
             );
-            $lines = [];
+            $lines = $this->sourceCues = [];
         }
 
         $this->fileStats->totalLines = count($lines);
-
-        foreach ($lines as $key => $line) {
-            $this->sourceCues[] = new TracedCue(
-                $key + 1,
-                $this->utils->convertToMs($line[1]),
-                $this->utils->convertToMs($line[2]),
-                trim($line[3]),
-                [$key + 1],
-                [],
-            );
-            $srtLine = $this->srtLineFactory->createFromCue(
-                srtFile: $this,
-                key: $key,
-                index: $key + 1,
-                txtStart: $line[1],
-                txtEnd: $line[2],
-                start: $this->utils->convertToMs($line[1]),
-                end: $this->utils->convertToMs($line[2]),
-                text: trim($line[3]),
-            );
-            $lines[$key] = $srtLine;
-        }
-
         $this->lines = $lines;
     }
 

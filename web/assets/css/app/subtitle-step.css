@@ -1064,12 +1064,6 @@ td.sm-ep {
     min-width: calc(max(7, var(--sm-edit-letters, 7)) * 1ch + 2 * var(--space-5));
 }
 
-/* The row that stands for the cues whose rows are not in the page, as high as those would be. */
-.sm-edit-table .sm-edit-gap > td {
-    padding: 0;
-    border: 0;
-}
-
 /* A measure past its limit is tinted, and its tooltip says which limit. */
 .data-table tbody tr > td.sm-edit-over {
     background: var(--warning-bg);

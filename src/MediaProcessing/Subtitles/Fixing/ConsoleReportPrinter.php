@@ -16,12 +16,16 @@ namespace App\MediaProcessing\Subtitles\Fixing;
  *
  * `warningHeader()`, `formattedLine()` and `formattedNotice()` build a string. `write()`,
  * `printPregReplace()`, and `printFileReport()` emit one.
+ *
+ * A silent printer builds and emits nothing. A preview asks for one, because nobody reads the
+ * report of a preview, and the report of a long subtitle is twenty times the size of its text.
  */
 class ConsoleReportPrinter
 {
     public function __construct(
         private readonly SubFixerOptions   $config,
         private readonly SubFixerTextTools $utils,
+        private readonly bool              $silent = false,
     ) {}
 
     /**
@@ -30,12 +34,17 @@ class ConsoleReportPrinter
      */
     public function write(string $text): void
     {
-        echo $text;
+        if (!$this->silent) {
+            echo $text;
+        }
     }
 
     /** The per-file report: this file's totals table. */
     public function printFileReport(SubFixerStats $fileStats): void
     {
+        if ($this->silent) {
+            return;
+        }
         echo PHP_EOL;
 
         $this->printStatsTable($fileStats);
@@ -295,7 +304,7 @@ class ConsoleReportPrinter
         bool    $altColor = false,
     ): void {
         $skip = ['standardize_line_breaks', 'remove_bold_and_underline_tags'];
-        if (in_array($label, $skip, false)) {
+        if ($this->silent || in_array($label, $skip, false)) {
             return;
         }
         if ($oldString !== $newString) {
@@ -403,6 +412,9 @@ class ConsoleReportPrinter
         string  $messageBgColor = '',
         string  $message = '',
     ): string {
+        if ($this->silent) {
+            return '';
+        }
         $echo = PHP_EOL . PHP_EOL . $this->color($titleColor, $titleBgColor) . str_pad(trim($title), $this->config->COLUMN_WIDTH - 15)
             . $this->color('dark gray') . $line->getTxtStart() . '   ' . $this->color($messageColor, $messageBgColor) . $message . $this->color() . PHP_EOL;
 
@@ -426,6 +438,9 @@ class ConsoleReportPrinter
         string  $txtColor = "",
         ?string $str = null,
     ): string {
+        if ($this->silent) {
+            return '';
+        }
         $data = '(' . str_pad((string) $line->getIndex(), 3, '0', STR_PAD_LEFT) . ') ';
         $data .= '(' . substr($this->utils->convertToSeconds($line->getDuration()), 6) . ') ';
         $data .= '(' . str_pad(number_format($line->getCharPerSec(), 2, '.'), 5, '0', STR_PAD_LEFT) . ') ';
@@ -453,7 +468,7 @@ class ConsoleReportPrinter
         string $txtColor = '',
         string $txt = '',
     ): string {
-        if (!$notice && !$txt) {
+        if ($this->silent || (!$notice && !$txt)) {
             return '';
         }
         return $this->color($noticeColor) . str_pad($notice, $this->config->COLUMN_WIDTH) . $this->color($txtColor) . $txt . $this->color() . PHP_EOL;

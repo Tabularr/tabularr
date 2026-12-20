@@ -75,6 +75,7 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
+import {listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -541,6 +542,10 @@ async function renderStep() {
         const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root), ...replacedStaged(root)});
         html = await response.text();
         failed = !response.ok;
+        // A server that ran out of memory over a very long subtitle answers with PHP's own words and no step.
+        if (!failed && !html.includes("data-step-part")) {
+            [html, failed] = ["", true];
+        }
     } catch {
         failed = true;
     }
@@ -565,7 +570,7 @@ const STEP_SCROLLERS = [...LIST_SCROLLERS, OPTIONS_SCROLLER];
 /**
  * Where the cues of each subtitle a dialog's step 2 has shown were scrolled, by the subtitle.
  *
- * @type {WeakMap<HTMLElement, Map<string, number>>}
+ * @type {WeakMap<HTMLElement, Map<string, ReturnType<typeof listPlace>>>}
  */
 const cuePlaces = new WeakMap();
 
@@ -576,8 +581,8 @@ const cuePlaces = new WeakMap();
  *
  * @param {HTMLElement} root
  * @param {ParentNode} drawn the step about to be placed
- * @param {number} now where the cues are scrolled
- * @returns {number}
+ * @param {ReturnType<typeof listPlace>} now where the cues are scrolled
+ * @returns {ReturnType<typeof listPlace>}
  */
 function cuePlace(root, drawn, now) {
     const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source") ?? "";
@@ -587,7 +592,7 @@ function cuePlace(root, drawn, now) {
     }
     const places = cuePlaces.get(root) ?? new Map();
     cuePlaces.set(root, places.set(from, now));
-    return places.get(to) ?? 0;
+    return places.get(to) ?? {scrolled: 0};
 }
 
 /**
@@ -634,7 +639,8 @@ function placeStep(root, html) {
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const cues = STEP_SCROLLERS.indexOf(".sm-step-scroll");
-    scrolled[cues] = cuePlace(root, template.content, scrolled[cues]);
+    const place = cuePlace(root, template.content, listPlace(root.querySelector(".sm-step-scroll")));
+    scrolled[cues] = place.scrolled;
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */
     const kept = new Map();
@@ -658,6 +664,7 @@ function placeStep(root, html) {
     showStep(root, true);
     initComboboxAuto();
     restoreScroll(root, scrolled, LIST_SCROLLERS);
+    openListAt(root.querySelector(".sm-step-scroll"), place);
     paintRows(root);
     syncStepMaster(root);
     if (stepAction() === "upload") {
@@ -681,6 +688,10 @@ function placeStep(root, html) {
         });
     }
     paintSync(root);
+    const labelCues = root.querySelector("[data-label-cues]");
+    if (labelCues instanceof HTMLElement) {
+        paintListRows(labelCues);
+    }
     if (root.querySelector("[data-speech-panel]") !== null) {
         void import("app/subtitle-step-speech").then((module) => {
             speechModule = module;

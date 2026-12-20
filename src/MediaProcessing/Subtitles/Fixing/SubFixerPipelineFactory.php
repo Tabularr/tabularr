@@ -83,12 +83,13 @@ final class SubFixerPipelineFactory
      * Wire one run's collaborators and register every plugin.
      *
      * @param SubFixerOptions $options The run's options.
+     * @param bool $silent Build no console report, as a preview asks, because nobody reads it there.
      * @return Result<SubFixerPipeline> Failure when a plugin cannot be registered.
      */
-    public function create(SubFixerOptions $options): Result
+    public function create(SubFixerOptions $options, bool $silent = false): Result
     {
         $textTools = new SubFixerTextTools($options);
-        $printer = new ConsoleReportPrinter($options, $textTools);
+        $printer = new ConsoleReportPrinter($options, $textTools, $silent);
         $reports = new FixReportCollector();
         $finalizer = new SrtFinalizer($options, $textTools, $printer);
         // Stateless and holds nothing from this run. It is built here so the whole graph

@@ -69,7 +69,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
     <?php if ($diff !== null): ?>
         <div class="sm-vl-kinds"><?php include __DIR__ . '/_diff-kinds.php'; ?></div>
     <?php endif; ?>
-    <div class="sm-step-scroll sm-diff-scroll sm-vl-cues">
+    <div class="sm-step-scroll sm-diff-scroll sm-vl-cues" data-list-scroll>
         <?php if ($panel['state'] === 'pending'): ?>
             <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) (int) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                 <?= Spinner::html() ?>
@@ -83,7 +83,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
             <?php endif; ?>
         <?php elseif ($panel['skipped'] !== ''): ?>
             <?= EmptyState::open(small: true, tag: 'p') ?><?= ViewEscape::escape($panel['skipped']) ?><?= EmptyState::close('p') ?>
-        <?php elseif ($diff !== null && $diff->rows === []): ?>
+        <?php elseif ($diff !== null && $diff->rowCount === 0): ?>
             <?= EmptyState::open(small: true, tag: 'p') ?>The subtitle has no cues.<?= EmptyState::close('p') ?>
         <?php elseif ($diff !== null): ?>
             <?php if ($diff->changedCount() === 0): ?>

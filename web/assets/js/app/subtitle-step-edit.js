@@ -49,7 +49,7 @@ import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
-import {drawCues, reachRow, settleRows, WHOLE} from "app/subtitle-step-rows";
+import {drawCues, reachRow, settleRows, tableGap, WHOLE} from "app/subtitle-step-rows";
 import {cueDirection} from "app/subtitle-diff";
 import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
@@ -67,12 +67,13 @@ import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, pa
  * `file` the file's own text once the video read it, and `blank` the cues of the file that had no text.
  * `warnings` are those of each cue shown, `at` is where the list is scrolled, `drag` the times a held box
  * of the waveform shows in its cue's row, `onVideo` each cue as the video shows it, and `own` the text
- * each cue has in a WebVTT file.
+ * each cue has in a WebVTT file. `moved` tells where each row in the page belongs while a change waits to be
+ * drawn, by the number the row still has.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
  * @typedef {import("app/subtitle-ass-file").EventFile} EventFile
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null, moved: Map<number, number> | null}} Model
  * @typedef {{source: string, whole: EventFile, lean: EventFile, order: Map<string, number>} | {source: string, whole: null}} ReadFile
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
@@ -121,13 +122,17 @@ const models = new Map();
 /** @type {{index: number, field: string, show: boolean} | null} the field to focus once the table is drawn again, and whether to bring its row into view */
 let focusAfterPaint = null;
 
-/** How many changes were taken, so a redraw a later change overtook is left out. */
-let commits = 0;
+/** @type {{root: HTMLElement, key: string, turned: boolean, timer: ReturnType<typeof setTimeout>} | null} the change of a box that is drawn once the focus has moved */
+let waiting = null;
 
 /** Forgets every subtitle's history, when step 2 opens. */
 export function resetEdit() {
     models.clear();
     focusAfterPaint = null;
+    if (waiting !== null) {
+        clearTimeout(waiting.timer);
+        waiting = null;
+    }
 }
 
 /**
@@ -654,7 +659,7 @@ export function paintEdit(root, scrolled = 0) {
             toast.warning("This subtitle changed after you edited it, so the edits you had not saved no longer fit it.");
             requestStepRender();
         }
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null});
     }
     setHeld(key);
     paintTable(root, key, scrolled);
@@ -688,6 +693,8 @@ const HEADS = [
 const drawnRows = new WeakMap();
 /** @type {WeakMap<HTMLTableRowElement, string>} */
 const drawnMeasures = new WeakMap();
+/** @type {WeakMap<HTMLTableRowElement, EditedCue>} the cue each row shows */
+const drawnCues = new WeakMap();
 
 /**
  * @param {EditedCue} cue
@@ -699,12 +706,11 @@ function rowContent(cue, warnings) {
 }
 
 /**
- * Draws the table of the list as the person left it. A change keeps every row whose start, end,
- * text, and warnings it did not change, and whose boxes hold what they were drawn with, moves or
- * numbers it again where the change put it, and writes its measures again only where they
- * changed, which the measures of the row before a changed cue do, because its gap ends at that
- * cue. Every other row is drawn again, so the table is the same as a full redraw gives, with a
- * change to one cue of thousands costing that cue's row.
+ * Draws the table of the list as the person left it. A change keeps the row of every cue it did not
+ * change, with what a person typed in it that no change took yet, moves or numbers it again where the
+ * change put it, and writes its warnings and its measures again only where they changed, which those of
+ * the row before a changed cue do, because its gap ends at that cue. Every other row is drawn again, so a
+ * change to one cue of thousands costs that cue's row.
  *
  * @param {HTMLElement} root
  * @param {string} key
@@ -718,6 +724,7 @@ function paintTable(root, key, scrolled = 0) {
     }
     const cues = listOf(key);
     model.shown = cues;
+    model.moved = null;
     model.warnings = cueWarnings(cues, model.single, model.blank, !key.startsWith("external:"));
     const drawn = host.querySelector(":scope > table.sm-edit-table");
     const isDrawn = drawn instanceof HTMLTableElement && drawn.dataset.editKey === key;
@@ -793,9 +800,15 @@ function followNewList(root) {
 function makerOf(root, model) {
     const cues = model.shown;
     const make = (/** @type {number} */ index) => cueRow(cues[index], index, model.warnings[index], cueMeasure(cues[index], cues[index + 1]));
+    const text = (/** @type {HTMLElement} */ row) => row.querySelector("textarea");
     return {
+        whole: WHOLE,
         make,
-        match: (indexes, rows) => matchRows(rows, indexes, model, make),
+        gap: () => tableGap(8),
+        text,
+        lines: (cue, room) => cue.text.split("\n").reduce((/** @type {number} */ sum, /** @type {string} */ line) => sum + (room?.wrap(line) ?? 1), 0),
+        asIs: (cue, row) => text(row)?.style.height === "" && text(row)?.value === cue.text,
+        match: (indexes, rows) => matchRows(/** @type {HTMLTableRowElement[]} */ (rows), indexes, model, make),
         // The row a person is in stays with its cursor and its own undo, with the rows beside it, which
         // the Tab key goes to, and so does every row whose boxes hold what no change took yet.
         keep: (rows) => {
@@ -954,7 +967,8 @@ function tableOf(key) {
     const table = document.createElement("table");
     table.className = "data-table data-table--sm data-table--sticky data-table--top data-table--select sm-edit-table";
     table.dataset.editKey = key;
-    const head = table.createTHead().insertRow();
+    table.createTHead().dataset.listHead = "";
+    const head = /** @type {HTMLTableSectionElement} */ (table.tHead).insertRow();
     head.innerHTML = '<th scope="col" class="data-table__select"><input type="checkbox" data-action-change="subtitles.edit-check-all" aria-label="Check every cue"></th>';
     for (const [label, className, tip] of HEADS) {
         const th = document.createElement("th");
@@ -1015,6 +1029,7 @@ function cueRow(cue, index, warnings, measures) {
     text.setAttribute("aria-label", `Text of cue ${number}`);
     row.insertCell().append(text);
     drawnRows.set(row, rowContent(cue, warnings));
+    drawnCues.set(row, cue);
     return row;
 }
 
@@ -1054,9 +1069,10 @@ function typedIn(row) {
 }
 
 /**
- * Finds the row of each of these cues after a change: a row that shows a cue as it is now stays, with
- * its new number, and the rows of changed cues are drawn again. A row whose boxes hold what a
- * person just typed for its cue stays as well, so the box keeps the cursor and its own undo.
+ * Finds the row of each of these cues after a change: the row of a cue that did not change stays, with its
+ * new number and with what a person typed in it that no change took yet, so a redraw never takes a letter
+ * from them, and the rows of changed cues are drawn again. A row whose boxes hold what a person just typed
+ * for its cue stays as well, so the box keeps the cursor and its own undo.
  *
  * @param {HTMLTableRowElement[]} drawn the rows in the page
  * @param {number[]} indexes
@@ -1066,39 +1082,59 @@ function typedIn(row) {
  */
 function matchRows(drawn, indexes, model, make) {
     const {shown: cues, warnings} = model;
+    const own = new Map(drawn.map((row) => [drawnCues.get(row), row]));
+    const same = indexes.map((index) => {
+        const row = own.get(cues[index]) ?? null;
+        own.delete(cues[index]);
+        return row;
+    });
     /** @type {Map<string, HTMLTableRowElement[]>} */
     const kept = new Map();
-    for (const row of drawn) {
-        const content = drawnRows.get(row);
-        if (content !== undefined) {
-            kept.set(content, [...(kept.get(content) ?? []), row]);
-        }
-    }
-    const same = indexes.map((index) => {
-        const rows = kept.get(rowContent(cues[index], warnings[index]));
-        const found = rows?.findIndex((row) => holdsAsDrawn(row, cues[index])) ?? -1;
-        return rows && found >= 0 ? rows.splice(found, 1)[0] : null;
-    });
-    // Only a row no cue matched can hold what a person typed, which is a row or two.
+    // Only a row whose cue is gone can hold what a person just typed for a changed cue.
     /** @type {Map<string, HTMLTableRowElement>} */
     const typed = new Map();
-    kept.forEach((rows) => rows.forEach((row) => {
+    own.forEach((row) => {
+        const content = drawnRows.get(row) ?? "";
+        kept.set(content, [...(kept.get(content) ?? []), row]);
         const now = typedIn(row);
         if (now !== null) {
             typed.set(now, row);
         }
-    }));
+    });
     return indexes.map((index, place) => {
-        const row = same[place] ?? takeTyped(typed, kept, cues[index], warnings[index]);
+        const cue = cues[index];
+        const row = same[place] ?? takeTyped(typed, kept, cue) ?? takeAlike(kept, cue, warnings[index]);
         if (!row) {
             return make(index);
         }
+        const content = rowContent(cue, warnings[index]);
+        if (drawnRows.get(row) !== content) {
+            paintSign(row, warnings[index]);
+            drawnRows.set(row, content);
+        }
+        drawnCues.set(row, cue);
         if (Number(row.dataset.editRow) !== index) {
             numberRow(row, index);
         }
-        paintMeasures(row, cueMeasure(cues[index], cues[index + 1]));
+        if (typedIn(row) === null) {
+            paintMeasures(row, cueMeasure(cue, cues[index + 1]));
+        }
         return row;
     });
+}
+
+/**
+ * Takes a row that shows a cue equal to this one, as after the file was read again.
+ *
+ * @param {Map<string, HTMLTableRowElement[]>} kept the rows no cue has taken, by what they were drawn with
+ * @param {EditedCue} cue
+ * @param {string[]} warnings
+ * @returns {HTMLTableRowElement | null}
+ */
+function takeAlike(kept, cue, warnings) {
+    const rows = kept.get(rowContent(cue, warnings));
+    const found = rows?.findIndex((row) => holdsAsDrawn(row, cue)) ?? -1;
+    return rows && found >= 0 ? rows.splice(found, 1)[0] : null;
 }
 
 /**
@@ -1107,10 +1143,9 @@ function matchRows(drawn, indexes, model, make) {
  * @param {Map<string, HTMLTableRowElement>} typed the rows a person typed in, by what their boxes hold
  * @param {Map<string, HTMLTableRowElement[]>} kept the rows no cue has taken, by what they were drawn with
  * @param {EditedCue} cue
- * @param {string[]} warnings
  * @returns {HTMLTableRowElement | null}
  */
-function takeTyped(typed, kept, cue, warnings) {
+function takeTyped(typed, kept, cue) {
     const key = [formatTime(cue.start), formatTime(cue.end), cue.text].join("\u0000");
     const row = typed.get(key);
     if (!row) {
@@ -1127,14 +1162,11 @@ function takeTyped(typed, kept, cue, warnings) {
             box.rows = Math.max(1, cue.text.split("\n").length);
         }
     }
-    paintSign(row, warnings);
-    drawnRows.set(row, rowContent(cue, warnings));
     return row;
 }
 
 /**
- * Whether a row's boxes hold what they were drawn with, which typing that was never taken
- * changes, and which a full redraw would put back.
+ * Whether a row's boxes hold what they were drawn with, which typing that was never taken changes.
  *
  * @param {HTMLTableRowElement} row
  * @param {EditedCue} cue
@@ -1405,19 +1437,33 @@ function paintHistory(root, model) {
 /**
  * Takes the new list as one change: on the undo list, sorted by start, and kept for the Apply.
  *
+ * A box gives its change as it loses the focus, so the table is drawn again a moment later, once the
+ * focus has moved, and the redraw gives it back to where the person moved it. Whatever a person does
+ * before that has the table drawn first, through {@link context}, because the rows still have the
+ * numbers of the list before the change. Every other change is drawn at once.
+ *
  * @param {HTMLElement} root
  * @param {EditedCue[]} next
  * @param {{index: number, field: string} | null} focus the cue and the field to focus, by index in `next`
- * @param {boolean} [history] false for an undo or a redo, which keep their own lists
+ * @param {{history?: boolean, later?: boolean}} [how] `history` is false for an undo or a redo, which keep
+ *   their own lists, and `later` is true for the change of a box that loses the focus
  */
-function commit(root, next, focus, history = true) {
+function commit(root, next, focus, {history = true, later = false} = {}) {
     const key = focusKey() || currentKey(root);
     const model = models.get(key);
     if (!model) {
         return;
     }
-    model.drag = null;
     const before = listOf(key);
+    if (model.drag !== null) {
+        // The row of a box that was held when another change came shows its cue's own times again.
+        const row = rowAt(root, model.drag.index);
+        const held = before[model.drag.index];
+        if (row && held) {
+            showTimes(row, held.start, held.end);
+        }
+        model.drag = null;
+    }
     const sameCues = history && next.length === before.length;
     if (history) {
         model.undo.push(before);
@@ -1435,33 +1481,60 @@ function commit(root, next, focus, history = true) {
     const wasOwn = sameAsFile(before, model.original);
     const isOwn = sameAsFile(cues, model.original);
     setCues(key, isOwn ? null : cues);
-    const generation = ++commits;
-    const draw = () => {
-        // A later change draws the table itself.
-        if (generation !== commits) {
-            return;
-        }
-        const target = focus ?? focusedField(root);
+    if (later) {
+        const until = model.moved;
+        model.moved = until === null ? moved : new Map(Array.from(until, ([row, index]) => [row, moved.get(index) ?? index]));
+    }
+    // The list on the left and the Apply button count the files a person changed, which the server
+    // draws, so step 2 is drawn again when this file turns edited or unedited.
+    const turned = wasOwn !== isOwn;
+    if (!later) {
+        drawChange(root, key, turned, focus === null ? null : {index: moved.get(focus.index) ?? focus.index, field: focus.field});
+        return;
+    }
+    clearTimeout(waiting?.timer);
+    waiting = {root, key, turned: turned || waiting?.turned === true, timer: setTimeout(() => drawNow(root), 0)};
+}
+
+/**
+ * Draws a change that was taken, with the focus where it was, or at the cue and the field the change names.
+ * The table and the buttons stay in the page, so nothing a person does until the server has drawn the
+ * step is lost.
+ *
+ * @param {HTMLElement} root
+ * @param {string} key
+ * @param {boolean} turned whether the file turned edited or unedited
+ * @param {{index: number, field: string} | null} focus
+ */
+function drawChange(root, key, turned, focus) {
+    const model = models.get(key);
+    if (model && currentKey(root) === key) {
+        const target = focus ?? focusedField(root, model);
         if (target !== null) {
-            const index = target.index < 0 ? model.current : moved.get(target.index) ?? Math.min(target.index, cues.length - 1);
-            model.current = Math.max(0, Math.min(index, cues.length - 1));
+            model.current = Math.max(0, Math.min(target.index < 0 ? model.current : target.index, listOf(key).length - 1));
             focusAfterPaint = {index: model.current, field: target.field, show: focus !== null};
         }
         paintTable(root, key);
-        // The list on the left and the Apply button count the files a person changed, which the
-        // server draws, so step 2 is drawn again when this file turns edited or unedited. The table
-        // and the buttons stay in the page, so nothing a person does until the answer comes is lost.
-        if (wasOwn !== isOwn) {
-            requestStepRender();
-        }
-    };
-    // A box changes as it loses the focus, so the table is drawn again once the focus has moved,
-    // and the redraw gives it back to where the person moved it.
-    if (focus === null) {
-        setTimeout(draw, 0);
-    } else {
-        draw();
     }
+    if (turned) {
+        requestStepRender();
+    }
+}
+
+/**
+ * Draws the change of a box that still waits to be drawn, so the rows have the numbers of the list as it
+ * is.
+ *
+ * @param {HTMLElement} root
+ */
+function drawNow(root) {
+    if (waiting === null || waiting.root !== root) {
+        return;
+    }
+    const {key, turned, timer} = waiting;
+    waiting = null;
+    clearTimeout(timer);
+    drawChange(root, key, turned, null);
 }
 
 /**
@@ -1485,16 +1558,17 @@ function sameCue(cue, cues) {
  * The cue and the field that hold the focus in the table, so a redraw gives it back.
  *
  * @param {HTMLElement} root
+ * @param {Model} model
  * @returns {{index: number, field: string} | null}
  */
-function focusedField(root) {
+function focusedField(root, model) {
     const active = document.activeElement;
     if (!(active instanceof HTMLElement) || !root.contains(active)) {
         return null;
     }
     const row = active.closest("[data-edit-row]");
     if (row instanceof HTMLElement) {
-        return {index: Number(row.dataset.editRow), field: active.dataset.editField || "play"};
+        return {index: indexOfRow(row, model), field: active.dataset.editField || "play"};
     }
     // A toolbar button takes the focus back after step 2 is drawn again.
     const action = String(active.dataset.action || "");
@@ -1508,29 +1582,42 @@ function currentKey(root) {
 }
 
 /**
+ * What an action or an event acts on: the subtitle the step shows, its list, and the cue of the row the
+ * element stands in, or else the cue the person was last in. A change that waits to be drawn is drawn
+ * first, so whatever happens next finds each cue in its own row.
+ *
  * @param {HTMLElement} element
- * @returns {{root: HTMLElement, key: string, model: Model, cues: EditedCue[]} | null}
+ * @param {boolean} [draws] false while the focus moves, which a redraw would take to another box
+ * @returns {{root: HTMLElement, key: string, model: Model, cues: EditedCue[], index: number} | null}
  */
-function context(element) {
+function context(element, draws = true) {
     const root = element.closest("#subtitle-manager");
     if (!(root instanceof HTMLElement)) {
         return null;
     }
     const key = currentKey(root);
     const model = models.get(key);
-    return model ? {root, key, model, cues: listOf(key)} : null;
+    if (!model) {
+        return null;
+    }
+    const row = element.closest("[data-edit-row]");
+    const own = row instanceof HTMLElement ? indexOfRow(row, model) : null;
+    if (draws) {
+        drawNow(root);
+    }
+    return {root, key, model, cues: listOf(key), index: own ?? model.current};
 }
 
 /**
- * The index of the cue an element stands in, or of the cue the person was last in.
+ * The index of the cue a row in the page shows, also while a change that moved it waits to be drawn.
  *
- * @param {HTMLElement} element
+ * @param {HTMLElement} row
  * @param {Model} model
  * @returns {number}
  */
-function rowOf(element, model) {
-    const row = element.closest("[data-edit-row]");
-    return row instanceof HTMLElement ? Number(row.dataset.editRow) : model.current;
+function indexOfRow(row, model) {
+    const index = Number(row.dataset.editRow);
+    return model.moved?.get(index) ?? index;
 }
 
 /**
@@ -1568,7 +1655,7 @@ function step(element, redo) {
     to.push(at.cues);
     at.model.checked.clear();
     at.model.anchor = -1;
-    commit(at.root, list, null, false);
+    commit(at.root, list, null, {history: false});
 }
 
 /**
@@ -1594,11 +1681,11 @@ function setEdge(element, edge) {
 
 registerActions({
     "subtitles.edit-field": (element) => {
-        const at = context(element);
+        const at = context(element, false);
         if (!at || !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
             return;
         }
-        const index = rowOf(element, at.model);
+        const {index} = at;
         const cue = at.cues[index];
         const field = String(element.dataset.editField || "");
         if (!cue) {
@@ -1607,7 +1694,7 @@ registerActions({
         if (field === "text") {
             if (element.value !== cue.text) {
                 at.cues[index] = {...cue, text: element.value};
-                commit(at.root, at.cues, null);
+                commit(at.root, at.cues, null, {later: true});
             }
             return;
         }
@@ -1623,7 +1710,7 @@ registerActions({
         delete element.dataset.tooltip;
         if (ms !== cue[field === "start" ? "start" : "end"]) {
             at.cues[index] = {...cue, [field === "start" ? "start" : "end"]: ms};
-            commit(at.root, at.cues, null);
+            commit(at.root, at.cues, null, {later: true});
         } else {
             element.value = formatTime(ms);
         }
@@ -1633,11 +1720,11 @@ registerActions({
     "subtitles.edit-play": (element) => {
         const at = context(element);
         const player = at ? stepPlayer(at.root) : null;
-        const cue = at?.cues[rowOf(element, at.model)];
+        const cue = at?.cues[at.index];
         if (!at || !cue) {
             return;
         }
-        at.model.current = rowOf(element, at.model);
+        at.model.current = at.index;
         if (!player) {
             videoTime(at.root);
             return;
@@ -1773,13 +1860,14 @@ document.addEventListener("focusin", (event) => {
         return;
     }
     const row = target.closest("[data-edit-row]");
-    const at = row instanceof HTMLElement ? context(row) : null;
+    const at = row instanceof HTMLElement ? context(row, false) : null;
     if (at && row instanceof HTMLElement) {
-        at.model.current = Number(row.dataset.editRow);
+        at.model.current = at.index;
         const list = row.closest("[data-edit-table]");
         if (list instanceof HTMLElement) {
             // The Tab key goes on to the row beside this one, so that one is in the page by now.
-            settleRows(list, !rowAt(at.root, at.model.current - 1) || !rowAt(at.root, at.model.current + 1));
+            const shown = Number(row.dataset.editRow);
+            settleRows(list, !rowAt(at.root, shown - 1) || !rowAt(at.root, shown + 1));
         }
     }
 });
@@ -1796,7 +1884,7 @@ function rowEvent(target) {
     }
     const row = target.closest("#subtitle-manager [data-edit-table] [data-edit-row]");
     const at = row instanceof HTMLTableRowElement ? context(row) : null;
-    return row instanceof HTMLTableRowElement && at ? {row, index: Number(row.dataset.editRow), at} : null;
+    return row instanceof HTMLTableRowElement && at ? {row: rowAt(at.root, at.index) ?? row, index: at.index, at} : null;
 }
 
 /**

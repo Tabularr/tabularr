@@ -19,7 +19,7 @@ vi.mock('app/mercure-stream', () => ({
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
 const {isFollowing} = await import('app/subtitle-step-follow');
 const {resetStrip} = await import('app/subtitle-step-waveform');
-const {beginStep, setFocus} = await import('app/subtitle-step-table');
+const {beginStep, cuesOf, focusKey, setFocus} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
 
 installActionDelegation();
@@ -153,6 +153,50 @@ describe('the cue a person is in', () => {
         await drag(root, 1, 400);
         press(root, 'merge');
         expect(texts(root).slice(0, 3)).toEqual(['Cue 1', 'Cue 3', 'Cue 2\nCue 4']);
+    });
+
+    // A tap presses, lets go, and clicks in one go, before the table is drawn again for the time just typed.
+    it('is split with its own text by a tap right after a typed time moved it', async () => {
+        const {root} = panel();
+        const start = rowOf(root, 'Cue 5').querySelector('[data-edit-field="start"]');
+        start.focus();
+        start.value = '0:00:00.500';
+        start.dispatchEvent(new Event('change', {bubbles: true}));
+        press(root, 'split');
+        await tick();
+
+        const split = cuesOf(focusKey()).filter((cue) => cue.from === 'k4');
+        expect(split.map((cue) => cue.text).filter((text) => text !== '')).toEqual(['Cue 5']);
+        expect(texts(root).filter((text) => text === 'Cue 2')).toHaveLength(1);
+    });
+
+    it('is checked by a tap on its own row right after a typed time moved it or the cues beside it', async () => {
+        const {root} = panel();
+        const start = rowOf(root, 'Cue 2').querySelector('[data-edit-field="start"]');
+        const tapped = rowOf(root, 'Cue 5');
+        start.focus();
+        start.value = '0:01:00.000';
+        start.dispatchEvent(new Event('change', {bubbles: true}));
+        tapped.querySelector('[data-edit-field="check"]').click();
+        await tick();
+
+        expect([...root.querySelectorAll('[data-edit-row].is-selected textarea')].map((text) => text.value)).toEqual(['Cue 5']);
+    });
+
+    it('takes the change of its own box when two boxes give theirs before either is drawn', async () => {
+        const {root} = panel();
+        const start = rowOf(root, 'Cue 2').querySelector('[data-edit-field="start"]');
+        const text = rowOf(root, 'Cue 5').querySelector('textarea');
+        start.focus();
+        start.value = '0:01:00.000';
+        start.dispatchEvent(new Event('change', {bubbles: true}));
+        text.focus();
+        text.value = 'Five';
+        text.dispatchEvent(new Event('change', {bubbles: true}));
+        await tick();
+
+        expect(cuesOf(focusKey()).find((cue) => cue.from === 'k4').text).toBe('Five');
+        expect(texts(root).filter((value) => /^(Five|Cue 5|Cue 6)$/.test(value))).toEqual(['Five', 'Cue 6']);
     });
 
     it('comes into view when Find Next goes to it, and the list stops following the video', () => {

@@ -603,6 +603,8 @@ function leaveBox(root, box) {
     const row = box.closest("[data-edit-row]");
     if (row && (box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) && box.dataset.editField) {
         box.value = box.defaultValue;
+        // The row's measures and the text's direction follow what the box holds.
+        box.dispatchEvent(new Event("input", {bubbles: true}));
         const play = row.querySelector(".sm-edit-play");
         if (play instanceof HTMLElement) {
             play.focus();

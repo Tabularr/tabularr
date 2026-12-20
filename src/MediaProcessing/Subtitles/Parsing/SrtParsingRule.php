@@ -59,26 +59,21 @@ class SrtParsingRule implements SubtitleParsingRule
             return Result::parsingFailure('Too many cues in ' . LogText::name($subtitleFile->getBaseName()) . '.');
         }
 
-        $matched = preg_match_all(self::CUE, $subtitleFile->getContents(), $parsedLines, PREG_SET_ORDER);
-
-        // PCRE gives up on a pathological subject by returning false and leaving
-        // $parsedLines empty. A 10 MB cue with no terminator blows the backtrack limit that
-        // way. Read as "no cues" that is a success carrying zero lines, which cannot be
-        // told from a subtitle that has none, and the writing side installs it over the
-        // original. A regex engine that quit is a parse failure, and says so.
-        if ($matched === false) {
-            return Result::parsingFailure(sprintf(
-                'Could not scan %s for cues: %s.',
-                LogText::name($subtitleFile->getBaseName()),
-                preg_last_error_msg(),
-            ));
-        }
-
         $lines = [];
         $originalLines = [];
         $index = 0;
-
-        foreach ($parsedLines as $parsedLine) {
+        $header = '';
+        $contents = $subtitleFile->getContents();
+        $read = 0;
+        // One cue at a time, because every match of a long subtitle together takes far more memory
+        // than its lines do.
+        while (($matched = preg_match(self::CUE, $contents, $found, PREG_OFFSET_CAPTURE, $read)) === 1) {
+            // The header is the text before the first cue.
+            if ($index === 0 && $found[0][1] > 0) {
+                $header = substr($contents, 0, $found[0][1]);
+            }
+            $read = $found[0][1] + strlen($found[0][0]);
+            $parsedLine = array_map(static fn(array $group): string => $group[0], $found);
             // The index only displays a reference to the original. The writing strategy
             // ignores it.
 
@@ -115,13 +110,21 @@ class SrtParsingRule implements SubtitleParsingRule
             $originalLines[] = clone $line;
         }
 
-        // The header is the text before the first cue, which is where the first match of the cue
-        // pattern starts. Finding it by that offset reads the text once, at any length, where a
-        // pattern that stretches over the text met PCRE's backtrack limit at about a megabyte.
-        if ($parsedLines !== [] && preg_match(self::CUE, $subtitleFile->getContents(), $first, PREG_OFFSET_CAPTURE) === 1 && $first[0][1] > 0) {
-            $subtitleFile->setHeader(substr($subtitleFile->getContents(), 0, $first[0][1]));
+        // PCRE gives up on a pathological subject by returning false. A 10 MB cue with no
+        // terminator blows the backtrack limit that way. Read as "no more cues" that is a success
+        // carrying the cues before it alone, and the writing side installs it over the original. A
+        // regex engine that quit is a parse failure, and says so.
+        if ($matched === false) {
+            return Result::parsingFailure(sprintf(
+                'Could not scan %s for cues: %s.',
+                LogText::name($subtitleFile->getBaseName()),
+                preg_last_error_msg(),
+            ));
         }
 
+        if ($header !== '') {
+            $subtitleFile->setHeader($header);
+        }
         $subtitleFile->setLines($lines);
         $subtitleFile->setOriginalLines($originalLines);
         $subtitleFile->setContents('');

@@ -135,7 +135,7 @@ final readonly class SubtitleConvertPanelPresenter
     private static function sample(CueDiff $diff, ?array $style): ?array
     {
         $chosen = null;
-        foreach ($diff->rows as $row) {
+        foreach ($diff->each() as $row) {
             if ($row->after === [] || $row->before === []) {
                 continue;
             }
