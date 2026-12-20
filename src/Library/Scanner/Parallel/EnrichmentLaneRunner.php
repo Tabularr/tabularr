@@ -107,10 +107,10 @@ final class EnrichmentLaneRunner
             // Reported rather than rethrown, because the parent reads this summary and
             // degrades the scan rather than failing it.
             $this->logger->error(LogText::name($scope->lane->label()) . ' lane failed: ' . $throwable->getMessage(), LogChannel::SCAN_ENRICH_LANE);
-            $writer->summary([], false, $throwable->getMessage(), $deferredMerge->titleIds(), $changedRows, notRead: $this->runWatch?->notRead()?->toArray() ?? []);
+            $writer->summary([], false, $throwable->getMessage(), $deferredMerge->titleIds(), $changedRows, notRead: $this->runWatch?->toArray() ?? []);
             return 1;
         } finally {
-            $notRead = $this->runWatch?->notRead()?->toArray() ?? [];
+            $notRead = $this->runWatch?->toArray() ?? [];
             $this->runWatch?->end();
         }
 

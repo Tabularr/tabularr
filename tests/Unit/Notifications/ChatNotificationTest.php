@@ -163,7 +163,7 @@ final class ChatNotificationTest extends TestCase
         self::assertSame(NotificationTone::Info, $chat->tone);
     }
 
-    /** A double episode names its range, and a movie its year alone. */
+    /** A double episode names its range, or each episode where they are no run, and a movie its year alone. */
     public function testAFileChangeOfADoubleEpisodeOrAMovie(): void
     {
         $double = $this->chat(ChatDeliveryFactory::envelope('file.changed', 'Split.', [
@@ -179,6 +179,14 @@ final class ChatNotificationTest extends TestCase
         $older = $this->chat(ChatDeliveryFactory::envelope('file.changed', 'Moved.', ['change' => 'moved', 'files' => []]));
 
         self::assertSame('File Changed by Task: Pioneer One (2010) S01E01-E02', $double->title);
+        foreach (['S01E01, E03' => [1, 3], 'S01E01, S02E05' => [2, 5]] as $code => [$season, $number]) {
+            $apart = $this->chat(ChatDeliveryFactory::envelope('file.changed', 'Split.', [
+                'change'  => 'renamed',
+                'title'   => ['id' => 1, 'kind' => 'series', 'name' => 'Pioneer One', 'year' => 2010],
+                'entries' => [['id' => 1, 'volumeNumber' => 1, 'number' => 1, 'name' => null], ['id' => 2, 'volumeNumber' => $season, 'number' => $number, 'name' => null]],
+            ]));
+            self::assertSame('File Changed by Task: Pioneer One (2010) ' . $code, $apart->title);
+        }
         self::assertSame('File Changed by Task: Tears of Steel (2012)', $movie->title);
         self::assertSame(['File Changed by Task', ['Change' => 'Moved']], [$older->title, $this->facts($older)], 'An envelope without the names still sends.');
     }

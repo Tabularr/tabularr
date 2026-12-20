@@ -62,7 +62,7 @@ abstract class AbstractSeasonValueFinder extends AbstractBatchProcessor implemen
     }
 
     /**
-     * @param array<int, string> $episodeLabels
+     * @param array<int, array{int, int}> $episodeLabels The season and the episode number of each entry of the files.
      * @param list<string> $streamingPlatforms
      * @return Result<string>
      */

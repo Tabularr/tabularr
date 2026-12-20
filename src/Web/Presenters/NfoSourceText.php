@@ -191,18 +191,67 @@ final class NfoSourceText
         );
     }
 
-    /** @param array<string, mixed> $file */
+    /**
+     * Why a block gives no values. A block that names an episode of the video speaks for it, so a
+     * wrong one is compared with the episodes no block of the file speaks for.
+     *
+     * @param array<string, mixed> $file a row of `NfoDetailRepository::episodeFile()`
+     */
     private static function numbers(string $name, array $file): string
     {
-        $code = static fn(mixed $volume, mixed $entry): string => EpisodeCode::episode(Cast::toInt($volume), Cast::toInt($entry));
-        if (!isset($file['volume_number'], $file['entry_number'], $file['video_volume'], $file['video_entry'])) {
+        $wrong = [];
+        $spoken = [];
+        $spokenIds = [];
+        foreach (Json::decodeArrayOrEmpty(Cast::toString($file['blocks'] ?? '')) as $block) {
+            [$season, $first, $last, $fits, $entryId] = is_array($block) ? [...array_values($block), null, null, null, null, null] : [null, null, null, null, null];
+            if ($season === null || $first === null || $fits === null) {
+                continue;
+            }
+            $spokenIds[] = Cast::toInt($entryId);
+            foreach (range(Cast::toInt($first), max(Cast::toInt($first), Cast::toInt($last))) as $number) {
+                if (Cast::toInt($fits) === 1) {
+                    $spoken[] = [Cast::toInt($season), $number];
+                } else {
+                    $wrong[] = [Cast::toInt($season), $number];
+                }
+            }
+        }
+        $episodes = self::episodes($file);
+        $held = self::numbersOf($episodes);
+        if ($wrong === [] || $held === []) {
             return $name . ' holds another episode number than its video\'s name, so it gives no values.';
         }
+        $left = self::numbersOf(array_filter($episodes, static fn(array $episode): bool => !in_array($episode[2], $spokenIds, true) && !in_array([$episode[0], $episode[1]], $spoken, true)));
+        $those = static fn(int $count): string => $count === 1 ? ' for that episode.' : ' for those episodes.';
+        $says = EpisodeCode::ofFile($wrong);
 
-        return sprintf(
-            'The NFO file says %s and its video\'s name says %s, so it gives no values.',
-            $code($file['volume_number'], $file['entry_number']),
-            $code($file['video_volume'], $file['video_entry']),
+        return match (true) {
+            $spoken === [] => sprintf('The NFO file says %s and its video\'s name says %s, so it gives no values.', $says, EpisodeCode::ofFile($held)),
+            $left === []   => sprintf('The NFO file also says %s, which its video\'s name does not, so it gives no values%s', $says, $those(count($wrong))),
+            default        => sprintf('The NFO file says %s where its video\'s name says %s, so it gives no values%s', $says, EpisodeCode::ofFile($left), $those(count($left))),
+        };
+    }
+
+    /**
+     * @param array<int, array{int, int, int}> $episodes
+     * @return list<array{int, int}>
+     */
+    private static function numbersOf(array $episodes): array
+    {
+        return array_map(static fn(array $episode): array => [$episode[0], $episode[1]], array_values($episodes));
+    }
+
+    /**
+     * The episodes of the file's video, each with its season, its number, and its entry's ID.
+     *
+     * @param array<string, mixed> $file a row of `NfoDetailRepository::episodeFile()`
+     * @return list<array{int, int, int}>
+     */
+    public static function episodes(array $file): array
+    {
+        return array_map(
+            static fn(array $episode): array => [Cast::toInt($episode[0] ?? null), Cast::toInt($episode[1] ?? null), Cast::toInt($episode[2] ?? null)],
+            array_values(array_filter(Json::decodeArrayOrEmpty(Cast::toString($file['episodes'] ?? '')), is_array(...))),
         );
     }
 

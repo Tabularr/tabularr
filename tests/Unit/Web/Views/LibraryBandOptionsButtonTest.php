@@ -28,7 +28,12 @@ final class LibraryBandOptionsButtonTest extends TestCase
         self::assertSame(1, $buttons->length, 'The library band has one band options button.');
         $button = $buttons->item(0);
         self::assertInstanceOf(DOMElement::class, $button);
-        self::assertSame('btn btn--overlay btn--sm btn--icon', $button->getAttribute('class'), 'It looks as the title band\'s button does.');
+        self::assertContains('btn--icon', explode(' ', $button->getAttribute('class')));
+        $beside = $xpath->query('//button[@data-action="library-band.toggle-drawer"]');
+        self::assertNotFalse($beside);
+        $exploreLibrary = $beside->item(0);
+        self::assertInstanceOf(DOMElement::class, $exploreLibrary);
+        self::assertSame(self::sizes($exploreLibrary), self::sizes($button), 'The two buttons of the line have one height, so the posters under it keep their place.');
         self::assertSame('What the band shows', $button->getAttribute('data-tooltip'));
         self::assertSame('Band options', $button->getAttribute('aria-label'));
         self::assertSame('media-panel-options', $button->getAttribute('aria-controls'));
@@ -62,6 +67,12 @@ final class LibraryBandOptionsButtonTest extends TestCase
         self::assertSame(['Band' => 0, 'On the Band' => 1, 'Links' => 1, 'Sheet' => 0], $headings);
         self::assertSame(0, self::found($xpath, '//input[@data-setting-key="ui.media_panel_band"]/ancestor::*[@data-options-detail-only]'));
         self::assertSame(0, self::found($xpath, '//input[@data-setting-key="ui.media_panel_sheet_keep_open"]/ancestor::*[@data-options-detail-only]'));
+    }
+
+    /** @return list<string> The size classes of a button, where none is the default size. */
+    private static function sizes(DOMElement $button): array
+    {
+        return array_values(array_intersect(['btn--xs', 'btn--sm'], explode(' ', $button->getAttribute('class'))));
     }
 
     private static function renderBand(): string

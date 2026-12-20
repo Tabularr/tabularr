@@ -539,7 +539,7 @@ $libraryComputeUrl = '/partials/library-panel/compute';
                     </span>
                     <?php // The band options a title's band has, which show only Band and Sheet here, so a person can choose Full again without opening a title.?>
                     <span class="library-stats-shelf__tool">
-                        <button type="button" class="btn btn--overlay btn--sm btn--icon"
+                        <button type="button" class="btn btn--overlay btn--xs btn--icon"
                                 data-action="media-panel.toggle-options" data-options-scope="library" aria-haspopup="dialog" aria-expanded="false"
                                 aria-controls="media-panel-options" data-tooltip="What the band shows" aria-label="Band options">
                             <?= Icon::Options->html() ?>

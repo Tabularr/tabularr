@@ -193,7 +193,6 @@ final class TitleFolderExceptionRescanTest extends TestCase
             new ResultHandler($logger),
             new DirectoryNameIndex(),
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
     }
 

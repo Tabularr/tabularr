@@ -1373,7 +1373,6 @@ final class FileRestoreServiceTest extends TestCase
             new ResultHandler($logger),
             new \App\Library\Scanner\DirectoryNameIndex(),
             self::titleMakingFileRule(),
-            self::createStub(\App\Library\Scanner\EpisodeSpanCheck::class),
         );
 
         self::assertSame(\App\Library\Scanner\FileClass::FastPath, $classifier->classify($path)->class);

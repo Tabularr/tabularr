@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
@@ -25,10 +26,13 @@ use App\Core\Utils\SystemMonotonicClock;
  * {@see ConnectionsNotRead} words for the connections still down, and for one that answered again
  * names the titles the run did not ask it about.
  *
- * Only a failure that every later request would meet counts: a connection that could not be
- * reached, and one that refused the API key. An error the service answered for one title, or an
- * answer Tabularr could not read, is that title's, and the file's own line says it, so the run
- * goes on asking the connection about the other files.
+ * Only a failure that every later request would meet makes the run stop asking: a connection that
+ * could not be reached, and one that refused the API key. An error the service answered for one
+ * title, or an answer Tabularr could not read, is that title's, and the file's own line says it, so
+ * the run goes on asking the connection about the other files. {@see ConnectionRunAnswers} tells the
+ * watch of those answers and of the good ones, and a connection that gave the whole run errors and
+ * not one good answer is named at the end as well. The processes of a scan are decided together, so
+ * one good answer to any of them is enough.
  *
  * While no run is open, as for a page or an action outside a task, the watch keeps nothing and
  * every connection may be asked, so nothing outside a run changes.
@@ -62,6 +66,15 @@ class ConnectionRunWatch
     /** @var array<string, string> the names of the connections that answered again, by config key */
     private array $answeredAgain = [];
 
+    /** @var array<string, true> the config keys of the connections that answered a request of the run well */
+    private array $well = [];
+
+    /** @var array<string, array{failure: ConnectionFailure, metAt: string}> the first error of each connection that answered none well so far, by config key */
+    private array $errors = [];
+
+    /** @var list<string> the config keys of the connections the task names itself */
+    private array $namedByTheTask = [];
+
     /** How many runs are open, which is one at most in a process that runs one task at a time. */
     private int $open = 0;
 
@@ -83,11 +96,8 @@ class ConnectionRunWatch
     public function begin(): void
     {
         if ($this->open++ === 0) {
+            $this->forget();
             $this->notRead = $this->reach->notRead();
-            $this->askable = [];
-            $this->down = [];
-            $this->untold = [];
-            $this->answeredAgain = [];
         }
     }
 
@@ -95,12 +105,78 @@ class ConnectionRunWatch
     public function end(): void
     {
         if ($this->open > 0 && --$this->open === 0) {
-            $this->notRead = null;
-            $this->askable = [];
-            $this->down = [];
-            $this->untold = [];
-            $this->answeredAgain = [];
+            $this->forget();
         }
+    }
+
+    private function forget(): void
+    {
+        $this->notRead = null;
+        $this->askable = [];
+        $this->down = [];
+        $this->untold = [];
+        $this->answeredAgain = [];
+        $this->well = [];
+        $this->errors = [];
+        $this->namedByTheTask = [];
+    }
+
+    /** Keeps that the connection by this config key answered a request of the open run well. */
+    public function answered(string $key): void
+    {
+        if ($this->notRead !== null) {
+            $this->well[$key] = true;
+            unset($this->errors[$key]);
+        }
+    }
+
+    /** Whether the connection by this config key answered a request of the open run well. */
+    public function answeredWell(string $key): bool
+    {
+        return isset($this->well[$key]);
+    }
+
+    /**
+     * Keeps the first error the connection by this config key answered the open run with, an error of
+     * the service itself or an answer Tabularr could not read. The run goes on asking it, and names
+     * it at the end only if it answered no request well.
+     */
+    public function answeredWithError(string $key, ConnectionFailure $failure): void
+    {
+        if ($this->notRead !== null && !isset($this->well[$key])) {
+            $this->errors[$key] ??= ['failure' => $failure, 'metAt' => DbClock::now()];
+        }
+    }
+
+    /**
+     * Leaves the connections the task names in a sentence of its own out of the watch's, so the
+     * run's closing line names each connection once.
+     *
+     * @param list<string> $keys
+     */
+    public function namedByTheTask(array $keys): void
+    {
+        $this->namedByTheTask = $keys;
+    }
+
+    /**
+     * The connections the run's closing line names: those it could not read, and those that answered
+     * it with errors alone. A connection that is both is named once, for what the run found first.
+     */
+    private function named(ConnectionsNotRead $notRead): ConnectionsNotRead
+    {
+        $named = clone $notRead;
+        foreach ($this->errors as $key => $error) {
+            $connection = $this->registry->getConnection($key);
+            if ($connection !== null) {
+                $named->failed($connection, $error['failure'], $error['metAt']);
+            }
+        }
+        foreach ($this->namedByTheTask as $key) {
+            $named->answeredAgain($key);
+        }
+
+        return $named;
     }
 
     /** The connections the open run could not read, or null while no run is open. */
@@ -205,10 +281,37 @@ class ConnectionRunWatch
         return $this->notRead?->has($key) ?? false;
     }
 
-    /** Adds the connections a lane of the open run could not read, from the lane's closing summary. */
+    /**
+     * What the open run found of its connections, as plain values a lane of a scan writes in its
+     * closing summary and {@see absorb()} reads, or an empty list when it found nothing to tell.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return array_filter([
+            ...$this->notRead?->toArray() ?? [],
+            'errors' => array_map(static fn(array $error): array => ['failure' => $error['failure']->value, 'metAt' => $error['metAt']], $this->errors),
+            'well'   => array_map(strval(...), array_keys($this->well)),
+        ], static fn(array $found): bool => $found !== []);
+    }
+
+    /** Adds what a lane of the open run found of its connections, from the lane's closing summary. */
     public function absorb(mixed $saved): void
     {
         $this->notRead?->absorb($saved, fn(string $key): ?Connection => $key === '' ? null : $this->registry->getConnection($key));
+        if (!is_array($saved)) {
+            return;
+        }
+        foreach (is_array($saved['well'] ?? null) ? $saved['well'] : [] as $key) {
+            $this->answered(Cast::toString($key));
+        }
+        foreach (is_array($saved['errors'] ?? null) ? $saved['errors'] : [] as $key => $error) {
+            $failure = is_array($error) ? ConnectionFailure::tryFrom(Cast::toString($error['failure'] ?? '')) : null;
+            if ($failure !== null) {
+                $this->answeredWithError((string) $key, $failure);
+            }
+        }
     }
 
     /**
@@ -219,7 +322,7 @@ class ConnectionRunWatch
      */
     public function onlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->notRead !== null && $this->answeredAgain === [] ? $this->reach->onlyOutages($this->notRead) : null;
+        return $this->notRead !== null && $this->answeredAgain === [] ? $this->reach->onlyOutages($this->named($this->notRead)) : null;
     }
 
     /** Keeps a title the run does not ask the connection about, and says it may not. */
@@ -235,18 +338,22 @@ class ConnectionRunWatch
     /**
      * The sentences that lead the open run's closing line, such as "Lab Sonarr did not answer, so it
      * was not told about the changes." followed by why, or '' when every connection the run asked
-     * answered and none was left out. `$one` and `$many` say what the run did about one connection
+     * answered well at least once and none was left out. `$one` and `$many` say what the run did about one connection
      * and several, as {@see ConnectionsNotRead::sentences()} takes them, and a run that changed files
      * leaves them out.
      */
     public function sentences(string $one = '', string $many = ''): string
     {
-        $lead = $this->notRead?->sentences(
+        $named = $this->notRead === null ? null : $this->named($this->notRead);
+        $lead = $named?->sentences(
             $one !== '' ? $one : 'it was not told about the changes',
             $many !== '' ? $many : 'they were not told about the changes',
         ) ?? '';
 
-        return trim($lead . ' ' . implode(' ', array_map($this->answeredAgainSentence(...), array_keys($this->answeredAgain))));
+        return trim($lead . ' ' . implode(' ', array_map($this->answeredAgainSentence(...), array_values(array_filter(
+            array_map(strval(...), array_keys($this->answeredAgain)),
+            fn(string $key): bool => $named?->has($key) !== true && !in_array($key, $this->namedByTheTask, true),
+        )))));
     }
 
     /**

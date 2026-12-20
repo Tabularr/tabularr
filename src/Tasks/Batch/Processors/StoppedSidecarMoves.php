@@ -45,7 +45,8 @@ use App\Tasks\User\Rename\RenameMoveList;
  * {@see GIVE_UP_DAYS} days is dropped with a warning that names the sidecars it leaves.
  *
  * It runs before the run finds its files, so a sidecar is back with its video before the run
- * decides which files are sidecars.
+ * decides which files are sidecars. The files that a stopped run left trading names get their names
+ * after the sidecars followed, see {@see StoppedNameTrades}.
  */
 class StoppedSidecarMoves
 {
@@ -71,6 +72,7 @@ class StoppedSidecarMoves
         private readonly ResultHandler             $resultHandler,
         private readonly LoggerInterface           $logger,
         private readonly StoppedMoveUpdates        $updates,
+        private readonly StoppedNameTrades         $nameTrades,
         private readonly ?\Closure                 $presenceOf = null,
         private readonly ?\Closure                 $now = null,
     ) {}
@@ -85,15 +87,12 @@ class StoppedSidecarMoves
     {
         $this->leftOut = [];
         $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
-        if ($rows->isFailure() || $rows->getValue() === []) {
-            return 0;
-        }
         $this->listed = [];
         $self = null;
         $moved = 0;
         $changes = [];
         $facts = [];
-        foreach ($rows->getValue() as $owed) {
+        foreach ($rows->isSuccess() ? $rows->getValue() : [] as $owed) {
             // A run that is still at work moves its own sidecars, so this run leaves its files be.
             if (!$this->isGone($owed)) {
                 $this->leaveHeldOut($owed);
@@ -131,6 +130,10 @@ class StoppedSidecarMoves
             $this->owedMoves->markUnfinished($owed->id, $this->now())->log($this->resultHandler, __METHOD__);
             $this->owedMoves->takeOver($owed->id, $self, $owed->writer)->log($this->resultHandler, __METHOD__);
         }
+        $traded = $this->nameTrades->finish();
+        $this->leaveOut($this->nameTrades->leftOut());
+        $changes = [...$changes, ...$traded['changes']];
+        $facts = [...$facts, ...$traded['facts']];
         if ($changes !== [] || $facts !== []) {
             $this->updates->send($changes, $facts, $askMediaServers, $jobId);
         }
@@ -146,7 +149,8 @@ class StoppedSidecarMoves
      */
     public function wouldFinish(): void
     {
-        $this->leftOut = [];
+        $this->nameTrades->wouldFinish();
+        $this->leftOut = $this->nameTrades->leftOut();
         $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         if ($rows->isFailure()) {
             return;

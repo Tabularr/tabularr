@@ -31,7 +31,7 @@ use App\Tasks\Execution\TaskPresetOptionsValidator;
  *
  * Undo Lock runs it over one run's locks, whatever their field, and leaves every other lock.
  */
-#[ReadsConnections(through: [AbstractMetadataLockTask::class])]
+#[ReadsConnections(through: [AbstractMetadataLockTask::class], one: 'the run unlocked nothing on it', many: 'the run unlocked nothing on them')]
 #[Task(
     resultProfile: TaskResultProfile::Metadata,
     changeVerb   : 'unlocked',

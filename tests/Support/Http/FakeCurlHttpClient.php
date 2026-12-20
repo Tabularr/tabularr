@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support\Http;
 
 use App\Core\Http\EnvironmentProxy;
+use App\Core\Http\HttpAnswerListener;
 use App\Core\Http\HttpClient;
 use App\Core\Http\OutboundDestinationPolicy;
 use App\Core\Http\TlsVerificationPolicy;
@@ -44,9 +45,9 @@ use Tests\Support\Outbound\OutboundRequestsOff;
  */
 final class FakeCurlHttpClient extends HttpClient
 {
-    public function __construct(LoggerInterface $logger, TlsVerificationPolicy $tlsVerificationPolicy, OutboundDestinationPolicy $destinationPolicy)
+    public function __construct(LoggerInterface $logger, TlsVerificationPolicy $tlsVerificationPolicy, OutboundDestinationPolicy $destinationPolicy, ?HttpAnswerListener $answers = null)
     {
-        parent::__construct($logger, $tlsVerificationPolicy, $destinationPolicy);
+        parent::__construct($logger, $tlsVerificationPolicy, $destinationPolicy, $answers);
         OutboundRequestsOff::liftForThisTest();
     }
 

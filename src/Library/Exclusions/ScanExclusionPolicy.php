@@ -162,7 +162,8 @@ class ScanExclusionPolicy
 
     /**
      * Whether the path is one of the app's own files in a library: anything in its trash, temp, or
-     * transcode folders, a trashed copy, or a write probe's file. No setting indexes one.
+     * transcode folders, a trashed copy, a write probe's file, or a file that waits while files trade
+     * names. No setting indexes one.
      */
     public function isAppFile(string $path): bool
     {
@@ -170,6 +171,7 @@ class ScanExclusionPolicy
             || TrashDirectoryNames::isInsideTrash($path)
             || TrashDirectoryNames::isTrashedCopy($path)
             || TempDirectoryNames::isWriteProbe($path)
+            || TempDirectoryNames::isInTradingNamesFolder($path)
             || $this->isAppFolder($path);
     }
 
@@ -234,6 +236,7 @@ class ScanExclusionPolicy
         // A folder is never a trashed copy or a write probe's file.
         if (TempDirectoryNames::isInsideOutputTemp($path)
             || TrashDirectoryNames::isInsideTrash($path)
+            || TempDirectoryNames::isInTradingNamesFolder($path)
             || $this->isAppFolder($path)
             || SystemFolderNames::isInsideSystemFolder($path)) {
             return true;

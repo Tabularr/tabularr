@@ -213,10 +213,11 @@ class EpisodeRenameRepository
             $held[$path]['season'] = RowCast::int($row['season_number'] ?? null);
             $held[$path]['episodes'][] = RowCast::int($row['number'] ?? null);
             $held[$path]['entries'][] = RowCast::int($row['entry_id'] ?? null);
+            $held[$path]['numbers'][] = [RowCast::int($row['season_number'] ?? null), RowCast::int($row['number'] ?? null)];
         }
         $files = [];
         foreach ($held as $path => $file) {
-            $files[] = new EpisodeRenameFile($file['id'], (string) $path, $file['season'], $file['episodes'], $file['entries'], mediaItemId: $file['item']);
+            $files[] = new EpisodeRenameFile($file['id'], (string) $path, $file['season'], $file['episodes'], $file['entries'], mediaItemId: $file['item'], numbers: $file['numbers']);
         }
 
         return Result::successWithArray($files, 'Files read.', LogLevel::Debug);

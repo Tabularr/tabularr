@@ -172,6 +172,7 @@ final readonly class SubtitleInventoryService
                 runtimeSeconds: $runtimes->getValue()[$row->id] ?? null,
                 sources: [...self::sortedExternals($externals[$row->id] ?? []), ...$this->waiting($row, $waiting[$row->id] ?? []), ...array_map($this->factory->waitingTrack(...), $waitingTracks[$row->id] ?? []), ...$this->embedded($row, $tracks->getValue()[$row->id] ?? [])],
                 videoListed: in_array($row->folder(), $unlisted, true) ? null : isset($listedKeys[PathNormalizer::onDiskKey($row->filePath)]),
+                numbers: array_map(static fn(array $entry): array => [$entry['season'], $entry['episode']], $episodes->getValue()[$row->id] ?? []),
             );
         }
 
@@ -346,7 +347,7 @@ final readonly class SubtitleInventoryService
                 $identity[$row->id] = [
                     'season' => $entries[0]['season'],
                     'episodes' => array_values(array_unique(array_column($entries, 'episode'))),
-                    'name' => $entries[0]['name'],
+                    'name' => SubtitleInventoryRepository::titleOf($entries),
                 ];
                 continue;
             }

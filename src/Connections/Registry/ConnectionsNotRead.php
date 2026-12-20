@@ -160,6 +160,12 @@ final class ConnectionsNotRead
         return array_values([...array_map($this->shownName(...), array_keys($this->failed)), ...array_map($this->shownName(...), array_keys($this->leftOut))]);
     }
 
+    /** @return list<string> the config keys of the connections the run could not read, failed first */
+    public function keys(): array
+    {
+        return array_map(strval(...), [...array_keys($this->failed), ...array_keys($this->leftOut)]);
+    }
+
     /** Whether the run asked every one of these connections nothing, because the monitor holds each unavailable. */
     public function allLeftOut(): bool
     {

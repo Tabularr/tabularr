@@ -84,6 +84,7 @@ final class RenameFilesTest extends TestCase
     private ?array $contexts = null;
 
     private bool $dryRun = false;
+    private ?\Tests\Support\Library\OwedNameTradesFactory $trades = null;
 
     /** The stored `library.long_names` value the run's policy reads. */
     private string $longNamesSetting = 'fit_file_names';
@@ -1230,6 +1231,7 @@ final class RenameFilesTest extends TestCase
             new FollowingSidecars(new SidecarFiles($guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $guarded, new ResultHandler(FileTransferFactory::silentLogger()), FixedLongNameConfig::policy($this->longNamesSetting)),
             $this->searchMatchHolds ?? \Tests\Support\MetadataProvider\FixedSearchMatchHolds::none(),
             $this->shortenedNames ?? self::shortenedNamesThatPutBack(),
+            ($this->trades = new \Tests\Support\Library\OwedNameTradesFactory())->trades($guarded),
         );
     }
 
@@ -1643,6 +1645,52 @@ final class RenameFilesTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertFileExists($this->tmp . '/old.mkv');
         self::assertSame('Renamed back to the name before task #5', $outcome->report?->summary);
+    }
+
+    /**
+     * The undo of a run whose files traded names has them trade back, each with its subtitle, and the
+     * connections are told of every one, though each old name is there again.
+     */
+    public function testAnUndoHasFilesThatTradedNamesTradeBack(): void
+    {
+        foreach ([1, 2, 3, 4] as $number) {
+            $this->makeFile('E0' . $number . '.mkv');
+            file_put_contents($this->tmp . '/E0' . $number . '.mkv', 'video ' . $number);
+            file_put_contents($this->tmp . '/E0' . $number . '.en.srt', 'subtitle ' . $number);
+        }
+        $path = fn(int $number): string => $this->tmp . '/E0' . $number . '.mkv';
+        // Three files in a ring, and one that takes a free name.
+        $back = [1 => 2, 2 => 3, 3 => 1, 4 => 5];
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'entries' => array_map(
+            static fn(int $from, int $to): array => ['media_file_id' => $from, 'path' => $path($from), 'new_name' => 'E0' . $to . '.mkv'],
+            array_keys($back),
+            $back,
+        )], $path(1));
+        $changes = [];
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('afterMoveOrRename')->willReturnCallback(static function (array $moved) use (&$changes): void {
+            $changes = $moved;
+        });
+        $task = $this->task($broadcaster);
+        self::assertSame('title', $task->getDefaultBatchMode());
+        $batch = new \App\Tasks\Batch\Models\BatchContext(array_map(fn(int $number): TaskRunFile => $this->taskRunFile($path($number)), array_keys($back)));
+
+        $task->processBatch($batch);
+        $task->afterRun();
+
+        foreach ($back as $from => $to) {
+            self::assertSame('video ' . $from, file_get_contents($path($to)));
+        }
+        foreach ([1 => 2, 2 => 3, 3 => 1] as $from => $to) {
+            self::assertSame('subtitle ' . $from, file_get_contents($this->tmp . '/E0' . $to . '.en.srt'));
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            $outcome = $batch->getOutcome($file);
+            self::assertTrue($outcome?->changed);
+            self::assertSame('Renamed back to the name before task #5', $outcome->report?->summary);
+        }
+        self::assertCount(4, $changes);
+        self::assertSame(0, $this->trades?->count());
     }
 
     /** An undo entry whose file is gone from its recorded path is skipped with that reason. */

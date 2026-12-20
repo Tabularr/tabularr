@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\CsvWriter;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DateFormatterFactory;
+use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -313,8 +314,7 @@ class LibraryListExporter
     {
         $title = $file->title;
         $kind = $title->kind;
-        $entry = $file->entryNumber === null ? null : (string) $file->entryNumber
-            . ($file->lastEntryNumber !== null && $file->lastEntryNumber > $file->entryNumber ? '-' . $file->lastEntryNumber : '');
+        [$volume, $entry] = self::episodeCells($file->episodes);
         $isSeries = $kind === MediaKind::Series;
         $isMusic = $kind === MediaKind::Music;
 
@@ -324,17 +324,38 @@ class LibraryListExporter
             $title->title,
             $title->year,
             ...self::idCells($file->title->tmdbId, $file->title->tvdbId, $file->title->imdbId, $file->title->musicbrainzArtistId, $file->title->musicbrainzReleaseGroupId),
-            $isSeries ? $file->volumeNumber : null,
+            $isSeries ? $volume : null,
             $isSeries ? $entry : null,
-            $isMusic ? $file->volumeNumber : null,
+            $isMusic ? $volume : null,
             $isMusic ? $entry : null,
             $file->path,
             $file->size,
             $file->mtime === null ? '' : $dates->logLine($file->mtime, ''),
             $dates->logLine($file->indexedAt, ''),
             $file->removal === null ? '' : $dates->logLine($file->removal->removedAt, ''),
-            $file->removal === null ? '' : $this->why($file->removal),
+            $file->removal === null ? '' : FileRemovalWording::whyOf($file, $this->taskLabel($file->removal)),
         ];
+    }
+
+    /**
+     * The season and the episode of a file, or the disc and the track. Episodes that follow each other
+     * are "3-4", others are "3, 5", and the episodes of a file that holds two seasons are written
+     * with their seasons, as "S01E24, S02E01".
+     *
+     * @param list<array{int|null, int}> $episodes
+     * @return array{string|null, string|null}
+     */
+    private static function episodeCells(array $episodes): array
+    {
+        if ($episodes === []) {
+            return [null, null];
+        }
+        $volumes = array_values(array_unique(array_column($episodes, 0)));
+        if (count($volumes) > 1) {
+            return [implode(', ', $volumes), EpisodeCode::ofFile($episodes)];
+        }
+
+        return [$volumes[0] === null ? null : (string) $volumes[0], EpisodeCode::ofFile(array_map(static fn(array $episode): array => [null, $episode[1]], $episodes), 'x_plain')];
     }
 
     /** @return list<string|int|null> */
@@ -359,7 +380,7 @@ class LibraryListExporter
             $title->filesNow,
             $title->sizeThen,
             $title->filesRemoved > 0 && $title->removedAt !== null ? $dates->logLine($title->removedAt, '') : '',
-            $title->filesRemoved > 0 && $latestRemoval !== null ? $this->why($latestRemoval) : '',
+            $title->filesRemoved > 0 && $latestRemoval !== null ? FileRemovalWording::why($latestRemoval, $this->taskLabel($latestRemoval)) : '',
         ];
     }
 
@@ -398,9 +419,9 @@ class LibraryListExporter
         }
     }
 
-    private function why(FileRemoval $removal): string
+    private function taskLabel(FileRemoval $removal): string
     {
-        return FileRemovalWording::why($removal, $removal->taskKey === null ? '' : $this->taskRegistry->labelFor($removal->taskKey));
+        return $removal->taskKey === null ? '' : $this->taskRegistry->labelFor($removal->taskKey);
     }
 
     private static function fileStatusLabel(FileHistoryStatus $status): string

@@ -205,6 +205,7 @@ final readonly class SubtitleInventoryFactory
     /**
      * @param list<int> $episodes
      * @param list<SubtitleSource> $sources
+     * @param list<array{int|null, int}> $numbers Each episode with its own season, where the library holds the video's.
      */
     public function video(
         InventoryVideoRow $row,
@@ -214,6 +215,7 @@ final readonly class SubtitleInventoryFactory
         ?float $runtimeSeconds,
         array $sources,
         ?bool $videoListed = null,
+        array $numbers = [],
     ): VideoSubtitles {
         return new VideoSubtitles(
             videoId: $row->id,
@@ -226,6 +228,7 @@ final readonly class SubtitleInventoryFactory
             fingerprint: new SourceFingerprint($row->fileSize, $row->fileMtime),
             sources: $sources,
             videoListed: $videoListed,
+            numbers: $numbers,
         );
     }
 

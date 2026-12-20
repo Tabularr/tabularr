@@ -120,6 +120,23 @@ final class EpisodeRenamePlannerTest extends EpisodeRenameDatabaseTest
         self::assertSame(EpisodeRenameState::Apart, $this->plan()->stop?->state);
     }
 
+    /** A file's number names each episode it holds, and those of two seasons with their own seasons. */
+    public function testAFilesNumberNamesEachEpisodeItHolds(): void
+    {
+        $this->episode('a.mkv', 2, [3, 4], []);
+        $this->episode('b.mkv', 2, [5, 7], []);
+        $this->episode('c.mkv', 2, [1], []);
+        $this->episode('d.mkv', 1, [24], []);
+        $this->exec("UPDATE media_entry_items SET media_item_id = (SELECT media_item_id FROM media_files WHERE filename = 'd.mkv'), position = 2 WHERE media_entry_id = {$this->entryId(2, 1)}");
+
+        $numbers = [];
+        foreach ($this->renameRepository()->files(1)->getValue() as $file) {
+            $numbers[basename($file->path)] = $file->number();
+        }
+
+        self::assertSame(['a.mkv' => 'S02E03-E04', 'b.mkv' => 'S02E05, E07', 'd.mkv' => 'S01E24, S02E01'], $numbers);
+    }
+
     public function testTwoEpisodesTheProviderJoinsAreOneNumber(): void
     {
         $this->episode('Season 02/Show - S02E03-E04 - Drift.mkv', 2, [3, 4], ['a', 'a']);

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\Model\MediaKind;
-use App\Core\Utils\EpisodeCode;
 use App\Core\Utils\TitleYear;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReason;
@@ -65,14 +64,10 @@ final class NewSubtitleRowText
         return self::groupTitle($row) . ($says ? ', ' . $sub : '');
     }
 
-    /** The episode a row's subtitle belongs to, such as S01E02, or empty for a movie. */
+    /** The episodes a row's subtitle belongs to, such as S01E02, or S01E02-E03 for a video of two, or empty for a movie. */
     public static function episode(NewSubtitleListing $row): string
     {
-        if ($row->season === null || $row->episode === null) {
-            return '';
-        }
-
-        return EpisodeCode::episode($row->season, $row->episode);
+        return $row->episodeCode();
     }
 
     /**

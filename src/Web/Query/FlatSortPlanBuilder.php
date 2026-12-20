@@ -166,14 +166,15 @@ final class FlatSortPlanBuilder
                 CalculatedFieldCatalog::derivedTablesFor('calc_entry', $field),
                 $state->useMaterializedCalcRollups,
             );
-            $joins = str_replace('mei_primary.media_entry_id', 'me.id', implode(' ', $joins));
+            // These counts are of a file's own line, because a line of two episodes counts the files of both.
+            $joins = str_replace('mf.media_item_id', 'mi.id', implode(' ', $joins));
             $expression = CalculatedFieldCatalog::expression('calc_entry', $field) ?? '';
-            if (str_contains($joins . $expression, 'mf.') || str_contains($joins . $expression, 'mi.')
+            if (str_contains($joins . $expression, 'mf.') || str_contains($joins . $expression, 'me.')
                 || str_contains($joins . $expression, 'mei_primary.')
             ) {
                 return null;
             }
-            return ['entry', 'me.id', 'media_entries me ' . $joins];
+            return ['item', 'mi.id', 'media_items mi ' . $joins];
         }
         if ($group === 'volume') {
             return ['volume', 'mvo.id', 'media_volumes mvo'];

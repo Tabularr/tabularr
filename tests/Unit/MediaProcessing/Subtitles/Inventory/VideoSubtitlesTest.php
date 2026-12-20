@@ -19,6 +19,14 @@ final class VideoSubtitlesTest extends TestCase
         self::assertSame('', self::video(null, [])->episodeCode());
     }
 
+    /** A file of episodes that do not follow each other, or of two seasons, names each one, never a run between them. */
+    public function testTheEpisodeCodeNamesEachEpisode(): void
+    {
+        self::assertSame('S01E04, E06', self::video(1, [4, 6])->episodeCode());
+        $two = new VideoSubtitles(4, '/tv/Show/a.mkv', 'Show', 1, [24, 1], '', null, new SourceFingerprint(1, 2), [], numbers: [[1, 24], [2, 1]]);
+        self::assertSame('S01E24, S02E01', $two->episodeCode());
+    }
+
     public function testTheFileNameComesFromThePath(): void
     {
         self::assertSame('Show - S01E04.mkv', self::video(1, [4])->fileName());

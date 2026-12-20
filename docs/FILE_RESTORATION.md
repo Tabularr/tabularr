@@ -37,9 +37,6 @@ over deleted rows and a library path may have moved while the row was deleted.
 1. A fast path hit, the same path, size, mtime, and title path as a live row, is unchanged. An
    empty edge hash on that row is filled, as
    [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#an-empty-edge-hash-is-filled) describes.
-   A file of several episodes that an earlier scan put on its first episode alone is relinked
-   instead, so it keeps its row and moves onto every episode its name gives, as
-   [MEDIA_IDENTITY.md](MEDIA_IDENTITY.md#a-file-of-several-episodes) describes.
 2. A live row at the path makes the file relinked, at the same size and mtime, or changed.
 3. The edge hash is computed for a changed file and for a file with no live row at its path.
 4. `tryRestoreDeleted()` asks `MediaFileLifecycleRepository::tryRestoreDeletedFile()` for a

@@ -39,13 +39,13 @@ final class LibraryLookupsTest extends TestCase
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findLiveFileByPath')->willReturn(FileRowLookup::found(['media_file_id' => 7, 'media_item_id' => 3, 'media_entry_ids' => '[101]']));
         $files->method('findLiveFilesOfIdentity')->willReturnMap([[3, Result::successWithArray([
-            ['id' => 9, 'file_path' => '/library/Show/S01E01 WEBDL.mkv'],
-            ['id' => 7, 'file_path' => '/library/Show/S01E01.mkv'],
-            ['id' => 8, 'file_path' => '/library/Show/S01E01 HDTV.mkv'],
+            ['id' => 9, 'file_path' => '/library/Show/S01E01 WEBDL.mkv', 'entry_ids' => [101]],
+            ['id' => 7, 'file_path' => '/library/Show/S01E01.mkv', 'entry_ids' => [101]],
+            ['id' => 8, 'file_path' => '/library/Show/S01E01-E02 HDTV.mkv', 'entry_ids' => [101]],
         ])]]);
 
         self::assertSame(
-            ['/library/Show/S01E01 WEBDL.mkv', '/library/Show/S01E01 HDTV.mkv'],
+            ['/library/Show/S01E01 WEBDL.mkv', '/library/Show/S01E01-E02 HDTV.mkv'],
             self::libraryLookups(mediaFileRepository: $files)->episodeSiblingPaths('/library/Show/S01E01.mkv'),
         );
     }
@@ -66,13 +66,13 @@ final class LibraryLookupsTest extends TestCase
         self::assertSame([], $lookups->episodeSiblingPaths('/library/orphan.mkv'));
     }
 
-    public function testEpisodeLabelsJoinSeasonAndEpisode(): void
+    public function testEpisodeNumbersAreEachEntrysSeasonAndEpisode(): void
     {
         $identity = $this->createMock(MediaIdentityRepository::class);
         $identity->expects(self::once())->method('findSeasonEpisodeByEntryIds')->with([10, 11])
             ->willReturn([10 => ['season' => 2, 'episode' => 3], 11 => ['season' => 2, 'episode' => 14]]);
 
-        self::assertSame([10 => '2.3', 11 => '2.14'], self::libraryLookups(mediaIdentityRepository: $identity)->episodeLabels([10, 11]));
+        self::assertSame([10 => [2, 3], 11 => [2, 14]], self::libraryLookups(mediaIdentityRepository: $identity)->episodeNumbers([10, 11]));
     }
 
     public function testExtensionGroupsExpandAndAnUnknownGroupIsNamed(): void
