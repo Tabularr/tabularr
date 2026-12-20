@@ -54,7 +54,8 @@ The merge's line lists what came along. *Split Apart* undoes it, and asks first:
 
 - the old title comes back as it was before the merge, with its own tags, matches, and choices
 - every file stays with the title whose folder holds it, so the new folder's files stay here
-- a file that moved here keeps its whole history with it, so the old title no longer lists that file at its old place, while a file that was gone before the move goes back to the old title
+- a file you moved keeps its whole history with it, so the old title no longer lists that file at its old place
+- a file that was gone before the move, or that a scan found in both folders during the copy, goes back to the old title's list of missing files
 - what the merge gave this title, and you did not change since, is taken back
 - a change you made after the merge stays with this title
 - Tabularr does not merge the two again
