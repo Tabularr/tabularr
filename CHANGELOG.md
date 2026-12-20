@@ -1335,6 +1335,11 @@ All notable changes to this project are documented here. The format follows
   Linux watch limit say in two or three sentences what happened and what to do.
   Each still names the folder or library, the command to run, and the page to open, and says when
   Tabularr needs a restart.
+- **Performance — People Count and Distinct Role Count answer at once on a large library.** A filter
+  or a sort by one of them counted the people of every file again for each page. Tabularr now counts
+  them once after the library changes, so on a computer with two processor cores and about 690,000
+  files, a filter that took 3.6 seconds takes 0.6 seconds the first time and a few milliseconds
+  after that.
 - **Performance — The web server uses about 70 MB less memory on a large library.** While Library
   Cache Size on the Database settings page is Automatic, each Tabularr process keeps up to 16 MB of
   database pages rather than up to 64 MB, and pages open as fast as before. The web server also no
@@ -1364,8 +1369,9 @@ All notable changes to this project are documented here. The format follows
   was renamed and another file later arrived at the old path, the History of each listed the other as
   a version of its own, as two extras that traded names showed. A file replaced in place still lists
   the file before it.
-- **UI — A filter by People Count finds the files whose column passes it.** People Count > 5 left out
-  some files that the column showed with 6 people or more, so the filter now reads the same count.
+- **UI — A filter by People Count or Distinct Role Count finds every file whose column passes it.**
+  A filter such as People Count > 5 left out some files that the column showed with 6 people or more,
+  and Distinct Role Count did the same. Each filter now reads the number the column shows.
 - **Tasks — Retime Embedded Subtitles, Fix Embedded Subtitles, Check Actual Subtitle Language, and
   Embed Subtitles name every reason they left a subtitle.** When none of a video's subtitles
   changed and they were left for different reasons, the row in the Task Monitor gave one of the
