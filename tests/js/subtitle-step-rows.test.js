@@ -107,6 +107,26 @@ describe('a long list the server writes', () => {
         }
     });
 
+    it('ends at the top when the rows measured on the way moved the end of a scroll there', async () => {
+        paintListRows(write(10_000));
+        scroll(3000);
+        // The rows above turn out higher than those drawn so far told.
+        high = (node) => (Number(node.dataset.pos) < 95 ? 37 : 30);
+        list().scrollTop = 1200;
+        list().dispatchEvent(new Event('scroll'));
+        const pushed = list().scrollTop - 1200;
+        expect(pushed).toBeGreaterThan(0);
+
+        list().scrollTop = pushed;
+        list().dispatchEvent(new Event('scroll'));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(list().scrollTop).toBe(0);
+
+        scroll(20);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(list().scrollTop).toBe(20);
+    });
+
     it('says what every row is, drawn or not', () => {
         const rows = rowsOf(write(10_000), '.row');
 
