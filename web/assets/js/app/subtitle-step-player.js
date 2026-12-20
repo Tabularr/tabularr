@@ -35,7 +35,7 @@ const mounts = new Map();
 /** @type {WeakMap<HTMLElement, StepSubtitle[]>} the subtitle a panel asked a host to show in place of its source */
 const chosen = new WeakMap();
 
-/** @type {WeakMap<HTMLElement, (source: string) => EditedAss | null>} what turns the file's ASS text into the text a panel shows */
+/** @type {WeakMap<HTMLElement, (source: string | null) => void>} what puts a person's edits in the file's ASS text, or in no text where it could not be read */
 const edits = new WeakMap();
 
 /**
@@ -87,9 +87,8 @@ export function useEditedAss(root, write, fallback) {
         useSubtitles(root, fallback());
     }
     edits.set(host, (text) => {
-        const own = write(text);
+        const own = text === null ? null : write(text);
         chosen.set(host, own === null ? fallback() : [{kind: "ass", text: own.text}]);
-        return own;
     });
 }
 
@@ -223,6 +222,18 @@ export function showVideo(root, on) {
     }
 }
 
+/** @type {MutationObserver | null} set while a player is mounted */
+let removals = null;
+
+/**
+ * Destroys a player as soon as its host leaves the page, whoever removed it, because closing the dialog
+ * takes step 2 away with no word to it, and the server would go on with the conversion.
+ */
+function watchRemovals() {
+    removals ??= new MutationObserver(releaseDetached);
+    removals.observe(document.body, {childList: true, subtree: true});
+}
+
 /** Destroys every player whose host left the page. */
 export function releaseDetached() {
     mounts.forEach((state, host) => {
@@ -231,6 +242,9 @@ export function releaseDetached() {
             mounts.delete(host);
         }
     });
+    if (mounts.size === 0) {
+        removals?.disconnect();
+    }
 }
 
 /**
@@ -279,8 +293,8 @@ function readSubtitle(host, state) {
         state.read = null;
         state.refusal = answer !== null && typeof answer === "object" ? answer.tooLarge : "";
         state.source = typeof answer === "string" ? [{kind: host.dataset.playerKind === "ass" ? "ass" : "text", text: answer}] : [];
-        if (typeof answer === "string") {
-            edits.get(host)?.(answer);
+        if (state.refusal === "") {
+            edits.get(host)?.(typeof answer === "string" ? answer : null);
         }
     })();
     return state.reading;
@@ -320,6 +334,7 @@ async function mount(host, consent = {}) {
     /** @type {Mount} */
     const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null, fallback: 0, read: null, reading: Promise.resolve(), refusal: "", resumes: null, consent};
     mounts.set(host, state);
+    watchRemovals();
     const [info] = await Promise.all([
         requestJson(`/ui/files/${videoId}/mediainfo`, {signal: state.abort.signal}).then((result) => {
             return result.ok ? result.data : null;

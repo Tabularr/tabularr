@@ -85,6 +85,9 @@ beforeEach(() => {
         }
         const name = new URLSearchParams(String(url).split('?')[1]).get('source').split('show.')[1];
         const file = await files[name];
+        if (file === undefined) {
+            return new Response('{"ok":false}', {status: 404});
+        }
         return typeof file === 'object'
             ? new Response(JSON.stringify({ok: false, error: {code: 'too_large', message: file.tooLarge}}), {status: 413})
             : new Response(file);
@@ -160,6 +163,16 @@ describe('another subtitle of the same video', () => {
         await settle();
         expect(write.mock.calls).toEqual([['[Events]\nDialogue: uno\n']]);
         expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'ass', text: '[Events]\nDialogue: dos\n'}]]);
+    });
+
+    it('shows the words of an ASS track whose text cannot be read, as one of a copy that waits in Staged Files', async () => {
+        const root = open('de.ass', 'ass');
+        await settle();
+        choose(root, 'waiting.ass', 'ass');
+        useEditedAss(root, () => null, () => [{kind: 'text', text: 'words'}]);
+        await settle();
+
+        expect(players[0].setSubtitles.mock.lastCall).toEqual([[{kind: 'text', text: 'words'}]]);
     });
 
     it('leaves out the text of a subtitle that was passed by before it was read', async () => {
@@ -289,6 +302,23 @@ describe('a step that shows no video for a while', () => {
         releaseDetached();
 
         expect(players[0].destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets go of the player when the dialog is closed with the step open, parked or not', async () => {
+        open('en.srt');
+        await settle();
+        document.getElementById('subtitle-manager').remove();
+        await settle();
+        expect(players[0].destroy).toHaveBeenCalledTimes(1);
+
+        const root = open('en.srt');
+        await settle();
+        parkPlayer(root, root.querySelector('[data-step-player]'));
+        await settle();
+        expect(players[1].destroy).not.toHaveBeenCalled();
+        root.remove();
+        await settle();
+        expect(players[1].destroy).toHaveBeenCalledTimes(1);
     });
 
     it('gives a step that chose its own text that text alone', async () => {
