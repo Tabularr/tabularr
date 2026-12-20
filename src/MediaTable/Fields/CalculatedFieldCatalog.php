@@ -296,9 +296,6 @@ final class CalculatedFieldCatalog
     /** The placeholder for the test that the link `mei_c` is its line's first to the volume of `me_c`. */
     private const string FIRST_LINK_IN_VOLUME = '{{FIRST_LINK_IN_VOLUME}}';
 
-    /** The placeholder for the test that the line of the link `mep_c` links several entries. */
-    private const string LINE_OF_SEVERAL = '{{LINE_OF_SEVERAL}}';
-
     /** Every item with its title, kind, and identity key, {@see SameIdentitySql::keyedItems()}. */
     private const string KEYED_ITEMS = '{{KEYED_ITEMS}}';
 
@@ -670,26 +667,14 @@ final class CalculatedFieldCatalog
         ],
 
         // Entry-grain groupings
-        // `file_count` counts every file on the entry, a subtitle named after the episode
+        // One row for each line, over the files of every entry it holds, so a file of two episodes
+        // counts the files of both. A file finds its row by its own line, which saves a filter the
+        // two joins to its first entry.
+        // `file_count` counts every file on the entries, a subtitle named after the episode
         // included. `media_file_count` counts only the files that carry media, so two of them
         // mean two copies or versions of the episode or track.
         'entry_files'         => [
             'alias' => 'cef',
-            'sql'   => '(SELECT mei_c.media_entry_id AS entry_id,
-                                COUNT(DISTINCT mf_c.id) AS file_count,
-                                COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count
-                         FROM media_entry_items mei_c
-                         JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
-                              AND mf_c.deleted_at IS NULL
-                         GROUP BY mei_c.media_entry_id)',
-            'on'    => 'cef.entry_id = mei_primary.media_entry_id',
-            'needs' => 'media_items',
-            'scope' => 'mei_c.media_entry_id = mei_primary.media_entry_id',
-        ],
-        // The same counts for a line of several episodes or tracks, over the files of all of them.
-        // Only such a line has a row, so a library pays for the few it holds.
-        'several_files'       => [
-            'alias' => 'csf',
             'sql'   => '(SELECT mep_c.media_item_id AS item_id,
                                 COUNT(DISTINCT mf_c.id) AS file_count,
                                 COUNT(DISTINCT CASE WHEN {{COUNTED_FILE_CARRIES_MEDIA}} THEN mf_c.id END) AS media_file_count
@@ -697,41 +682,25 @@ final class CalculatedFieldCatalog
                          JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
                          JOIN media_files mf_c ON mf_c.media_item_id = mei_c.media_item_id
                               AND mf_c.deleted_at IS NULL
-                         WHERE {{LINE_OF_SEVERAL}}
                          GROUP BY mep_c.media_item_id)',
-            'on'    => 'csf.item_id = mf.media_item_id',
+            'on'    => 'cef.item_id = mf.media_item_id',
             'needs' => '',
             'scope' => 'mep_c.media_item_id = mf.media_item_id',
         ],
-        // `item_count` counts the sets of episodes or tracks that hold the entry, each copy of a set
-        // once by its identity key, and a subtitle whose line names no video holds none. It is a
-        // group of its own, so a count of an entry's files does not wait for the keys.
+        // `item_count` counts the sets of episodes or tracks that hold an entry of the line, each copy
+        // of a set once by its identity key, and a subtitle whose line names no video holds none. It is
+        // a group of its own, so a count of the files does not wait for the keys.
         'entry_items'         => [
             'alias' => 'cei',
-            'sql'   => '(SELECT mei_c.media_entry_id AS entry_id,
-                                COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
-                         FROM media_entry_items mei_c
-                         JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
-                         WHERE EXISTS (SELECT 1 FROM media_files mf_c
-                                        WHERE mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL)
-                         GROUP BY mei_c.media_entry_id)',
-            'on'    => 'cei.entry_id = mei_primary.media_entry_id',
-            'needs' => 'media_items',
-            'scope' => 'mei_c.media_entry_id = mei_primary.media_entry_id',
-        ],
-        // The same count for a line of several episodes or tracks, over all of them.
-        'several_items'       => [
-            'alias' => 'csi',
             'sql'   => '(SELECT mep_c.media_item_id AS item_id,
                                 COUNT(DISTINCT CASE WHEN {{ITEM_HOLDS_ITS_ENTRIES}} THEN {{IDENTITY_KEY}} END) AS item_count
                          FROM media_entry_items mep_c
                          JOIN media_entry_items mei_c ON mei_c.media_entry_id = mep_c.media_entry_id
                          JOIN media_items mi_c ON mi_c.id = mei_c.media_item_id
-                         WHERE {{LINE_OF_SEVERAL}}
-                           AND EXISTS (SELECT 1 FROM media_files mf_c
+                         WHERE EXISTS (SELECT 1 FROM media_files mf_c
                                         WHERE mf_c.media_item_id = mei_c.media_item_id AND mf_c.deleted_at IS NULL)
                          GROUP BY mep_c.media_item_id)',
-            'on'    => 'csi.item_id = mf.media_item_id',
+            'on'    => 'cei.item_id = mf.media_item_id',
             'needs' => '',
             'scope' => 'mep_c.media_item_id = mf.media_item_id',
         ],
@@ -1093,22 +1062,22 @@ final class CalculatedFieldCatalog
             'label'   => 'Files on This Episode / Track',
             'help'    => 'Counts the files of one episode or track, its subtitles and NFO files included. For a file that holds several episodes, it counts the files of all of them.',
             'type'    => 'integer',
-            'derived' => 'entry_files+several_files',
-            'sql'     => 'COALESCE(csf.file_count, cef.file_count, 0)',
+            'derived' => 'entry_files',
+            'sql'     => 'COALESCE(cef.file_count, 0)',
         ],
         'calc_entry.media_file_count'               => [
             'label'   => 'Media Files on This Episode / Track',
             'help'    => 'Counts the video or audio files of one episode or track, so 2 means two copies or two parts. For a file that holds several episodes, it counts the files of all of them. To find such a file, use ' . NameMark::OPEN . 'Episodes in File' . NameMark::CLOSE . '.',
             'type'    => 'integer',
-            'derived' => 'entry_files+several_files',
-            'sql'     => 'COALESCE(csf.media_file_count, cef.media_file_count, 0)',
+            'derived' => 'entry_files',
+            'sql'     => 'COALESCE(cef.media_file_count, 0)',
         ],
         'calc_entry.item_count'                     => [
             'label'   => 'Items on This Episode / Track',
             'help'    => 'Counts the different sets of episodes or tracks that hold this one, so 2 means that one file holds it alone and another holds it together with other episodes. For a file that holds several episodes, it counts the sets that hold any of them.',
             'type'    => 'integer',
-            'derived' => 'entry_items+several_items',
-            'sql'     => 'COALESCE(csi.item_count, cei.item_count, 0)',
+            'derived' => 'entry_items',
+            'sql'     => 'COALESCE(cei.item_count, 0)',
         ],
 
         // General
@@ -1777,7 +1746,6 @@ final class CalculatedFieldCatalog
             self::COMPANION_ITEM_KIND => "'" . MediaItemKind::COMPANION . "'",
             self::FIRST_LINK_IN_VOLUME => '(mei_c.position = 1 OR NOT EXISTS (SELECT 1 FROM media_entry_items meb_c JOIN media_entries mbe_c ON mbe_c.id = meb_c.media_entry_id'
                 . ' WHERE meb_c.media_item_id = mei_c.media_item_id AND meb_c.position < mei_c.position AND mbe_c.media_volume_id = me_c.media_volume_id))',
-            self::LINE_OF_SEVERAL => 'EXISTS (SELECT 1 FROM media_entry_items mes_c WHERE mes_c.media_item_id = mep_c.media_item_id AND mes_c.position > 1)',
             self::MAX_HEIGHT_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('_cvm'),
             self::COUNTED_TRACK_IS_VIDEO => MainVideoStream::sqlCondition('mv_c'),
         ]);

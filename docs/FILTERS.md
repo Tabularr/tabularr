@@ -602,8 +602,8 @@ episode, so a file of three episodes with no copy is 1 there and 3 in *Episodes 
 `FileIdentityFieldsTest` holds every case.
 
 The counts of `calc_entry` read the files of every episode the line holds, so a file of S01E02-E03
-counts the files of both. `entry_files` and `entry_items` group them by entry, and `several_files` and
-`several_items` hold one row for each line of several entries, which the field reads first. The sums
+counts the files of both. `entry_files` and `entry_items` hold one row for each line, which a file finds
+by its own `media_item_id`. The sums
 and averages of `calc_volume` read a file at its first link to the season, so a file counts once in
 each season it holds episodes of. *Title Total Duration* and *Items in Title* group by what a line
 holds at each link, `SameIdentitySql::heldKey()`, so an episode counts once whether a copy, a double,
