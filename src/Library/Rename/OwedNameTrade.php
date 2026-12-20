@@ -95,6 +95,12 @@ final readonly class OwedNameTrade
         ];
     }
 
+    /** Whether the row holds only files beside videos that keep their names, see {@see NameTrades::hold()}, and has none trade names. */
+    public function isHoldAlone(): bool
+    {
+        return array_all($this->members, static fn(NameTradeMember $member): bool => $member->oldPath === $member->newPath);
+    }
+
     /**
      * Every path the trade reads or moves, which no other run works on meanwhile.
      *

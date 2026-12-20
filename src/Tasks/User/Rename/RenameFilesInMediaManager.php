@@ -12,7 +12,6 @@ use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\RemoteRenameWait;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -159,7 +158,7 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename implements Re
         RenamedNameFitter               $renamedNameFitter,
         private readonly TaskRunOptions $taskRunOptions,
         StoppedMoveLibraryRows          $libraryRows,
-        private readonly NameTrades     $nameTrades,
+        NameTrades                      $nameTrades,
         private readonly ShortenedFileNameRepository $shortenedNames,
         private readonly KeptOrderRepository $keptOrders,
         private readonly MediaManagerScanSyncs $scanSyncs,
@@ -223,13 +222,14 @@ class RenameFilesInMediaManager extends AbstractMediaManagerRename implements Re
         if ($moves === []) {
             return null;
         }
-        // Sonarr's Manual Import deletes the subtitles and other files it knows of beside each file it moves.
-        $done = $this->nameTrades->without(
-            array_map(strval(...), array_keys($moves)),
-            static fn(): Result => $renamer->moveToEpisodes($title, $moves),
-            static fn(Result $answer): bool => $answer->isRuntimeFailure(),
-        )->log($this->resultHandler, __METHOD__);
+        // Sonarr's Manual Import deletes the subtitles and other files it knows of beside each file it
+        // moves, and its next library scan ties the ones it finds to the video whose episode they name.
+        $held = $this->holdSidecars(array_map(strval(...), array_keys($moves)))->log($this->resultHandler, __METHOD__);
+        $done = $held->isFailure() ? $held : $renamer->moveToEpisodes($title, $moves)->log($this->resultHandler, __METHOD__);
         if ($done->isFailure()) {
+            // Without an answer, Sonarr may still move the files, so the files beside them go on waiting.
+            $this->releaseHeldSidecars($done->isRuntimeFailure());
+
             return TaskSkip::of(self::NOT_MOVED)->withDetail(FileReportDetail::output($done->getMessage()));
         }
         $this->moved = true;

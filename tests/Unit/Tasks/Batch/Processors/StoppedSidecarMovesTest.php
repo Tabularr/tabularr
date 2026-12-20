@@ -488,6 +488,7 @@ final class StoppedSidecarMovesTest extends TestCase
                 [new NameTradeMember($path(1), $path(2), false), new NameTradeMember($path(2), $path(1), false)],
                 static fn(): Result => $transfer->rename($path(2), $path(1)),
             )->getMessage();
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
         } catch (\RuntimeException $e) {
             $stopped = $e->getMessage();
         }

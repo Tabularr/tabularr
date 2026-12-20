@@ -20,8 +20,8 @@ use App\Core\Utils\ResultHandler;
  * Has the files of a ring trade names, where each file takes the name the next one has and the last
  * takes the name of the first, such as two files that swap names.
  *
- * No order of renames frees the first name, so the first file waits under a name that ends in
- * {@see TempDirectoryNames::TRADING_NAMES_SUFFIX} while the others are renamed, the last one first. A
+ * No order of renames frees the first name, so the first file waits in a hidden folder beside it, see
+ * {@see TempDirectoryNames::TRADING_NAMES_SUFFIX}, while the others are renamed, the last one first. A
  * media manager renames only a file that is at the path it knows, so when one renames the first file
  * too, the last file then waits while the first is back at its old path for its own rename. Every
  * rename a media manager makes therefore moves the bytes its record is about, and no file of the
@@ -34,9 +34,10 @@ use App\Core\Utils\ResultHandler;
  * fails uses it at once, and the next run of a task that writes files uses it for a run that was
  * stopped, see {@see \App\Tasks\Batch\Processors\StoppedNameTrades}.
  *
- * {@see without()} puts only the files beside the videos aside while something else runs, because
- * Sonarr's Manual Import deletes the subtitles and other files it knows of beside a file it moves to
- * another episode.
+ * {@see hold()} puts only the files beside videos aside, until {@see release()} gives them the name their
+ * video has in the end. Sonarr's Manual Import deletes the subtitles and other files it knows of beside a
+ * file it moves to another episode, and Sonarr's next library scan counts each one it finds as a file of
+ * the video that has the episode in its name now, so Sonarr would rename it with that other video.
  */
 class NameTrades
 {
@@ -58,9 +59,10 @@ class NameTrades
      *
      * @param non-empty-list<NameTradeMember> $members Each takes the name of the next, and the last that of the first.
      * @param \Closure(int): Result<mixed> $rename
+     * @param HeldSidecars|null $held What waits beside the members already, which the trade gives their new names.
      * @return Result<NameTradeEnd>
      */
-    public function carryOut(array $members, \Closure $rename): Result
+    public function carryOut(array $members, \Closure $rename, ?HeldSidecars $held = null): Result
     {
         $count = count($members);
         $offset = array_find_key($members, static fn(NameTradeMember $member): bool => $member->byApp) ?? 0;
@@ -71,6 +73,12 @@ class NameTrades
         }
         $id = $written->getValue();
         $trade = new OwedNameTrade($id, $turned, [], [], ProcessIdentity::none(), 0);
+        $taken = $held === null ? null : $this->takeOver($trade, $held)->log($this->resultHandler, __METHOD__);
+        if ($taken?->isFailure() === true) {
+            $this->owedTrades->delete($id)->log($this->resultHandler, __METHOD__);
+
+            return Result::databaseFailure('The trade of names could not be written down, so no file was renamed')->withCause($taken)->withCategory(LogCategory::forClass(self::class));
+        }
         $sidecars = [];
         $failure = null;
         $ended = false;
@@ -141,23 +149,21 @@ class NameTrades
             return $renamed;
         }
         $back = $this->bringBack($trade, $last, $members[$last]->newPath);
+        $sidecars[$last] = $back->isSuccess() ? $back->getValue() : [];
 
         return $back->isSuccess() ? null : $back;
     }
 
     /**
-     * Runs `$during` while the subtitles, the other files, and the folders beside the videos wait under
-     * names no other app reads, and gives each its name back afterwards. When `$keeps` says that
-     * what ran may still go on, they wait for the next run of a task that writes files instead.
+     * Puts the subtitles, the other files, and the folders beside the videos aside, or gives null when
+     * there are none. A failure means that each one is where it was.
      *
-     * @template T
      * @param list<string> $videoPaths
-     * @param \Closure(): Result<T> $during
-     * @param \Closure(Result<T>): bool $keeps
-     * @return Result<T> What `$during` gave, or a failure when the files could not be put aside and it did not run.
+     * @return Result<HeldSidecars|null>
      */
-    public function without(array $videoPaths, \Closure $during, \Closure $keeps): Result
+    public function hold(array $videoPaths): Result
     {
+        $category = LogCategory::forClass(self::class);
         $members = [];
         foreach ($videoPaths as $path) {
             if ($this->beside($path) !== []) {
@@ -165,26 +171,138 @@ class NameTrades
             }
         }
         if ($members === []) {
-            return $during();
+            return Result::successWithNullableObject(null, HeldSidecars::class, 'No file is beside these videos.', LogLevel::Debug)->withCategory($category);
         }
-        $written = $this->owedTrades->write($members, ProcessIdentity::current(), time())->log($this->resultHandler, __METHOD__);
+        $written = $this->owedTrades->write($members, ProcessIdentity::current(), time());
         if ($written->isFailure()) {
-            return Result::databaseFailure('The files beside the videos could not be written down, so nothing was changed')->withCause($written)->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('The files beside the videos could not be written down, so nothing was changed')->withCause($written)->withCategory($category);
         }
         $trade = new OwedNameTrade($written->getValue(), $members, [], [], ProcessIdentity::none(), 0);
-        $result = null;
+        $failure = null;
+        $done = false;
         try {
             foreach (array_keys($members) as $place) {
                 $aside = $this->putAside($trade, $place, $members[$place]->oldPath, withVideo: false);
                 if ($aside->isFailure()) {
-                    return Result::fileSystemFailure('The files beside the videos could not be put aside, so nothing was changed')->withCause($aside)->withCategory(LogCategory::forClass(self::class));
+                    $failure = $aside;
+                    break;
                 }
             }
-
-            return $result = $during();
+            $done = $failure === null;
         } finally {
-            $this->end($trade, hold: $result !== null && $keeps($result));
+            if (!$done) {
+                $this->end($trade, hold: false);
+            }
         }
+
+        return $failure !== null
+            ? Result::fileSystemFailure('The files beside the videos could not be put aside, so nothing was changed')->withCause($failure)->withCategory($category)
+            : Result::successWithNullableObject(new HeldSidecars($trade), HeldSidecars::class, count($trade->asides) . ' files beside the videos put aside.', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * Writes down the path a video with held files is about to get, so a run stopped after its rename
+     * leaves the next run the name they take. A failure means that the caller does not rename it.
+     *
+     * @return Result<null>
+     */
+    public function aim(HeldSidecars $held, string $videoPath, string $newPath): Result
+    {
+        $place = $held->placeOf($videoPath);
+        if ($place === null) {
+            return Result::success('Nothing beside the video waits.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $trade = $held->trade;
+        $held->trade = new OwedNameTrade($trade->id, $trade->members, $trade->asides, [$place => $newPath] + $trade->back, $trade->writer, $trade->writtenAt);
+
+        return $this->owedTrades->update($trade->id, $held->trade->asides, $held->trade->back);
+    }
+
+    /**
+     * Gives the files that wait beside the video that had the path `$videoPath` the name it has now, and
+     * returns their moves from the names they had. The row goes with the last of them, and one that cannot
+     * be renamed now stays in it for the next run.
+     *
+     * @return list<SidecarMove>
+     */
+    public function release(HeldSidecars $held, string $videoPath, string $at): array
+    {
+        $place = $held->placeOf($videoPath);
+        $trade = $held->trade;
+        if ($place === null) {
+            return [];
+        }
+        $moves = [];
+        $left = [];
+        foreach ($trade->asides as $aside) {
+            if ($aside->member !== $place) {
+                $left[] = $aside;
+                continue;
+            }
+            $target = $this->freeName(self::besideOf($aside, $at), $aside->isFolder);
+            if (!$this->fileTransfer->isThere($aside->aside)) {
+                continue;
+            }
+            if ($this->move($aside->aside, $target, $aside->isFolder)->log($this->resultHandler, __METHOD__)->isFailure()) {
+                $left[] = $aside;
+                continue;
+            }
+            $moves[] = new SidecarMove($aside->home, $target, $aside->isFolder);
+        }
+        $held->trade = new OwedNameTrade($trade->id, $trade->members, $left, $trade->back, $trade->writer, $trade->writtenAt);
+        $this->keepOrDrop($held);
+
+        return $moves;
+    }
+
+    /** Gives every file that still waits the name it had, or leaves them all to the next run of a task that writes files. */
+    public function releaseRest(HeldSidecars $held, bool $toTheNextRun = false): void
+    {
+        if ($held->trade->asides !== []) {
+            $this->end($held->trade, $toTheNextRun);
+            $held->trade = new OwedNameTrade($held->trade->id, $held->trade->members, [], [], $held->trade->writer, $held->trade->writtenAt);
+        }
+    }
+
+    /**
+     * Has a trade of names hold what waits beside its members, and the row it waited in hold it no more.
+     * The trade's row is written first, so a stop between the two leaves both naming the same files, and
+     * the one that is finished first gives them their names.
+     *
+     * @return Result<null>
+     */
+    private function takeOver(OwedNameTrade &$trade, HeldSidecars $held): Result
+    {
+        $asides = [];
+        $left = [];
+        foreach ($held->trade->asides as $aside) {
+            $path = $held->trade->members[$aside->member]->oldPath ?? '';
+            $place = array_find_key($trade->members, static fn(NameTradeMember $member): bool => $member->oldPath === $path);
+            if ($place === null) {
+                $left[] = $aside;
+            } else {
+                $asides[] = new NameTradeAside($place, $aside->home, $aside->aside, $aside->videoHome, $aside->isFolder);
+            }
+        }
+        if ($asides === []) {
+            return Result::success('Nothing beside the members waits.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $trade = new OwedNameTrade($trade->id, $trade->members, $asides, $trade->back, $trade->writer, $trade->writtenAt);
+        $written = $this->owedTrades->update($trade->id, $trade->asides, $trade->back);
+        if ($written->isFailure()) {
+            return $written;
+        }
+        $held->trade = new OwedNameTrade($held->trade->id, $held->trade->members, $left, $held->trade->back, $held->trade->writer, $held->trade->writtenAt);
+        $this->keepOrDrop($held);
+
+        return $written;
+    }
+
+    /** Writes down what still waits, or deletes the row when nothing does. */
+    private function keepOrDrop(HeldSidecars $held): void
+    {
+        $trade = $held->trade;
+        ($trade->asides === [] ? $this->owedTrades->delete($trade->id) : $this->owedTrades->update($trade->id, $trade->asides, $trade->back))->log($this->resultHandler, __METHOD__);
     }
 
     /** Gives every file of a trade of this process a name and ends its row, or leaves it to the next run. */
@@ -200,10 +318,10 @@ class NameTrades
         }
         $this->owedTrades->takeOver($trade->id, ProcessIdentity::current(), ProcessIdentity::none())->log($this->resultHandler, __METHOD__);
         $this->logger->info(sprintf(
-            'These files wait under names that end in %s, because %s, and the next run of a task that changes files gives them their names back: %s.',
+            'These files wait in a hidden folder beside their video whose name ends in %s, because %s, and the next run of a task that changes files puts them back: %s.',
             TempDirectoryNames::TRADING_NAMES_SUFFIX,
             $end->why ?? 'they could not be renamed now',
-            implode(', ', array_map(static fn(NameTradeAside $aside): string => LogText::path($aside->home), self::waiting($trade))),
+            implode(', ', array_map(static fn(NameTradeAside $aside): string => LogText::path($aside->home), $this->waiting($trade))),
         ), LogCategory::forClass(self::class));
 
         return $end;
@@ -230,16 +348,21 @@ class NameTrades
             return new NameTradeEnd($at, finished: false, why: 'the folder ' . LogText::path($folders[0]) . ' cannot be read now');
         }
         $waits = [];
-        foreach (self::waiting($trade) as $aside) {
+        foreach ($this->waiting($trade) as $aside) {
             if ($aside->isVideo()) {
                 $waits[$aside->member] = $aside;
             }
         }
-        $isTaken = static fn(int $slot): bool => self::isThere($members[$slot]->oldPath) || self::isThere($members[$slot === 0 ? $last : $slot - 1]->newPath);
+        $isTaken = fn(int $slot): bool => $this->fileTransfer->isThere($members[$slot]->oldPath) || $this->fileTransfer->isThere($members[$slot === 0 ? $last : $slot - 1]->newPath);
         $forward = [];
         if ($waits === []) {
-            // Nothing waits but files beside the videos, so every video is where the trade left it.
-            if (isset($trade->back[$last]) || ($members[0]->byApp && isset($trade->back[0]))) {
+            // Nothing waits but files beside the videos, so every video is where the trade left it, or, for
+            // files that only waited for their videos, at the name it was about to get when one is there.
+            if ($trade->isHoldAlone()) {
+                foreach ($trade->back as $place => $path) {
+                    $at[$place] = $this->fileTransfer->isThere($path) ? $path : $at[$place];
+                }
+            } elseif (isset($trade->back[$last]) || ($members[0]->byApp && isset($trade->back[0]))) {
                 $at = array_map(static fn(NameTradeMember $member): string => $member->newPath, $members);
             }
         } elseif (isset($waits[0]) && !isset($waits[$last]) && !$isTaken(0)) {
@@ -278,8 +401,8 @@ class NameTrades
                 $movedByApp[] = $place;
             }
         }
-        foreach (self::waiting($trade) as $aside) {
-            if ($aside->isVideo() || isset($waits[$aside->member]) && !self::isThere($at[$aside->member])) {
+        foreach ($this->waiting($trade) as $aside) {
+            if ($aside->isVideo() || isset($waits[$aside->member]) && !$this->fileTransfer->isThere($at[$aside->member])) {
                 continue;
             }
             $target = $this->freeName(self::besideOf($aside, $at[$aside->member]), $aside->isFolder);
@@ -289,6 +412,12 @@ class NameTrades
             }
             $sidecars[$aside->member][] = new SidecarMove($aside->home, $target, $aside->isFolder);
         }
+
+        // A run stopped between its last move and the removal of the folder leaves that folder empty.
+        $this->fileTransfer->removeCreatedFolders(array_values(array_filter(
+            array_map(static fn(NameTradeAside $aside): string => dirname($aside->aside), $trade->asides),
+            static fn(string $folder): bool => is_dir(WindowsLongPath::forPhp($folder)),
+        )));
 
         return new NameTradeEnd($at, $sidecars, array_values(array_unique($movedByApp)), finished: $finished, why: $finished ? null : 'a file could not be renamed now');
     }
@@ -304,7 +433,7 @@ class NameTrades
         $mark = TempDirectoryNames::uniqueSegment();
         $asides = [];
         foreach ([...$this->beside($videoPath), ...($withVideo ? [new SidecarMove($videoPath, $videoPath)] : [])] as $file) {
-            $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(dirname($file->oldPath), TempDirectoryNames::tradingName(basename($file->oldPath), $mark)), $videoPath, $file->isFolder);
+            $asides[] = new NameTradeAside($place, $file->oldPath, PathNormalizer::join(TempDirectoryNames::tradingNamesFolder(dirname($file->oldPath), $mark), basename($file->oldPath)), $videoPath, $file->isFolder);
         }
         $trade = new OwedNameTrade($trade->id, $trade->members, [...$trade->asides, ...$asides], $trade->back, $trade->writer, $trade->writtenAt);
         $written = $this->owedTrades->update($trade->id, $trade->asides, $trade->back);
@@ -385,16 +514,9 @@ class NameTrades
      *
      * @return list<NameTradeAside>
      */
-    private static function waiting(OwedNameTrade $trade): array
+    private function waiting(OwedNameTrade $trade): array
     {
-        return array_values(array_filter($trade->asides, static fn(NameTradeAside $aside): bool => self::isThere($aside->aside)));
-    }
-
-    private static function isThere(string $path): bool
-    {
-        clearstatcache(true, WindowsLongPath::forPhp($path));
-
-        return file_exists(WindowsLongPath::forPhp($path)) || is_link(WindowsLongPath::forPhp($path));
+        return array_values(array_filter($trade->asides, fn(NameTradeAside $aside): bool => $this->fileTransfer->isThere($aside->aside)));
     }
 
     /**
@@ -404,7 +526,7 @@ class NameTrades
     private function freeName(string $path, bool $isFolder): string
     {
         $free = $path;
-        for ($number = 2; self::isThere($free); $number++) {
+        for ($number = 2; $this->fileTransfer->isThere($free); $number++) {
             $extension = pathinfo($path, PATHINFO_EXTENSION);
             $free = PathNormalizer::join(dirname($path), $isFolder || $extension === '' ? basename($path) . '.' . $number : SidecarFiles::stem(basename($path)) . '.' . $number . '.' . $extension);
         }
@@ -415,7 +537,11 @@ class NameTrades
         return $free;
     }
 
-    /** @return Result<mixed> */
+    /**
+     * Moves a file or folder aside or back, and removes the folder it waited in once that holds nothing.
+     *
+     * @return Result<mixed>
+     */
     private function move(string $from, string $to, bool $isFolder): Result
     {
         if (!is_dir(WindowsLongPath::forPhp(dirname($to)))) {
@@ -425,7 +551,12 @@ class NameTrades
             }
         }
 
-        return $isFolder ? $this->fileTransfer->renameFolder($from, $to) : $this->fileTransfer->rename($from, $to);
+        $moved = $isFolder ? $this->fileTransfer->renameFolder($from, $to) : $this->fileTransfer->rename($from, $to);
+        if ($moved->isSuccess() && TempDirectoryNames::isInTradingNamesFolder(dirname($from))) {
+            $this->fileTransfer->removeCreatedFolders([dirname($from)]);
+        }
+
+        return $moved;
     }
 
     private static function summary(NameTradeEnd $end): string

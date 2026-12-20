@@ -6,6 +6,7 @@ namespace Tests\Unit\Library\Rename;
 
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\Result;
+use App\Library\Rename\HeldSidecars;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\NameTrades;
 use App\Library\Rename\OwedNameTrade;
@@ -146,9 +147,27 @@ final class NameTradesTest extends TestCase
             #[\Override]
             public function rename(string $source, string $destination): Result
             {
-                return str_ends_with($source, 'E01.mkv') && TempDirectoryNames::isTradingName($destination)
+                return str_ends_with($source, 'E01.mkv') && TempDirectoryNames::isInTradingNamesFolder($destination)
                     ? Result::fileSystemFailure('another program has it open')
                     : $this->real->rename($source, $destination);
+            }
+
+            #[\Override]
+            public function isThere(string $path): bool
+            {
+                return $this->real->isThere($path);
+            }
+
+            #[\Override]
+            public function createDirectory(string $directory, string $what = 'folder'): Result
+            {
+                return $this->real->createDirectory($directory, $what);
+            }
+
+            #[\Override]
+            public function removeCreatedFolders(array $folders): array
+            {
+                return $this->real->removeCreatedFolders($folders);
             }
 
             #[\Override]
@@ -165,21 +184,65 @@ final class NameTradesTest extends TestCase
         $this->assertTraded(2, false);
     }
 
-    public function testTheFilesBesideVideosWaitWhileSomethingElseRuns(): void
+    /** Every video of a batch gets its new name, one after another, with what waited beside it. */
+    public function testTheFilesBesideVideosWaitUntilEachVideoHasItsName(): void
     {
         $this->ring(2);
-        $seen = [];
+        $trades = $this->owed->trades();
 
-        $answer = $this->owed->trades()->without([$this->path(1), $this->path(2)], function () use (&$seen): Result {
-            $seen = array_values(array_filter($this->names(), static fn(string $name): bool => !TempDirectoryNames::isTradingName($name)));
+        $held = $this->held([1, 2]);
 
-            return Result::success('moved');
-        }, static fn(): bool => false);
+        self::assertSame(['E01.mkv', 'E02.mkv', 'Subs'], array_values(array_filter($this->names(), static fn(string $name): bool => !TempDirectoryNames::isInTradingNamesFolder($name))));
+        self::assertTrue($held->holds($this->path(1)));
+        self::assertTrue($trades->aim($held, $this->path(1), $this->folder . '/New.mkv')->isSuccess());
+        rename($this->path(1), $this->folder . '/New.mkv');
+        $moves = $trades->release($held, $this->path(1), $this->folder . '/New.mkv');
+        self::assertSame([$this->folder . '/E01.en.srt', $this->folder . '/New.en.srt'], [$moves[0]->oldPath, $moves[0]->newPath]);
+        self::assertCount(4, $moves);
+        self::assertFalse($held->holds($this->path(1)));
+        self::assertSame('other subtitle 1', file_get_contents($this->folder . '/Subs/New/en.srt'));
+        self::assertSame(1, $this->owed->count());
+        $trades->releaseRest($held);
+        self::assertSame('subtitle 2', file_get_contents($this->folder . '/E02.en.srt'));
+        self::assertSame(0, $this->owed->count());
+    }
 
-        self::assertTrue($answer->isSuccess());
-        self::assertSame('moved', $answer->getMessage());
-        self::assertSame(['E01.mkv', 'E02.mkv', 'Subs'], $seen);
-        $this->assertTraded(2, false);
+    /** @return iterable<string, array{bool}> */
+    public static function renamedOrNot(): iterable
+    {
+        yield 'the video has its new name' => [true];
+        yield 'the video kept its name' => [false];
+    }
+
+    /** A run stopped around the rename of a video leaves the next run the name its files take. */
+    #[DataProvider('renamedOrNot')]
+    public function testTheNextRunGivesWhatWaitsTheNameItsVideoHas(bool $renamed): void
+    {
+        $this->ring(1);
+        $held = $this->held([1]);
+        self::assertTrue($this->owed->trades()->aim($held, $this->path(1), $this->folder . '/New.mkv')->isSuccess());
+        if ($renamed) {
+            rename($this->path(1), $this->folder . '/New.mkv');
+        }
+
+        self::assertTrue($this->owed->trades()->finish($this->waiting()[0])->finished);
+
+        self::assertSame('subtitle 1', file_get_contents($this->folder . ($renamed ? '/New.en.srt' : '/E01.en.srt')));
+    }
+
+    public function testATradeOfNamesTakesWhatWaitsAlong(): void
+    {
+        $members = $this->ring(3);
+        $held = $this->held([1, 2, 3]);
+
+        $end = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), $held);
+
+        self::assertTrue($end->isSuccess());
+        self::assertNull($end->getValue()->failure);
+        // The media manager's stand-in moved what is beside the first file itself, once it was back at its old name.
+        self::assertSame([0, 4, 4], array_map(static fn(array $moves): int => count(array_filter($moves, static fn(\App\Library\Rename\SidecarMove $move): bool => $move->oldPath !== $move->newPath)), $end->getValue()->sidecars));
+        self::assertFalse($held->holds($this->path(1)));
+        $this->assertTraded(3, true);
         self::assertSame(0, $this->owed->count());
     }
 
@@ -187,9 +250,8 @@ final class NameTradesTest extends TestCase
     {
         $this->ring(2);
 
-        $answer = $this->owed->trades()->without([$this->path(1)], static fn(): Result => Result::runtimeFailure('no answer'), static fn(Result $answer): bool => $answer->isRuntimeFailure());
+        $this->owed->trades()->releaseRest($this->held([1]), toTheNextRun: true);
 
-        self::assertTrue($answer->isRuntimeFailure());
         self::assertFileDoesNotExist($this->folder . '/E01.en.srt');
         $waiting = $this->waiting();
         self::assertSame(0, $waiting[0]->writer->pid, 'the row belongs to no process, so the next run takes it');
@@ -201,26 +263,26 @@ final class NameTradesTest extends TestCase
     {
         file_put_contents($this->path(1), 'video 1');
 
-        $answer = $this->owed->trades()->without([$this->path(1)], fn(): Result => Result::successWithInt($this->owed->count()), static fn(): bool => false);
+        $held = $this->owed->trades()->hold([$this->path(1)]);
 
-        self::assertTrue($answer->isSuccess());
-        self::assertSame(0, $answer->getValue());
+        self::assertTrue($held->isSuccess());
+        self::assertNull($held->getValue());
+        self::assertSame(0, $this->owed->count());
     }
 
     public function testAFileThatTookANameMeanwhileIsNotReplaced(): void
     {
         $logger = new SpyLogger();
-        $answer = $this->owed->trades(logger: $logger)->without([$this->ringOfOne()], function (): Result {
-            file_put_contents($this->folder . '/E01.nfo', 'written meanwhile');
+        $this->ring(1);
+        $held = $this->held([1]);
+        file_put_contents($this->folder . '/E01.nfo', 'written meanwhile');
 
-            return Result::success();
-        }, static fn(): bool => false);
+        $this->owed->trades(logger: $logger)->releaseRest($held);
 
-        self::assertTrue($answer->isSuccess());
         self::assertNotSame([], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
         self::assertSame('written meanwhile', file_get_contents($this->folder . '/E01.nfo'));
         self::assertSame('nfo 1', file_get_contents($this->folder . '/E01.2.nfo'));
-        self::assertSame([], array_values(array_filter($this->names(), TempDirectoryNames::isTradingName(...))));
+        self::assertSame([], array_values(array_filter($this->names(), TempDirectoryNames::isInTradingNamesFolder(...))));
     }
 
     public function testADiskThatIsAwayKeepsTheTradeForALaterRun(): void
@@ -238,11 +300,14 @@ final class NameTradesTest extends TestCase
         $this->assertTraded(2, false);
     }
 
-    private function ringOfOne(): string
+    /** @param list<int> $numbers */
+    private function held(array $numbers): HeldSidecars
     {
-        $this->ring(1);
+        $held = $this->owed->trades()->hold(array_map($this->path(...), $numbers));
+        self::assertTrue($held->isSuccess(), $held->getMessage());
+        self::assertNotNull($held->getValue());
 
-        return $this->path(1);
+        return $held->getValue();
     }
 
     /**
@@ -265,6 +330,7 @@ final class NameTradesTest extends TestCase
         $stopped = null;
         try {
             $this->carryOut($this->owed->trades(FileTransferFactory::stoppingAfterMoves($moves)), $members);
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
         } catch (\RuntimeException $e) {
             $stopped = $e->getMessage();
         }
@@ -331,7 +397,7 @@ final class NameTradesTest extends TestCase
             }
             self::assertSame('other subtitle ' . $number, @file_get_contents($this->folder . '/Subs/E0' . $at . '/en.srt'));
         }
-        self::assertSame([], array_values(array_filter($this->names(), TempDirectoryNames::isTradingName(...))), 'no file waits under another name');
+        self::assertSame([], array_values(array_filter($this->names(), TempDirectoryNames::isInTradingNamesFolder(...))), 'no file waits under another name');
         self::assertCount($count * 4 + 1, $this->names());
         self::assertCount($count, array_diff((array) scandir($this->folder . '/Subs'), ['.', '..']));
     }

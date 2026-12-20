@@ -10,7 +10,6 @@ use App\Core\Files\FolderCase;
 use App\Core\Files\FolderListing;
 use App\Core\Files\LongNameMode;
 use App\Core\Files\LongNamePolicy;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -129,8 +128,7 @@ class SidecarFiles
         $sidecars = [];
         foreach ($folderNames as $name) {
             $key = FolderCase::key($name, $ignoreCase);
-            // A file that waits while files trade names starts with the name it had, and is nobody's sidecar.
-            if ($key === $videoKey || self::isMainFile($name) || !self::startsWithStem($key, $stem) || TempDirectoryNames::isTradingName($name)) {
+            if ($key === $videoKey || self::isMainFile($name) || !self::startsWithStem($key, $stem)) {
                 continue;
             }
             foreach ($rivals as $rival) {
