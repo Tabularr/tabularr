@@ -18,9 +18,10 @@ final readonly class EmbeddedTextManifest
     /**
      * The version of what an extraction keeps. A manifest of another version is not read, so its
      * video is extracted again when asked for. Version 3 keeps every time on the clock the player
-     * shows the video on, which version 2 did not for an MKV whose clock starts far from 0.
+     * shows the video on, which version 2 did not for an MKV whose clock starts far from 0, and
+     * version 4 keeps the text a task reads to write an edited track back.
      */
-    public const int VERSION = 3;
+    public const int VERSION = 4;
 
     /** @param list<EmbeddedTextTrack> $tracks */
     private function __construct(

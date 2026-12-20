@@ -47,9 +47,9 @@ final readonly class MediaManagerFiles
      */
     public function runCouldNotRead(string $path): bool
     {
-        $manager = $this->managerName($path);
+        $manager = $this->pathContexts->contextFor($path);
 
-        return $manager !== null && $this->runWatch?->couldNotRead($manager) === true;
+        return $manager !== null && $this->runWatch?->couldNotRead($manager->connectionKey) === true;
     }
 
     /**

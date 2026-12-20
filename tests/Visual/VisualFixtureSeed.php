@@ -145,6 +145,9 @@ final class VisualFixtureSeed
                 // the settings-page walk would find the developer link missing and quietly photograph
                 // one page fewer, which is the failure that walk exists to prevent.
                 'development_mode' => true,
+                // A new install starts read only, which turns off every button that changes a file, so the
+                // steps those buttons open could not be photographed or measured.
+                'library_read_only' => false,
                 // Photographs Settings → Script Tasks with its list, which a new install does not show.
                 'script_tasks_enabled' => true,
                 // Turns the login page on WITHOUT gating anything else. `GET /login` redirects to `/`

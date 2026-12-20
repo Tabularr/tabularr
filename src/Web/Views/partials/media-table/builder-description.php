@@ -12,6 +12,8 @@ use App\Web\Presenters\ViewEscape;
  */
 $descriptionId = ViewEscape::escape($builderKind) . '-builder-description';
 ?>
-<label class="shared-builder-field-label" for="<?= $descriptionId ?>">Description</label>
-<input type="text" id="<?= $descriptionId ?>" class="control control--sm shared-builder-description"
-       maxlength="<?= PresetLimits::DESCRIPTION_LENGTH ?>" placeholder="<?= PresetLimits::DESCRIPTION_PLACEHOLDER ?>" autocomplete="off">
+<div class="shared-builder-header-description">
+    <label class="shared-builder-field-label" for="<?= $descriptionId ?>">Description</label>
+    <input type="text" id="<?= $descriptionId ?>" class="control control--sm shared-builder-description"
+           maxlength="<?= PresetLimits::DESCRIPTION_LENGTH ?>" placeholder="<?= PresetLimits::DESCRIPTION_PLACEHOLDER ?>" autocomplete="off">
+</div>

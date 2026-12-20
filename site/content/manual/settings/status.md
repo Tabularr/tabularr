@@ -25,22 +25,22 @@ Come here when the top bar shows a warning badge, or when something stopped work
 
 ## Health
 
-Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. An item with more to say, such as what fails until a connection answers again, has a help icon after its sentence. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
+Each item is a problem Tabularr checked for and found, with a sentence on what it affects and a link to the page where you fix it. An item with more to say, such as what fails until a connection is available again, has a help icon after its sentence. The top bar's badge counts the same items. An item clears by itself once its cause is gone, usually within a minute.
 
 A blue item is a reminder rather than a problem. It names a choice you may keep on purpose, such as using Tabularr without a password on a network you trust, or running an older version while a newer one is out, and you can dismiss it. The top bar's badge doesn't count a reminder as a problem: it counts the problems alone, and while only reminders are listed it shows their count in blue. The line under *Health* counts the reminders apart from the items that need attention.
 
-A gray item says that Tabularr could not check something, because a check could not read what it looks at, such as its record of the connections that stopped answering. Nobody knows then whether that problem is there, so the page never says that no problems were detected while a gray item is listed. Its link opens {page:Settings.Events}, which shows why the read failed, and the item goes away by itself once the read works again. While only gray items are listed, the top bar's badge shows their count in gray.
+A gray item says that Tabularr could not check something, because a check could not read what it looks at, such as its record of the connections that are unavailable. Nobody knows then whether that problem is there, so the page never says that no problems were detected while a gray item is listed. Its link opens {page:Settings.Events}, which shows why the read failed, and the item goes away by itself once the read works again. While only gray items are listed, the top bar's badge shows their count in gray.
 
 The green line that says no problems were detected means that every check ran and found nothing. When you dismissed an item that is still there, the page says how many dismissed items it hides instead, because a dismissed item is still a problem.
 
 The checks cover, among others:
 
 - A library folder that doesn't exist, that Windows doesn't let Tabularr open, or that can't be read or written to.
-- A connection that stopped answering, named with the time it stopped, or one that has no API key. What the connection's check found is on {page:Settings.Connections}, which the item's link opens.
+- A connection that is unavailable, because it stopped answering or refused its API key, named with the time since when, or one that has no API key. What the connection's check found is on {page:Settings.Connections}, which the item's link opens.
 - A metadata provider such as TMDB that refused its key, or kept answering 429 Too Many Requests, in its last pass. The item clears after a pass that finishes without that happening.
 - An update feed whose signature doesn't check out.
 - A newer release of Tabularr, as a reminder that names the new version and the one you run. Its link opens the release notes on the website in a new tab. A dismissed reminder comes back when a still newer release is found, and it goes away once you install the update.
-- A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer. A run whose only problem is a connection that stopped answering isn't listed, because the list already names that connection.
+- A task that failed or finished with errors, and one that failed only because a server on the internet didn't answer. A run whose only problem is a connection that the list names as unavailable isn't listed. One that met the problem first is listed for a few minutes, until Tabularr's own checks find the connection unavailable, and it isn't listed again once the connection is back.
 - The trash or [Staged Files](../tasks/staged-files.md) past the size you set on {page:Settings.Trash} and {page:Settings.Tasks}. Until the trash is measured, its item is gray, and its link opens *Storage*, where *Measure Now* measures it.
 - A media tool that doesn't work, and one of Tabularr's own folders it can't write to.
 - One of Tabularr's own folders where it can add files but can't delete them. The item names the folder and says what that stops there, such as that backups older than the number you chose to keep are never removed, so the folder keeps growing until the disk is full.

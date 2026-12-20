@@ -77,7 +77,7 @@ final class RecentChangesSyncSystemTask implements ExecutableTask
             $only,
         );
         $outcome->scheduleOff = $this->scheduleIsOff();
-        $closing = new SystemTaskOutcome($outcome->sentence(), $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors(), count: self::countOf($outcome), onlyUnavailableConnections: $outcome->hasErrors() && $this->sync->namesOnlyUnavailable($outcome));
+        $closing = new SystemTaskOutcome($outcome->sentence(), $outcome->didWork() || $outcome->hasErrors(), $outcome->hasErrors(), count: self::countOf($outcome), onlyOutages: $this->sync->onlyOutages($outcome));
         $message = $closing->terminalMessage();
         if ($outcome->stopped) {
             return Result::runtimeFailure($message)->withCategory(LogCategory::forClass(self::class));

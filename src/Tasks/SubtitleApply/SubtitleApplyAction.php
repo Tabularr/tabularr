@@ -15,6 +15,7 @@ use App\Tasks\User\Subtitles\ConvertAssToSrt;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\ConvertVttToSrt;
 use App\Tasks\User\Subtitles\CoverBurnedInSubtitles;
+use App\Tasks\User\Subtitles\EditEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\EditSubtitleFiles;
 use App\Tasks\User\Subtitles\EditSubtitleTracksInStagedFiles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
@@ -61,8 +62,7 @@ enum SubtitleApplyAction: string
             self::Name => $external ? RenameSubtitles::class : EditTracks::class,
             self::Clean => $external ? CleanSubtitleFiles::class : CleanEmbeddedSubtitles::class,
             self::Fix => $external ? FixSubtitleFiles::class : FixEmbeddedSubtitles::class,
-            // An embedded track has no task of its own, and the gates refuse it.
-            self::Edit => EditSubtitleFiles::class,
+            self::Edit => $external ? EditSubtitleFiles::class : EditEmbeddedSubtitles::class,
             self::Sync => $external ? SyncSubtitleFiles::class : SyncEmbeddedSubtitles::class,
             self::Convert => $external ? ConvertSubtitles::class
                 : ($format === SubtitleFormat::WebVtt ? ConvertVttToSrt::class : ConvertAssToSrt::class),

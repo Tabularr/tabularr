@@ -7,8 +7,10 @@ namespace App\MediaProcessing\Subtitles\Embedding\Rewrite;
 /**
  * The language, name and flags of one container track.
  *
- * As a change, a null field keeps the value the source track has. A track read from a
- * container has every field set. An empty language means the track names none.
+ * As a change, a null field keeps the value the source track has. A track read from a container has
+ * every field set but a flag its container left out, which reads as off. A rewrite leaves such a flag
+ * out again, because a player takes an Original flag that is written as off to mean a dubbed track.
+ * An empty language means the track names none.
  */
 final readonly class TrackProperties
 {
@@ -49,15 +51,16 @@ final readonly class TrackProperties
     }
 
     /**
-     * The fields whose value differs from another set, named as `fields()` names them.
+     * The fields whose value differs from another set, named as `fields()` names them, where a flag
+     * that is not set is the same as one that is off.
      *
      * @return list<string>
      */
     public function differencesFrom(self $other): array
     {
-        $theirs = $other->fields();
+        $theirs = [...$other->fields(), ...$other->flags()];
         $names = [];
-        foreach ($this->fields() as $field => $value) {
+        foreach ([...$this->fields(), ...$this->flags()] as $field => $value) {
             if ($value !== $theirs[$field]) {
                 $names[] = $field;
             }
@@ -83,6 +86,23 @@ final readonly class TrackProperties
             'original' => $this->original ?? false,
             'commentary' => $this->commentary ?? false,
         ];
+    }
+
+    /**
+     * The flags a new track of these properties names: Default, Enabled, and Forced, which every
+     * Matroska track has a value for, and each other flag that is set.
+     *
+     * @return array<string, bool>
+     */
+    public function namedFlags(): array
+    {
+        $fields = $this->fields();
+
+        return array_filter(
+            $this->flags(),
+            static fn(string $flag): bool => in_array($flag, ['default', 'enabled', 'forced'], true) || $fields[$flag] !== null,
+            ARRAY_FILTER_USE_KEY,
+        );
     }
 
     /** @return array<string, string|bool|null> */

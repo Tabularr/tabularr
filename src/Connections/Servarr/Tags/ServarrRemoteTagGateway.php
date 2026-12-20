@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Tags;
 
+use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionTypeDescriptor;
+use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Servarr\Clients\ServarrItemClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
 use App\Connections\Servarr\Models\ServarrContext;
@@ -71,6 +73,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         private readonly ServarrTagClient $tagClient,
         private readonly ServarrTitleHolder $holder,
         private readonly ServarrItemClient $items,
+        private readonly ServarrFetchFailureTracker $failures,
     ) {}
 
     #[Override]
@@ -122,7 +125,17 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         if ($context === null) {
             return $this->unreachable($target);
         }
+        $before = $this->failures->kindsOf($context);
+        $found = $this->resolveRemoteTag($context, $target, $remoteKey, $remoteLabel);
 
+        return $found->isFailure() && ConnectionFailure::of($found) === null && $this->failures->onlyNothingSince($context, $before)
+            ? $found->withFailureReason(ConnectionFailure::NoAnswer)
+            : $found;
+    }
+
+    /** @return Result<RemoteTagIdentity> */
+    private function resolveRemoteTag(ServarrContext $context, RemoteTagConnection $target, string $remoteKey, string $remoteLabel): Result
+    {
         // A mapping's remote key is normally the id the satellite already holds. Only a
         // key typed by hand, or carried in from an installation whose ids differ, is a
         // label that has to be resolved and possibly created.
@@ -219,6 +232,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
+        $before = $this->failures->kindsOf($context);
         $heldElsewhere = [];
         $unread = null;
         if (!$context->isLidarr()) {
@@ -236,7 +250,7 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         $byRemoteId = array_map(array_values(...), $byRemoteId);
         if ($byRemoteId === []) {
             return Result::successWithObject(
-                new RemoteTagApplyOutcome([], $unread, [], [], $heldElsewhere),
+                new RemoteTagApplyOutcome([], $unread, [], [], $heldElsewhere, $unread !== null && $this->failures->onlyNothingSince($context, $before)),
                 $unread ?? 'No remote IDs to push to.',
                 $unread === null ? LogLevel::Debug : LogLevel::Warning,
             )->withCategory(LogCategory::forClass(self::class));
@@ -257,7 +271,12 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
             $sent = $this->applyOneByOne($context, $target, $tag, $byRemoteId, $operation, $applied->getMessage());
         }
 
-        return self::withCopies($sent, $heldElsewhere, $unread);
+        $sent = self::withCopies($sent, $heldElsewhere, $unread);
+        $outcome = $sent->isSuccess() ? $sent->getValue() : null;
+
+        return $outcome?->error !== null && $this->failures->onlyNothingSince($context, $before)
+            ? Result::successWithObject($outcome->withoutAnswer(), $sent->getMessage(), $sent->getLogLevel())->withCategory(LogCategory::forClass(self::class))
+            : $sent;
     }
 
     /**

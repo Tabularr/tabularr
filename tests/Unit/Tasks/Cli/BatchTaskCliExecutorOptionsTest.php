@@ -135,6 +135,7 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
                 $registry,
                 new \App\Tasks\Execution\Support\TaskRunEventRecorder(self::createStub(\App\Core\Events\EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)),
                 new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'),
+                self::createStub(\App\Tasks\Execution\AwaitedOutages::class),
             ),
             $runOptions,
             $logger,

@@ -263,7 +263,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
      * Each write Plex did not take, with the one line its Result carries: why, then the method, the
      * address, and the raw error.
      *
-     * @return iterable<string, array{HttpResponse, string}>
+     * @return iterable<string, array{HttpResponse, string, bool}>
      */
     public static function writeFailures(): iterable
     {
@@ -284,19 +284,20 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
             $message = $response['body'] === ''
                 ? $why[$name] . ' PUT ' . $url . ': ' . $response['error']
                 : $why[$name] . ' PUT ' . $url . ': HTTP ' . $response['status'] . ' ' . $said[$name];
-            yield 'write ' . $name => [$response, $message];
+            // A server that gives nothing, a refused token included, leaves the write unanswered.
+            yield 'write ' . $name => [$response, $message, !in_array((string) $name, ['404', '500'], true)];
         }
     }
 
     /** @param HttpResponse $response */
     #[DataProvider('writeFailures')]
-    public function testRefusedWritesLeaveTheTitleUnaccepted(array $response, string $message): void
+    public function testRefusedWritesLeaveTheTitleUnaccepted(array $response, string $message, bool $unanswered): void
     {
         $fixture = new Fixture(self::createStub(HttpClient::class), [$response]);
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), [new RemoteTagItem(1, '11', '4', 'movie')], RemoteTagOperation::Add);
 
         self::assertEquals(
-            [[true, null, $message, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([], $message)], []],
+            [[true, null, $message, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([], $message, unanswered: $unanswered)], []],
             [Fixture::result($result), $fixture->diagnostics()],
         );
     }

@@ -35,6 +35,9 @@ enum HelpTip: string
     /** How to play a cue and compare it in Fix Subtitles. */
     case SubtitlesFixCues = 'subtitles.fix-cues';
 
+    /** How the arrow keys change a cue's start and end in Edit Cues. */
+    case SubtitlesEditTimes = 'subtitles.edit-times';
+
     /** How AND and OR group the conditions of the Filter Preset Builder. */
     case FilterBuilderGroups = 'filter-builder.groups';
 
@@ -84,6 +87,7 @@ enum HelpTip: string
             self::SubtitlesUploadSelect,
             self::SubtitlesCoverBox,
             self::SubtitlesFixCues,
+            self::SubtitlesEditTimes,
             self::FilterBuilderGroups,
             self::TrackPresetCustomRules,
             self::BulkRenameTokens,

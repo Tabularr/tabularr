@@ -194,7 +194,8 @@ final class RuntimeSchema
         // The background reachability transition ledger. Losing it makes the monitor establish
         // a fresh baseline. The fingerprint is a one-way hash of the endpoint and credential
         // identity, so a reconfigured connection starts clean and no API key is stored here.
-        // `failure_message` is the latest failed probe's message, and NULL after a success.
+        // `failure_message` is the latest failed probe's message, and NULL after a success, and
+        // `last_answered_at` is the latest probe that passed, NULL while none has.
         $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."connection_health_states" (
                 connection_config_key TEXT PRIMARY KEY,
                 fingerprint          TEXT    NOT NULL,
@@ -202,8 +203,13 @@ final class RuntimeSchema
                 consecutive_failures INTEGER NOT NULL DEFAULT 0,
                 last_checked_at      TEXT    NOT NULL,
                 state_changed_at     TEXT,
-                failure_message      TEXT
+                failure_message      TEXT,
+                last_answered_at     TEXT
             )');
+        foreach (self::connectionOutageStatements() as $sql) {
+            /* sql-identifier: connectionOutageStatements() returns only literal DDL */
+            $main->exec($sql);
+        }
 
         $main->exec('CREATE TABLE IF NOT EXISTS "runtime"."cache_library_statistics" (
                 library_id INTEGER PRIMARY KEY,
@@ -1966,6 +1972,41 @@ final class RuntimeSchema
             )',
             'CREATE UNIQUE INDEX IF NOT EXISTS "runtime"."idx_job_data_group_items_list" ON "job_data_group_items" (group_key, list_key, job_id, position)',
             'CREATE INDEX IF NOT EXISTS "runtime"."idx_job_data_group_items_job" ON "job_data_group_items" (job_id, group_key)',
+        ];
+    }
+
+    /**
+     * `runtime.connection_outages`, each outage the connection monitor found, and
+     * `runtime.job_awaited_outages`, the connections a run could not read that the monitor did not
+     * hold unavailable when the run ended.
+     *
+     * An outage runs from `answered_before`, the last probe the connection answered before it and ''
+     * when it had answered none, to `ended_at`, the probe that saw it answer again, NULL while it
+     * lasts. `found_at` is the probe that held the connection unavailable. A run met the outage when
+     * its `met_at` lies in that span and both rows have one fingerprint, which is the hash
+     * `connection_health_states` keeps, so a run that asked another address or key met another one.
+     *
+     * @return list<string>
+     */
+    public static function connectionOutageStatements(): array
+    {
+        return [
+            'CREATE TABLE IF NOT EXISTS "runtime"."connection_outages" (
+                id                    INTEGER PRIMARY KEY AUTOINCREMENT,
+                connection_config_key TEXT    NOT NULL,
+                fingerprint           TEXT    NOT NULL,
+                answered_before       TEXT    NOT NULL DEFAULT \'\',
+                found_at              TEXT    NOT NULL,
+                ended_at              TEXT
+            )',
+            'CREATE INDEX IF NOT EXISTS "runtime"."idx_connection_outages_key" ON "connection_outages" (connection_config_key, ended_at)',
+            'CREATE TABLE IF NOT EXISTS "runtime"."job_awaited_outages" (
+                job_id                INTEGER NOT NULL,
+                connection_config_key TEXT    NOT NULL,
+                fingerprint           TEXT    NOT NULL,
+                met_at                TEXT    NOT NULL,
+                PRIMARY KEY (job_id, connection_config_key)
+            ) WITHOUT ROWID',
         ];
     }
 

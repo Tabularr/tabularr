@@ -96,6 +96,23 @@ final readonly class SubtitleSource
     }
 
     /**
+     * What a person knows the subtitle by: the file name of an external file, and for a track inside
+     * a video its title, or else its language, with its track number and its format.
+     */
+    public function displayName(LanguageUtils $languages): string
+    {
+        if ($this->isExternal()) {
+            return $this->fileName;
+        }
+
+        return implode(', ', array_filter([
+            $this->title !== '' ? $this->title : ($this->languageName($languages) ?: 'No language'),
+            $this->streamOrder === null ? '' : 'Track ' . $this->streamOrder,
+            $this->format->label(),
+        ]));
+    }
+
+    /**
      * The identity every layer names this source by, stable across requests.
      *
      * `external:12:/tv/Show/S01E01.en.srt`, `embedded:12:uid:9876` or `embedded:12:order:3`.

@@ -66,7 +66,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 | *Label* | Sets the language, role, and flags, the title of an embedded track, and renames an external file to match |
 | *Clean* | Removes the advertisements and credits that subtitle sites add, and you can choose which cues go |
 | *Fix* | Repairs the timing, line breaks, and placement |
-| *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT or ASS file |
+| *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT, ASS, SSA, or WebVTT subtitle |
 | *Basic Sync* | Moves every cue earlier or later, and changes the speed for a subtitle timed to another frame rate |
 | *Convert* | Changes the subtitle to another format |
 | *Cover Burned-in Subtitles* | Writes a file of opaque boxes beside an SRT subtitle, so a player hides the burned-in text and shows the SRT over it |
@@ -104,13 +104,13 @@ A save writes a file only while its size and modified time are what the dialog r
 
 ### Edit cues
 
-*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
+*Edit* opens a table of the cues of one subtitle at a time, beside the video. It opens SRT, ASS, SSA, and WebVTT subtitles, both the files beside a video and the tracks inside an MKV, MP4, M4V, or MOV video. The first time you open a track of a video, Tabularr reads the video's subtitles, and the cues appear by themselves when they are ready. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, or by ten while you hold Shift, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
 
 Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row, outside its boxes, to play the video from the start of its cue, as a click on the cue's number does.
 
 Beside the times, *Duration* is how long the cue shows, *Gap* is the time until the next cue starts, and *Chars/sec* is the cue's reading speed, its characters with the spaces divided by its seconds on screen. Each changes as you type, and each is tinted past a limit of [Netflix's Timed Text Style Guide](https://partnerhelp.netflixstudios.com/hc/en-us/articles/215758617-Timed-Text-Style-Guide-General-Requirements): a cue that shows for less than five sixths of a second or for more than 7 seconds, a gap shorter than two frames of a video at 24 frames a second, 0.083 seconds, or a cue that asks for more than 20 characters a second. Point at a tinted value to see which limit it passes.
 
-The buttons are beside the video, so the cues and the waveform keep the height of the dialog: under a *Small* video, and from the upper edge of a *Large* one. With the video *Hidden* they are above the cues. They act on the selected cues, or on the cue you are in:
+The buttons are beside the video, so the cues and the waveform keep the height of the dialog: under a *Small* video, and from the upper edge of a *Large* one. With the video *Hidden* they are above the cues. They stand in groups: *Undo*, *Redo*, and *Download*, then *Cues*, *Times*, *Find and Replace*, and *View*. They act on the selected cues, or on the cue you are in:
 
 | Button | What it does |
 |---|---|
@@ -130,7 +130,7 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 
 *Show Waveform* draws the sound of the video as a strip above the table, with a box for each cue at its times, so you can see where speech starts and stops. The first time for a video, Tabularr reads its sound, which takes a few seconds for an episode and up to a minute and a half for a long film with lossless sound, and keeps it, so it shows at once the next time. It reads the audio track in the subtitle's language, or the video's default audio track when none is in that language, or its first. While it reads, the strip says how many of the video's minutes it has read. *Stop*, *Hide Waveform*, closing the dialog, or leaving the page stops the read and keeps nothing of it, but a read that another tab waits for goes on for that tab. It keeps it under {setting:speech_profiles.keep_days} and {setting:speech_profiles.max_mb}, with the speech it reads for [Sync to Audio](#sync-to-audio). The strip stays shown for every file until you press *Hide Waveform* or close the page.
 
-- Drag the left or right edge of a cue's box to change its start or end, or drag its middle to move the whole cue. The row's times change as you drag, and each drag is one change for *Undo*.
+- Drag the left or right edge of a cue's box to change its start or end, or drag its middle to move the whole cue. The row's times change as you drag, and each drag is one change for *Undo*. Press Escape before you let go to leave the cue as it was.
 - Click a box to select its row, with Ctrl and Shift as in the table, and click the sound to move the video there. A blue line shows the video's time.
 - Drag past the left or right edge of the strip to reach a time that is out of view. The strip scrolls under the box while you hold it there, faster the further out the pointer is, and stops when you bring the pointer back or let go.
 - The boxes are on one row. In a subtitle with cues that overlap, a cue that starts before the one before it ends sits on a second row, so both boxes stay whole and you can drag either.
@@ -139,7 +139,7 @@ The buttons are beside the video, so the cues and the waveform keep the height o
 
 #### Follow the video
 
-While the video plays, the number of the cue being spoken is blue and its box on the waveform has a blue line under it. When several cues are spoken at once, each has the mark. It says only where the video is, and never changes which rows are selected.
+While the video plays, the number of the cue being spoken is blue and its box on the waveform has a blue line under it. When several cues are spoken at once, each has the mark. It says only where the video is, and never changes which rows are selected. The preview panel and the lines of *Sync to Audio* mark the place of the video in the same blue.
 
 With *Auto Scroll* on, the waveform and the table follow the video while it plays. The blue line stays at the center of the waveform and the sound moves under it, and the table keeps the cue being spoken at its center. When you scroll the waveform or the table yourself, or click a cue whose row or box is out of view, they stop following, so you can look at another place while the video plays on. They follow again when you press *Play* or move the video. Nothing scrolls while you drag a box or while the cursor is in a box of a row.
 
@@ -147,7 +147,9 @@ With *Auto Scroll* on, the waveform and the table follow the video while it play
 
 With *Auto Scroll* off, the waveform moves only when you move it, and a click on a box scrolls the table only as far as its row needs.
 
-A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
+A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. An MP4, M4V, or MOV video shows one cue at a time, so for a track inside one the line and the warning say what saving does to such a cue: a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue.
+
+*Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and each track inside a video with [Edit Embedded Subtitles](/manual/subtitle-tasks/edit-embedded-subtitles). Both keep the original in the trash, and you can save files and tracks together. Each subtitle keeps its format, and everything you did not change stays as it was. An image-based track, such as PGS, holds no text to edit, and the list says so beside it. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
 
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 

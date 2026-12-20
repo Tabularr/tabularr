@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Models;
 
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Execution\History\OutcomeTally;
 
@@ -126,8 +127,8 @@ class ProcessState
     /** The sentence that names the connections the run could not read, which leads its closing line. */
     private string $closingLead = '';
 
-    /** Whether the lead names only connections the connection monitor holds unavailable. */
-    private bool $leadNamesOnlyUnavailable = false;
+    /** The problem the lead names when it is only connections the run could not read, else null. */
+    private ?OnlyConnectionOutages $leadOnlyOutages = null;
 
     /** The unit the run reports by, File for a run that gives each file its row. */
     private ReportUnit $reportUnit = ReportUnit::File;
@@ -181,7 +182,7 @@ class ProcessState
         $this->closingNote = '';
         $this->scopeIncomplete = false;
         $this->closingLead = '';
-        $this->leadNamesOnlyUnavailable = false;
+        $this->leadOnlyOutages = null;
         $this->totalFailedForConnections = 0;
         $this->reportUnit = ReportUnit::File;
         $this->unitTally = null;
@@ -520,16 +521,16 @@ class ProcessState
         return $this->scopeIncomplete;
     }
 
-    /** `$onlyUnavailable` says whether the connection monitor holds every connection the lead names unavailable. */
-    public function setClosingLead(string $lead, bool $onlyUnavailable = false): void
+    /** `$onlyOutages` is the problem the lead names when it is only connections the run could not read. */
+    public function setClosingLead(string $lead, ?OnlyConnectionOutages $onlyOutages = null): void
     {
         $this->closingLead = trim($lead);
-        $this->leadNamesOnlyUnavailable = $onlyUnavailable;
+        $this->leadOnlyOutages = $onlyOutages;
     }
 
-    public function leadNamesOnlyUnavailable(): bool
+    public function leadOnlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->leadNamesOnlyUnavailable;
+        return $this->leadOnlyOutages;
     }
 
     /** Records the run's units once it is over, which its closing sentence counts in. */

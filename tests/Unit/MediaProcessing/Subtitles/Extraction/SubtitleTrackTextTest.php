@@ -4,44 +4,71 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
 
-use App\Core\Models\Result;
-use App\Core\Process\CommandLine;
-use App\Core\Process\CommandRunner;
-use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Streaming\AnswersSourceProbes;
-use Tests\Support\ToolPaths;
+use Tests\Support\Subtitles\ReadsSubtitleTracks;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
  * Mirrors: src/MediaProcessing/Subtitles/Extraction/SubtitleTrackText.php
  *
- * A track of an MKV is read with the times the file holds, which mkvmerge writes back as they are,
- * so an edit that changes no time moves no cue. ffmpeg would take the file's first time off them,
- * which is not 0 when an audio track starts before the video, as an AAC track does. A track of an
- * MP4 is read as ffmpeg writes it back. A track of an MKV whose clock starts far from 0 is read on
- * the clock the player shows it on, as every other reader of its subtitles, its speech profile, and
- * its waveform reads it, and on the file's own clock when an edit is written back.
+ * A track of an MKV is read by the extractor the embedded text cache uses, with the times the file
+ * holds, which mkvmerge writes back as they are, so an edit that changes no time moves no cue. A
+ * track of an MP4 is read as ffmpeg writes it back. A track of an MKV whose clock starts far from 0
+ * is read on the clock the player shows it on, as every other reader of its subtitles, its speech
+ * profile, and its waveform reads it, and on the file's own clock when an edit is written back.
  */
 final class SubtitleTrackTextTest extends TestCase
 {
-    use AnswersSourceProbes;
+    use CreatesTemporaryDirectories;
+    use ReadsSubtitleTracks;
 
-    private const string FAR = '{"format":{"start_time":"599.979000"},"streams":[{"codec_type":"video","codec_name":"h264"}]}';
+    private const string SRT = "1\n00:10:01,000 --> 00:10:02,000\nHello\n";
 
-    public function testAnMkvTrackIsReadWithTheTimesTheFileHolds(): void
+    private const string VTT = "WEBVTT\n\nNOTE kept\n\n00:10:01.000 --> 00:10:02.000 line:85%\nHello\n";
+
+    private const string FAR = '599.979000';
+
+    private string $folder;
+
+    protected function setUp(): void
     {
-        self::assertSame(
-            ['ffmpeg', '-nostdin', '-loglevel', 'error', '-copyts', '-i', '/tv/.tmp/copy.mkv', '-map', '0:s:2', '-f', 'srt', 'pipe:1'],
-            $this->argv('/tv/.tmp/copy.mkv'),
-        );
+        $this->folder = $this->createTemporaryDirectory('track-text');
+    }
+
+    public function testAnMkvTrackIsReadWithMkvextractWithTheTimesTheFileHolds(): void
+    {
+        self::assertSame(self::SRT, $this->read('/tv/.tmp/copy.mkv', 2));
+        self::assertSame(['mkvextract', 'tracks', '/tv/.tmp/copy.mkv'], array_slice($this->trackCommands[0], 0, 3));
+        self::assertStringStartsWith('3:', $this->trackCommands[0][3], 'The third subtitle track is track 3 of the file, after its video.');
+    }
+
+    public function testAWebVttTrackOfAnMkvKeepsItsNotesAndItsSettings(): void
+    {
+        self::assertSame(self::VTT, $this->read('/tv/.tmp/copy.mkv', 1, 'vtt'));
+    }
+
+    /** mkvextract refuses the WebVTT codec ffmpeg writes, so ffmpeg reads it, on the file's own times. */
+    public function testAWebVttTrackFfmpegWroteIsReadWithFfmpeg(): void
+    {
+        self::assertSame(self::VTT, $this->read('/tv/.tmp/copy.mkv', 0, 'vtt'));
+        self::assertSame(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-copyts', '-i', '/tv/.tmp/copy.mkv', '-map', '0:1', '-c:s', 'copy'], array_slice($this->trackCommands[0], 0, 12));
+    }
+
+    public function testNoFileIsLeftOfAReadTrack(): void
+    {
+        $this->read('/tv/.tmp/copy.mkv', 2);
+
+        $left = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->folder, \FilesystemIterator::SKIP_DOTS));
+        self::assertSame([], array_values(array_filter(iterator_to_array($left, false), static fn(mixed $file): bool => $file instanceof \SplFileInfo && $file->isFile())));
     }
 
     public function testAnMp4TrackIsReadAsFfmpegWritesItBack(): void
     {
+        self::assertSame(self::SRT, $this->read('/tv/.tmp/copy.mp4', 2));
         self::assertSame(
             ['ffmpeg', '-nostdin', '-loglevel', 'error', '-i', '/tv/.tmp/copy.mp4', '-map', '0:s:2', '-f', 'srt', 'pipe:1'],
-            $this->argv('/tv/.tmp/copy.mp4'),
+            $this->trackCommands[0],
         );
     }
 
@@ -52,10 +79,7 @@ final class SubtitleTrackTextTest extends TestCase
      */
     public function testAnMkvWhoseClockStartsFarFromZeroIsReadOnTheClockThePlayerShows(): void
     {
-        self::assertSame(
-            ['ffmpeg', '-nostdin', '-loglevel', 'error', '-copyts', '-start_at_zero', '-i', '/tv/.tmp/copy.mkv', '-map', '0:s:2', '-f', 'srt', 'pipe:1'],
-            $this->argv('/tv/.tmp/copy.mkv', self::FAR),
-        );
+        self::assertSame("1\n00:00:01,021 --> 00:00:02,021\nHello\n", $this->read('/tv/.tmp/copy.mkv', 2, start: self::FAR));
         self::assertSame(599_979, $this->reader(self::FAR)->shiftMs('/tv/.tmp/copy.mkv'));
         self::assertSame(0, $this->reader()->shiftMs('/tv/.tmp/copy.mkv'), 'A clock that starts near 0 is the player\'s own.');
         self::assertSame(0, $this->reader(self::FAR)->shiftMs('/tv/.tmp/copy.mp4'), 'An MP4 is read as ffmpeg writes it back.');
@@ -64,37 +88,24 @@ final class SubtitleTrackTextTest extends TestCase
     /** An edit is written back on the file's own clock, so the track is read on it too. */
     public function testATrackIsReadOnTheFilesOwnClockForAnEditWrittenBack(): void
     {
-        self::assertSame(
-            ['ffmpeg', '-nostdin', '-loglevel', 'error', '-copyts', '-i', '/tv/.tmp/copy.mkv', '-map', '0:s:2', '-f', 'srt', 'pipe:1'],
-            $this->argv('/tv/.tmp/copy.mkv', self::FAR, onFileClock: true),
-        );
+        self::assertSame(self::SRT, $this->read('/tv/.tmp/copy.mkv', 2, start: self::FAR, onFileClock: true));
     }
 
-    /** @return list<string> */
-    private function argv(string $path, ?string $probe = null, bool $onFileClock = false): array
+    public function testATrackTheVideoDoesNotHoldIsAFailure(): void
     {
-        $argv = [];
-        $runner = self::createStub(CommandRunner::class);
-        $runner->method('run')->willReturnCallback(static function (CommandLine $command) use (&$argv): Result {
-            $argv = $command->argv();
+        self::assertTrue($this->reader()->read('/tv/.tmp/copy.mkv', 7, 'srt')->isFailure());
+    }
 
-            return Result::success();
-        });
-        $runner->method('stdout')->willReturn("1\n00:00:01,000 --> 00:00:02,000\nHello\n");
-
-        $read = $this->reader($probe, $runner)->read($path, 2, 'srt', $onFileClock);
+    private function read(string $path, int $ordinal, string $format = 'srt', string $start = '0.000000', bool $onFileClock = false): string
+    {
+        $read = $this->reader($start)->read($path, $ordinal, $format, $onFileClock);
         self::assertTrue($read->isSuccess(), $read->getMessage());
 
-        return $argv;
+        return $read->getValue();
     }
 
-    private function reader(?string $probe = null, ?CommandRunner $runner = null): SubtitleTrackText
+    private function reader(string $start = '0.000000'): SubtitleTrackText
     {
-        return new SubtitleTrackText(
-            $runner ?? self::createStub(CommandRunner::class),
-            ToolPaths::offPath(),
-            self::createStub(ResultHandler::class),
-            $probe === null ? self::sourceProbe() : self::sourceProbe($probe),
-        );
+        return $this->trackText([['D_WEBVTT/SUBTITLES', self::VTT], ['S_TEXT/WEBVTT', self::VTT], ['S_TEXT/UTF8', self::SRT]], $this->folder, $start);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Metadata;
 
 use App\Config\Config;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -156,8 +157,7 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
         if ($notRead === null) {
             return '';
         }
-        $asked = array_filter($notRead->names(), static fn(string $name): bool => !$notRead->wasLeftOut($name));
-        $nothing = $asked === [] ? 'nothing' : 'nothing more';
+        $nothing = $notRead->allLeftOut() ? 'nothing' : 'nothing more';
 
         return $notRead->sentences(
             sprintf('the run %s %s on it', $this->verb(), $nothing),
@@ -166,9 +166,9 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     }
 
     #[\Override]
-    public function leadNamesOnlyUnavailable(): bool
+    public function leadOnlyOutages(): ?OnlyConnectionOutages
     {
-        return $this->run?->namesOnlyUnavailable() ?? false;
+        return $this->run?->onlyOutages();
     }
 
     #[\Override]

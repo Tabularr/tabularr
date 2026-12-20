@@ -927,37 +927,87 @@ td.sm-ep {
 /* The Edit panel: the buttons in the step's controls and the table of cues a person edits. The
    video's size and place, and the controls', are subtitle-step-layout.css's. */
 
+/* The buttons of Edit Cues in named groups: a row for Undo, Redo, and Download, and a section each for
+   the cues, their times, Find and Replace, and the view. A section's controls stand in two columns of
+   one width under its heading, and the sections stand beside each other where the panel is wide enough.
+   Where the cues need the height, `subtitle-step-layout.css` takes the other form through the
+   `--sm-edit-*` properties: each section is one line of its controls, whole, with a line in the gap
+   between two sections in place of the heading, and the edge of the buttons cuts off the line before
+   the first section of a row. */
 .sm-edit-tools {
-    display: flex;
+    display: var(--sm-edit-form, grid);
     flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3) var(--space-6);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+    gap: var(--sm-edit-gap, var(--space-4) var(--space-6));
+    width: 100%;
+    max-width: 1280px;
+    clip-path: inset(-4px);
 }
 
 .sm-edit-group {
-    display: inline-flex;
+    position: relative;
+    display: var(--sm-edit-form, grid);
     flex-wrap: wrap;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
     align-items: center;
     gap: var(--space-2);
+    min-width: 0;
+}
+
+.sm-edit-group::before {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--space-8) / -2);
+    display: var(--sm-edit-line, none);
+    width: 1px;
+    background: var(--border);
+    content: "";
+}
+
+.sm-edit-group--file {
+    display: flex;
+    grid-column: 1 / -1;
+}
+
+.sm-edit-group--file > :last-child {
+    margin-left: auto;
+}
+
+.sm-edit-heading {
+    display: var(--sm-edit-heading, block);
+    grid-column: 1 / -1;
 }
 
 .sm-edit-field {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--space-2);
+    min-width: 0;
     color: var(--text-muted);
     font-size: var(--text-xs);
     white-space: nowrap;
 }
 
 .sm-edit-shift {
+    flex: 0 1 6ch;
     width: 6ch;
+    min-width: 0;
 }
 
 .sm-edit-find {
-    width: 14ch;
+    width: var(--sm-edit-find, 100%);
+    min-width: 0;
 }
 
+/* The tip about the arrow keys stands on the table whose time boxes they act in, in line with the
+   waveform above it. */
+.sm-edit-guide {
+    margin: 0 var(--space-6) var(--space-4);
+}
+
+/* Every number ends at one edge, whatever it has in front of it and however many digits it has. */
 .sm-edit-play {
     min-width: 3ch;
     padding: var(--space-1) var(--space-2);
@@ -966,6 +1016,7 @@ td.sm-ep {
     background: none;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
+    text-align: end;
     cursor: pointer;
 }
 
@@ -976,8 +1027,11 @@ td.sm-ep {
 }
 
 .sm-edit-warn {
-    margin-left: var(--space-2);
+    display: inline-block;
+    width: 1.25em;
+    margin-inline-end: var(--space-1);
     color: var(--warning);
+    text-align: center;
 }
 
 .sm-edit-time-input {
@@ -994,6 +1048,12 @@ td.sm-ep {
 /* The last column takes the spare width, so a number column needs no width that keeps it narrow. */
 .sm-edit-table :is(th, td).data-table__num {
     width: auto;
+}
+
+/* The gap of a cue that overlaps the next has a minus sign. Its column has room for one from the start,
+   for up to 99 seconds, so no column moves when the first overlap comes or the last one goes. */
+.sm-edit-table .sm-edit-measure {
+    min-width: calc(7ch + 2 * var(--space-5));
 }
 
 /* A measure past its limit is tinted, and its tooltip says which limit. */
@@ -1025,11 +1085,11 @@ td.sm-ep {
 
 /* The row and the box of a cue being spoken carry the blue of the line that shows the video's time: the
    row fills its number, and the box a bar along its foot. The selection is a teal wash with a gold bar,
-   so the two read apart, and one cue can carry both. */
+   so the two read apart, and one cue can carry both. The mark changes colors alone, because a bold
+   number would have the browser measure every row of a long file again at each cue. */
 .sm-edit-table tr.is-playing .sm-edit-play {
     background: var(--playhead);
     color: var(--playhead-content);
-    font-weight: 700;
 }
 
 /* The waveform of the Edit step, above the cues. Its canvases take their colors from these

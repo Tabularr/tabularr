@@ -82,10 +82,62 @@
 }
 
 /* The description takes the room the header has left after the name, as the Tracks Preset
-   Builder's does. */
-.shared-builder-header-main > input.shared-builder-description {
+   Builder's does. Its label and its field stand on the line as the line's own parts do. */
+.shared-builder-header-description {
+    display: contents;
+}
+
+.shared-builder-header-description > input.shared-builder-description {
     flex: 1 1 18rem;
+    min-width: 120px;
     max-width: 30rem;
+}
+
+/* Where the window leaves the line less room, the line's least width counts its boxes at their
+   smallest rather than at the width a browser gives an empty field, so they give way. In a narrow
+   window the description takes a row of its own under the preset and the name, so nothing leaves the panel. */
+@media (width < 1200px) {
+    .shared-builder-header-main > [data-combo] {
+        width: 160px;
+    }
+
+    .shared-builder-header-main > input.control,
+    .shared-builder-header-description > input.shared-builder-description {
+        width: 120px;
+    }
+}
+
+@media (width < 960px) {
+    .shared-builder-header-main {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+    }
+
+    /* They grow from their least widths, so the name's label and its field stay on one line. */
+    .shared-builder-header-main > [data-combo] {
+        flex: 1 1 160px;
+        max-width: 340px;
+    }
+
+    .shared-builder-header-main > input.control {
+        flex: 1 1 120px;
+        max-width: var(--builder-name-width);
+    }
+
+    .shared-builder-header-description {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: center;
+        gap: var(--space-4);
+    }
+
+    .shared-builder-header-description > .shared-builder-field-label {
+        margin-left: var(--space-4);
+    }
+
+    .shared-builder-header-description > input.shared-builder-description {
+        max-width: none;
+    }
 }
 
 /* A label and its control, which wrap as one. */

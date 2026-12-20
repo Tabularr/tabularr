@@ -6,8 +6,9 @@ namespace Tests\Integration\Tasks\Cli;
 
 use App\Core\Database\SqliteConnection;
 use App\Core\Process\ProcessEnvironment;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
 use App\Core\Utils\Cast;
-use App\Core\Utils\ProcessUtils;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\ConfigJsonLibraries;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -112,20 +113,21 @@ final class CommandLineLibraryScanTest extends TestCase
 
     /**
      * A first scan launches Update Library Statistics in a detached worker, which holds its log in the
-     * data root until it exits.
+     * data root until it exits. Each worker is asked for by its start mark too, because Windows soon
+     * gives the number of one that ended to another process.
      */
     private function awaitLaunchedJobs(SqliteConnection $database): void
     {
         $deadline = microtime(true) + 60;
         do {
             $running = $database->querySingle('SELECT COUNT(*) FROM jobs WHERE finished_at IS NULL');
-            $pids = $database->query('SELECT worker_pid FROM jobs WHERE worker_pid IS NOT NULL');
-            self::assertNotFalse($pids);
+            $workers = $database->query('SELECT worker_pid, worker_start_mark FROM jobs WHERE worker_pid IS NOT NULL');
+            self::assertNotFalse($workers);
             $alive = false;
-            while (($row = $pids->fetchArray(SQLITE3_NUM)) !== false) {
-                $alive = $alive || ProcessUtils::isAlive(Cast::toInt($row[0]));
+            while (($row = $workers->fetchArray(SQLITE3_NUM)) !== false) {
+                $alive = $alive || (new ProcessIdentity(Cast::toInt($row[0]), Cast::toString($row[1])))->presence() !== ProcessPresence::Gone;
             }
-            $pids->finalize();
+            $workers->finalize();
             if ($running === 0 && !$alive) {
                 return;
             }

@@ -24,6 +24,8 @@ use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
 use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
+use App\MediaProcessing\Subtitles\Timing\SubtitleRetimer;
+use App\MediaProcessing\Subtitles\Timing\SubtitleSyncChange;
 use App\Streaming\SourceFacts;
 use App\Streaming\SourceProbe;
 
@@ -37,10 +39,13 @@ use App\Streaming\SourceProbe;
  * Codecs with neither text nor readable timing are listed without a file.
  *
  * Every time in what it writes is one of the clock the player shows the video on, which counts
- * from 0. ffmpeg writes such times, because it takes the video's first time off them. mkvextract
- * writes the times the file holds, which are the same for nearly every MKV, but not for one whose
- * clock starts far from 0, as {@see SourceFacts} tells, such as an MKV cut out of a longer
- * recording, so ffmpeg writes every track of such an MKV.
+ * from 0. For nearly every MKV those are the times the file holds, which mkvextract writes, and
+ * which ffmpeg writes with `-copyts`. The clock of an MKV cut out of a longer recording starts far
+ * from 0, as {@see SourceFacts} tells, so {@see SubtitleRetimer} takes that start off what
+ * mkvextract wrote, and ffmpeg takes it off with `-start_at_zero`.
+ *
+ * {@see extractTrack()} writes one track by the same choices, on that clock or on the file's own, so
+ * what a person edits in the Edit step and what a task reads to write the edit are the same text.
  *
  * It is non-final so a test of {@see EmbeddedTextExtractionRunner} can replace the tools.
  */
@@ -71,6 +76,7 @@ class EmbeddedTextExtractor
         private readonly ResultHandler    $resultHandler,
         private readonly LoggerInterface  $logger,
         private readonly SourceProbe      $sourceProbe,
+        private readonly SubtitleRetimer  $retimer,
         private readonly int              $maxImageBytes = SettingsRegistry::EMBEDDED_TEXT_CACHE_MAX_IMAGE_TRACK_BYTES,
         private readonly int              $maxBytes = SettingsRegistry::EMBEDDED_TEXT_EXTRACTION_MAX_BYTES,
     ) {}
@@ -84,7 +90,8 @@ class EmbeddedTextExtractor
     public function extract(string $videoPath, string $outputDirectory): Result
     {
         $isMatroska = TrashDirectoryNames::extensionOf($videoPath) === 'mkv';
-        $planned = $isMatroska ? $this->planMatroska($videoPath, $this->sourceProbe->read($videoPath)->shift()) : $this->planOther($videoPath);
+        $shift = $isMatroska ? $this->sourceProbe->read($videoPath)->shift() : 0.0;
+        $planned = $isMatroska ? $this->planMatroska($videoPath, $shift) : $this->planOther($videoPath);
         if ($planned->isFailure()) {
             return self::failed($planned->getMessage(), $planned)->withCategory(LogCategory::forClass(self::class));
         }
@@ -93,7 +100,7 @@ class EmbeddedTextExtractor
         $plan = $planned->getValue();
         $this->logger->debug('Extracting ' . count($plan) . ' subtitle track(s) from ' . LogText::path($videoPath), LogCategory::forClass(self::class));
 
-        $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
+        $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan, $shift) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
         if ($ran->isFailure()) {
             return self::failed($ran->getMessage(), $ran)->withCategory(LogCategory::forClass(self::class));
         }
@@ -110,6 +117,32 @@ class EmbeddedTextExtractor
 
         return Result::successWithArray($tracks, count($tracks) . ' subtitle track(s) extracted.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes one text track of an MKV into `$outputDirectory`, the track named by its place among the
+     * video's subtitle tracks, counted from 0, and returns the path it wrote. With `$onFileClock` the
+     * times are the ones the file holds.
+     *
+     * @return Result<string>
+     */
+    public function extractTrack(string $videoPath, int $ordinal, string $outputDirectory, bool $onFileClock = false): Result
+    {
+        $shift = $this->sourceProbe->read($videoPath)->shift();
+        $planned = $this->planMatroska($videoPath, $shift);
+        if ($planned->isFailure()) {
+            return self::failed($planned->getMessage(), $planned)->withCategory(LogCategory::forClass(self::class));
+        }
+        $step = $planned->getValue()[$ordinal] ?? null;
+        if ($step === null || $step['track']->kind !== EmbeddedTextTrackKind::Text) {
+            return Result::commandFailure('Subtitle track ' . ($ordinal + 1) . ' of the video holds no text.')->withCategory(LogCategory::forClass(self::class));
+        }
+        $ran = $this->runMatroska($videoPath, $outputDirectory, [$step], $onFileClock ? 0.0 : $shift);
+        if ($ran->isFailure()) {
+            return self::failed($ran->getMessage(), $ran)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::successWithString($outputDirectory . DIRECTORY_SEPARATOR . $step['track']->fileName)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -161,7 +194,8 @@ class EmbeddedTextExtractor
             $extension = SubtitleFormat::resolveExtension($codec);
             $tool = match (true) {
                 strtoupper($codec) === self::FFMPEG_WEBVTT_CODEC => 'ffmpeg',
-                SubtitleFormat::fromExtension($extension)->canCacheText(), $extension === 'sup' => $shift === 0.0 ? 'mkvextract' : 'ffmpeg',
+                SubtitleFormat::fromExtension($extension)->canCacheText() => 'mkvextract',
+                $extension === 'sup' => $shift === 0.0 ? 'mkvextract' : 'ffmpeg',
                 default => '',
             };
 
@@ -217,9 +251,10 @@ class EmbeddedTextExtractor
 
     /**
      * @param list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan
+     * @param float $shift The seconds to take off every time.
      * @return Result<null>
      */
-    private function runMatroska(string $videoPath, string $outputDirectory, array $plan): Result
+    private function runMatroska(string $videoPath, string $outputDirectory, array $plan, float $shift): Result
     {
         $mkvextract = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'mkvextract'));
         if ($mkvextract !== []) {
@@ -234,11 +269,42 @@ class EmbeddedTextExtractor
 
                 return self::failed('mkvextract failed: ' . $result->getMessage(), $result);
             }
+            $retimed = $this->takeStartOff($outputDirectory, array_map(static fn(array $step): EmbeddedTextTrack => $step['track'], $mkvextract), $shift);
+            if ($retimed->isFailure()) {
+                return $retimed;
+            }
         }
 
         $ffmpeg = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
 
-        return $ffmpeg === [] ? Result::success() : $this->runFfmpeg($videoPath, $outputDirectory, $ffmpeg);
+        return $ffmpeg === [] ? Result::success() : $this->runFfmpeg($videoPath, $outputDirectory, $ffmpeg, $shift === 0.0 ? ['-copyts'] : ['-copyts', '-start_at_zero']);
+    }
+
+    /**
+     * Takes `$shift` seconds off the times mkvextract wrote. A track with no cue timing stays as it is.
+     *
+     * @param list<EmbeddedTextTrack> $tracks
+     * @return Result<null>
+     */
+    private function takeStartOff(string $outputDirectory, array $tracks, float $shift): Result
+    {
+        if ($shift === 0.0) {
+            return Result::success();
+        }
+        foreach ($tracks as $track) {
+            $path = $outputDirectory . DIRECTORY_SEPARATOR . $track->fileName;
+            $text = is_file($path) ? @file_get_contents($path) : false;
+            $retimed = $text === false ? null : $this->retimer->retime($text, $track->format, SubtitleSyncChange::window((int) round($shift * 1000), null));
+            if ($retimed?->isParsingFailure() === true) {
+                continue;
+            }
+            if ($retimed === null || $retimed->isFailure() || @file_put_contents($path, $retimed->getValue()->text) === false) {
+                return Result::commandFailure('Subtitle track ' . $track->streamOrder . ' could not be put on the clock the video plays on.')
+                    ->withCategory(LogCategory::forClass(self::class));
+            }
+        }
+
+        return Result::success();
     }
 
     /**
@@ -286,9 +352,10 @@ class EmbeddedTextExtractor
      * Writes every planned ffmpeg track in one ffmpeg run, one output per track.
      *
      * @param list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan
+     * @param list<string> $clock The options that say which clock the times are on.
      * @return Result<null>
      */
-    private function runFfmpeg(string $videoPath, string $outputDirectory, array $plan): Result
+    private function runFfmpeg(string $videoPath, string $outputDirectory, array $plan, array $clock = []): Result
     {
         $steps = array_values(array_filter($plan, static fn(array $step): bool => $step['tool'] === 'ffmpeg'));
         if ($steps === []) {
@@ -296,7 +363,8 @@ class EmbeddedTextExtractor
         }
 
         $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-nostdin', '-v', 'error', '-y', '-i', $videoPath);
+            ->with('-nostdin', '-v', 'error', '-y', ...$clock)
+            ->with('-i', $videoPath);
         foreach ($steps as $step) {
             $command = $command->with(
                 '-map',

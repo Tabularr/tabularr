@@ -6,6 +6,28 @@ export const FORMAT_VERSION = 2;
 /** The user action states a capture forces, in the order it forces them. */
 export const STATES = ["hover", "active", "focus", "focus-visible", "focus-within"];
 
+/**
+ * Starts a server, waits until it answers, and then runs a step that needs what the server made,
+ * such as the database of the visual fixture, which its server seeds as it starts. A server whose
+ * wait or whose step fails is stopped, so a failed run leaves nothing on the port.
+ *
+ * @template T
+ * @param {{start: () => T, answers: () => Promise<void>, then: () => void, stop: (server: T) => void}} run
+ * @returns {Promise<T>} the server, which answers
+ */
+export async function startedServer({start, answers, then, stop}) {
+    const server = start();
+    try {
+        await answers();
+        then();
+    } catch (error) {
+        stop(server);
+        throw error;
+    }
+
+    return server;
+}
+
 const STATE_NAMES = new Set(STATES);
 
 function skipString(text, index) {

@@ -38,6 +38,7 @@ final class StagedAdjustmentDeclarationTest extends TestCase
         'Convert Dolby Vision Profile 7 to 8.1'     => StagedAdjustmentKind::None,
         'Remove Dolby Vision Layer'                 => StagedAdjustmentKind::None,
         'Cover Burned-in Subtitles'                 => StagedAdjustmentKind::OpenEditor,
+        'Edit Embedded Subtitles'                   => StagedAdjustmentKind::None,
         'Edit Subtitle Files'                       => StagedAdjustmentKind::None,
         'Edit Tracks'                               => StagedAdjustmentKind::OpenEditor,
         'Embed Cover Art in Music Files'            => StagedAdjustmentKind::None,

@@ -147,7 +147,7 @@ final class SettingsStatusControllerHealthTest extends TestCase
 
         self::assertStringContainsString('<a id="topbar-health"', $body);
         self::assertStringContainsString('A task failed', $body);
-        self::assertStringContainsString('hx-trigger="health-may-have-changed from:body delay:500ms, live-updates-opened from:body"', $body);
+        self::assertStringContainsString('hx-trigger="health-may-have-changed from:body delay:500ms, health-changed from:body delay:500ms, live-updates-opened from:body"', $body);
         self::assertStringNotContainsString('hx-swap-oob', $body);
     }
 

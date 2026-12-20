@@ -240,6 +240,21 @@ final class TitleTagSenderTest extends TitleTagStorageTest
         self::assertSame([['send_state' => 'waiting', 'attempts' => 1]], $this->rows('SELECT send_state, attempts FROM tag_mapping_titles WHERE id = 1'));
     }
 
+    /** The run learns whether the sends that failed met no answer, so it can wait for what the monitor finds. */
+    public function testTheRunLearnsWhichConnectionsGaveTheSendsNoAnswer(): void
+    {
+        $this->gateway->failApplyOnConnectionIds = [1];
+        $sends = new \App\Library\TitleTags\State\UnansweredSends();
+        $this->gateway->applyMeetsNoAnswer = true;
+        self::assertSucceeded($this->sender->drainAll(unanswered: $sends));
+        self::assertNotNull($sends->metAt(1));
+
+        $this->exec("UPDATE tag_mapping_titles SET available_at = '2000-01-01' WHERE id = 1");
+        $this->gateway->applyMeetsNoAnswer = false;
+        self::assertSucceeded($this->sender->drainAll(unanswered: $sends));
+        self::assertNull($sends->metAt(1), 'One send the connection answered with an error is a problem of the run.');
+    }
+
     /**
      * A connection that is turned off sends nothing, and its sends wait untouched, with no attempt
      * spent, so they go at the first drain after it is turned on again rather than being refused

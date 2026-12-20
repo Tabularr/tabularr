@@ -36,7 +36,7 @@ final readonly class SubtitleLayout
     private function __construct(
         private string $mark,
         private ?string $encoding,
-        private string $lineEnding,
+        public string $lineEnding,
     ) {}
 
     /** The layout of the file as it is on disk, read from its bytes. */
@@ -113,6 +113,15 @@ final readonly class SubtitleLayout
     {
         $text = $this->applyTo($text);
 
-        return $this->encoding === null ? $text : $this->mark . (string) mb_convert_encoding($text, $this->encoding, 'UTF-8');
+        return $this->encoding === null ? $text : $this->encoded($text);
+    }
+
+    /**
+     * The bytes of UTF-8 text whose lines already end as they should, in the original's own
+     * encoding with its own byte order mark.
+     */
+    public function encoded(string $text): string
+    {
+        return $this->mark . ($this->encoding === null ? $text : (string) mb_convert_encoding($text, $this->encoding, 'UTF-8'));
     }
 }

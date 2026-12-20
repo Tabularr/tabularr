@@ -1,5 +1,53 @@
 import {describe, expect, it} from "vitest";
-import {compareFingerprints, findOverflows, FORMAT_VERSION, stateTargetsOf} from "../../tools/css-style-fingerprint-core.mjs";
+import {compareFingerprints, findOverflows, FORMAT_VERSION, startedServer, stateTargetsOf} from "../../tools/css-style-fingerprint-core.mjs";
+
+describe("startedServer", () => {
+    /** A server that makes its database only once it answers, as the visual fixture's does. */
+    function fixture({answer = true, writable = true} = {}) {
+        const said = [];
+        let database = false;
+        return {
+            said,
+            run: {
+                start: () => {
+                    said.push("start");
+                    return "server";
+                },
+                answers: async () => {
+                    await Promise.resolve();
+                    if (!answer) {
+                        throw new Error("no answer");
+                    }
+                    database = true;
+                    said.push("answers");
+                },
+                then: () => {
+                    if (!database || !writable) {
+                        throw new Error("no database");
+                    }
+                    said.push("writes");
+                },
+                stop: (server) => said.push(`stop ${server}`),
+            },
+        };
+    }
+
+    it("writes to the database only after the server that makes it answers", async () => {
+        const {said, run} = fixture();
+        await expect(startedServer(run)).resolves.toBe("server");
+        expect(said).toEqual(["start", "answers", "writes"]);
+    });
+
+    it("stops a server that never answers, and one whose database cannot be written", async () => {
+        const silent = fixture({answer: false});
+        await expect(startedServer(silent.run)).rejects.toThrow("no answer");
+        expect(silent.said).toEqual(["start", "stop server"]);
+
+        const locked = fixture({writable: false});
+        await expect(startedServer(locked.run)).rejects.toThrow("no database");
+        expect(locked.said).toEqual(["start", "answers", "stop server"]);
+    });
+});
 
 describe("stateTargetsOf", () => {
     it("picks the compound that takes the state and applies every state in it", () => {

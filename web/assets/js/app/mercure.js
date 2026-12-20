@@ -472,6 +472,15 @@ function initMercureHook() {
         }
     });
 
+    // A check of the connection monitor changed what Settings → Status shows: a connection is
+    // unavailable or answers again, or a failed run is no longer counted because of one. The page
+    // and the top bar's count read it again on the DOM event.
+    listen(EV.HEALTH_CHANGED, (event) => {
+        if (parseSseData(event)) {
+            document.body.dispatchEvent(new CustomEvent("health-changed", {bubbles: true}));
+        }
+    });
+
     // A decision on Metadata Matches, made in this tab or another, changed what it counts. The top
     // bar link, the overview, and a view's counts refetch themselves on the DOM event, which the
     // tab that decided also raises from the decision's answer, and a view takes away the card of

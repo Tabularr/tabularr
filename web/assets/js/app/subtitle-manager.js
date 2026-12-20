@@ -21,6 +21,7 @@
 
 import {queueAffectedRowsForTask} from "app/row-status";
 import {requestJson} from "app/json-request";
+import {joinNames} from "app/join-names";
 import {followJob} from "app/restore-job";
 import {toast} from "app/toast";
 import {countText, formatCount} from "app/count-formatter";
@@ -555,6 +556,34 @@ const OPTIONS_SCROLLER = ".sm-step-options";
 const STEP_SCROLLERS = [...LIST_SCROLLERS, OPTIONS_SCROLLER];
 
 /**
+ * Where the cues of each subtitle a dialog's step 2 has shown were scrolled, by the subtitle.
+ *
+ * @type {WeakMap<HTMLElement, Map<string, number>>}
+ */
+const cuePlaces = new WeakMap();
+
+/**
+ * Where the cues of the subtitle a step now shows belong. A step that shows one subtitle at a time
+ * names it on its player, so the cues of another subtitle open where they were left, or at the first
+ * one, and never at the place of the subtitle before. Every other step keeps its place.
+ *
+ * @param {HTMLElement} root
+ * @param {ParentNode} drawn the step about to be placed
+ * @param {number} now where the cues are scrolled
+ * @returns {number}
+ */
+function cuePlace(root, drawn, now) {
+    const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source") ?? "";
+    const [from, to] = [source(root), source(drawn)];
+    if (from === to || from === "" || to === "") {
+        return now;
+    }
+    const places = cuePlaces.get(root) ?? new Map();
+    cuePlaces.set(root, places.set(from, now));
+    return places.get(to) ?? 0;
+}
+
+/**
  * Scrolls each of `selectors` back to where it was before a redraw.
  *
  * @param {ParentNode} root
@@ -571,7 +600,8 @@ function restoreScroll(root, scrolled, selectors) {
 }
 
 /**
- * Puts each part of a drawn step 2 into its slot, keeping where the lists were scrolled.
+ * Puts each part of a drawn step 2 into its slot, keeping where the lists were scrolled, and where
+ * the cues of each subtitle were.
  *
  * An element marked `data-step-keep` survives the redraw when the new step has one with the
  * same value, if it is marked `data-step-keep-always` or holds the focus. The panel's video
@@ -595,6 +625,8 @@ function placeStep(root, html) {
     paintAutoScroll(template.content, autoScroll(root));
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
+    const cues = STEP_SCROLLERS.indexOf(".sm-step-scroll");
+    scrolled[cues] = cuePlace(root, template.content, scrolled[cues]);
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */
     const kept = new Map();
@@ -627,7 +659,7 @@ function placeStep(root, html) {
     paintOptions(root);
     paintConvert(root);
     paintCover(root);
-    const cuesAt = scrolled[STEP_SCROLLERS.indexOf(".sm-step-scroll")] ?? 0;
+    const cuesAt = scrolled[cues];
     if (editModule !== null) {
         editModule.paintEdit(root, cuesAt);
     } else if (root.querySelector("[data-edit-table]") !== null) {
@@ -767,7 +799,7 @@ export function replacedStaged(root) {
 export function startedNote(started, failed, refused) {
     const label = (/** @type {any} */ route) => String(route?.task_label || route?.task_key || "");
     const parts = [started.length === 0 ? "No task was started."
-        : `${started.map(label).join(" and ")} ${started.length === 1 ? "is running, and the list updates when it finishes"
+        : `${joinNames(started.map(label))} ${started.length === 1 ? "is running, and the list updates when it finishes"
             : "are running, and the list updates when they finish"}.`];
     failed.forEach((route) => parts.push(`${label(route)} did not start${route?.error ? ": " + route.error : "."}`));
     if (refused > 0) {
