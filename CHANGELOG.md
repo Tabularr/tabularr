@@ -674,6 +674,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Keyboard — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl
+  key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
+  click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
+  the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
+  a person on a Mac about the keys of the browsers there.
 - **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
   stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
   goes on with what is already here, and the tool's line says how much that is. Before, it started
@@ -1395,6 +1400,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Keyboard — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
+  on another computer, did nothing on a Mac, where Option types another character, and could not be
+  recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
+  Subtitles, where only Ctrl did, which macOS uses to move between its desktops.
 - **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
   another account on the Mac installed Tabularr, the update works, but this account cannot delete
   the old version, which stays in a hidden folder. Last Update on Settings → Status now says where
