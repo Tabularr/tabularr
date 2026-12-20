@@ -366,7 +366,7 @@ sets the library to All, and a new library empties a folder outside it.
 
 - `posters_column_preset` is the column preset of the Posters view, whose columns follow the view's
   five fixed ones, `PostersViewColumns`. It has no gate, so it is always remembered. Its default is
-  empty, and the view then opens with the built-in `Default`. An ID that names no preset, such as
+  empty, and the view then opens with `Built-In Columns`. An ID that names no preset, such as
   the ID of a preset that was deleted, reads the same way. The toolbar's field
   `#column-preset-id` holds the preset of what is on screen. `parkShownColumnPreset()` writes it into the control of that view before a
   request reads the controls, and `followShownColumnPreset()` puts the other one in the field when a

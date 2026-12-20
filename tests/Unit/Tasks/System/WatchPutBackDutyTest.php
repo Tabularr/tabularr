@@ -9,6 +9,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedger;
 use App\MediaServer\WatchHistory\PutBack\WatchPutBackLedgers;
+use App\MediaServer\WatchHistory\PutBack\WatchPutBackService;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
@@ -123,6 +124,51 @@ final class WatchPutBackDutyTest extends TestCase
         self::assertTrue($this->duty($handler, 0)->tick()->isNoOp());
     }
 
+    /**
+     * A ledger the task parked, because a server Tabularr does not ask to read the rename still owes
+     * marks, queues nothing until that server lists the files, and is looked at every 15 minutes and
+     * not at each pass. The ledger is free while the server answers.
+     */
+    public function testAParkedLedgerQueuesTheTaskOnceItsServerListsTheFiles(): void
+    {
+        $ledger = $this->ledger();
+        $ledger->saved('jf', 'save-1', ['/tv/Show/a.mkv']);
+        $ledger->changing();
+        $ledger->tried(41);
+        $ledger->parked([['save' => 'save-1', 'shown' => ['/tv/Show/a.mkv'], 'without' => []]], []);
+        $ledger->release();
+        touch($ledger->path, time() - 60);
+        $looks = 0;
+        $putBack = self::createStub(WatchPutBackService::class);
+        $putBack->method('listsWhatItWaitedFor')->willReturnCallback(function () use (&$looks): bool {
+            self::assertCount(1, $free = $this->ledgers()->waiting(), 'The ledger is free while the server answers.');
+            $free[0]->release();
+
+            return ++$looks === 3;
+        });
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$launched): Result {
+            $launched[] = $request['trigger_source'];
+
+            return Result::successWithArray(['job_id' => 7]);
+        });
+        $duty = $this->duty($handler, 0, putBack: $putBack);
+        $results = new \App\Core\Utils\ResultHandler(self::createStub(\App\Core\Logging\LoggerInterface::class));
+
+        foreach ([0, 15, 870] as $later) {
+            $this->clock->advance($later);
+            $duty->tick()->log($results, __METHOD__);
+        }
+        self::assertSame([1, []], [$looks, $launched]);
+        $this->clock->advance(15);
+        $duty->tick()->log($results, __METHOD__);
+        self::assertSame([2, []], [$looks, $launched]);
+        $this->clock->advance(900);
+        $duty->tick()->log($results, __METHOD__);
+        self::assertSame([3, ['auto']], [$looks, $launched]);
+    }
+
     private function ledger(): WatchPutBackLedger
     {
         $ledger = $this->ledgers()->start();
@@ -139,12 +185,12 @@ final class WatchPutBackDutyTest extends TestCase
     }
 
     /** @param string|null $cancelAsked When a person asked to cancel the last run, null when nobody did. */
-    private function duty(TaskHandler $handler, int $active, string $lastStatus = 'completed', ?string $cancelAsked = null): WatchPutBackDuty
+    private function duty(TaskHandler $handler, int $active, string $lastStatus = 'completed', ?string $cancelAsked = null, ?WatchPutBackService $putBack = null): WatchPutBackDuty
     {
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturnCallback(static fn(int $id): Result => TaskJob::fromRow(['id' => $id, 'task_key' => 'x', 'status' => $lastStatus, 'cancel_requested_at' => $cancelAsked]));
         $jobs->method('countActiveByTaskKey')->willReturn(Result::successWithInt($active));
 
-        return new WatchPutBackDuty($this->ledgers(), $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler(self::createStub(LoggerInterface::class)));
+        return new WatchPutBackDuty($this->ledgers(), $handler, new TaskRegistry(), $jobs, $this->clock, new ResultHandler(self::createStub(LoggerInterface::class)), $putBack ?? self::createStub(WatchPutBackService::class));
     }
 }

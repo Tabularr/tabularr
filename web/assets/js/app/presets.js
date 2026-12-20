@@ -274,7 +274,7 @@ function renderColumnPresetSelect() {
         }
 
         // The built-in presets, which no row of ui_presets stands for.
-        for (const [id, label] of Object.entries(window.mediaUiBootstrap?.builtInColumnPresets ?? {[SIMPLE_COLUMN_PRESET_ID]: "Default"})) {
+        for (const [id, label] of Object.entries(window.mediaUiBootstrap?.builtInColumnPresets ?? {[SIMPLE_COLUMN_PRESET_ID]: "Built-In Columns"})) {
             opts.push({value: id, label: formatSystemPresetLabel(label), optClass: "combobox-option--system", ...modified(id)});
         }
 
@@ -413,7 +413,7 @@ async function selectColumnPreset(id) {
         const presetName = appState.columnPresets.find((item) => String(item?.id || "") === shownId)?.name;
         const discard = await confirmDialog({
             title: "Discard changes?",
-            message: `Switching presets discards this tab's column changes to ${presetName || window.mediaUiBootstrap?.builtInColumnPresets?.[shownId] || "Default"}.`,
+            message: `Switching presets discards this tab's column changes to ${presetName || window.mediaUiBootstrap?.builtInColumnPresets?.[shownId] || "Built-In Columns"}.`,
             variant: "warning",
             okLabel: "Discard",
         });

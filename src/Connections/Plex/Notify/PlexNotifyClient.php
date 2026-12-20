@@ -11,6 +11,7 @@ use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaServer\Notify\LibraryFolderGuard;
@@ -101,7 +102,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         }
 
         $method = __METHOD__;
-        /** @var array<string, \Closure(): void> $scans */
+        /** @var array<string, \Closure(): (Result<mixed>|null)> $scans */
         $scans = [];
         /** @var array<string, list<string>> $covered by section, the folders its whole scan is for */
         $covered = [];
@@ -187,6 +188,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
 
         $requests = [];
         $coveredBy = [];
+        $leftOut = false;
         foreach ($refreshes as $refresh) {
             if (array_any($covered[$refresh['sectionKey']] ?? [], static fn(string $path): bool => PathNormalizer::isUnderRemoteRoot(PathNormalizer::normalize($refresh['path']), PathNormalizer::normalize($path)))) {
                 continue;
@@ -214,15 +216,17 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
                 continue;
             }
             if ($this->folderRefresh->leavesOut($connection, $sections, $refresh['sectionKey'], $refresh['path'], $sender)) {
+                $leftOut = true;
                 continue;
             }
             $key = self::refreshKey($refresh['sectionKey'], $refresh['path']);
             $coveredBy[$key] = self::SECTION . $refresh['sectionKey'];
-            $requests[$key] = function () use ($baseUrl, $connection, $refresh, $method, $sender): void {
+            $requests[$key] = function () use ($baseUrl, $connection, $refresh, $method, $sender): ?Result {
                 if (!$this->stillHolds($connection, $baseUrl, $refresh['sectionKey'])) {
-                    return;
+                    return null;
                 }
-                $this->folderRefresh
+
+                return $this->folderRefresh
                     ->refresh($connection, $baseUrl, $refresh['sectionKey'], $refresh['path'], $sender)
                     ->log($this->resultHandler, $method);
             };
@@ -236,7 +240,7 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
             $requests[$key] = $this->libraryFolderScan($connection, $baseUrl, $folder['sectionKey'], $folder['location']);
         }
 
-        return new MediaServerRequests($requests, $scans, $answered, $coveredBy, $waits);
+        return new MediaServerRequests($requests, $scans, $answered, $coveredBy, $waits, $leftOut);
     }
 
     /**
@@ -261,6 +265,72 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         }
 
         return $paths;
+    }
+
+    /**
+     * Plex finds a moved video by its contents, and one that has an identical copy elsewhere keeps its
+     * old path beside the new one. A library scan of the old folder after the new one drops that path
+     * and keeps the rating keys, added dates, collections, and marks, while one sent before Plex read
+     * the new folder replaces the title's items (Plex 1.43.6, lab guests 1565 and 1572, 2026-12-20).
+     */
+    public function keepsLeftFolders(): bool
+    {
+        return true;
+    }
+
+    public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
+    {
+        $sections = $this->plexSectionIndex->sections($connection, $baseUrl, [$from, $to]);
+        if ($sections === null) {
+            return new MediaServerRequests([], serverAnswered: false);
+        }
+        $together = array_diff(
+            array_intersect(PlexSectionIndex::matchingSectionKeys($from, $sections), PlexSectionIndex::matchingSectionKeys($to, $sections)),
+            PlexSectionIndex::sectionKeysHoldingApart($from, $to, $sections),
+        );
+        $requests = [];
+        $coveredBy = [];
+        $isRead = true;
+        foreach ($together === [] ? [] : $itemIds as $itemId) {
+            $title = PlexTitleFiles::read($this->plexApiClient, $connection, $baseUrl, $itemId)->log($this->resultHandler, __METHOD__);
+            if ($title->isFailure()) {
+                $isRead = false;
+                continue;
+            }
+            $files = $title->getValue()->files ?? [];
+            $old = array_filter($files, static fn(string $file): bool => LibraryFolderGuard::holds($from, $file));
+            if ($old === []) {
+                continue;
+            }
+            $listed = array_fill_keys(array_map(PathNormalizer::normalize(...), $files), true);
+            $root = strlen(PathNormalizer::toUnix(rtrim($from, '/\\')));
+            $new = rtrim(PathNormalizer::toUnix($to), '/');
+            if (array_any($old, static fn(string $file): bool => !isset($listed[PathNormalizer::normalize($new . substr(PathNormalizer::toUnix($file), $root))]))) {
+                $isRead = false;
+                continue;
+            }
+            $section = $title->getValue()->section ?? '';
+            if (!in_array($section, $together, true) || $this->folderRefresh->leavesOut($connection, $sections, $section, $from, MediaServerSender::MoveOrRename)) {
+                continue;
+            }
+            $key = self::refreshKey($section, $from);
+            $coveredBy[$key] = self::SECTION . $section;
+            $requests[$key] = function () use ($connection, $baseUrl, $section, $from, $to): ?Result {
+                if (!$this->stillHolds($connection, $baseUrl, $section)) {
+                    return null;
+                }
+                $this->logger->info(sprintf(
+                    '%s is asked for a library scan of %s, which a title left for %s, because it still lists a file there beside the new one.',
+                    LogText::name($connection->name),
+                    LogText::path($from),
+                    LogText::path($to),
+                ), LogCategory::forClass(self::class));
+
+                return $this->folderRefresh->refresh($connection, $baseUrl, $section, $from, MediaServerSender::MoveOrRename)->log($this->resultHandler, __METHOD__);
+            };
+        }
+
+        return new MediaServerRequests($isRead ? $requests : [], serverAnswered: $isRead, coveredBy: $coveredBy);
     }
 
     private function stillHolds(Connection $connection, string $baseUrl, string $sectionKey): bool
@@ -303,14 +373,15 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return self::LIBRARY_FOLDER . $sectionKey . "\0" . $location;
     }
 
-    /** @return \Closure(): void */
+    /** @return \Closure(): (Result<mixed>|null) */
     private function libraryFolderScan(Connection $connection, string $baseUrl, string $sectionKey, string $location): \Closure
     {
-        return function () use ($baseUrl, $connection, $sectionKey, $location): void {
+        return function () use ($baseUrl, $connection, $sectionKey, $location): ?Result {
             if (!$this->stillHolds($connection, $baseUrl, $sectionKey)) {
-                return;
+                return null;
             }
-            $this->folderRefresh
+
+            return $this->folderRefresh
                 ->refreshLibraryFolder($connection, $baseUrl, $sectionKey, $location)
                 ->log($this->resultHandler, __METHOD__);
         };
@@ -329,23 +400,26 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
 
     /**
      * @param list<string> $from
-     * @return \Closure(): void
+     * @return \Closure(): (Result<mixed>|null)
      */
     private function titleRefresh(Connection $connection, string $baseUrl, string $ratingKey, array $from): \Closure
     {
-        return function () use ($connection, $baseUrl, $ratingKey, $from): void {
+        return function () use ($connection, $baseUrl, $ratingKey, $from): null {
             $this->titleRefresh->refresh($connection, $baseUrl, $ratingKey, $from);
+
+            return null;
         };
     }
 
-    /** @return \Closure(): void */
+    /** @return \Closure(): (Result<mixed>|null) */
     private function sectionScan(Connection $connection, string $baseUrl, string $sectionKey): \Closure
     {
-        return function () use ($baseUrl, $connection, $sectionKey): void {
+        return function () use ($baseUrl, $connection, $sectionKey): ?Result {
             if (!$this->stillHolds($connection, $baseUrl, $sectionKey)) {
-                return;
+                return null;
             }
-            $this->plexApiClient
+
+            return $this->plexApiClient
                 ->refreshSection($baseUrl, $connection->apiKey, $sectionKey)
                 ->log($this->resultHandler, __METHOD__);
         };

@@ -562,6 +562,18 @@ function isMediaServerType(type) {
 }
 
 /**
+ * The choices one of the dialog's menus offers for a type, each with the sentence that says what it
+ * does for that service, or an empty list for a type without the menu.
+ * @param {"scanRequestOptions" | "detailsKeptOptions"} menu
+ * @param {string} type
+ * @returns {import("app/combobox").ComboboxOption[]}
+ */
+function optionsForType(menu, type) {
+    const byType = /** @type {Record<string, import("app/combobox").ComboboxOption[]>} */ (dialogData()[menu] || {});
+    return Object.prototype.hasOwnProperty.call(byType, type) ? byType[type] : [];
+}
+
+/**
  * Offers scan requests for supported connections, with the help of the type's role.
  * @param {string} type
  * @param {boolean} [applyDefault] uses the type's initial choice for a new connection.
@@ -574,7 +586,11 @@ function applyScanRequestsVisibility(type, applyDefault) {
     const scanRow = document.getElementById("connection-scan-requests-row");
     if (scanRow) {scanRow.hidden = !supported;}
     if (scanRequests) {
-        getCombobox("connection-scan-requests")?.setDisabled(!supported);
+        const scanCombo = getCombobox("connection-scan-requests");
+        scanCombo?.setDisabled(!supported);
+        // The menu says what each choice does for this service, so its options follow the type.
+        const scanOptions = optionsForType("scanRequestOptions", type);
+        if (scanOptions.length > 0) {scanCombo?.setOptions(scanOptions, scanCombo.getValue());}
         const scanField = /** @type {HTMLInputElement|null} */ (scanRequests.querySelector('input[name="scan_requests"]'));
         if (scanField) {scanField.disabled = !supported;}
         if (applyDefault || !supported) {getCombobox("connection-scan-requests")?.setValue(defaults[type] || "off", true);}
@@ -598,12 +614,14 @@ function applyDetailsKept(type, choice) {
     if (!row) {return;}
     const supported = (row.dataset.detailsTypes || "").split(" ").includes(type);
     row.hidden = !supported;
-    // Each provider keeps different lists, so the row shows the description of the chosen one.
+    // Each provider keeps different lists, so the row and the menu describe those of the chosen one.
     row.querySelectorAll("[data-details-help]").forEach(help => {
         /** @type {HTMLElement} */ (help).hidden = /** @type {HTMLElement} */ (help).dataset.detailsHelp !== type;
     });
     const combo = getCombobox("connection-details-kept");
     combo?.setDisabled(!supported);
+    const options = optionsForType("detailsKeptOptions", type);
+    if (options.length > 0) {combo?.setOptions(options, combo.getValue());}
     const field = /** @type {HTMLInputElement|null} */ (row.querySelector('input[name="details_kept"]'));
     if (field) {field.disabled = !supported;}
     combo?.setValue(choice || "standard", true);

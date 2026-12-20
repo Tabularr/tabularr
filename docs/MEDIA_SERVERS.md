@@ -934,6 +934,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Server | Request | Sent when | Which it is | What the server did |
 |---|---|---|---|---|
 | Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, files a library scan found new or gone, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
+| Plex | `GET /library/sections/{key}/refresh?path={the folder a title left}` | Once, for a title folder that Tabularr renamed or moved whole, or asked Sonarr or Radarr to, and that is gone from the disk, where Plex lists every file it lists there at the title's new folder too. "The old path Plex kept" below gives each condition. | Library scan | Dropped the old path and changed nothing else: the show's and the episodes' rating keys, added dates, collections, and marks stayed, and none of the 80 other shows changed (Plex 1.43.6, lab guest 1572, 2026-12-20). |
 | Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, or past 25 folders; once at the end of a run of Write NFO Files for the NFO files of movies directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. In a section of 150 movies on Plex NFO Movie it added a new loose movie with its NFO file's text and queued that movie alone. |
 | Plex | `GET /library/sections/{key}/refresh?path={the section's own folder}` | Once at the end of a run for each of a section's own folders that a changed file lies directly in, whether a task changed the file or a library scan found it new or gone | Library scan | In a section of one folder of 112 movies, walked 113 folders and skipped 112, added a new loose movie and matched it alone, and took a gone one away, in about 1 s, the same walk as a library scan of the whole section. In a section of two folders of 20 and 30 movies, walked 21 folders where a library scan of the whole section walked 52. A library scan whose path names the loose file itself walked that one path, added nothing, and took nothing away (Plex 1.43.6.11212, 2026-12-18). |
 | Plex | `PUT /library/metadata/{rating key}/refresh` | A Confirm on Metadata Matches, for the title confirmed; an NFO file for a title Plex lists; Set Episode Order and Look for New Orders; at the end of a run, a title folder Tabularr moved or renamed, or asked Sonarr or Radarr to, whose modified time was not set, once Plex lists the title away from the folder it left, waiting at most one minute after Plex last listed one of the run's moved titles, so the titles of one run share that wait | Metadata refresh of one item | Queued that show alone: 1 show, 2 match jobs, 0.5 s. For 40 moved movies in one run, 40 queued, 40 match jobs, and every external subtitle answered 200 again. |
@@ -941,7 +942,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Plex | `GET /library/sections/{key}/refresh?path=…&force=1`, removed | Sent until this change after the work in the first row, a Confirm on Metadata Matches included | Metadata refresh of the whole section | Queued all 230 shows for a metadata refresh, ran 460 match jobs, tried about 1,000 image downloads, and was busy 24.5 s, for one folder. |
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders of titles the server holds | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
-| Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, except for a change in place of its files, a file directly in the library's own folder, and in Jellyfin a movie's folder | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, except for a change in place of its files, a file directly in the library's own folder, in Jellyfin a movie's folder, and in Emby a title folder that is another library's own folder | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
 | Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
 
 Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
@@ -1046,7 +1047,8 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   of the whole library a run sends at its end. Jellyfin and Emby read a path in whichever library
   holds it, so they are judged by the folders of every library on the server, but there a path is
   left out only where it is a library's own folder, or where it holds a library's folder and no
-  library holds the path. A title folder that holds another library's folder, as a series whose
+  library holds the path, and a title's folder that is a library's own folder is sent where another
+  library of the server holds it, as the item after next says. A title folder that holds another library's folder, as a series whose
   season folder is a library of its own, is sent, because both servers read it as that one title: a
   library scan of Firefly's folder, which holds a library over its Season 01 folder, refreshed only
   Firefly, one series item with its four episodes, in Jellyfin 10.11.11 and Emby 4.9.5 (lab guest
@@ -1056,6 +1058,18 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   itself: a library scan of a title folder sent to section 21 scanned section 21 alone for about 2 s,
   and section 23, whose folder is the title's Season 01 folder, not at all (lab guest 1547,
   2026-12-19).
+- A title's folder that is a library's own folder, while another library of the server holds it as one
+  title among others, as a library over one series' folder beside the library over every series, is
+  sent to Jellyfin and Emby, because the library that holds the title reads that title alone. A
+  library's own folder that no other library holds as a title folder is left out, and so is one for
+  Plex, which reads a library scan in the sections it is sent to. Jellyfin 10.11.11 read the title in
+  the library that holds it, 61 to 66 s after the request. Emby 4.9.5 read every path at or below that
+  folder in the inner library alone, 91 s after the request, where the inner library was added after
+  the other, and in both libraries where it was added before it. So Emby is sent the title's folder
+  and, at the end of the run, one library scan of each library that holds the title, which reached the
+  title there after 93 s and did not reach the inner library (`JellyfinFamilyMediaUpdates::librariesMissing()`).
+  A movie's folder is read by Jellyfin through the whole library that holds it, as every movie's
+  folder is, and by Emby as a series' folder is (lab guest 1572, 2026-12-20).
 - A Plex section whose own folder lies inside a changed title folder, as a library over one season
   folder of a series, is reached by no library scan of the title folder, because Plex reads that scan
   in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own
@@ -1161,7 +1175,26 @@ Jellyfin and Emby notify client and NFO reader, which hold it for the end of a r
   another location of the section moved the file all the same.
 - So a changed title folder that is gone while its library folder answers is marked `gone`, and Plex
   is asked for neither it nor the folder above it. A follow-up read asks no server about one. The
-  scan that finds where the files went tells them.
+  scan that finds where the files went tells them. The one exception is the old path Plex kept, next.
+- The old path Plex kept: where Tabularr renamed or moved a title folder whole, or Sonarr or Radarr did
+  because Tabularr asked, `MediaServerNotifier::dropLeftFolder()` sends Plex one library scan of the
+  folder the title left, only while every one of these holds. Plex lists every file it lists at the old
+  folder at its counterpart under the new folder too, and at least one at the old folder. One of that
+  Plex library's own folders holds both. The old folder is gone from the disk, and its library folder
+  answers. A library scan sent sooner, while Plex lists a file only at the old folder, would replace
+  the title's items. A folder that Sonarr or Radarr renamed on its own gets nothing of this.
+- A rename without Keep Watch History reads nothing of Plex to learn that a path was kept. The run
+  writes the old and the new folder down in the owed work ledger, `MediaServerLeftFolderRepository`,
+  and the next read of Plex that meets a file at the old folder, as Scan & Update's read of every file
+  does, marks it. `LeftFolderDuty` in the background runner then reads that one title once, 2 ms for a
+  movie or a series of two episodes and 40 ms for one of 400, and asks for the library scan. Where Plex
+  has not listed every file at the new folder yet, the folder waits for the next read that meets a file
+  there. A later rename of the title carries the earlier folder with it, a folder the title came back to is forgotten, and a
+  folder no read met a file at is forgotten after `MEDIASERVER_LEFT_FOLDER_DAYS`, 45 days. Nothing Plex
+  answers without reading the title tells it: its change times of a renamed item do not move, and its
+  Browse by Folder goes on listing gone folders (lab guest 1572, 2026-12-20).
+- A rename with Keep Watch History learns it in the put-back, which looks at the series anyway and asks
+  for the same library scan once two looks in a row find every file at its new path and one at the old folder still.
 - A scan that reads a folder as gone removes each movie or episode Plex listed a file of there, with
   its copies under the section's other locations: the rating key, watched marks, added date, and
   collections go, and the copy is missing until it is scanned again. With Plex's *Empty trash
@@ -1422,11 +1455,31 @@ items.
   scan waits behind a long scan of its other series, and until it has, nothing tells whether it shows
   the series in another episode order than a library that has, so the marks are not put back through
   the library that read the rename first. A server that shows no change, or still lists an old name,
-  is sent one more library scan of the series' folder. Emby acts
+  is sent one more library scan of the series' folder. A server that lists every file where it is
+  now and one at the folder its title left whole as well is sent the one library scan of that old
+  folder that "No request reads a whole library" describes, because Plex keeps such a path for good. Emby acts
   90 s after the last request, and Jellyfin reads a series again a minute later and gives its
   episodes other keys, so the marks are compared again after `WATCH_PUT_BACK_SETTLE_SECONDS`, or
   after the server's own wait and its margin where it waits longer, as "Library scans and metadata
   refreshes" says. Measured on 2026-11-25.
+- The task waits only for a server that Tabularr asked for a library scan of the titles, because a
+  server nobody asks does not read the rename by itself. `MediaServerNotifier::askToScanTitles()`
+  answers for each title with a `LibraryScanAnswer`. A server that was sent the request, or that was
+  away when it was to be asked, is waited for. A title is not waited for where the connection is off,
+  Scan Requests is Off, the library path does not name the server, any library of the server that holds
+  the folder was left out because the folder is a library's own folder, as Plex's library over every
+  series is for a series whose folder is a library of its own, no library of the server holds the
+  folder, the title's folder is gone, or the server refused the request. A server that lists every file already gets its marks in
+  every one of these cases.
+- Emby names no key of a mark, so each item's mark is kept under the item's own ID, and a file of a
+  series that two of its libraries hold stands under another key in each. That is no sign of two episode
+  orders, so the marks go back by file in both libraries (Emby 4.9.5, 2026-12-20).
+- The marks of a title the server was not asked about stay owed. `WatchPutBackLedger::parked()` writes
+  the saves and the titles down with the reason, the run's closing line names the server, the titles, the
+  reason, and what to do, and the ledger stays. A parked ledger counts as no try and refuses no other run
+  of the series. `WatchPutBackDuty` looks at once, and then no more often than every 15 minutes, whether the
+  server lists every file where it is now and no library of it lists an old name, and then queues the
+  task.
 - A server that goes by an NFO file with the old number may show two files as one episode and list one
   of them. After `WATCH_PUT_BACK_PARTIAL_SECONDS` it is enough that it lists some of the files, and
   the marks of a file it does not list are counted as not found. Seen on Emby on 2026-11-25.

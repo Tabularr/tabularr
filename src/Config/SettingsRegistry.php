@@ -4809,6 +4809,13 @@ final class SettingsRegistry
     public const int MEDIASERVER_OWED_READ_MAX_AGE_DAYS = 14;
 
     /**
+     * How many days the app remembers the folder a title left whole, so that a read of the media
+     * server, such as Scan & Update's, that still sees a file there has the server drop it. It is
+     * longer than a month, so Deep Scan & Update on its seeded schedule comes within it.
+     */
+    public const int MEDIASERVER_LEFT_FOLDER_DAYS = 45;
+
+    /**
      * How much older than a server's last scan of a library a file's mtime may be and still
      * wait on that library when a scan fills it for the first time. Plex's scan time is its own
      * clock and the mtime is the writer's, so the margin covers a clock or an hour's time zone

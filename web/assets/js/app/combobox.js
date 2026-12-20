@@ -928,14 +928,16 @@ export function createComboBox(config) {
         const optionTooltip = [opt.title, descriptionShown ? "" : opt.description].filter(Boolean).join("\n");
         const tooltipAttr = optionTooltip === "" ? "" : ` data-tooltip="${escapeHtml(optionTooltip)}"`;
         const described = descriptionShown ? " menu-item--described" : "";
+        // The spaces between the parts draw nothing in these flex and block boxes, and a screen reader
+        // that joins an option's text reads the name, the badge, and the description as separate words.
         const descriptionHtml = descriptionShown
-            ? `<span class="menu-item-description">${escapeHtml(String(opt.description))}</span>`
+            ? ` <span class="menu-item-description">${escapeHtml(String(opt.description))}</span>`
             : "";
         // A setting's described option draws its badge on its name's line, so the badge takes no
         // column the height of the option and the description keeps the menu's whole width.
         const badgeOnNameLine = descriptionShown && settingDefaults !== null && optionBadgeHtml !== "";
         const labelHtml = badgeOnNameLine
-            ? `<span class="combobox-option__name-line">${nameHtml(opt.label)}${optionBadgeHtml}</span>${descriptionHtml}`
+            ? `<span class="combobox-option__name-line">${nameHtml(opt.label)} ${optionBadgeHtml}</span>${descriptionHtml}`
             : `${nameHtml(opt.label)}${descriptionHtml}`;
 
         // An unavailable choice. `disabled` on the real <button> does the work, because a
@@ -946,7 +948,7 @@ export function createComboBox(config) {
         const isDisabled = Boolean(opt.disabled) && !isParent;
         const disabledAttrs = isDisabled ? ' disabled aria-disabled="true"' : "";
 
-        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${labelHtml}</span>${optionHintHtml}${optionMarkHtml}${badgeOnNameLine ? "" : optionBadgeHtml}${arrowHtml}</button>`;
+        return `<button class="menu-item combobox-option${parentClass}${described}${sel}${hl}${parentActive}${optClass}" type="button" data-value="${escapeHtml(opt.value)}"${tooltipAttr}${parentAttrs}${disabledAttrs} role="option"${sel ? ' aria-selected="true"' : ' aria-selected="false"'}>${checkHtml}${iconHtml}<span class="menu-item-label">${labelHtml}</span>${optionHintHtml && " "}${optionHintHtml}${optionMarkHtml && " "}${optionMarkHtml}${badgeOnNameLine || optionBadgeHtml === "" ? "" : " " + optionBadgeHtml}${arrowHtml}</button>`;
     }
 
     /**

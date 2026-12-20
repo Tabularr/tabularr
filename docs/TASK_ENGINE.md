@@ -2067,7 +2067,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `ReadNewSubtitlesDuty` | Read New Subtitles | Yes, it reads the whole New Subtitles page |
 | `ReadSpeechProfilesDuty` | Read Audio for Subtitle Checks | Yes, except while a check a person asked for waits |
 | `SavePostersDuty` | Save Posters | Yes, after a first scan it fetches the poster of every title, except when a person started the scan or the Get Latest run that fetched one of the titles |
-| `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed |
+| `WatchPutBackDuty` | Restore Watch History After Renames | No, it finishes a person's rename that a stop left, on the files it renamed, and puts back the marks a media server still owes once that server lists the renamed files |
 | `OwedTrashRecordDuty` | Record Trash Moves | No, it reads only the database and records the moves of a stopped run |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |

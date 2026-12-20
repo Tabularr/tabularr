@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Presenters;
 
+use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Web\Presenters\DetailsKeptWords;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +23,19 @@ final class DetailsKeptWordsTest extends TestCase
         self::assertStringContainsString('<span class="option-name">Standard</span> <span class="option-lines__effect">stores the same core fields as every connection, such as titles, dates, genres, ratings, and episodes.</span>', $html);
         self::assertStringContainsString('<span class="option-name">Detailed</span> <span class="option-lines__effect">also stores the lists that TVDB gives beyond what most users need.</span>', $html);
         self::assertStringContainsString('the lists that TMDB gives', DetailsKeptWords::choicesHtml('themoviedb'));
+    }
+
+    /** The connection dialog's menu says what each choice does under its name, for every provider type that offers it. */
+    public function testTheDialogsMenuDescribesBothChoicesForEachProvider(): void
+    {
+        $options = DetailsKeptWords::optionsByType();
+
+        self::assertSame(ConnectionTypeCatalog::detailsTypes(), array_keys($options));
+        self::assertSame([
+            ['value' => 'standard', 'label' => 'Standard', 'description' => 'Stores the same core fields as every connection, such as titles, dates, genres, ratings, and episodes.'],
+            ['value' => 'detailed', 'label' => 'Detailed', 'description' => 'Also stores the lists that TVDB gives beyond what most users need.'],
+        ], $options['thetvdb']);
+        self::assertSame('Also stores the lists that TMDB gives beyond what most users need.', $options['themoviedb'][1]['description']);
     }
 
     public function testTheListsDetailedAddsAreClosedUntilOpenedAndLeaveOutOtherNames(): void
@@ -44,7 +58,7 @@ final class DetailsKeptWordsTest extends TestCase
     public function testTheDialogSaysOnlyWhatTurningItOnOrOffDoes(): void
     {
         self::assertSame(
-            'Turning it on later fills in the details in the background. Turning it off deletes them.',
+            'Choosing Detailed later fills in the details in the background, and choosing Standard again deletes them.',
             DetailsKeptWords::LATER,
         );
         $words = DetailsKeptWords::choicesHtml('thetvdb') . DetailsKeptWords::addsHtml('thetvdb', 'modal-form-desc') . DetailsKeptWords::LATER;

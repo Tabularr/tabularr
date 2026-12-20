@@ -59,7 +59,7 @@ use App\Web\Presenters\ViewEscape;
                 <div id="version-tag-wrap" class="js-version-tag-field" data-combo="<?= SettingsDropdown::attribute([
                     "name" => "tasks.version_tag.wrap",
                     "options" => [
-                        ["value" => "automatic", "label" => "Automatic", "description" => 'Follows the Custom Formats token in the Sonarr or Radarr layout below.'],
+                        ["value" => "automatic", "label" => "Automatic", "description" => 'Follows the Custom Formats token in the Standard Episode Format or the Standard Movie Format below.'],
                         ["value" => "brackets", "label" => "Brackets", "description" => 'Writes [' . AppVersion::INITIALS . 'v1].'],
                         ["value" => "parens", "label" => "Parentheses", "description" => 'Writes (' . AppVersion::INITIALS . 'v1).'],
                         ["value" => "dotted", "label" => "Dotted", "description" => 'Writes ' . AppVersion::INITIALS . 'v1 between two dots.'],
@@ -73,7 +73,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong>Placement</strong>
-                <span class="settings-row-desc">A new tag is inserted here, and <span class="option-name">Automatic</span> follows the Sonarr or Radarr layout below. An existing tag bumps its version number in place.</span>
+                <span class="settings-row-desc">A new tag is inserted here, and <?= OptionName::html('Automatic') ?> follows the <?= OptionName::html('Standard Episode Format') ?> or the <?= OptionName::html('Standard Movie Format') ?> below. An existing tag bumps its version number in place.</span>
             </div>
             <div class="settings-row-value">
                 <div id="version-tag-placement" class="js-version-tag-field" data-combo="<?= SettingsDropdown::attribute([

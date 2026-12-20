@@ -85,7 +85,7 @@ $pageDefaultsJson = ViewEscape::jsonAttribute($baseline['defaults']);
         <header class="settings-action-bar" data-page-head>
             <div class="settings-header-text">
                 <h1 class="settings-action-bar-title">Scanning</h1>
-                <p class="settings-header-sub">What a library scan indexes, enriches, and reports.</p>
+                <p class="settings-header-sub">What a library scan indexes, reads, matches, and reports.</p>
             </div>
             <div class="settings-action-bar-actions">
                 <?= $advancedToggle(SettingsPage::Scanning, $showAdvancedSettings) ?>

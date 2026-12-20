@@ -189,6 +189,9 @@ final class SettingsSearchControllerTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('getConfigJsonPath')->willReturn(self::VIEWS_DIR . '/no-such-config.json');
 
+        $libraries = self::createStub(LibraryRepository::class);
+        $libraries->method('listLibraries')->willReturn(Result::successWithArray([]));
+
         return new SettingsSearchController(
             new SettingsSearchIndex(self::VIEWS_DIR),
             new SettingsStoreReader(
@@ -201,7 +204,7 @@ final class SettingsSearchControllerTest extends TestCase
                 new ThemeDiscovery(),
                 new ProviderLocaleCatalog(new LanguageCatalog(new LanguageUtils()), new CountryCatalog()),
                 self::createStub(UiPresetRepository::class),
-                self::createStub(LibraryRepository::class),
+                $libraries,
                 self::createStub(ResultHandler::class),
                 new \App\MetadataProvider\RequiredProviderChoices(new \App\MetadataProvider\MetadataProviderTitlesRegistry([])),
                 new \App\Updates\UpdateSettings($config),
