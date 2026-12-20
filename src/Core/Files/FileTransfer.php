@@ -1219,13 +1219,39 @@ class FileTransfer
     }
 
     /**
+     * Opens a staging file for writing, or returns false with the reason in PHP's last error.
+     *
+     * Every run that writes into one folder shares its `.tmp/`, and each removes it once it is empty,
+     * which can fall between this run making the folder and opening its file in it. So a `.tmp/` that
+     * is gone is made again. The folder above it is not, because that one goes only with its share or
+     * at a person's hand.
+     *
+     * @return resource|false
+     */
+    private function openStaging(string $stagingPath, string $mode)
+    {
+        $directory = dirname($stagingPath);
+        for ($attempt = 1; ; $attempt++) {
+            error_clear_last();
+            $handle = @fopen(WindowsLongPath::forPhp($stagingPath), $mode);
+            if ($handle !== false || $attempt === SettingsRegistry::TRANSFER_RETRY_ATTEMPTS) {
+                return $handle;
+            }
+            $folderGone = str_contains($this->lastErrorMessage(), 'No such file or directory');
+            clearstatcache();
+            if (!$folderGone || !is_dir(WindowsLongPath::forPhp(dirname($directory))) || $this->createDirectory($directory)->isFailure()) {
+                return false;
+            }
+        }
+    }
+
+    /**
      * Writes `$contents` into a new staging file and syncs it, and returns why it could not,
      * or null once every byte is on disk.
      */
     private function writeStaging(string $stagingPath, string $contents): ?string
     {
-        error_clear_last();
-        $out = @fopen(WindowsLongPath::forPhp($stagingPath), 'xb');
+        $out = $this->openStaging($stagingPath, 'xb');
         if ($out === false) {
             return 'could not create ' . $stagingPath . ' (' . $this->lastErrorMessage() . ')';
         }
@@ -2445,8 +2471,7 @@ class FileTransfer
             $sourceSize = $sourceBefore->size;
         }
 
-        error_clear_last();
-        $out = @fopen(WindowsLongPath::forPhp($stagingPath), 'wb');
+        $out = $this->openStaging($stagingPath, 'wb');
         if ($out === false) {
             fclose($in);
             return Result::fileSystemFailure(

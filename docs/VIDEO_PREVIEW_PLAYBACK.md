@@ -466,11 +466,12 @@ session's `.source` file for the restarts.
   step can read, so each is read again on this clock the next time something asks for it. A check
   that still waits kept its ask.
 - ffmpeg writes the subtitles it reads out of a file from the file's first time, but mkvextract
-  writes the times an MKV holds. So the embedded text cache reads every track of an MKV whose clock
-  starts far from 0 with ffmpeg, and Retime Embedded Subtitles moves such a track to the player's
-  clock before it retimes it and back after, because mkvmerge writes the times it is given. The
-  cache's manifest version 3 marks extractions made under this rule, so one made before is made
-  again when asked for.
+  writes the times an MKV holds. So the embedded text cache takes the start off every time that
+  mkvextract wrote from an MKV whose clock starts far from 0, and Retime Embedded Subtitles moves
+  such a track to the player's clock before it retimes it and back after, because mkvmerge writes the
+  times it is given. Edit Embedded Subtitles puts the start back on the times a person edited, and a
+  cue they left keeps the time the video holds. The cache's manifest version 4 marks extractions made
+  under this rule, so one made before is made again when asked for.
 - An MKV cut from a longer recording keeps its layout, whose cues lose the start. Its Duration counts
   from 0 of its own clock, so it plays for its Duration less the start, unless its last cue lies past
   its Duration, which a muxer that wrote the length itself gives. A MediaInfo read keeps that length
