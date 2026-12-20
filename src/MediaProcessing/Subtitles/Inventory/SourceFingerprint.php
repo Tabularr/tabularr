@@ -23,10 +23,16 @@ final readonly class SourceFingerprint
         public ?string $text = null,
     ) {}
 
-    /** The same date with the text that was read, which is in the format of `$extension`. */
+    /**
+     * The same date with the text that was read, which is in the format of `$extension`. A byte order
+     * mark and the kind of line ending do not count, because a conversion of the video to MP4 writes
+     * both another way and leaves the text.
+     */
     public function ofText(string $text, string $extension): self
     {
-        return new self($this->size, $this->mtime, hash('xxh128', $extension . "\0" . $text));
+        $plain = str_replace("\r\n", "\n", str_starts_with($text, "\u{FEFF}") ? substr($text, 3) : $text);
+
+        return new self($this->size, $this->mtime, hash('xxh128', $extension . "\0" . $plain));
     }
 
     /** @return array{size: int, mtime: int, text?: string} what an open page keeps and sends back */

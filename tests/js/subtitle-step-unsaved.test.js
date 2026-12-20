@@ -136,9 +136,14 @@ describe("Escape in a text box of the dialog", () => {
         start.value = "0:00:01.000";
         start.focus();
         start.value = "soon";
+        /** @type {string[]} */
+        const measured = [];
+        root.addEventListener("input", () => measured.push(start.value));
         pressEscape();
         expect(closed).toEqual([]);
         expect(start.value).toBe("0:00:01.000");
+        // The row's measures follow what the box holds, so they are asked for again.
+        expect(measured).toEqual(["0:00:01.000"]);
         expect(document.activeElement).toBe(root.querySelector(".sm-edit-play"));
     });
 
