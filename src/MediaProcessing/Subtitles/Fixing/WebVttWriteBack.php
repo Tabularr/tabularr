@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Fixing;
 
 use App\MediaProcessing\Subtitles\CueTime;
+use App\MediaProcessing\Subtitles\Editing\CueFileCue;
+use App\MediaProcessing\Subtitles\Editing\WebVttCueFormat;
 
 /**
  * A WebVTT file that Fix Subtitle Files fixes as its cues alone and writes back as WebVTT.
@@ -23,9 +25,6 @@ final readonly class WebVttWriteBack
 {
     /** The line that opens a WebVTT file, with what may follow it on the same line. */
     private const string HEADER = '/\AWEBVTT(?:[ \t]|\n|\z)/';
-
-    /** A block that is no cue: a comment, a style sheet, or a region. */
-    private const string NOT_A_CUE = '/\A(?:NOTE|STYLE|REGION)(?:[ \t\n]|\z)/';
 
     /** A character reference, which WebVTT text writes for an ampersand and the signs of a tag. */
     private const string REFERENCE = '&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);';
@@ -60,21 +59,17 @@ final readonly class WebVttWriteBack
             }
             $text = "WEBVTT\n\n" . $text;
         }
-        $parts = preg_split('/\n[ \t]*\n/', trim($text, "\n")) ?: [];
-        $header = (string) array_shift($parts);
+        $pieces = new WebVttCueFormat()->pieces(trim($text, "\n"), "\n");
+        $header = rtrim(array_shift($pieces)->text ?? '', "\n");
         $pending = [];
         $blocks = [];
         $cues = [];
-        foreach ($parts as $part) {
-            $part = trim($part, "\n");
-            if ($part === '') {
+        foreach ($pieces as $piece) {
+            if ($piece->cue === null) {
+                $pending = [...$pending, ...(trim($piece->text, "\n") === '' ? [] : [trim($piece->text, "\n")])];
                 continue;
             }
-            $cue = preg_match(self::NOT_A_CUE, $part) === 1 ? null : self::cueOf($part);
-            if ($cue === null) {
-                $pending[] = $part;
-                continue;
-            }
+            $cue = self::cueOf($piece->cue);
             foreach ($pending as $block) {
                 $blocks[] = ['before' => $cues === [] ? 0 : $cue['startMs'], 'text' => $block];
             }
@@ -155,25 +150,16 @@ final readonly class WebVttWriteBack
         return $best;
     }
 
-    /** @return array{id: string, startMs: int, endMs: int, settings: string, text: string}|null */
-    private static function cueOf(string $block): ?array
+    /** @return array{id: string, startMs: int, endMs: int, settings: string, text: string} */
+    private static function cueOf(CueFileCue $cue): array
     {
-        $lines = explode("\n", $block);
-        foreach ([0, 1] as $row) {
-            if (!isset($lines[$row]) || preg_match('/\A[ \t]*' . CueTime::TIMES . '[ \t]*(.*)\z/', $lines[$row], $time) !== 1) {
-                continue;
-            }
-
-            return [
-                'id' => $row === 1 ? $lines[0] : '',
-                'startMs' => CueTime::toMs($time[1]),
-                'endMs' => CueTime::toMs($time[2]),
-                'settings' => trim($time[3]),
-                'text' => implode("\n", array_slice($lines, $row + 1)),
-            ];
-        }
-
-        return null;
+        return [
+            'id' => trim($cue->parts[0], "\n"),
+            'startMs' => $cue->startMs,
+            'endMs' => $cue->endMs,
+            'settings' => trim($cue->parts[5]),
+            'text' => WebVttCueFormat::withoutBlankRows($cue->parts[6]),
+        ];
     }
 
     /** The text as the fixer reads it: the ampersand and the signs of a tag written as themselves. */

@@ -25,6 +25,8 @@ import {
     WARN_EMPTY,
     WARN_OVERLAP,
 } from 'app/subtitle-step-edit';
+import {readFileSync} from 'node:fs';
+import {resolve} from 'node:path';
 import {applySources, beginStep, setCues, setFocus} from 'app/subtitle-step-table';
 import {installActionDelegation} from 'app/actions';
 
@@ -77,6 +79,10 @@ describe('a video that shows one cue at a time', () => {
 
     it('says which cues a save ends sooner and which it joins', () => {
         expect(cueWarnings(cues, true)).toEqual([[WARN_SHORTENED], [], [WARN_JOINED], [WARN_JOINED, WARN_SHORTENED], [], [WARN_EMPTY]]);
+    });
+
+    it.each(JSON.parse(readFileSync(resolve(process.cwd(), 'tests/Fixtures/one-cue-at-a-time.json'), 'utf8')))('writes what the server does: $name', ({cues: own, saved}) => {
+        expect(oneCueAtATime(own)).toEqual(saved);
     });
 
     it('keeps the warning of an overlap for every other video and file', () => {

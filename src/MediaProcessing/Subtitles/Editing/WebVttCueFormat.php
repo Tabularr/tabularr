@@ -10,10 +10,11 @@ use App\MediaProcessing\Subtitles\CueTime;
 /**
  * The cues of a WebVTT file. The header and the lines below it, every STYLE, REGION, and NOTE
  * block, and any block with no timing line stand between the cues, and the identifier above a
- * timing line and the settings after it belong to the cue. An empty line ends a block, as
- * {@see \App\MediaProcessing\Subtitles\Parsing\VttParsingRule} reads it, and so does the timing line
- * of a cue that follows with no empty line. A line of spaces ends nothing, because a player shows
- * the lines after it as the rest of the cue.
+ * timing line and the settings after it belong to the cue. An empty line ends a block, and so does
+ * the timing line of a cue that follows with no empty line. A line of spaces ends nothing, because
+ * a player shows the lines after it as the rest of the cue.
+ * {@see \App\MediaProcessing\Subtitles\Parsing\VttParsingRule} and
+ * {@see \App\MediaProcessing\Subtitles\Fixing\WebVttWriteBack} find the cues through it.
  *
  * A file without the WEBVTT line gets one, because a player reads no WebVTT file without it.
  */
@@ -85,6 +86,12 @@ final readonly class WebVttCueFormat implements CueFileFormat
     public function number(int $number, string $lineEnding): ?string
     {
         return null;
+    }
+
+    /** The rows of a cue's text without those that hold only spaces, which part two cues of an SRT file. */
+    public static function withoutBlankRows(string $body): string
+    {
+        return implode("\n", array_filter(explode("\n", $body), static fn(string $row): bool => trim($row, " \t") !== ''));
     }
 
     private static function isBlank(string $line): bool

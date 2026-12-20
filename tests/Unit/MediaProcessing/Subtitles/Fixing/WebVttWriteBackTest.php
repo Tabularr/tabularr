@@ -62,4 +62,18 @@ final class WebVttWriteBackTest extends TestCase
         self::assertNotNull($file);
         self::assertSame("WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nGo --&gt; now &amp; <b>here</b>\n", $file->withCues("1\n00:00:01,000 --> 00:00:02,000\nGo --> now & <b>here</b>\n"));
     }
+
+    /** The fixer gets the cues a player shows, so no row of a cue becomes a block of its own and no timing line becomes text. */
+    public function testTheFixerGetsTheCuesAPlayerShows(): void
+    {
+        $file = WebVttWriteBack::of("WEBVTT\n\n00:01.000 --> 00:03.000\nOne\n  \nTwo\n\n00:04.000 --> 00:05.000\nThree\n00:06.000 --> 00:07.000 align:left\nFour\n");
+
+        self::assertNotNull($file);
+        $srt = "1\n00:00:01,000 --> 00:00:03,000\nOne\nTwo\n\n2\n00:00:04,000 --> 00:00:05,000\nThree\n\n3\n00:00:06,000 --> 00:00:07,000\nFour\n";
+        self::assertSame($srt, $file->cuesAsSrt());
+        self::assertSame(
+            "WEBVTT\n\n00:00:01.000 --> 00:00:03.000\nOne\nTwo\n\n00:00:04.000 --> 00:00:05.000\nThree\n\n00:00:06.000 --> 00:00:07.000 align:left\nFour\n",
+            $file->withCues($srt),
+        );
+    }
 }
