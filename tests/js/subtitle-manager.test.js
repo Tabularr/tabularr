@@ -628,6 +628,36 @@ describe('the Edit Subtitles modal', () => {
         expect(cues().scrollTop).toBe(50);
     });
 
+    it('keeps the cues of Label at their row and the list above them at its place, though the rows before became higher', async () => {
+        let high = 30;
+        const own = Element.prototype.getBoundingClientRect;
+        Element.prototype.getBoundingClientRect = function () {
+            const list = this.closest('[data-list-scroll]');
+            const row = Number(this.dataset.high);
+            return list && row ? new DOMRect(0, this.rowIndex * row - list.scrollTop, 900, row) : new DOMRect(0, 0, 900, 600);
+        };
+        post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
+            <div data-step-part="body"><div class="sm-step-scroll sm-label-rows"></div><div data-step-focus="a"></div>
+                <div class="sm-step-scroll" data-list-scroll><table data-label-cues><tbody>${`<tr data-high="${high}"><td>cue</td></tr>`.repeat(50)}</tbody></table></div>
+                <button data-action="subtitles.step-refresh">Again</button></div>
+            <div data-step-part="footer"><span class="sm-foot-note"><span data-step-note></span></span></div>`)));
+        const modal = mountModal();
+        chip('1-a').click();
+        button('name').click();
+        await vi.waitFor(() => expect(modal.querySelector('[data-label-cues]')).not.toBeNull());
+        const cues = () => modal.querySelector('[data-list-scroll]');
+        const first = cues();
+        first.scrollTop = 20 * 30 + 5;
+        modal.querySelector('.sm-label-rows').scrollTop = 12;
+        high = 40;
+        modal.querySelector('[data-action="subtitles.step-refresh"]').click();
+        await vi.waitFor(() => expect(cues()).not.toBe(first));
+        Element.prototype.getBoundingClientRect = own;
+
+        expect(cues().scrollTop).toBe(20 * 40 + 5);
+        expect(modal.querySelector('.sm-label-rows').scrollTop).toBe(12);
+    });
+
     it('folds the list and opens the options before it scrolls the cues back, whose rows are as high as their width makes them', async () => {
         post.mockImplementation(() => Promise.resolve(new Response(`<div data-step-part="header"></div>
             <div data-step-part="body"><div class="sm-step"><div class="sm-step-list"><div class="sm-si"></div></div>

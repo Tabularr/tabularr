@@ -106,6 +106,7 @@ const shows = new WeakMap();
 export function drawCues(list, body, cues, maker, place = null) {
     let drawn = lists.get(list);
     let wasLong = false;
+    const opensAtRow = (!drawn || drawn.body !== body) && place !== null && "index" in place;
     if (!drawn || drawn.body !== body) {
         drawn?.size?.disconnect();
         drawn = {
@@ -145,8 +146,9 @@ export function drawCues(list, body, cues, maker, place = null) {
     const rows = [...drawn.rows.values()];
     drawn.rows = new Map();
     takeHeights(drawn);
-    if (drawn.at.within > drawn.heights[drawn.at.index]) {
-        // A place given as pixels from the start is that of the row there.
+    if (!opensAtRow && drawn.at.within > drawn.heights[drawn.at.index]) {
+        // A place given as pixels from the start is that of the row there. A list that opens at a row may
+        // have taken that row for lower than it is, and stays at it.
         const top = topsOf(drawn)[drawn.at.index] + drawn.at.within;
         drawn.at.index = indexAt(topsOf(drawn), top);
         drawn.at.within = top - topsOf(drawn)[drawn.at.index];
@@ -1127,29 +1129,98 @@ export function reachListRow(host, row) {
 }
 
 /**
- * Where a list is scrolled, for {@link openListAt} once the server has drawn it again: at the row at its
- * top, or at a place in pixels for a list that is in the page whole.
+ * Where a list is scrolled: at a row, with how far that row stands above the top of the list, or at a place
+ * in pixels for a list at its start or with no rows.
+ *
+ * @typedef {{row: number, within: number, scrolled: number} | {scrolled: number}} ListPlace
+ */
+
+/**
+ * The number a row has in every drawing of its list, or null for a fold, which stands for other rows.
+ *
+ * @param {{fold?: string, pos?: string}} data
+ * @param {number} position
+ * @returns {number | null}
+ */
+function numberOf(data, position) {
+    return data.fold === undefined ? Number(data.pos ?? position) : null;
+}
+
+/**
+ * The rows of a list that is in the page whole.
+ *
+ * @param {HTMLElement} scroller
+ * @returns {HTMLElement[]}
+ */
+function wholeRows(scroller) {
+    if (!scroller.matches(SCROLLER)) {
+        return [];
+    }
+    const rows = lists.get(scroller)?.rows.values() ?? /** @type {NodeListOf<HTMLElement>} */ (scroller.querySelectorAll(".diff-view__row, tbody tr"));
+    return [...rows].filter((row) => row.dataset.fold === undefined);
+}
+
+/** @param {HTMLElement} scroller @param {HTMLElement} row @returns {number} how far the row starts above the top of the list */
+function aboveTop(scroller, row) {
+    return scroller.getBoundingClientRect().top - row.getBoundingClientRect().top;
+}
+
+/**
+ * Where a list is scrolled, for {@link openListAt} once the server has drawn it again.
  *
  * @param {Element | null} scroller
- * @returns {{row: number, within: number, scrolled: number} | {scrolled: number}}
+ * @returns {ListPlace}
  */
 export function listPlace(scroller) {
-    const drawn = scroller instanceof HTMLElement ? lists.get(scroller) : undefined;
     const scrolled = scroller?.scrollTop ?? 0;
-    const row = drawn && !isWhole(drawn) ? drawn.cues[drawn.at.index] : null;
-    return drawn && row instanceof ListRow ? {row: Number(row.data.pos ?? drawn.at.index), within: drawn.at.within, scrolled} : {scrolled};
+    if (!(scroller instanceof HTMLElement) || scrolled === 0) {
+        return {scrolled};
+    }
+    const drawn = lists.get(scroller);
+    if (drawn && !isWhole(drawn)) {
+        const tops = topsOf(drawn);
+        for (let index = drawn.at.index; index < drawn.cues.length && drawn.cues[index] instanceof ListRow; index++) {
+            const row = numberOf(/** @type {ListRow} */ (drawn.cues[index]).data, index);
+            if (row !== null) {
+                return {row, within: drawn.at.within - (tops[index] - tops[drawn.at.index]), scrolled};
+            }
+        }
+        return {scrolled};
+    }
+    const rows = wholeRows(scroller);
+    const row = rows.findIndex((node) => node.getBoundingClientRect().height > 0 && aboveTop(scroller, node) < node.getBoundingClientRect().height);
+    return row < 0 ? {scrolled} : {row: Number(rows[row].dataset.pos ?? row), within: aboveTop(scroller, rows[row]), scrolled};
 }
 
 /**
  * Has a list the server drew again open where the one before it was scrolled.
  *
  * @param {Element | null} scroller
- * @param {{row: number, within: number, scrolled: number} | {scrolled: number}} place
+ * @param {ListPlace} place
  */
 export function openListAt(scroller, place) {
     if (scroller instanceof HTMLElement) {
         scroller.scrollTop = place.scrolled;
         starts.set(scroller, place);
+    }
+}
+
+/**
+ * Puts a list that is in the page whole back at its row once everything in it and around it is painted,
+ * because a filter, a fold, and the width of the list change where a row stands. A long list is drawn at
+ * its row.
+ *
+ * @param {Element | null} scroller
+ * @param {ListPlace} place
+ */
+export function keepListAt(scroller, place) {
+    const drawn = scroller instanceof HTMLElement ? lists.get(scroller) : undefined;
+    if (!(scroller instanceof HTMLElement) || !("row" in place) || drawn && !isWhole(drawn)) {
+        return;
+    }
+    const row = wholeRows(scroller).find((node, index) => Number(node.dataset.pos ?? index) >= place.row && node.getBoundingClientRect().height > 0);
+    if (row) {
+        scroller.scrollTop += place.within - aboveTop(scroller, row);
     }
 }
 
@@ -1164,7 +1235,7 @@ function startOf(scroller, rows) {
     if (!start || !("row" in start)) {
         return start ?? null;
     }
-    const index = rows.findIndex((row, position) => Number(row.data.pos ?? position) >= start.row);
+    const index = rows.findIndex((row, position) => (numberOf(row.data, position) ?? -1) >= start.row);
     return index < 0 ? {scrolled: 0} : {index, within: start.within};
 }
 

@@ -4,7 +4,7 @@
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {glideList, glideToRow, glidingTo} from 'app/subtitle-step-cue-list';
-import {afterHold, drawCues, isLongList, listPlace, openListAt, paintListRows, reachListRow, rowsOf, settleRows, wrappedLines} from 'app/subtitle-step-rows';
+import {afterHold, drawCues, isLongList, keepListAt, listPlace, openListAt, paintListRows, reachListRow, rowsOf, settleRows, wrappedLines} from 'app/subtitle-step-rows';
 
 const VIEW = 600;
 const HEAD = 40;
@@ -307,6 +307,45 @@ describe('a long list the server writes', () => {
         paintListRows(host);
 
         expect(onTop()).toEqual([5000, 7]);
+    });
+
+    it('opens within a row that is higher than it was taken for', () => {
+        high = () => 79;
+        paintListRows(write(10_000));
+        scroll(5000 * 79 + 60);
+        const place = listPlace(list());
+
+        // The first rows of the new list are not in the page yet, so each is taken for one line high.
+        const host = write(10_000);
+        openListAt(list(), place);
+        paintListRows(host);
+
+        expect(onTop()).toEqual([5000, 60]);
+    });
+
+    it('opens at the row after the fold that was at its top', () => {
+        const host = write(10_000);
+        const rows = rowsOf(host, '.row');
+        rows[5001].data.fold = '9';
+        delete rows[5001].data.pos;
+        paintListRows(host);
+        scroll(5001 * 30 + 10);
+
+        expect(listPlace(list())).toMatchObject({row: 5002, within: -20});
+    });
+
+    it('is put back at its row when it is in the page whole, whatever its rows above became', () => {
+        const host = write(40);
+        paintListRows(host);
+        scroll(20 * 30 + 7);
+        const place = listPlace(list());
+        expect(place).toMatchObject({row: 18, within: 27});
+
+        high = (node) => (Number(node.dataset.pos) < 10 ? 70 : 30);
+        openListAt(list(), place);
+        const before = list().scrollTop;
+        keepListAt(list(), place);
+        expect(list().scrollTop - before).toBe(10 * 40);
     });
 
     it('opens at the nearest row after one that is gone', () => {

@@ -79,7 +79,7 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
-import {afterHold, listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
+import {afterHold, keepListAt, listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -581,8 +581,17 @@ const STEP_SCROLLERS = [...LIST_SCROLLERS, OPTIONS_SCROLLER];
 const cuePlaces = new WeakMap();
 
 /**
+ * The list of the cues in a step. Label has a list of subtitles that scrolls above it.
+ *
+ * @param {ParentNode} scope
+ */
+function cueList(scope) {
+    return scope.querySelector("[data-step-slot] [data-list-scroll]") ?? scope.querySelector(".sm-step-scroll");
+}
+
+/**
  * Where the cues of the subtitle a step now shows belong. A step that shows one subtitle at a time
- * names it on its player, so the cues of another subtitle open where they were left, or at the first
+ * names it on its player or over its cues, so the cues of another subtitle open where they were left, or at the first
  * one, and never at the place of the subtitle before. Every other step keeps its place.
  *
  * @param {HTMLElement} root
@@ -591,7 +600,8 @@ const cuePlaces = new WeakMap();
  * @returns {ReturnType<typeof listPlace>}
  */
 function cuePlace(root, drawn, now) {
-    const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source") ?? "";
+    const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source")
+        ?? scope.querySelector("[data-step-focus]")?.getAttribute("data-step-focus") ?? "";
     const [from, to] = [source(root), source(drawn)];
     if (from === to || from === "" || to === "") {
         return now;
@@ -680,8 +690,11 @@ function placeStep(root, html) {
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const cues = STEP_SCROLLERS.indexOf(".sm-step-scroll");
-    const place = cuePlace(root, template.content, listPlace(root.querySelector(".sm-step-scroll")));
-    scrolled[cues] = place.scrolled;
+    const now = listPlace(cueList(root));
+    const place = cuePlace(root, template.content, now);
+    if (cueList(root) === root.querySelector(".sm-step-scroll")) {
+        scrolled[cues] = place.scrolled;
+    }
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */
     const kept = new Map();
@@ -705,7 +718,7 @@ function placeStep(root, html) {
     showStep(root, true);
     initComboboxAuto();
     restoreScroll(root, scrolled, LIST_SCROLLERS);
-    openListAt(root.querySelector(".sm-step-scroll"), place);
+    openListAt(cueList(root), place);
     paintRows(root);
     syncStepMaster(root);
     if (stepAction() === "upload") {
@@ -744,6 +757,9 @@ function placeStep(root, html) {
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.
     restoreScroll(root, scrolled, [OPTIONS_SCROLLER]);
+    if (place === now) {
+        keepListAt(cueList(root), place);
+    }
     // The panels are shown again by now, and a hidden element cannot take the focus.
     if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) {
         focused.focus({preventScroll: true});
