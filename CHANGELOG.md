@@ -641,9 +641,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Connections — The connection dialog says what Scan Requests and Details Kept do in their open
-  menus.** Each option is described under its name, for the connection's own type, and Off says what
-  the app misses. The setting Preset Descriptions in Menus describes its options the same way.
+- **Connections — The connection dialog says what each choice of Scan Requests and Details to Keep
+  does in their open menus.** Each option is described under its name, for the connection's own type,
+  and Off says what the app misses. The setting Preset Descriptions in Menus describes its options
+  the same way.
 - **Media Table — The built-in column preset is called Built-In Columns.** It was Default, which is
   also the badge of the option a setting starts with. The Columns menu, Default Column Preset, and
   the messages about it use the new name, and a preset of your own with that name stays beside it.
