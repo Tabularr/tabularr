@@ -400,6 +400,22 @@ final class TaskResultRepositoryTest extends TestCase
         self::assertSame(['moves' => [['old_path' => '/d']]], $repo->findGroupValues(602, 'rename-moves')->getValue());
     }
 
+    /** An item is written anew or taken away by its place, and the places of the others stay. */
+    public function testAnItemOfAGroupListIsRewrittenOrTakenAwayByItsPlace(): void
+    {
+        $repo = $this->createRepo();
+        foreach (['/a', '/b', '/c'] as $path) {
+            self::assertSucceeded($repo->appendToGroupList(602, 'rename-moves', 'moves', ['old_path' => $path]));
+        }
+        self::assertSucceeded($repo->appendToGroupList(603, 'rename-moves', 'moves', ['old_path' => '/other']));
+
+        self::assertSucceeded($repo->rewriteGroupListItem(602, 'rename-moves', 'moves', 1, null));
+        self::assertSucceeded($repo->rewriteGroupListItem(602, 'rename-moves', 'moves', 2, ['old_path' => '/d']));
+
+        self::assertSame(['moves' => [['old_path' => '/a'], ['old_path' => '/d']]], $repo->findGroupValues(602, 'rename-moves')->getValue());
+        self::assertSame(['moves' => [['old_path' => '/other']]], $repo->findGroupValues(603, 'rename-moves')->getValue());
+    }
+
     public function testFindGroupValuesIsEmptyForAJobWithoutTheGroup(): void
     {
         $values = $this->createRepo()->findGroupValues(602, 'rename-moves');
