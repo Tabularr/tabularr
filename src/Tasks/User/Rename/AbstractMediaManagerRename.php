@@ -16,6 +16,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\HeldSidecars;
+use App\Library\Rename\NameTradeEnd;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\NameTrades;
 use App\Library\Rename\RenamedNameFitter;
@@ -444,7 +445,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         $this->renamedAny = true;
         $this->followMadeElsewhere($renamed->getValue()['elsewhere'], $rename->newPath);
 
-        return $this->changed($planned, $rename->newPath, $renamed->getValue()['moved']);
+        return Result::successWithObject($this->changed($planned, $rename->newPath, $renamed->getValue()['moved']));
     }
 
     /**
@@ -565,7 +566,8 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
     /**
      * Has the files of a ring trade names under the claim of the first of them, and writes down what
-     * became of each.
+     * became of each. The batch settles them together while the trade is still written down, so a run
+     * stopped at any moment leaves either a trade that Tabularr finishes or files the library lists.
      *
      * @param non-empty-list<string> $ring
      */
@@ -582,7 +584,9 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             }
 
             return $renamed;
-        }, $this->held)->log($this->resultHandler, __METHOD__);
+        }, $this->held, $this->getResultRecorder()?->jobId() ?? 0, function (NameTradeEnd $end) use ($ring, &$moved, &$elsewhere): void {
+            $this->landTrade($ring, $end, $moved, $elsewhere);
+        })->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {
             foreach ($ring as $path) {
                 $this->traded[$path] = Result::databaseFailure('Could not rename the file')->withCause($traded);
@@ -592,6 +596,39 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         }
         $end = $traded->getValue();
         $end->failure?->log($this->resultHandler, __METHOD__);
+        if ($end->finished) {
+            return;
+        }
+        // Sonarr or Radarr scans the title for the names that are in place, and once more when the trade
+        // is finished.
+        $this->noteTraded($ring, $end);
+        $skip = TaskSkip::of(self::RENAME_UNFINISHED);
+        $this->traded = array_fill_keys($ring, ItemResult::skipped($end->why === null ? $skip : $skip->withDetail(FileReportDetail::text($end->why)))) + $this->traded;
+    }
+
+    /**
+     * Notes that the batch renamed files, and whether the app gave one of them its name, which Sonarr or
+     * Radarr has not seen, so they scan the title for it.
+     *
+     * @param non-empty-list<string> $ring
+     */
+    private function noteTraded(array $ring, NameTradeEnd $end): void
+    {
+        $this->renamedAny = $this->renamedAny || array_any($ring, static fn(string $path, int $place): bool => ($end->at[$place] ?? $path) !== $path);
+        $this->adjustedAny = $this->adjustedAny || $end->movedByApp !== [];
+    }
+
+    /**
+     * Writes down what became of each file of a trade that ended, and settles them together.
+     *
+     * @param non-empty-list<string> $ring
+     * @param array<int, list<SidecarMove>> $moved
+     * @param array<int, list<SidecarMove>> $elsewhere
+     */
+    private function landTrade(array $ring, NameTradeEnd $end, array $moved, array $elsewhere): void
+    {
+        $this->noteTraded($ring, $end);
+        $outcomes = [];
         foreach ($ring as $place => $path) {
             $planned = $this->planned[$path];
             $at = $end->at[$place] ?? $path;
@@ -601,9 +638,6 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
                 $this->traded[$path] = ItemResult::skipped($cause === '' ? $skip : $skip->withDetail(FileReportDetail::output($cause)));
                 continue;
             }
-            $this->renamedAny = true;
-            // Sonarr or Radarr has not seen a name the app gave the file, so they scan the title for it.
-            $this->adjustedAny = $this->adjustedAny || in_array($place, $end->movedByApp, true);
             // One library row follows each old name, the file that waited first, when Sonarr wrote a file of
             // its own at that name meanwhile.
             $sidecars = [];
@@ -612,8 +646,10 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
                     $sidecars[$move->oldPath] ??= $move;
                 }
             }
-            $this->traded[$path] = $this->changed($planned, $at, array_values($sidecars), $elsewhere[$place] ?? []);
+            $outcomes[$path] = $this->changed($planned, $at, array_values($sidecars), $elsewhere[$place] ?? []);
+            $this->traded[$path] = Result::successWithObject($outcomes[$path]);
         }
+        $this->settleTogether($outcomes);
     }
 
     /**
@@ -622,21 +658,18 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
      *
      * @param list<SidecarMove> $sidecars
      * @param list<SidecarMove> $elsewhere
-     * @return Result<ProcessOutcome>
      */
-    private function changed(PlannedMediaManagerRename $planned, string $newPath, array $sidecars, array $elsewhere = []): Result
+    private function changed(PlannedMediaManagerRename $planned, string $newPath, array $sidecars, array $elsewhere = []): ProcessOutcome
     {
-        return Result::successWithObject(
-            (new ProcessOutcomeBuilder())
-                ->markChanged()
-                ->markNeedsUpdate()
-                ->withOutputs([
-                    new OutputFile($newPath, OutputKind::Move),
-                    ...OutputFile::movedSidecars([...$sidecars, ...$elsewhere]),
-                ])
-                ->report($this->report($planned, false, $sidecars))
-                ->build(),
-        );
+        return (new ProcessOutcomeBuilder())
+            ->markChanged()
+            ->markNeedsUpdate()
+            ->withOutputs([
+                new OutputFile($newPath, OutputKind::Move),
+                ...OutputFile::movedSidecars([...$sidecars, ...$elsewhere]),
+            ])
+            ->report($this->report($planned, false, $sidecars))
+            ->build();
     }
 
     /**
