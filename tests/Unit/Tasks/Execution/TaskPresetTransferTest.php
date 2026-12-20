@@ -193,6 +193,19 @@ final class TaskPresetTransferTest extends TestCase
         self::assertSame(['allow_unconfirmed_cuts' => true, 'delay_seconds' => 3, 'include_extensions' => ['mkv'], 'black_min_seconds' => 0.2], $preset->options);
     }
 
+    /** A preset that holds Search for Weaker Signs, which the split does by itself now, arrives without it and lists no problem. */
+    public function testAPresetThatHoldsTheWeakerSignsOptionArrivesWithoutIt(): void
+    {
+        $preset = $this->read(self::json([
+            'task_key'        => TaskKeys::of(SplitMultiEpisodeFile::class),
+            'options_version' => TaskOptionHistory::VERSION,
+            'options'         => ['search_for_weaker_signs' => true, 'allow_unconfirmed_cuts' => true],
+        ]));
+
+        self::assertSame([], $preset->problems);
+        self::assertSame(['allow_unconfirmed_cuts' => true], $preset->options);
+    }
+
     /** A preset from before Write to Log File decided for a run holds the old default, off, which is read as on. */
     public function testAPresetFromBeforeTheLogFileOptionDecidedKeepsItsLogFile(): void
     {

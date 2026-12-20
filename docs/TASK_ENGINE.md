@@ -1714,7 +1714,7 @@ and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolb
 
 | Task | Unsure of |
 |---|---|
-| Split Multi-Episode Files | A cut nothing confirms, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
+| Split Multi-Episode Files | A cut at a nearly black screen, at a scene change during a silence, or at the even share of the runtime, or a cut whose black screen or chapter mark lies more than half the search window from where it was expected |
 | Join Video Parts | A part a fifth of the longest part or shorter |
 | Fix Audio Sync Delay | A delay only one of mkvmerge and MediaInfo reads |
 | Convert to MP4 | A subtitle left out, or an ASS or SSA subtitle kept without its styling |
@@ -1747,7 +1747,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
-| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files or Allow Unconfirmed Cuts, because the user decided each file by name. |
+| `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |
 | `WaitingOutputCheck` | Answers `App\Library\Restore\WaitingOutputs` for the restores, which change an original outside a task run: Restore File Version refuses when an output waits for the file it puts back, for the live version it sets aside, or for a split part it sets aside, and Restore Backup Copy refuses when an output waits for the file its copy replaces. Each refusal names the task and changes nothing. |
 | `StagedSizeHealthCheck` | Raises a health issue past `tasks.staged.size_warning_gb`, reading the `bytes` column and never the disk. |
 
@@ -1882,15 +1882,23 @@ the tracks show what the output holds. Its Apply posts `replaces_staged` with Fi
 The file menu's Edit, Episode Cuts shows only on a video whose split waits in Staged Files or
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
-expected place and search window, every black stretch and chapter mark found, and the episodes a
-part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+expected place and search window, every black stretch, chapter mark, nearly black screen, and scene
+change during a silence found, and the episodes a part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
 it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
 copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
 time so the dialog's keyframe line names the keyframe the part starts on. The keyframes come from
 `FfprobeClient::keyframeTimes()`, which takes the packets flagged as keyframes, the ones the segment
 muxer starts a part on, and counts them from the video stream's start as a read of the stream alone
 gives it, which is the time the stream copy compares a cut with. A cut a person set is
-sent as set. A skip because nothing confirms a cut carries the same timeline.
+sent as set. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
+where they are and each missing one at its even share.
+
+`SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,
+a nearly black screen, and a scene change during a silence. The last two take a second FFmpeg run over
+the window, `FaintCutDetector`, which only a window with neither of the first two gets, and which is
+left out when the episodes' stored runtimes say the file holds fewer episodes than its name gives. A
+cut found nowhere is in `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When
+No Break Is Found is on.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and
