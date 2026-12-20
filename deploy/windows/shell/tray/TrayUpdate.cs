@@ -38,8 +38,9 @@ namespace Tabularr.Tray
     /// in a session that is signed in but disconnected says it waits, and claims the request once its person
     /// is back at a screen, because a prompt there would wait unseen while the person at the screen waited
     /// for it. For the same reason a tray whose session leaves the screen before its person's click takes
-    /// its offer back and removes the claim, so the next tray on a screen asks. Each writes its answer to a file of its own, which the service reads: asked, waiting, no,
-    /// failed with the reason, or started.
+    /// its offer back and removes the claim, so the next tray on a screen asks. Each writes its answer to a
+    /// file of its own, which the service reads: asked, waiting, prompted while Windows' prompt is open,
+    /// no, failed with the reason, or started.
     /// </summary>
     internal static class TrayUpdate
     {
@@ -218,6 +219,10 @@ namespace Tabularr.Tray
         /// <summary>
         /// Starts the offered installer through Windows' administrator prompt. It runs on the thread that drew
         /// the notification or the menu the person clicked, so Windows brings the prompt to the front.
+        ///
+        /// It says that the prompt opens before it looks whether the service still asks. The service takes its
+        /// request back before it reads the answers a last time, so a click either starts nothing, or the
+        /// service waits for the prompt's answer and never says that nobody answered while Setup starts.
         /// </summary>
         internal static void StartOffered()
         {
@@ -238,6 +243,14 @@ namespace Tabularr.Tray
             bool started = false;
             try
             {
+                Answer(offered.Answer, "prompted", "");
+                string[] request = ReadRequest(Path.Combine(Path.GetDirectoryName(offered.Answer), "request.txt"));
+                if (request == null || request[0] != offered.Token)
+                {
+                    Log.Write("the service no longer waits for this update, so its installer was not started");
+                    TryDelete(offered.Answer);
+                    return;
+                }
                 Process.Start(offered.Start);
                 started = true;
                 Answer(offered.Answer, "started", "");

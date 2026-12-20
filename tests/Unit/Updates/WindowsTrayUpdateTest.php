@@ -89,6 +89,49 @@ final class WindowsTrayUpdateTest extends TestCase
         self::assertSame(['started' => '', 'lines' => ['alex did not answer within 10 minutes.']], $this->update()->await($token));
     }
 
+    /**
+     * A person who clicked just before the time was up has Windows' question open, which Windows closes
+     * after two minutes, so the wait goes on until it is answered and says what became of it.
+     */
+    public function testAQuestionOfWindowsThatIsOpenWhenTheTimeIsUpIsWaitedFor(): void
+    {
+        $token = $this->ask();
+        $this->at(5, fn() => $this->answer($token, 'alex', 'asked'));
+        $this->at(590, fn() => $this->answer($token, 'alex', 'prompted'));
+        $this->at(620, fn() => self::assertFileDoesNotExist($this->folder . '/request.txt', 'No icon may offer the installer any more.'));
+        $this->at(660, fn() => $this->answer($token, 'alex', 'started'));
+
+        self::assertSame(['started' => 'alex', 'lines' => []], $this->update()->await($token));
+    }
+
+    /** A click that lands as the wait ends is seen, because the answers are read again once the request is gone. */
+    public function testAClickAsTheTimeRunsOutIsSeen(): void
+    {
+        $token = $this->ask();
+        $this->at(5, fn() => $this->answer($token, 'alex', 'asked'));
+        $this->at(601, fn() => $this->answer($token, 'alex', 'prompted'));
+        $this->at(640, fn() => $this->answer($token, 'alex', 'no'));
+
+        self::assertSame(
+            ['started' => '', 'lines' => ['alex' . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.')]],
+            $this->update()->await($token),
+        );
+    }
+
+    /** Where Windows leaves its question open with no end, the task ends and says what the question still does. */
+    public function testAQuestionOfWindowsNobodyAnswersEndsTheWait(): void
+    {
+        $token = $this->ask();
+        $this->at(5, fn() => $this->answer($token, 'alex', 'asked'));
+        $this->at(300, fn() => $this->answer($token, 'alex', 'prompted'));
+
+        self::assertSame(
+            ['started' => '', 'lines' => ['alex did not answer when Windows asked to allow the installer. Allowing it there still installs the update.']],
+            $this->update()->await($token),
+        );
+        self::assertLessThanOrEqual(785.0, $this->time);
+    }
+
     public function testAnAnswerIsOneLineOfPlainTextHoweverItWasWritten(): void
     {
         $token = $this->ask();

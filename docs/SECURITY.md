@@ -3527,6 +3527,11 @@ runs in each signed-in person's session and starts it there, with that person's 
   it offered the installer and before its person's click takes the offer back within 5 seconds,
   closes the installer, and removes its claim, so a tray on a screen asks next. The 10 minutes the
   service waits count from its request, whoever asks.
+- A click within the last moments of the 10 minutes is not lost. The tray writes `prompted` before it
+  looks whether the request is still there, and the service takes the request away before it reads
+  the answers a last time. So the click starts nothing, or the service waits up to 3 minutes more for
+  Windows' prompt, which closes by itself after 2, and the task never says that nobody answered
+  while Setup starts.
 - An answer names the account that wrote it, and another account signed in at the computer could
   write a file that claims another name. The answers only tell the card what happened, and Setup
   starts only with a Yes at Windows' own prompt, so a false answer changes what the card says and

@@ -25,9 +25,9 @@ use Closure;
  * write.
  *
  * Each tray that sees the request writes an answer file: `asked` while it checks and asks, `waiting`
- * while another person's tray asks or while nobody is at its session's screen, and then `no`, `failed`
- * with the reason, or `started`. The trays
- * ask one at a time, the first holding a claim file, so two Setups never start. One whose session leaves
+ * while another person's tray asks or while nobody is at its session's screen, `prompted` once its
+ * person clicked and Windows asks to allow the installer, and then `no`, `failed` with the reason, or
+ * `started`. The trays ask one at a time, the first holding a claim file, so two Setups never start. One whose session leaves
  * its screen before its person's click goes back from `asked` to `waiting` and removes the claim, so the
  * next tray on a screen asks. A tray checks the file against the signed update feed itself before it
  * asks, through deploy/windows/check-update-file.php, and trusts nothing this process wrote but the names
@@ -46,6 +46,12 @@ final readonly class WindowsTrayUpdate
 
     /** How long the people asked have to answer, which is longer than anyone leaves the prompt open. */
     private const int ANSWER_SECONDS = 600;
+
+    /**
+     * How long Windows' own question may stay open after that time is up. Windows closes it after two
+     * minutes, unless the computer is set to show it without the dimmed screen.
+     */
+    private const int PROMPT_SECONDS = 180;
 
     /** How long after the last answer another tray still has to say it asks. */
     private const int SETTLE_SECONDS = 15;
@@ -96,6 +102,11 @@ final readonly class WindowsTrayUpdate
     /**
      * Waits until a tray started Setup, every tray that asked has its answer, or the time is up.
      *
+     * When the time is up the request goes first and the answers are read after it, and a tray writes
+     * `prompted` before it looks whether the request is still there. So a click either starts nothing
+     * or is seen here, and then this waits for Windows' question, because the Setup it starts would
+     * otherwise run after the task said that nobody answered.
+     *
      * @return array{started: string, lines: list<string>} The account that started Setup, or '',
      *     and one sentence for each account that answered otherwise, or one that says why nobody did.
      */
@@ -104,6 +115,7 @@ final readonly class WindowsTrayUpdate
         $start = $this->now();
         $changed = $start;
         $seen = [];
+        $over = false;
         while (true) {
             $answers = $this->answers($token);
             foreach ($answers as $answer) {
@@ -121,12 +133,19 @@ final readonly class WindowsTrayUpdate
             }
             $asking = is_file($this->claimFile($token));
             foreach ($answers as $answer) {
-                $asking = $asking || $answer['state'] === 'asked' || $answer['state'] === 'waiting';
+                $asking = $asking || in_array($answer['state'], ['asked', 'waiting', 'prompted'], true);
             }
             if ($answers !== [] && !$asking && $now - $changed >= $this->settleSeconds) {
                 return ['started' => '', 'lines' => array_map($this->sentence(...), $answers)];
             }
-            if ($now - $start >= $this->answerSeconds) {
+            if ($now - $start >= $this->answerSeconds && !$over) {
+                $over = true;
+                $this->takeTheRequestBack($token);
+                $this->pause();
+                continue;
+            }
+            $prompted = array_any($answers, static fn(array $answer): bool => $answer['state'] === 'prompted');
+            if ($over && (!$prompted || $now - $start >= $this->answerSeconds + self::PROMPT_SECONDS)) {
                 $lines = array_map($this->sentence(...), $answers);
 
                 return ['started' => '', 'lines' => $lines !== [] ? $lines : [sprintf('No one allowed the installer within %d minutes.', intdiv($this->answerSeconds, 60))]];
@@ -139,15 +158,21 @@ final readonly class WindowsTrayUpdate
     public function withdraw(#[\SensitiveParameter] string $token): void
     {
         $folder = $this->folder();
-        $request = $folder . DIRECTORY_SEPARATOR . self::REQUEST;
-        $text = is_file($request) ? @file_get_contents($request, length: 64) : false;
-        if (is_string($text) && hash_equals($token, strtok($text, "\n") ?: '')) {
-            @unlink($request);
-        }
+        $this->takeTheRequestBack($token);
         foreach (glob($folder . DIRECTORY_SEPARATOR . 'answer-' . $token . '-*') ?: [] as $answer) {
             @unlink($answer);
         }
         @unlink($this->claimFile($token));
+    }
+
+    /** Takes the request away and leaves the answers to it. */
+    private function takeTheRequestBack(#[\SensitiveParameter] string $token): void
+    {
+        $request = $this->folder() . DIRECTORY_SEPARATOR . self::REQUEST;
+        $text = is_file($request) ? @file_get_contents($request, length: 64) : false;
+        if (is_string($text) && hash_equals($token, strtok($text, "\n") ?: '')) {
+            @unlink($request);
+        }
     }
 
     public function folder(): string
@@ -168,7 +193,7 @@ final readonly class WindowsTrayUpdate
                 continue;
             }
             [$state, $account, $detail] = array_pad(explode("\n", str_replace("\r", '', $text), 3), 3, '');
-            if (in_array($state, ['asked', 'waiting', 'no', 'failed', 'started'], true)) {
+            if (in_array($state, ['asked', 'waiting', 'prompted', 'no', 'failed', 'started'], true)) {
                 $answers[] = ['state' => $state, 'account' => self::plain($account, 256), 'detail' => self::plain($detail, 1024)];
             }
         }
@@ -184,6 +209,7 @@ final readonly class WindowsTrayUpdate
         return match ($answer['state']) {
             'no'     => $account . NameMark::fromStars(' answered *No* when Windows asked to allow the installer.'),
             'failed' => 'The tray icon of ' . $account . ' did not start the installer. ' . $answer['detail'],
+            'prompted' => $account . ' did not answer when Windows asked to allow the installer. Allowing it there still installs the update.',
             default  => sprintf('%s did not answer within %d minutes.', $account, intdiv($this->answerSeconds, 60)),
         };
     }
