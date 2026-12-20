@@ -1376,6 +1376,11 @@ All notable changes to this project are documented here. The format follows
   page of the history, Tabularr read the whole list of files of every run in it. With 5,000 runs in
   a test, 30 of them of 50,000 files, the list took 7 seconds to read and now takes a few
   milliseconds.
+- **Performance — The web server gives back the memory that a very large request took.** After Undo Move
+  on a run of 50,000 files, the web server kept about 90 MB that nothing used. On a server
+  with 1 GB of memory and no swap, the run itself then had no room, Linux stopped the web server, and
+  the Undo failed after its first files. The memory now goes back as soon as the request is answered,
+  and the same Undo runs to its end.
 - **Library — A file that moves while its MediaInfo values are worked out in the background gets them
   in the same pass.** After an update, the background runner works out the new values of every file.
   A file that a task moved or renamed meanwhile was passed over until its next look, up to 6 hours

@@ -14,6 +14,7 @@ use App\Core\Cache\VersionedCache;
 use App\Core\Database\DatabaseUnavailable;
 use App\Core\Database\ReplaceableDatabase;
 use App\Core\Diagnostics\AppMemoryProbe;
+use App\Core\Diagnostics\FreedHeap;
 use App\Core\Diagnostics\FrankenPhpRuntime;
 use App\Core\Files\ServerMemoizedWriteProbe;
 use App\Core\Files\WriteProbeStatus;
@@ -1701,6 +1702,7 @@ class WebKernel
         if ($this->requestCount % self::GC_EVERY_N_REQUESTS === 0) {
             gc_collect_cycles();
         }
+        FreedHeap::giveBack();
 
         // Info, because a slow cleanup is a fact about this process for someone reading its
         // log, and nothing a person can act on from the Events page.
