@@ -79,7 +79,7 @@ The file's row in the task monitor says where the file was cut and at what, unle
 
 A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
 
-Unless you set the cuts, the last line of the row says what to do about them: "Play part 2 from its start, and move a wrong cut with *Adjust Cuts*."
+Play the part after such a cut from its start, and move a wrong cut with [Adjust Cuts](#adjust-the-cuts) while the parts wait.
 
 The row also says what can make a cut wrong or leave it out:
 
@@ -295,7 +295,7 @@ FFmpeg keeps a Matroska track's language as three letters, so `pt-BR` becomes `p
 
 ## Examples
 
-Both are runs with the task's defaults. The first file has no black screen between its episodes but has chapter marks, so its row says the cut is at a chapter mark and asks you to check it. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut.
+Both are runs with the task's defaults. The first file has no black screen between its episodes but has chapter marks, so its row says the cut is at a chapter mark. The second has a black screen between its episodes. The Keyframes line lists the keyframes near each cut, and each later part starts on the one nearest its cut.
 
 A two-episode anime file from a DVD. The cut is expected 30 seconds after the halfway point, at 12:47, and there is no black screen in the window. There are two chapter marks, at 12:10 and 12:20, and the cut takes 12:20, the nearer one. That is where episode 14's title card opens, and FFmpeg's part starts 0.07 seconds after it. The scan stored both titles, and each part gets its own absolute number.
 
@@ -312,7 +312,6 @@ Stored titles: Midorigawa no Asagohan da yo; Asagohan no Kayou Time da yo
 Ho Ri Kazane Nyo! (2003) - S01E13 - 013 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Midorigawa no Asagohan da yo -TEAM.mkv    Starts at 00:00:00, 00:12:20 long
 Ho Ri Kazane Nyo! (2003) - S01E14 - 014 - [CMv2][SDTV][8bit][x265][AAC 2.0][JA] - Asagohan no Kayou Time da yo -TEAM.mkv    Starts at 00:12:20, 00:12:15 long
 Note: Cut at 12:20, at a chapter mark.
-Note: Play part 2 from its start, and move a wrong cut with Adjust Cuts.
 ```
 
 A two-episode, 21-minute WEB-DL with no chapters. The cut is expected at 11:12, and the window around it holds four black screens. The one at 11:46.75 to 11:47.58, where the first episode fades to black, has the middle nearest the expected cut, so the cut is at 11:47.16. The keyframe nearest it is at 11:46.748, 0.42 seconds before it inside the black screen, and the second part starts there. The next keyframe after the cut is at 11:57.175, ten seconds into the second episode. The parts wait in *Staged Files* because *Finished Output* is *Always Wait*, and they ask for no look.

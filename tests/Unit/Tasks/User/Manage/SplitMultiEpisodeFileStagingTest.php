@@ -68,9 +68,6 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
     private const string FAINT_NOTE = 'Cut at 21:50, at a nearly black screen.';
 
-    /** What the row of parts that wait says a person does about a cut that needs a check. */
-    private const string CHECK_AND_MOVE = 'Play part 2 from its start, and move a wrong cut with ' . NameMark::OPEN . 'Adjust Cuts' . NameMark::CLOSE . '.';
-
     /** What the search for nearly black screens and scene changes reads, at times from the window's start at 18:30. */
     private string $faint = '';
 
@@ -448,7 +445,6 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertNull($outcome->reviewReason);
         self::assertSame('Split into 2 parts', $outcome->report?->summary);
         self::assertSame(self::EVEN_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report->details[1]->text);
-        self::assertSame('Play part 2 from its start to check the cut.', $outcome->report->details[2]->text, 'Adjust Cuts is for parts that wait.');
     }
 
     /** With Finished Output set to Always Wait, an even split waits in Staged Files like any split, with no look asked for. */
@@ -460,7 +456,6 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertNull($outcome->reviewReason);
         self::assertSame(1350.0, $outcome->stagedFiles[1]->startSeconds, 'the cut falls on the exact half');
         self::assertSame(self::EVEN_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
-        self::assertSame(self::CHECK_AND_MOVE, $outcome->report->details[2]->text);
     }
 
     /** A nearly black screen is a break, so the file is cut there with the option off, and at Install the parts go into the library. */
@@ -476,7 +471,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame(self::FAINT_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
-    /** At Always Wait the parts wait, the row says what was found and what to do, and Adjust Cuts opens on the cut. */
+    /** At Always Wait the parts wait, the row says where the file was cut and at what, and Adjust Cuts opens on the cut. */
     public function testACutAtANearlyBlackScreenWaitsAtAlwaysWait(): void
     {
         $this->faint = 'black_start:200 black_end:200.4 black_duration:0.4';
@@ -485,7 +480,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertTrue($outcome->isStaged());
         self::assertNull($outcome->reviewReason);
-        self::assertSame([self::FAINT_NOTE . ' ' . self::NO_KEYFRAME_NEAR, self::CHECK_AND_MOVE], array_map(static fn($detail) => $detail->text, array_slice($outcome->report->details ?? [], 1)));
+        self::assertSame([self::FAINT_NOTE . ' ' . self::NO_KEYFRAME_NEAR], array_map(static fn($detail) => $detail->text, array_slice($outcome->report->details ?? [], 1)));
         self::assertSame([1310.0], $outcome->report?->adjustment['cuts'] ?? null, 'the dialog opens on the cut the parts have');
         self::assertSame([[1310.0, 1310.4]], $outcome->report->adjustment['faint'] ?? null);
     }

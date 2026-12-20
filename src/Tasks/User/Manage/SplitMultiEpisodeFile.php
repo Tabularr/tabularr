@@ -662,7 +662,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $this->logger->info(NameMark::fromStars('Split completed. The parts wait in *Staged Files* for a look. ') . $reviewReason);
             return Result::successWithObject(
                 ProcessOutcome::staged(...$files)
-                    ->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, $reviewReason, self::checkCuts($plan, true))->withAdjustment($timeline))
+                    ->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, $reviewReason)->withAdjustment($timeline))
                     ->needingALook($reviewReason),
             );
         }
@@ -670,7 +670,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($taskRunFile->holdsOutput()) {
             $this->logger->info(NameMark::fromStars('Split completed. *Finished Output* is *Always Wait*, so the parts wait in *Staged Files*.'));
             return Result::successWithObject(
-                ProcessOutcome::staged(...$files)->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, null, self::checkCuts($plan, true))->withAdjustment($timeline)),
+                ProcessOutcome::staged(...$files)->withReport($this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, null)->withAdjustment($timeline)),
             );
         }
 
@@ -679,7 +679,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // The split waits in Staged Files while it installs, so a run stopped after a part is in
         // the folder leaves a row whose Accept finishes it, rather than a part beside an original
         // that no later run can split, because a file already has the part's name.
-        $report = $this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, null, self::checkCuts($plan, false))->withAdjustment($timeline);
+        $report = $this->stagedReport($cutResult->getValue(), $subtitleParts, $others, $cutNote, null)->withAdjustment($timeline);
         $recorded = $this->stagedOutputHolder->recordBeforeInstall($files, $taskRunFile, $report);
         $installed = $this->stagedOutputInstaller->install($files, $taskRunFile)
             ->log($this->resultHandler, __METHOD__);
@@ -758,14 +758,14 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /**
      * What the Staged Files page and the task monitor say about a split: the parts, each with
      * where it starts in the original, the parts' subtitles, the other files that go to the trash
-     * with the original, why a cut is where it is when that needs saying, then why the split waits
-     * for a look when it does, and last what the person can do about the cut.
+     * with the original, where the file was cut and at what when that needs a look, and why the
+     * split waits when it does.
      *
      * @param list<SplitSegment> $segments
      * @param list<SplitSubtitlePart> $subtitleParts
      * @param list<string> $others
      */
-    private function stagedReport(array $segments, array $subtitleParts, array $others, ?string $cutNote, ?string $reviewReason, ?string $checkCuts): FileReport
+    private function stagedReport(array $segments, array $subtitleParts, array $others, ?string $cutNote, ?string $reviewReason): FileReport
     {
         $items = array_map(
             static fn(SplitSegment $segment): array => [
@@ -783,7 +783,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         if ($others !== []) {
             $report = $report->withDetail(self::othersDetail($others));
         }
-        foreach ([$cutNote, $reviewReason, $checkCuts] as $text) {
+        foreach ([$cutNote, $reviewReason] as $text) {
             if ($text !== null) {
                 $report = $report->withDetail(FileReportDetail::text($text));
             }
@@ -886,24 +886,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         };
 
         return $yourself . NameMark::fromStars(', or run the task again with *Split Evenly When No Break Is Found* on to ') . $evenly . '.';
-    }
-
-    /**
-     * What a person does about the cuts whose place the row names, such as "Play part 2 from its
-     * start, and move a wrong cut with Adjust Cuts.", or null when the row names none. Adjust Cuts
-     * is offered only for parts that wait in Staged Files.
-     */
-    private static function checkCuts(SplitCutPlan $plan, bool $waiting): ?string
-    {
-        // The cut at position 0 is the one before part 2.
-        $parts = array_map(static fn(int $position): string => (string) ($position + 2), array_keys($plan->doubts));
-        if ($parts === []) {
-            return null;
-        }
-        $one = count($parts) === 1;
-        $play = $one ? sprintf('Play part %s from its start', $parts[0]) : sprintf('Play parts %s from their starts', ListWords::joined($parts));
-
-        return $play . ($waiting ? NameMark::fromStars(', and move a wrong cut with *Adjust Cuts*.') : ($one ? ' to check the cut.' : ' to check the cuts.'));
     }
 
     /**
