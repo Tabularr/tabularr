@@ -394,7 +394,7 @@ final class TaskHandlerJoinTest extends TestCase
     /** Whether the job's run takes a file changed at `$mtime` for one its caller finished. */
     private function vouches(int $jobId, string $path, int $mtime): bool
     {
-        $row = $this->db->querySingle('SELECT writer_handover, target_paths_json, queued_at FROM jobs WHERE id = ' . $jobId, true);
+        $row = $this->db->querySingle('SELECT writer_handover, target_paths_json, queued_at FROM jobs JOIN job_inputs ON job_id = id WHERE id = ' . $jobId, true);
         self::assertIsArray($row);
         $registry = new WriterHandoverRegistry();
         $registry->initializeFromJob(

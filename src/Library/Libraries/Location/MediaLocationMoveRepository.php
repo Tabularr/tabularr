@@ -17,6 +17,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LibraryOfPathSql;
+use App\Library\Libraries\RetiredPathRows;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 
@@ -163,7 +164,8 @@ class MediaLocationMoveRepository
 
     /**
      * The rows already standing at or under `$prefix` that would collide with a move of
-     * `$movingFrom` into it: live files, titles, which are unique by path, and library paths.
+     * `$movingFrom` into it: live files, titles, which are unique by path, and library paths in use.
+     * A path that was removed from its library names nothing, so it holds no place.
      *
      * A title merged into a title that moves with the folder is no collision, because both are the
      * same title and the merged one only still has the folder the title came from. {@see rewrite()}
@@ -185,7 +187,7 @@ class MediaLocationMoveRepository
         if ($merged->isFailure()) {
             return $merged;
         }
-        $libraryPaths = $this->countRows('library_paths', 'path', $prefix, false);
+        $libraryPaths = $this->countRows('library_paths', 'path', $prefix, true);
         if ($libraryPaths->isFailure()) {
             return $libraryPaths;
         }
@@ -212,7 +214,7 @@ class MediaLocationMoveRepository
         $leftOut = array_fill_keys($merged->getValue(), true);
         [$lo, $hi] = PathNormalizer::prefixRange($prefix);
         $examples = [];
-        foreach ([['library_paths', 'path', false], ['media_titles', 'title_path', false], ['media_files', 'file_path', true]] as [$table, $column, $liveOnly]) {
+        foreach ([['library_paths', 'path', true], ['media_titles', 'title_path', false], ['media_files', 'file_path', true]] as [$table, $column, $liveOnly]) {
             $name = SqlIdentifier::quote($column);
             $rows = $this->runner->fetchAll(
                 'SELECT ' . $name . ' AS path FROM ' . SqlIdentifier::quote($table)
@@ -639,6 +641,11 @@ class MediaLocationMoveRepository
             $counts[$table . '.' . $column] = $changed->getValue();
         }
 
+        $folded = $this->foldRemovedPathsUnder($move->newPrefix);
+        if ($folded->isFailure()) {
+            return $folded;
+        }
+
         foreach (self::JSON_COLUMNS as [$table, $keyColumn, $jsonColumn]) {
             $changed = $this->rewriteJsonColumn($table, $keyColumn, $jsonColumn, $move);
             if ($changed->isFailure()) {
@@ -680,6 +687,46 @@ class MediaLocationMoveRepository
     }
 
     /**
+     * Leaves each library one row of every path at or under `$prefix`, where a moved row came to a
+     * path that was removed from the same library before. The row in use stays, or the newest where
+     * none is, and the removed ones are folded into it as a save of the library folds them, see
+     * {@see RetiredPathRows::fold()}.
+     *
+     * @return Result<null>
+     */
+    private function foldRemovedPathsUnder(string $prefix): Result
+    {
+        [$lo, $hi] = PathNormalizer::prefixRange($prefix);
+        $rows = $this->runner->fetchAll(
+            'SELECT id, library_id, path FROM library_paths
+              WHERE path = :prefix OR (path >= :lo AND path < :hi)
+              ORDER BY deleted_at IS NOT NULL, id DESC',
+            [':prefix' => [$prefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'foldRemovedPathsUnder',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $idsByPath = [];
+        $paths = [];
+        foreach ($rows->getValue() as $row) {
+            $path = RowCast::string($row['path'] ?? '');
+            $key = RowCast::int($row['library_id'] ?? 0) . ' ' . RetiredPathRows::key($path);
+            $paths[$key] ??= $path;
+            $idsByPath[$key][] = RowCast::int($row['id'] ?? 0);
+        }
+        foreach ($idsByPath as $key => $ids) {
+            $folded = RetiredPathRows::fold($this->runner, $this->logger, $ids[0], array_slice($ids, 1), $paths[$key]);
+            if ($folded->isFailure()) {
+                return $folded;
+            }
+        }
+
+        return Result::success('Each library holds one row of a path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Gives each live file at or under `$prefix` the library whose folder holds its path now, and
      * returns how many changed. A title that follows its folder into the folder of another library
      * needs it, because {@see rewrite()} keeps each file's library and a scan finds the files at
@@ -704,7 +751,7 @@ class MediaLocationMoveRepository
     }
 
     /**
-     * Moves the targets, options and plan of every queued job, except those of the running
+     * Moves the targets, options, watched files, and plan of every queued job, except those of the running
      * move's own task, and returns how many jobs changed. The status is the engine's `queued`
      * value, spelled out here because this layer cannot name the task engine.
      *
@@ -713,7 +760,7 @@ class MediaLocationMoveRepository
     private function rewriteQueuedJobs(MediaLocationMove $move, ?int $runningJobId): Result
     {
         $rows = $this->runner->fetchAll(
-            "SELECT id, target_paths_json, options_json, plan_json FROM jobs WHERE status = 'queued'"
+            "SELECT id, options_json, target_paths_json, watched_files_json, plan_json FROM jobs LEFT JOIN job_inputs ON job_id = id WHERE status = 'queued'"
             . " AND task_key <> COALESCE((SELECT task_key FROM jobs WHERE id = :running), '')",
             [':running' => [$runningJobId ?? 0, SQLITE3_INTEGER]],
             'rewriteQueuedJobs read',
@@ -725,34 +772,37 @@ class MediaLocationMoveRepository
 
         $changed = 0;
         foreach ($rows->getValue() as $row) {
-            $moved = [];
-            foreach (['target_paths_json', 'options_json', 'plan_json'] as $column) {
-                $encoded = self::movedDocument(RowCast::string($row[$column] ?? ''), $move);
-                if ($encoded->isFailure()) {
-                    return $encoded;
+            $changedHere = false;
+            foreach (['jobs' => ['options_json'], 'job_inputs' => ['target_paths_json', 'watched_files_json', 'plan_json']] as $table => $columns) {
+                $bindings = [':id' => [RowCast::int($row['id'] ?? 0), SQLITE3_INTEGER]];
+                $assignments = [];
+                foreach ($columns as $column) {
+                    $encoded = self::movedDocument(RowCast::string($row[$column] ?? ''), $move);
+                    if ($encoded->isFailure()) {
+                        return $encoded;
+                    }
+                    if ($encoded->getValue() !== '') {
+                        $assignments[] = SqlIdentifier::quote($column) . ' = :' . $column;
+                        $bindings[':' . $column] = [$encoded->getValue(), SQLITE3_TEXT];
+                    }
                 }
-                if ($encoded->getValue() !== '') {
-                    $moved[$column] = $encoded->getValue();
+                if ($assignments === []) {
+                    continue;
                 }
+                $write = $this->runner->execute(
+                    /* sql-identifier: the table and each assignment's column are the fixed names above */
+                    'UPDATE ' . SqlIdentifier::quote($table) . ' SET ' . implode(', ', $assignments) . ' WHERE ' . ($table === 'jobs' ? 'id' : 'job_id') . ' = :id',
+                    $bindings,
+                    'rewriteQueuedJobs write',
+                    LogCategory::forClass(self::class),
+                );
+                if ($write->isFailure()) {
+                    return $write;
+                }
+                $changedHere = true;
             }
-            if ($moved === []) {
+            if (!$changedHere) {
                 continue;
-            }
-            $bindings = [':id' => [RowCast::int($row['id'] ?? 0), SQLITE3_INTEGER]];
-            $assignments = [];
-            foreach ($moved as $column => $document) {
-                $assignments[] = SqlIdentifier::quote($column) . ' = :' . $column;
-                $bindings[':' . $column] = [$document, SQLITE3_TEXT];
-            }
-            $write = $this->runner->execute(
-                /* sql-identifier: each assignment quotes one of the three fixed column names above */
-                'UPDATE jobs SET ' . implode(', ', $assignments) . ' WHERE id = :id',
-                $bindings,
-                'rewriteQueuedJobs write',
-                LogCategory::forClass(self::class),
-            );
-            if ($write->isFailure()) {
-                return $write;
             }
             $changed++;
         }
@@ -761,8 +811,8 @@ class MediaLocationMoveRepository
     }
 
     /**
-     * Counts the rows of one column at or under `$prefix`, live files only when `$liveOnly`,
-     * which is a `media_files` read and names {@see LIVE_FILES_INDEX}.
+     * Counts the rows of one column at or under `$prefix`, without the deleted ones when
+     * `$liveOnly`, which a `media_files` read takes from {@see LIVE_FILES_INDEX}.
      *
      * @return Result<int>
      */
@@ -771,7 +821,7 @@ class MediaLocationMoveRepository
         [$lo, $hi] = PathNormalizer::prefixRange($prefix);
         $name = SqlIdentifier::quote($column);
 
-        $source = SqlIdentifier::quote($table) . ($liveOnly ? ' INDEXED BY ' . SqlIdentifier::quote(self::LIVE_FILES_INDEX) : '');
+        $source = SqlIdentifier::quote($table) . ($liveOnly && $table === 'media_files' ? ' INDEXED BY ' . SqlIdentifier::quote(self::LIVE_FILES_INDEX) : '');
 
         return $this->runner->fetchScalarInt(
             /* sql-identifier: $source joins SqlIdentifier::quote() of the table and of LIVE_FILES_INDEX */

@@ -1,11 +1,12 @@
 /**
  * The timeline dialog a task's output is adjusted on: Adjust Cuts on a staged split in Staged
- * Files, and Choose Where to Cut on a file the split skipped because nothing confirmed a cut, from
- * the file's row in the Task Monitor and from the file's menu.
+ * Files, and Choose Where to Cut on a file the split left whole because it found no break for a
+ * cut, from the file's row in the Task Monitor and from the file's menu.
  *
- * The dialog opens on the cuts the run used, or for a skipped file the cuts it expected, and picks
- * no place for the person. The timeline shows each cut's search window with every black screen
- * and chapter mark the run found in it, which a click moves the selected cut to. Below it the
+ * The dialog opens on the cuts the run used, or for a skipped file on the cuts it found and the
+ * even share for each one it did not find, and picks no place for the person. The timeline shows
+ * each cut's search window with every black screen, chapter mark, nearly black screen, and scene
+ * change during a silence the run found in it, which a click moves the selected cut to. Below it the
  * selected cut's stretch shows the keyframes near the cut, because the split copies the streams
  * without re-encoding, so a part starts on the first keyframe at or after its cut, which the
  * dialog marks. A cut is dragged on either strip, and its keys step it by a frame, a second, or
@@ -75,7 +76,7 @@ function modal() {
     }
     const root = document.createElement("div");
     root.id = "timeline-adjust-modal";
-    root.className = "modal-backdrop";
+    root.className = "modal-backdrop tla-backdrop";
     root.hidden = true;
     root.innerHTML = `<div class="modal-content modal-size--wide tla" role="dialog" aria-modal="true" aria-labelledby="timeline-adjust-title">
         <div class="modal-header"><div class="modal-header__main" data-tla-title></div>

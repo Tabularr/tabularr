@@ -21,6 +21,7 @@ use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemKind;
 use App\Library\Paths\MediaTypeClassifier;
@@ -69,16 +70,16 @@ final class FilmExtraItemMoverTest extends TestCase
         $titleId = $this->title($title);
         // Each file on a line of its own, as the schema step V358 leaves a film whose extras sat on
         // the film's line, and each side file on a line that names its video.
-        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
-        $trailerLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
-        $teaserLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
-        $clipLine = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
+        $trailerLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
+        $teaserLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
+        $clipLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
         $film = $this->file($titleItem, $title . '/Metropolis (1927).mkv');
-        $filmSidecarLine = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 1, $titleItem, [], null, $this->now));
+        $filmSidecarLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::besideVideo($titleId, $titleItem), $this->now));
         $filmSidecar = $this->file($filmSidecarLine, $title . '/Metropolis (1927).en.srt');
         $oldTrailer = $this->file($trailerLine, $title . '/Metropolis (1927)-trailer.mkv', false);
         $trailer = $this->file($trailerLine, $title . '/Metropolis (1927)-trailer.mkv');
-        $trailerSidecarLine = self::assertSucceeded($this->identity()->lineForSideFile($titleId, 1, $trailerLine, [], null, $this->now));
+        $trailerSidecarLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::besideVideo($titleId, $trailerLine), $this->now));
         $trailerSidecar = $this->file($trailerSidecarLine, $title . '/Metropolis (1927)-trailer.en.srt');
         $beforeRename = $this->file($teaserLine, $title . '/Teaser.mkv', false);
         $teaser = $this->file($teaserLine, $title . '/Trailers/Teaser.mkv');
@@ -106,8 +107,8 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Nosferatu (1922)';
         $titleId = $this->title($title);
-        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
-        $extraItem = self::assertSucceeded($this->identity()->lineForExtra($titleId, 'featurettes/the restoration', $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
+        $extraItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::extra($titleId, 'featurettes/the restoration'), $this->now));
         $oldVersion = $this->file($titleItem, $title . '/Featurettes/The Restoration.mkv', false);
         $current = $this->file($extraItem, $title . '/Featurettes/The Restoration.mkv');
 
@@ -125,7 +126,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $title = $this->root . '/Metropolis (1927)';
         $titleId = $this->title($title);
-        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), $this->now));
         $mkv = $this->file($titleItem, $title . '/Trailers/Teaser.mkv');
         $beforeRename = $this->file($titleItem, $title . '/Teaser.mp4', false);
         $mp4 = $this->file($titleItem, $title . '/Trailers/Teaser.mp4');
@@ -142,7 +143,7 @@ final class FilmExtraItemMoverTest extends TestCase
     {
         $this->kind = MediaKind::Series;
         $title = $this->root . '/Show';
-        $titleItem = self::assertSucceeded($this->identity()->lineWithoutLinks($this->title($title), 1, $this->now));
+        $titleItem = self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($this->title($title)), $this->now));
         $featurette = $this->file($titleItem, $title . '/Featurettes/Making Of.mkv');
 
         self::assertSame(['extras' => 0, 'moved' => 0, 'failed' => 0], self::assertSucceeded($this->mover()->moveUnder([$this->root])));

@@ -15,6 +15,7 @@ use App\Core\Database\Migration\Steps\V288LibrariesCounted;
 use App\Core\Database\Migration\Steps\V320MediaServerLibraryOrdersCounted;
 use App\Core\Database\Migration\Steps\V365FileFirstModifiedTimes;
 use App\Core\Database\Migration\Steps\V366OwedWorkFromRuntimeIndexes;
+use App\Core\Database\Migration\Steps\V370CastSourceChangesCounted;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -247,7 +248,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertSame($start['main.metadataprovider_title_choices'] + 3, $this->counts()['main.metadataprovider_title_choices']);
     }
 
-    /** V279, V280, V284, V286, V288, V320, V365, and V366 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
+    /** V279, V280, V284, V286, V288, V320, V365, V366, and V370 give a database without the counts the table, the rows and the triggers a fresh one has, and a second run changes nothing. */
     public function testTheStepGivesAnOlderDatabaseWhatAFreshOneHas(): void
     {
         $fresh = $this->countObjects();
@@ -259,7 +260,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         // V279 counts the moved title pairs, which a database of its day held and V331 drops.
         self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes(), new V370CastSourceChangesCounted()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 
@@ -306,7 +307,7 @@ final class TableChangeCountsTest extends TestCase
             $reads++;
 
             /* sql-identifier: a table name from the test's own list */
-            return $runner->fetchScalarInt('SELECT COUNT(*) FROM ' . $table, [], 'kept count', LogCategory::forClass(self::class));
+            return $runner->fetchScalarInt('SELECT COUNT(*) FROM ' . $table . self::countedRowsOf($table), [], 'kept count', LogCategory::forClass(self::class));
         };
         self::assertTrue($this->db->exec('CREATE TABLE elsewhere (n INTEGER)'));
 
@@ -320,6 +321,39 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($memo->remember('count', $read)->isSuccess());
 
         self::assertSame(2, $reads, 'The value was read again once a write could land uncounted.');
+    }
+
+    /** The condition that reads only the rows a table counts, for a table that counts one value's rows. */
+    private static function countedRowsOf(string $table): string
+    {
+        $only = TableChangeCounts::MAIN[substr($table, 5)]['only'] ?? null;
+
+        return $only === null ? '' : " WHERE {$only[0]} = '{$only[1]}'";
+    }
+
+    /**
+     * Only Metadata Priority is counted among the settings, so a save of another setting moves no count,
+     * and a value that read any other setting is covered by none and is read again each time.
+     */
+    public function testOnlyMetadataPriorityIsCountedAmongTheSettings(): void
+    {
+        $logger = self::createStub(LoggerInterface::class);
+        $probe = new ConnectionChangeProbe($this->main, new SqliteRunnerFactory(), $logger, new ResultHandler($logger));
+        $priority = "SELECT setting_value FROM app_settings WHERE setting_key = 'metadata.source_precedence'";
+        $start = $this->counts()['main.app_settings'];
+
+        self::assertTrue($this->db->exec("INSERT INTO app_settings (setting_key, setting_value) VALUES ('scan.other', '1')"));
+        self::assertTrue($this->db->exec("UPDATE app_settings SET setting_value = '2' WHERE setting_key = 'scan.other'"));
+        self::assertTrue($this->db->exec("UPDATE app_settings SET setting_value = setting_value, updated_at = 'later' WHERE setting_key = 'metadata.source_precedence'"));
+        self::assertSame($start, $this->counts()['main.app_settings']);
+        self::assertTrue($this->db->exec("UPDATE app_settings SET setting_value = '[]' WHERE setting_key = 'metadata.source_precedence'"));
+        self::assertTrue($this->db->exec("DELETE FROM app_settings WHERE setting_key = 'metadata.source_precedence'"));
+        self::assertSame($start + 2, $this->counts()['main.app_settings']);
+
+        self::assertSame(['main.app_settings'], array_keys($probe->watch([$priority]) ?? []));
+        self::assertNull($probe->watch(["SELECT setting_value FROM app_settings WHERE setting_key = 'scan.other'"]));
+        self::assertNull($probe->watch([$priority . ' UNION ALL SELECT setting_value FROM app_settings']));
+        self::assertNull($probe->watch([str_replace("= 'metadata", "<> 'metadata", $priority)]));
     }
 
     /** One series with a TVDB row, never fetched, one season, and one episode order. */

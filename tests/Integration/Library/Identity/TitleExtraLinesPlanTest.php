@@ -66,7 +66,7 @@ final class TitleExtraLinesPlanTest extends TestCase
 
     public function testTheLinesOfAnExtraAreReadThroughTheirIndex(): void
     {
-        $plan = $this->plan(str_replace(':extra', '2', MediaIdentityRepository::EXTRA_LINES_SQL));
+        $plan = $this->plan(str_replace([':title_id', ':extra_key'], ['1', "'trailers/teaser 2'"], MediaIdentityRepository::EXTRA_LINES_SQL));
 
         self::assertStringContainsString('SEARCH mi USING COVERING INDEX idx_media_items_title_extra', $plan, $plan);
         self::assertStringNotContainsString('SCAN mi', $plan, $plan);

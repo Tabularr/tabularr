@@ -1222,7 +1222,13 @@ class MediaServerNotifier
                 $reached = $readsHeld ? $this->reachedThroughItsTitle($event) : $event;
                 $asksForTitleFolders = $this->notifyClients->forType($connection->type)?->asksForTitleFolders() === true;
                 $directory = $asksForTitleFolders ? $titleFolder : $reached['directory'];
-                $isGone = $asksForTitleFolders && $titleIsAFile ? $this->isGone($titleFolder) : ($reached['gone'] ?? false);
+                // A server that reads the titles it holds is told whether the folder it is sent is gone,
+                // whichever work found it so, and not whether the file in it is.
+                $isGone = match (true) {
+                    $readsHeld                             => ($event['arrived'] ?? false) !== true && $this->isGone($directory),
+                    $asksForTitleFolders && $titleIsAFile => $this->isGone($titleFolder),
+                    default                                => $event['gone'] ?? false,
+                };
                 $titleOf = $readsHeld ? $this->heldTitleFolderOf($reached) : false;
                 $holdingTitle = $this->titleFolderHolding($directory);
                 $remoteTitles = $holdingTitle === null ? [] : $mapper->toRemoteCandidates($holdingTitle);

@@ -19,6 +19,8 @@ use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Extensions\AudioVideoExtensions;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
+use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\MediaIdentityPurgeRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\TitleFolderName;
@@ -26,6 +28,7 @@ use App\Library\Identity\TitleFoldRepository;
 use App\Library\Identity\TitleMerge;
 use App\Library\Identity\TitleMergeRepository;
 use App\Library\Identity\TitleMerges;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
@@ -95,6 +98,26 @@ final class TitleMergeTest extends TestCase
         self::assertSame(['moved', 'moved'], $this->column("SELECT deleted_reason FROM media_files WHERE deleted_at IS NOT NULL ORDER BY id"), 'File History says the originals moved.');
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $new AND action = 2 AND other_title_id = $old AND value LIKE '%\"evidence\":\"files\"%'"));
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM media_title_events WHERE media_title_id = $old AND action = 3 AND other_title_id = $new"));
+    }
+
+    /**
+     * The file that left a title is the row it had there last, also where the clock went on a second
+     * between the note and the write that ended that row, and never an earlier version of it.
+     */
+    public function testAFileThatLeftIsTheRowItHadLastWhateverSecondItEnded(): void
+    {
+        [$old] = $this->series($this->old, [1], live: false);
+        [$new, $files] = $this->series($this->new, [1], live: true);
+        $line = RowCast::int($this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]));
+        foreach ([[901, 'changed', self::HOUR_AGO], [902, 'moved', '2026-12-14 10:00:06']] as [$id, $reason, $at]) {
+            self::assertTrue($this->db()->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason)
+                VALUES ($id, $line, '{$this->old}/Season 01/E01.mkv', 'E01.mkv', 'mkv', 5, 1, '$at', '$at', '$reason')"));
+        }
+        self::assertSucceeded($this->leftTitles()->note($old, $line, 902, '2026-12-14 10:00:05'));
+
+        $left = self::assertSucceeded($this->leftTitles()->findFilesThatLeft($old));
+
+        self::assertSame([[902, 'moved', [$new]]], array_map(static fn(array $file): array => [$file['id'], $file['reason'], $file['successors']], $left));
     }
 
     /**
@@ -342,6 +365,24 @@ final class TitleMergeTest extends TestCase
     }
 
     /**
+     * Files whose lines went to the other title were moved there, so the old folder needs no word about
+     * them, and a library folder a move emptied whole keeps no title apart from its other half.
+     */
+    public function testFilesThatTookTheirLinesAlongMergeTheTitleOutOfAnEmptiedLibraryFolder(): void
+    {
+        mkdir($this->tempDir . '/mount/Series', 0777, true);
+        $away = $this->tempDir . '/mount/Series/Lab Show (2020)';
+        [$old] = $this->series($away, [], live: false);
+        [$new, $files] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        $line = RowCast::int($this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]));
+        $last = $this->file($line, $away . '/Season 01/E01.mkv', false, 'same1', self::MONTH_AGO, 'moved');
+        self::assertSucceeded($this->leftTitles()->note($old, $line, $last, self::NOW));
+
+        self::assertSucceeded($this->merges()->settle([], [], self::NOW));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /**
      * A merged title keeps its gone folder, so the folder rule must not count it: when the kept
      * title's folder moves on, it is the only title of that folder name left, and keeps its id.
      */
@@ -520,7 +561,7 @@ final class TitleMergeTest extends TestCase
         [$old, $oldFiles] = $this->series($this->old, [1, 2, 3, 4], live: false);
         $secondSeason = $this->identity()->findOrCreateMediaVolume($old, 2, self::MONTH_AGO);
         $entry = (int) $this->identity()->findOrCreateMediaEntry($old, $secondSeason, 21, self::MONTH_AGO);
-        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineForEntries($old, [$entry], 1, self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
+        $oldFiles[] = $this->file(self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($old, [$entry]), self::MONTH_AGO)), $this->old . '/Lab Show - S02E21.mkv', false, 'same21', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO, tvdbId: 424242);
         $emptyOfItsOwn = $this->titleItem($new);
         $itemBefore = $this->itemsOf($new)[1];
@@ -548,7 +589,7 @@ final class TitleMergeTest extends TestCase
     public function testAMergeGivesTheKeptTitleTheExtraAndSplitApartTakesItBack(): void
     {
         [$old, $oldFiles] = $this->series($this->old, [1], live: false);
-        $extraLine = self::assertSucceeded($this->identity()->lineForExtra($old, 'featurettes/making of', self::MONTH_AGO));
+        $extraLine = self::assertSucceeded($this->identity()->lineOf(FilePlace::extra($old, 'featurettes/making of'), self::MONTH_AGO));
         $extraFile = $this->file($extraLine, $this->old . '/Featurettes/Making Of.mkv', false, 'extra', self::MONTH_AGO);
         [$new] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
 
@@ -580,9 +621,9 @@ final class TitleMergeTest extends TestCase
             $titles[] = $title;
             $first = $this->itemsOf($title)[1];
             $entries = array_map(intval(...), $this->column("SELECT id FROM media_entries WHERE media_title_id = $title ORDER BY number"));
-            $copy = self::assertSucceeded($this->identity()->lineForEntries($title, [$entries[0]], 2, self::MONTH_AGO));
+            $copy = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($title, [$entries[0]], 2), self::MONTH_AGO));
             $this->file($copy, $path . '/Lab Show - S01E01 - copy.mkv', $live, $content . ' copy', self::MONTH_AGO);
-            $double = self::assertSucceeded($this->identity()->lineForEntries($title, [$entries[0], $entries[1]], 1, self::MONTH_AGO));
+            $double = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($title, [$entries[0], $entries[1]]), self::MONTH_AGO));
             $this->file($double, $path . '/Lab Show - S01E01-E02.mkv', $live, $content . ' double', self::MONTH_AGO);
             $this->file($first, $path . '/Lab Show - S01E01 - before.mkv', false, $content . ' before', self::MONTH_AGO);
             $this->db()->exec("INSERT INTO media_items (media_title_id, kind, video_item_id, created_at, updated_at) VALUES ($title, 'companion', $first, '" . self::NOW . "', '" . self::NOW . "')");
@@ -737,7 +778,7 @@ final class TitleMergeTest extends TestCase
         $files = [];
         foreach ($episodes as $episode) {
             $entry = (int) $this->identity()->findOrCreateMediaEntry($titleId, $volume, $episode, $foundAt);
-            $item = self::assertSucceeded($this->identity()->lineForEntries($titleId, [$entry], 1, $foundAt));
+            $item = self::assertSucceeded($this->identity()->lineOf(FilePlace::entries($titleId, [$entry]), $foundAt));
             $files[] = $this->file($item, sprintf('%s/Lab Show - S01E%02d.mkv', $path, $episode), $live, $hashSeed . $episode, $foundAt, $reason);
         }
 
@@ -752,7 +793,7 @@ final class TitleMergeTest extends TestCase
 
     private function titleItem(int $titleId): int
     {
-        return self::assertSucceeded($this->identity()->lineWithoutLinks($titleId, 1, self::NOW));
+        return self::assertSucceeded($this->identity()->lineOf(FilePlace::unidentified($titleId), self::NOW));
     }
 
     private function file(int $itemId, string $path, bool $live, string $content, string $foundAt, string $reason = 'missing'): int
@@ -846,6 +887,7 @@ final class TitleMergeTest extends TestCase
         return new TitleMerges(
             new TitleMergeRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory()),
             $this->merge(),
+            $this->leftTitles(),
             $this->identity(),
             new AudioVideoExtensions(new ShippedExtensionGroups()),
             new TitleFolderName(FixedLibraryRegistry::of([])),
@@ -854,6 +896,13 @@ final class TitleMergeTest extends TestCase
             new ResultHandler($logger),
             $logger,
         );
+    }
+
+    private function leftTitles(): LeftTitleRepository
+    {
+        $logger = self::createStub(LoggerInterface::class);
+
+        return new LeftTitleRepository($this->mainDatabase(), $logger, new SqliteRunnerFactory(), new OwedWorkLedger($this->mainDatabase(), $logger, new SqliteRunnerFactory()));
     }
 
     private function merge(): TitleMerge

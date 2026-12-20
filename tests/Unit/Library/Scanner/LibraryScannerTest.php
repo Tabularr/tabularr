@@ -24,7 +24,7 @@ use App\Library\Files\MediaFileRemovalRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
-use App\Library\Identity\FilmExtraKeyFollower;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MusicTagIdentityRefiner;
@@ -152,6 +152,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
@@ -299,8 +300,8 @@ final class LibraryScannerTest extends TestCase
             $mediaTypeClassifier,
             $entryParsers,
             new FilmFileRoleParser(),
-            new \App\Library\Identity\FilmPartStacks($mediaIdentityRepository, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger),
-            new \App\Library\Identity\EntryPartStacks($mediaIdentityRepository, new \App\Library\Scanner\MediaPartParser(), $logger),
+            new \App\Library\Identity\FilmPartStacks($mediaIdentityRepository, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($mediaIdentityRepository, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
+            new \App\Library\Identity\EntryPartStacks($mediaIdentityRepository, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($mediaIdentityRepository, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
             $logger,
         );
         $registrar = new LiveFileRegistrar(
@@ -312,7 +313,6 @@ final class LibraryScannerTest extends TestCase
             $mediaWriteTransaction,
             $logger,
             new ResultHandler($logger),
-            self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
         );
@@ -320,7 +320,6 @@ final class LibraryScannerTest extends TestCase
         // The closing sentence's emptied-title count asks these two after a run that
         // relocated something. A doubled repository cannot invent a Result, which is final, so
         // both are answered here as "no title was emptied", which is what these tests measure.
-        $mediaRepository->method('collectTitleIdsForFiles')->willReturn(Result::successWithArray([]));
         $mediaIdentityPurgeRepository = self::createStub(\App\Library\Identity\MediaIdentityPurgeRepository::class);
         $mediaIdentityPurgeRepository->method('countTitlesEmptiedByMoves')->willReturn(Result::successWithInt(0));
 
@@ -540,6 +539,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -659,6 +659,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
@@ -795,6 +796,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
@@ -985,6 +987,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $liveFileSnapshotRepository = self::createStub(LiveFileSnapshotRepository::class);
@@ -1069,6 +1072,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
@@ -1168,12 +1172,11 @@ final class LibraryScannerTest extends TestCase
 
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaEntry');
-        $mediaIdentityRepository->expects($this->never())->method('lineForEntries');
 
         // A text file is a side file, which names no video and holds no episode here.
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForSideFile')
-            ->with(200, 1, null, [], null, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::sideFile(200), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -1271,6 +1274,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -1366,8 +1370,8 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForTitle')
-            ->with(200, 1, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::film(200), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -1468,6 +1472,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -1555,8 +1560,8 @@ final class LibraryScannerTest extends TestCase
             ->with(200, $this->isString())
             ->willReturn(Result::successWithNullableInt(null));
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForSideFile')
-            ->with(200, 1, null, [], null, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::sideFile(200), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -1648,6 +1653,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
@@ -1799,6 +1805,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = self::createStub(LibraryOptionsFactory::class);
         $episodeParserFactory = self::createStub(EpisodeParserFactory::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
+        $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
@@ -1925,6 +1933,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -1982,8 +1991,8 @@ final class LibraryScannerTest extends TestCase
 
         // Asked before the restore, because a deleted row is never restored over a live one.
         $mediaRepository->expects($this->once())->method('findLiveFileByPath')->with($filePath)->willReturn(FileRowLookup::found(null));
-        $mediaRepository->expects($this->never())->method('findLiveFileCandidatesByEdgeHashAndSize');
-        $mediaRepository->expects($this->never())->method('findLiveFileCandidatesByEdgeHashAndSize');
+        // Asked before the restore too, because a live file of the same bytes was renamed, not brought back.
+        $mediaRepository->expects($this->once())->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $titleMetadataParser->expects($this->never())->method('parse');
         $mediaTypeClassifier->expects($this->never())->method('getMediaKind');
 
@@ -2088,6 +2097,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
+        $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -2136,8 +2147,8 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->once())->method('findTitleByPath')->with($titlePath)
             ->willReturn(Result::successWithArray(['id' => 200]));
         $mediaIdentityRepository->expects($this->never())->method('createTitle');
-        $mediaIdentityRepository->expects($this->once())->method('lineForTitle')
-            ->with(200, 1, $this->isString())->willReturn(Result::successWithInt(400));
+        $mediaIdentityRepository->expects($this->once())->method('lineOf')
+            ->with(FilePlace::film(200), $this->isString())->willReturn(Result::successWithInt(400));
 
         // relinkMediaFileItem must be called.
         $mediaLifecycleRepository->expects($this->once())->method('relinkMediaFileItem')
@@ -2219,6 +2230,8 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
+        $mediaRepository->method('findLiveFileCandidatesByEdgeHashAndSize')->willReturn(Result::successWithArray([]));
         $mediaRepository->method('findLiveFileByPath')->willReturn(FileRowLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -2244,8 +2257,9 @@ final class LibraryScannerTest extends TestCase
         $liveFileSnapshotRepository->expects($this->once())->method('getLiveFileSnapshotForScope')->willReturn($this->slowPathSnapshot([$filePath => 1]));
         $mediaRemovalRepository->expects($this->once())->method('dedupeDuplicateLivePathsInScope')
             ->willReturn(\App\Core\Models\Result::successWithArray(['count' => 0, 'purged_ids' => []]));
-        // 2 = classifier + the changed-title ledger entry the restore earns.
-        $scanTitlePathCache->expects($this->exactly(2))->method('resolve')->with($filePath)->willReturn($titlePath);
+        // 3 = classifier + whether the line is in the title of the path + the changed-title ledger
+        // entry the restore earns.
+        $scanTitlePathCache->expects($this->exactly(3))->method('resolve')->with($filePath)->willReturn($titlePath);
         $mediaRepository->expects($this->never())->method('hasLiveExactPathSizeMtime');
         $edgeHashProcessor->expects($this->once())->method('calculate')->with($filePath)
             ->willReturn(Result::successWithString($edgeHash));
@@ -2256,6 +2270,10 @@ final class LibraryScannerTest extends TestCase
         $mediaRepository->expects($this->once())->method('findFileById')
             ->with($restoredId)
             ->willReturn(FileLookup::found(MediaFile::fromRow(['id' => $restoredId, 'file_path' => $filePath, 'media_item_id' => 5])));
+
+        // Its line is in the title of its path, so it stays there.
+        $mediaIdentityRepository->expects($this->atLeastOnce())->method('findMediaItemById')->with(5)->willReturn(Result::successWithArray(['id' => 5, 'media_title_id' => 200]));
+        $mediaIdentityRepository->expects($this->atLeastOnce())->method('findTitleById')->with(200)->willReturn(Result::successWithArray(['id' => 200, 'title_path' => $titlePath]));
 
         // Identity resolution must NOT run.
         $titleMetadataParser->expects($this->never())->method('parse');
@@ -2339,6 +2357,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaRepository->method('findFileById')->willReturn(FileLookup::found(null));
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
@@ -2443,8 +2462,8 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(300);
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForEntries')
-            ->with(200, [300], 1, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::entries(200, [300]), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -2521,8 +2540,8 @@ final class LibraryScannerTest extends TestCase
         mkdir(dirname($newFilePath), 0777, true);
         mkdir(dirname($oldFilePath), 0777, true);
 
-        file_put_contents($newFilePath, 'new content at new location');
-        file_put_contents($oldFilePath, 'same content at old location');
+        file_put_contents($newFilePath, 'the same content in both');
+        file_put_contents($oldFilePath, 'the same content in both');
 
         $newFileSize = filesize($newFilePath);
         $newFileMtime = filemtime($newFilePath);
@@ -2546,6 +2565,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -2636,8 +2656,8 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository->expects($this->never())->method('findOrCreateMediaVolume');
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForTitle')
-            ->with(200, 1, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::film(200), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -2732,6 +2752,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
@@ -2891,6 +2912,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository = self::createStub(MediaIdentityRepository::class);
@@ -3032,6 +3054,7 @@ final class LibraryScannerTest extends TestCase
         $optionsFactory = $this->createMock(LibraryOptionsFactory::class);
         $episodeParserFactory = $this->createMock(EpisodeParserFactory::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -3115,8 +3138,8 @@ final class LibraryScannerTest extends TestCase
             ->willReturn(\App\Core\Models\Result::successWithInt(200));
 
         $mediaIdentityRepository->expects($this->once())
-            ->method('lineForTitle')
-            ->with(200, 1, $this->isString())
+            ->method('lineOf')
+            ->with(FilePlace::film(200), $this->isString())
             ->willReturn(Result::successWithInt(400));
 
         $mediaLifecycleRepository->expects($this->once())
@@ -3236,6 +3259,7 @@ final class LibraryScannerTest extends TestCase
         $titlePathResolver = self::createStub(TitlePathResolver::class);
         $titlePathResolver->method('getTitlePath')->willReturn($scopedDir);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
 
@@ -3303,6 +3327,7 @@ final class LibraryScannerTest extends TestCase
         $fileSearch = $this->createMock(FileSearch::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediainfoService = $this->createMock(MediaInfoService::class);
@@ -3375,6 +3400,7 @@ final class LibraryScannerTest extends TestCase
         $fileSearch = $this->createMock(FileSearch::class);
         $liveFileSnapshotRepository = $this->createMock(LiveFileSnapshotRepository::class);
         $mediaRepository = self::createStub(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = self::createStub(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = self::createStub(MediaFileRemovalRepository::class);
         $scanTitlePathCache = self::createStub(ScanTitlePathCache::class);
@@ -3485,6 +3511,7 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
@@ -3501,11 +3528,8 @@ final class LibraryScannerTest extends TestCase
             },
         );
         $mediaIdentityRepository->method('findMediaEntry')->willReturn(Result::successWithNullableInt(300));
-        $mediaIdentityRepository->method('findExactItemForEntries')->willReturn(Result::successWithNullableInt(401));
         $mediaIdentityRepository->method('findOrCreateMediaEntry')->willReturn(300);
-        $mediaIdentityRepository->method('lineForEntries')->willReturn(Result::successWithInt(401));
-        $mediaIdentityRepository->expects($this->never())->method('lineWithoutLinks');
-        $mediaIdentityRepository->method('lineForSideFile')->willReturn(Result::successWithInt(402));
+        $mediaIdentityRepository->method('lineOf')->willReturnCallback(static fn(FilePlace $place): Result => Result::successWithInt($place->isSideFile ? 402 : 401));
         $mediaIdentityRepository->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
 
@@ -3537,17 +3561,24 @@ final class LibraryScannerTest extends TestCase
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaIdentityRepository->method('findLiveVideosNamed')->willReturn(Result::successWithArray([]));
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaLifecycleRepository->method('tryRestoreDeletedFile')->willReturn(Result::success());
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
 
         $mediaIdentityRepository->method('findOrCreateMediaVolume')->willReturn(250);
         $mediaIdentityRepository->method('findOrCreateMediaEntry')->willReturn(300);
-        $mediaIdentityRepository->method('lineForEntries')->willReturn(Result::successWithInt(401));
+        $sidePlaces = [];
+        $mediaIdentityRepository->method('lineOf')->willReturnCallback(static function (FilePlace $place) use (&$sidePlaces): Result {
+            if ($place->isSideFile) {
+                $sidePlaces[] = $place;
+            }
+
+            return Result::successWithInt($place->isSideFile ? 400 : 401);
+        });
         // The reclaim's own lookups, for a season and an episode the video has just created.
         $mediaIdentityRepository->method('findMediaVolume')->willReturn(Result::successWithNullableInt(250));
         $mediaIdentityRepository->method('findMediaEntry')->willReturn(Result::successWithNullableInt(300));
-        $mediaIdentityRepository->method('findExactItemForEntries')->willReturn(Result::successWithNullableInt(401));
         $mediaIdentityRepository->method('findEntryIdsForItem')->willReturn(Result::successWithArray([300]));
         $mediaIdentityRepository->method('findTitleIdentitiesByPaths')
             ->willReturn(Result::successWithArray([$titlePath => ['id' => 200, 'music' => false]]));
@@ -3559,10 +3590,6 @@ final class LibraryScannerTest extends TestCase
             ]));
         // The subtitle's own line takes the episode the video was just given.
         $mediaIdentityRepository->method('sideFileLineHolds')->willReturn(Result::successWithBool(false));
-        $mediaIdentityRepository->expects($this->once())
-            ->method('lineForSideFile')
-            ->with(200, 1, null, [300], null, $this->isString(), 400)
-            ->willReturn(Result::successWithInt(400));
         $mediaLifecycleRepository->expects($this->never())->method('relinkMediaFileItem');
 
         $scanner = $this->assembleReclaimScanner([$videoPath], $titlePath, $mediaIdentityRepository, $mediaRepository, $mediaLifecycleRepository, $mediaRemovalRepository);
@@ -3570,6 +3597,7 @@ final class LibraryScannerTest extends TestCase
         $statsResult = $scanner->scan(ScanGates::scan());
 
         self::assertTrue($statsResult->isSuccess(), 'Failure: ' . $statsResult->getMessage());
+        self::assertEquals([FilePlace::sideFile(200, [300])], $sidePlaces);
     }
 
     /**
@@ -3590,6 +3618,7 @@ final class LibraryScannerTest extends TestCase
 
         $mediaIdentityRepository = $this->createMock(MediaIdentityRepository::class);
         $mediaRepository = $this->createMock(MediaFileRepository::class);
+        $mediaRepository->method('findReplacedFileByEdgeHashAndSize')->willReturn(Result::success());
         $mediaLifecycleRepository = $this->createMock(MediaFileLifecycleRepository::class);
         $mediaRemovalRepository = $this->createMock(MediaFileRemovalRepository::class);
         $mediaIdentityRepository->expects($this->never())->method('findTitleIdentitiesByPaths');

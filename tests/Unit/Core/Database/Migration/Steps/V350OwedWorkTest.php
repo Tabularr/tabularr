@@ -38,6 +38,10 @@ final class V350OwedWorkTest extends TestCase
         foreach (['scan_owed_folders', 'scan_owed_work_items', 'scan_owed_sequences'] as $table) {
             self::assertTrue($this->db->exec('DROP TABLE ' . $table));
         }
+        self::assertTrue($this->db->exec('DROP TABLE job_inputs'));
+        foreach (["target_paths_json TEXT NOT NULL DEFAULT '[]'", 'plan_json TEXT'] as $column) {
+            self::assertTrue($this->db->exec('ALTER TABLE jobs ADD COLUMN ' . $column));
+        }
         self::assertTrue($this->db->exec('CREATE TABLE scan_owed_merges (job_id INTEGER PRIMARY KEY, owed_at TEXT NOT NULL)'));
     }
 

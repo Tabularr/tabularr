@@ -72,6 +72,12 @@ All notable changes to this project are documented here. The format follows
   Tagging rule took off the tags it had given. Now the titles keep them, so remove the tag from
   the titles when you want it gone.
 
+- **Processing — Split Multi-Episode Files splits files it left whole before.** It now also cuts at
+  a nearly black screen and at a scene change during a silence, and such a cut can lie inside an
+  episode. At Finished Output's default for this task, Always Wait, the parts wait in Staged Files as
+  before. If a preset of yours, or a script that calls the API, runs this task with Install, set it
+  to Wait When Unsure to check these parts before they replace the original.
+
 ### Added
 
 - **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
@@ -236,13 +242,6 @@ All notable changes to this project are documented here. The format follows
   and Emby for library scans of the title folders it changed, never a metadata refresh, when the run
   asked them.
 
-- **Processing — Split Multi-Episode Files can put a cut nothing confirms at a nearly black screen
-  or a scene change during a silence.** With the new advanced option Search for Weaker Signs on, a
-  cut whose search window holds no black screen and no chapter mark is sought once more at a nearly
-  black screen, such as a dark gray card or a black screen with a logo, and then at a scene change
-  during a moment of silence, which is how one cartoon often hands over to the next. The cut stays
-  unconfirmed, so Allow Unconfirmed Cuts still decides whether it is made, and Choose Where to Cut
-  and Adjust Cuts draw these places as gray marks. The option is off by default.
 - **Processing — Split Multi-Episode Files says when a file may hold fewer episodes than its name
   gives.** When the file runs much shorter than the runtimes Tabularr stores for its episodes, and
   also about as long as fewer of the series' files that hold one episode each, the file's row says
@@ -674,6 +673,30 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
+  They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
+  counted more people than its page shows, and they went on counting the cast of a media server that is
+  turned off. They now count the cast of the one source the page shows, and the people credited on the
+  file's own episodes or tracks as before. The column, its filter, its sort, and an export give the same
+  number, which changes when you turn a connection on or off, change Metadata Priority, or put another
+  source first for a title.
+- **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it finds
+  no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
+  black screen, such as a dark gray card or a black screen with a logo, and then for a scene change
+  during a silence, and cuts there. The parts wait in Staged Files unless Finished Output is Install,
+  and the file's row says where it was cut and at what, such as "Cut at 11:19, at a nearly black
+  screen." A file in which it finds none of these is not split, and its row names the time near which
+  it found nothing and says how to cut the file yourself.
+- **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
+  whether a file in which the task finds no break is split into equal parts, such as in half for two
+  episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
+  it on. Scripts that call the API still name it `allow_unconfirmed_cuts`.
+- **UI — A row of Staged Files reads from its top, with the file name first.** The file name, the
+  checkbox, the size, the date, and the buttons all start on the row's first line, however tall the
+  row is. The file name comes first with more room, and the task, its run, and the tags stand under
+  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
+  The percentage and the bar show only where the new file's size differs by more than 1 percent, and
+  the date has a column and a heading of its own.
 - **UI — Edit Cues stays quick with a long subtitle, and a video keeps its place when you choose another
   of its subtitles.** The table of cues draws only the rows near the screen, so opening it, scrolling,
   typing, and the first edit no longer take longer the more cues a subtitle has. The buttons, the keys,
@@ -1400,6 +1423,59 @@ All notable changes to this project are documented here. The format follows
   its first cue.
 - **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
   one subtitle have the same number of lines, so a track could get the check of the other language.
+- **Tasks — Plex no longer lists a file that still waits in Staged Files.** Where a program such as
+  Autoscan asks Plex to scan the folder of every file that appears, Plex listed the parts of a split
+  that waited in the hidden `.tmp` folder, as versions of the episode or as episodes of their own.
+  Tabularr now puts a dot in front of the name of every file it has not put in its place yet, and
+  Plex, Jellyfin, and Emby list no file with such a name. The file gets its real name when you accept
+  it. A file that was already waiting when you update keeps the name it has, and you accept or reject
+  it as before. If Plex still lists one after you reject it, choose Scan Library Files in Plex. A
+  task you wrote yourself gets such a name for its output too and needs no change.
+- **Tasks — A file with a name near the limit of 255 bytes can be split and joined.** Tools write a
+  few helper files beside the new one, named after it with an ending more. For such a name the
+  helper's name was too long for the disk, so the task failed.
+- **Processing — *Edit* opens a subtitle track of a waiting video every time.** On Staged Files, *Edit*
+  beside a subtitle track of a waiting MKV sometimes said that the track could not be read, because
+  the dialog asks for the track twice at once and one answer took the other's file away. The same
+  could give one track the text of another when two videos were read at the same moment.
+- **Library — A file keeps its versions wherever it is renamed or moved.** A file's History, its
+  checked subtitles, and its File Versions belong to the file and go with it. A file that was renamed to
+  another episode, moved to another title's folder, or traded names with another file could lose its
+  earlier versions or be listed with another file's, depending on whether a task, Sonarr, or a person
+  had renamed it and which library scan found it. A file that comes back while another has taken its
+  place, as from a backup, has its own versions again, and the other file keeps the ones since. The
+  update joins the earlier versions of files that were renamed or moved before it.
+- **Library — A library scan leaves the folders of a running move alone.** A library scan that ran while
+  Move Files, Rename Files, or Rename Title Folders was working could make a second title of a folder
+  that the task was still filling, and then the task could not give the title its new folder. The scan
+  now leaves the folders the task is working on as they are and reads every other folder. Its closing
+  line says how many folders it left, and Tabularr scans them by itself once the task has ended, also
+  after the task was stopped. A title that an earlier move left twice becomes one title again at the
+  next library scan, also where the move had emptied its whole library folder.
+- **Tasks — One title that cannot take its new folder no longer keeps the others from being updated.**
+  When another title held the new folder, the task did not tell Sonarr, Radarr, Lidarr, or the media
+  servers about that title's files, and Lidarr's other albums kept their old folders in Tabularr. Every
+  app is told now, the task's log names the title, and the next library scan merges the two titles.
+- **Tasks — Restore Watch History After Renames no longer says that a media server did not take a mark
+  that it took.** A media server can answer with the marks from before for a moment after Tabularr wrote
+  the new ones. The task now reads the marks that differ once more, two seconds later, before it lists
+  them as marks the server did not take.
+- **Settings — Change Media Location no longer refuses a location for a library path you removed.** A
+  library path that was removed, and the files of it that are gone, no longer hold a file name at the
+  new location.
+- **Connections — Jellyfin and Emby get one library scan, not two, for a title folder that is gone.**
+  Where a gone title folder was also the own folder of a smaller library, Tabularr asked for that folder
+  and for the library that holds it, and Jellyfin then read the whole larger library twice. Tabularr now
+  asks for the larger library alone, which reaches the folder too.
+- **UI — Compare shows on a version whose next one was renamed or moved later.** In a file's History, a
+  version had no Compare once the version after it had been renamed, although Tabularr could still read
+  both, and Compare in the Task Monitor opened with a message that the file could not be read. Compare
+  now reads the version where it is now and names it by its new name, for a video, a song, and a subtitle
+  file, and for the parts of a split.
+- **Tasks — The Staged button counts every waiting file while a run still works.** A file that waited
+  for your approval was left out of the number in the top bar until its run ended, and the number on
+  the Staged Files page counted a file that a split or a join was still putting in place. The button,
+  the page, its chips, and the Task Dashboard now count the same files.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you

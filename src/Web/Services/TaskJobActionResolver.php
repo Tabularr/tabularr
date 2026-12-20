@@ -214,10 +214,10 @@ final class TaskJobActionResolver
     private function undoDetail(TaskJob $job): string
     {
         $ofOrder = $this->taskRegistry->get($job->taskKey)?->getClassName() === RenameToEpisodeOrder::class;
-        if (!$ofOrder && !Cast::toBool($job->plan()['renumbers'] ?? false)) {
+        if (!$ofOrder && !Cast::toBool($job->planChoices()['renumbers'] ?? false)) {
             return '';
         }
-        $history = Cast::toBool($ofOrder ? $job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true : $job->plan()['put_watch_history_back'] ?? false);
+        $history = Cast::toBool($ofOrder ? $job->options[RenameToEpisodeOrder::SAVE_WATCH_HISTORY] ?? true : $job->planChoices()['put_watch_history_back'] ?? false);
 
         return 'Files return to their previous season folders.' . ($history ? ' Watch history is put back by file.' : '');
     }
@@ -240,7 +240,7 @@ final class TaskJobActionResolver
         $class = $this->taskRegistry->get($job->taskKey)?->getClassName();
 
         return in_array($class, RenameMoveList::TASK_CLASSES, true)
-            && ($class !== ImportFiles::class || Cast::toString($job->plan()['mode'] ?? '') === ImportPlan::MODE_MOVE)
+            && ($class !== ImportFiles::class || Cast::toString($job->planChoices()['mode'] ?? '') === ImportPlan::MODE_MOVE)
             && !JobLifecycle::isUnfinishedStatus($job->status)
             && !$job->isDryRun()
             && ($job->resultChanged > 0 || in_array($job->status, [JobLifecycle::Failed->value, JobLifecycle::Canceled->value], true));

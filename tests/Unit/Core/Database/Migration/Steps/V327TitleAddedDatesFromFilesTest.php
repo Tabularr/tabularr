@@ -64,7 +64,8 @@ final class V327TitleAddedDatesFromFilesTest extends TestCase
         self::assertSame($succeeded, CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS);
 
         $names = $this->column("SELECT name FROM sqlite_master WHERE type = 'trigger' AND (name LIKE '%titles_added_%' OR name LIKE '%_title_added_%') ORDER BY name");
-        $expected = CurrentSchema::TITLE_ADDED_DATE_TRIGGERS;
+        // V368 adds the trigger of a line that changes its title.
+        $expected = [...CurrentSchema::TITLE_ADDED_DATE_TRIGGERS, 'media_items_title_added_moved'];
         sort($expected);
         self::assertSame($expected, $names);
     }

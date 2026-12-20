@@ -31,7 +31,7 @@ enum DeletedRun implements Consequence
     public function writes(): array
     {
         return match ($this) {
-            self::Run => ['jobs', 'runtime.job_awaited_outages'],
+            self::Run => ['jobs', 'job_inputs', 'job_held_folders', 'runtime.job_awaited_outages'],
             self::FileResults => ['runtime.job_data_groups', 'runtime.job_data_group_items', 'runtime.job_listed_files', 'runtime.job_file_reasons', 'runtime.job_files'],
             self::Log => ['runtime.job_logs'],
             self::Settings => ['job_preset_snapshots', 'job_settings'],

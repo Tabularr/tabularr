@@ -359,8 +359,8 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         // The ASS parser also handles SSA, but the converter names its output by replacing
         // .ass. Give an SSA scratch copy that extension so conversion produces an .srt.
         $scratchExtension = $sourceExtension === 'ssa' && $entry->convertToSrt ? 'ass' : $sourceExtension;
-        $tempInput = $tempDir . '/received-' . $entry->receivedId . '.' . $scratchExtension;
-        $tempOutput = $tempDir . '/received-' . $entry->receivedId . '.srt';
+        $tempInput = $tempDir . '/' . TempDirectoryNames::waitingName('received-' . $entry->receivedId, '.' . $scratchExtension);
+        $tempOutput = $tempDir . '/' . TempDirectoryNames::waitingName('received-' . $entry->receivedId, '.srt');
         // The copy beside the video, and the SRT file a conversion writes beside it, ask that disk
         // for their room first, as every output asks for its room.
         $staged = $this->staging->pathFor($received);

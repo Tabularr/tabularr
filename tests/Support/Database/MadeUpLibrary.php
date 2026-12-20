@@ -38,8 +38,27 @@ final class MadeUpLibrary
 
     private const array ROLES = ['actor', 'director', 'writer'];
 
-    /** The connections a credit can name: two in use, one turned off, one deleted, and one that is not there. */
-    private const array CONNECTIONS = [1, 2, 3, 4, 99];
+    /** Every connection by its id: its type, whether it is turned on, and whether it is deleted. Two of TMDB are in use. */
+    private const array CONNECTIONS = [
+        1 => ['themoviedb', 1, false],
+        2 => ['plex', 1, false],
+        3 => ['themoviedb', 0, false],
+        4 => ['plex', 1, true],
+        5 => ['thetvdb', 1, false],
+        6 => ['jellyfin', 1, false],
+        7 => ['emby', 0, false],
+        8 => ['themoviedb', 1, false],
+        9 => ['thetvdb', 1, true],
+    ];
+
+    /** The connections a provider's credit can name, the last of which is not there. */
+    private const array PROVIDERS = [1, 3, 5, 8, 9, 99];
+
+    /** The connections a media server's credit can name, the last of which is not there. */
+    private const array SERVERS = [2, 4, 6, 7, 99];
+
+    /** The Metadata Priority a library is saved with, or null for a library that never saved one. */
+    private const array PRIORITIES = [null, ['servarr', 'nfo', 'plex', 'themoviedb', 'thetvdb', 'mediainfo'], ['servarr', 'nfo', 'plex', 'thetvdb', 'themoviedb', 'mediainfo']];
 
     private int $id = 0;
 
@@ -67,9 +86,13 @@ final class MadeUpLibrary
         $library->exec("ATTACH DATABASE ':memory:' AS runtime");
         (new RuntimeSchema())->ensure($db);
         $library->exec('BEGIN');
-        foreach ([1 => [1, null], 2 => [1, null], 3 => [0, null], 4 => [1, self::NOW]] as $id => [$enabled, $deletedAt]) {
-            $library->insert('connections', ['id' => $id, 'config_key' => "c{$id}", 'name' => "C{$id}", 'type' => $id % 2 === 0 ? 'plex' : 'themoviedb', 'enabled' => $enabled, 'deleted_at' => $deletedAt]);
+        foreach (self::CONNECTIONS as $id => [$type, $enabled, $deleted]) {
+            $library->insert('connections', ['id' => $id, 'config_key' => "c{$id}", 'name' => "C{$id}", 'type' => $type, 'enabled' => $enabled, 'deleted_at' => $deleted ? self::NOW : null]);
         }
+        $priority = self::PRIORITIES[$seed % count(self::PRIORITIES)];
+        $library->exec($priority === null
+            ? "DELETE FROM app_settings WHERE setting_key = 'metadata.source_precedence'"
+            : "UPDATE app_settings SET setting_value = '" . json_encode($priority) . "' WHERE setting_key = 'metadata.source_precedence'");
         for ($person = 1; $person <= 9; $person++) {
             $library->row('people', ['id' => $person, 'name' => "P{$person}"]);
         }
@@ -95,13 +118,13 @@ final class MadeUpLibrary
         $kind = $this->pick(['series', 'series', 'movie', 'album']);
         $folder = "/m/T{$number}";
         $title = $this->row('media_titles', ['kind' => $kind, 'title' => "T{$number}", 'title_path' => $folder]);
-        $this->credits('media_title_people', 'media_title_id', $title);
+        $this->titleCredits($title);
         $entries = [];
         for ($volume = $kind === 'movie' ? 0 : $this->random->getInt(0, 3); $volume > 0; $volume--) {
             $volumeId = $this->row('media_volumes', ['media_title_id' => $title, 'number' => $volume - 1]);
             for ($entry = $this->random->getInt(0, 4); $entry > 0; $entry--) {
                 $entries[] = $entryId = $this->row('media_entries', ['media_volume_id' => $volumeId, 'media_title_id' => $title, 'number' => $entry]);
-                $this->credits('media_entry_people', 'media_entry_id', $entryId);
+                $this->entryCredits($entryId);
             }
         }
         $extras = [];
@@ -207,12 +230,31 @@ final class MadeUpLibrary
         }
     }
 
-    /** Credits people with one role or several, by a tag, a server, or a provider whose connection is in use, off, or gone. */
-    private function credits(string $table, string $owner, int $id): void
+    /**
+     * Credits people of the title by several sources at once: a tag or a server that is not known, the
+     * NFO file, whose credits name connection 0, the media servers, and the providers, each with a
+     * cast of its own, and at times a source a person put first for the title.
+     */
+    private function titleCredits(int $title): void
+    {
+        foreach ($this->some([[null, null], [0, null], ...array_map(static fn(int $server): array => [null, $server], self::SERVERS), ...array_map(static fn(int $provider): array => [$provider, null], self::PROVIDERS)], $this->pick([0, 1, 2, 3, 5])) as [$provider, $server]) {
+            for ($credit = $this->random->getInt(1, 4); $credit > 0; $credit--) {
+                $this->exec('INSERT OR IGNORE INTO media_title_people (media_title_id, person_id, role_kind, provider_connection_id, server_connection_id, created_at, updated_at) VALUES ('
+                    . $title . ', ' . $this->random->getInt(1, 9) . ", '" . $this->pick(self::ROLES) . "', " . ($provider ?? 'NULL') . ', ' . ($server ?? 'NULL') . ", '" . self::NOW . "', '" . self::NOW . "')");
+            }
+        }
+        $first = $this->pick([null, null, 'themoviedb', 'thetvdb', 'plex', 'nfo']);
+        if ($first !== null) {
+            $this->insert('media_title_metadata_choices', ['media_title_id' => $title, 'first_source' => $first, 'chosen_at' => self::NOW]);
+        }
+    }
+
+    /** Credits people of an episode or a track with one role or several, whoever wrote the credit. */
+    private function entryCredits(int $entry): void
     {
         for ($credit = $this->pick([0, 0, 1, 3, 6]); $credit > 0; $credit--) {
-            $source = $this->pick([null, null, 0, ...self::CONNECTIONS]);
-            $this->exec("INSERT OR IGNORE INTO {$table} ({$owner}, person_id, role_kind, provider_connection_id, created_at, updated_at) VALUES ({$id}, "
+            $source = $this->pick([null, null, 0, ...self::PROVIDERS]);
+            $this->exec('INSERT OR IGNORE INTO media_entry_people (media_entry_id, person_id, role_kind, provider_connection_id, created_at, updated_at) VALUES (' . $entry . ', '
                 . $this->random->getInt(1, 9) . ", '" . $this->pick(self::ROLES) . "', " . ($source ?? 'NULL') . ", '" . self::NOW . "', '" . self::NOW . "')");
         }
     }

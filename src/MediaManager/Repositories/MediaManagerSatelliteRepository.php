@@ -837,7 +837,8 @@ class MediaManagerSatelliteRepository
     }
 
     /**
-     * Re-roots every album title below a moved artist folder in one bounded write.
+     * Re-roots every album title below a moved artist folder in one bounded write. An album whose new
+     * folder another title holds keeps its path and is logged as an error, and the others move.
      *
      * @return Result<int> Rows affected.
      */
@@ -863,7 +864,7 @@ class MediaManagerSatelliteRepository
     private function writeAlbumTitlePathsUnderFolder(string $old, string $new, string $now): Result
     {
         $stmt = $this->db->prepare(
-            "UPDATE media_titles
+            "UPDATE OR IGNORE media_titles
                 SET title_path = :new_prefix || substr(title_path, length(:old_prefix) + 1),
                     updated_at = :updated_at
               WHERE kind = :album_kind

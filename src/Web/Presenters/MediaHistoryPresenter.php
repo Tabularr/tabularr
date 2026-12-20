@@ -16,7 +16,6 @@ use App\Library\Files\DeleteReason;
 use App\Library\Models\MediaFile;
 use App\Library\Restore\FileRestoreService;
 use App\Library\Restore\TrashSourceResolver;
-use App\MediaProcessing\Subtitles\Cues\CueListLoader;
 use App\Tasks\Batch\Results\JobFileEffect;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -25,7 +24,6 @@ use App\Tasks\TrackEdit\TrackPropertyReverter;
 use App\Web\Config\Icon;
 use App\Web\Repositories\FileHistoryIdentities;
 use App\Web\Repositories\FolderGrowthBasis;
-use App\Web\Services\Files\MediaInfoVersionReader;
 use App\Web\Templating\ViewRenderer;
 
 /**
@@ -103,6 +101,7 @@ final class MediaHistoryPresenter
             // one that actually superseded it; later (older) runs must not overwrite it.
             if ($producedId > 0 && $producedId !== $inputId && !isset($supersededBy[$inputId])) {
                 $supersededBy[$inputId] = [
+                    'output'      => $producedId,
                     'task_label'  => Cast::toString($taskViewModel['task_label'] ?? ''),
                     'task_job_id' => Cast::toInt($taskViewModel['task_job_id'] ?? 0),
                     'task_key'     => Cast::toString($taskRow['task_key'] ?? ''),
@@ -148,13 +147,13 @@ final class MediaHistoryPresenter
         }
         $nameById = array_column($files, 'filename', 'id');
         $versionName = static fn(int $id): string => isset($versionById[$id]) ? 'v' . $versionById[$id] : Cast::toString($nameById[$id] ?? '');
-        $newerInLine = [];
-        $lastInLine = [];
+        $versions = [];
         foreach ($files as $file) {
             $fileId = (int) ($file['id'] ?? 0);
-            $newerInLine[$fileId] = $lastInLine[$lineById[$fileId]] ?? 0;
-            $lastInLine[$lineById[$fileId]] = $fileId;
+            $versions[$fileId] = ['line' => $lineById[$fileId], 'content' => $contentById[$fileId], 'ended_at' => Cast::toString($file['deleted_at'] ?? ''), 'extension' => $actionsById[$fileId]['extension'],
+                'is_live' => $actionsById[$fileId]['is_live'], 'readable_copy' => $actionsById[$fileId]['readable_copy'], 'has_snapshot' => $actionsById[$fileId]['has_snapshot']];
         }
+        $comparable = new ComparableVersions($versions);
 
         $historyRows = [];
         foreach ($files as $index => $file) {
@@ -164,12 +163,11 @@ final class MediaHistoryPresenter
                 $input = Cast::toInt($task['media_file_id'] ?? 0);
                 $firstPart = Cast::toInt($task['first_output_id'] ?? 0);
                 if ($input !== $fileId && Cast::toInt($task['new_media_file_id'] ?? 0) === $fileId
-                    && ($contentById[$input] ?? '') !== $contentById[$fileId]
-                    && self::opensCompare($actionsById[$input] ?? null, $actionsById[$fileId])) {
+                    && $comparable->opens($input, $fileId)) {
                     $tasks[$taskIndex]['compare_before'] = $input;
                     $tasks[$taskIndex]['compare_title'] = 'Compare ' . $versionName($input) . ' with ' . $versionName($fileId);
                 } elseif ($input === $fileId && Cast::toInt($task['new_media_file_id'] ?? 0) === 0 && $firstPart > 0
-                    && self::opensSplitCompare($actionsById[$fileId])) {
+                    && $comparable->opensSplit($fileId)) {
                     // A split's parts are files of their own, so its Compare sits on the
                     // task under the original and opens the parts the run made.
                     $tasks[$taskIndex]['compare_before'] = $input;
@@ -210,10 +208,11 @@ final class MediaHistoryPresenter
                 $actions['restore_detail'] = RestoreDetail::SPLIT_ORIGINAL;
             }
             // A version replaced from outside the app has no task row, so Compare sits on the
-            // version itself, against the next one.
-            $newer = $newerInLine[$fileId];
-            $compareAfter = $newer > 0 && $contentById[$newer] !== $contentById[$fileId] && $status['key'] === 'replaced' && !isset($supersededBy[$fileId])
-                && self::opensCompare($actions, $actionsById[$newer]) ? $newer : 0;
+            // version itself, against the next one. A task's line carries it where the task made
+            // that next one.
+            $newer = $status['key'] === 'replaced' ? $comparable->next($fileId) : 0;
+            $compareAfter = $newer > 0 && !(isset($supersededBy[$fileId]) && $comparable->sameContent($supersededBy[$fileId]['output'], $newer))
+                && $comparable->opens($fileId, $newer) ? $newer : 0;
             if ($actions['fate_note'] !== '') {
                 $fateDetail = str_replace($status['explanation'], $actions['fate_note'], $fateDetail);
             }
@@ -264,6 +263,10 @@ final class MediaHistoryPresenter
                 'no_copy_kept'     => $actions['no_copy_kept'],
                 // The newer version a Compare on this row opens against, or 0.
                 'compare_after'    => $compareAfter,
+                // The row the version is read from in a compare, which is another one after a rename
+                // or a move, or 0 when no row of it can be read.
+                'compare_from'     => $comparable->readFrom($fileId),
+                'content'          => $contentById[$fileId],
                 'compare_title'    => $compareAfter > 0 ? 'Compare ' . $versionName($fileId) . ' with ' . $versionName($compareAfter) : '',
             ];
         }
@@ -336,40 +339,6 @@ final class MediaHistoryPresenter
         }
 
         return $sections;
-    }
-    /**
-     * Whether Compare can open between a version and the one that replaced it. A sidecar
-     * subtitle needs the copy the trash keeps of the older one, and the newer one live or kept
-     * as well. A video or audio file needs the older one's copy or the MediaInfo kept when it
-     * was replaced, and the newer one live, kept or with its MediaInfo kept.
-     *
-     * @param array{readable_copy: bool, has_snapshot: bool, is_live: bool, extension: string}|null $older
-     * @param array{readable_copy: bool, has_snapshot: bool, is_live: bool, extension: string} $newer
-     */
-    private static function opensCompare(?array $older, array $newer): bool
-    {
-        if ($older === null) {
-            return false;
-        }
-        if (CueListLoader::canRead($older['extension'])) {
-            return $older['readable_copy']
-                && ($newer['is_live'] || $newer['readable_copy']) && CueListLoader::canRead($newer['extension']);
-        }
-
-        return MediaInfoVersionReader::reads($older['extension']) && MediaInfoVersionReader::reads($newer['extension'])
-            && ($older['readable_copy'] || $older['has_snapshot'])
-            && ($newer['is_live'] || $newer['readable_copy'] || $newer['has_snapshot']);
-    }
-
-    /**
-     * Whether Compare can open a split's parts against the original, which keeps no snapshot
-     * and so is read only from the copy the trash keeps.
-     *
-     * @param array{readable_copy: bool, has_snapshot: bool, is_live: bool, extension: string} $original
-     */
-    private static function opensSplitCompare(array $original): bool
-    {
-        return $original['readable_copy'] && MediaInfoVersionReader::reads($original['extension']);
     }
 
     /**

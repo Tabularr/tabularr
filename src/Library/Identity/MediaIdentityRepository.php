@@ -46,22 +46,16 @@ use App\Library\ValueObjects\TitleMetadata;
  */
 class MediaIdentityRepository
 {
-    /**
-     * The lines of one extra, oldest first, which `idx_media_items_title_extra` serves, because a
-     * library holds far fewer lines of an extra than films and episodes.
-     */
-    public const string EXTRA_LINES_SQL = 'SELECT /* bulk-read-allow: the lines of one extra, one for each copy of a trailer or a featurette */ mi.id FROM media_items mi WHERE mi.media_title_extra_id = :extra ORDER BY mi.id';
+    /** The line of one file row, which starts from the row and seeks its line, whatever the planner statistics say. */
+    public const string LINE_OF_ROW_SQL = 'SELECT mi.id FROM media_files mf CROSS JOIN media_items mi ON mi.id = mf.media_item_id WHERE mf.id = :file AND (mi.kind = :companion) = :side';
 
     /**
-     * The extra item a file row is on, with the item's key and its title's path. `NOT INDEXED`
-     * keeps the planner from reading the small partial index of every extra once for each file a
-     * move takes, so it seeks the file's row and then its item by the item's own key.
+     * The lines of one extra, oldest first. The unique index of the extras finds the extra by its
+     * title and key, and `idx_media_items_title_extra` its lines.
      */
-    public const string EXTRA_KEY_OF_FILE_SQL = "SELECT mi.id, mi.extra_key, mt.title_path
-               FROM media_files mf
-               JOIN media_items mi NOT INDEXED ON mi.id = mf.media_item_id
-               JOIN media_titles mt ON mt.id = mi.media_title_id
-              WHERE mf.id = :file_id AND mi.kind = '" . MediaItemKind::EXTRA . "'";
+    public const string EXTRA_LINES_SQL = 'SELECT /* bulk-read-allow: the lines of one extra, one for each copy of a trailer or a featurette */ mi.id
+               FROM media_title_extras e CROSS JOIN media_items mi ON mi.media_title_extra_id = e.id
+              WHERE e.media_title_id = :title_id AND e.extra_key = :extra_key ORDER BY mi.id';
 
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
@@ -1141,23 +1135,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * The first item linked to exactly the episodes or tracks `$orderedEntryIds`, in that order, for
-     * part `$partNumber`, or null.
-     *
-     * @param list<int> $orderedEntryIds
-     * @return Result<int|null>
-     */
-    public function findExactItemForEntries(int $mediaTitleId, array $orderedEntryIds, int $partNumber): Result
-    {
-        $items = $this->exactItemsForEntries($mediaTitleId, $orderedEntryIds, $partNumber);
-        if ($items->isFailure()) {
-            return $items;
-        }
-
-        return Result::successWithNullableInt($items->getValue()[0] ?? null);
-    }
-
-    /**
      * Every line of a video or audio file linked to exactly the episodes or tracks `$orderedEntryIds`,
      * in that order, for part `$partNumber`, lowest ID first: each is a line of one file of those
      * episodes. The lines of their side files, which hold the same links, are left out.
@@ -1262,164 +1239,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * Gives a film's line another part number and returns the item that holds its rows after.
-     *
-     * Where the title has a line at that part that holds no live video or audio file, such as the
-     * line that holds only the film's poster, every row of this line moves onto it, as a new file
-     * continues such a line, and the emptied item stays, because identity is durable. Otherwise the
-     * line is renumbered in place, because every other line at that part is another file, such as a
-     * second copy of the film. Either way no file row is parted from its own history.
-     *
-     * @return Result<int>
-     */
-    public function renumberTitleItem(int $mediaTitleId, int $mediaItemId, int $partNumber, string $now): Result
-    {
-        if ($mediaTitleId < 1 || $mediaItemId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('A renumbered item needs a title, an item, and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $lines = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT mi.id FROM media_items mi
-              WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind AND mi.id <> :item_id
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
-              ORDER BY mi.id',
-            [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
-                ':item_id' => [$mediaItemId, SQLITE3_INTEGER],
-            ],
-            'renumberTitleItem lines',
-            LogCategory::forClass(self::class),
-        );
-        if ($lines->isFailure()) {
-            return Result::databaseFailure($lines->getMessage());
-        }
-        $free = $this->firstWithoutLiveMedia($lines->getValue());
-        if ($free->isFailure()) {
-            return $free;
-        }
-
-        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, $now);
-    }
-
-    /**
-     * Gives the line of an episode or a track another part number and returns the item that holds
-     * its rows after, as {@see renumberTitleItem()} does for a film: onto a line of the same ordered
-     * episodes at that part that holds no live video or audio file, or else in place.
-     *
-     * @return Result<int>
-     */
-    public function renumberEntryItem(int $mediaTitleId, int $mediaItemId, int $partNumber, string $now): Result
-    {
-        if ($mediaTitleId < 1 || $mediaItemId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('A renumbered item needs a title, an item, and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $entryIds = $this->findEntryIdsForItem($mediaItemId);
-        if ($entryIds->isFailure()) {
-            return Result::databaseFailure($entryIds->getMessage());
-        }
-        if ($entryIds->getValue() === []) {
-            return Result::invalidArgumentFailure('Item ' . $mediaItemId . ' holds no entry to renumber.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $lines = $this->exactItemsForEntries($mediaTitleId, $entryIds->getValue(), $partNumber);
-        if ($lines->isFailure()) {
-            return $lines;
-        }
-        $free = $this->firstWithoutLiveMedia(array_values(array_diff($lines->getValue(), [$mediaItemId])));
-        if ($free->isFailure()) {
-            return $free;
-        }
-
-        return $this->moveItemToPart($mediaItemId, $free->getValue(), $partNumber, $now);
-    }
-
-    /**
-     * Sets the item's part when $occupantId is null, and otherwise moves every file row of the
-     * item onto the occupant. Returns the item that holds the rows after.
-     *
-     * @return Result<int>
-     */
-    private function moveItemToPart(int $mediaItemId, ?int $occupantId, int $partNumber, string $now): Result
-    {
-        $stmt = $occupantId === null
-            ? $this->db->prepare('UPDATE media_items SET part_number = :part_number, updated_at = :updated_at WHERE id = :item_id AND kind = :kind')
-            : $this->db->prepare('UPDATE media_files SET media_item_id = :target_id WHERE media_item_id = :item_id');
-        if ($stmt === false) {
-            return Result::databaseFailure('Could not prepare the item renumbering: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
-        }
-        $stmt->bindValue(':item_id', $mediaItemId, SQLITE3_INTEGER);
-        if ($occupantId === null) {
-            $stmt->bindValue(':part_number', $partNumber, SQLITE3_INTEGER);
-            $stmt->bindValue(':updated_at', $now, SQLITE3_TEXT);
-            $stmt->bindValue(':kind', MediaItemKind::MEDIA, SQLITE3_TEXT);
-        } else {
-            $stmt->bindValue(':target_id', $occupantId, SQLITE3_INTEGER);
-        }
-        $write = $this->sqliteStatementRunner->executePreparedWrite($stmt, 'moveItemToPart', LogCategory::forClass(self::class));
-        if ($write->isFailure()) {
-            return Result::databaseFailure($write->getMessage());
-        }
-
-        return Result::successWithInt($occupantId ?? $mediaItemId);
-    }
-
-    /**
-     * The line of versions a new video of the film extra `$extraKey` of title `$mediaTitleId` goes
-     * on: the first line of the extra that holds no live media file, which the video continues as its
-     * next version, as a trailer deleted and downloaded again in any container does, or else a new
-     * line of the extra, because a second live video of an extra is a copy of its own. The extra is
-     * found by its key, or made. `$formerItemId` is the line of the file this one renamed or replaced,
-     * which it continues first. See docs/MEDIA_IDENTITY.md "Film extras".
-     *
-     * @return Result<int>
-     */
-    public function lineForExtra(int $mediaTitleId, string $extraKey, string $now, ?int $formerItemId = null): Result
-    {
-        $extra = $this->findOrCreateTitleExtra($mediaTitleId, $extraKey, $now);
-        if ($extra->isFailure()) {
-            return $extra;
-        }
-        $lines = $this->extraLines($extra->getValue());
-        if ($lines->isFailure()) {
-            return $lines;
-        }
-        $candidates = $lines->getValue();
-        if ($formerItemId !== null && in_array($formerItemId, $candidates, true)) {
-            $candidates = [$formerItemId, ...array_values(array_diff($candidates, [$formerItemId]))];
-        }
-        $free = $this->firstWithoutLiveMedia($candidates);
-        if ($free->isFailure() || $free->getValue() !== null) {
-            return $free->isFailure() ? $free : Result::successWithInt((int) $free->getValue());
-        }
-
-        return $this->insertExtraItem($mediaTitleId, $extra->getValue(), $extraKey, $now);
-    }
-
-    /**
-     * A new line of the film extra `$extraKey` of title `$mediaTitleId`, for a file a split cuts or a
-     * merge brings from another title, or the line of the same file moved here when the merge passes
-     * the merged line as `$movedFromItemId`, as {@see newLineForEntries()} says.
-     *
-     * @return Result<int>
-     */
-    public function newLineForExtra(int $mediaTitleId, string $extraKey, string $now, ?int $movedFromItemId = null): Result
-    {
-        $extra = $this->findOrCreateTitleExtra($mediaTitleId, $extraKey, $now);
-        if ($extra->isFailure()) {
-            return $extra;
-        }
-        if ($movedFromItemId !== null) {
-            $lines = $this->extraLines($extra->getValue());
-            $moved = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($movedFromItemId, $lines->getValue());
-            if ($moved->isFailure() || $moved->getValue() !== null) {
-                return $moved->isFailure() ? $moved : Result::successWithInt((int) $moved->getValue());
-            }
-        }
-
-        return $this->insertExtraItem($mediaTitleId, $extra->getValue(), $extraKey, $now);
-    }
-
-    /**
      * The row of the extra `$extraKey` of title `$mediaTitleId` in `media_title_extras`, found by the
      * unique index on the two or made. The key comes from
      * {@see \App\Library\Scanner\FilmFileRoleParser::extraKey()}.
@@ -1452,25 +1271,6 @@ class MediaIdentityRepository
         }
 
         return Result::successWithInt($found->getValue());
-    }
-
-    /**
-     * The lines of one extra, oldest first.
-     *
-     * @return Result<list<int>>
-     */
-    private function extraLines(int $titleExtraId): Result
-    {
-        $lines = $this->sqliteStatementRunner->fetchColumnList(
-            self::EXTRA_LINES_SQL,
-            [':extra' => [$titleExtraId, SQLITE3_INTEGER]],
-            'extraLines',
-            LogCategory::forClass(self::class),
-        );
-
-        return $lines->isFailure()
-            ? Result::databaseFailure($lines->getMessage())
-            : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
     }
 
     /** @return Result<int> */
@@ -1564,32 +1364,6 @@ class MediaIdentityRepository
             '',
             LogLevel::Debug,
         );
-    }
-
-    /**
-     * The extra item of the title that holds one file row, live or soft-deleted, or null when
-     * the row is on any other item.
-     *
-     * @return Result<int|null>
-     */
-    public function findExtraItemOfFile(int $mediaFileId, int $mediaTitleId): Result
-    {
-        $result = $this->sqliteStatementRunner->fetchOne(
-            "SELECT mi.id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
-              WHERE mf.id = :file_id AND mi.media_title_id = :title_id AND mi.kind = '" . MediaItemKind::EXTRA . "'",
-            [
-                ':file_id' => [$mediaFileId, SQLITE3_INTEGER],
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-            ],
-            'findExtraItemOfFile',
-            LogCategory::forClass(self::class),
-        );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
-        }
-        $row = $result->getValue();
-
-        return Result::successWithNullableInt($row === null ? null : RowCast::int($row['id'] ?? null));
     }
 
     /**
@@ -1708,36 +1482,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * Moves the live file row `$fileId` from item `$fromItemId` to item `$toItemId`, and returns
-     * the rows moved.
-     *
-     * When `$withEarlierVersions` is true the removed rows of the old line go along, which the line
-     * of a file nothing identified yet holds only of the file itself, so the file's history stays
-     * one timeline and the old line is left with no file. The line itself stays, because identity
-     * is durable.
-     *
-     * @return Result<int>
-     */
-    public function moveFileToItem(int $fileId, int $fromItemId, int $toItemId, bool $withEarlierVersions): Result
-    {
-        $sql = $withEarlierVersions
-            ? 'UPDATE media_files SET media_item_id = :to WHERE media_item_id = :from AND (id = :file_id OR deleted_at IS NOT NULL)'
-            : 'UPDATE media_files SET media_item_id = :to WHERE media_item_id = :from AND id = :file_id';
-        $written = $this->sqliteStatementRunner->execute(
-            $sql,
-            [
-                ':to'      => [$toItemId, SQLITE3_INTEGER],
-                ':from'    => [$fromItemId, SQLITE3_INTEGER],
-                ':file_id' => [$fileId, SQLITE3_INTEGER],
-            ],
-            'moveFileToItem',
-            LogCategory::forClass(self::class),
-        );
-
-        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
-    }
-
-    /**
      * The live videos of a title directly in one folder whose names without their extension are one of
      * `$stems`, or start with `$words` where that is given, each on its own line, a film's, an
      * episode's, an extra's, or the line of a video nothing identified yet, as a video named by its air
@@ -1792,43 +1536,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * The paths of the title's rows that hold these bytes, the newest row first, beside the live row at
-     * `$filePath`. They say whether a rename and not a new version put the bytes at this path, which
-     * {@see \App\Library\Services\LiveFileRegistrar} decides, because a path that still holds them on
-     * the disk is a copy that stayed. See docs/MEDIA_IDENTITY.md "A file renamed to another episode".
-     *
-     * @param string|null $edgeHash The bytes' binary edge hash, or null for a file that has none.
-     * @return Result<list<string>>
-     */
-    public function pathsThatHeld(int $mediaTitleId, string $filePath, ?string $edgeHash, int $fileSize): Result
-    {
-        if ($edgeHash === null || $edgeHash === '') {
-            return Result::successWithArray([], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-        $rows = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mf.file_path
-               FROM media_items mi
-              CROSS JOIN media_files mf ON mf.media_item_id = mi.id
-              WHERE mi.media_title_id = :title_id AND mf.file_size = :size AND mf.edge_hash = :edge
-                AND (mf.file_path <> :path OR mf.deleted_at IS NOT NULL)
-              ORDER BY mf.id DESC',
-            [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':path'     => [$filePath, SQLITE3_TEXT],
-                ':size'     => [$fileSize, SQLITE3_INTEGER],
-                ':edge'     => [$edgeHash, SQLITE3_BLOB],
-            ],
-            'pathsThatHeld',
-            LogCategory::forClass(self::class),
-        );
-        if ($rows->isFailure()) {
-            return Result::databaseFailure($rows->getMessage());
-        }
-
-        return Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['file_path'] ?? null), $rows->getValue()), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
      * Whether a rename put another file of the title at this path after the newest earlier version there
      * that has this size. A version rewritten at the path, by a task or a person, is the same file, so a
      * file that was renamed and then rewritten is still another one. False where no earlier version at the
@@ -1866,83 +1573,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * Moves the removed rows at a live file's path, which are the earlier versions of that file, from
-     * item `$fromItemId` to item `$toItemId`, and returns the rows moved. The removed rows of the item's
-     * other files stay.
-     *
-     * @return Result<int>
-     */
-    public function moveEarlierVersionsAtPath(int $fileId, int $fromItemId, int $toItemId): Result
-    {
-        $written = $this->sqliteStatementRunner->execute(
-            'UPDATE media_files SET media_item_id = :to
-              WHERE media_item_id = :from AND deleted_at IS NOT NULL AND file_path = (SELECT live.file_path FROM media_files live WHERE live.id = :file_id)',
-            [
-                ':to'      => [$toItemId, SQLITE3_INTEGER],
-                ':from'    => [$fromItemId, SQLITE3_INTEGER],
-                ':file_id' => [$fileId, SQLITE3_INTEGER],
-            ],
-            'moveEarlierVersionsAtPath',
-            LogCategory::forClass(self::class),
-        );
-
-        return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : $written;
-    }
-
-    /**
-     * Whether an item holds a live video or audio file other than this one, such as a second
-     * version of the episode.
-     *
-     * @return Result<bool>
-     */
-    public function itemHoldsOtherMedia(int $mediaItemId, int $mediaFileId): Result
-    {
-        $count = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COUNT(*) FROM media_files
-              WHERE media_item_id = :item_id AND id <> :file_id AND deleted_at IS NULL
-                AND file_extension IN (SELECT value FROM json_each(:extensions))',
-            [
-                ':item_id'    => [$mediaItemId, SQLITE3_INTEGER],
-                ':file_id'    => [$mediaFileId, SQLITE3_INTEGER],
-                ':extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT],
-            ],
-            'itemHoldsOtherMedia',
-            LogCategory::forClass(self::class),
-        );
-
-        return $count->isFailure() ? Result::databaseFailure($count->getMessage()) : Result::successWithBool($count->getValue() > 0, '', LogLevel::Debug);
-    }
-
-    /**
-     * The extra item one file row is on, with the item's key and its title's path, or null
-     * when the row is on any other kind of item.
-     *
-     * @return Result<array{media_item_id: int, extra_key: string, title_path: string}|null>
-     */
-    public function findExtraKeyOfFile(int $mediaFileId): Result
-    {
-        $result = $this->sqliteStatementRunner->fetchOne(
-            self::EXTRA_KEY_OF_FILE_SQL,
-            [':file_id' => [$mediaFileId, SQLITE3_INTEGER]],
-            'findExtraKeyOfFile',
-            LogCategory::forClass(self::class),
-        );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
-        }
-        $row = $result->getValue();
-        if ($row === null) {
-            return Result::success('The file is on no extra item.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-
-        return Result::successWithArray([
-            'media_item_id' => RowCast::int($row['id'] ?? null),
-            'extra_key'     => RowCast::string($row['extra_key'] ?? null),
-            'title_path'    => RowCast::string($row['title_path'] ?? null),
-        ]);
-    }
-
-    /**
      * Points the line `$mediaItemId` of a film extra at the extra its video's new key `$extraKey`
      * names, once a rename or a move kept the line, and returns how.
      *
@@ -1954,7 +1584,7 @@ class MediaIdentityRepository
      *
      * @return Result<string> One of `joined`, `own`, `rekeyed`, or `unchanged`.
      */
-    public function followExtraKey(int $mediaItemId, string $extraKey, string $now): Result
+    private function followExtraKey(int $mediaItemId, string $extraKey, string $now): Result
     {
         if ($mediaItemId < 1 || $extraKey === '') {
             return Result::invalidArgumentFailure('A rekeyed extra needs a line and a key.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
@@ -2109,65 +1739,605 @@ class MediaIdentityRepository
     }
 
     /**
-     * The line of versions a new media file of the episodes or tracks `$orderedEntryIds`, in that
-     * order, and of part `$partNumber` goes on: the first line of exactly those that holds no live
-     * media file, which the file continues as its next version, as an upgrade continues the file it
-     * replaced, or else a new line linked to them, because a line holds one physical file and a
-     * second live video of an episode is a copy of its own. `$formerItemId` is the line of the file
-     * this one renamed or replaced, which it continues first. See docs/MEDIA_IDENTITY.md "A line per
-     * file".
+     * The line of a file, the one rule every writer asks: a library scan that finds a new, renamed, or
+     * moved file, a task that renames, moves, splits, joins, or adds one, Sonarr's placement, a file
+     * that comes back, and an undo. See docs/MEDIA_IDENTITY.md "A line per file".
      *
-     * @param list<int> $orderedEntryIds
+     * | What is known of the file | Its line |
+     * |---|---|
+     * | It had row `$ownFileId` before, also where it replaced the file of that row at the same path | That row's line, which is taken along to `$place`, see {@see followFile()} |
+     * | It starts a line, as a part a split cuts does | A new line |
+     * | It is new, and a file of the same place is gone | The line of the file that is gone, because an upgrade is the next version of the file it replaced |
+     * | It is new otherwise, such as a second copy of an episode | A new line, because a line holds one physical file |
+     *
+     * A row whose line is of the other kind, a side file's for a video or a video's for a side file,
+     * says nothing about the line. A file whose place names only its title goes on with no other
+     * file's line. A failure leaves the caller to roll back.
+     *
+     * @param int|null $ownFileId The `media_files` row the file had before, or null for a new file.
      * @return Result<int>
      */
-    public function lineForEntries(int $mediaTitleId, array $orderedEntryIds, int $partNumber, string $now, ?int $formerItemId = null): Result
+    public function lineOf(FilePlace $place, string $now, ?int $ownFileId = null, bool $startsLine = false): Result
     {
-        if ($mediaTitleId < 1 || $partNumber < 1 || $orderedEntryIds === []) {
-            return Result::invalidArgumentFailure('Entry item values must be positive and non-empty.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        if ($place->titleId < 1 || $place->part < 1) {
+            return Result::invalidArgumentFailure('A line needs a title and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
-        $lines = $this->exactItemsForEntries($mediaTitleId, $orderedEntryIds, $partNumber);
-        if ($lines->isFailure()) {
-            return $lines;
+        $own = $ownFileId === null || $startsLine ? Result::successWithNullableInt(null) : $this->lineOfRow($ownFileId, $place->isSideFile);
+        if ($own->isFailure()) {
+            return Result::databaseFailure($own->getMessage());
         }
-        $candidates = $lines->getValue();
-        if ($formerItemId !== null && in_array($formerItemId, $candidates, true)) {
-            $candidates = [$formerItemId, ...array_values(array_diff($candidates, [$formerItemId]))];
+        $ownLine = $own->getValue();
+        if ($place->isSideFile) {
+            return $this->sideFileLine($place, $ownLine, $ownFileId, $now);
         }
-        $free = $this->firstWithoutLiveMedia($candidates);
-        if ($free->isFailure() || $free->getValue() !== null) {
-            return $free->isFailure() ? $free : Result::successWithInt((int) $free->getValue());
+        if ($ownLine !== null) {
+            return $this->followFile($ownLine, (int) $ownFileId, $place, $now);
+        }
+        if (!$startsLine && $place->identified) {
+            $lines = $this->linesAt($place);
+            $free = $lines->isFailure() ? $lines : $this->firstWithoutLiveMedia($lines->getValue());
+            if ($free->isFailure() || $free->getValue() !== null) {
+                return $free->isFailure() ? Result::databaseFailure($free->getMessage()) : Result::successWithInt((int) $free->getValue());
+            }
         }
 
-        return $this->createEntryItem($mediaTitleId, $orderedEntryIds, $partNumber, $now);
+        return $this->startLine($place, $now);
     }
 
     /**
-     * The line of versions a media file of film `$mediaTitleId` and part `$partNumber` goes on: the
-     * line of the file this one replaced or of this file itself, `$formerItemId`, where that is one
-     * of the title's lines for that part, because a file continues its line by its path; else the
-     * first of those lines that holds no live media file, or else a new one, as
-     * {@see lineForEntries()} does for an episode.
+     * The line the versions of line `$fromLineId` of a merged title join at `$place` of the title that is
+     * kept. A file that was copied into the kept title and then deleted has a line there already, which
+     * holds its copy, and its versions join that one. Any other gets a new line, because a copy of the
+     * episode with other bytes is another physical file. A side file's versions always do.
      *
      * @return Result<int>
      */
-    public function lineForTitle(int $mediaTitleId, int $partNumber, string $now, ?int $formerItemId = null): Result
+    public function lineForMergedVersions(FilePlace $place, int $fromLineId, string $now): Result
     {
-        if ($mediaTitleId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $lines = $this->titleLines($mediaTitleId, $partNumber);
-        if ($lines->isFailure()) {
-            return $lines;
-        }
-        if ($formerItemId !== null && in_array($formerItemId, $lines->getValue(), true)) {
-            return Result::successWithInt($formerItemId);
-        }
-        $free = $this->firstWithoutLiveMedia($lines->getValue());
-        if ($free->isFailure() || $free->getValue() !== null) {
-            return $free->isFailure() ? $free : Result::successWithInt((int) $free->getValue());
+        if (!$place->isSideFile && $place->identified) {
+            $lines = $this->linesAt($place);
+            $copy = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($fromLineId, $lines->getValue());
+            if ($copy->isFailure() || $copy->getValue() !== null) {
+                return $copy->isFailure() ? Result::databaseFailure($copy->getMessage()) : Result::successWithInt((int) $copy->getValue());
+            }
         }
 
-        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
+        return $this->lineOf($place, $now, startsLine: true);
+    }
+
+    /**
+     * The one of the lines `$lineIds` that holds the file of line `$fromItemId` after it was copied, or null.
+     * That is a line holding a live media file with the edge hash and the size of the newest media
+     * file of `$fromItemId`, while `$fromItemId` holds no live media file itself, as when Sonarr moves a
+     * series to another disk by copying each file and then deleting it. The bytes decide
+     * it, so a copy of the episode with other bytes never takes the line.
+     *
+     * @param list<int> $lineIds
+     * @return Result<int|null>
+     */
+    private function lineOfItsMovedFile(int $fromItemId, array $lineIds): Result
+    {
+        if ($lineIds === []) {
+            return Result::successWithNullableInt(null);
+        }
+        $lines = SqlBoundValues::of($lineIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
+        $found = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE((SELECT f.media_item_id
+                FROM (SELECT edge_hash, file_size FROM media_files
+                       WHERE media_item_id = :from AND deleted_at IS NOT NULL AND edge_hash IS NOT NULL
+                         AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))
+                       ORDER BY id DESC LIMIT 1) gone
+                JOIN media_files f ON f.edge_hash = gone.edge_hash AND f.file_size = gone.file_size AND f.deleted_at IS NULL
+               WHERE f.media_item_id IN (' . $lines->sql . ')
+                 AND NOT EXISTS (SELECT 1 FROM media_files own
+                                  WHERE own.media_item_id = :from AND own.deleted_at IS NULL
+                                    AND (own.file_extension = \'\' OR lower(own.file_extension) IN (SELECT value FROM json_each(:media_extensions))))
+               ORDER BY f.id LIMIT 1), 0)',
+            [...$lines->bindings, ':from' => [$fromItemId, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
+            'lineOfItsMovedFile',
+            LogCategory::forClass(self::class),
+        );
+        if ($found->isFailure()) {
+            return Result::databaseFailure($found->getMessage());
+        }
+
+        return Result::successWithNullableInt($found->getValue() > 0 ? $found->getValue() : null);
+    }
+
+    /**
+     * The line of file row `$fileId`, live or removed, or null where the row has none or its line is of
+     * the other kind.
+     *
+     * @return Result<int|null>
+     */
+    private function lineOfRow(int $fileId, bool $ofSideFile): Result
+    {
+        $line = $this->sqliteStatementRunner->fetchOne(
+            self::LINE_OF_ROW_SQL,
+            [':file' => [$fileId, SQLITE3_INTEGER], ':companion' => [MediaItemKind::COMPANION, SQLITE3_TEXT], ':side' => [$ofSideFile ? 1 : 0, SQLITE3_INTEGER]],
+            'lineOfRow',
+            LogCategory::forClass(self::class),
+        );
+        if ($line->isFailure()) {
+            return Result::databaseFailure($line->getMessage());
+        }
+
+        return Result::successWithNullableInt($line->getValue() === null ? null : RowCast::int($line->getValue()['id'] ?? null));
+    }
+
+    /**
+     * The lines of the video and audio files of one place, oldest first.
+     *
+     * @return Result<list<int>>
+     */
+    private function linesAt(FilePlace $place): Result
+    {
+        if ($place->entryIds !== []) {
+            return $this->exactItemsForEntries($place->titleId, $place->entryIds, $place->part);
+        }
+        if ($place->extraKey === null) {
+            return $this->titleLines($place->titleId, $place->part);
+        }
+        $lines = $this->sqliteStatementRunner->fetchColumnList(
+            self::EXTRA_LINES_SQL,
+            [':title_id' => [$place->titleId, SQLITE3_INTEGER], ':extra_key' => [$place->extraKey, SQLITE3_TEXT]],
+            'linesAt extra',
+            LogCategory::forClass(self::class),
+        );
+
+        return $lines->isFailure()
+            ? Result::databaseFailure($lines->getMessage())
+            : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
+    }
+
+    /**
+     * A new line of a video or audio file at `$place`. The line and its links are one unit, because a
+     * crash between them would leave the line of an episode without a link, which reads as a file
+     * nothing identified yet.
+     *
+     * @return Result<int>
+     */
+    private function startLine(FilePlace $place, string $now): Result
+    {
+        if ($place->extraKey !== null) {
+            $extra = $this->findOrCreateTitleExtra($place->titleId, $place->extraKey, $now);
+
+            return $extra->isFailure() ? $extra : $this->insertExtraItem($place->titleId, $extra->getValue(), $place->extraKey, $now);
+        }
+
+        return $place->entryIds === []
+            ? $this->insertLineWithoutLinks($place->titleId, $place->part, $now)
+            : $this->createEntryItem($place->titleId, $place->entryIds, $place->part, $now);
+    }
+
+    /**
+     * Takes line `$lineId` along with its physical file, whose row was `$ownFileId`, to the title, the
+     * episodes or tracks, the part, and the film extra the file is at now, and returns the line. The
+     * links it leaves are kept in `media_entry_item_spans`, and the lines of its side files follow it
+     * by the triggers of {@see \App\Core\Database\Schema\CurrentSchema::sideFileLineTriggers()}. A file
+     * that continued the line while this one was gone gets a line of its own first, see
+     * {@see giveBackLine()}.
+     *
+     * A place that names only the title changes nothing in the same title, because a song keeps its
+     * track until its tags say otherwise. A line that goes to another title leaves its side files'
+     * lines behind, because each side file that moved too takes its own line along by its own path. So
+     * does a video a library scan found under a name of other episodes, whose row is removed by then,
+     * for the side files that still have the video's old name, because that name says their episodes.
+     *
+     * @return Result<int>
+     */
+    private function followFile(int $lineId, int $ownFileId, FilePlace $place, string $now): Result
+    {
+        $followed = $this->withSavepoint('sp_follow_file', function () use ($lineId, $ownFileId, $place, $now): Result {
+            $given = $this->giveBackLine($lineId, $ownFileId, $now);
+            if ($given->isFailure()) {
+                return Result::databaseFailure($given->getMessage());
+            }
+            $read = $this->findMediaItemById($lineId);
+            $held = $this->findEntryIdsForItem($lineId);
+            $line = $read->isFailure() ? null : $read->getValue();
+            if ($line === null || $held->isFailure()) {
+                return Result::databaseFailure('The line of a file was not read: ' . $read->getMessage() . ' ' . $held->getMessage())->withCategory(LogCategory::forClass(self::class));
+            }
+            $leavesTitle = RowCast::int($line['media_title_id'] ?? null) !== $place->titleId;
+            if (!$leavesTitle && !$place->identified) {
+                return Result::success('The file keeps its place.', LogLevel::Debug);
+            }
+            if ($leavesTitle || ($place->entryIds !== [] && $place->entryIds !== $held->getValue())) {
+                $left = $this->sqliteStatementRunner->execute(
+                    "UPDATE media_items SET video_item_id = NULL, updated_at = :now
+                      WHERE video_item_id = :line
+                        AND (:leaves = 1 OR EXISTS (
+                            SELECT 1 FROM media_files own JOIN media_files f ON f.media_item_id = media_items.id AND f.deleted_at IS NULL
+                             WHERE own.id = :own AND own.deleted_at IS NOT NULL
+                               AND substr(f.filename, 1, length(own.filename) - length(own.file_extension)) = substr(own.filename, 1, length(own.filename) - length(own.file_extension))))",
+                    [':now' => [$now, SQLITE3_TEXT], ':line' => [$lineId, SQLITE3_INTEGER], ':leaves' => [$leavesTitle ? 1 : 0, SQLITE3_INTEGER], ':own' => [$ownFileId, SQLITE3_INTEGER]],
+                    'followFile leave side files',
+                    LogCategory::forClass(self::class),
+                );
+                if ($left->isFailure()) {
+                    return Result::databaseFailure($left->getMessage());
+                }
+            }
+            // A link names the title of its line, so the links go before the title changes.
+            $unlinked = $held->getValue() !== [] && ($leavesTitle || $place->entryIds === [])
+                ? $this->unlinkLine($lineId, $now)
+                : Result::success('', LogLevel::Debug);
+            if ($unlinked->isFailure()) {
+                return $unlinked;
+            }
+            $placed = !$leavesTitle && $place->extraKey !== null && RowCast::string($line['kind'] ?? null) === MediaItemKind::EXTRA
+                ? $this->followExtraKey($lineId, $place->extraKey, $now)
+                : $this->putLineAt($lineId, $place, $now);
+            if ($placed->isFailure()) {
+                return Result::databaseFailure($placed->getMessage());
+            }
+
+            return $place->entryIds === [] || (!$leavesTitle && $place->entryIds === $held->getValue())
+                ? Result::success('The line is at its file\'s place.', LogLevel::Debug)
+                : $this->replaceItemEntryLinks($lineId, $place->titleId, $place->entryIds, $now);
+        });
+
+        return $followed->isFailure() ? Result::databaseFailure($followed->getMessage()) : Result::successWithInt($lineId);
+    }
+
+    /**
+     * Writes the title, the part, the kind, and the film extra of a line of a video or audio file, where
+     * one of them differs.
+     *
+     * @return Result<int> The lines changed, 0 or 1.
+     */
+    private function putLineAt(int $lineId, FilePlace $place, string $now): Result
+    {
+        $extra = $place->extraKey === null ? null : $this->findOrCreateTitleExtra($place->titleId, $place->extraKey, $now);
+        if ($extra?->isFailure() === true) {
+            return $extra;
+        }
+        $extraId = $extra?->getValue();
+
+        return $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET media_title_id = :title_id, part_number = :part, kind = :kind, media_title_extra_id = :extra, extra_key = :extra_key, updated_at = :now
+              WHERE id = :line AND (media_title_id <> :title_id OR part_number <> :part OR kind <> :kind OR media_title_extra_id IS NOT :extra)',
+            [
+                ':title_id'  => [$place->titleId, SQLITE3_INTEGER],
+                ':part'      => [$place->part, SQLITE3_INTEGER],
+                ':kind'      => [$place->extraKey === null ? MediaItemKind::MEDIA : MediaItemKind::EXTRA, SQLITE3_TEXT],
+                ':extra'     => [$extraId, $extraId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                ':extra_key' => [$place->extraKey, $place->extraKey === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                ':now'       => [$now, SQLITE3_TEXT],
+                ':line'      => [$lineId, SQLITE3_INTEGER],
+            ],
+            'putLineAt',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Gives line `$lineId` back to the physical file of row `$ownFileId` where another file continued it
+     * as that file's next version while the file was gone: the other file takes the rows written since,
+     * the checks of its subtitles, and its side files to a new line at the same place, because both
+     * files are there now and a line holds one physical file. Where no other file is there, nothing
+     * changes, so a file put back over its own upgrade is the next version again.
+     *
+     * @return Result<int> The rows that went to the new line.
+     */
+    public function giveBackLine(int $lineId, int $ownFileId, string $now): Result
+    {
+        $read = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the versions of one file */ f.id, f.file_path, f.deleted_at IS NULL AS live,
+                    f.file_size = own.file_size AND f.edge_hash IS own.edge_hash AS same, i.kind
+               FROM media_files own JOIN media_files f ON f.media_item_id = :line AND f.id > own.id
+               JOIN media_items i ON i.id = f.media_item_id
+              WHERE own.id = :own ORDER BY f.id',
+            [':line' => [$lineId, SQLITE3_INTEGER], ':own' => [$ownFileId, SQLITE3_INTEGER]],
+            'giveBackLine',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return Result::databaseFailure($read->getMessage());
+        }
+        $isThere = static fn(array $row): bool => RowCast::int($row['live'] ?? null) === 1 && file_exists(WindowsLongPath::forPhp(RowCast::string($row['file_path'] ?? null)));
+        // A row of the same bytes is this file at a path it had, unless a copy of it is there now.
+        $newer = array_values(array_filter($read->getValue(), static fn(array $row): bool => RowCast::int($row['same'] ?? null) !== 1 || $isThere($row)));
+        $ids = array_map(static fn(array $row): int => RowCast::int($row['id'] ?? null), $newer);
+        $stays = array_any($newer, $isThere);
+        if (!$stays || $ids === []) {
+            return Result::successWithInt(0, '', LogLevel::Debug);
+        }
+        if (($newer[0]['kind'] ?? null) === MediaItemKind::COMPANION) {
+            $line = $this->copySideLine($lineId, $now);
+        } else {
+            $place = $this->placeOfLine($lineId);
+            $line = $place->isFailure() ? $place : $this->startLine($place->getValue(), $now);
+        }
+
+        return $line->isFailure()
+            ? Result::databaseFailure($line->getMessage())
+            : $this->moveRows($lineId, $line->getValue(), $ids, $now);
+    }
+
+    /**
+     * A new line of a side file on the episodes or tracks of line `$lineId`. It names no video, so
+     * {@see \App\Library\Scanner\CompanionItemReclaimer} gives it the one its file's name says.
+     *
+     * @return Result<int>
+     */
+    private function copySideLine(int $lineId, string $now): Result
+    {
+        $bindings = [':line' => [$lineId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]];
+        $made = $this->sqliteStatementRunner->executeReturning(
+            'INSERT INTO media_items (media_title_id, part_number, kind, extra_key, media_title_extra_id, video_item_id, created_at, updated_at)
+             SELECT media_title_id, part_number, kind, extra_key, media_title_extra_id, NULL, :now, :now FROM media_items WHERE id = :line RETURNING id',
+            $bindings,
+            'copySideLine',
+            LogCategory::forClass(self::class),
+        );
+        $copyId = $made->isFailure() ? 0 : RowCast::int($made->getValue()[0]['id'] ?? null);
+        $linked = $copyId < 1 ? $made : $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at)
+             SELECT media_entry_id, :copy, media_title_id, position, :now FROM media_entry_items WHERE media_item_id = :line',
+            [...$bindings, ':copy' => [$copyId, SQLITE3_INTEGER]],
+            'copySideLine links',
+            LogCategory::forClass(self::class),
+        );
+
+        return $copyId < 1 || $linked->isFailure()
+            ? Result::databaseFailure('A side file got no line of its own: ' . $linked->getMessage())->withCategory(LogCategory::forClass(self::class))
+            : Result::successWithInt($copyId);
+    }
+
+    /**
+     * The length of the longest of these names, without extension, that a side file's path begins with.
+     *
+     * @param list<string> $stems
+     */
+    private static function longestNamed(array $stems, string $path): int
+    {
+        $longest = 0;
+        foreach ($stems as $stem) {
+            $longest = str_starts_with($path, $stem . '.') ? max($longest, strlen($stem)) : $longest;
+        }
+
+        return $longest;
+    }
+
+    /**
+     * Gives the file of row `$fileId`, which is live again after it was gone since `$goneSince`, its line
+     * back, in the transaction that brings the row back, so no line holds two live files.
+     *
+     * Where a newer file continued the line meanwhile, {@see giveBackLine()} gives that file a line of its
+     * own, and the line goes back to the episodes or tracks this file was on when it left, because the
+     * newer file can have taken it to others. A film's video keeps the part and the extra of the line,
+     * which the next read of its folder corrects by the names.
+     *
+     * @return Result<null>
+     */
+    public function fileCameBack(int $fileId, string $goneSince, string $now): Result
+    {
+        $line = $this->lineOfRow($fileId, false);
+        if ($line->isFailure() || $line->getValue() === null) {
+            return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::success('The file has no line of a video or audio file.', LogLevel::Debug);
+        }
+        $lineId = $line->getValue();
+        $newer = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT EXISTS (SELECT 1 FROM media_files own JOIN media_files f ON f.media_item_id = own.media_item_id AND f.id > own.id AND (f.deleted_at IS NULL OR f.file_size <> own.file_size OR f.edge_hash IS NOT own.edge_hash) WHERE own.id = :own)',
+            [':own' => [$fileId, SQLITE3_INTEGER]],
+            'fileCameBack newer versions',
+            LogCategory::forClass(self::class),
+        );
+        if ($newer->isFailure() || $newer->getValue() !== 1) {
+            return $newer->isFailure() ? Result::databaseFailure($newer->getMessage()) : Result::success('No other file continued the line.', LogLevel::Debug);
+        }
+        $given = $this->giveBackLine($lineId, $fileId, $now);
+        $place = $given->isFailure() ? $given : $this->placeOfLine($lineId);
+        $held = $place->isFailure() ? $place : $this->entriesHeldAt($lineId, $goneSince);
+        if ($held->isFailure()) {
+            return Result::databaseFailure($held->getMessage());
+        }
+        ['title' => $titleId, 'entries' => $entryIds] = $held->getValue();
+        if ($titleId < 1 || $entryIds === [] || ($titleId === $place->getValue()->titleId && $entryIds === $place->getValue()->entryIds)) {
+            return Result::success('The line is at its file\'s place.', LogLevel::Debug);
+        }
+        $back = $this->lineOf(FilePlace::entries($titleId, $entryIds, $place->getValue()->part), $now, $fileId);
+
+        return $back->isFailure() ? Result::databaseFailure($back->getMessage()) : Result::success('The line is on the episodes its file was on.', LogLevel::Debug);
+    }
+
+    /**
+     * The episodes or tracks line `$lineId` held at `$at`, in order, with their title, or a title of 0
+     * where it held none.
+     *
+     * @return Result<array{title: int, entries: list<int>}>
+     */
+    private function entriesHeldAt(int $lineId, string $at): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT h.media_entry_id, e.media_title_id FROM (
+                SELECT media_entry_id, position FROM media_entry_items WHERE media_item_id = :line AND created_at <= :at
+                UNION
+                SELECT media_entry_id, position FROM media_entry_item_spans WHERE media_item_id = :line AND started_at <= :at AND ended_at > :at
+             ) h JOIN media_entries e ON e.id = h.media_entry_id ORDER BY h.position, h.media_entry_id',
+            [':line' => [$lineId, SQLITE3_INTEGER], ':at' => [$at, SQLITE3_TEXT]],
+            'entriesHeldAt',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+        $titles = array_values(array_unique(array_map(static fn(array $row): int => RowCast::int($row['media_title_id'] ?? null), $rows->getValue())));
+        $entries = array_map(static fn(array $row): int => RowCast::int($row['media_entry_id'] ?? null), $rows->getValue());
+
+        return Result::successWithArray(count($titles) === 1 ? ['title' => $titles[0], 'entries' => $entries] : ['title' => 0, 'entries' => []]);
+    }
+
+    /**
+     * The place line `$lineId` of a video or audio file is at.
+     *
+     * @return Result<FilePlace>
+     */
+    private function placeOfLine(int $lineId): Result
+    {
+        $read = $this->findMediaItemById($lineId);
+        $links = $this->findEntryIdsForItem($lineId);
+        $line = $read->isFailure() ? null : $read->getValue();
+        if ($line === null || $links->isFailure()) {
+            return Result::databaseFailure('A line was not read: ' . $read->getMessage() . ' ' . $links->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
+        $titleId = RowCast::int($line['media_title_id'] ?? null);
+        $part = max(1, RowCast::int($line['part_number'] ?? 1));
+        $extraKey = RowCast::nullableString($line['extra_key'] ?? null);
+
+        return Result::successWithObject(match (true) {
+            $extraKey !== null && $extraKey !== '' => FilePlace::extra($titleId, $extraKey),
+            $links->getValue() === []              => FilePlace::film($titleId, $part),
+            default                                => FilePlace::entries($titleId, $links->getValue(), $part),
+        });
+    }
+
+    /**
+     * Moves rows of one physical file from a line another file keeps to another line, with the checks of
+     * its subtitles and the lines of its own side files.
+     *
+     * A side file goes with the file whose name its own name begins with. One named for neither, as
+     * `Show.S01E02.en.srt` beside two copies of the episode, goes with the moved file when it arrived
+     * after that file's first row did. The checks are copied first, because the trigger that takes a
+     * subtitle's row along moves the check the row names, see
+     * {@see \App\Core\Database\Schema\CurrentSchema::newSubtitlesFollowFileTrigger()}.
+     *
+     * @param non-empty-list<int> $fileIds
+     * @return Result<int> The rows moved.
+     */
+    private function moveRows(int $fromLineId, int $toLineId, array $fileIds, string $now): Result
+    {
+        $ids = [(string) Json::encodeValue($fileIds), SQLITE3_TEXT];
+        $from = [$fromLineId, SQLITE3_INTEGER];
+        $to = [$toLineId, SQLITE3_INTEGER];
+        $checks = $this->sqliteStatementRunner->execute(
+            'INSERT OR IGNORE INTO media_subtitle_checks (media_item_id, subtitle_kind, subtitle_hash, video_edge_hash, video_size, check_kind, checked_at)
+             SELECT :to, c.subtitle_kind, c.subtitle_hash, c.video_edge_hash, c.video_size, c.check_kind, c.checked_at
+               FROM media_files f JOIN media_subtitle_checks c ON c.media_item_id = :from AND c.video_edge_hash = f.edge_hash AND c.video_size = f.file_size
+              WHERE f.id IN (SELECT value FROM json_each(:ids))',
+            [':from' => $from, ':to' => $to, ':ids' => $ids],
+            'moveRows checks',
+            LogCategory::forClass(self::class),
+        );
+        $rows = $checks->isFailure() ? $checks : $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the versions of one file */ f.id, f.file_path, f.id IN (SELECT value FROM json_each(:ids)) AS goes FROM media_files f WHERE f.media_item_id = :from',
+            [':from' => $from, ':ids' => $ids],
+            'moveRows files',
+            LogCategory::forClass(self::class),
+        );
+        $sides = $rows->isFailure() ? $rows : $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the side files of one file */ c.id, (SELECT MIN(f.id) FROM media_files f WHERE f.media_item_id = c.id) AS first_row,
+                    (SELECT f.file_path FROM media_files f WHERE f.media_item_id = c.id ORDER BY f.deleted_at IS NULL DESC, f.id DESC LIMIT 1) AS file_path
+               FROM media_items c WHERE c.video_item_id = :from',
+            [':from' => $from],
+            'moveRows side files',
+            LogCategory::forClass(self::class),
+        );
+        if ($sides->isFailure()) {
+            return Result::databaseFailure($sides->getMessage());
+        }
+        $stems = ['goes' => [], 'stays' => []];
+        foreach ($rows->getValue() as $row) {
+            $path = RowCast::string($row['file_path'] ?? null);
+            $extension = pathinfo($path, PATHINFO_EXTENSION);
+            $stems[RowCast::int($row['goes'] ?? null) === 1 ? 'goes' : 'stays'][] = $extension === '' ? $path : substr($path, 0, -strlen($extension) - 1);
+        }
+        $going = [];
+        foreach ($sides->getValue() as $side) {
+            $path = RowCast::string($side['file_path'] ?? null);
+            $named = self::longestNamed($stems['goes'], $path) <=> self::longestNamed($stems['stays'], $path);
+            if ($named > 0 || ($named === 0 && RowCast::int($side['first_row'] ?? null) > min($fileIds))) {
+                $going[] = RowCast::int($side['id'] ?? null);
+            }
+        }
+        $moved = $this->sqliteStatementRunner->execute(
+            'UPDATE media_files SET media_item_id = :to WHERE media_item_id = :from AND id IN (SELECT value FROM json_each(:ids))',
+            [':from' => $from, ':to' => $to, ':ids' => $ids],
+            'moveRows',
+            LogCategory::forClass(self::class),
+        );
+        // The trigger of a moved video can take every side file's line along, so each is named its own video here.
+        $named = $moved->isFailure() || $sides->getValue() === [] ? $moved : $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET video_item_id = CASE WHEN id IN (SELECT value FROM json_each(:going)) THEN :to ELSE :from END, updated_at = :now
+              WHERE video_item_id IN (:from, :to) AND id IN (SELECT value FROM json_each(:sides))
+                AND video_item_id <> CASE WHEN id IN (SELECT value FROM json_each(:going)) THEN :to ELSE :from END',
+            [
+                ':from' => $from,
+                ':to' => $to,
+                ':now' => [$now, SQLITE3_TEXT],
+                ':going' => [(string) Json::encodeValue($going), SQLITE3_TEXT],
+                ':sides' => [(string) Json::encodeValue(array_map(static fn(array $side): int => RowCast::int($side['id'] ?? null), $sides->getValue())), SQLITE3_TEXT],
+            ],
+            'moveRows name videos',
+            LogCategory::forClass(self::class),
+        );
+
+        return $named->isFailure() ? Result::databaseFailure($named->getMessage()) : Result::successWithInt($moved->getValue());
+    }
+
+    /**
+     * The rows of a line, the live one first and then the newest, with their names, which
+     * {@see PartsReadAgain} reads.
+     *
+     * @return Result<list<array{id: int, filename: string, live: bool}>>
+     */
+    public function rowsOfLine(int $lineId): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT id, filename, deleted_at IS NULL AS live FROM media_files WHERE media_item_id = :line ORDER BY deleted_at IS NULL DESC, id DESC',
+            [':line' => [$lineId, SQLITE3_INTEGER]],
+            'rowsOfLine',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? Result::databaseFailure($rows->getMessage()) : Result::successWithArray(array_map(static fn(array $row): array => [
+            'id'       => RowCast::int($row['id'] ?? null),
+            'filename' => RowCast::string($row['filename'] ?? null),
+            'live'     => RowCast::int($row['live'] ?? null) === 1,
+        ], $rows->getValue()));
+    }
+
+    /**
+     * Gives the file of line `$lineId` part `$part` of its film or its episodes, once the names beside
+     * it read as that part. The line takes the part, unless it holds rows of a gone file of another
+     * part, `$stayingFileIds`, which the file had continued while its own part was not known. The line
+     * stays with those, and the file's own rows go to the line of a gone file of its part, or to a new
+     * one.
+     *
+     * @param list<int> $stayingFileIds
+     * @return Result<int> The line of the file after.
+     */
+    public function lineTakesPart(int $lineId, int $part, array $stayingFileIds, string $now): Result
+    {
+        if ($lineId < 1 || $part < 1) {
+            return Result::invalidArgumentFailure('A part needs a line and a positive number.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
+        }
+        if ($stayingFileIds === []) {
+            $taken = $this->sqliteStatementRunner->execute(
+                'UPDATE media_items SET part_number = :part, updated_at = :now WHERE id = :line AND kind = :kind AND part_number <> :part',
+                [':part' => [$part, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ':line' => [$lineId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT]],
+                'lineTakesPart',
+                LogCategory::forClass(self::class),
+            );
+
+            return $taken->isFailure() ? Result::databaseFailure($taken->getMessage()) : Result::successWithInt($lineId);
+        }
+        $place = $this->placeOfLine($lineId);
+        $rows = $place->isFailure() ? $place : $this->rowsOfLine($lineId);
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+        $own = array_values(array_diff(array_column($rows->getValue(), 'id'), $stayingFileIds));
+        if ($own === []) {
+            return Result::successWithInt($lineId);
+        }
+        $held = $place->getValue();
+        $line = $this->lineOf($held->entryIds === [] ? FilePlace::film($held->titleId, $part) : FilePlace::entries($held->titleId, $held->entryIds, $part), $now);
+        $moved = $line->isFailure() ? $line : $this->moveRows($lineId, $line->getValue(), $own, $now);
+
+        return $moved->isFailure() ? Result::databaseFailure($moved->getMessage()) : Result::successWithInt($line->getValue());
     }
 
     /**
@@ -2193,88 +2363,6 @@ class MediaIdentityRepository
         return $lines->isFailure()
             ? Result::databaseFailure($lines->getMessage())
             : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
-    }
-
-    /**
-     * A new line of versions linked to the episodes or tracks `$orderedEntryIds`, in that order, for
-     * a file that leaves a line another video shares. A merge passes the merged line as
-     * `$movedFromItemId`, and where that line holds no live media file and a line already here holds
-     * a live file with the bytes of its newest file, that line is the same file moved here and is
-     * returned instead, as {@see lineOfItsMovedFile()} says.
-     *
-     * @param list<int> $orderedEntryIds
-     * @return Result<int>
-     */
-    public function newLineForEntries(int $mediaTitleId, array $orderedEntryIds, int $partNumber, string $now, ?int $movedFromItemId = null): Result
-    {
-        if ($mediaTitleId < 1 || $partNumber < 1 || $orderedEntryIds === []) {
-            return Result::invalidArgumentFailure('Entry item values must be positive and non-empty.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($movedFromItemId !== null) {
-            $lines = $this->exactItemsForEntries($mediaTitleId, $orderedEntryIds, $partNumber);
-            $moved = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($movedFromItemId, $lines->getValue());
-            if ($moved->isFailure() || $moved->getValue() !== null) {
-                return $moved->isFailure() ? $moved : Result::successWithInt((int) $moved->getValue());
-            }
-        }
-
-        return $this->createEntryItem($mediaTitleId, $orderedEntryIds, $partNumber, $now);
-    }
-
-    /**
-     * A new line of versions for part `$partNumber` of film `$mediaTitleId`, for a file a merge
-     * brings from another title, or the line of the same file moved here, as
-     * {@see newLineForEntries()} says.
-     *
-     * @return Result<int>
-     */
-    public function newLineForTitle(int $mediaTitleId, int $partNumber, string $now, ?int $movedFromItemId = null): Result
-    {
-        if ($mediaTitleId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('Title item values must be positive.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($movedFromItemId !== null) {
-            $lines = $this->titleLines($mediaTitleId, $partNumber);
-            $moved = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($movedFromItemId, $lines->getValue());
-            if ($moved->isFailure() || $moved->getValue() !== null) {
-                return $moved->isFailure() ? $moved : Result::successWithInt((int) $moved->getValue());
-            }
-        }
-
-        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
-    }
-
-    /**
-     * The line of a video or audio file that nothing identified yet, of title `$mediaTitleId` and part
-     * `$partNumber`, which links no episode or track: the line of the file this one renamed or
-     * replaced, or of this file itself, `$formerItemId`, where that is such a line of the title,
-     * because the file continues its line by its path, or else a new line. See
-     * docs/MEDIA_IDENTITY.md "A file replaced under its own name keeps its line".
-     *
-     * @return Result<int>
-     */
-    public function lineWithoutLinks(int $mediaTitleId, int $partNumber, string $now, ?int $formerItemId = null): Result
-    {
-        if ($mediaTitleId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('A line needs a title and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        if ($formerItemId !== null && $formerItemId > 0) {
-            $former = $this->sqliteStatementRunner->fetchScalarInt(
-                'SELECT COUNT(*) FROM media_items mi WHERE mi.id = :item AND mi.media_title_id = :title_id AND mi.kind = :kind
-                    AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)',
-                [':item' => [$formerItemId, SQLITE3_INTEGER], ':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT]],
-                'lineWithoutLinks former',
-                LogCategory::forClass(self::class),
-            );
-            if ($former->isFailure()) {
-                return Result::databaseFailure($former->getMessage());
-            }
-            if ($former->getValue() > 0) {
-                return Result::successWithInt($formerItemId);
-            }
-        }
-
-        return $this->insertLineWithoutLinks($mediaTitleId, $partNumber, $now);
     }
 
     /**
@@ -2327,14 +2415,10 @@ class MediaIdentityRepository
             }
             $entries = $links->getValue();
         }
-        $line = $this->lineForSideFile(
-            RowCast::int($row['media_title_id'] ?? null),
-            max(1, RowCast::int($row['part_number'] ?? 1)),
-            $video,
-            $entries,
-            RowCast::nullableInt($row['media_title_extra_id'] ?? null),
-            $now,
-        );
+        $titleId = RowCast::int($row['media_title_id'] ?? null);
+        $line = $this->lineOf($video !== null
+            ? FilePlace::besideVideo($titleId, $video)
+            : FilePlace::sideFile($titleId, $entries, max(1, RowCast::int($row['part_number'] ?? 1)), RowCast::nullableInt($row['media_title_extra_id'] ?? null)), $now);
 
         return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
     }
@@ -2395,8 +2479,7 @@ class MediaIdentityRepository
             return Result::successWithNullableInt(RowCast::int($existing->getValue()['id'] ?? null));
         }
         $source = $this->sqliteStatementRunner->fetchOne(
-            'SELECT v.id, v.media_title_id, v.part_number, v.kind, v.extra_key
-               FROM media_files f JOIN media_items i ON i.id = f.media_item_id
+            'SELECT v.id FROM media_files f JOIN media_items i ON i.id = f.media_item_id
                JOIN media_items v ON v.id = COALESCE(i.video_item_id, i.id)
               WHERE f.id = :file',
             [':file' => [$sourceFileId, SQLITE3_INTEGER]],
@@ -2410,121 +2493,125 @@ class MediaIdentityRepository
         if ($row === null) {
             return Result::successWithNullableInt(null);
         }
-        $titleId = RowCast::int($row['media_title_id'] ?? null);
-        $part = max(1, RowCast::int($row['part_number'] ?? 1));
-        $extraKey = RowCast::nullableString($row['extra_key'] ?? null);
-        if (RowCast::string($row['kind'] ?? null) === MediaItemKind::EXTRA && $extraKey !== null && $extraKey !== '') {
-            $line = $this->newLineForExtra($titleId, $extraKey, $now);
-        } else {
-            $links = $this->findEntryIdsForItem(RowCast::int($row['id'] ?? null));
-            if ($links->isFailure()) {
-                return Result::databaseFailure($links->getMessage());
-            }
-            $entries = $links->getValue();
-            $line = $entries === []
-                ? $this->insertLineWithoutLinks($titleId, $part, $now)
-                : $this->createEntryItem($titleId, $entries, $part, $now);
-        }
+        $place = $this->placeOfLine(RowCast::int($row['id'] ?? null));
+        $line = $place->isFailure() ? $place : $this->lineOf($place->getValue(), $now, startsLine: true);
 
         return $line->isFailure() ? Result::databaseFailure($line->getMessage()) : Result::successWithNullableInt($line->getValue());
     }
 
     /**
-     * The line of a side file of title `$mediaTitleId`, a subtitle, an NFO file, a poster, or a cue
-     * sheet, of the kind `companion`. It names `$videoLineId`, the line of the video its name belongs
-     * to, whose links, part, and extra the triggers then give it, or, where its name belongs to no one
-     * video, it links the episodes or tracks `$orderedEntryIds` and the extra `$titleExtraId` its name
-     * gives, and part `$partNumber`, or nothing below the title. A side file continues the line of the
-     * file it renamed or replaced, `$formerItemId`, where that is a side file's line of the title, so
-     * its versions stay one line, and otherwise starts a line of its own. See docs/MEDIA_IDENTITY.md
-     * "A side file has a line of its own".
+     * The line of a side file, a subtitle, an NFO file, a poster, or a cue sheet, of the kind
+     * `companion`. It names the line of the video its name belongs to, whose links, part, and extra the
+     * triggers then give it, or, where its name belongs to no one video, it links the episodes or tracks
+     * and the extra its name gives, and the part, or nothing below the title. A side file that had a row
+     * before, `$ownFileId`, goes on with that row's line, `$ownLine`, in whatever title it is now, so its
+     * versions stay one line, and any other starts a line of its own. See docs/MEDIA_IDENTITY.md "A side file has a
+     * line of its own".
      *
-     * @param list<int> $orderedEntryIds
      * @return Result<int>
      */
-    public function lineForSideFile(int $mediaTitleId, int $partNumber, ?int $videoLineId, array $orderedEntryIds, ?int $titleExtraId, string $now, ?int $formerItemId = null): Result
+    private function sideFileLine(FilePlace $place, ?int $ownLine, ?int $ownFileId, string $now): Result
     {
-        if ($mediaTitleId < 1 || $partNumber < 1) {
-            return Result::invalidArgumentFailure('A side file\'s line needs a title and a positive part.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
-        }
-        $continued = null;
-        if ($formerItemId !== null && $formerItemId > 0) {
-            $former = $this->sqliteStatementRunner->fetchScalarInt(
-                'SELECT COUNT(*) FROM media_items WHERE id = :item AND media_title_id = :title_id AND kind = :kind',
-                [':item' => [$formerItemId, SQLITE3_INTEGER], ':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':kind' => [MediaItemKind::COMPANION, SQLITE3_TEXT]],
-                'lineForSideFile former',
-                LogCategory::forClass(self::class),
-            );
-            if ($former->isFailure()) {
-                return Result::databaseFailure($former->getMessage());
-            }
-            $continued = $former->getValue() > 0 ? $formerItemId : null;
-        }
-
+        $videoLineId = $place->videoLineId;
+        $titleExtraId = $videoLineId === null ? $place->titleExtraId : null;
         $lineId = 0;
-        $written = $this->withSavepoint('sp_line_for_side_file', function () use (&$lineId, $mediaTitleId, $partNumber, $videoLineId, $orderedEntryIds, $titleExtraId, $now, $continued): Result {
+        $written = $this->withSavepoint('sp_side_file_line', function () use (&$lineId, $place, $ownLine, $ownFileId, $videoLineId, $titleExtraId, $now): Result {
+            $given = $ownLine === null || $ownFileId === null ? null : $this->giveBackLine($ownLine, $ownFileId, $now);
+            if ($given?->isFailure() === true) {
+                return Result::databaseFailure($given->getMessage());
+            }
             $bindings = [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':part'     => [$partNumber, SQLITE3_INTEGER],
-                ':extra'    => [$videoLineId === null ? $titleExtraId : null, $videoLineId === null && $titleExtraId !== null ? SQLITE3_INTEGER : SQLITE3_NULL],
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':part'     => [$place->part, SQLITE3_INTEGER],
+                ':extra'    => [$titleExtraId, $titleExtraId !== null ? SQLITE3_INTEGER : SQLITE3_NULL],
                 ':video'    => [$videoLineId, $videoLineId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
                 ':now'      => [$now, SQLITE3_TEXT],
             ];
-            if ($continued === null) {
+            if ($ownLine === null) {
                 $written = $this->sqliteStatementRunner->executeReturning(
                     "INSERT INTO media_items (media_title_id, part_number, kind, extra_key, media_title_extra_id, video_item_id, created_at, updated_at)
                      VALUES (:title_id, :part, 'companion', (SELECT extra_key FROM media_title_extras WHERE id = :extra), :extra, :video, :now, :now) RETURNING id",
                     $bindings,
-                    'lineForSideFile insert',
+                    'sideFileLine insert',
                     LogCategory::forClass(self::class),
                 );
                 $lineId = $written->isFailure() ? 0 : RowCast::int($written->getValue()[0]['id'] ?? null);
                 $written = $written->isFailure() ? $written : Result::success('', LogLevel::Debug);
             } else {
+                $written = $this->sideLineTakesTitle($ownLine, $place->titleId, $now);
                 // The video is named last, because the trigger that takes the video's links runs on that write.
-                $written = $this->sqliteStatementRunner->execute(
-                    'UPDATE media_items SET video_item_id = NULL, part_number = :part, media_title_extra_id = :extra,
-                            extra_key = (SELECT extra_key FROM media_title_extras WHERE id = :extra), updated_at = :now
-                      WHERE id = :item AND media_title_id = :title_id AND :video IS NULL',
-                    [...$bindings, ':item' => [$continued, SQLITE3_INTEGER]],
-                    'lineForSideFile leave video',
-                    LogCategory::forClass(self::class),
-                );
                 if ($written->isSuccess()) {
                     $written = $this->sqliteStatementRunner->execute(
-                        'UPDATE media_items SET video_item_id = :video, updated_at = :now WHERE id = :item AND :video IS NOT NULL AND video_item_id IS NOT :video',
-                        [':video' => $bindings[':video'], ':now' => $bindings[':now'], ':item' => [$continued, SQLITE3_INTEGER]],
-                        'lineForSideFile take video',
+                        'UPDATE media_items SET video_item_id = NULL, part_number = :part, media_title_extra_id = :extra,
+                                extra_key = (SELECT extra_key FROM media_title_extras WHERE id = :extra), updated_at = :now
+                          WHERE id = :item AND media_title_id = :title_id AND :video IS NULL',
+                        [...$bindings, ':item' => [$ownLine, SQLITE3_INTEGER]],
+                        'sideFileLine leave video',
                         LogCategory::forClass(self::class),
                     );
                 }
-                $lineId = $continued;
+                if ($written->isSuccess()) {
+                    $written = $this->sqliteStatementRunner->execute(
+                        'UPDATE media_items SET video_item_id = :video, updated_at = :now WHERE id = :item AND :video IS NOT NULL AND video_item_id IS NOT :video',
+                        [':video' => $bindings[':video'], ':now' => $bindings[':now'], ':item' => [$ownLine, SQLITE3_INTEGER]],
+                        'sideFileLine take video',
+                        LogCategory::forClass(self::class),
+                    );
+                }
+                $lineId = $ownLine;
             }
             if ($written->isFailure() || $lineId < 1) {
                 return Result::databaseFailure('Could not give a side file its line: ' . $written->getMessage())->withCategory(LogCategory::forClass(self::class));
             }
-            if ($videoLineId === null) {
-                $linked = $orderedEntryIds === []
-                    ? $this->unlinkSideFileLine($lineId, $now)
-                    : $this->replaceItemEntryLinks($lineId, $mediaTitleId, $orderedEntryIds, $now, keepsDropped: $continued !== null);
-                if ($linked->isFailure()) {
-                    return $linked;
-                }
+            if ($videoLineId !== null) {
+                return Result::success('The side file has its line.', LogLevel::Debug);
             }
 
-            return Result::success('The side file has its line.', LogLevel::Debug);
+            return $place->entryIds === []
+                ? $this->unlinkLine($lineId, $now)
+                : $this->replaceItemEntryLinks($lineId, $place->titleId, $place->entryIds, $now, keepsDropped: $ownLine !== null);
         });
 
         return $written->isFailure() ? Result::databaseFailure($written->getMessage()) : Result::successWithInt($lineId);
     }
 
     /**
-     * Drops every link of a side file's line that holds the title as a whole, keeping each in
-     * `media_entry_item_spans`, as {@see replaceItemEntryLinks()} keeps a dropped link.
+     * Takes a side file's line along to the title its file is in now, without its video and its links,
+     * which are the old title's.
      *
      * @return Result<null>
      */
-    private function unlinkSideFileLine(int $lineId, string $now): Result
+    private function sideLineTakesTitle(int $lineId, int $mediaTitleId, string $now): Result
+    {
+        $title = $this->sqliteStatementRunner->fetchScalarInt('SELECT media_title_id FROM media_items WHERE id = :line', [':line' => [$lineId, SQLITE3_INTEGER]], 'sideLineTakesTitle read', LogCategory::forClass(self::class));
+        if ($title->isFailure() || $title->getValue() === $mediaTitleId) {
+            return $title->isFailure() ? Result::databaseFailure($title->getMessage()) : Result::success('', LogLevel::Debug);
+        }
+        $left = $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET video_item_id = NULL, updated_at = :now WHERE id = :line AND video_item_id IS NOT NULL',
+            [':now' => [$now, SQLITE3_TEXT], ':line' => [$lineId, SQLITE3_INTEGER]],
+            'sideLineTakesTitle leave video',
+            LogCategory::forClass(self::class),
+        );
+        $unlinked = $left->isFailure() ? $left : $this->unlinkLine($lineId, $now);
+        $taken = $unlinked->isFailure() ? $unlinked : $this->sqliteStatementRunner->execute(
+            'UPDATE media_items SET media_title_id = :title_id, media_title_extra_id = NULL, extra_key = NULL, updated_at = :now WHERE id = :line',
+            [':title_id' => [$mediaTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT], ':line' => [$lineId, SQLITE3_INTEGER]],
+            'sideLineTakesTitle',
+            LogCategory::forClass(self::class),
+        );
+
+        return $taken->isFailure() ? Result::databaseFailure($taken->getMessage()) : Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Drops every link of a line that holds its title as a whole from now on, or that leaves for another
+     * title, keeping each in `media_entry_item_spans`, as {@see replaceItemEntryLinks()} keeps a dropped
+     * link.
+     *
+     * @return Result<null>
+     */
+    private function unlinkLine(int $lineId, string $now): Result
     {
         $kept = $this->keepDroppedLinks($lineId, [], $now);
         if ($kept->isFailure()) {
@@ -2533,50 +2620,11 @@ class MediaIdentityRepository
         $dropped = $this->sqliteStatementRunner->execute(
             'DELETE FROM media_entry_items WHERE media_item_id = :item',
             [':item' => [$lineId, SQLITE3_INTEGER]],
-            'unlinkSideFileLine',
+            'unlinkLine',
             LogCategory::forClass(self::class),
         );
 
         return $dropped->isFailure() ? Result::databaseFailure($dropped->getMessage()) : Result::success('', LogLevel::Debug);
-    }
-
-    /**
-     * The one of the lines `$lineIds` that holds the file of line `$fromItemId` after a move, or null.
-     * That is a line holding a live media file with the edge hash and the size of the newest media
-     * file of `$fromItemId`, while `$fromItemId` holds no live media file itself, as when a renamed
-     * title folder is scanned as a new title before the old title merges into it. The bytes decide
-     * it, so a copy of the episode with other bytes never takes the line.
-     *
-     * @param list<int> $lineIds
-     * @return Result<int|null>
-     */
-    private function lineOfItsMovedFile(int $fromItemId, array $lineIds): Result
-    {
-        if ($lineIds === []) {
-            return Result::successWithNullableInt(null);
-        }
-        $lines = SqlBoundValues::of($lineIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        $found = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COALESCE((SELECT f.media_item_id
-                FROM (SELECT edge_hash, file_size FROM media_files
-                       WHERE media_item_id = :from AND deleted_at IS NOT NULL AND edge_hash IS NOT NULL
-                         AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))
-                       ORDER BY id DESC LIMIT 1) gone
-                JOIN media_files f ON f.edge_hash = gone.edge_hash AND f.file_size = gone.file_size AND f.deleted_at IS NULL
-               WHERE f.media_item_id IN (' . $lines->sql . ')
-                 AND NOT EXISTS (SELECT 1 FROM media_files own
-                                  WHERE own.media_item_id = :from AND own.deleted_at IS NULL
-                                    AND (own.file_extension = \'\' OR lower(own.file_extension) IN (SELECT value FROM json_each(:media_extensions))))
-               ORDER BY f.id LIMIT 1), 0)',
-            [...$lines->bindings, ':from' => [$fromItemId, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
-            'lineOfItsMovedFile',
-            LogCategory::forClass(self::class),
-        );
-        if ($found->isFailure()) {
-            return Result::databaseFailure($found->getMessage());
-        }
-
-        return Result::successWithNullableInt($found->getValue() > 0 ? $found->getValue() : null);
     }
 
     /**
@@ -2647,42 +2695,6 @@ class MediaIdentityRepository
             return Result::databaseFailure($txn->getMessage());
         }
         return Result::successWithInt($itemId);
-    }
-
-    /**
-     * Inserts a new line of a video or audio file unconditionally, with no reuse lookup, linked to
-     * `$mediaEntryId` where one is given.
-     *
-     * A file whose episode or track could not be read uses it with no entry, so each such file has a
-     * line of its own that links nothing, which no other file of the title shares.
-     */
-    public function createMediaItem(int $mediaTitleId, ?int $mediaEntryId, string $now, int $partNumber = 1): int
-    {
-        // The line and its optional link are one atomic unit, because a failure between them would
-        // leave the line of an episode with no link.
-        $id = 0;
-        $txn = $this->withSavepoint('sp_create_media_item', function () use (&$id, $mediaTitleId, $mediaEntryId, $now, $partNumber): Result {
-            $inserted = $this->insertLineWithoutLinks($mediaTitleId, max(1, $partNumber), $now);
-            if ($inserted->isFailure()) {
-                return Result::databaseFailure('createMediaItem insert failed: ' . $inserted->getMessage())->withCategory(LogCategory::forClass(self::class));
-            }
-            $id = $inserted->getValue();
-
-            if ($mediaEntryId !== null) {
-                $link = $this->linkEntryToItem($mediaEntryId, $id, $mediaTitleId, 1, $now);
-                if ($link->isFailure()) {
-                    return Result::databaseFailure('createMediaItem link failed: ' . $link->getMessage())->withCategory(LogCategory::forClass(self::class));
-                }
-            }
-            return Result::success('media_item created.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        });
-
-        if ($txn->isFailure()) {
-            $this->logger->error($txn->getMessage());
-            return 0;
-        }
-        $this->logger->verbose('Created new media_item id=' . $id, LogCategory::forClass(self::class));
-        return $id;
     }
 
     private function bindIntOrNull(SqliteStatement $stmt, string $key, ?int $value): void

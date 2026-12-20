@@ -21,12 +21,17 @@ use App\Core\Utils\ResultHandler;
  * restore after a rename knows where each file went, and puts every mark back on its own file, but
  * where two libraries show the series in two episode orders, each mark goes to its own episode in
  * every library that shows it. An item is written only where its state differs, once per state the
- * server keeps, and read again after.
+ * server keeps, and read again after. A server can answer a read that follows a write at once with
+ * the state before it, so the items that differ are read once more after a short wait, see
+ * {@see readAgain()}, before the report says that the server did not keep them.
  */
 final class WatchHistoryRestorer
 {
     /** What tells an item's id from a path, which never begins with it. */
     private const string ITEM = "\0";
+
+    /** How long one pause of {@see readAgain()} lasts before it asks whether the run was canceled. */
+    private const int PAUSE_MILLISECONDS = 200;
 
     private const string GONE = 'The file is not on the server.';
     private const string ANOTHER = 'The file holds another episode now.';
@@ -46,6 +51,10 @@ final class WatchHistoryRestorer
     /** Why a restore of chosen titles is refused where the library database is not the save's. */
     public const string OTHER_DATABASE = 'Tabularr\'s library database is not the one this watch history was saved from, as after a restore of an older backup or with a new database, so the titles in the save cannot be chosen. A restore of every title still works, and it finds each file by its path and the episode it holds.';
 
+    /** @var \Closure(int): void sleeps for the given number of microseconds */
+    private readonly \Closure $sleep;
+
+    /** @param (callable(int): void)|null $sleep Sleeps for the given number of microseconds. */
     public function __construct(
         private readonly MediaServerWatchHistories $histories,
         private readonly ConnectionRegistry $connections,
@@ -54,7 +63,12 @@ final class WatchHistoryRestorer
         private readonly WatchDatabaseIdentityRepository $databases,
         private readonly WatchRestoreRunFactory $runs,
         private readonly ResultHandler $resultHandler,
-    ) {}
+        ?callable $sleep = null,
+    ) {
+        $this->sleep = $sleep === null ? static function (int $microseconds): void {
+            usleep($microseconds);
+        } : \Closure::fromCallable($sleep);
+    }
 
     /**
      * @param null|callable(WatchRestoreLine): void $each Called with every mark that is not already so.
@@ -227,8 +241,8 @@ final class WatchHistoryRestorer
     }
 
     /**
-     * Puts an account's marks back. Two marks that meet on one item are both put back, so neither
-     * takes the other's away.
+     * Puts an account's marks back, and reads those that differ once more at its end, which tells
+     * them also where the account failed or the run was canceled partway.
      *
      * @param list<SavedWatchMark> $marks
      * @param list<SavedWatchMark> $others the account's marks the run was not asked for
@@ -237,6 +251,26 @@ final class WatchHistoryRestorer
      * @return Result<null>
      */
     private function restoreAccount(WatchRestoreRun $run, WatchAccount $account, array $marks, array $others, ?callable $stop, ?callable $progress): Result
+    {
+        $differing = [];
+        $done = $this->putBack($run, $account, $marks, $others, $stop, $progress, $differing);
+        $this->readAgain($run, $account, $differing, $stop);
+
+        return $done;
+    }
+
+    /**
+     * Writes an account's marks, and clears what an exact restore clears. Two marks that meet on one
+     * item are both put back, so neither takes the other's away.
+     *
+     * @param list<SavedWatchMark> $marks
+     * @param list<SavedWatchMark> $others the account's marks the run was not asked for
+     * @param null|callable(): bool $stop
+     * @param null|callable(string, int, int): void $progress
+     * @param array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}> $differing see {@see write()}
+     * @return Result<null>
+     */
+    private function putBack(WatchRestoreRun $run, WatchAccount $account, array $marks, array $others, ?callable $stop, ?callable $progress, array &$differing): Result
     {
         $handled = [];
         $keep = self::kept($others, $run->request);
@@ -276,10 +310,10 @@ final class WatchHistoryRestorer
                 $handled[self::ITEM . $item->remoteId] = $state;
                 $pairs[$item->stateKey] = [$state, $item];
             }
-            $this->write($run, $account, array_values($pairs), $scope->getValue());
+            $this->write($run, $account, array_values($pairs), $scope->getValue(), $differing);
         }
 
-        return $run->request->exact ? $this->clear($run, $account, $handled, $keep, $scope->getValue(), $stop) : Result::success();
+        return $run->request->exact ? $this->clear($run, $account, $handled, $keep, $scope->getValue(), $stop, $differing) : Result::success();
     }
 
     /**
@@ -333,9 +367,10 @@ final class WatchHistoryRestorer
      * @param array<string, true> $keep by path, and by item as {@see kept()} spells it
      * @param array{covered: list<WatchLibrary>, others: bool} $scope
      * @param null|callable(): bool $stop
+     * @param array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}> $differing see {@see write()}
      * @return Result<null>
      */
-    private function clear(WatchRestoreRun $run, WatchAccount $account, array $handled, array $keep, array $scope, ?callable $stop): Result
+    private function clear(WatchRestoreRun $run, WatchAccount $account, array $handled, array $keep, array $scope, ?callable $stop, array &$differing): Result
     {
         $items = [];
         if ($run->save->isOfTitles()) {
@@ -376,7 +411,7 @@ final class WatchHistoryRestorer
             if ($stop !== null && $stop()) {
                 break;
             }
-            $this->write($run, $account, $chunk, $scope);
+            $this->write($run, $account, $chunk, $scope, $differing);
         }
 
         return Result::success();
@@ -646,10 +681,14 @@ final class WatchHistoryRestorer
     }
 
     /**
+     * Writes these items, reads them back, and tells each that the server holds as written or that it
+     * refused. One it holds otherwise is added to `$differing`, which {@see readAgain()} tells.
+     *
      * @param list<array{WatchState, WatchItem}> $pairs the saved state and the item it goes to
      * @param array{covered: list<WatchLibrary>, others: bool} $scope
+     * @param array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}> $differing by item
      */
-    private function write(WatchRestoreRun $run, WatchAccount $account, array $pairs, array $scope): void
+    private function write(WatchRestoreRun $run, WatchAccount $account, array $pairs, array $scope, array &$differing): void
     {
         $written = [];
         foreach ($pairs as [$saved, $item]) {
@@ -681,16 +720,66 @@ final class WatchHistoryRestorer
         if ($written === []) {
             return;
         }
-        $after = $run->history->readItems($run->connection, $run->baseUrl, $account, array_map(strval(...), array_keys($written)))->log($this->resultHandler, __METHOD__);
+        $states = $this->statesOf($run, $account, array_keys($written));
+        foreach ($written as $remoteId => [$saved, $item, $decision, $problem]) {
+            if ($problem === '' && !self::holds($states, $remoteId, $decision)) {
+                $differing[$remoteId] = [$saved, $item, $decision];
+                continue;
+            }
+            $run->line(self::written($account, $saved, $item, $decision, $problem));
+        }
+    }
+
+    /**
+     * Reads the account's items that differed from what was written once more, after a wait, and
+     * tells each. The wait is one for the whole account, however many items differ, and it ends at
+     * once when the run is canceled.
+     *
+     * @param array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}> $differing by item
+     * @param null|callable(): bool $stop
+     */
+    private function readAgain(WatchRestoreRun $run, WatchAccount $account, array $differing, ?callable $stop): void
+    {
+        if ($differing === []) {
+            return;
+        }
+        for ($left = SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS; $left > 0 && ($stop === null || !$stop()); $left -= self::PAUSE_MILLISECONDS) {
+            ($this->sleep)(min($left, self::PAUSE_MILLISECONDS) * 1000);
+        }
+        foreach (array_chunk($differing, SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, true) as $chunk) {
+            $states = $this->statesOf($run, $account, array_keys($chunk));
+            foreach ($chunk as $remoteId => [$saved, $item, $decision]) {
+                $run->line(self::written($account, $saved, $item, $decision, self::holds($states, $remoteId, $decision) ? '' : self::NOT_TAKEN));
+            }
+        }
+    }
+
+    /**
+     * What the account holds about these items now, none of them where the server does not answer.
+     *
+     * @param list<array-key> $remoteIds
+     * @return array<array-key, WatchState> by item
+     */
+    private function statesOf(WatchRestoreRun $run, WatchAccount $account, array $remoteIds): array
+    {
+        $read = $run->history->readItems($run->connection, $run->baseUrl, $account, array_map(strval(...), $remoteIds))->log($this->resultHandler, __METHOD__);
         $states = [];
-        foreach ($after->isSuccess() ? $after->getValue() : [] as $item) {
+        foreach ($read->isSuccess() ? $read->getValue() : [] as $item) {
             $states[$item->remoteId] = $item->state;
         }
-        foreach ($written as $remoteId => [$saved, $item, $decision, $problem]) {
-            $state = $states[$remoteId] ?? null;
-            $problem = $problem !== '' || ($state !== null && WatchRestoreDecision::same($state, $decision->want)) ? $problem : self::NOT_TAKEN;
-            $run->line(new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want, $item->libraryId, $item->stateKey));
-        }
+
+        return $states;
+    }
+
+    /** @param array<array-key, WatchState> $states by item */
+    private static function holds(array $states, int|string $remoteId, WatchRestoreDecision $decision): bool
+    {
+        return isset($states[$remoteId]) && WatchRestoreDecision::same($states[$remoteId], $decision->want);
+    }
+
+    private static function written(WatchAccount $account, WatchState $saved, WatchItem $item, WatchRestoreDecision $decision, string $problem): WatchRestoreLine
+    {
+        return new WatchRestoreLine($account->id, $account->name, $item->label(), $saved, $item->state, $decision->action, $problem, $decision->want, $item->libraryId, $item->stateKey);
     }
 
     /** @param array{covered: list<WatchLibrary>, others: bool} $scope */

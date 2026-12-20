@@ -9,7 +9,6 @@ use App\Config\Registry\LibraryRegistry;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Paths\MediaTypeClassifier;
@@ -83,7 +82,7 @@ final class ArtworkRegistrationTest extends LibraryMutationDatabaseTest
         $classifier = new MediaTypeClassifier($libraries);
         $parsers = self::createStub(MediaKindEntryParsers::class);
         $parsers->method('parse')->willReturn(EntryNumbers::none());
-        $identity = new MediaItemIdentityResolver(new MediaIdentityRepository($this->main, $this->logger, $this->factory), $classifier, $parsers, new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $this->logger), new \App\Library\Identity\EntryPartStacks(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new \App\Library\Scanner\MediaPartParser(), $this->logger), $this->logger);
+        $identity = new MediaItemIdentityResolver(new MediaIdentityRepository($this->main, $this->logger, $this->factory), $classifier, $parsers, new FilmFileRoleParser(), new \App\Library\Identity\FilmPartStacks(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new \App\Library\Scanner\MediaPartParser(), $this->logger), $this->logger), new \App\Library\Identity\EntryPartStacks(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain(new MediaIdentityRepository($this->main, $this->logger, $this->factory), new \App\Library\Scanner\MediaPartParser(), $this->logger), $this->logger), $this->logger);
         $files = new MediaFileRepository($this->main, $this->logger, $this->factory);
         return new LiveFileRegistrar(
             $files,
@@ -94,7 +93,6 @@ final class ArtworkRegistrationTest extends LibraryMutationDatabaseTest
             $this->transaction,
             $this->logger,
             new ResultHandler($this->logger),
-            self::createStub(FilmExtraKeyFollower::class),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
         );

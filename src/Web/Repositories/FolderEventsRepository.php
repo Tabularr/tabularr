@@ -94,19 +94,78 @@ class FolderEventsRepository
     }
 
     /**
-     * Every file row of a title, live and ended.
+     * Every file row of a title, live and ended, and every row at a path in the title's folder.
+     *
+     * A file that moved to another title took its earlier rows along on its line, so a row in this folder
+     * can be another title's now, and a row of this title can be from the folder of the title its file
+     * came from. The first is an event of this folder and is read by its path. The second is an event of
+     * the other folder and is left out, while a row in a folder no title has, as after the title's own
+     * folder was renamed, stays.
      *
      * @return Result<list<FolderFile>>
      */
-    public function titleFiles(int $titleId): Result
+    public function titleFiles(FolderEventScope $scope): Result
     {
-        return $this->files(
+        $ofTitle = $this->files(
             'SELECT ' . self::FILE_COLUMNS . '
                FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
               WHERE mi.media_title_id = :title_id',
-            [':title_id' => [$titleId, SQLITE3_INTEGER]],
+            [':title_id' => [$scope->titleId, SQLITE3_INTEGER]],
             'FolderEvents files',
         );
+        if ($ofTitle->isFailure()) {
+            return $ofTitle;
+        }
+        $under = PathScopeCondition::chunks([$scope->titlePath], [])[0] ?? null;
+        $inFolder = $under === null ? Result::successWithArray([]) : $this->files(
+            'SELECT ' . self::FILE_COLUMNS . ' FROM media_files mf WHERE (' . $under->sql . ')',
+            $under->bindings,
+            'FolderEvents files by path',
+        );
+        $inFolder = $inFolder->isFailure() ? $inFolder : Result::successWithArray(array_column($inFolder->getValue(), null, 'id'));
+        $elsewhere = $inFolder->isFailure() ? [] : array_diff_key(array_column($ofTitle->getValue(), null, 'id'), $inFolder->getValue());
+        $folders = $inFolder->isFailure() ? $inFolder : $this->foldersOfOtherTitles($scope->titleId, $elsewhere);
+        if ($folders->isFailure()) {
+            return $folders;
+        }
+        $kept = array_filter($elsewhere, static fn(FolderFile $file): bool => !array_any(
+            $folders->getValue(),
+            static fn(string $folder): bool => str_starts_with($file->path, $folder . '/'),
+        ));
+
+        return Result::successWithArray(array_values($inFolder->getValue() + $kept), 'Files of the folder read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The folders of other titles that hold any of these files.
+     *
+     * @param array<int, FolderFile> $files
+     * @return Result<list<string>>
+     */
+    private function foldersOfOtherTitles(int $titleId, array $files): Result
+    {
+        $folders = [];
+        foreach ($files as $file) {
+            for ($folder = dirname($file->path); strlen($folder) > 1 && !isset($folders[$folder]); $folder = dirname($folder)) {
+                $folders[$folder] = true;
+            }
+        }
+        $found = [];
+        foreach (array_chunk(array_map(strval(...), array_keys($folders)), SettingsRegistry::FOLDER_HISTORY_ITEM_ID_CHUNK) as $chunk) {
+            $in = SqlFragment::inList('title_path', $chunk, new SqlPlaceholderAllocator());
+            $read = $this->sqliteStatementRunner->fetchColumnList(
+                'SELECT title_path FROM media_titles WHERE ' . $in->sql . ' AND id <> :title_id',
+                $in->bindings + [':title_id' => [$titleId, SQLITE3_INTEGER]],
+                'FolderEvents folders of other titles',
+                LogCategory::forClass(self::class),
+            );
+            if ($read->isFailure()) {
+                return $read;
+            }
+            array_push($found, ...array_map(RowCast::string(...), $read->getValue()));
+        }
+
+        return Result::successWithArray($found, 'Folders of other titles read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

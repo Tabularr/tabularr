@@ -30,8 +30,8 @@ use App\Tasks\Staging\StagedOutputRepository;
  * The Timeline kind of a staged output's adjustment, {@see StagedAdjustmentKind::Timeline}: the
  * dialog that shows a file's marks on its timeline with the places the task found for them, and
  * runs the task again with the marks a person set. Split Multi-Episode Files offers it as Adjust
- * Cuts on a staged split, and as Choose Where to Cut on a file it skipped because nothing
- * confirmed a cut. Join Video Parts offers it as Trim at the Joins, declared with `removes`, on
+ * Cuts on a staged split, and as Choose Where to Cut on a file it left whole because it found no
+ * break for a cut. Join Video Parts offers it as Trim at the Joins, declared with `removes`, on
  * the joined file that waits, where a person marks the stretches to cut out and the dialog marks
  * each join, and nothing is found for the person.
  *
@@ -109,8 +109,8 @@ class TimelineAdjustment
 
     /**
      * What the dialog draws for the file `$mediaFileId` that run `$jobId` skipped, which opens on
-     * the marks the run expected. With `$jobId` 0, as the file's menu asks, the run is the last one
-     * that left a timeline for the file.
+     * the marks the run found, and where it found none, the place it expected. With `$jobId` 0, as
+     * the file's menu asks, the run is the last one that left a timeline for the file.
      *
      * @return Result<array<string, mixed>>
      */
@@ -130,7 +130,7 @@ class TimelineAdjustment
             }
             $jobId = $latest->getValue();
             if ($jobId < 1) {
-                return self::refusal(NameMark::fromStars('No run of *Split Multi-Episode Files* has left cuts to choose from for this file yet. Run the task on it, and a file it skips because nothing confirms a cut opens here.'));
+                return self::refusal(NameMark::fromStars('No run of *Split Multi-Episode Files* has left cuts to choose from for this file yet. Run the task on it, and a file it leaves whole because it finds no break opens here.'));
             }
         }
         $skipped = $this->skippedFile($jobId, $mediaFileId);
@@ -150,8 +150,8 @@ class TimelineAdjustment
 
     /**
      * Whether the file menu offers Episode Cuts on library file `$mediaFileId`: its split waits in
-     * Staged Files, or the last run that left a timeline for it skipped it because nothing
-     * confirmed a cut. The menu asks when it opens, so the Media Table reads nothing for it.
+     * Staged Files, or the last run that left a timeline for it skipped it because it
+     * found no break for a cut. The menu asks when it opens, so the Media Table reads nothing for it.
      *
      * @return Result<bool>
      */

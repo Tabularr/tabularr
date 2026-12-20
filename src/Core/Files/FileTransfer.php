@@ -144,6 +144,8 @@ class FileTransfer
      * @param ?OutputRoom                                   $outputRoom  The disks' own free space when null.
      * @param ?OwnFileReaders                               $readers     Tabularr's own programs that read a file for a
      *                                                                   page, which the container always hands over.
+     * @param ?MoveNotice                                   $moveNotice  Told of each move before the disk changes, which
+     *                                                                   the container always hands over.
      */
     public function __construct(
         private readonly DeviceIdentity  $deviceIdentity,
@@ -163,6 +165,7 @@ class FileTransfer
         ?NetworkShareLookup              $shares = null,
         ?OutputRoom                      $outputRoom = null,
         private readonly ?OwnFileReaders $readers = null,
+        private readonly ?MoveNotice     $moveNotice = null,
     ) {
         $this->holdingShare = $holdingShare ?? new HoldingShare();
         $this->shares = $shares ?? new NetworkShareLookup();
@@ -172,6 +175,12 @@ class FileTransfer
         $this->listingProbe = $listingProbe;
         $this->existenceProbe = $existenceProbe;
         $this->absenceProbe = $absenceProbe;
+    }
+
+    /** Tells {@see MoveNotice} of a move that Sonarr or Radarr is about to make because a run asked for it. */
+    public function announceMove(string $source, string $destination): void
+    {
+        $this->moveNotice?->beforeFileMove($source, $destination);
     }
 
     /**
@@ -188,6 +197,7 @@ class FileTransfer
         if ($refusal !== null) {
             return $refusal;
         }
+        $this->moveNotice?->beforeFileMove($source, $destination);
 
         return $this->transfer(
             $source,
@@ -214,6 +224,7 @@ class FileTransfer
         if ($refusal !== null) {
             return $refusal;
         }
+        $this->moveNotice?->beforeFileMove(null, $destination);
 
         return $this->transfer(
             $source,
@@ -247,6 +258,7 @@ class FileTransfer
         if ($readOnly !== null) {
             return $readOnly;
         }
+        $this->moveNotice?->beforeFileMove($source, $destination);
         $copied = $this->copy($source, $destination, $options->preservingMtime());
 
         return $copied->isFailure() ? $copied : Result::successWithBool(true, 'Copied ahead of the move.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -265,6 +277,7 @@ class FileTransfer
         if ($refusal !== null) {
             return Result::invalidArgumentFailure($refusal->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+        $this->moveNotice?->beforeFileMove($source, $destination);
         $phpSource = WindowsLongPath::forPhp($source);
         if (FileStamp::ofWithoutEdges($destination)?->size !== $copied->size) {
             return Result::fileSystemFailure(sprintf('%s: the copy at %s is not complete.', LogText::name($options->label), $destination))
@@ -337,6 +350,7 @@ class FileTransfer
         if ($refusal !== null) {
             return Result::invalidArgumentFailure($refusal->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+        $this->moveNotice?->beforeFileMove($source, $destination);
         $compared = FileStamp::of($source);
         if ($compared === null || !$this->isStoppedMove($source, $destination)) {
             return Result::fileSystemFailure(sprintf('%s: %s does not hold the bytes of %s, so both stay.', LogText::name($options->label), $destination, $source))
@@ -618,6 +632,7 @@ class FileTransfer
         if ($guard !== null) {
             return $guard;
         }
+        $this->moveNotice?->beforeFileMove($source, $destination);
 
         $sameDevice = $this->deviceIdentity->sameDevice($source, dirname($destination));
         if ($sameDevice === false) {
@@ -651,6 +666,7 @@ class FileTransfer
         if ($refusal !== null) {
             return $refusal;
         }
+        $this->moveNotice?->beforeFileMove($link, $destination);
         if (!FilesystemLink::isLink($link)) {
             return Result::fileNotFoundFailure(LogText::name($options->label) . ': source is not a symbolic link: ' . $link)
                 ->withCategory(LogCategory::forClass(self::class));
@@ -733,6 +749,7 @@ class FileTransfer
         if ($refusal !== null) {
             return $refusal;
         }
+        $this->moveNotice?->beforeFolderMove($folder, $destination);
         if (FilesystemLink::isLink($folder) || !is_dir(WindowsLongPath::forPhp($folder))) {
             return Result::fileNotFoundFailure(LogText::name($options->label) . ': source is not a folder: ' . LogText::path($folder))->withCategory(LogCategory::forClass(self::class));
         }
@@ -1490,6 +1507,7 @@ class FileTransfer
         if ($refusal !== null) {
             return Result::invalidArgumentFailure($refusal->getMessage(), LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
         }
+        $this->moveNotice?->beforeFileMove($original, $newVersionPath);
         $phpNew = WindowsLongPath::forPhp($newVersionPath);
         clearstatcache(true, $phpNew);
         if (file_exists($phpNew) || is_link($phpNew)) {

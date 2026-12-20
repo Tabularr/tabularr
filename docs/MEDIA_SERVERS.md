@@ -943,7 +943,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Plex | `GET /library/sections/{key}/refresh?force=1`, Refresh All Metadata, removed | Sent until this change by Add to Plex | Metadata refresh of the whole section | Queued all 230 shows, ran 460 match jobs, and was busy 16 s. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders of titles the server holds | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, except for a change in place of its files, a file directly in the library's own folder, in Jellyfin a movie's folder, and in Emby a title folder that is another library's own folder, for the library that holds it | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
-| Jellyfin, Emby | `POST /Library/Media/Updated` with the one folder of a library that is the changed title's folder or lies in it | Once at the end of a run, for a title's folder that is a library's own folder, whether the library has that folder alone or others too, where no other library holds the title, and for a new, renamed, or gone title folder and in Jellyfin a movie's folder also where another library holds it | Library scan | Refreshed that one title and changed no other, for a series and a movie, also in a library whose other folder held 12 titles (lab guest 1580, 2026-12-20). |
+| Jellyfin, Emby | `POST /Library/Media/Updated` with the one folder of a library that is the changed title's folder or lies in it | Once at the end of a run, for a title's folder that is a library's own folder, whether the library has that folder alone or others too, where no other library holds the title, and for a new or renamed title folder and in Jellyfin a movie's folder also where another library holds it. A title folder that is gone and that another library holds is not asked for so, because the one library scan of that library reaches it | Library scan | Refreshed that one title and changed no other, for a series and a movie, also in a library whose other folder held 12 titles (lab guest 1580, 2026-12-20). |
 | Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
 
 Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
@@ -1029,6 +1029,68 @@ An analyze is neither and is never sent: an analyze of a moved show, or of each 
 one analysis per request in 0.06 to 0.24 s per item on already analyzed files and changed no
 subtitle.
 
+### What each app reads in a hidden folder
+
+Tabularr writes a file in a hidden folder beside its place, in `.tmp/` or, while files trade names,
+in a folder that ends in `.trading-names`, and an output can wait there for a decision for days. A
+hidden folder alone does not keep such a file out of Plex. A library scan of the whole library and a
+library scan of one folder can read different things, because Plex leaves a hidden folder out of
+the list of subfolders it walks into, and a library scan that names the hidden folder itself starts
+inside it. A program that watches a library for Plex, such as Autoscan, asks for exactly that scan for
+every file that appears. In either scan Plex leaves out each file whose own name starts with a dot.
+So `TempDirectoryNames::waitingName()` puts a dot in front of every such name, and
+`WaitingNamesAreUnreadTest` holds that a name Tabularr gives a file before it is in its place starts
+with a dot or has an ending no server reads.
+
+Measured on lab guest 1596 on 2026-12-20, in libraries of 60 series with 180 episodes, 60 movies, and
+40 albums, for a video, a song, a subtitle file, an NFO file, and a picture, while each was written
+over more than a minute, while it waited, and after a rename inside the folder. Every round also put a
+file into the title's own folder, and a server's answer counts only where it listed that file. The
+evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-12-20/`.
+
+| App | What made it read | A media name in `.tmp/` or a `.trading-names` folder | The same name with a dot in front |
+|---|---|---|---|
+| Plex 1.43.6.11212 | A library scan that names the hidden folder, sent by hand, and by Autoscan 1.4.0 as its inotify trigger sends one for every file that appears | Listed 28 s after a scan sent by hand, and 39 s after a rename inside the folder that Autoscan saw | Not listed |
+| Plex 1.43.6.11212 | A library scan of the title's folder, as Tabularr sends, or of the whole library | Not listed | Not listed |
+| Plex 1.43.6.11212 | Its own scheduled library scan, Scan My Library Periodically | Not listed | Not listed |
+| Plex 1.43.6.11212 | Scan My Library Automatically, with and without Run a Partial Scan When Changes Are Detected | Not listed | Not listed |
+| Jellyfin 10.11.11 | A library scan request that names the hidden folder, the file, or the title's folder, a library scan of everything, and its real time monitoring | Not listed | Not listed |
+| Emby 4.9.5.0 | The same as Jellyfin | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3, Lidarr 3.1.0 | A rescan of the title, and Manual Import of the title's folder | Not listed | Not listed |
+| Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
+| Lidarr 3.1.0 | Manual Import of the hidden folder itself | Offered | Not offered |
+
+The media servers gave the same answers for the same libraries on an NFS 4.2 share, whose files were
+written on the computer that serves it. Only Emby's own monitoring is not measured there, because it
+had not listed the file in the title's folder after 151 s either. An SMB share is not measured.
+
+None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
+staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
+characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under
+either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex, and a
+`.plexignore` with `*` did, but a file of that kind would have to be written into every `.tmp/` before
+the first file and would keep that folder from being removed when it empties.
+
+An output that waited under a media name before the dot came may be listed in Plex already, as a
+second version of the episode it is cut from or as the episode itself. It was measured with 60
+double episodes split by the code before the dot while Autoscan ran, and accepted or rejected by the
+code after it, so no file that waits has to be renamed at an update.
+
+| What happens to the waiting file | What Plex shows then |
+|---|---|
+| Accept | No entry from `.tmp/` is left when the run ends, because the library scan of the title's folder that Accept sends drops it, with Autoscan running or not. The episode keeps its rating key, watched mark, rating, and added date. |
+| Reject, or a run that replaces it, while Autoscan runs | The entry goes 36 to 54 s later, because Autoscan asks for a library scan of the folder that a file left too. |
+| Reject after Autoscan was stopped or told to leave `.tmp/` out | The entry stays, with no file behind it, until the next library scan of the title's folder or of the whole library, which drops it within 5 s. |
+| Any of them with Plex's Empty Trash Automatically After Every Scan off | The entry is marked unavailable until a person empties Plex's trash, as Plex keeps every file that went. |
+
+A run that split 60 double episodes, whose 240 outputs waited, made Autoscan ask each server for 84 to
+118 library scans of `.tmp/` folders in three runs, with its `minimum-age` at 10 s, and Plex listed none
+of the outputs once their names had the dot. With `'/\.(tmp|trash)(/|$)'` under `exclude` of its inotify trigger it asked for none. The
+manual's Staged Files page shows those lines.
+
+Reject sends Plex no library scan of its own for this, because it changes no library file, and only an
+output made before the dot can have an entry.
+
 ### No request reads a whole library
 
 A library scan of a library's own folder, or of a folder that holds one, walks everything in that
@@ -1085,7 +1147,10 @@ reader, which hold it for the end of a run.
   same holds for a movie (Jellyfin 10.11.11 and Emby 4.9.5, lab guest 1580, 2026-12-20). Where the
   title's folder is gone from the disk, Plex, Jellyfin, and Emby each went on listing the title in
   the library whose own folder it was, as they do for a drive that is away, while every other library
-  that held the title took it away.
+  that held the title took it away. So a gone title folder that another library holds is sent as the
+  one library scan of each library that holds it, and its own folder is not asked for, because
+  Jellyfin answered a library scan of that gone folder by reading the whole library that holds it
+  once more (`JellyfinFamilyNotifyClient::librariesReaching()`, lab guest 1580, 2026-12-20).
 - A Plex section whose own folder lies inside a changed title folder, as a library over one season
   folder of a series, is reached by no library scan of the title folder, because Plex reads that scan
   in the sections it is sent to. `PlexNotifyClient` sends that section one library scan of its own
@@ -1361,7 +1426,7 @@ user sees. `MediaServerWatchHistory` is the port, and Plex and the Jellyfin fami
 |---|---|
 | `WatchHistorySaver` | Reads each account's marks and writes a save. |
 | `WatchHistoryStore` | Lists, finds, prunes, and deletes the saves under `AppDataRoot::watchHistoryDir()`, and keeps the preview and the write log. |
-| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. |
+| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. The marks of an account that differ are read once more at the account's end, 2 seconds after its last write, before the report says that the server did not take them. |
 | `WatchWriteLog` | Notes each write of the app before and after it, per connection, so a later run knows its own plays and ratings. |
 | `WatchHistoryServers` | Names the connections that can be saved. |
 

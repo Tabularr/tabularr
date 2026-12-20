@@ -27,6 +27,7 @@ use PHPUnit\Framework\TestCase;
 use SQLite3;
 use Tests\Support\AssertsResults;
 use Tests\Support\PrepareRecordingSqliteConnection;
+use Tests\Support\Tasks\StoredRuns;
 
 /**
  * The unit rows of a run that reports by season or title: written in the run's order, named on
@@ -57,7 +58,8 @@ final class JobReportUnitRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE staged_outputs (id INTEGER PRIMARY KEY AUTOINCREMENT, job_id INTEGER NOT NULL, media_file_id INTEGER NOT NULL, outputs_json TEXT NOT NULL)');
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrashCopiesDdl());
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrackRevertsDdl());
-        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_paths_json TEXT, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT)");
+        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT)");
+        StoredRuns::open($this->db);
         $this->db->exec("INSERT INTO jobs (id, task_key) VALUES (1, 'test'), (2, 'test')");
         $this->db->exec('CREATE TABLE media_entry_items(media_entry_id INTEGER, media_item_id INTEGER)');
         $this->db->exec('CREATE TABLE media_entries(id INTEGER PRIMARY KEY, media_volume_id INTEGER)');
