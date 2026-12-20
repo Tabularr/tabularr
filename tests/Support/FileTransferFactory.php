@@ -30,6 +30,7 @@ use App\Library\Rename\RenamedNameFitter;
 use App\Library\Rename\SidecarFiles;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FixedWritePolicy;
+use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\Files\ScriptedSourceFileTransfer;
 use Tests\Support\Files\SourceRefusingFileTransfer;
 
@@ -419,6 +420,12 @@ final class FileTransferFactory
                 : null,
             static function (int $seconds): void {},
         );
+    }
+
+    /** A same-device engine on a share that shows a name a killed rename took, see {@see FormerNamesShowingFileTransfer}. */
+    public static function showingFormerNames(): FormerNamesShowingFileTransfer
+    {
+        return new FormerNamesShowingFileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker());
     }
 
     /**

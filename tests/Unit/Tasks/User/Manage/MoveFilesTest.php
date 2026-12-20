@@ -382,6 +382,23 @@ final class MoveFilesTest extends TestCase
         self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
     }
 
+    /** An undo right after a killed move finds the file at both names on a share, and moves it back. */
+    public function testAFileAShareStillShowsWhereItGoesBackToIsMoved(): void
+    {
+        $src = $this->makeFile('src/a.mkv');
+        $destDir = $this->tmp . '/dest';
+        mkdir($destDir, 0777, true);
+        $transfer = FileTransferFactory::showingFormerNames();
+        $transfer->show($destDir . '/a.mkv', $src);
+        $this->seed($destDir, $src);
+
+        $result = $this->task(transfer: $transfer)->processItem($this->taskRunFile($src));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertFileDoesNotExist($src);
+        self::assertSame('content', file_get_contents($destDir . '/a.mkv'));
+    }
+
     /**
      * A run that ended between the rename aside of the source and its delete left the whole source
      * under a finishing name beside its copy. The next run gives it its name back and finishes the

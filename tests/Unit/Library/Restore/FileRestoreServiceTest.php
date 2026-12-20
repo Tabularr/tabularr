@@ -838,6 +838,28 @@ final class FileRestoreServiceTest extends TestCase
         self::assertSame('ORIGINAL', file_get_contents($this->libraryDir . '/a.mkv'));
     }
 
+    /** A share shows the trash copy at the name it left for a minute after the restore was killed in its move. */
+    public function testARestoreWhoseTrashCopyAShareStillShowsIsFinishedByTheNextOne(): void
+    {
+        $db = $this->freshDb();
+        $itemId = $this->seedChain($db, $this->tempDir . '/Series/Show');
+        $trashedPath = $this->trashDir . '/MoveToTrash/a.mkv';
+        mkdir(dirname($trashedPath), 0777, true);
+        file_put_contents($trashedPath, 'ORIGINAL');
+        touch($trashedPath, 1_700_000_000);
+        $fileId = $this->insertFile($db, $itemId, $this->libraryDir . '/a.mkv', deletedAt: $this->now, reason: DeleteReason::TRASHED, trashedPath: $trashedPath);
+        rename($trashedPath, $this->libraryDir . '/a.mkv');
+        $transfer = FileTransferFactory::showingFormerNames();
+        $transfer->show($trashedPath, $this->libraryDir . '/a.mkv');
+
+        $result = $this->service($transfer)->restore($fileId, TrashFolder::of('FileRestoreSystemTask'));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertNull($this->row($db, $fileId)['deleted_at']);
+        self::assertSame('ORIGINAL', file_get_contents($this->libraryDir . '/a.mkv'));
+        self::assertSame([], glob($this->trashDir . '/FileRestoreSystemTask/*') ?: [], 'The file is not moved aside for itself.');
+    }
+
     /**
      * A restore stopped after its move had not put back the NFO files trashed with the video yet,
      * so the run that finishes it puts them back.

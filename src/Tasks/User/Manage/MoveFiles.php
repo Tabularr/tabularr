@@ -264,6 +264,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($putBack->isFailure()) {
                 return Result::fileSystemFailure('Could not move the file')->withCause($putBack);
             }
+            $this->fileTransfer->forgetFormerName($realPath, $newPath);
         }
 
         if (is_link(WindowsLongPath::forPhp($realPath))) {

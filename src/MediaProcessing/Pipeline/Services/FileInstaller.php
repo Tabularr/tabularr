@@ -208,6 +208,7 @@ class FileInstaller
             return $plannedResult;
         }
         $planned = $plannedResult->getValue();
+        $this->fileTransfer->forgetFormerName($tempFile, $planned->path);
         if (!is_file(WindowsLongPath::forPhp($tempFile)) && is_file(WindowsLongPath::forPhp($planned->path))) {
             return Result::successWithString($planned->path, 'Already in place: ' . LogText::path($planned->path), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -304,6 +305,7 @@ class FileInstaller
         if (!is_file(WindowsLongPath::forPhp($joinedPath))) {
             return Result::fileSystemFailure('The joined file is not at ' . LogText::path($joinedPath) . ', so part 1 stays where it is.')->withCategory(LogCategory::forClass(self::class));
         }
+        $this->fileTransfer->forgetFormerName($originalPath, $trashFile);
         $linked = false;
         if (is_file(WindowsLongPath::forPhp($originalPath))) {
             // The other names keep the trashed part, so the joined file is the extra copy.

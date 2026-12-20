@@ -77,24 +77,48 @@ final class JoinInstallStoppedTest extends TestCase
         file_put_contents($this->folder . '/.tmp/joined.srt', self::JOINED['Movie (1999) [MBv1].en.srt']);
     }
 
-    /** @return iterable<string, array{int, bool}> */
+    /** @return iterable<string, array{int, bool, bool}> */
     public static function stops(): iterable
     {
         foreach ([true, false] as $sameDevice) {
             foreach (range(0, 7) as $moves) {
-                yield sprintf('after %d moves, trash on %s', $moves, $sameDevice ? 'the same disk' : 'another disk') => [$moves, $sameDevice];
+                yield sprintf('after %d moves, trash on %s', $moves, $sameDevice ? 'the same disk' : 'another disk') => [$moves, $sameDevice, false];
             }
+        }
+        foreach (range(1, 7) as $moves) {
+            yield sprintf('after %d moves, on a share that shows the former names', $moves) => [$moves, true, true];
         }
     }
 
+    /**
+     * The engine of the Accept or the Reject after the stop, on a share that still shows each file the
+     * install moved at the name it had, or on a disk that does not.
+     *
+     * @param list<StagedFile> $files
+     */
+    private function afterTheStop(array $files, bool $showsFormerNames): FileTransfer
+    {
+        if (!$showsFormerNames) {
+            return FileTransferFactory::sameDevice();
+        }
+        $transfer = FileTransferFactory::showingFormerNames();
+        foreach ($files as $file) {
+            if (!is_file($file->tempPath) && is_file($file->finalPath)) {
+                $transfer->show($file->tempPath, $file->finalPath);
+            }
+        }
+
+        return $transfer;
+    }
+
     #[DataProvider('stops')]
-    public function testAcceptFinishesAJoinStoppedAtAnyMove(int $moves, bool $sameDevice): void
+    public function testAcceptFinishesAJoinStoppedAtAnyMove(int $moves, bool $sameDevice, bool $showsFormerNames): void
     {
         $files = $this->files();
         $this->stop($files, $moves, $sameDevice);
 
         $original = new TaskRunFile($this->folder . '/Movie (1999) - cd1.avi');
-        $result = $this->installer(FileTransferFactory::sameDevice())->install($files, $original);
+        $result = $this->installer($this->afterTheStop($files, $showsFormerNames))->install($files, $original);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(self::JOINED, $this->folderContents());
@@ -109,12 +133,12 @@ final class JoinInstallStoppedTest extends TestCase
     }
 
     #[DataProvider('stops')]
-    public function testRejectPutsBackEveryPartOfAJoinStoppedAtAnyMove(int $moves, bool $sameDevice): void
+    public function testRejectPutsBackEveryPartOfAJoinStoppedAtAnyMove(int $moves, bool $sameDevice, bool $showsFormerNames): void
     {
         $files = $this->files();
         $this->stop($files, $moves, $sameDevice);
 
-        $left = $this->undo(FileTransferFactory::sameDevice())->undo($files);
+        $left = $this->undo($this->afterTheStop($files, $showsFormerNames))->undo($files);
 
         self::assertSame([], $left);
         self::assertSame(self::ORIGINAL, $this->folderContents());

@@ -192,6 +192,7 @@ class FileRestoreService
         // A restore that ended while it finished a stopped move left the trash copy under another
         // name beside its old one, and it takes its name back here, so the resolver finds it.
         if (!$this->runOptions->isDryRun() && $version->trashedPath !== null && $version->trashedPath !== '') {
+            $this->fileTransfer->forgetFormerName($version->trashedPath, $destination);
             $this->fileTransfer->putBackSetAsideSource($version->trashedPath, new TransferOptions(preserveMtime: true, label: 'restore'))
                 ->log($this->resultHandler, __METHOD__);
         }

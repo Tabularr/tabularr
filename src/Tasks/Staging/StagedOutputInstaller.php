@@ -104,6 +104,7 @@ class StagedOutputInstaller
             )->withCause($fitted)->withCategory(LogCategory::forClass(self::class));
         }
         $files = $fitted->getValue();
+        $this->forgetFormerNames($files);
         $changed = self::changedSource($files);
         if ($changed !== null) {
             $made = array_any($files, static fn(StagedFile $file): bool => $file->role === StagedFileRole::Joined)
@@ -457,6 +458,21 @@ class StagedOutputInstaller
         return $folders;
     }
 
+    /**
+     * Has a share forget each name an install that stopped moved one of these files from, before an
+     * install, an Accept, or a Reject reads from the names how far that install came.
+     *
+     * @param list<StagedFile> $files
+     */
+    public function forgetFormerNames(array $files): void
+    {
+        foreach ($files as $file) {
+            if ($file->finalPath !== '') {
+                $this->fileTransfer->forgetFormerName($file->tempPath, $file->finalPath);
+            }
+        }
+    }
+
     /** Whether the file is a join's part that goes to the trash: a later part, a part's subtitle, or part 1. */
     private static function goesWithTheJoin(StagedFile $file): bool
     {
@@ -510,6 +526,8 @@ class StagedOutputInstaller
     /**
      * Whether a joined part that is still in its folder also has a copy at its trash path, which
      * a run that was cut off left there. The copy keeps the part's time until the part is gone.
+     * A share can show a part at both paths after its rename to the trash was cut off, and that one
+     * file is no copy, because a caller deletes the copy.
      */
     public static function isCopiedAhead(StagedFile $file): bool
     {
@@ -518,6 +536,7 @@ class StagedOutputInstaller
         }
         // A copy is another file, so its size and time are compared and its identity is not.
         return is_file(WindowsLongPath::forPhp($file->tempPath))
+            && !FileTransfer::isSameInode($file->tempPath, $file->finalPath)
             && (new FileStamp($file->sourceSize, $file->sourceMtime ?? -1))->matches(FileStamp::ofWithoutEdges($file->finalPath));
     }
 

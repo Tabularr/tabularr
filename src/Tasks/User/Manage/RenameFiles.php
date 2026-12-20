@@ -1051,6 +1051,14 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         if ($named instanceof Result) {
             return $named;
         }
+        if ($plan->undoOf > 0 && !$this->runOptions->isDryRun()) {
+            // The rename it undoes, or an undo before it, may have stopped in the middle, and a share
+            // can then show the file at both names.
+            $this->fileTransfer->forgetFormerName($realPath, $named->newPath());
+            if (!is_file(WindowsLongPath::forPhp($realPath))) {
+                return ItemResult::skippedReason(TaskSkip::of(self::UNDO_MOVED_REASON))->withCategory($logCategory);
+            }
+        }
         if ($this->trades->isTaken($realPath, $named->newPath())) {
             if (!$plan->numberConflicts) {
                 $this->logger->info('The target name is already in use, so the file is skipped.', $logCategory);

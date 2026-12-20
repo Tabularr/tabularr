@@ -40,6 +40,7 @@ use App\Tasks\User\Rename\EpisodeRenameRunFactory;
 use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
+use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
@@ -61,6 +62,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     private string $folder;
     private OwedSidecarMoveRepository $owed;
     private TaskResultRepository $results;
+    private ?FormerNamesShowingFileTransfer $transfer = null;
 
     #[\Override]
     protected function setUp(): void
@@ -114,6 +116,20 @@ final class UndoAfterAStoppedRenameTest extends TestCase
         self::assertSame(['Show - S01E01 Old.en.srt', 'Show - S01E01 Old.mkv'], $this->names());
     }
 
+    /** A share shows the video at its old name for a minute after the rename was killed, and the Undo gives it that name. */
+    public function testAnUndoGivesBackANameTheShareStillShows(): void
+    {
+        $this->files(['Show - S01E01 New.mkv']);
+        $this->transfer = FileTransferFactory::showingFormerNames();
+        $this->transfer->show($this->folder . '/Show - S01E01 Old.mkv', $this->folder . '/Show - S01E01 New.mkv');
+
+        $this->runTheUndo(['version' => 1, 'mode' => 'explicit', 'undo_of' => self::STOPPED_JOB, 'preserve_subtitle_tags' => false, 'entries' => [
+            ['media_file_id' => 1, 'path' => $this->folder . '/Show - S01E01 New.mkv', 'new_name' => 'Show - S01E01 Old.mkv'],
+        ]]);
+
+        self::assertSame(['Show - S01E01 Old.mkv'], $this->names());
+    }
+
     /**
      * Runs the Undo as its run does: the stopped run's sidecars follow their video first, see
      * {@see \App\Tasks\Batch\Processors\BatchProcessor}, and then Rename Files renames by the plan.
@@ -158,7 +174,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             new ResultHandler($this->logger),
             $registry,
             self::createStub(LibraryChangeBroadcaster::class),
-            FileTransferFactory::sameDevice(),
+            $this->transfer ?? FileTransferFactory::sameDevice(),
             self::createStub(TemplateContextSource::class),
             $policy,
             new RenameEditEngine($policy, new RenameRuleEngine()),
