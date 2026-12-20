@@ -261,7 +261,7 @@ class HlsProcessSupervisor
 
     /**
      * Stops a running PID using best-effort platform commands, and waits until it has ended, at most
-     * twice {@see PosixStop::GRACE_SECONDS}.
+     * twice {@see \App\Config\SettingsRegistry::PROCESS_END_GRACE_SECONDS}.
      *
      * FFmpeg itself is killed at once. Asked to end, it first writes out the segment it is in, which
      * took it 90 to 580 ms on a Debian 13 guest, and nobody wants that segment: a closed player's
