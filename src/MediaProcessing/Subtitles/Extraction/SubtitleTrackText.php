@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Process\CommandRunner;
@@ -90,21 +91,31 @@ class SubtitleTrackText
         return Result::successWithString($this->commands->stdout());
     }
 
-    /** @return Result<string> */
+    /**
+     * Each read has a folder of its own, because the web server answers several requests in one
+     * process, and the extractor names its file by the track alone.
+     *
+     * @return Result<string>
+     */
     private function readMatroska(string $path, int $ordinal, bool $onFileClock): Result
     {
-        $extracted = $this->extractor->extractTrack($path, $ordinal, rtrim($this->tempPaths->getProcessTempDir(), '/\\'), $onFileClock)->log($this->resultHandler, __METHOD__);
-        if ($extracted->isFailure()) {
-            return self::unreadable($ordinal, $extracted);
-        }
-        $file = $extracted->getValue();
-        $bytes = is_file(WindowsLongPath::forPhp($file)) ? (int) @filesize(WindowsLongPath::forPhp($file)) : 0;
-        $text = $bytes > SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES ? false : @file_get_contents(WindowsLongPath::forPhp($file));
-        if (is_file(WindowsLongPath::forPhp($file))) {
-            @unlink(WindowsLongPath::forPhp($file));
-        }
+        $folder = $this->tempPaths->newWorkDirectory('track-text');
+        try {
+            $extracted = $this->extractor->extractTrack($path, $ordinal, $folder, $onFileClock)->log($this->resultHandler, __METHOD__);
+            if ($extracted->isFailure()) {
+                return self::unreadable($ordinal, $extracted);
+            }
+            $file = $extracted->getValue();
+            $bytes = is_file(WindowsLongPath::forPhp($file)) ? (int) @filesize(WindowsLongPath::forPhp($file)) : 0;
+            $text = $bytes > SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES ? false : @file_get_contents(WindowsLongPath::forPhp($file));
 
-        return $text === false ? self::unreadable($ordinal) : Result::successWithString($text);
+            return $text === false ? self::unreadable($ordinal) : Result::successWithString($text);
+        } finally {
+            foreach (array_diff(@FolderListing::scan($folder) ?: [], ['.', '..']) as $name) {
+                @unlink(WindowsLongPath::forPhp($folder . '/' . $name));
+            }
+            @rmdir(WindowsLongPath::forPhp($folder));
+        }
     }
 
     /**

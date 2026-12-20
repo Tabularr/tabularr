@@ -63,6 +63,26 @@ final class SubtitleTrackTextTest extends TestCase
         self::assertSame([], array_values(array_filter(iterator_to_array($left, false), static fn(mixed $file): bool => $file instanceof \SplFileInfo && $file->isFile())));
     }
 
+    /**
+     * The web server answers several requests in one process, so two reads at once share its temp
+     * folder. The same track number of two videos is one file name, so each read needs a folder of
+     * its own, or one read deletes the other's file or gives its text.
+     */
+    public function testTwoReadsAtOnceNeverWriteToOneFile(): void
+    {
+        $reader = $this->reader();
+        self::assertTrue($reader->read('/tv/.tmp/copy.mkv', 2, 'srt')->isSuccess());
+        self::assertTrue($reader->read('/tv/.tmp/other.mkv', 2, 'srt')->isSuccess());
+
+        $outputs = array_map(static fn(array $argv): string => explode(':', $argv[3], 2)[1], $this->trackCommands);
+        self::assertCount(2, $outputs);
+        self::assertSame(basename($outputs[0]), basename($outputs[1]));
+        self::assertNotSame(dirname($outputs[0]), dirname($outputs[1]));
+        foreach ($outputs as $output) {
+            self::assertDirectoryDoesNotExist(dirname($output), 'A read takes its folder away.');
+        }
+    }
+
     public function testAnMp4TrackIsReadAsFfmpegWritesItBack(): void
     {
         self::assertSame(self::SRT, $this->read('/tv/.tmp/copy.mp4', 2));

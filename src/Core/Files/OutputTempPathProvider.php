@@ -25,7 +25,7 @@ use App\Core\Utils\SettingsPath;
  * for mediainfo and ffprobe list files and for command wrappers. Those belong under the
  * data root because they are small, are not media, and are installed nowhere.
  *
- * The default placement writes `.tmp/<stem>.<8 hex>.<ext>` beside the source, and a `custom`
+ * The default placement writes `.tmp/.<stem>.<8 hex>.<ext>` beside the source, and a `custom`
  * placement writes it in the `.tmp/` of `temp_dir`, which can be a folder people keep other
  * files in. Beside makes the
  * install a rename rather than a cross-device copy, because on the `.deb`, the Docker
@@ -34,8 +34,9 @@ use App\Core\Utils\SettingsPath;
  * install itself needs anyway.
  *
  * The real extension is always last, because ffmpeg reads the container off the name. The
- * eight hex characters before it say the file is not one anybody meant to keep, and the
- * hidden directory is what keeps it out of the index.
+ * eight hex characters before it say the file is not one anybody meant to keep. The hidden
+ * directory keeps the file out of Tabularr's own index, and the dot that starts the file's name
+ * keeps Plex from listing it, which {@see TempDirectoryNames::waitingName()} explains.
  *
  * The free-space check happens here, when the path is handed out, rather than when the
  * write fails. On an install whose data volume is smaller than one remux output that is
@@ -326,10 +327,10 @@ class OutputTempPathProvider
     }
 
     /**
-     * `<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name.
+     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name.
      *
      * The stem's own extension is dropped rather than kept, so a source called
-     * `Movie.2020.mkv` yields `Movie.2020.a1b2c3d4.mkv` and not something with two.
+     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two.
      */
     private function nameFor(string $sourcePath, ?string $extension): string
     {
@@ -339,7 +340,7 @@ class OutputTempPathProvider
 
         // A source with no extension at all is rare but real, and a trailing dot would be
         // a worse name than none.
-        return FittedFileName::fit('', $stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
+        return TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
     }
 
     /**
