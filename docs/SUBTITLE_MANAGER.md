@@ -623,7 +623,8 @@ selected rows. Duration, Gap, and Chars/sec are measured in the page from each c
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
 listener on the document steps the unit of a time box under the caret, and the stepped time reaches
 the undo history as one change when the box loses the focus. Set In and Set Out act on exactly one
-selected cue while the video shows. Download is a link to `/ui/subtitles/source-file` with
+selected cue while the video shows. A double-click on a row, outside its boxes, plays the video from
+the cue's start, as a click on the cue's number does. Download is a link to `/ui/subtitles/source-file` with
 `download=1`, so it serves the file as last saved, a waiting staged file included.
 
 ### The waveform of the Edit step
@@ -663,14 +664,35 @@ Prune History and Logs drops kept waveforms under the two settings of the speech
 same step, and `AudioReadingSpace` holds the waveforms and the speech profiles together to Most
 Space for Audio Readings, the least recently used of either first.
 
-The strip shows a box for each cue on one of two rows, the second for a cue that starts before
-the one on the first row ends, so overlapping cues stay whole. The rows and the view are kept while
-a box is dragged, so the strip never jumps, and the view moves only when the person scrolls, zooms,
-or moves the frame on the line under the strip. A drag writes its times into the cue's row as it
+The strip shows a box for each cue on one row. A subtitle with a cue that starts before the one on
+the first row ends has a second row for such cues, so overlapping cues stay whole. The rows are
+counted over the whole subtitle and change only when a box is let go, so the strip keeps its height
+while it scrolls and while a box is dragged. A drag past an edge of the strip scrolls it for as long
+as the pointer rests there, faster the further out it is, up to four views a second, and the box
+keeps to the pointer. A drag writes its times into the cue's row as it
 goes and is taken by the Edit step as one change when the box is let go, through the handlers the
 step gives `onStrip()`, and a click on a box selects its row through `clickSelection()`. The strip
 is kept when step 2 is drawn again, as the video is, so its view and the sound it fetched last
 while the dialog is open.
+
+`subtitle-step-follow` tells the Edit step the video's time for every frame while the video plays,
+from a clock that closes in on the video's own time, because `timeupdate` comes only a few times a
+second. The Edit step marks the rows and the boxes of the cues being spoken, with `.is-playing`,
+which is apart from the selection, and `subtitle-step-waveform` and `subtitle-step-cue-list` move the
+strip and the table. Play and a move of the video start following. A person's scroll of
+either, or a click that moves one of them, stops it through `movedByPerson()`, until the next Play or
+the next move of the video, while a zoom keeps following around the playhead. A dragged box and a cursor in a box of a row hold both views still. Auto
+Scroll, stored as `subtitle_manager.auto_scroll`, turns off following and the centering of a clicked
+cue, and leaves the marks.
+
+Following costs little because the strip moves what it has drawn. The canvas and the boxes reach half
+a view past each side and shift under the view, and they are drawn again only when the view leaves
+them. Three rules keep the browser from going through every row of the table for each frame: the
+table has `contain: paint`, the words that say which time the strip shows have a place and a size of
+their own, and the playhead's `hidden` is written only when it changes. On a subtitle of 3,000 cues,
+in Chrome on a Windows computer with a 120 Hz screen on 2026-12-19, ten seconds of playback drew about
+1,160 frames at the widest zoom, of which 8 came more than 25 ms after the one before, with Auto
+Scroll on and off alike. At the closest zoom 15 to 17 did with Auto Scroll on and 10 with it off.
 
 ## Label
 
@@ -1933,7 +1955,9 @@ what cannot be a partial.
 | `diff-view.js` | Every diff's folds and their reveals, Surrounding cues, Changes only, and the kind chips, kept apart per scope |
 | `subtitle-diff.js` | Keep and Remove, the Only with changes switch, and the analysis of every selected subtitle in Clean, Fix, and Cover |
 | `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |
-| `subtitle-step-layout.js` | Step 2's video size, and the list that folds to a rail |
+| `subtitle-step-layout.js` | Step 2's video size, the Auto Scroll switch of the Edit step, and the list that folds to a rail |
+| `subtitle-step-follow.js` | Whether the Edit step follows its playing video, and the video's time for every frame |
+| `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video |
 | `subtitle-audio.js` | The audio track menu of both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
@@ -1995,7 +2019,7 @@ diff that is off counts the cues it hides, whose changes still apply, and a diff
 are all hidden says it in their place. *Only with changes* counts the unchanged subtitles it
 hides. They keep their check marks, and the box over the list covers the ones that show.
 
-Clean, Fix, Basic Sync, Convert, and Cover draw one frame, `.sm-vl`, around their video. The
+Clean, Fix, Edit, Basic Sync, Convert, and Cover draw one frame, `.sm-vl`, around their video. The
 size switch ends the title row, in a cell of its own, so it stays in one place at every size.
 
 | Size | Video | Controls | Options |
@@ -2007,7 +2031,10 @@ size switch ends the title row, in a cell of its own, so it stays in one place a
 - The sizes are fixed, and the cues take the room a wider or taller window adds. A panel under
   900 px wide puts a 240 px or 320 px video over the cues, and one under 520 px tall shows Large
   at 360 px.
-- Clean, Fix, Basic Sync, and Convert share the size stored as `subtitle_manager.video_size`.
+- Edit has no options, and its controls are its buttons, so the cues and the waveform get the
+  height the buttons would take over them. Beside a Large video the waveform takes the height the
+  buttons leave. It stays over the cues at Small and Hidden.
+- Clean, Fix, Edit, Basic Sync, and Convert share the size stored as `subtitle_manager.video_size`.
   Cover keeps `subtitle_manager.cover_video_size`, because its box is dragged on the picture. An
   empty value is the action's own size: Small for Fix and Convert, Large for Cover, and Hidden
   for Clean and Basic Sync.

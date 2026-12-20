@@ -24,6 +24,11 @@
  * Show Waveform draws the video's sound above the table with a box for each cue, in
  * `app/subtitle-step-waveform`, whose clicks select rows as the rows do and whose drags are
  * changes taken here, one for each drag, as the row's own times are.
+ *
+ * While the video plays, the cues on screen carry a playing mark on their rows and their boxes,
+ * which is never the selection, and with Auto Scroll on the waveform and the table follow the video,
+ * at the times `app/subtitle-step-follow` tells. Auto Scroll also brings the box of a clicked row and
+ * the row of a clicked box into view.
  */
 
 import {registerActions} from "app/actions";
@@ -33,19 +38,21 @@ import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
 import {clickSelection, cuesOf, focusKey, requestStepRender, setCues} from "app/subtitle-step-table";
 import {stepPlayer, useSubtitles} from "app/subtitle-step-player";
-import {VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
-import {dragged, onStrip, paintWave, paintWaveSelection} from "app/subtitle-step-waveform";
+import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
+import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
+import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
+import {dragged, isDraggingBox, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 
 /**
  * A cue of the file as the server reads it, with the key Edit Subtitle Files finds it by.
  *
  * `checked` is the selection, which the rows' checkboxes show, `anchor` the row a Shift-click
  * selects from, and `current` the cue a person is in, by a click on its row or the focus in one
- * of its boxes, which Split, Merge, and Insert act on.
+ * of its boxes, which Split, Merge, and Insert act on. `shown` is the list the table draws.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[]}} Model
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
  */
@@ -292,6 +299,23 @@ export function moveTimeCaret(text, caret, direction) {
 }
 
 /**
+ * The cues on screen at a time of the video, which is never the case at the moment a cue ends.
+ *
+ * @param {{start: number, end: number}[]} cues in the order of their starts
+ * @param {number} ms
+ * @returns {number[]} their indexes
+ */
+export function playingAt(cues, ms) {
+    const found = [];
+    for (let index = 0; index < cues.length && cues[index].start <= ms; index++) {
+        if (ms < cues[index].end) {
+            found.push(index);
+        }
+    }
+    return found;
+}
+
+/**
  * Sorts the cues by their starts, keeping the order of cues that start together.
  *
  * @param {EditedCue[]} cues
@@ -412,8 +436,10 @@ export function sameAsFile(cues, original) {
  * Draws the Edit panel: the person's list where the page holds one, else the file's own.
  *
  * @param {HTMLElement} root the modal
+ * @param {number} [scrolled] where the list was scrolled before the step was drawn again, which an
+ *   empty list cannot be told before its rows are in it
  */
-export function paintEdit(root) {
+export function paintEdit(root, scrolled = 0) {
     const script = root.querySelector("[data-edit-cues]");
     if (!(script instanceof HTMLElement)) {
         return;
@@ -429,9 +455,9 @@ export function paintEdit(root) {
     const original = fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key}));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: []});
     }
-    paintTable(root, key);
+    paintTable(root, key, scrolled);
 }
 
 /**
@@ -482,14 +508,16 @@ function rowContent(cue, warnings) {
  *
  * @param {HTMLElement} root
  * @param {string} key
+ * @param {number} [scrolled] where a list drawn from nothing is scrolled to
  */
-function paintTable(root, key) {
+function paintTable(root, key, scrolled = 0) {
     const model = models.get(key);
     const host = root.querySelector("[data-edit-table]");
     if (!model || !(host instanceof HTMLElement)) {
         return;
     }
     const cues = listOf(key);
+    model.shown = cues;
     const warnings = cueWarnings(cues);
     const measures = cueMeasures(cues);
     const drawn = host.querySelector(":scope > table.sm-edit-table");
@@ -497,6 +525,9 @@ function paintTable(root, key) {
         patchRows(drawn.tBodies[0], cues, warnings, measures);
     } else {
         host.replaceChildren(tableOf(key, cues, warnings, measures));
+        if (scrolled > 0) {
+            host.scrollTop = scrolled;
+        }
     }
     paintSelection(root, model);
     paintWarnings(root, warnings);
@@ -504,6 +535,7 @@ function paintTable(root, key) {
     paintDownload(root, key);
     useSubtitles(root, [{kind: "text", text: srtOf(cues)}]);
     paintWave(root, key, cues, model.checked);
+    paintPlaying(root, playingAt(cues, videoMs(root) ?? -1), true);
     if (focusAfterPaint !== null) {
         const {index, field} = focusAfterPaint;
         focusAfterPaint = null;
@@ -513,9 +545,58 @@ function paintTable(root, key) {
             ?? host.querySelector(`[data-edit-row="${Math.max(0, model.current)}"] .sm-edit-play`);
         if (target instanceof HTMLElement) {
             target.focus({preventScroll: true});
-            target.scrollIntoView({block: "nearest"});
+            // The focus a change gives back to a row never pulls the list away from the video.
+            if (target === button || !isFollowing(root)) {
+                target.scrollIntoView({block: "nearest"});
+            }
         }
     }
+}
+
+/**
+ * The cues marked as being spoken, the rows that carry the mark, and whether the list follows them.
+ *
+ * @type {WeakMap<HTMLElement, {cues: number[], rows: Element[], follows: boolean}>}
+ */
+const spoken = new WeakMap();
+
+/**
+ * Marks the rows and the boxes of the cues being spoken. The mark is the video's alone, so it
+ * changes neither the selection nor the cue a person is in.
+ *
+ * @param {HTMLElement} root
+ * @param {number[]} cues their indexes
+ * @param {boolean} [drawn] whether the table was drawn again, so its rows may have moved
+ * @returns {number[]} the cues whose speech began since the last mark
+ */
+function paintPlaying(root, cues, drawn = false) {
+    const last = spoken.get(root) ?? {cues: [], rows: [], follows: false};
+    const began = cues.filter((index) => !last.cues.includes(index));
+    if (!drawn && began.length === 0 && cues.length === last.cues.length) {
+        return [];
+    }
+    last.rows.forEach((row) => {
+        row.classList.remove("is-playing");
+        row.removeAttribute("aria-current");
+    });
+    last.cues = cues;
+    last.rows = cues.map((index) => rowAt(root, index)).filter((row) => row !== null);
+    last.rows.forEach((row) => {
+        row.classList.add("is-playing");
+        row.setAttribute("aria-current", "true");
+    });
+    spoken.set(root, last);
+    paintWavePlaying(root, cues);
+    return began;
+}
+
+/**
+ * @param {HTMLElement} root
+ * @param {number} index
+ * @returns {HTMLElement | null} the row of a cue
+ */
+function rowAt(root, index) {
+    return root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`);
 }
 
 /**
@@ -1116,6 +1197,7 @@ registerActions({
         }
         player.seek(cue.start / 1000);
         player.play();
+        followVideo(at.root);
     },
     "subtitles.edit-check-all": (element) => {
         const at = context(element);
@@ -1274,7 +1356,11 @@ onStrip({
         at.model.anchor = clickSelection(at.model.checked, at.model.anchor, index, mods, at.cues.map((_, position) => position));
         at.model.current = index;
         paintSelection(root, at.model);
-        root.querySelector(`[data-edit-table] [data-edit-row="${index}"]`)?.scrollIntoView({block: "nearest"});
+        const list = root.querySelector("[data-edit-table]");
+        const row = rowAt(root, index);
+        if (list instanceof HTMLElement && row && showRow(list, row, autoScroll(root) ? "center" : "nearest")) {
+            movedByPerson(root);
+        }
     },
     preview(root, index, start, end) {
         const at = context(root);
@@ -1320,6 +1406,41 @@ onStrip({
         const player = stepPlayer(root);
         if (player) {
             player.seek(ms / 1000);
+            followVideo(root);
+        }
+    },
+});
+
+// The waveform and the list follow the video. The list moves when a cue begins and keeps its place
+// between two cues and when a shorter cue over a longer one ends, so it never goes back and forth.
+onFollow({
+    held(root) {
+        const active = document.activeElement;
+        const typing = active instanceof Element && root.contains(active) && active.matches('[data-edit-row] [data-edit-field="text"], [data-edit-row] [data-edit-field="start"], [data-edit-row] [data-edit-field="end"]');
+        return typing || isDraggingBox(root);
+    },
+    tell(root, ms, how, dt) {
+        const cues = models.get(currentKey(root))?.shown;
+        const list = root.querySelector("[data-edit-table]");
+        if (!cues || !(list instanceof HTMLElement)) {
+            return;
+        }
+        moveWave(root, ms, how, dt);
+        const now = playingAt(cues, ms);
+        const began = paintPlaying(root, now);
+        const mark = spoken.get(root) ?? {cues: now, rows: [], follows: false};
+        // A list that begins to follow, or follows again, goes to the cue being spoken then.
+        const next = (how === "follow" && !mark.follows) || how === "show" ? now.at(-1) : began.at(-1);
+        const row = next === undefined ? null : rowAt(root, next);
+        mark.follows = how === "follow";
+        spoken.set(root, mark);
+        if (how === "follow") {
+            if (row) {
+                glideToRow(list, row);
+            }
+            glideList(list, dt);
+        } else if (how === "show" && row) {
+            showRow(list, row, "center");
         }
     },
 });
@@ -1343,9 +1464,13 @@ document.addEventListener("click", (event) => {
     at.model.anchor = clickSelection(at.model.checked, at.model.anchor, index, modifiers, order);
     at.model.current = index;
     paintSelection(at.root, at.model);
+    if (autoScroll(at.root)) {
+        showCue(at.root, index);
+    }
 });
 
-// A double-click on a row, outside its boxes, moves the video to the cue's start.
+// A double-click on a row, outside its boxes, plays the video from the cue's start, as the row's
+// number does.
 document.addEventListener("dblclick", (event) => {
     const found = rowEvent(event.target);
     if (!found || /** @type {Element} */ (event.target).closest("input, textarea, button, select, a, label") !== null) {
@@ -1361,6 +1486,8 @@ document.addEventListener("dblclick", (event) => {
         return;
     }
     player.seek(cue.start / 1000);
+    player.play();
+    followVideo(found.at.root);
 });
 
 // The measures follow what a person types in a row, before the change is taken.

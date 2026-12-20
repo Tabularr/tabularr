@@ -706,6 +706,9 @@ role offers gets a component token in `tokens.css`, never a mix in its own style
   Columns never take it, because they hide no rows. The edge is a 1px highlight line with no
   word beside it, a deliberate exception to the rule below, because the shorter list under it
   carries the meaning.
+- `--playhead` and `--playhead-content` mark where the video is in Edit Cues: the line on the
+  waveform, and the number and the box of the cue being spoken. They take the information blue,
+  because teal is the selection there and red says that something is wrong.
 - A media table row a task completed or updated shows its status badge as the solid
   highlight with `--accent-highlight-content`, because the reader's own run changed it.
 - `.filename-match` marks the top search's text terms in a media table filename, as a

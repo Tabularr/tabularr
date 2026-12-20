@@ -8,6 +8,7 @@ use App\Web\Config\Icon;
 use App\Web\Presenters\EmptyState;
 use App\Web\Presenters\FileIcon;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\ToggleSwitch;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
 
@@ -25,7 +26,7 @@ $ready = $panel['state'] === 'ready';
     <?php include __DIR__ . '/_subtitle-step-video-size.php'; ?>
 </div>
 <div class="sm-vl-frame">
-    <div class="sm-vl<?= $panel['focus'] === '' ? ' is-empty' : '' ?>" data-step-layout>
+    <div class="sm-vl sm-vl--edit<?= $panel['focus'] === '' ? ' is-empty' : '' ?>" data-step-layout>
         <?php if ($panel['focus'] === ''): ?>
             <div class="sm-vl-cues"><?= EmptyState::open(small: true, tag: 'p') ?>No subtitle can be edited. Check one on the left.<?= EmptyState::close('p') ?></div>
         <?php else: ?>
@@ -42,57 +43,71 @@ $ready = $panel['state'] === 'ready';
                 <script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-edit-cues data-key="<?= ViewEscape::escape($panel['focus']) ?>"><?= ViewEscape::jsonElement($panel['cues']) ?></script>
                 <div class="sm-vl-notes" data-edit-warnings aria-live="polite"></div>
                 <?php
-                // Edit keeps its toolbar above the cues at every video size, where Fix and Clean
-                // put their options under the video when it is Small, because these buttons act
-                // on the rows below them, while the options of Fix and Clean set one pass over
-                // the whole file. Keep the two apart. The waveform shares the toolbar's place, so
-                // it stands above the cues at every size too.
+                // The buttons act on the cues, so they are the step's controls, as those of Basic Sync
+                // and Cover are: under a Small video, beside a Large one, and above the cues with no
+                // video. What filters a list, such as the kinds of Fix and Clean, stays above it. They
+                // come before the cues here, so the Tab key reaches them without passing every row. Each
+                // group is short enough for the 320 px column of a Small video.
                 ?>
-                <div class="sm-vl-kinds sm-edit-head">
-                <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues">
-                    <span class="sm-edit-group">
-                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
-                        <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
-                    </span>
-                    <span class="sm-edit-group">
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-in" aria-keyshortcuts="Alt+I" data-tooltip="Select one cue to set its start to the video's time." disabled>Set In</button>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-out" aria-keyshortcuts="Alt+O" data-tooltip="Select one cue to set its end to the video's time." disabled>Set Out</button>
-                    </span>
-                    <span class="sm-edit-group">
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-insert" data-tooltip="Adds a cue at the video's time, or after the cue you are in when the video is not shown">Insert Cue</button>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-split" data-tooltip="Splits the cue you are in at the cursor in its text">Split at Cursor</button>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-merge" data-tooltip="Joins the cue you are in with the cue after it">Merge with Next</button>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-delete" data-tooltip="Deletes the checked cues, or the cue you are in when none is checked">Delete</button>
-                    </span>
-                    <span class="sm-edit-group">
-                        <label class="sm-edit-field">Seconds to Shift <input type="text" class="control control--sm sm-edit-shift" data-edit-shift inputmode="decimal" placeholder="+1.5" aria-label="Seconds to shift the checked cues by"></label>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-shift" data-tooltip="Moves the checked cues later, or earlier with a minus sign">Shift Checked Cues</button>
-                    </span>
-                    <span class="sm-edit-group">
-                        <input type="search" class="control control--sm sm-edit-find" data-edit-find placeholder="Find" aria-label="Text to find">
-                        <input type="text" class="control control--sm sm-edit-find" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
-                    </span>
-                    <?php
-                    // The file as it was last saved, a file that waits in Staged Files included, under
-                    // the name the list shows. Edits that are not saved yet are not in it, which the
-                    // editor's tooltip says while there are any.
-                    ?>
-                    <span class="sm-edit-group">
-                        <a class="btn btn--xs" href="/ui/subtitles/source-file?source=<?= ViewEscape::escape(rawurlencode($panel['focus'])) ?>&amp;download=1" download data-edit-download data-tooltip="Downloads <?= ViewEscape::escape($panel['name']) ?> as it was last saved"><?= Icon::Download->html() ?> Download</a>
-                    </span>
-                    <?php
-                    // Hidden until a person shows it, because the first time Tabularr reads the
-                    // whole video for it, which the tooltip says.
-                    ?>
-                    <span class="sm-edit-group">
-                        <button type="button" class="btn btn--xs" data-action="subtitles.edit-wave" aria-pressed="false" data-edit-wave-toggle
-                                data-tooltip="Draws the video's sound above the cues, with a box to drag for each cue"><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
-                    </span>
+                <div class="sm-vl-side">
+                    <div class="sm-vl-slot">
+                        <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
+                    </div>
+                    <div class="sm-vl-controls">
+                        <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues">
+                            <span class="sm-edit-group">
+                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
+                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-in" aria-keyshortcuts="Alt+I" data-tooltip="Select one cue to set its start to the video's time." disabled>Set In</button>
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-set-out" aria-keyshortcuts="Alt+O" data-tooltip="Select one cue to set its end to the video's time." disabled>Set Out</button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-insert" data-tooltip="Adds a cue at the video's time, or after the cue you are in when the video is not shown">Insert Cue</button>
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-delete" data-tooltip="Deletes the checked cues, or the cue you are in when none is checked">Delete</button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-split" data-tooltip="Splits the cue you are in at the cursor in its text">Split at Cursor</button>
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-merge" data-tooltip="Joins the cue you are in with the cue after it">Merge with Next</button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <label class="sm-edit-field">Seconds to Shift <input type="text" class="control control--sm sm-edit-shift" data-edit-shift inputmode="decimal" placeholder="+1.5" aria-label="Seconds to shift the checked cues by"></label>
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-shift" data-tooltip="Moves the checked cues later, or earlier with a minus sign">Shift Checked Cues</button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <input type="search" class="control control--sm sm-edit-find" data-edit-find placeholder="Find" aria-label="Text to find">
+                                <input type="text" class="control control--sm sm-edit-find" data-edit-replace placeholder="Replace with" aria-label="Text to put in its place">
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-find">Find Next</button>
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-replace">Replace All</button>
+                            </span>
+                            <?php
+                            // The file as it was last saved, a file that waits in Staged Files included, under
+                            // the name the list shows. Edits that are not saved yet are not in it, which the
+                            // editor's tooltip says while there are any.
+                            ?>
+                            <span class="sm-edit-group">
+                                <a class="btn btn--xs" href="/ui/subtitles/source-file?source=<?= ViewEscape::escape(rawurlencode($panel['focus'])) ?>&amp;download=1" download data-edit-download data-tooltip="Downloads <?= ViewEscape::escape($panel['name']) ?> as it was last saved"><?= Icon::Download->html() ?> Download</a>
+                            </span>
+                            <?php
+                            // Hidden until a person shows it, because the first time Tabularr reads the
+                            // whole video for it, which the tooltip says.
+                            ?>
+                            <span class="sm-edit-group">
+                                <button type="button" class="btn btn--xs" data-action="subtitles.edit-wave" aria-pressed="false" data-edit-wave-toggle
+                                        data-tooltip="Draws the video's sound above the cues, with a box to drag for each cue"><?= Icon::SubtitleWaveform->html() ?> <span data-edit-wave-label>Show Waveform</span></button>
+                            </span>
+                            <span class="sm-edit-group">
+                                <?= ToggleSwitch::html(true, ['data-auto-scroll-toggle' => true, 'data-action-change' => 'subtitles.auto-scroll'], 'Auto Scroll', small: true, label: ['data-tooltip' => 'Scrolls the waveform and the cues to the cue you click, and along with the video while it plays']) ?>
+                            </span>
+                        </div>
+                    </div>
                 </div>
-                <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-language="<?= ViewEscape::escape($panel['language'] ?? '') ?>" data-mercure-url="<?= ViewEscape::escape($panel['mercureUrl'] ?? '') ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
+                <div class="sm-vl-kinds">
+                    <div class="sm-wave" data-edit-wave data-video-id="<?= (int) $panel['videoId'] ?>" data-language="<?= ViewEscape::escape($panel['language'] ?? '') ?>" data-mercure-url="<?= ViewEscape::escape($panel['mercureUrl'] ?? '') ?>" data-step-keep="wave:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always hidden></div>
                 </div>
+            <?php else: ?>
+                <div class="sm-vl-side"></div>
             <?php endif; ?>
             <div class="sm-step-scroll sm-vl-cues sm-edit-cues" data-edit-table>
                 <?php if (!$ready): ?>
@@ -100,12 +115,5 @@ $ready = $panel['state'] === 'ready';
                 <?php endif; ?>
             </div>
         <?php endif; ?>
-        <div class="sm-vl-side">
-            <?php if ($panel['focus'] !== '' && $ready): ?>
-                <div class="sm-vl-slot">
-                    <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>" data-player-kind="text" data-step-keep="player:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always></div>
-                </div>
-            <?php endif; ?>
-        </div>
     </div>
 </div>

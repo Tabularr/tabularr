@@ -19,7 +19,7 @@ final class SubtitleNotesToneTest extends TestCase
     {
         $html = (new CheckedViewRenderer(dirname(__DIR__, 5) . '/src/Web/Views'))->render('partials/subtitle-manager-tree.php', [
             'tree' => new SubtitleTree([], [], [], true, 2000, []),
-            'viewState' => ['external' => true, 'embedded' => true, 'image_based' => true, 'preview_collapsed' => false, 'language' => '', 'columns' => [], 'video_size' => 'small', 'cover_video_size' => 'small'],
+            'viewState' => ['external' => true, 'embedded' => true, 'image_based' => true, 'preview_collapsed' => false, 'auto_scroll' => true, 'language' => '', 'columns' => [], 'video_size' => 'small', 'cover_video_size' => 'small'],
             'outOfBand' => false,
         ]);
 
