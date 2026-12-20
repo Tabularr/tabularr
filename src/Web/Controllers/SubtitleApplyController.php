@@ -133,7 +133,9 @@ final readonly class SubtitleApplyController
                 return ApiResponder::error(ReaderMessage::of($applied), 422, 'validation_error');
             }
 
-            return $this->launched(SubtitleApplyAction::Upload, $applied->getValue(), 'None of the received subtitles can be uploaded.');
+            $reasons = array_unique(array_column($applied->getValue()->refused, 'reason'));
+
+            return $this->launched(SubtitleApplyAction::Upload, $applied->getValue(), count($reasons) === 1 ? $reasons[0] : 'None of the received subtitles can be uploaded.');
         }
         $parsed = $this->parse($request);
         if ($parsed instanceof Response) {

@@ -62,6 +62,14 @@ final readonly class SubtitleInventory
         return $this->renamed[$key] ?? $key;
     }
 
+    /** The video listed for `$videoId`, which is the one that took its place when it was replaced. */
+    public function video(int $videoId): ?VideoSubtitles
+    {
+        $now = $this->replacedBy[$videoId] ?? $videoId;
+
+        return array_find($this->videos, static fn(VideoSubtitles $video): bool => $video->videoId === $now);
+    }
+
     /**
      * The on-disk key of every subtitle file the folder listings hold, matched or not. A
      * name taken in the scope's folders is found here without a stat per name.

@@ -837,15 +837,17 @@ async function applyStep(button) {
         ok = response.ok && payload?.ok === true;
     }
     if (!ok) {
-        stepNote(root, extractErrorMessage(payload, "The tasks could not be started."), true);
+        const note = extractErrorMessage(payload, "The tasks could not be started.");
+        stepNote(root, note, true);
         button.disabled = false;
         const code = payload?.error?.code;
-        if (code === "edits_do_not_fit" || code === "still_read") {
+        if (code === "edits_do_not_fit" || code === "still_read" || (action === "upload" && code === "not_launched")) {
             // The step drawn again shows the edits apart, beside the subtitle as it is now, or says that
-            // the new video is being read and draws itself again once it was.
+            // the new video is being read and draws itself again once it was. An upload shows its
+            // subtitles under the names of the videos as they are now.
             await renderStep();
-            if (code === "still_read") {
-                stepNote(root, extractErrorMessage(payload, ""), true);
+            if (code !== "edits_do_not_fit") {
+                stepNote(root, note, true);
             }
         }
         return;
