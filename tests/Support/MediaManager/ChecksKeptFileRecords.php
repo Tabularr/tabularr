@@ -46,10 +46,10 @@ trait ChecksKeptFileRecords
         foreach ($moves as $old => $new) {
             self::assertSame($contents[$old], file_get_contents($new));
         }
-        $plain = /** @param array<array-key, string> $paths */ static function (array $paths): array {
+        $plain = static function (array $paths): array {
             $named = [];
             foreach ($paths as $old => $new) {
-                $named[PathNormalizer::normalize((string) $old)] = PathNormalizer::normalize($new);
+                $named[PathNormalizer::normalize((string) $old)] = PathNormalizer::normalize(is_string($new) ? $new : '');
             }
             ksort($named);
 
