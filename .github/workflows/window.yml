@@ -9,6 +9,7 @@ on:
       - desktop/**
       - deploy/linux/desktop-build.Containerfile
       - deploy/linux/tabularr.service
+      - deploy/macos/update-app.sh
       - src/Web/Views/pages/claim.php
       - src/Core/Diagnostics/PortConflictReport.php
       - src/Web/Security/DesktopShellIpc.php
@@ -19,6 +20,7 @@ on:
       - desktop/**
       - deploy/linux/desktop-build.Containerfile
       - deploy/linux/tabularr.service
+      - deploy/macos/update-app.sh
       - src/Web/Views/pages/claim.php
       - src/Core/Diagnostics/PortConflictReport.php
       - src/Web/Security/DesktopShellIpc.php

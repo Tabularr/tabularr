@@ -225,15 +225,15 @@ $releaseNotes = $notesUrl !== ''
                     <?php if ($oldMacApp !== null): ?>
                         <?php // No refusal: the update worked, and this is read from the disk, so it goes once the folder does.?>
                         <div class="settings-fact-caption status-old-app" data-old-mac-app>
-                            <p>Tabularr was updated, but the old version, <?= ViewEscape::escape($oldMacApp->version) ?>, could not be deleted, because another account on this Mac installed it. It is still in <?= $oldMacApp->parent === '/Applications' ? 'the Applications folder' : '<code>' . ViewEscape::escape($oldMacApp->parent) . '</code>' ?> as the hidden folder <code><?= ViewEscape::escape($oldMacApp->name) ?></code>, which Tabularr does not use. To delete it on the Mac:</p>
+                            <p>Tabularr was updated, but the old version, <?= ViewEscape::escape($oldMacApp->version) ?>, could not be deleted, because another account on this Mac installed it. It is still in <?= $oldMacApp->parent === '/Applications' ? 'the Applications folder' : '<code>' . ViewEscape::shownPath($oldMacApp->parent) . '</code>' ?> as the hidden folder <code><?= ViewEscape::name($oldMacApp->name) ?></code>, which Tabularr does not use. To delete it on the Mac:</p>
                             <ol class="status-old-app__steps">
                                 <?php if ($oldMacApp->parent === '/Applications'): ?>
                                     <li>Click the desktop, and then choose <?= OptionName::html(SettingsPath::of('Go', 'Applications')) ?> in the menus at the top of the screen.</li>
                                 <?php else: ?>
-                                    <li>Click the desktop, choose <?= OptionName::html(SettingsPath::of('Go', 'Go to Folder')) ?> in the menus at the top of the screen, type <code><?= ViewEscape::escape($oldMacApp->parent) ?></code>, and press Return.</li>
+                                    <li>Click the desktop, choose <?= OptionName::html(SettingsPath::of('Go', 'Go to Folder')) ?> in the menus at the top of the screen, type <code><?= ViewEscape::shownPath($oldMacApp->parent) ?></code>, and press Return.</li>
                                 <?php endif; ?>
                                 <li>Press Cmd+Shift+Period, which shows hidden folders.</li>
-                                <li>Drag <code><?= ViewEscape::escape($oldMacApp->name) ?></code> to the Trash. The Mac asks for the name and password of an administrator.</li>
+                                <li>Drag <code><?= ViewEscape::name($oldMacApp->name) ?></code> to the Trash. The Mac asks for the name and password of an administrator.</li>
                                 <li>Press Cmd+Shift+Period again, which hides them.</li>
                             </ol>
                         </div>

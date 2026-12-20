@@ -6,6 +6,7 @@ namespace App\Updates;
 
 use App\Core\AppVersion;
 use App\Core\Diagnostics\CommandOutputReader;
+use App\Core\Files\FolderListing;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\ProcessUtils;
@@ -61,7 +62,7 @@ final readonly class OldMacAppSearch
             getenv('HOME') . '/Applications',
         ]));
         foreach ($folders as $folder) {
-            foreach (@scandir($folder) ?: [] as $name) {
+            foreach (@FolderListing::scan($folder) ?: [] as $name) {
                 if (preg_match('/^\.Tabularr\.app\.(?:update|old)-(\d+)$/', $name, $process) !== 1) {
                     continue;
                 }

@@ -58,16 +58,19 @@ final class OcrModelInstaller
         $downloads->keepOnly(ToolPackage::Tesseract, array_map(static fn(OcrModel $model): ToolDownload => $model->download(), $this->catalog->all()));
         try {
             foreach ($missing as $model) {
-                $checked = null;
+                $refusal = null;
                 $progress = $onProgress === null ? null : static function (int $received) use ($onProgress, $done, $total): void {
                     $onProgress($done + $received, $total);
                 };
                 $download = $model->download();
-                $fetched = $downloads->fetch($this->downloader, $download, static function (string $path) use ($model, &$checked): Result {
-                    return $checked = self::check($model, $path);
+                $fetched = $downloads->fetch($this->downloader, $download, static function (string $path) use ($model, &$refusal): Result {
+                    $checked = self::check($model, $path);
+                    $refusal = $checked->isFailure() ? $checked->getMessage() : null;
+
+                    return $checked;
                 }, $progress);
                 if ($fetched->isFailure()) {
-                    return $fetched === $checked ? $fetched : self::notDownloaded($model, $fetched);
+                    return $fetched->getMessage() === $refusal ? $fetched : self::notDownloaded($model, $fetched);
                 }
                 if (!@rename($downloads->path($download), OcrModels::pathOf($model))) {
                     return Result::fileSystemFailure('The ' . $model->language . ' model was downloaded, but Tabularr could not put it in '
