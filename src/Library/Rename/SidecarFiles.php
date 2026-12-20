@@ -294,6 +294,31 @@ class SidecarFiles
     }
 
     /**
+     * What a sidecar's name holds after its video's stem, such as `.en.srt`.
+     *
+     * A folder that ignores letter case can pair two spellings of one name whose lengths in bytes
+     * differ, such as an accented letter written as one character or as a letter and a mark, so the
+     * ending is cut where the sidecar's own spelling of the stem ends.
+     */
+    public static function remainder(string $sidecarName, string $videoName): string
+    {
+        $stem = self::stem($videoName);
+        if (str_starts_with($sidecarName, $stem)) {
+            return substr($sidecarName, strlen($stem));
+        }
+        $key = PathNormalizer::remoteMatchKey($stem);
+        $spelled = '';
+        foreach (preg_split('//u', $sidecarName, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $character) {
+            $spelled .= $character;
+            if (PathNormalizer::remoteMatchKey($spelled) === $key) {
+                return substr($sidecarName, strlen($spelled));
+            }
+        }
+
+        return substr($sidecarName, strlen($stem));
+    }
+
+    /**
      * The sidecar's name once its video is renamed: the video's new stem, then the sidecar's own
      * remainder, such as `.en.srt`. A task that cleans names passes `$ownEnding`, which gives the
      * remainder it should have, and a remainder it would leave without its first character, the
@@ -303,7 +328,7 @@ class SidecarFiles
      */
     public static function targetName(string $sidecarName, string $videoName, string $newVideoName, ?\Closure $ownEnding = null): string
     {
-        $remainder = substr($sidecarName, strlen(self::stem($videoName)));
+        $remainder = self::remainder($sidecarName, $videoName);
         if ($ownEnding !== null && $remainder !== '') {
             $cleaned = $ownEnding($remainder);
             if ($cleaned !== '' && $cleaned[0] === $remainder[0] && strlen($cleaned) > 1) {
@@ -334,9 +359,8 @@ class SidecarFiles
                 $names[] = $entry;
             }
         }
-        $stemLength = strlen(self::stem($videoName));
 
-        return array_map(static fn(string $name): string => substr($name, $stemLength), self::sidecarNames($videoName, $names, self::ignoresCase($directory, [$videoName, ...$names])));
+        return array_map(static fn(string $name): string => self::remainder($name, $videoName), self::sidecarNames($videoName, $names, self::ignoresCase($directory, [$videoName, ...$names])));
     }
 
     /**

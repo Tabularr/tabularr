@@ -2169,6 +2169,65 @@ Content-Type: application/json
         self::assertDirectoryDoesNotExist($copy);
     }
 
+    /**
+     * On a volume that cannot swap two folders in one step, update-app.sh moves the old app aside
+     * and the new one into its place, and a Mac that restarts between the two leaves no app.
+     */
+    public function testAnUpdateStoppedBetweenItsRenamesPutsTheOldAppBack(): void
+    {
+        [$copy, $app, $agents] = $this->macAppCopy();
+        $aside = $this->hiddenApp('.Tabularr.app.old-4711', 'old');
+        $this->fileId($aside, '5 42');
+        $this->hiddenApp('.Tabularr.app.update-4711', 'new');
+
+        $output = $this->runCopy($copy, 1);
+
+        self::assertStringEqualsFile($app . '/Contents/MacOS/Tabularr', 'old', $output);
+        self::assertSame([basename($app)], $this->appsIn(dirname($app)), $output);
+        self::assertSame($app . "\n5 42\n", file_get_contents($copy . '/app-location'), 'The server goes on naming the app where it was.');
+        self::assertFileExists($agents . '/com.tabularr.tabularr.window.plist');
+    }
+
+    public function testWhatAStoppedUpdateLeftBesideTheAppIsDeleted(): void
+    {
+        [$copy, $app] = $this->macAppCopy();
+        mkdir($app . '/Contents/MacOS', 0o777, true);
+        $this->hiddenApp('.Tabularr.app.update-4711', 'new');
+        $this->hiddenApp('.Tabularr.app.old-4712', 'old');
+
+        $output = $this->runCopy($copy, 1);
+
+        self::assertSame([basename($app)], $this->appsIn(dirname($app)), $output);
+    }
+
+    public function testAnUpdateThatIsRunningKeepsItsFolders(): void
+    {
+        [$copy, $app] = $this->macAppCopy();
+        mkdir($app . '/Contents/MacOS', 0o777, true);
+        $this->hiddenApp('.Tabularr.app.update-4711', 'new');
+        file_put_contents($this->dataDir . '/ps', "4711 4711 /bin/bash {$copy}/deploy/macos/update-app.sh --image x.dmg\n");
+
+        $output = $this->runCopy($copy, 1);
+
+        self::assertSame(['.Tabularr.app.update-4711', basename($app)], $this->appsIn(dirname($app)), $output);
+    }
+
+    /** One of the hidden folders update-app.sh keeps beside the app while it works. */
+    private function hiddenApp(string $name, string $program): string
+    {
+        $folder = $this->programRoot . '/Applications/' . $name;
+        mkdir($folder . '/Contents/MacOS', 0o777, true);
+        file_put_contents($folder . '/Contents/MacOS/Tabularr', $program);
+
+        return $folder;
+    }
+
+    /** @return list<string> */
+    private function appsIn(string $folder): array
+    {
+        return array_values(array_filter(scandir($folder) ?: [], static fn(string $name): bool => str_contains($name, '.app')));
+    }
+
     /** An app under the test root whose server payload carries the stamped build `$build`. */
     private function appWithBuild(string $relative, string $build): string
     {

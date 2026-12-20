@@ -565,6 +565,19 @@ fn main() {
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 const TRAY_HOST_WAIT: Duration = Duration::from_secs(20);
 
+/// Have the agent run the Server this app holds.
+///
+/// An app that starts after it was replaced finds the agent still running the old Server, because
+/// quitting the window leaves it serving. Registering again restarts it from the new files.
+#[cfg(target_os = "macos")]
+fn run_this_apps_server(shell: &Shell) {
+    if shell.settings.manages_this_machine() {
+        if let Err(reason) = launch_agent::ensure_registered() {
+            eprintln!("[shell] the Server could not be registered: {reason}");
+        }
+    }
+}
+
 /// Start with the tray icon and no window, for sign-in's autostart entry.
 ///
 /// A window opens instead when no tray host answers in [`TRAY_HOST_WAIT`] or the indicator
@@ -573,6 +586,10 @@ const TRAY_HOST_WAIT: Duration = Duration::from_secs(20);
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
     std::thread::spawn(move || {
+        // No window opens to do this, and an app replaced while it was closed may next start here.
+        #[cfg(target_os = "macos")]
+        run_this_apps_server(&shell);
+
         let asked_at = std::time::Instant::now();
         let mut shows = tray::indicator::can_show();
         while !shows && asked_at.elapsed() < TRAY_HOST_WAIT {
@@ -2164,16 +2181,10 @@ fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>) {
         // Server already serving never asked, and detects there.
         let mut asked_with: Option<InstallShape> = None;
 
-        // An app opened after an upgrade finds the agent still running the old Server, because
-        // quitting the window leaves it serving. Registering again restarts it from the new
-        // files, and the start below then waits for it. A failure is said by that start when the
-        // Server is down, and only logged while the old one still answers.
+        // The start below then waits for the Server this restarts. A failure is said by that start
+        // when the Server is down, and only logged while the old one still answers.
         #[cfg(target_os = "macos")]
-        if shell.settings.manages_this_machine() {
-            if let Err(reason) = launch_agent::ensure_registered() {
-                eprintln!("[shell] the Server could not be registered: {reason}");
-            }
-        }
+        run_this_apps_server(&shell);
 
         // A port that already serves makes this launch a request to show the app rather than
         // to start it, so a user who left the tray running gets the page rather than a start
@@ -2355,10 +2366,14 @@ fn start_the_server(window: &WebviewWindow, endpoint: &Endpoint) -> Result<Insta
 
     // A Mac app opened from its disk image, or from the copy macOS runs a downloaded app from,
     // copies no Server, so it is the same: the splash says at once to move the app, where it
-    // used to show the moving logo for the whole countdown. Start Server would only ask again.
+    // used to show the moving logo for the whole countdown. Start Server would only ask again. It
+    // helps on a full disk alone, once the person has freed up space.
     #[cfg(target_os = "macos")]
     if complaint.as_deref().is_some_and(launch_agent::is_final) {
-        return fail(complaint.unwrap_or_default(), false);
+        let reason = complaint.unwrap_or_default();
+        let startable = reason == launch_agent::NO_ROOM;
+
+        return fail(reason, startable);
     }
 
     let mut answered = false;
@@ -3705,6 +3720,18 @@ mod tests {
             assert_eq!(later_launch(&["--server-stopped"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT));
             assert_eq!(later_launch(&["--server-restarting"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT));
             assert_eq!(later_launch(&["--start-at-sign-in=off"], opens_another_window), LaterLaunch::SettingsChanged);
+        }
+    }
+
+    /// A Mac app replaced while it was closed may next start at sign-in with its menu bar icon
+    /// alone. Only a window registered the new Server then, so the old one ran on under the new app.
+    #[test]
+    fn a_mac_start_with_the_tray_alone_runs_the_new_server_as_a_window_does() {
+        let main = include_str!("main.rs");
+        for start in ["fn start_in_the_tray(", "fn watch_for_the_app("] {
+            let body = main.split(start).nth(1).expect("the start");
+            let body = &body[..body.find("\n}\n").expect("its end")];
+            assert!(body.contains("\n        run_this_apps_server(&shell);\n"), "{start} leaves the old Server running");
         }
     }
 

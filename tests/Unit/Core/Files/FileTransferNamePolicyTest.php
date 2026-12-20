@@ -37,7 +37,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\Tasks\User\Manage\ImportFiles::processItem' => 'FileOperationNamePlanner fits the destination. Folder names only receive the 255-byte check.',
         'App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders::move' => 'processItem checks the path in the season folder with LongNamePolicy, which refuses rather than cuts, because the file keeps its name.',
         'App\Tasks\User\Manage\MoveFiles::moveLink' => 'processItem passes the destination fitted by FileOperationNamePlanner.',
-        'App\Tasks\User\Manage\MoveFiles::renameLinkedFolder' => 'The rename dialog names the folder. Folder names only receive the 255-byte check.',
+        'App\Tasks\User\Manage\MoveFiles::renameWholeFolder' => 'The rename dialog names the folder. Folder names only receive the 255-byte check.',
         'App\Tasks\User\Manage\MoveFiles::processItem' => 'FileOperationNamePlanner fits the destination. Folder names only receive the 255-byte check.',
         'App\Tasks\User\Manage\RenameFiles::processPlanItem' => 'RenamedNameFitter fits the plan. An undo plan checks the exact original name instead.',
         'App\Tasks\User\Manage\RenameFiles::renameLanded' => 'processPlanItem supplies the fitted name or the exact name from an undo plan.',
@@ -81,6 +81,7 @@ final class FileTransferNamePolicyTest extends TestCase
 
     /** @var array<string, string> Caller method to its internal destination or unchanged name. */
     private const array EXEMPT_INTERNAL = [
+        'App\Tasks\User\Manage\MoveFiles::wholeRenamesOf' => 'Asks whether the new folder name is the old one in other letter case, and writes nothing.',
         'App\Library\Artwork\ArtworkExporter::trash' => 'Moves a replaced image to the internal trash name from TrashPathProvider.',
         'App\Tasks\Execution\Support\WebhookUpgradeCleanup::move' => 'TrashPathProvider supplies the internal trash name. A failed ledger write returns the file to its exact original path.',
         'App\Core\Files\OutputTempPathProvider::issuePath' => 'Creates the internal output temp directory. Folder names are never shortened.',

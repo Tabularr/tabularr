@@ -107,6 +107,24 @@ final class SourceProbeTest extends TestCase
         self::assertNull(SourceFacts::parse('start:1.500000 video:0')?->length, 'A session kept before the length still reads.');
     }
 
+    /**
+     * An MKV and an MP4 hold the decoding parameters of H.264 apart from its pictures, and a
+     * transport stream holds them among the pictures, which ffprobe's `is_avc` tells. A session keeps
+     * the answer for its restarts, and only the track that plays counts.
+     */
+    public function testTheAnswerSaysWhetherTheParametersOfH264AreHeldApart(): void
+    {
+        $apart = SourceProbe::parse('{"streams":[{"codec_type":"video","codec_name":"h264","is_avc":"true"}],"format":{"start_time":"0.000000"}}');
+
+        self::assertNotNull($apart);
+        self::assertTrue($apart->parametersApart);
+        self::assertEquals($apart, SourceFacts::parse($apart->serialize()));
+        self::assertFalse(SourceProbe::parse('{"streams":[{"codec_type":"video","codec_name":"h264","is_avc":"false"}],"format":{}}')?->parametersApart);
+        self::assertFalse(SourceProbe::parse('{"streams":[{"codec_type":"video","codec_name":"hevc"}],"format":{}}')?->parametersApart);
+        self::assertFalse(SourceProbe::parse('{"streams":[{"codec_type":"video","codec_name":"mjpeg","disposition":{"attached_pic":1},"is_avc":"true"},{"codec_type":"video","codec_name":"hevc"}],"format":{}}')?->parametersApart);
+        self::assertFalse(SourceFacts::parse('start:1.500000 video:0 length:5.000000')?->parametersApart, 'A session kept before this still reads.');
+    }
+
     public function testFfprobeIsAskedForTheStartAndTheVideoTracksAlone(): void
     {
         $argv = [];
@@ -120,7 +138,7 @@ final class SourceProbeTest extends TestCase
 
         $facts = (new SourceProbe(self::createStub(LoggerInterface::class), ToolPaths::offPath(), $runner))->read('/media/100% rec!.ts');
 
-        self::assertSame(['ffprobe', '-v', 'quiet', '-show_entries', 'format=start_time,duration:stream=codec_type,codec_name,nb_frames:stream_disposition=attached_pic,still_image', '-print_format', 'json', '/media/100% rec!.ts'], $argv);
+        self::assertSame(['ffprobe', '-v', 'quiet', '-show_entries', 'format=start_time,duration:stream=codec_type,codec_name,nb_frames,is_avc:stream_disposition=attached_pic,still_image', '-print_format', 'json', '/media/100% rec!.ts'], $argv);
         self::assertSame('start:40001.400000 video:-', $facts->serialize());
     }
 }

@@ -122,14 +122,14 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     private TitleMoveWatch $titleMoveWatch;
 
-    /** The plan {@see $linkRenames} was read from, so a reused instance never carries them over. */
-    private ?MovePlan $linkRenamesPlan = null;
+    /** The plan {@see $wholeRenames} was read from, so a reused instance never carries them over. */
+    private ?MovePlan $wholeRenamesPlan = null;
 
-    /** @var array<string, string> Each linked folder the plan renames, mapped to its new path. */
-    private array $linkRenames = [];
+    /** @var array<string, string> Each folder the plan renames whole, mapped to its new path. */
+    private array $wholeRenames = [];
 
-    /** @var array<string, string> Each linked folder this run has renamed, mapped to its new path. */
-    private array $renamedLinks = [];
+    /** @var array<string, string> Each folder this run has renamed whole, mapped to its new path. */
+    private array $renamedWhole = [];
 
     /** The plan {@see $plexmatchMoves} was read from, so a reused instance never carries them over. */
     private ?MovePlan $plexmatchPlan = null;
@@ -239,13 +239,15 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         // the envelope's destination_dir joined to the file's basename for a plain file
         // move.
         $newPath = $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($realPath));
+        // Ahead of the check below, because a folder renamed in letter case alone is the folder the
+        // file is in already on a disk that ignores letter case.
+        foreach ($this->wholeRenamesOf($plan) as $folder => $newFolder) {
+            if (PathNormalizer::isAncestorOrEqualOnDisk($folder, PathNormalizer::normalize($realPath))) {
+                return $this->renameWholeFolder($taskRunFile, $plan, $realPath, $newPath, $folder, $newFolder);
+            }
+        }
         if (PathNormalizer::equalsOnDisk($realPath, $newPath)) {
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
-        }
-        foreach ($this->linkRenamesOf($plan) as $link => $newLink) {
-            if (PathNormalizer::isAncestorOrEqualOnDisk($link, PathNormalizer::normalize($realPath))) {
-                return $this->renameLinkedFolder($taskRunFile, $plan, $realPath, $newPath, $link, $newLink);
-            }
         }
         $requestedPath = $newPath;
         $fitted = $this->namePlanner->fit($newPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $realPath)->log($this->resultHandler, __METHOD__);
@@ -481,7 +483,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 'oldPath' => $entry->path,
                 'newPath' => $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)),
             ], $plan->entries());
-            $this->plexmatchMoves = $this->plexmatchCarry->plan($moves, array_map(strval(...), array_keys($this->linkRenamesOf($plan))));
+            $this->plexmatchMoves = $this->plexmatchCarry->plan($moves, array_map(strval(...), array_keys($this->wholeRenamesOf($plan))));
             $this->plexmatchFolders = FoldersHoldingPath::of(array_map(strval(...), array_keys($this->plexmatchMoves)));
         }
         foreach ($this->plexmatchFolders?->holding($realPath) ?? [] as $from) {
@@ -500,17 +502,17 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         return null;
     }
 
-    /** A file below a folder link this run renamed is at the same place below the new name. */
+    /** A file below a folder this run renamed whole is at the same place below the new name. */
     #[\Override]
     public function relocatedSource(string $path): ?string
     {
-        if ($this->renamedLinks === [] || $this->linkRenamesPlan !== $this->taskPlanRegistry->getPlan()) {
+        if ($this->renamedWhole === [] || $this->wholeRenamesPlan !== $this->taskPlanRegistry->getPlan()) {
             return null;
         }
         $normalized = PathNormalizer::normalize($path);
-        foreach ($this->renamedLinks as $link => $newLink) {
-            if ($normalized !== $link && PathNormalizer::isAncestorOrEqualOnDisk($link, $normalized)) {
-                return $newLink . substr($normalized, strlen($link));
+        foreach ($this->renamedWhole as $folder => $newFolder) {
+            if ($normalized !== $folder && PathNormalizer::isAncestorOrEqualOnDisk($folder, $normalized)) {
+                return $newFolder . substr($normalized, strlen($folder));
             }
         }
 
@@ -518,7 +520,11 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     }
 
     /**
-     * The linked folders this plan renames by renaming the link, each mapped to its new path.
+     * The folders this plan renames whole rather than file by file, each mapped to its new path.
+     *
+     * A folder renamed in letter case alone is one, where the disk ignores letter case. The new
+     * spelling is the same folder there, so no file can move into it, and the folder's own name
+     * is what changes. The others are linked folders, whose link is renamed.
      *
      * The rename dialog on a linked folder plans every file below it into a renamed sibling.
      * Renaming the link instead keeps the files on the target's device and renames no target,
@@ -531,10 +537,10 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
      *
      * @return array<string, string>
      */
-    private function linkRenamesOf(MovePlan $plan): array
+    private function wholeRenamesOf(MovePlan $plan): array
     {
-        if ($this->linkRenamesPlan === $plan) {
-            return $this->linkRenames;
+        if ($this->wholeRenamesPlan === $plan) {
+            return $this->wholeRenames;
         }
         $linkTargets = new LinkedFolderTargets($this->libraryRegistry->getLibrariesAndWorkFolders());
         $renames = [];
@@ -548,7 +554,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($newRoot === null) {
                 continue;
             }
-            if (FilesystemLink::isLink($root)) {
+            if (FilesystemLink::isLink($root) || $this->fileTransfer->sameFileUnderAnotherCase($root, $newRoot)) {
                 $renames[$root] = $newRoot;
                 continue;
             }
@@ -559,9 +565,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 }
             }
         }
-        $this->linkRenamesPlan = $plan;
-        $this->linkRenames = $renames;
-        $this->renamedLinks = [];
+        $this->wholeRenamesPlan = $plan;
+        $this->wholeRenames = $renames;
+        $this->renamedWhole = [];
 
         return $renames;
     }
@@ -661,8 +667,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
 
     /**
      * The sibling folder every entry below `$root` keeps its place under, or null when the plan
-     * moves any of them elsewhere. A rename that changes only the case is moved file by file,
-     * because the new path already exists on a case-folding filesystem.
+     * moves any of them elsewhere.
      *
      * @param list<FileOpEntry> $entries The plan's entries below `$root`.
      */
@@ -682,7 +687,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $newRoot = $candidate;
         }
         if ($newRoot === null
-            || PathNormalizer::equalsOnDisk($newRoot, $root)
+            || $newRoot === $root
             || !PathNormalizer::equalsOnDisk(dirname($newRoot), dirname($root))) {
             return null;
         }
@@ -691,41 +696,49 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     }
 
     /**
-     * Moves one file of a linked folder this plan renames. The first file renames the link, and
-     * every file is then already at its new path, so its bytes never move. Each file is claimed,
-     * and {@see relocatedSource()} tells the claim where a later file is now.
+     * Moves one file of a folder this plan renames whole. The first file renames the folder, or the
+     * link that stands for it, and every file is then already at its new path, so its bytes never
+     * move. Each file is claimed, and {@see relocatedSource()} tells the claim where a later file
+     * is now.
      *
-     * The rename moves every file below the link at once, so the claim before it holds each of
+     * The rename moves every file below the folder at once, so the claim before it holds each of
      * them and asks whether any is in use, and the folder is asked about for a safety policy.
-     * Either one leaves the link, so no file moves while its row stays behind.
+     * Either one leaves the folder, so no file moves while its row stays behind.
      *
      * @return Result<ProcessOutcome>
      */
-    private function renameLinkedFolder(TaskRunFile $taskRunFile, MovePlan $plan, string $realPath, string $newPath, string $link, string $newLink): Result
+    private function renameWholeFolder(TaskRunFile $taskRunFile, MovePlan $plan, string $realPath, string $newPath, string $oldFolder, string $newFolder): Result
     {
         $roots = $this->libraryPathGuard->configuredLibraryRoots();
+        $isLink = FilesystemLink::isLink($oldFolder) || FilesystemLink::isLink($newFolder);
+        $folderNoun = $isLink ? 'the folder link' : 'the folder';
         // A link below a renamed folder keeps its name and moves under the new one.
-        $moved = !PathNormalizer::equalsOnDisk(dirname($link), dirname($newLink));
+        $moved = !PathNormalizer::equalsOnDisk(dirname($oldFolder), dirname($newFolder));
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()
-                ->report(DestinationReport::of($moved ? 'Would move the folder link' : 'Would rename the folder link', $newPath, $roots, FileReportTagTone::Changed))->build());
+                ->report(DestinationReport::of(($moved ? 'Would move ' : 'Would rename ') . $folderNoun, $newPath, $roots, FileReportTagTone::Changed))->build());
         }
 
-        $linkIsHere = FilesystemLink::isLink($link);
-        if (!$linkIsHere && !FilesystemLink::isLink($newLink)) {
-            return Result::fileSystemFailure("The folder link is gone, so the file stays where it is\n" . $link)
+        // A disk that ignores letter case answers both spellings from the one folder, so only the
+        // listing of the folder around it says whether the new one is there yet.
+        $caseOnly = FileTransfer::isCaseOnlyRename($oldFolder, $newFolder);
+        $isHere = $caseOnly
+            ? !isset($this->renamedWhole[$oldFolder]) && !self::isListed($newFolder)
+            : FilesystemLink::isLink($oldFolder);
+        if (!$isHere && !is_dir(WindowsLongPath::forPhp($newFolder)) && !FilesystemLink::isLink($newFolder)) {
+            return Result::fileSystemFailure("The folder is gone, so the file stays where it is\n" . LogText::path($oldFolder))
                 ->withCategory(LogCategory::forClass(self::class));
         }
-        // Renaming the link moves every file below it, the ones outside the plan too.
-        $movesWithIt = $linkIsHere
-            ? [...self::otherFilesBelow($link, PathNormalizer::normalize($realPath), $plan), ...MovedAlong::filesBelow($link)]
+        // The rename moves every file below the folder, the ones outside the plan too.
+        $movesWithIt = $isHere
+            ? [...self::otherFilesBelow($oldFolder, PathNormalizer::normalize($realPath), $plan), ...MovedAlong::filesBelow($oldFolder)]
             : [];
         $claim = $this->claimFileForMutation($taskRunFile, $movesWithIt);
         if ($claim->isFailureOrNoOp()) {
             return $claim;
         }
-        if ($linkIsHere) {
-            $refusal = $this->folderRefusal($link);
+        if ($isHere) {
+            $refusal = $this->folderRefusal($oldFolder);
             if ($refusal->isFailure()) {
                 return Result::databaseFailure('Could not read the safety policies')->withCause($refusal)->withCategory(LogCategory::forClass(self::class));
             }
@@ -737,21 +750,28 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             if ($carried !== null) {
                 return $carried;
             }
-            $folder = $this->fileTransfer->createDirectory(dirname($newLink))->log($this->resultHandler, __METHOD__);
+            $folder = $this->fileTransfer->createDirectory(dirname($newFolder))->log($this->resultHandler, __METHOD__);
             if ($folder->isFailure()) {
-                return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newLink)))
+                return Result::fileSystemFailure("Could not create the destination folder\n" . LogText::path(dirname($newFolder)))
                     ->withCause($folder)->withCategory(LogCategory::forClass(self::class));
             }
-            $renamed = $this->fileTransfer->moveLink($link, $newLink)->log($this->resultHandler, __METHOD__);
+            $renamed = ($isLink
+                ? $this->fileTransfer->moveLink($oldFolder, $newFolder)
+                : $this->fileTransfer->renameFolder($oldFolder, $newFolder))->log($this->resultHandler, __METHOD__);
             if ($renamed->isFailure()) {
-                return Result::fileSystemFailure("Could not rename the folder link\n" . $link)
+                return Result::fileSystemFailure("Could not rename the folder\n" . LogText::path($oldFolder))
                     ->withCause($renamed)->withCategory(LogCategory::forClass(self::class));
             }
-            $this->renamedLinks[$link] = $newLink;
+            $this->renamedWhole[$oldFolder] = $newFolder;
             $this->recordMadeFolders($plan, $folder->getValue());
-            // The watcher watches the new name at its next read of the record.
-            $this->followedLinkRecord->renameLink($link, $newLink)->log($this->resultHandler, __METHOD__);
-            $this->logger->info(($moved ? 'Moved' : 'Renamed') . ' the folder link ' . $link . ' to ' . $newLink . ', still pointing to the same folder', LogCategory::forClass(self::class));
+            if ($isLink) {
+                // The watcher watches the new name at its next read of the record.
+                $this->followedLinkRecord->renameLink($oldFolder, $newFolder)->log($this->resultHandler, __METHOD__);
+            }
+            $this->logger->info(($moved ? 'Moved ' : 'Renamed ') . $folderNoun . ' ' . LogText::path($oldFolder) . ' to ' . LogText::path($newFolder) . ($isLink ? ', still pointing to the same folder' : ''), LogCategory::forClass(self::class));
+        } elseif ($caseOnly) {
+            // A run that stopped after the rename left the rest of its files to this one.
+            $this->renamedWhole[$oldFolder] = $newFolder;
         }
         if (!is_file(WindowsLongPath::forPhp($newPath))) {
             $this->logger->warning('Source not found on disk: ' . LogText::path($realPath), LogCategory::forClass(self::class));
@@ -763,10 +783,18 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         return Result::successWithObject(
             (new ProcessOutcomeBuilder())
                 ->markChanged()
-                ->report(DestinationReport::of($moved ? 'Moved the folder link' : 'Renamed the folder link', $newPath, $roots, FileReportTagTone::Changed))
+                ->report(DestinationReport::of(($moved ? 'Moved ' : 'Renamed ') . $folderNoun, $newPath, $roots, FileReportTagTone::Changed))
                 ->withOutput(new OutputFile($newPath, OutputKind::Move))
                 ->build(),
         );
+    }
+
+    /** Whether the folder around `$path` lists this exact spelling of its name. */
+    private static function isListed(string $path): bool
+    {
+        clearstatcache(true, WindowsLongPath::forPhp($path));
+
+        return in_array(basename($path), @FolderListing::scan(WindowsLongPath::forPhp(dirname($path))) ?: [], true);
     }
 
     /** Where a link's target text leads from `$folder`, read without the disk. */
@@ -857,6 +885,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
         $linkTargets = new LinkedFolderTargets($this->libraryRegistry->getLibrariesAndWorkFolders());
         foreach ($plan->pruneRoots as $root) {
+            if (isset($this->renamedWhole[PathNormalizer::normalize($root)])) {
+                continue;
+            }
             if ($plan->madeFolders === null) {
                 $this->pruneEmptyDirs($root);
             }
@@ -894,7 +925,9 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)),
             );
             $newPath = $this->taskPlanRegistry->destinationFor($entry->path, $newPath);
-            if (file_exists(WindowsLongPath::forPhp($oldPath)) || !is_file(WindowsLongPath::forPhp($newPath))) {
+            // The old spelling of a folder renamed in letter case alone still answers.
+            $leftTheOldPath = $this->relocatedSource($oldPath) !== null || !file_exists(WindowsLongPath::forPhp($oldPath));
+            if (!$leftTheOldPath || !is_file(WindowsLongPath::forPhp($newPath))) {
                 continue;
             }
 

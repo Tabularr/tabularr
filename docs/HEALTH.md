@@ -298,7 +298,8 @@ the scan path, as LIBRARY_SCAN_CONTRACT.md requires.
 `App\Core\Process\ToolAvailability` answers whether this machine can run each external tool,
 cheaply enough to ask before every command. It probes all six tools in one pass and caches
 the answer under `CacheNamespace::CONFIG_GLOBAL`, because only a config.json write can change
-a tool's path.
+a tool's path setting. The answer's key also carries the modified times of the folders `ToolLocator`
+searches, so a tool that the system's package manager installs is found without a restart.
 
 A found program is then asked for its version once per tool, path, and cache generation, through
 `ToolIdentityCheck`. `VersionBannerCheck` runs `ffmpeg -version` or `mkvmerge --version` and

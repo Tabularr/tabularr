@@ -39,7 +39,7 @@ output identity contract, and the lab matrix that tests them on real mounts.
 |---|---|
 | `move()` | The source is gone and the destination is complete, or the `Result` says why neither happened. |
 | `copy()` | The source is untouched and the destination is complete. |
-| `renameFolder()` | A same-device rename of a folder with everything in it. A link and another device are failures. |
+| `renameFolder()` | A same-device rename of a folder with everything in it. A change of letter case alone lands on a disk that ignores letter case as well, through the same waypoint a file takes. A link and another device are failures. |
 | `mayRenameFolderInto()` | Nothing changed. Whether `renameFolder()` can take a folder into a destination on the same device, asked of the nearest folder of the destination that exists, so a task plans a folder's move only where it can be made. |
 | `rename()` | A same-device rename and nothing else. A different device is a failure, for the version-tag bump, a sidecar rename, and the in-place-edit rename, where a silent copy would be the bug. |
 | `moveLink()` | A symbolic link or junction is renamed itself, never replaced by what it points to. |

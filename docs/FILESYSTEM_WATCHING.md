@@ -32,6 +32,10 @@ Libraries settings page both read it.
 | macOS | `FsWatchProcess`, a long-lived `fswatch -r` child reading FSEvents | `fswatch` is on `PATH` | fswatch is missing, with `brew install fswatch` |
 | Any other | None | Never | The platform cannot monitor folders |
 
+A missing tool is looked for again every `WatcherCapability::MISSING_TOOL_SECONDS`, a minute, by the
+duty and by a page that shows the reason, so watching starts by itself once the person ran the
+install command. A tool that was found is remembered for as long as the process runs.
+
 The config key stays `inotify_enabled` on every host. The words on screen are "Monitor for
 changes".
 

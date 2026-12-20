@@ -121,6 +121,32 @@ final class ToolAvailabilityTest extends TestCase
     }
 
     /**
+     * The page names the command that installs a tool with the system's own packages, and nothing
+     * tells Tabularr that the command ran, so a tool that was missing is looked for again.
+     */
+    public function testAToolInstalledWithThePackageManagerIsFoundWithoutARestart(): void
+    {
+        $bin = $this->createTemporaryDirectory('tool-availability-path');
+        $before = (string) getenv('PATH');
+        putenv('PATH=' . $bin);
+        try {
+            $clock = new SettableMonotonicClock();
+            $availability = ToolAvailabilityFactory::over(ToolPaths::settings([]), clock: $clock);
+            self::assertFalse($availability->isAvailable(ExternalTool::Tesseract));
+
+            $program = $this->programPrinting('tesseract', 'tesseract 5.5.6');
+            self::assertTrue(copy($program, $bin . '/' . basename($program)));
+            chmod($bin . '/' . basename($program), 0o755);
+            self::assertFalse($availability->isAvailable(ExternalTool::Tesseract), 'The questions of one moment read the folders once.');
+
+            $clock->advance(SettingsRegistry::TOOL_FOLDERS_CHECK_SECONDS);
+            self::assertTrue($availability->isAvailable(ExternalTool::Tesseract), $availability->unavailableReason(ExternalTool::Tesseract));
+        } finally {
+            putenv('PATH=' . $before);
+        }
+    }
+
+    /**
      * A page asks whether each tool can run dozens of times, and on Windows every look at a
      * program's file costs time, so the programs Tabularr installed are looked at once in a
      * moment rather than once per question, and again once the moment has passed.

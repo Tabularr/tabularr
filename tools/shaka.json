@@ -1,0 +1,22 @@
+{
+    "version": "5.1.12",
+    "file": "web/assets/shaka/shaka-player.ui.min.js",
+    "upstream": "c34caf33e96115919f5869eec8534be326510fa76a6bfbd6e707beee76ad668a",
+    "corrections": [
+        {
+            "why": "The file says that it was changed, as section 4 of the Apache License 2.0 asks.",
+            "from": " * Original file: /npm/shaka-player@5.1.12/dist/shaka-player.ui.js\n",
+            "to": " * Original file: /npm/shaka-player@5.1.12/dist/shaka-player.ui.js\n * Changed for Tabularr by tools/correct-shaka.mjs, and tools/shaka.json lists each change.\n"
+        },
+        {
+            "why": "HEVC in MPEG-TS: the pictures of an open GOP and of temporal layers (units 2 to 9) and each kind of keyframe (units 16 to 21) are packaged. Upstream knows units 0, 1, 19, 20, and 21 alone, and leaves an empty sample in place of any other picture, which Safari refuses.",
+            "from": "case 1:case 0:var x=w=!0;break;case 19:case 20:case 21:r=x=w=!0;break;",
+            "to": "case 0:case 1:case 2:case 3:case 4:case 5:case 6:case 7:case 8:case 9:var x=w=!0;break;case 16:case 17:case 18:case 19:case 20:case 21:r=x=w=!0;break;"
+        },
+        {
+            "why": "H.264 in MPEG-TS: the kind of a picture is read from the whole unit. Upstream leaves the unit's first byte out and then skips one byte as if it were there, so it misses a keyframe that is no IDR picture, and a seek to one finds no point to start at.",
+            "from": "var t=n.data;m&&t.length>4&&(t=Pk(new Ek(t)),",
+            "to": "var t=n.fullData;m&&t.length>4&&(t=Pk(new Ek(t)),"
+        }
+    ]
+}

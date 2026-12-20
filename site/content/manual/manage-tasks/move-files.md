@@ -33,7 +33,7 @@ A move made here keeps the file's library record. Its history, its tags, and its
 1. The dialog lists the files and the destination, and refuses to start a run in which a file would land on a name already taken.
 2. The run skips a file it can no longer find, a file that is already in the destination folder, and a file whose name the destination already has. Nothing is overwritten. A file whose name the destination has with the same size, date, and bytes is the copy of a move that was stopped before it removed the original, so the run finishes that move. A move to another disk that was stopped during its copy left a partial copy in a hidden `.tmp` folder in the destination, and the run removes that partial copy before it copies the file again.
 3. It shortens a name that is too long for the destination, following {setting:library.long_names}.
-4. It moves the file. On the same disk a move is a rename and takes a moment. To another disk it copies the file, checks the copy, and then removes the original. A video's subtitles and other sidecars move with it and are named to match.
+4. It moves the file. On the same disk a move is a rename and takes a moment. To another disk it copies the file, checks the copy, and then removes the original. A video's subtitles and other sidecars move with it and are named to match. A folder renamed in letter case alone, such as `the office` to `The Office`, is renamed itself on a drive that ignores letter case, with everything in it.
 5. When the run ends it updates the title folder the library records. If you checked *Ask Connections to Rescan* in the dialog, it also tells Sonarr or Radarr the title's new path and asks your media servers to rescan.
 
 ### Undo

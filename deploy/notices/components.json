@@ -36,7 +36,7 @@
           "where": "web/assets/shaka/shaka-player.ui.min.js, web/assets/shaka/controls.min.css",
           "license": "Apache-2.0, with the third-party licenses its LICENSE file appends", "url": "https://github.com/shaka-project/shaka-player",
           "copyright": ["Copyright 2016 Google LLC"],
-          "notes": ["Shaka Player 5.1.12 has no NOTICE file. Its LICENSE carries the Apache License 2.0 and then the licenses of the code its build includes, and all of it is printed here."],
+          "notes": ["Tabularr changes the published file in the places tools/shaka.json lists, so that videos with open GOPs play.", "Shaka Player 5.1.12 has no NOTICE file. Its LICENSE carries the Apache License 2.0 and then the licenses of the code its build includes, and all of it is printed here."],
           "texts": [{"file": "texts/shaka.LICENSE"}]
         },
         {
@@ -564,7 +564,7 @@
     {
       "title": "Media tools in the container image",
       "intro": [
-        "The container image. It installs FFmpeg, MKVToolNix and MediaInfo from Debian 13 when it is built, so it carries them, at the version Debian has then, with the Debian libraries they link. Each of those packages has its copyright file at /usr/share/doc/<package>/copyright in the image, and the common license texts are in /usr/share/common-licenses. Debian publishes the source of every package it builds at https://sources.debian.org and https://snapshot.debian.org."
+        "The container image. It installs FFmpeg, MKVToolNix, MediaInfo and Tesseract from Debian 13 when it is built, so it carries them, at the version Debian has then, with the Debian libraries they link. Each of those packages has its copyright file at /usr/share/doc/<package>/copyright in the image, and the common license texts are in /usr/share/common-licenses. Debian publishes the source of every package it builds at https://sources.debian.org and https://snapshot.debian.org."
       ],
       "components": [
         {
@@ -595,6 +595,15 @@
           "texts": [{"spdx": "BSD-2-Clause"}]
         },
         {
+          "name": "Tesseract", "version": "the Debian 13 package",
+          "what": "Reads image-based subtitles, such as those of a Blu-ray, as text.",
+          "where": "/usr/bin/tesseract, with libtesseract and the Leptonica library it links",
+          "license": "Apache-2.0, with Leptonica under BSD-2-Clause", "url": "https://github.com/tesseract-ocr/tesseract",
+          "source": "https://sources.debian.org/src/tesseract/",
+          "copyright": ["Copyright 2006-2026, Google Inc. and the Tesseract contributors", "Leptonica: Copyright 2001-2026, Leptonica, Dan Bloomberg"],
+          "texts": [{"spdx": "Apache-2.0"}, {"spdx": "BSD-2-Clause"}]
+        },
+        {
           "name": "dovi_tool", "version": "2.3.4",
           "what": "Converts Dolby Vision profile 7 to profile 8.1.",
           "where": "/usr/local/bin/dovi_tool, the release's static build for the image's processor, unchanged",
@@ -608,7 +617,7 @@
     {
       "title": "Media tools the other packages install but do not ship",
       "intro": [
-        "No other package carries these programs. On Windows, Settings → Media Tools downloads each one from its publisher at the version below and installs it unchanged, with the license file its archive holds. On Linux the package manager installs them, with the distribution's copyright files, and on macOS Homebrew does. dovi_tool and the speech language model are the exceptions: no package manager carries them, so Settings → Media Tools downloads them from their publishers on every system, the speech language model only when a person installs it."
+        "No other package carries these programs. On Windows, Settings → Media Tools downloads each one from its publisher at the version below and installs it unchanged, with the license file its archive holds. On Linux the package manager installs them, with the distribution's copyright files, and on macOS Homebrew does. dovi_tool and the speech language model are the exceptions: no package manager carries them, so Settings → Media Tools downloads them from their publishers on every system, the speech language model only when a person installs it. Tesseract comes from the system's packages on Linux and macOS and from its own installer on Windows, and Settings → Media Tools downloads its language models into Tabularr's data folder on every system."
       ],
       "components": [
         {
@@ -637,25 +646,32 @@
           "copyright": ["Copyright (c) 2026 quietvoid"]
         },
         {
+          "name": "Tesseract language models,", "version": "tessdata_best 4.1.0, on every system",
+          "what": "The models Tesseract reads image-based subtitles with, English and the other subtitle languages, each downloaded unchanged.",
+          "license": "Apache-2.0", "url": "https://github.com/tesseract-ocr/tessdata_best",
+          "source": "https://github.com/tesseract-ocr/tessdata_best/tree/4.1.0",
+          "copyright": ["Copyright 2016-2019, Google Inc."]
+        },
+        {
           "name": "sherpa-onnx", "version": "2.0.4 on Windows, Linux, and macOS",
           "what": "Finds the speech in an audio track and names its language, for Set Languages of Undetermined Audio Tracks.",
           "license": "Apache-2.0", "url": "https://github.com/k2-fsa/sherpa-onnx",
           "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.4"
         },
         {
-          "name": "ONNX Runtime, inside sherpa-onnx's archive", "version": "the one sherpa-onnx 2.0.4 ships",
+          "name": "ONNX Runtime, inside sherpa-onnx's archive,", "version": "the one sherpa-onnx 2.0.4 ships",
           "what": "Runs the two speech models for sherpa-onnx.",
           "license": "MIT", "url": "https://onnxruntime.ai",
           "source": "https://github.com/microsoft/onnxruntime"
         },
         {
-          "name": "Whisper base, multilingual, in sherpa-onnx's int8 export", "version": "revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base",
+          "name": "Whisper base, multilingual, in sherpa-onnx's int8 export,", "version": "revision bb53ee2 of csukuangfj/sherpa-onnx-whisper-base",
           "what": "Names the language of the speech in an audio track.",
           "license": "MIT", "url": "https://github.com/openai/whisper",
           "source": "https://huggingface.co/csukuangfj/sherpa-onnx-whisper-base"
         },
         {
-          "name": "Silero VAD", "version": "the silero_vad.onnx of sherpa-onnx's asr-models release",
+          "name": "Silero VAD,", "version": "the silero_vad.onnx of sherpa-onnx's asr-models release",
           "what": "Finds the speech in a stretch of an audio track.",
           "license": "MIT", "url": "https://github.com/snakers4/silero-vad",
           "source": "https://github.com/k2-fsa/sherpa-onnx/releases/tag/asr-models"
