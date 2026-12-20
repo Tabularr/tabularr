@@ -25,8 +25,10 @@ import {registerActions} from "app/actions";
  * @typedef {{text: string, drawn: string}} EditedAss the whole ASS text, and the part of it the renderer needs when it drew the file before
  * @typedef {{forceTranscodeConsent?: boolean, forceTranscodeResolution?: string, autoplay?: boolean}} Consent
  * @typedef {{abort: AbortController, player: ReturnType<typeof mountVideoPlayer> | null, source: StepSubtitle[], shown: StepSubtitle[] | null, tracks: Array<*>, audio: number | null,
- *   fallback: number, read: AbortController | null, reading: Promise<void>, refusal: string, resumes: boolean | null, consent: Consent}} Mount `fallback` is the
- *   audio track playback would choose, `read` is set while the subtitle is read, `refusal` is why it cannot be, and `resumes` whether a held player played
+ *   fallback: number, read: AbortController | null, reading: Promise<void>, refusal: string, resumes: boolean | null, consent: Consent, from?: Carried}} Mount `fallback` is the
+ *   audio track playback would choose, `read` is set while the subtitle is read, `refusal` is why it cannot be, `resumes` whether a held player played, and
+ *   `from` where the video it replaced stood
+ * @typedef {{seconds: number, plays: boolean, rate: number, volume: number, muted: boolean, consent: Consent}} Carried where a video that was replaced stood
  */
 
 /** @type {Map<HTMLElement, Mount>} */
@@ -39,9 +41,9 @@ const chosen = new WeakMap();
 const edits = new WeakMap();
 
 /**
- * Where a video that was replaced stood, by the ID of the one that took its place, until that one mounts.
+ * The places of replaced videos, by the ID of the one that took its place, until that one mounts.
  *
- * @type {Map<number, {seconds: number, plays: boolean, rate: number, volume: number, muted: boolean, consent: Consent}>}
+ * @type {Map<number, Carried>}
  */
 const carried = new Map();
 
@@ -55,11 +57,18 @@ const carried = new Map();
 export function carryVideo(root, replaced) {
     mounts.forEach((state, host) => {
         const now = replaced[Number(host.dataset.videoId || 0)];
-        if (!now || !state.player || !root.contains(host)) {
+        if (!now || !root.contains(host)) {
+            return;
+        }
+        keepAudioPick(Number(host.dataset.videoId), now);
+        if (!state.player) {
+            // Replaced again before its player was there, so the next one starts where the first one was.
+            if (state.from) {
+                carried.set(now, state.from);
+            }
             return;
         }
         const video = state.player.video;
-        keepAudioPick(Number(host.dataset.videoId), now);
         carried.set(now, {seconds: video.currentTime, plays: state.resumes ?? state.player.isPlaying(), rate: video.playbackRate, volume: video.volume, muted: video.muted, consent: state.consent});
     });
 }
@@ -233,7 +242,8 @@ export function showVideo(root, on) {
     if (!(host instanceof HTMLElement)) {
         return;
     }
-    const poster = host.dataset.stepPoster !== undefined && !mounts.has(host);
+    // A video that took the place of the one that showed here shows at once, because Play was pressed on that one.
+    const poster = host.dataset.stepPoster !== undefined && !mounts.has(host) && !carried.has(Number(host.dataset.videoId));
     host.hidden = !on || poster;
     if (!on) {
         const state = mounts.get(host);
@@ -361,7 +371,7 @@ async function mount(host, consent = {}) {
     carried.delete(videoId);
     consent = {...from?.consent, ...consent};
     /** @type {Mount} */
-    const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null, fallback: 0, read: null, reading: Promise.resolve(), refusal: "", resumes: null, consent};
+    const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null, fallback: 0, read: null, reading: Promise.resolve(), refusal: "", resumes: null, consent, from};
     mounts.set(host, state);
     watchRemovals();
     const [info] = await Promise.all([
@@ -383,6 +393,9 @@ async function mount(host, consent = {}) {
         onConvertOnce: (resolution) => {
             release(state);
             mounts.delete(host);
+            if (from) {
+                carried.set(videoId, from);
+            }
             void mount(host, {forceTranscodeConsent: true, forceTranscodeResolution: resolution});
         },
     });

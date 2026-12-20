@@ -36,6 +36,7 @@ use App\Tasks\User\Convert\EditTracks;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Presenters\InlineStatus;
+use App\Web\Services\Files\CurrentFile;
 use App\Web\Services\EditFileLimit;
 use App\Web\Services\MixedEditSelectionResolver;
 use App\Web\Services\PathActionPlanBuilder;
@@ -70,6 +71,7 @@ final class TrackEditorController
         private readonly TrackSourceMatcher $sourceMatcher,
         private readonly StagedOutputNote $stagedOutputNote,
         private readonly EditorAdjustment $editorAdjustment,
+        private readonly CurrentFile $currentFile,
     ) {}
 
     /** POST /partials/ctx-dialog/edit-tracks/title-formats */
@@ -175,11 +177,21 @@ final class TrackEditorController
             return $this->previewError('No files selected.', 400);
         }
         $chain = TrackPresetChain::fromRequest($body['presets'] ?? $request->getBodyParam('presets', []));
-        $compiled = $this->previewService->compile($fileIds, $chain)->log($this->resultHandler, __METHOD__);
+        // The dialog goes on with a file that was replaced since it opened, and knows it by its old ID.
+        $live = $opened = [];
+        foreach ($fileIds as $fileId) {
+            $live[] = $now = $this->currentFile->idOf($fileId);
+            $opened[$now] = $fileId;
+        }
+        $compiled = $this->previewService->compile($live, $chain)->log($this->resultHandler, __METHOD__);
         if ($compiled->isFailure()) {
             return $this->previewError(ReaderMessage::of($compiled), 400);
         }
         $preview = $compiled->getValue();
+        $preview['plan']['entries'] = CurrentFile::asOpened($preview['plan']['entries'], $opened);
+        $preview['issues'] = CurrentFile::asOpened($preview['issues'], $opened);
+        $preview['skipped'] = CurrentFile::asOpened($preview['skipped'], $opened);
+        $preview['matchCounts'] = CurrentFile::byOpened($preview['matchCounts'], $opened);
         $preview['regions'] = $this->issueRegions($preview['issues']);
         return Response::html($this->viewRenderer->render('partials/track-edit-preview.php', $preview));
     }
@@ -194,14 +206,16 @@ final class TrackEditorController
             $this->logger->notice('Issue refresh has no projection', LogCategory::forClass(self::class));
             return Response::html(InlineStatus::error('A track-edit projection is required.'), 400);
         }
-        $analyzeFileId = isset($body['analyze_file_id']) ? Cast::toInt($body['analyze_file_id']) : null;
-        $result = $this->issueService->evaluate(Cast::toStringKeyedArray($rawPlan), $analyze, $analyzeFileId)->log($this->resultHandler, __METHOD__);
+        ['plan' => $plan, 'opened' => $opened] = $this->currentFile->planned(Cast::toStringKeyedArray($rawPlan));
+        $analyzeFileId = isset($body['analyze_file_id']) ? $this->currentFile->idOf(Cast::toInt($body['analyze_file_id'])) : null;
+        $result = $this->issueService->evaluate($plan, $analyze, $analyzeFileId)->log($this->resultHandler, __METHOD__);
         if ($result->isFailure()) {
             return Response::html(InlineStatus::error(ReaderMessage::of($result)), 400);
         }
-        $issues = TrackIssuePresenter::payload($result->getValue()->issues);
+        $issues = CurrentFile::asOpened(TrackIssuePresenter::payload($result->getValue()->issues), $opened);
+        $analysis = CurrentFile::byOpened($result->getValue()->analysis, $opened);
         return Response::html($this->viewRenderer->render('partials/track-issues-response.php', [
-            'issuePayload' => ['revision' => Cast::toInt($body['revision'] ?? 0), 'issues' => $issues, 'regions' => $this->issueRegions($issues), 'analysis' => $result->getValue()->analysis, 'analysis_regions' => $this->analysisRegions($result->getValue()->analysis)],
+            'issuePayload' => ['revision' => Cast::toInt($body['revision'] ?? 0), 'issues' => $issues, 'regions' => $this->issueRegions($issues), 'analysis' => $analysis, 'analysis_regions' => $this->analysisRegions($analysis)],
         ]));
     }
 
@@ -249,7 +263,7 @@ final class TrackEditorController
         if ($recipes->isFailure()) {
             return Response::json(['ok' => false, 'error' => ReaderMessage::of($recipes)], 400);
         }
-        $plan = Cast::toStringKeyedArray($planRaw);
+        ['plan' => $plan] = $this->currentFile->planned(Cast::toStringKeyedArray($planRaw));
         // The dialog's check, or a person's yes to its question, which is the task's own option.
         $converts = Cast::toBool($request->getBodyParam(TrackEditConversion::OPTION, TrackEditConversion::DEFAULT));
         $authorization = $this->authorizePlanAgainstCurrentFiles($plan, $converts);

@@ -8,6 +8,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LiveFileFinder;
 use App\Library\Files\MediaFileRepository;
+use App\Library\Models\MediaFile;
 use App\Web\Http\Request;
 
 /**
@@ -33,14 +34,77 @@ final readonly class CurrentFile
     /** The ID of the live version, or `$mediaFileId` itself when it is live or nothing took its place. */
     public function idOf(int $mediaFileId): int
     {
+        return $this->replacementOf($mediaFileId)->id ?? $mediaFileId;
+    }
+
+    private function replacementOf(int $mediaFileId): ?MediaFile
+    {
         if ($mediaFileId < 1) {
-            return $mediaFileId;
+            return null;
         }
         // Where the database did not answer, the route reads the file it was asked for and says so itself.
         $line = $this->files->currentOf($mediaFileId)->log($this->resultHandler, __METHOD__);
         $versions = $line->isSuccess() ? $line->getValue() : [];
 
-        return $versions === [] ? $mediaFileId : $versions[count($versions) - 1]->id;
+        return $versions === [] ? null : $versions[count($versions) - 1];
+    }
+
+    /**
+     * An Edit Tracks plan with each replaced file of it named as the live version, whose tracks the
+     * plan's own checks then compare with the tracks the page showed. `opened` names the ID the page
+     * knows each such file by.
+     *
+     * @param array<string, mixed> $plan
+     * @return array{plan: array<string, mixed>, opened: array<int, int>}
+     */
+    public function planned(array $plan): array
+    {
+        $entries = $plan['entries'] ?? null;
+        $opened = [];
+        if (!is_array($entries)) {
+            return ['plan' => $plan, 'opened' => $opened];
+        }
+        foreach ($entries as $at => $entry) {
+            $sent = is_array($entry) ? Cast::toInt($entry['media_file_id'] ?? 0) : 0;
+            $now = $this->replacementOf($sent);
+            if (is_array($entry) && $now !== null) {
+                $opened[$now->id] = $sent;
+                $entries[$at] = ['media_file_id' => $now->id, 'path' => $now->filePath, 'container' => strtolower(pathinfo($now->filePath, PATHINFO_EXTENSION))] + $entry;
+            }
+        }
+
+        return ['plan' => ['entries' => $entries] + $plan, 'opened' => $opened];
+    }
+
+    /**
+     * What a page is told about its files, with each under the ID the page opened it with: the rows
+     * that name a file, and the lists kept by one.
+     *
+     * @param list<array<string, mixed>> $rows
+     * @param array<int, int> $opened
+     * @return list<array<string, mixed>>
+     */
+    public static function asOpened(array $rows, array $opened): array
+    {
+        return array_map(static fn(array $row): array => isset($opened[Cast::toInt($row['media_file_id'] ?? 0)])
+            ? ['media_file_id' => $opened[Cast::toInt($row['media_file_id'])]] + $row
+            : $row, $rows);
+    }
+
+    /**
+     * @template T
+     * @param array<int, T> $byFile
+     * @param array<int, int> $opened
+     * @return array<int, T>
+     */
+    public static function byOpened(array $byFile, array $opened): array
+    {
+        $kept = [];
+        foreach ($byFile as $fileId => $value) {
+            $kept[$opened[$fileId] ?? $fileId] = $value;
+        }
+
+        return $kept;
     }
 
     /** The request with the live version's ID in its address. */

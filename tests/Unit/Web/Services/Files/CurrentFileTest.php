@@ -69,6 +69,23 @@ final class CurrentFileTest extends TestCase
         self::assertSame($none, $current->selected($none));
     }
 
+    /** The plan of an open Edit Tracks dialog runs on the live file, and the page hears about it under the ID it knows. */
+    public function testAnEditTracksPlanGoesOnWithTheLiveFile(): void
+    {
+        $old = $this->file('a.mkv', DeleteReason::CHANGED);
+        $live = $this->file('a.mkv');
+        $other = $this->file('c.mp4');
+        $tracks = [['source_stream_order' => 0]];
+        $entry = static fn(int $id, string $path, string $container): array => ['media_file_id' => $id, 'path' => $path, 'container' => $container, 'tracks' => $tracks];
+
+        $followed = $this->current()->planned(['version' => 2, 'entries' => [$entry($old, '/where/it/was.avi', 'avi'), $entry($other, '/c.mp4', 'mp4')]]);
+
+        self::assertEquals(['version' => 2, 'entries' => [$entry($live, $this->root . '/a.mkv', 'mkv'), $entry($other, '/c.mp4', 'mp4')]], $followed['plan']);
+        self::assertSame([$live => $old], $followed['opened']);
+        self::assertSame([['media_file_id' => $old, 'code' => 'x'], ['media_file_id' => $other], ['media_file_id' => null]], CurrentFile::asOpened([['media_file_id' => $live, 'code' => 'x'], ['media_file_id' => $other], ['media_file_id' => null]], $followed['opened']));
+        self::assertSame([$old => 'a', $other => 'c'], CurrentFile::byOpened([$live => 'a', $other => 'c'], $followed['opened']));
+    }
+
     private function current(): CurrentFile
     {
         $db = $this->openLibraryDatabase();
