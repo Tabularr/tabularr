@@ -250,7 +250,8 @@ final class TitleArtworkResolver
             }
             if ($diagnostics !== null) {
                 $diagnostics->recordFrom($this->sourceName($connection), 'Artwork request failed');
-                $diagnostics->unansweredConnections[$connection->id] = true;
+                // The images come from a host of their own, so this says nothing about the provider.
+                $diagnostics->unansweredConnections[$connection->id] = false;
             }
         }
 
@@ -491,7 +492,7 @@ final class TitleArtworkResolver
             $this->logger->log($diagnostics?->quiet === true ? LogLevel::Debug : LogLevel::Warning, $source . ': ' . $error, LogCategory::forClass(self::class));
             if ($diagnostics !== null) {
                 $diagnostics->recordFrom($source, $error);
-                $diagnostics->unansweredConnections[$connection->id] = true;
+                $diagnostics->unansweredConnections[$connection->id] = $attempt?->answered === false;
             }
         }
     }

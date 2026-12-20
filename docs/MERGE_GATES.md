@@ -79,6 +79,19 @@ php tools/gate.php land <branch> --message="Merge branch '<branch>' — <Categor
 Run `php tools/gate.php check` before you submit the branch, and never the whole suite or PHPStan on
 the whole tree, because the landing runs those.
 
+When no passing check of the branch has read the commit a landing is given, the command prints one
+line that says so and lands the branch all the same:
+
+```
+gate: no check that passed has read 1a2b3c4d5 of claude/a-branch. The last one of the branch that passed read 6e7f8a9b0.
+gate: no check that passed has read 1a2b3c4d5 of claude/a-branch, and no check of the branch is on record as passed.
+```
+
+The gate compares the files and not the commit's name, so a check that read edits before they were
+committed has read the commit that holds exactly those files. A check that failed, that was stopped
+before its end, that was given test files by name, or whose files were edited while it ran has read
+no commit. Each passing check is a line of `<git dir>/gate/checked.jsonl`.
+
 Keep the command's exit code. `php tools/gate.php land ... 2>&1 | tail -60` reports `tail`'s
 status, so a rejected branch reads as landed. Read the output without a pipe, or recover the
 status the shell keeps for the first command in the pipeline.

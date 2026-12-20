@@ -197,6 +197,7 @@ class TaskHistoryPruner
             'job_data_groups' => ' INDEXED BY idx_job_data_groups_job_key',
             'job_data_group_items' => ' INDEXED BY idx_job_data_group_items_job',
             'job_logs' => '',
+            'job_awaited_outages' => '',
         ];
         foreach ($orphanIndexHints as $table => $hint) {
             /* sql-identifier: the table and hint are the literals of the map above */

@@ -416,11 +416,14 @@ final class ServarrRemoteTagGatewayHttpTest extends TestCase
     /** Builds the gateway with the real tag client and scripted transport. */
     private function gateway(ConnectionHttpFixture $fixture): ServarrRemoteTagGateway
     {
+        $failures = new ServarrFetchFailureTracker();
+
         return new ServarrRemoteTagGateway(
             new ServarrConnectionContextFactory(StubConnectionRegistry::empty()),
-            new ServarrTagClient($fixture->logger, $fixture->http, new ServarrFetchFailureTracker()),
+            new ServarrTagClient($fixture->logger, $fixture->http, $failures),
             self::createStub(ServarrTitleHolder::class),
             self::createStub(ServarrItemClient::class),
+            $failures,
         );
     }
 

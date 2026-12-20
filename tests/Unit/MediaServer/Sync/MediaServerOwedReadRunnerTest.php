@@ -98,11 +98,11 @@ final class MediaServerOwedReadRunnerTest extends TestCase
         $sync->method('syncScopedForPaths')->willReturn(['jellyfin_main' => $failed, 'jellyfin_kids' => new MediaServerSyncStats()]);
         $unanswered = [];
 
-        $read = (new MediaServerOwedReadRunner($owedReads, $sync, $registry))->runLibraryWaits(null, null, static function (string $connection, int $requests) use (&$unanswered): void {
-            $unanswered[] = [$connection, $requests];
+        $read = (new MediaServerOwedReadRunner($owedReads, $sync, $registry))->runLibraryWaits(null, null, static function (string $key, string $connection, int $requests) use (&$unanswered): void {
+            $unanswered[] = [$key, $connection, $requests];
         });
 
-        self::assertSame([['Lab Jellyfin', 10]], $unanswered);
+        self::assertSame([['jellyfin_main', 'Lab Jellyfin', 10]], $unanswered);
         self::assertSame(1, $read, 'only the connection that answered every request counts its titles');
     }
 }

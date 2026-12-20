@@ -73,12 +73,12 @@ final class StatusHealthViewTest extends TestCase
      */
     public function testAnIssuesHelpOpensFromAnIconAfterItsMessage(): void
     {
-        $issue = new HealthIssue('connections.unavailable', HealthSeverity::Warning, 'Lidarr is unavailable', 'Lidarr has not answered since 2026-12-19 14:55:00.', helpTitle: 'What Fails Until It Answers', help: ['Syncs fail.', 'This item clears.']);
+        $issue = new HealthIssue('connections.unavailable', HealthSeverity::Warning, 'Lidarr is unavailable', 'Lidarr has been unavailable since 2026-12-19 14:55:00.', helpTitle: 'What Fails Until It Is Available', help: ['Syncs fail.', 'This item clears.']);
 
         $html = $this->render([$issue]);
 
         self::assertStringContainsString(
-            '<span class="status-health-message">Lidarr has not answered since 2026-12-19 14:55:00. <button type="button" class="help-icon" data-help data-help-title="What Fails Until It Answers"',
+            '<span class="status-health-message">Lidarr has been unavailable since 2026-12-19 14:55:00. <button type="button" class="help-icon" data-help data-help-title="What Fails Until It Is Available"',
             $html,
         );
         self::assertStringContainsString('<span class="help-popover-line">Syncs fail.</span><span class="help-popover-line">This item clears.</span>', $html);

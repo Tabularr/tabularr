@@ -7,6 +7,7 @@ namespace App\Connections\Registry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\ListWords;
 
 /**
@@ -25,13 +26,17 @@ use App\Core\Utils\ListWords;
  * A run that reads several accounts of a server, such as Save Watch History, adds an account the
  * server answered about and could not give, and the same sentence names it beside the
  * connections, as "Kid on Lab Plex", with its reason after theirs.
+ *
+ * Each connection is kept by its config key, because an imported or restored settings file can give
+ * two connections one name, and a list kept by name would lose the second one and its reason. The
+ * sentences then say the address after each of the names that are the same.
  */
 final class ConnectionsNotRead
 {
-    /** @var array<string, array{address: string, failure: ConnectionFailure|null, credential: string, connection: Connection|null}> by name */
+    /** @var array<string, array{name: string, address: string, failure: ConnectionFailure|null, credential: string, connection: Connection|null, metAt: string}> by config key */
     private array $failed = [];
 
-    /** @var array<string, ConnectionOutage> by name */
+    /** @var array<string, array{name: string, address: string, outage: ConnectionOutage}> by config key */
     private array $leftOut = [];
 
     /** @var array<string, array{server: string, account: string, reason: string}> by "account on server" */
@@ -41,26 +46,22 @@ final class ConnectionsNotRead
 
     /**
      * Adds a connection a request failed to reach or to read, with the kind of failure, or null
-     * when the failure carried none. A connection already added keeps its first failure.
+     * when the failure carried none. A connection already added keeps its first failure and the
+     * time the run met it, which is now unless `$metAt` names another time.
      */
-    public function failed(Connection $connection, ?ConnectionFailure $failure): void
+    public function failed(Connection $connection, ?ConnectionFailure $failure, ?string $metAt = null): void
     {
-        $this->failedAt(
-            self::nameOf($connection),
-            ConnectionFailure::addressOf($connection),
-            $failure,
-            ConnectionFailure::credentialOf($connection->type),
-            $connection,
-        );
-    }
-
-    /** {@see failed()} for a caller that knows the connection by its name and address alone. */
-    public function failedAt(string $name, string $address, ?ConnectionFailure $failure, string $credential = 'API key', ?Connection $connection = null): void
-    {
-        if (isset($this->failed[$name]) || isset($this->leftOut[$name])) {
+        if ($this->has($connection->id)) {
             return;
         }
-        $this->failed[$name] = ['address' => $address, 'failure' => $failure, 'credential' => $credential, 'connection' => $connection];
+        $this->failed[$connection->id] = [
+            'name'       => self::nameOf($connection),
+            'address'    => ConnectionFailure::addressOf($connection),
+            'failure'    => $failure,
+            'credential' => ConnectionFailure::credentialOf($connection->type),
+            'connection' => $connection,
+            'metAt'      => $metAt ?? DbClock::now(),
+        ];
     }
 
     /**
@@ -71,11 +72,9 @@ final class ConnectionsNotRead
      */
     public function leftOut(Connection $connection, ConnectionOutage $outage): void
     {
-        $name = self::nameOf($connection);
-        if (isset($this->failed[$name]) || isset($this->leftOut[$name])) {
-            return;
+        if (!$this->has($connection->id)) {
+            $this->leftOut[$connection->id] = ['name' => self::nameOf($connection), 'address' => ConnectionFailure::addressOf($connection), 'outage' => $outage];
         }
-        $this->leftOut[$name] = $outage;
     }
 
     /**
@@ -92,9 +91,9 @@ final class ConnectionsNotRead
      * Takes back a connection the run could not read, failed or left out, because it answers
      * again, so the leading sentence no longer names it.
      */
-    public function answeredAgain(string $name): void
+    public function answeredAgain(string $key): void
     {
-        unset($this->failed[$name], $this->leftOut[$name]);
+        unset($this->failed[$key], $this->leftOut[$key]);
     }
 
     public function isEmpty(): bool
@@ -107,17 +106,17 @@ final class ConnectionsNotRead
      * run's leading sentence gives, such as "Lab Jellyfin did not answer." or "Lab Emby has been
      * unavailable since 2026-12-10 07:02:02.", or '' for a connection the run read.
      */
-    public function briefly(string $name): string
+    public function briefly(string $key): string
     {
-        if (isset($this->leftOut[$name])) {
-            return sprintf('%s has been unavailable since %s.', $name, $this->dates->absoluteUnbroken($this->leftOut[$name]->since));
+        if (isset($this->leftOut[$key])) {
+            return sprintf('%s has been unavailable since %s.', $this->leftOut[$key]['name'], $this->dates->absoluteUnbroken($this->leftOut[$key]['outage']->since));
         }
-        if (!isset($this->failed[$name])) {
+        $failed = $this->failed[$key] ?? null;
+        if ($failed === null) {
             return '';
         }
-        $failed = $this->failed[$name];
 
-        return $failed['failure'] !== null ? $failed['failure']->brief($name, $failed['credential']) : sprintf('%s could not be read.', $name);
+        return $failed['failure'] !== null ? $failed['failure']->brief($failed['name'], $failed['credential']) : sprintf('%s could not be read.', $failed['name']);
     }
 
     /** How many connections the run could not read, failed and left out together. */
@@ -133,59 +132,80 @@ final class ConnectionsNotRead
     }
 
     /**
-     * The connections a request of the run failed to reach or to read, or null when one of them is
-     * known by its name alone.
+     * The connections a request of the run failed to reach or to read, each with the kind of
+     * failure and when the run met it, or null when Tabularr holds one of them no more.
      *
-     * @return list<Connection>|null
+     * @return list<array{connection: Connection, failure: ConnectionFailure|null, metAt: string}>|null
      */
-    public function failedConnections(): ?array
+    public function failures(): ?array
     {
-        $connections = [];
+        $failures = [];
         foreach ($this->failed as $entry) {
             if ($entry['connection'] === null) {
                 return null;
             }
-            $connections[] = $entry['connection'];
+            $failures[] = ['connection' => $entry['connection'], 'failure' => $entry['failure'], 'metAt' => $entry['metAt']];
         }
 
-        return $connections;
+        return $failures;
     }
 
     /**
-     * The names of the connections the run could not read, failed first.
+     * The names of the connections the run could not read, failed first, as the sentences give them.
      *
      * @return list<string>
      */
     public function names(): array
     {
-        return array_map(strval(...), [...array_keys($this->failed), ...array_keys($this->leftOut)]);
+        return array_values([...array_map($this->shownName(...), array_keys($this->failed)), ...array_map($this->shownName(...), array_keys($this->leftOut))]);
     }
 
-    /** Whether the connection by this name is one the run could not read. */
-    public function has(string $name): bool
+    /** Whether the run asked every one of these connections nothing, because the monitor holds each unavailable. */
+    public function allLeftOut(): bool
     {
-        return isset($this->failed[$name]) || isset($this->leftOut[$name]);
+        return $this->failed === [];
+    }
+
+    /** Whether the connection by this config key is one the run could not read. */
+    public function has(string $key): bool
+    {
+        return isset($this->failed[$key]) || isset($this->leftOut[$key]);
     }
 
     /**
-     * Whether the connection by this name gave the run no answer: left out because the monitor
+     * Whether the connection by this config key gave the run no answer: left out because the monitor
      * holds it unavailable, or asked and reached nothing, rather than an answer Tabularr could not
      * use or a failure of no known kind.
      */
-    public function didNotAnswer(string $name): bool
+    public function didNotAnswer(string $key): bool
     {
-        if (isset($this->leftOut[$name])) {
+        if (isset($this->leftOut[$key])) {
             return true;
         }
-        $failure = $this->failed[$name]['failure'] ?? null;
+        $failure = $this->failed[$key]['failure'] ?? null;
 
         return $failure !== null && !$failure->answered();
     }
 
-    /** Whether the run left the connection by this name out, unasked, because the monitor holds it unavailable. */
-    public function wasLeftOut(string $name): bool
+    /** Whether the run left the connection by this config key out, unasked, because the monitor holds it unavailable. */
+    public function wasLeftOut(string $key): bool
     {
-        return isset($this->leftOut[$name]);
+        return isset($this->leftOut[$key]);
+    }
+
+    /**
+     * The name the sentences give the connection: its own, with its address after it when another
+     * connection of the list has the same name.
+     */
+    private function shownName(string|int $key): string
+    {
+        $entry = $this->failed[$key] ?? $this->leftOut[$key] ?? null;
+        if ($entry === null) {
+            return '';
+        }
+        $names = [...array_column($this->failed, 'name'), ...array_column($this->leftOut, 'name')];
+
+        return count(array_keys($names, $entry['name'], true)) > 1 ? sprintf('%s (%s)', $entry['name'], $entry['address']) : $entry['name'];
     }
 
     /**
@@ -204,7 +224,7 @@ final class ConnectionsNotRead
         if ($this->failed === [] && $this->accounts === []) {
             return $this->leftOutSentences($one, $many);
         }
-        $names = [...array_map(strval(...), array_keys($this->failed)), ...array_map(strval(...), array_keys($this->accounts)), ...array_map(strval(...), array_keys($this->leftOut))];
+        $names = [...array_map($this->shownName(...), array_keys($this->failed)), ...array_map(strval(...), array_keys($this->accounts)), ...array_map($this->shownName(...), array_keys($this->leftOut))];
         $lead = sprintf(
             '%s %s, so %s.',
             ListWords::joined($names),
@@ -272,10 +292,10 @@ final class ConnectionsNotRead
         }
 
         $reasons = [];
-        foreach ($this->failed as $name => $failed) {
+        foreach ($this->failed as $failed) {
             $reasons[] = $failed['failure'] !== null
-                ? $failed['failure']->sentence((string) $name, $failed['address'], $failed['credential'])
-                : sprintf('The request to %s at %s failed.', $name, $failed['address']);
+                ? $failed['failure']->sentence($failed['name'], $failed['address'], $failed['credential'])
+                : sprintf('The request to %s at %s failed.', $failed['name'], $failed['address']);
         }
 
         return implode(' ', $reasons);
@@ -291,24 +311,21 @@ final class ConnectionsNotRead
         if ($this->leftOut === []) {
             return '';
         }
-        $names = array_map(strval(...), array_keys($this->leftOut));
-        $since = array_map(fn(ConnectionOutage $outage): string => $this->dates->absoluteUnbroken($outage->since), $this->leftOut);
+        $names = array_map($this->shownName(...), array_keys($this->leftOut));
+        $since = array_map(fn(array $entry): string => $this->dates->absoluteUnbroken($entry['outage']->since), array_values($this->leftOut));
         // What the task did about them comes before the times, because the Task Dashboard shows the
         // first two lines of the message and several times can fill both.
         $so = $one === null || $many === null ? ' ' : ', so ' . CountFormatter::noun(count($names), $one, $many) . ', ';
         if (count($names) === 1) {
-            $lead = sprintf('%s was left out%sbecause it has been unavailable since %s.', $names[0], $so, $since[$names[0]]);
+            $lead = sprintf('%s was left out%sbecause it has been unavailable since %s.', $names[0], $so, $since[0]);
         } elseif (count(array_unique($since)) === 1) {
-            $lead = sprintf('%s were left out%sbecause they have been unavailable since %s.', ListWords::joined($names), $so, reset($since));
+            $lead = sprintf('%s were left out%sbecause they have been unavailable since %s.', ListWords::joined($names), $so, $since[0]);
         } else {
-            $each = [];
-            foreach ($since as $name => $at) {
-                $each[] = $name . ' since ' . $at;
-            }
+            $each = array_map(static fn(string $name, string $at): string => $name . ' since ' . $at, $names, $since);
             $lead = sprintf('%s were left out%sbecause they have been unavailable, %s.', ListWords::joined($names), $so, ListWords::joined($each));
         }
 
-        $reasons = array_filter(array_map(static fn(ConnectionOutage $outage): string => ConnectionOutage::reason($outage->failure), $this->leftOut));
+        $reasons = array_filter(array_map(static fn(array $entry): string => ConnectionOutage::reason($entry['outage']->failure), $this->leftOut));
 
         return trim($lead . ' ' . implode(' ', $reasons));
     }
@@ -318,27 +335,21 @@ final class ConnectionsNotRead
      * summary, which {@see absorb()} reads in the scan's own process. The accounts are left out,
      * because no lane reads them.
      *
-     * @return array{failed: array<string, array{address: string, failure: ?string, credential: string, id: string}>, leftOut: array<string, array{since: string, failure: string}>}
+     * @return array{failed: array<string, array{name: string, address: string, failure: ?string, credential: string, metAt: string}>, leftOut: array<string, array{name: string, address: string, since: string, failure: string}>}
      */
     public function toArray(): array
     {
-        $failed = [];
-        foreach ($this->failed as $name => $entry) {
-            $failed[(string) $name] = ['address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential'], 'id' => $entry['connection']->id ?? ''];
-        }
-        $leftOut = [];
-        foreach ($this->leftOut as $name => $outage) {
-            $leftOut[(string) $name] = ['since' => $outage->since, 'failure' => $outage->failure];
-        }
-
-        return ['failed' => $failed, 'leftOut' => $leftOut];
+        return [
+            'failed'  => array_map(static fn(array $entry): array => ['name' => $entry['name'], 'address' => $entry['address'], 'failure' => $entry['failure']?->value, 'credential' => $entry['credential'], 'metAt' => $entry['metAt']], $this->failed),
+            'leftOut' => array_map(static fn(array $entry): array => ['name' => $entry['name'], 'address' => $entry['address'], 'since' => $entry['outage']->since, 'failure' => $entry['outage']->failure], $this->leftOut),
+        ];
     }
 
     /**
      * Adds the connections another run could not read, from {@see toArray()}'s values, keeping
      * each connection this run already added as it is. Anything that is not such a value is passed
      * over, because it comes from a file another process wrote. `$connectionOf` answers the
-     * connection a saved id names, which {@see failedConnections()} gives back.
+     * connection a config key names, which {@see failures()} gives back.
      *
      * @param (\Closure(string): ?Connection)|null $connectionOf
      */
@@ -347,21 +358,27 @@ final class ConnectionsNotRead
         if (!is_array($saved)) {
             return;
         }
-        foreach (is_array($saved['failed'] ?? null) ? $saved['failed'] : [] as $name => $entry) {
-            if (is_array($entry)) {
-                $this->failedAt(
-                    (string) $name,
-                    Cast::toString($entry['address'] ?? ''),
-                    ConnectionFailure::tryFrom(Cast::toString($entry['failure'] ?? '')),
-                    Cast::toString($entry['credential'] ?? 'API key'),
-                    $connectionOf === null ? null : $connectionOf(Cast::toString($entry['id'] ?? '')),
-                );
+        foreach (is_array($saved['failed'] ?? null) ? $saved['failed'] : [] as $key => $entry) {
+            $key = (string) $key;
+            if (is_array($entry) && !$this->has($key)) {
+                $this->failed[$key] = [
+                    'name'       => Cast::toString($entry['name'] ?? $key),
+                    'address'    => Cast::toString($entry['address'] ?? ''),
+                    'failure'    => ConnectionFailure::tryFrom(Cast::toString($entry['failure'] ?? '')),
+                    'credential' => Cast::toString($entry['credential'] ?? 'API key'),
+                    'connection' => $connectionOf === null ? null : $connectionOf($key),
+                    'metAt'      => Cast::toString($entry['metAt'] ?? DbClock::now()),
+                ];
             }
         }
-        foreach (is_array($saved['leftOut'] ?? null) ? $saved['leftOut'] : [] as $name => $entry) {
-            $name = (string) $name;
-            if (is_array($entry) && !isset($this->failed[$name]) && !isset($this->leftOut[$name])) {
-                $this->leftOut[$name] = new ConnectionOutage(Cast::toString($entry['since'] ?? ''), Cast::toString($entry['failure'] ?? ''));
+        foreach (is_array($saved['leftOut'] ?? null) ? $saved['leftOut'] : [] as $key => $entry) {
+            $key = (string) $key;
+            if (is_array($entry) && !$this->has($key)) {
+                $this->leftOut[$key] = [
+                    'name'    => Cast::toString($entry['name'] ?? $key),
+                    'address' => Cast::toString($entry['address'] ?? ''),
+                    'outage'  => new ConnectionOutage(Cast::toString($entry['since'] ?? ''), Cast::toString($entry['failure'] ?? '')),
+                ];
             }
         }
     }

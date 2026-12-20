@@ -8,6 +8,7 @@ use App\Config\Registry\ProviderAvailability;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionNeed;
 use App\Connections\Registry\ConnectionReach;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
@@ -19,6 +20,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\TitleTags\State\TitleTagSender;
 use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\State\TitleTagSendStatus;
+use App\Library\TitleTags\State\UnansweredSends;
 use App\Library\TitleTags\Sync\TagSyncConnectionOutcome;
 use App\Library\TitleTags\Sync\TagSyncRunner;
 use App\Library\TitleTags\TitleTagInboundSync;
@@ -136,6 +138,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         $sentences = [];
         $sentCount = 0;
         $queuedCount = 0;
+        $sends = new UnansweredSends();
         if ($rules !== null) {
             $sentences[] = ReaderMessage::of($rules);
         }
@@ -149,7 +152,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $stages->activate('queued-push');
             $reporter->forceNextStageFlush();
             $reporter->emit('running', 20, 'Sending queued tag changes.', null, 'info');
-            $drained = $this->drainEverything($reporter, 20, 35);
+            $drained = $this->drainEverything($reporter, 20, 35, $sends);
             $drained->log($this->resultHandler, __METHOD__);
             // A failure is said where it happened, and what was sent is said once, after the
             // second drain, with what both drains sent.
@@ -263,7 +266,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             $stages->activate('final-push');
             $reporter->forceNextStageFlush();
             $reporter->emit('running', 85, 'Pushing tag changes to the connected applications.', null, 'info');
-            $sentLater = $this->drainEverything($reporter, 85, 98);
+            $sentLater = $this->drainEverything($reporter, 85, 98, $sends);
             $sentLater->log($this->resultHandler, __METHOD__);
             $status = $this->sendStatus->statusByMapping($connectionIds);
             $status->log($this->resultHandler, __METHOD__);
@@ -317,11 +320,14 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             )->log($this->resultHandler, __METHOD__);
         }
 
-        $onlyUnavailable = $failed > 0
+        $onlyOutages = $failed > 0
             && $ruleFailures === []
             && array_all($outcomes, static fn(TagSyncConnectionOutcome $outcome): bool => !$outcome->failed() || $outcome->notRead)
-            && ($notRead->isEmpty() || $this->reach->namesOnlyUnavailable($notRead))
-            && $this->tagSyncRunner->areUnavailable($queuedFor);
+            ? OnlyConnectionOutages::both(
+                $notRead->isEmpty() ? new OnlyConnectionOutages() : $this->reach->onlyOutages($notRead),
+                $this->tagSyncRunner->outagesOf($queuedFor, $sends, $notRead),
+            )
+            : null;
 
         // The worker publishes the run's one closing event and keeps this sentence on the job.
         $closingSentence = !$dryRun && $titleCount === 0 && $outcomes === [] && $sentCount === 0 && $queuedCount === 0 && $waiting === [] && $ruleFailures === [] && $refreshRemote
@@ -333,7 +339,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                 message: $closingSentence,
                 notable: $ruleCount + $pushed + $synced + $failed + $sentCount + count($waiting) > 0,
                 withErrors: $failed > 0,
-                onlyUnavailableConnections: $onlyUnavailable,
+                onlyOutages: $onlyOutages,
                 // A run that sent nothing while pushes wait, or that synced no connection, counts
                 // nothing, because "No changes needed" would hide what waits.
                 count: $dryRun || ($sentCount === 0 && ($queuedCount > 0 || $waiting !== [] || ($titleCount === 0 && $outcomes === []))) ? null : SystemTaskCount::all($sentCount, 'tag change', 'tag changes', 'sent'),
@@ -463,7 +469,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
      *
      * @return Result<array{sent: int, failed: int, held: int}>
      */
-    private function drainEverything(TaskProgressReporter $reporter, int $from, int $to): Result
+    private function drainEverything(TaskProgressReporter $reporter, int $from, int $to, UnansweredSends $sends): Result
     {
         $batches = 0;
         $sent = 0;
@@ -484,6 +490,7 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
                     'info',
                 );
             },
+            $sends,
         );
     }
 }

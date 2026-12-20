@@ -31,8 +31,12 @@ final class ConnectionHealthLedgerTest extends TestCase
             consecutive_failures INTEGER NOT NULL DEFAULT 0,
             last_checked_at TEXT NOT NULL,
             state_changed_at TEXT,
-            failure_message TEXT
+            failure_message TEXT,
+            last_answered_at TEXT
         )');
+        foreach (\App\Core\Database\Schema\RuntimeSchema::connectionOutageStatements() as $sql) {
+            $this->db->exec($sql);
+        }
 
         $mainDatabase = self::createStub(MainDatabase::class);
         $mainDatabase->method('getDb')->willReturn($this->db);
@@ -51,8 +55,8 @@ final class ConnectionHealthLedgerTest extends TestCase
     public function testItEmitsOnlyConfirmedEdgesAfterAReachableBaseline(): void
     {
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '00'));
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '01'));
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-a', '02'));
+        self::assertSame(ConnectionHealthTransition::NeverAnswered, $this->observe(false, 'fingerprint-a', '01'));
+        self::assertSame(ConnectionHealthTransition::FirstAnswered, $this->observe(true, 'fingerprint-a', '02'));
 
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-a', '03'));
         self::assertSame(ConnectionHealthTransition::Lost, $this->observe(false, 'fingerprint-a', '04'));
@@ -76,8 +80,8 @@ final class ConnectionHealthLedgerTest extends TestCase
     {
         self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-a', '00'));
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '01'));
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '02'));
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, 'fingerprint-b', '03'));
+        self::assertSame(ConnectionHealthTransition::NeverAnswered, $this->observe(false, 'fingerprint-b', '02'));
+        self::assertSame(ConnectionHealthTransition::FirstAnswered, $this->observe(true, 'fingerprint-b', '03'));
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, 'fingerprint-b', '04'));
         self::assertSame(ConnectionHealthTransition::Lost, $this->observe(false, 'fingerprint-b', '05'));
     }
@@ -96,6 +100,56 @@ final class ConnectionHealthLedgerTest extends TestCase
         $pruneAll = $this->ledger->pruneExcept([]);
         self::assertTrue($pruneAll->isSuccess());
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_health_states"'));
+    }
+
+    /** An outage runs from the last probe the connection answered to the probe that saw it back. */
+    public function testEachOutageIsKeptWithWhenTheConnectionAnsweredBeforeAndAfterIt(): void
+    {
+        $this->observe(true, 'a', '01');
+        $this->observe(false, 'a', '02');
+        self::assertSame([], $this->kept(), 'One failed probe is no outage.');
+        $this->observe(false, 'a', '03');
+        $this->observe(false, 'a', '04');
+        self::assertSame(['01 to open'], $this->kept());
+        $this->observe(true, 'a', '05');
+        $this->observe(true, 'a', '06');
+        $this->observe(false, 'a', '07');
+        $this->observe(false, 'a', '08');
+        self::assertSame(['01 to 05', '06 to open'], $this->kept());
+    }
+
+    /** A connection whose address or key changed, or that is asked no more, ends the outage it had. */
+    public function testAnOutageEndsWhenTheSettingsChangeOrTheConnectionIsAskedNoMore(): void
+    {
+        $this->observe(false, 'a', '01');
+        $this->observe(false, 'a', '02');
+        $this->observe(false, 'b', '03');
+        $this->observe(false, 'b', '04');
+        self::assertSame([' to 04', ' to open'], $this->kept());
+
+        self::assertTrue($this->ledger->pruneExcept(['sonarr_main'])->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_outages" WHERE ended_at IS NULL'));
+        $this->observe(false, 'c', '05');
+        $this->observe(false, 'c', '06');
+        self::assertTrue($this->ledger->pruneExcept([])->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM "runtime"."connection_outages" WHERE ended_at IS NULL'));
+    }
+
+    /** @return list<string> each kept outage, oldest first, as the seconds it runs from and to */
+    private function kept(): array
+    {
+        $rows = $this->db->query(<<<'SQL'
+            SELECT substr(answered_before, 18, 2) || ' to ' || COALESCE(substr(ended_at, 18, 2), 'open')
+            FROM "runtime"."connection_outages" ORDER BY id
+            SQL);
+        self::assertNotFalse($rows);
+        $kept = [];
+        while ($row = $rows->fetchArray(SQLITE3_NUM)) {
+            self::assertIsString($row[0]);
+            $kept[] = $row[0];
+        }
+
+        return $kept;
     }
 
     private function observe(
@@ -120,8 +174,8 @@ final class ConnectionHealthLedgerTest extends TestCase
     {
         $expected = [
             [false, 'unknown', 1, '00', ConnectionHealthTransition::None],
-            [false, 'never_answered', 2, '00', ConnectionHealthTransition::None],
-            [true, 'available', 0, '02', ConnectionHealthTransition::None],
+            [false, 'never_answered', 2, '00', ConnectionHealthTransition::NeverAnswered],
+            [true, 'available', 0, '02', ConnectionHealthTransition::FirstAnswered],
             [false, 'available', 1, '02', ConnectionHealthTransition::None],
             [false, 'unavailable', 2, '04', ConnectionHealthTransition::Lost],
             [true, 'available', 0, '05', ConnectionHealthTransition::Restored],
@@ -212,7 +266,7 @@ final class ConnectionHealthLedgerTest extends TestCase
 
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '00', $lidarr->id));
         self::assertSame([], $this->ledger->outages([$lidarr])->getValue());
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '10', $lidarr->id));
+        self::assertSame(ConnectionHealthTransition::NeverAnswered, $this->observe(false, $fingerprint, '10', $lidarr->id));
         self::assertEquals(
             ['lidarr_main' => new ConnectionOutage('2026-08-31 00:00:00.000', 'Radarr unreachable: HTTP 500.')],
             $this->ledger->outages([$lidarr])->getValue(),
@@ -221,7 +275,7 @@ final class ConnectionHealthLedgerTest extends TestCase
         self::assertSame('2026-08-31 00:00:00.000', $this->ledger->outages([$lidarr])->getValue()['lidarr_main']->since);
         self::assertSame([], $this->ledger->answering([$lidarr])->getValue());
 
-        self::assertSame(ConnectionHealthTransition::None, $this->observe(true, $fingerprint, '30', $lidarr->id));
+        self::assertSame(ConnectionHealthTransition::FirstAnswered, $this->observe(true, $fingerprint, '30', $lidarr->id));
         self::assertSame([], $this->ledger->outages([$lidarr])->getValue());
         self::assertSame(['lidarr_main'], $this->ledger->answering([$lidarr])->getValue());
         self::assertSame(ConnectionHealthTransition::None, $this->observe(false, $fingerprint, '40', $lidarr->id));

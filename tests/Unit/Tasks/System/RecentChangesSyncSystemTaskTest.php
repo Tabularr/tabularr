@@ -76,7 +76,7 @@ final class RecentChangesSyncSystemTaskTest extends TestCase
     {
         $outcome = new RecentChangesOutcome();
         $outcome->connections = 1;
-        $outcome->notRead->failedAt('Plex', '127.0.0.1:32400', \App\Connections\Registry\ConnectionFailure::CredentialRefused, 'token');
+        $outcome->notRead->failed(new \App\Connections\Registry\Connection('plex', 'Plex', 'plex', true, '127.0.0.1', 32400, false, '', 'token', ''), \App\Connections\Registry\ConnectionFailure::CredentialRefused);
 
         return $outcome;
     }

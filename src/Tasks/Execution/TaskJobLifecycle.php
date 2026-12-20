@@ -42,6 +42,7 @@ final class TaskJobLifecycle
         private readonly TaskRegistry      $taskRegistry,
         private readonly TaskRunEventRecorder $runEvents,
         private readonly LiveLogSink $liveLogSink,
+        private readonly AwaitedOutages $awaitedOutages,
     ) {}
 
     /**
@@ -142,7 +143,8 @@ final class TaskJobLifecycle
      * system task's {@see SystemTaskCount}. A running batch's progress writes carry the tally
      * so far, and this final write replaces it. A system task's count also writes its words
      * into the run's result snapshot, which the Task Dashboard reads the count in. The job keeps
-     * its message only when the verdict needs attention.
+     * its message only when the verdict needs attention. A run that could only not read some
+     * connections waits for the connection monitor in {@see AwaitedOutages}.
      */
     public function recordTerminal(int $jobId, TaskTerminalVerdict $verdict, ?TaskOutcome $outcome): void
     {
@@ -182,6 +184,7 @@ final class TaskJobLifecycle
             ->log($this->resultHandler, __METHOD__);
         $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause, $verdict->messageIsFailureCount)
             ->log($this->resultHandler, __METHOD__);
+        $this->awaitedOutages->keep($jobId, $verdict->waitsFor);
     }
 
     /**

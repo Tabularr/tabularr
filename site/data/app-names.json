@@ -1563,7 +1563,7 @@
         "updates.channel": {
             "label": "Update Channel",
             "page": "Settings.General",
-            "description": "Tabularr follows the named channel of the release feed, and the Settings → Status page says which release is the latest on it. Leave it on Automatic unless you mean to switch, because a channel you choose keeps pointing at that name after the publisher stops using it, and updates then stop or each check fails."
+            "description": "Decides which releases Tabularr offers as updates. The Settings → Status page names the latest one. Keep Automatic unless you mean to switch, because a channel you choose stays chosen after its last release, and Tabularr then finds no more updates."
         },
         "updates.checks": {
             "label": "Check Now",

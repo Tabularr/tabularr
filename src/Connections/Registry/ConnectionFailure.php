@@ -159,6 +159,26 @@ enum ConnectionFailure: string
     }
 
     /**
+     * Whether the connection gave nothing to read: no answer, or a refusal of the API key or the
+     * sign-in, which every request to it meets and the connection monitor's own probe meets too. An
+     * error of its own and an answer that could not be read are problems of one request.
+     */
+    public function gaveNothing(): bool
+    {
+        return !$this->answered() || $this === self::CredentialRefused;
+    }
+
+    /**
+     * Whether a failed Result says that the connection gave nothing to read, as {@see gaveNothing()}.
+     *
+     * @param Result<mixed> $result
+     */
+    public static function saysItGaveNothing(Result $result): bool
+    {
+        return self::of($result)?->gaveNothing() === true;
+    }
+
+    /**
      * The sentence for a failed request to one connection, which names the connection, its
      * address, and why, such as "Sonarr did not answer at 127.0.0.1:8989; nothing is accepting
      * connections there."
