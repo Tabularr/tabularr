@@ -641,6 +641,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — An Events row about something slow says what was slow.** "A page took longer than
+  expected to respond." is now the name of the page, such as "The Staged Files page took longer than
+  expected to respond.", or what a page was doing for you, such as "Starting the video player took
+  longer than expected." What nobody waits for, such as the request a closed player leaves behind,
+  stays in the log and is no longer an event.
 - **UI — A message about a task, a setting, or a page draws the names it holds as names.** A
   reason on a run's row and in the Task Monitor, an Events message, a health issue, a callout, a
   task's description in Run Task and in File History, an option's description, the list of a
@@ -1270,6 +1275,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, reading a
+  video for its waveform or comparing its speech with a subtitle wrote the sound itself into the log
+  as thousands of unreadable characters, and a task that reads an MKV file's tracks wrote mkvmerge's
+  whole description of the file. The log now holds the command, how it ended, how many bytes it
+  wrote, and what the program said about a problem.
+- **Diagnostics — A connection that is down no longer counts a second time as failed tasks.** While
+  Sonarr, Plex, or another connection was unavailable, Settings → Status named it and also counted
+  each scheduled run that could not reach it under failed tasks, where the count stayed after the
+  connection was back. A run whose only problem is a connection that Status already names is no
+  longer counted there. The run, its message, and its notifications are as before. Runs from before
+  the update stay counted until you dismiss them.
+- **UI — Closing the video player no longer holds the server for up to half a second.** On Linux and
+  macOS, Tabularr waited a fixed 200 ms after it asked FFmpeg to stop, and then deleted the converted
+  parts of the video, 2 GB for a large film, before it answered. It now waits only until FFmpeg has
+  ended and deletes the parts afterwards.
 - **Deploy — On Windows, a start of Tabularr no longer waits up to 12 seconds on a network that
   drops requests.** Each start reads which root certificates Windows trusts, and when Windows' own
   lists of trusted and distrusted roots were out of date, that read waited for Windows to fetch new

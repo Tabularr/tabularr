@@ -114,14 +114,24 @@ final class TaskOptionValuesViewTest extends TestCase
         self::assertSame('Split Multi-Episode Files Always Wait The task', $rows['Split Multi-Episode Files'] ?? null);
         self::assertSame('Join Video Parts Always Wait The task', $rows['Join Video Parts'] ?? null);
         self::assertSame('Remux Wait When Unsure This setting', $rows['Remux'] ?? null);
-        self::assertCount(41, $rows);
+        $having = [];
+        $own = 0;
+        foreach ((new TaskRegistry())->all() as $definition) {
+            if (!in_array('finished_output', array_column($definition->getMasterOptionsSchema(), 'key'), true)) {
+                continue;
+            }
+            $having[] = $definition->getLabel();
+            $own += array_key_exists('finished_output', $definition->getDefaultOptions()) ? 1 : 0;
+        }
+        self::assertEqualsCanonicalizing($having, array_keys($rows), 'The list holds every task that has the option, and no other.');
+        self::assertGreaterThan(1, $own);
         self::assertSame('Convert Embedded Image-Based Subtitles to SRT Files Always Wait The task', $rows['Convert Embedded Image-Based Subtitles to SRT Files'] ?? null);
         self::assertSame('Convert Dolby Vision Profile 7 to 8.1 Wait When Unsure The task', $rows['Convert Dolby Vision Profile 7 to 8.1'] ?? null);
 
         $row = self::nodes($xpath, 'ancestor::div[contains(concat(" ", normalize-space(@class), " "), " settings-row ")][1]', $list)->item(0);
         self::assertInstanceOf(DOMElement::class, $row);
         self::assertStringContainsString(
-            '34 of the 41 tasks that have this option follow this setting, which is Wait When Unsure now, and 7 keep a value of their own.',
+            (count($having) - $own) . ' of the ' . count($having) . ' tasks that have this option follow this setting, which is Wait When Unsure now, and ' . $own . ' keep a value of their own.',
             (string) preg_replace('/\s+/', ' ', $row->textContent),
         );
         $picker = self::nodes($xpath, './/div[@data-combo]', $row)->item(0);

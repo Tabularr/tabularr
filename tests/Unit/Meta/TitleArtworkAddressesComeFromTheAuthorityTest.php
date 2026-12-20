@@ -30,6 +30,7 @@ final class TitleArtworkAddressesComeFromTheAuthorityTest extends TestCase
         'src/Web/Services/ArtworkProxyUrlBuilder.php' => 'writes the addresses for the authority',
         'src/Web/Controllers/MediaArtworkController.php' => 'is the route',
         'src/Web/Routing/ArtworkAndHealthRoutes.php' => 'registers the route',
+        'src/Web/Runtime/SlowRequestNames.php' => 'words the Events row of a slow artwork request, and builds no address',
         'web/assets/js/app/picture-retry.js' => 'matches the address a page was given, to ask again for a picture the server was too busy to send',
         'web/assets/js/app/metadata-choices.js' => "matches the address a page was given, to read the title's id from it",
     ];

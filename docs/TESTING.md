@@ -6,6 +6,7 @@ covers:
   - tests/phpunit-plan-gate.xml.dist
   - tests/bootstrap.php
   - tests/Support/DataRoot
+  - tests/Support/Environment
   - tests/Support/Process/LeakedProcessGuardExtension.php
   - tests/Support/Process/LeakedProcessSweep.php
   - tests/Support/Process/WindowsProcessJob.php
@@ -153,6 +154,19 @@ refuses every request while the switch is set.
   process.
 - `ChildProcessesSendNoRequestTest` proves it: a child started with the test's environment
   refuses its request, and the same child without the switch connects.
+
+## The environment guard
+
+`EnvironmentGuardExtension` puts the environment back after every test and every test class. A landing
+runs more than a hundred classes in one PHP process, and what one of them sets with `putenv()`
+would otherwise reach each class after it, and every program those classes start.
+`CliTaskRunner` sets `TASK_ID` for the task it runs, which is right in a process that runs one task.
+Left in a test process, it made a later test's Accept take itself for that task and skip its file.
+
+- What `setUpBeforeClass()` sets stays until its class has finished.
+- A test that needs a variable sets it itself, and has no need to put it back.
+- `EnvironmentGuardExtensionTest` proves it: one of its tests leaves variables behind, and the next
+  finds none of them.
 
 ## The leaked process guard
 

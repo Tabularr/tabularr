@@ -58,11 +58,46 @@ final class GateSessionTest extends TestCase
 
         array_map(unlink(...), glob($this->root . '/runs-*') ?: []);
         \GateFile::write($this->state('limits.json'), ['named' => 1]);
+        \GateFile::write($this->state('quiet-times.json'), ['tests/Unit/OneTest.php' => 200.0, 'tests/Unit/FiveTest.php' => 100.0]);
         $result = $this->gate('check');
 
         self::assertSame(0, $result['exit'], $result['out']);
-        self::assertSame(['Guard', 'Three'], $ran());
-        self::assertStringContainsString('and not the 2 that name what changed, because that is more than 1, and a landing runs them', $result['out']);
+        self::assertSame(['Guard', 'One', 'Three'], $ran(), 'Both would take longer than a check gives them.');
+        self::assertStringContainsString('1 of the 2 that name what changed, those that name it most closely, because that is more than 1, and a landing runs the rest', $result['out']);
+    }
+
+    /**
+     * TriggerControllerTest takes 7 seconds, so no check ran it with the guards, and it rejected nine
+     * landings in six days for the same count.
+     */
+    public function testASlowClassThatRejectedALandingRunsInEveryCheck(): void
+    {
+        $this->commit(['tests/Unit/SlowTest.php' => "<?php\n", 'tests/Unit/OtherSlowTest.php' => "<?php\n"], 'tests');
+        \GateFile::write($this->state('quiet-times.json'), ['tests/Unit/SlowTest.php' => 7.2, 'tests/Unit/OtherSlowTest.php' => 7.2]);
+        $this->git('checkout', '-q', '-b', 'mine');
+        $this->commit(['src/Deep/Thing.php' => "<?php\n"], 'change');
+
+        self::assertSame(0, $this->gate('check')['exit']);
+        self::assertSame([], glob($this->root . '/runs-*') ?: [], 'Neither rejected anything yet.');
+
+        \GateFile::append($this->state('history.jsonl'), ['result' => 'rejected', 'text' => "1 failure\n\nTests\\Unit\\SlowTest::testIt\nit fails"]);
+        $result = $this->gate('check');
+
+        self::assertSame(0, $result['exit'], $result['out']);
+        self::assertStringContainsString('1 test files: 0 changed, 1 guards', $result['out']);
+        self::assertSame(['runs-SlowTest.php'], array_map(basename(...), glob($this->root . '/runs-*') ?: []));
+    }
+
+    /** The test of the one class a change is about comes before those that name the class all of them use. */
+    public function testTheTestsThatNameAChangeMostCloselyComeFirst(): void
+    {
+        $texts = ['tests/Unit/ATest.php' => 'use App\\Config\\Registry;', 'tests/Unit/BTest.php' => 'use App\\Config\\Registry;', 'tests/Unit/CTest.php' => 'use App\\Config\\Registry; use App\\Deep\\Thing;', 'tests/Unit/DTest.php' => "'page.css'; use App\\Config\\RegistryOther;"];
+        $paths = ['src/Config/Registry.php', 'src/Deep/Thing.php', 'web/page.css'];
+        $each = static fn(string $file): float => $file === 'tests/Unit/ATest.php' ? 9.0 : 1.0;
+
+        self::assertSame(['tests/Unit/CTest.php', 'tests/Unit/DTest.php'], \GateSession::closest($paths, $texts, $each, 2.0));
+        self::assertSame(['tests/Unit/CTest.php', 'tests/Unit/DTest.php', 'tests/Unit/BTest.php'], \GateSession::closest($paths, $texts, $each, 5.0), 'One that does not fit leaves the room to the next.');
+        self::assertSame([], \GateSession::closest([], [], $each, 5.0));
     }
 
     /**
