@@ -16,6 +16,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
+use App\Library\Identity\TitleMerge;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleEvent;
 use App\Library\TitleHistory\TitleEventAction;
@@ -243,6 +244,7 @@ final class TitleHistoryPresenter
                 'away'    => 'its files were found here while their drive was away.',
                 'manager' => 'Sonarr, Radarr, or Lidarr lists it here.',
                 'person'  => 'you merged them again.',
+                TitleMerge::EVIDENCE_LOCATION => 'the media location of its library moved there, and that title held no files.',
                 default   => 'every file it still had moved here.',
             },
             TitleEventAction::MergedInto => 'Merged into the title at ' . $otherFolder . '.',

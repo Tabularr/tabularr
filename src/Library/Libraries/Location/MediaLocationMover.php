@@ -22,11 +22,14 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Core\Utils\ResultHandler;
+use App\Library\Identity\TitleMerge;
+use App\Library\TitleHistory\TitleChangeCause;
 
 /**
  * Moves every stored path from one media location to another in place, so a library that
@@ -81,8 +84,37 @@ class MediaLocationMover
         private readonly LoggerInterface             $logger,
         MainDatabase                                 $mainDatabase,
         SqliteRunnerFactory                          $sqliteRunnerFactory,
+        private readonly TitleMerge                  $titleMerge,
     ) {
         $this->transactionRunner = $sqliteRunnerFactory->createTransactionRunner($mainDatabase->getDb(), $this->logger);
+    }
+
+    /**
+     * Has each title at the new location that holds no live file join the title that moves to its
+     * folder, as a merge of a title whose files moved does, so the folder is free for that title and
+     * Split Apart can take the joined title back. A merge commits on its own, because it opens its own
+     * transaction, so a move that fails afterwards leaves the joined titles merged, which Split Apart
+     * undoes and the next try of the move needs anyway.
+     *
+     * @return Result<int> How many titles joined.
+     */
+    private function joinTitlesWithoutAFile(MediaLocationMove $move, ?int $jobId): Result
+    {
+        $standing = $this->repository->standingAtALocation($move->newPrefix, $move->oldPrefix, 0)->log($this->resultHandler, __METHOD__);
+        if ($standing->isFailure()) {
+            return $standing;
+        }
+        $cause = $jobId !== null && $jobId > 0 ? TitleChangeCause::task($jobId) : TitleChangeCause::tabularr();
+        $joined = 0;
+        foreach ($standing->getValue()['joins'] as $titleId => $keptId) {
+            $merged = $this->titleMerge->merge($titleId, $keptId, $cause, TitleMerge::EVIDENCE_LOCATION, DbClock::now())->log($this->resultHandler, __METHOD__);
+            if ($merged->isFailure()) {
+                return $merged;
+            }
+            $joined++;
+        }
+
+        return Result::successWithInt($joined, '', LogLevel::Debug);
     }
 
     /**
@@ -146,23 +178,19 @@ class MediaLocationMover
             $refusals[] = sprintf('No library path is at or under %s.', $move->oldPrefix);
         }
 
-        $conflictsResult = $this->repository->conflictsUnder($move->newPrefix, $move->oldPrefix)->log($this->resultHandler, __METHOD__);
-        if ($conflictsResult->isFailure()) {
-            return $conflictsResult;
+        $standingResult = $this->repository->standingAtALocation($move->newPrefix, $move->oldPrefix, self::LISTED_CONFLICTS)->log($this->resultHandler, __METHOD__);
+        if ($standingResult->isFailure()) {
+            return $standingResult;
         }
-        $conflicts = $conflictsResult->getValue();
-        if ($conflicts['live_files'] > 0 || $conflicts['titles'] > 0 || $conflicts['library_paths'] > 0) {
-            $examplesResult = $this->repository->conflictExamples($move->newPrefix, self::LISTED_CONFLICTS, $move->oldPrefix)->log($this->resultHandler, __METHOD__);
-            if ($examplesResult->isFailure()) {
-                return $examplesResult;
-            }
+        $standing = $standingResult->getValue();
+        if ($standing['live_files'] > 0 || $standing['titles'] > 0 || $standing['library_paths'] > 0) {
             $refusals[] = sprintf(
                 '%s already holds %s, %s, and %s in the index, such as %s, so the move would leave two rows for one file.',
                 $move->newPrefix,
-                CountFormatter::withNoun($conflicts['live_files'], 'file', 'files'),
-                CountFormatter::withNoun($conflicts['titles'], 'title', 'titles'),
-                CountFormatter::withNoun($conflicts['library_paths'], 'library path', 'library paths'),
-                implode(', ', $examplesResult->getValue()),
+                CountFormatter::withNoun($standing['live_files'], 'file', 'files'),
+                CountFormatter::withNoun($standing['titles'], 'title', 'titles'),
+                CountFormatter::withNoun($standing['library_paths'], 'library path', 'library paths'),
+                implode(', ', $standing['examples']),
             );
         }
 
@@ -280,6 +308,11 @@ class MediaLocationMover
         if (!$preview->canRun()) {
             return Result::invalidArgumentFailure(implode(' ', $preview->refusals), LogLevel::Warning)
                 ->withCategory(LogCategory::forClass(self::class));
+        }
+
+        $joined = $this->joinTitlesWithoutAFile($move, $jobId);
+        if ($joined->isFailure()) {
+            return $joined;
         }
 
         $configPath = $this->config->getConfigJsonPath();

@@ -33,6 +33,9 @@ use App\Library\TitleTags\State\TitleTagSource;
  */
 class TitleMerge
 {
+    /** The evidence of a title without a file that joins the title a change of media location moves to its folder. */
+    public const string EVIDENCE_LOCATION = 'location';
+
     public function __construct(
         private readonly MediaWriteTransaction   $transaction,
         private readonly TitleMergeRepository    $merges,
@@ -48,7 +51,7 @@ class TitleMerge
      * It reads both titles again inside the transaction, and merges nothing when the first holds a
      * live file again, when either is merged already, or when the kept title holds no live file.
      *
-     * @param string $evidence What showed the move: `files`, `away`, or `manager`, which the dialog names.
+     * @param string $evidence What showed the move: `files`, `away`, `manager`, or {@see self::EVIDENCE_LOCATION}, which the dialog names.
      * @return Result<int>
      */
     public function merge(int $mergedId, int $keptId, TitleChangeCause $cause, string $evidence, string $now): Result
