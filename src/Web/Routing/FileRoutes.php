@@ -11,11 +11,11 @@ use App\Web\Controllers\FileServeController;
 use App\Web\Controllers\FileStreamController;
 use App\Web\Controllers\FileSubtitleController;
 use App\Web\Controllers\SubtitleApplyController;
+use App\Web\Http\PlayedFile;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\Files\CurrentFile;
 use App\Web\Services\Files\PlaybackSource;
-use App\Web\Http\PlayedFile;
 
 final class FileRoutes
 {
