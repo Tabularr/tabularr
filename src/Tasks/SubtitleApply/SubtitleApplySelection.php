@@ -44,6 +44,12 @@ final readonly class SubtitleApplySelection
         return $this->editedCues !== null || $this->cueEdits !== [];
     }
 
+    /** The same selection of the subtitle under the key it has now. */
+    public function withKey(string $key): self
+    {
+        return clone($this, ['key' => $key]);
+    }
+
     /** The same selection dated by the subtitle as it is now, or by nothing, so a preview dates it. */
     public function datedBy(?SourceFingerprint $now): self
     {

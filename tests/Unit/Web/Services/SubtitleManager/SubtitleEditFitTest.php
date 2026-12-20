@@ -109,6 +109,20 @@ final class SubtitleEditFitTest extends TestCase
         self::assertTrue(self::only($request)->fingerprint()?->equals($this->dateOf($track)) ?? false);
     }
 
+    /** An edit of a track nobody read yet out of the new video keeps the old date, so it is compared once the text is there. */
+    public function testAnEditWaitsForTheTextOfANewVideo(): void
+    {
+        $track = $this->embeddedKey('333');
+        $edits = $this->edits(self::EDITED, 'srt', 41, 1_700_000_000);
+
+        ['request' => $request, 'lost' => $lost, 'waits' => $waits] = $this->bring($track, $edits, false, read: false);
+
+        self::assertSame([[], true], [$lost, $waits]);
+        self::assertNull(self::only($request)->fingerprint(), 'The step says no new date, so the page keeps its own.');
+        self::assertNotNull(self::only($request)->editedCues);
+        self::assertCount(1, $this->bring($track, $edits, false)['lost']);
+    }
+
     /** @return array<string, mixed> */
     private function edits(string $saw, string $extension, int $size, int $mtime): array
     {
@@ -142,12 +156,14 @@ final class SubtitleEditFitTest extends TestCase
 
     /**
      * @param array<string, mixed> $sent
-     * @return array{request: SubtitleApplyRequest, lost: list<array{key: string, reason: string}>, waits: bool}
+     * @return array{request: SubtitleApplyRequest, lost: list<array{key: string, reason: string}>, waits: bool, renamed: array<string, string>}
      */
-    private function bring(string $key, array $sent, bool $applies): array
+    private function bring(string $key, array $sent, bool $applies, bool $read = true): array
     {
         clearstatcache();
-        $this->extracted([new \App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack(2, '333', 'S_TEXT/UTF8', \App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind::Text, 't2.srt', 'srt')], ['t2.srt' => self::SRT_TEXT]);
+        if ($read) {
+            $this->extracted([new \App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrack(2, '333', 'S_TEXT/UTF8', \App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextTrackKind::Text, 't2.srt', 'srt')], ['t2.srt' => self::SRT_TEXT]);
+        }
         $request = SubtitleApplyRequest::fromArray(['sources' => [['key' => $key, ...$sent]], 'options' => []]);
         self::assertTrue($request->isSuccess(), $request->getMessage());
         $inventory = $this->inventoryService()->forVideos([$this->videoId]);

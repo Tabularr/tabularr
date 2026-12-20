@@ -44,7 +44,7 @@ import {toast} from "app/toast";
 import {calloutHtml} from "app/callout";
 import {iconHtml} from "app/icons";
 import {countNoun, countText, formatCount} from "app/count-formatter";
-import {clickSelection, cuesOf, focusKey, requestStepRender, setCues, setHeld} from "app/subtitle-step-table";
+import {clickSelection, cuesOf, focusKey, renameKeysOf, requestStepRender, setCues, setHeld, whenRenamed} from "app/subtitle-step-table";
 import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
@@ -118,6 +118,7 @@ const TIME_UNITS = [3600000, 60000, 1000, 1];
 
 /** @type {Map<string, Model>} each subtitle's list and its undo history, by the subtitle's key */
 const models = new Map();
+whenRenamed((renamed) => renameKeysOf(models, renamed));
 
 /** @type {{index: number, field: string, show: boolean} | null} the field to focus once the table is drawn again, and whether to bring its row into view */
 let focusAfterPaint = null;

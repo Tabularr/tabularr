@@ -23,6 +23,19 @@ export function forgetAudioPicks() {
 }
 
 /**
+ * Keeps the pick for the video that took the place of the one it was made for.
+ *
+ * @param {number} was
+ * @param {number} now
+ */
+export function keepAudioPick(was, now) {
+    const stream = picked.get(was);
+    if (stream !== undefined) {
+        picked.set(now, stream);
+    }
+}
+
+/**
  * Whether the person picked an audio stream for this video in the menu while the dialog is open.
  *
  * @param {number} videoId

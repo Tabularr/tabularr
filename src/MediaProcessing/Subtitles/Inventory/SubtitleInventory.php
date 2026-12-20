@@ -44,7 +44,7 @@ final readonly class SubtitleInventory
      */
     public function find(string $key): ?SubtitleSource
     {
-        $key = $this->renamed[$key] ?? $key;
+        $key = $this->keyNow($key);
         foreach ($this->videos as $video) {
             foreach ($video->sources as $source) {
                 if ($source->key() === $key) {
@@ -54,6 +54,12 @@ final readonly class SubtitleInventory
         }
 
         return null;
+    }
+
+    /** The key a subtitle has now, which is another one when its video was replaced, or the same key. */
+    public function keyNow(string $key): string
+    {
+        return $this->renamed[$key] ?? $key;
     }
 
     /**

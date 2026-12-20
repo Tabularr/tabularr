@@ -39,7 +39,7 @@ import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, video
 import {paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
-import {dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
+import {carryVideo, dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
 import {
     applySources,
     beginUploadStep,
@@ -49,7 +49,8 @@ import {
     leaveStepAsking,
     leaveTextBoxesOnEscape,
     paintRows,
-    renameUnsaved,
+    renameKeysOf,
+    renameSources,
     restoreEdits,
     selectRow,
     setIncluded,
@@ -599,6 +600,36 @@ function cuePlace(root, drawn, now) {
 }
 
 /**
+ * Goes on with the subtitles under the keys the answer gives them, because a run wrote their video again
+ * while the dialog was open: what the page keeps by a key moves to the new one, and so does what the
+ * drawn step is compared with, so the cues, the tools, and the place of each stay. The new video plays
+ * from where the old one was.
+ *
+ * @param {HTMLElement} root
+ * @param {ParentNode} drawn the step about to be placed
+ */
+function goOnUnderNewKeys(root, drawn) {
+    const frame = drawn.querySelector("[data-renamed-keys]");
+    /** @type {Record<string, string>} */
+    const renamed = JSON.parse(frame?.getAttribute("data-renamed-keys") || "{}");
+    if (Object.keys(renamed).length === 0) {
+        return;
+    }
+    renameSources(renamed);
+    renameKeysOf(/** @type {Map<string, unknown>} */ (cuePlaces.get(root) ?? new Map()), renamed);
+    carryVideo(root, Object.fromEntries(Object.entries(renamed).map((keys) => keys.map((key) => Number(/^\w+:(\d+):/.exec(key)?.[1] ?? 0)))));
+    root.querySelectorAll("[data-step-slot] [data-source], [data-step-slot] [data-step-keep], .sm-row[data-key]").forEach((node) => {
+        ["data-source", "data-step-keep", "data-key"].forEach((name) => {
+            const value = node.getAttribute(name) ?? "";
+            const [was, now] = Object.entries(renamed).find(([key]) => value === key || /** A kept part names its kind first. */ value.endsWith(`:${key}`)) ?? ["", ""];
+            if (was !== "") {
+                node.setAttribute(name, value.slice(0, value.length - was.length) + now);
+            }
+        });
+    });
+}
+
+/**
  * Scrolls each of `selectors` back to where it was before a redraw.
  *
  * @param {ParentNode} root
@@ -630,6 +661,7 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
+    goOnUnderNewKeys(root, template.content);
     setLostEditsAside(template.content, editModule?.changesAsText ?? null);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
     // frame in which neither switch shows one. The frame arrives at its size, because a list that
@@ -807,9 +839,14 @@ async function applyStep(button) {
     if (!ok) {
         stepNote(root, extractErrorMessage(payload, "The tasks could not be started."), true);
         button.disabled = false;
-        if (payload?.error?.code === "edits_do_not_fit") {
-            // The step drawn again shows the edits apart, beside the subtitle as it is now.
-            void renderStep();
+        const code = payload?.error?.code;
+        if (code === "edits_do_not_fit" || code === "still_read") {
+            // The step drawn again shows the edits apart, beside the subtitle as it is now, or says that
+            // the new video is being read and draws itself again once it was.
+            await renderStep();
+            if (code === "still_read") {
+                stepNote(root, extractErrorMessage(payload, ""), true);
+            }
         }
         return;
     }
@@ -829,6 +866,7 @@ async function applyStep(button) {
     if (READ_COMPARED_ACTIONS.includes(action)) {
         started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
     }
+    renameSources(payload?.data?.renamed);
     const unsaved = keepEdits(routes, editModule?.changesAsText ?? null);
     closeStep();
     const failed = routes.filter((route) => !route?.job);
@@ -1095,7 +1133,7 @@ function refreshTree() {
         .then(() => {
             const renamed = region.querySelector("[data-renamed-keys]");
             if (renamed instanceof HTMLElement) {
-                renameUnsaved(JSON.parse(renamed.dataset.renamedKeys || "{}"));
+                renameSources(JSON.parse(renamed.dataset.renamedKeys || "{}"));
             }
             // A subtitle that is gone hands the focus to the first one shown, which loads its own
             // preview, and when none is shown the column goes back to its hint.

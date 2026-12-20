@@ -192,18 +192,52 @@ export function unsavedKeys() {
     return Array.from(asked.keys()).filter((key) => asked.get(key)?.job === "");
 }
 
+/** @type {((renamed: Record<string, string>) => void)[]} */
+const renamers = [];
+
 /**
- * Keeps the edits no run saved under the keys their subtitles have now, because a run that writes a
- * video again gives it and its subtitles new ones.
+ * Has `rename` move what a module keeps for a subtitle to the key the subtitle has now.
  *
- * @param {Record<string, string>} renamed the new key of each old one
+ * @param {(renamed: Record<string, string>) => void} rename
  */
-export function renameUnsaved(renamed) {
+export function whenRenamed(rename) {
+    renamers.push(rename);
+}
+
+/**
+ * Goes on with each subtitle under the key it has now, because a run that writes a video again gives it
+ * and its subtitles new ones: in the step, in the edits no run saved, and in what every module keeps.
+ *
+ * @param {Record<string, string> | undefined} renamed the new key of each old one
+ */
+export function renameSources(renamed) {
+    if (!renamed || Object.keys(renamed).length === 0) {
+        return;
+    }
+    const now = (/** @type {string} */ key) => renamed[key] ?? key;
+    step.keys = [...new Set(step.keys.map(now))];
+    [step.anchor, step.focus, step.focused] = [now(step.anchor), now(step.focus), now(step.focused)];
+    [step.excluded, step.selected].forEach((keys) => {
+        const all = [...keys];
+        keys.clear();
+        all.forEach((key) => keys.add(now(key)));
+    });
+    [step.values, step.choices, step.edits, step.undone, step.cues, step.held, step.lost, step.fingerprints, step.previewRefused, asked, restored]
+        .forEach((kept) => renameKeysOf(/** @type {Map<string, unknown>} */ (kept), renamed));
+    renamers.forEach((rename) => rename(renamed));
+}
+
+/**
+ * Moves each value of a map to the key its subtitle has now.
+ *
+ * @param {Map<string, unknown>} kept
+ * @param {Record<string, string>} renamed
+ */
+export function renameKeysOf(kept, renamed) {
     Object.entries(renamed).forEach(([was, now]) => {
-        const kept = asked.get(was);
-        if (kept && was !== now) {
-            asked.delete(was);
-            asked.set(now, kept);
+        if (was !== now && kept.has(was)) {
+            kept.set(now, kept.get(was));
+            kept.delete(was);
         }
     });
 }

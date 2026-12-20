@@ -20,7 +20,7 @@ import {diffRows, paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
 import {reachListRow, settleRows} from "app/subtitle-step-rows";
-import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest} from "app/subtitle-step-table";
+import {clearChoices, clearPreviewRefusals, focusKey, renameKeysOf, renameSources, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest, whenRenamed} from "app/subtitle-step-table";
 import {toast} from "app/toast";
 
 /** The Mercure subscription key of a pending preview. */
@@ -38,6 +38,7 @@ const view = {onlyChanged: false};
 
 /** @type {Map<string, {html: string, changed: boolean}>} what a preview found for each subtitle */
 const results = new Map();
+whenRenamed((renamed) => renameKeysOf(results, renamed));
 
 /** Clean, Fix and Cover analyze each selected subtitle after the focused preview is drawn. */
 let analysisGeneration = 0;
@@ -336,6 +337,13 @@ function rememberAnalysis(root, key, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
     const row = /** @type {HTMLElement | null} */ (template.content.querySelector("[data-step-source]"));
+    const renamed = template.content.querySelector("[data-renamed-keys]")?.getAttribute("data-renamed-keys");
+    if (renamed) {
+        // The video was replaced meanwhile. The step drawn next shows the rows under their new keys.
+        renameSources(JSON.parse(renamed));
+        requestStepRender();
+        return;
+    }
     if (!row || row.dataset.stepSource !== key) {
         return;
     }

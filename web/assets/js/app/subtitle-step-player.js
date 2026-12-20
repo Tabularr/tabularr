@@ -16,7 +16,7 @@ import {emptyLineHtml} from "app/empty-state";
 import {requestJson} from "app/json-request";
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
-import {audioBar, audioPicked, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
+import {audioBar, audioPicked, drawAudioMenu, keepAudioPick, startingAudio, subtitleLanguage} from "app/subtitle-audio";
 import {registerActions} from "app/actions";
 
 /**
@@ -37,6 +37,32 @@ const chosen = new WeakMap();
 
 /** @type {WeakMap<HTMLElement, (source: string | null) => void>} what puts a person's edits in the file's ASS text, or in no text where it could not be read */
 const edits = new WeakMap();
+
+/**
+ * Where a video that was replaced stood, by the ID of the one that took its place, until that one mounts.
+ *
+ * @type {Map<number, {seconds: number, plays: boolean, rate: number, volume: number, muted: boolean, consent: Consent}>}
+ */
+const carried = new Map();
+
+/**
+ * Has the video that took the place of the one a dialog shows start where that one is, as loud, as
+ * fast, with the same sound track, and playing if it plays.
+ *
+ * @param {ParentNode} root
+ * @param {Record<number, number>} replaced the ID of the video now, by the ID of the one it replaced
+ */
+export function carryVideo(root, replaced) {
+    mounts.forEach((state, host) => {
+        const now = replaced[Number(host.dataset.videoId || 0)];
+        if (!now || !state.player || !root.contains(host)) {
+            return;
+        }
+        const video = state.player.video;
+        keepAudioPick(Number(host.dataset.videoId), now);
+        carried.set(now, {seconds: video.currentTime, plays: state.resumes ?? state.player.isPlaying(), rate: video.playbackRate, volume: video.volume, muted: video.muted, consent: state.consent});
+    });
+}
 
 /**
  * Shows these subtitles on the panel's video in place of the focused subtitle as it is now,
@@ -331,6 +357,9 @@ async function mount(host, consent = {}) {
     // too large to read, and the player with its own messages. The light theme's text measures
     // 1.43 to 1 on that black.
     host.dataset.theme = "dark";
+    const from = carried.get(videoId);
+    carried.delete(videoId);
+    consent = {...from?.consent, ...consent};
     /** @type {Mount} */
     const state = {abort: new AbortController(), player: null, source: [], shown: null, tracks: [], audio: null, fallback: 0, read: null, reading: Promise.resolve(), refusal: "", resumes: null, consent};
     mounts.set(host, state);
@@ -374,8 +403,17 @@ async function mount(host, consent = {}) {
         videoCodecParam: playback.videoCodecParam,
         audioIndex,
         subtitles,
-        autoplay: consent.autoplay === true || consent.forceTranscodeConsent === true,
+        autoplay: from ? from.plays : consent.autoplay === true || consent.forceTranscodeConsent === true,
+        startSeconds: from?.seconds ?? 0,
     });
+    if (from) {
+        const video = state.player.video;
+        Object.assign(video, {volume: from.volume, muted: from.muted});
+        // The browser sets the speed back when it loads a stream, and so does the player once it loaded.
+        video.addEventListener("loadeddata", () => {
+            video.playbackRate = from.rate;
+        }, {once: true});
+    }
     drawAudio(host, state);
     showRefusal(host, state);
 }

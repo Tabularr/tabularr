@@ -33,12 +33,13 @@ final readonly class SubtitleEditFit
     ) {}
 
     /**
-     * The request for the files as they are now, with the edits that fit none of them taken out.
-     * `waits` says that an edit's text is still being read out of its video.
+     * The request for the files as they are now, with each subtitle under the key it has now and the
+     * edits that fit none of them taken out. `renamed` names the new key of each subtitle that has one,
+     * by the key the page sent, and `waits` says that an edit's text is still being read out of its video.
      *
      * @param bool $applies Whether the request starts the tasks. A step that is only drawn previews
      *     a changed subtitle again, so nothing dates it.
-     * @return array{request: SubtitleApplyRequest, lost: list<array{key: string, reason: string}>, waits: bool}
+     * @return array{request: SubtitleApplyRequest, lost: list<array{key: string, reason: string}>, waits: bool, renamed: array<string, string>}
      */
     public function bring(SubtitleApplyRequest $request, SubtitleInventory $inventory, bool $applies): array
     {
@@ -46,9 +47,13 @@ final readonly class SubtitleEditFit
         foreach ($inventory->videos as $video) {
             $videos[$video->videoId] = $video;
         }
-        $selections = $lost = [];
+        $selections = $lost = $renamed = [];
         $waits = false;
-        foreach ($request->selections as $selection) {
+        foreach ($request->selections as $sent) {
+            $selection = $sent->withKey($inventory->keyNow($sent->key));
+            if ($selection->key !== $sent->key) {
+                $renamed[$sent->key] = $selection->key;
+            }
             $source = $inventory->find($selection->key);
             $video = $source === null ? null : ($videos[$source->videoId] ?? null);
             if ($source === null || $video === null) {
@@ -71,8 +76,10 @@ final readonly class SubtitleEditFit
             }
             $read = $this->textReader->read($video, $source);
             if ($read->state === SubtitlePreviewState::Pending) {
+                // A drawn step gives it no date, so it stays in the step, and the page goes on with the
+                // old date, because the new one would say that the text was compared.
                 $waits = $waits || $held;
-                $selections[] = $selection->datedBy($source->fingerprint);
+                $selections[] = $applies ? $selection : $selection->datedBy(null);
                 continue;
             }
             if (!$read->isRead() || $read->fingerprint === null) {
@@ -91,7 +98,7 @@ final readonly class SubtitleEditFit
             $selections[] = $selection->withoutEdits()->datedBy(null);
         }
 
-        return ['request' => $request->withSelections($selections), 'lost' => $lost, 'waits' => $waits];
+        return ['request' => $request->withSelections($selections), 'lost' => $lost, 'waits' => $waits, 'renamed' => $renamed];
     }
 
     private static function isDatedNow(SubtitleApplySelection $selection, SubtitleSource $source): bool

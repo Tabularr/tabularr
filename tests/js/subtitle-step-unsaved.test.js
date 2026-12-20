@@ -205,7 +205,7 @@ describe("the edits a save was asked for", () => {
         table.setCues(video, cues);
         table.keepEdits([{kind: "embedded", sources: [video], job: null}]);
         expect(table.unsavedKeys()).toEqual([video]);
-        table.renameUnsaved({[video]: "embedded:80:uid:77"});
+        table.renameSources({[video]: "embedded:80:uid:77"});
         table.beginStep("edit", ["embedded:80:uid:77"]);
 
         expect(table.restoreEdits()).toBe(1);

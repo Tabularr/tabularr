@@ -159,14 +159,19 @@ final readonly class SubtitleApplyController
             return ApiResponder::error('The selected subtitles could not be read.', 500, 'routing_failed');
         }
 
-        return $this->launched($action, $applied->getValue(), 'None of the selected subtitles can be processed.');
+        return $this->launched($action, $applied->getValue(), 'None of the selected subtitles can be processed.', $fitted['renamed']);
     }
 
-    /** The launched routing, or 422 with it in `error.meta` when no job started. */
-    private function launched(SubtitleApplyAction $action, SubtitleApplyRouting $routing, string $nothingMessage): Response
+    /**
+     * The launched routing, or 422 with it in `error.meta` when no job started, and the new key of each
+     * subtitle whose video was replaced, so the page finds its own subtitles in the routes.
+     *
+     * @param array<string, string> $renamed
+     */
+    private function launched(SubtitleApplyAction $action, SubtitleApplyRouting $routing, string $nothingMessage, array $renamed = []): Response
     {
         if ($routing->launchedAny()) {
-            return ApiResponder::ok($routing->toArray());
+            return ApiResponder::ok($routing->toArray() + ['renamed' => $renamed]);
         }
 
         $message = $routing->routes === []
