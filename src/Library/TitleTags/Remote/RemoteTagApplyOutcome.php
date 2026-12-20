@@ -12,7 +12,8 @@ namespace App\Library\TitleTags\Remote;
  * the remote answered for, and `revertedTitleIds` names the accepted titles where the remote
  * undid the change before answering. A remote that answers no state reports none, and the
  * request's state stands for it. `heldElsewhere` names each copy the gateway did not send,
- * with the sentence that says which folder the remote holds its item at.
+ * with the sentence that says which folder the remote holds its item at. `unanswered` says that
+ * the remote gave no answer to any request that failed, so the error names no refusal of its own.
  */
 final readonly class RemoteTagApplyOutcome
 {
@@ -28,12 +29,19 @@ final readonly class RemoteTagApplyOutcome
         public array $reported = [],
         public array $revertedTitleIds = [],
         public array $heldElsewhere = [],
+        public bool $unanswered = false,
     ) {}
 
     /** @param list<int> $titleIds */
     public static function allAccepted(array $titleIds): self
     {
         return new self($titleIds);
+    }
+
+    /** The same outcome, whose failed requests all met no answer. */
+    public function withoutAnswer(): self
+    {
+        return clone($this, ['unanswered' => true]);
     }
 
     /**

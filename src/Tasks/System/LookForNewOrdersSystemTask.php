@@ -124,7 +124,7 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
                 }
                 $problems[] = $got->isFailure() ? ReaderMessage::of($got) : '';
             }
-            if ($serverHeld || $notRead->has($connection->name)) {
+            if ($serverHeld || $notRead->has($connection->id)) {
                 continue;
             }
             $done = $allowed
@@ -152,13 +152,13 @@ final readonly class LookForNewOrdersSystemTask implements ExecutableTask
             return $stopped;
         }
         $problems = array_values(array_unique(array_filter($problems, static fn(string $problem): bool => $problem !== '')));
-        $serverRead = !$notRead->has($connection->name);
+        $serverRead = !$notRead->has($connection->id);
         $message = trim($notRead->sentences(self::NOT_READ_ONE, self::NOT_READ_MANY) . ' '
             . self::sentence(OrderServer::labelOf($connection), $fetched, $refreshed, $allowed, $problems, array_keys($providers), $serverRead));
         $withErrors = $problems !== [] || !$notRead->isEmpty();
 
         // The series whose orders were fetched again are the run's count, which the results bar shows.
-        $outcome = new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors, count: SystemTaskCount::all($fetched, 'series', 'series', 'fetched again'), onlyUnavailableConnections: $problems === [] && $this->reach->namesOnlyUnavailable($notRead));
+        $outcome = new SystemTaskOutcome($message, $fetched > 0 || $refreshed > 0 || $withErrors, $withErrors, count: SystemTaskCount::all($fetched, 'series', 'series', 'fetched again'), onlyOutages: $problems === [] ? $this->reach->onlyOutages($notRead) : null);
 
         return Result::successWithObject($outcome, $outcome->terminalMessage())
             ->withCategory(LogCategory::forClass(self::class));

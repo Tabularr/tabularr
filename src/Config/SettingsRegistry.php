@@ -4283,6 +4283,11 @@ final class SettingsRegistry
     /** Consecutive failed probes required before a reachable connection is declared lost. */
     public const int CONNECTION_MONITOR_FAILURE_THRESHOLD = 2;
     /**
+     * How many days an outage the monitor found is kept after it ended. A run compares the outage it
+     * met with these when it ends, so they are kept for longer than a run lasts.
+     */
+    public const int CONNECTION_OUTAGE_KEPT_DAYS = 30;
+    /**
      * Connect timeout for one background reachability probe. It is longer than the two seconds
      * Windows takes to refuse a connection to a closed port, which it asks again twice before it
      * gives up, and than the 2.5 s the same refusal takes with every processor busy, so the probe

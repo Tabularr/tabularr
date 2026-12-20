@@ -18,6 +18,7 @@ use App\Core\Utils\MonotonicClock;
  * carries the failure its latest probe returned. A probe that passed hands the version the
  * service reported to {@see ServiceVersionObserver}, and the connection to
  * {@see ConnectionAnswerObserver}, which starts the work owed to a connection that answers again.
+ * {@see ConnectionCheckObserver} hears every check.
  */
 class ConnectionMonitoringDuty implements BackgroundDuty
 {
@@ -33,6 +34,7 @@ class ConnectionMonitoringDuty implements BackgroundDuty
         private readonly EventRecorder $eventRecorder,
         private readonly ServiceVersionObserver $versionObserver,
         private readonly ConnectionAnswerObserver $answerObserver,
+        private readonly ConnectionCheckObserver $checkObserver,
     ) {}
 
     public function name(): string
@@ -145,6 +147,7 @@ class ConnectionMonitoringDuty implements BackgroundDuty
             );
         }
 
+        $this->checkObserver->checked($transition);
         if ($failure === null) {
             $this->answerObserver->answered($connection);
         }

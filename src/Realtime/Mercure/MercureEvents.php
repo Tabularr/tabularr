@@ -92,6 +92,9 @@ final class MercureEvents
     /** A connection was added, removed, turned on or off, or changed, so each open page that says what a piece of work needs reads it again. */
     public const string CONNECTIONS_CHANGED = 'connections.changed';
 
+    /** A check of the connection monitor changed what Settings → Status shows, so the page and the top bar's count read it again. */
+    public const string HEALTH_CHANGED = 'health.changed';
+
     /** A decision on Metadata Matches changed what its views and the top bar count, so each open page fetches its counts again. */
     public const string PROVIDER_MATCHES_CHANGED = 'provider.matches.changed';
 

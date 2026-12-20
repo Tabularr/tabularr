@@ -79,6 +79,7 @@ parameters:
         - tools/gate/runner.php
         - tools/gate/tools.php
         - tools/gate/check.php
+        - tools/gate/checked.php
         - tools/gate/renumber.php
         - tools/gate/landing.php
         - tools/gate/environment.php

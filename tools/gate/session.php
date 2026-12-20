@@ -181,6 +181,8 @@ final class GateSession
         foreach ($claims as $line) {
             echo $line, "\n";
         }
+        // A check of the files it is given by name says nothing of the rest, so it reads no commit.
+        $files = $args === [] ? GateChecked::tree($tree) : null;
         $blobs = self::blobs($tree);
         $changes = [];
         $then = GateGit::blobs($tree, $base);
@@ -243,6 +245,10 @@ final class GateSession
             echo 'gate: ', $sentence, "\n";
         }
         if ($outcome->failures === []) {
+            // Files edited while the check ran were read partly as they were and partly as they are.
+            if ($files !== null && $branch !== '' && GateChecked::tree($tree) === $files) {
+                GateChecked::record($repository, $branch, $tip, $files);
+            }
             echo "gate: all passed.\n";
 
             return 0;

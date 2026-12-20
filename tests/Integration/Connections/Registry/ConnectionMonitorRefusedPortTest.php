@@ -113,6 +113,7 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             self::createStub(EventRecorder::class),
             new SpyServiceVersionObserver(),
             new \Tests\Support\Connections\SpyConnectionAnswerObserver(),
+            new \Tests\Support\Connections\SpyConnectionCheckObserver(),
         );
 
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
@@ -173,6 +174,7 @@ final class ConnectionMonitorRefusedPortTest extends TestCase
             self::createStub(EventRecorder::class),
             new SpyServiceVersionObserver(),
             new \Tests\Support\Connections\SpyConnectionAnswerObserver(),
+            new \Tests\Support\Connections\SpyConnectionCheckObserver(),
         );
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             $failures = [];

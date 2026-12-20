@@ -52,7 +52,7 @@ A metadata provider, TVDB or TMDB, is an online service, so its dialog doesn't a
 | *Mappings* | Its path mappings, and a link that manages them |
 | *Update* | Its *Scan Requests* choice: *All Changes*, *Tabularr's Changes*, or *Off*, with a gray line under it when the server misses changes |
 | *Priority* | Its place in *Metadata Priority* on {page:Settings.Metadata}, and the number opens that section. The list there also holds sources that are not connections, such as NFO files, and gives Radarr, Sonarr, and Lidarr one place, so a number can be missing from this column |
-| *Status* | *Enabled*, *Disabled*, or *Unavailable* with how long it hasn't answered, *Paused* for a media server that answers as another server, and *Deleting* or *Clearing* while a task deletes its data |
+| *Status* | *Enabled*, *Disabled*, or *Unavailable* with the time it became so, *Paused* for a media server that answers as another server, and *Deleting* or *Clearing* while a task deletes its data |
 
 The *Update* column shows the connection's *Scan Requests* choice:
 
@@ -157,7 +157,7 @@ A mapping turns a path the other app uses into the path Tabularr opens. You need
 
 ### A connection shows Unavailable
 
-Tabularr checks each enabled connection in the background, and one that stops answering, or that has not answered once since it was added, is marked *Unavailable* after two failed checks in a row and named on {page:Settings.Status}. Until it answers again, tasks that read it send it nothing and say in their message that it was left out, and the mark clears by itself once it answers. Changing its address or key clears the mark right away.
+Tabularr checks each enabled connection in the background, and one whose check fails twice in a row is marked *Unavailable* and named on {page:Settings.Status}. A check fails when the service gives no answer, refuses the API key, or no longer offers the API version Tabularr uses. Until the connection is available again, tasks that read it send it nothing and say in their message that it was left out, and the mark clears by itself once a check works. Changing its address or key clears the mark right away.
 
 ### Titles match nothing in Plex, Jellyfin, or Emby
 

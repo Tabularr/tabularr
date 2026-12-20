@@ -92,7 +92,7 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         $failed = !$notRead->isEmpty() || $hasProblems;
         $changed = array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->reports !== []);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $changed, $failed, onlyUnavailableConnections: !$hasProblems && $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $changed, $failed, onlyOutages: $hasProblems ? null : $this->reach->onlyOutages($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

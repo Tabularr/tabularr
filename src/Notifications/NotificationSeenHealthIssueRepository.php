@@ -18,7 +18,8 @@ use App\Core\Utils\RowCast;
 
 /**
  * SQL owner for `runtime.notification_seen_health_issues`, the health issues the detector
- * last saw, each with the fingerprint it saw.
+ * last saw, each with the fingerprint it saw. An issue that names several things has a row for
+ * each of them too, {@see partKey()}, with the occurrence an alert named.
  *
  * Losing runtime.db empties it, and the detector then announces each current issue once more.
  */
@@ -62,6 +63,36 @@ class NotificationSeenHealthIssueRepository
         $result = Result::successWithArray($seen, 'Seen health issues read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
         return $result;
+    }
+
+    /** The key of the row of one of the things an issue names. */
+    public static function partKey(string $issueKey, string $part): string
+    {
+        return self::partPrefix($issueKey) . $part;
+    }
+
+    /** What the keys of every part of an issue start with. No issue's own key holds the mark. */
+    public static function partPrefix(string $issueKey): string
+    {
+        return $issueKey . '#';
+    }
+
+    /**
+     * When the seen set was last replaced with the issue in it, or '' when it holds none.
+     *
+     * @return Result<string>
+     */
+    public function seenAt(string $issueKey): Result
+    {
+        $row = $this->runner->fetchOne(
+            'SELECT seen_at FROM "runtime"."notification_seen_health_issues" WHERE issue_key = :issue_key',
+            [':issue_key' => [$issueKey, SQLITE3_TEXT]],
+            'seen at',
+            LogCategory::forClass(self::class),
+        );
+
+        return $row->isFailure() ? $row : Result::successWithString(RowCast::string($row->getValue()['seen_at'] ?? null), 'Seen time read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

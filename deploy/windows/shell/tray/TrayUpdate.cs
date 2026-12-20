@@ -33,13 +33,16 @@ namespace Tabularr.Tray
     /// in its menu, and the click on either starts Setup, on the thread that drew it.
     ///
     /// The trays of two signed-in people ask one at a time: the one that creates the claim file asks, and
-    /// another says it waits, until the claim is gone. Only a tray whose session is on a screen creates the
-    /// claim, which is the session at the computer's own screen or a remote session that is connected. A tray
-    /// in a session that is signed in but disconnected says it waits, and claims the request once its person
-    /// is back at a screen, because a prompt there would wait unseen while the person at the screen waited
-    /// for it. For the same reason a tray whose session leaves the screen before its person's click takes
-    /// its offer back and removes the claim, so the next tray on a screen asks. Each writes its answer to a file of its own, which the service reads: asked, waiting, no,
-    /// failed with the reason, or started.
+    /// another says it waits, until the claim is gone. Windows deletes the claim when the process that
+    /// created it lets go of it or ends, so a person who signs out or closes the icon leaves none behind.
+    /// Only a tray whose session is on a screen creates the claim, which is the session at the computer's own
+    /// screen or a remote session that is connected, and not while it is locked. A tray in any other session
+    /// says it waits, and claims the request once its person is back, because a notification there would pass
+    /// unseen while the person at the screen waited for it. For the same reason a tray whose session leaves
+    /// the screen or is locked before its person's click takes its offer back and lets the claim go, so the
+    /// next tray on a screen asks. Each writes its answer to a
+    /// file of its own, which the service reads: asked, waiting, prompted while Windows' prompt is open,
+    /// no, failed with the reason, or started.
     /// </summary>
     internal static class TrayUpdate
     {
@@ -66,10 +69,13 @@ namespace Tabularr.Tray
             internal FileStream Held;
             internal ProcessStartInfo Start;
             internal string Answer;
-            internal string Claim;
+            internal FileStream Claim;
         }
 
         private static Ready ready;
+
+        /// <summary>The claim of the request whose Setup this icon started, which it holds until it ends.</summary>
+        private static FileStream startedClaim;
 
         /// <summary>
         /// Looks for a request once, and checks its installer on a thread of its own when there is one and
@@ -95,7 +101,7 @@ namespace Tabularr.Tray
             if (gone != null)
             {
                 gone.Held.Dispose();
-                TryDelete(gone.Claim);
+                gone.Claim.Dispose();
                 withdrawn();
             }
             if (request == null)
@@ -111,7 +117,11 @@ namespace Tabularr.Tray
                 }
             }
             string answer = Path.Combine(folder, "answer-" + token + "-" + Process.GetCurrentProcess().SessionId + "-" + WindowsIdentity.GetCurrent().User.Value + ".txt");
-            string claim = Path.Combine(folder, "claim-" + token + ".txt");
+            if (SomebodyStarted(folder, token))
+            {
+                return;
+            }
+            FileStream claim;
             if (!onAScreen)
             {
                 // Nobody sees this session's screen, so the icon of a person at a screen asks, and this one
@@ -121,9 +131,9 @@ namespace Tabularr.Tray
             }
             try
             {
-                using (new FileStream(claim, FileMode.CreateNew, FileAccess.Write, FileShare.Read))
-                {
-                }
+                // Sharing its deletion lets the service take it away with the request.
+                claim = new FileStream(Path.Combine(folder, "claim-" + token + ".txt"), FileMode.CreateNew, FileAccess.Write,
+                    FileShare.Read | FileShare.Delete, 1, FileOptions.DeleteOnClose);
             }
             catch (IOException)
             {
@@ -151,7 +161,7 @@ namespace Tabularr.Tray
             asker.Start();
         }
 
-        private static void Ask(string[] request, string updates, string answer, string claim, string appRoot, Action<string> offer)
+        private static void Ask(string[] request, string updates, string answer, FileStream claim, string appRoot, Action<string> offer)
         {
             string token = request[0];
             bool offered = false;
@@ -169,7 +179,7 @@ namespace Tabularr.Tray
                 // after, so no second one starts beside it.
                 if (!offered)
                 {
-                    TryDelete(claim);
+                    claim.Dispose();
                 }
                 lock (gate)
                 {
@@ -183,7 +193,7 @@ namespace Tabularr.Tray
             }
         }
 
-        private static bool CheckAndOffer(string[] request, string updates, string answer, string claim, string appRoot, Action<string> offer)
+        private static bool CheckAndOffer(string[] request, string updates, string answer, FileStream claim, string appRoot, Action<string> offer)
         {
             string version = request[1];
             string setup = Path.Combine(updates, request[4]);
@@ -218,6 +228,10 @@ namespace Tabularr.Tray
         /// <summary>
         /// Starts the offered installer through Windows' administrator prompt. It runs on the thread that drew
         /// the notification or the menu the person clicked, so Windows brings the prompt to the front.
+        ///
+        /// It says that the prompt opens before it looks whether the service still asks. The service takes its
+        /// request back before it reads the answers a last time, so a click either starts nothing, or the
+        /// service waits for the prompt's answer and never says that nobody answered while Setup starts.
         /// </summary>
         internal static void StartOffered()
         {
@@ -238,6 +252,14 @@ namespace Tabularr.Tray
             bool started = false;
             try
             {
+                Answer(offered.Answer, "prompted", "");
+                string[] request = ReadRequest(Path.Combine(Path.GetDirectoryName(offered.Answer), "request.txt"));
+                if (request == null || request[0] != offered.Token)
+                {
+                    Log.Write("the service no longer waits for this update, so its installer was not started");
+                    TryDelete(offered.Answer);
+                    return;
+                }
                 Process.Start(offered.Start);
                 started = true;
                 Answer(offered.Answer, "started", "");
@@ -257,11 +279,41 @@ namespace Tabularr.Tray
             finally
             {
                 offered.Held.Dispose();
-                if (!started)
+                if (started)
                 {
-                    TryDelete(offered.Claim);
+                    startedClaim = offered.Claim;
+                }
+                else
+                {
+                    offered.Claim.Dispose();
                 }
             }
+        }
+
+        /// <summary>
+        /// Whether an icon already started Setup for this request. Setup closes that icon, which ends its
+        /// claim, so another icon still open at that moment would otherwise start a second one.
+        /// </summary>
+        private static bool SomebodyStarted(string folder, string token)
+        {
+            try
+            {
+                foreach (string path in Directory.GetFiles(folder, "answer-" + token + "-*.txt"))
+                {
+                    using (StreamReader reader = new StreamReader(path, Encoding.UTF8))
+                    {
+                        if (reader.ReadLine() == "started")
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // An answer being written now is read at the next look.
+            }
+            return false;
         }
 
         /// <summary>Runs deploy\windows\check-update-file.php with the program folder's own php.exe and no php.ini.</summary>

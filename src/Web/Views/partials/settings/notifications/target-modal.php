@@ -60,7 +60,7 @@ $eventLines = [
     NotificationEventType::FileChanged->value     => 'Sent for each file a task rewrites, renames, moves, adds, or removes.',
     NotificationEventType::TitleAdded->value      => "Sent for each title a scan adds, up to " . SettingsRegistry::NOTIFICATIONS_TITLES_PER_SCAN_LIMIT . " a scan, from a library's second scan on.",
     NotificationEventType::ScanFinished->value    => 'Sent when a scan completes, with what it found.',
-    NotificationEventType::HealthAlert->value     => 'Sent once for each issue ' . SettingsPath::Status->value . ' lists, within about a minute.',
+    NotificationEventType::HealthAlert->value     => 'Sent once for each issue ' . SettingsPath::Status->value . ' lists, and once for each connection that becomes unavailable, within about a minute.',
     NotificationEventType::EpisodeMismatch->value => 'Sent once for the files a media server has shown as another episode or with no match for an hour, naming the first three and how many more.',
     NotificationEventType::UpdateAvailable->value => 'Sent when Check for Updates finds a newer release.',
 ];

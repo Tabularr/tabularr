@@ -674,8 +674,9 @@ All notable changes to this project are documented here. The format follows
 - **Diagnostics — An Events row about something slow says what was slow.** "A page took longer than
   expected to respond." is now the name of the page, such as "The Staged Files page took longer than
   expected to respond.", or what a page was doing for you, such as "Starting the video player took
-  longer than expected." What nobody waits for, such as the request a closed player leaves behind,
-  stays in the log and is no longer an event.
+  longer than expected." A request that only starts a task says so, such as "Starting to empty the
+  trash took longer than expected." What nobody waits for, such as the request a closed player leaves
+  behind, stays in the log and is no longer an event.
 - **Settings — A dropdown on a Settings page says what each option does in its open menu, and its
   default option shows Default.** Time Display, Long Name Handling, Wrap, Default View Mode, Folder
   Row Style, Working File Location, and Update Channel describe each option under its name, as
@@ -1408,21 +1409,41 @@ All notable changes to this project are documented here. The format follows
   earlier words again**, such as metadata enrichment and side panel.
 - **Deploy — On Windows, an update offered to someone who leaves the computer moves to the next
   person.** When Tabularr runs as a service and several people are signed in, its tray icon offers
-  Install Update to one of them. When that person switched to another account or disconnected without
-  answering, the offer stayed with them for up to 10 minutes, and the person at the screen was not
-  asked. The icon now takes its offer back, and the icon of the person at the screen offers the
-  update. The first person is offered it again if they come back before that.
+  Install Update to one of them. When that person switched to another account, locked the screen,
+  signed out, or disconnected without answering, the offer stayed with them for up to 10 minutes,
+  and the person at the screen was not asked. The icon now takes its offer back, and the icon of the
+  person at the screen offers the update. The first person is offered it again if they come back
+  before that. When somebody clicks Install Update in the last moments of the 10 minutes, the task
+  waits for their answer to Windows' question, so it no longer says that nobody answered while the
+  installer runs. Windows closes its own question after about two minutes, and the task then says
+  that the person did not allow the installer, where it said that they answered No.
 - **Diagnostics — A log no longer fills with the sound of a video.** At the Debug level, reading a
   video for its waveform or comparing its speech with a subtitle wrote the sound itself into the log
   as thousands of unreadable characters, and a task that reads an MKV file's tracks wrote mkvmerge's
   whole description of the file. The log now holds the command, how it ended, how many bytes it
   wrote, and what the program said about a problem.
+- **Diagnostics — The text of a subtitle stays out of the logs and messages when reading it fails.**
+  Tesseract, which reads the pictures of a PGS, VobSub, or DVB subtitle as text, prints that text,
+  and a run that failed partway wrote what it had read so far into the log and the Events row.
+- **Diagnostics — A script's message stays readable when it holds a control character or comes in
+  UTF-16.** One such character in the output of a program that a script task or a script notification
+  started made Tabularr take the whole output for data and leave it out of the log. The words are
+  now kept, and output that really is data, such as a picture, stays out.
 - **Diagnostics — A connection that is down no longer counts a second time as failed tasks.** While
   Sonarr, Plex, or another connection was unavailable, Settings → Status named it and also counted
   each scheduled run that could not reach it under failed tasks, where the count stayed after the
   connection was back. A run whose only problem is a connection that Status already names is no
-  longer counted there. The run, its message, and its notifications are as before. Runs from before
-  the update stay counted until you dismiss them.
+  longer counted there. A run that met the outage first, up to about five minutes before Status
+  names the connection, is taken off the count once Status names it. The run, its message, and its
+  notifications are as before. Runs from before the update stay counted until you dismiss them.
+- **Connections — A second connection that becomes unavailable sends an alert of its own.** A Health
+  Alert was sent for the first connection only, so a notification named Sonarr, and nothing was sent
+  when Plex went down too while Sonarr was still unavailable. Each connection that becomes
+  unavailable is now sent once. Nothing is sent when one comes back.
+- **Connections — Settings → Status says since when each connection has been unavailable.** The row
+  reads "Lidarr has been unavailable since 9:14 PM, and Bazarr since 9:20 PM.", and its help says
+  what fails until they are available again. A connection that answers and refuses its API key is
+  unavailable too, so the row no longer says that it has not answered.
 - **UI — Closing the video player no longer holds the server for up to half a second.** On Linux and
   macOS, Tabularr waited a fixed 200 ms after it asked FFmpeg to stop, and then deleted the converted
   parts of the video, 2 GB for a large film, before it answered. It now waits only until FFmpeg has

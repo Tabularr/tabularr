@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Registry;
 
+use App\Config\SettingsRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
@@ -14,10 +15,12 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
 /**
- * SQL owner and state machine for `runtime.connection_health_states`.
+ * SQL owner and state machine for `runtime.connection_health_states` and
+ * `runtime.connection_outages`.
  *
  * Once a connection is available, two failed probes in a row move it to unavailable, which
  * writes a Lost event, and one success restores it with a Restored event. A connection that
@@ -27,6 +30,11 @@ use App\Core\Utils\RowCast;
  * outage counts from its first failed probe, and its first answer makes it available, again
  * with no event. Each row keeps the latest failed probe's message, so Settings can say why a
  * connection is unavailable.
+ *
+ * Each outage the monitor finds is a row of `connection_outages` too, from the last probe the
+ * connection answered before it to the probe that saw it answer again, so a run that met the
+ * connection down can be told from one that met another fault, even once the connection is back.
+ * {@see \App\Tasks\Jobs\AwaitedOutageRepository} compares the two.
  */
 class ConnectionHealthLedger
 {
@@ -50,7 +58,7 @@ class ConnectionHealthLedger
     }
 
     /**
-     * Apply one probe result and return only a confirmed state transition.
+     * Apply one probe result and return the change of what the monitor holds, if any.
      *
      * @param string|null $failure null when the probe succeeded, else the failure it returned
      * @return Result<ConnectionHealthTransition>
@@ -64,7 +72,7 @@ class ConnectionHealthLedger
     ): Result {
         $reachable = $failure === null;
         $read = $this->runner->fetchOne(
-            'SELECT fingerprint, status, consecutive_failures, state_changed_at
+            'SELECT fingerprint, status, consecutive_failures, state_changed_at, last_answered_at
                FROM "runtime"."connection_health_states"
               WHERE connection_config_key = :connection_id',
             [':connection_id' => [$connectionId, SQLITE3_TEXT]],
@@ -80,6 +88,7 @@ class ConnectionHealthLedger
         $failures = 0;
         $stateChangedAt = null;
         $transition = ConnectionHealthTransition::None;
+        $answeredAt = null;
 
         if ($row === null || RowCast::string($row['fingerprint'] ?? null) !== $fingerprint) {
             $status = $reachable ? self::STATUS_AVAILABLE : self::STATUS_UNKNOWN;
@@ -89,6 +98,7 @@ class ConnectionHealthLedger
             $status = RowCast::string($row['status'] ?? null);
             $failures = RowCast::int($row['consecutive_failures'] ?? null);
             $stateChangedAt = RowCast::nullableString($row['state_changed_at'] ?? null);
+            $answeredAt = RowCast::nullableString($row['last_answered_at'] ?? null);
             [$status, $failures, $stateChangedAt, $transition] = $this->advance(
                 $status,
                 $failures,
@@ -99,13 +109,24 @@ class ConnectionHealthLedger
             );
         }
 
+        // The outage is written before the state, so a stop between the two leaves a state whose next
+        // probe writes the outage again, which changes nothing.
+        $outage = match (true) {
+            $reachable => $this->endOutages($connectionId, $checkedAt),
+            in_array($status, [self::STATUS_UNAVAILABLE, self::STATUS_NEVER_ANSWERED], true) => $this->keepOutage($connectionId, $fingerprint, $answeredAt ?? '', $checkedAt),
+            default => Result::success(),
+        };
+        if ($outage->isFailure()) {
+            return $outage;
+        }
+
         $write = $this->runner->execute(
             'INSERT INTO "runtime"."connection_health_states" (
                     connection_config_key, fingerprint, status, consecutive_failures,
-                    last_checked_at, state_changed_at, failure_message
+                    last_checked_at, state_changed_at, failure_message, last_answered_at
                 ) VALUES (
                     :connection_id, :fingerprint, :status, :failures,
-                    :checked_at, :state_changed_at, :failure_message
+                    :checked_at, :state_changed_at, :failure_message, :answered_at
                 )
                 ON CONFLICT(connection_config_key) DO UPDATE SET
                     fingerprint = excluded.fingerprint,
@@ -113,7 +134,8 @@ class ConnectionHealthLedger
                     consecutive_failures = excluded.consecutive_failures,
                     last_checked_at = excluded.last_checked_at,
                     state_changed_at = excluded.state_changed_at,
-                    failure_message = excluded.failure_message',
+                    failure_message = excluded.failure_message,
+                    last_answered_at = excluded.last_answered_at',
             [
                 ':connection_id' => [$connectionId, SQLITE3_TEXT],
                 ':fingerprint' => [$fingerprint, SQLITE3_TEXT],
@@ -122,6 +144,7 @@ class ConnectionHealthLedger
                 ':checked_at' => [$checkedAt, SQLITE3_TEXT],
                 ':state_changed_at' => [$stateChangedAt, $stateChangedAt === null ? SQLITE3_NULL : SQLITE3_TEXT],
                 ':failure_message' => [$failure, $failure === null ? SQLITE3_NULL : SQLITE3_TEXT],
+                ':answered_at' => [$reachable ? $checkedAt : $answeredAt, $reachable || $answeredAt !== null ? SQLITE3_TEXT : SQLITE3_NULL],
             ],
             'connection health write',
             LogCategory::forClass(self::class),
@@ -135,6 +158,72 @@ class ConnectionHealthLedger
             'Connection health observed.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes the outage the monitor just found, or nothing when it is written already. `$after` is
+     * when the connection last answered before it, '' when it never did. An outage of the settings
+     * the connection had before ends here, and outages that ended long ago are deleted.
+     *
+     * @return Result<int>
+     */
+    private function keepOutage(string $connectionId, string $fingerprint, string $after, string $checkedAt): Result
+    {
+        $bindings = [
+            ':connection_id' => [$connectionId, SQLITE3_TEXT],
+            ':fingerprint' => [$fingerprint, SQLITE3_TEXT],
+            ':checked_at' => [$checkedAt, SQLITE3_TEXT],
+        ];
+        $open = $this->runner->fetchOne(
+            'SELECT 1 FROM "runtime"."connection_outages"
+              WHERE connection_config_key = :connection_id AND fingerprint = :fingerprint AND ended_at IS NULL',
+            array_slice($bindings, 0, 2),
+            'connection outage read',
+            LogCategory::forClass(self::class),
+        );
+        if ($open->isFailure()) {
+            return $open;
+        }
+        if ($open->getValue() !== null) {
+            return Result::successWithInt(0, 'The outage is written already.', LogLevel::Debug);
+        }
+        $ended = $this->endOutages($connectionId, $checkedAt);
+        if ($ended->isFailure()) {
+            return $ended;
+        }
+        $old = $this->runner->execute(
+            'DELETE FROM "runtime"."connection_outages" WHERE ended_at < datetime(:checked_at, :kept)',
+            [':checked_at' => [$checkedAt, SQLITE3_TEXT], ':kept' => ['-' . SettingsRegistry::CONNECTION_OUTAGE_KEPT_DAYS . ' days', SQLITE3_TEXT]],
+            'connection outage prune',
+            LogCategory::forClass(self::class),
+        );
+        if ($old->isFailure()) {
+            return $old;
+        }
+
+        return $this->runner->execute(
+            'INSERT INTO "runtime"."connection_outages" (connection_config_key, fingerprint, answered_before, found_at)
+             VALUES (:connection_id, :fingerprint, :after, :checked_at)',
+            [...$bindings, ':after' => [$after, SQLITE3_TEXT]],
+            'connection outage write',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * Ends the outages of a connection that answered at `$at`, or that the monitor asks no more.
+     *
+     * @return Result<int>
+     */
+    private function endOutages(string $connectionId, string $at): Result
+    {
+        return $this->runner->execute(
+            'UPDATE "runtime"."connection_outages" SET ended_at = :at
+              WHERE connection_config_key = :connection_id AND ended_at IS NULL',
+            [':connection_id' => [$connectionId, SQLITE3_TEXT], ':at' => [$at, SQLITE3_TEXT]],
+            'connection outage end',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**
@@ -289,14 +378,26 @@ class ConnectionHealthLedger
     }
 
     /**
-     * Remove state for disabled, unusable, unsupported, or deleted connections.
+     * Remove state for disabled, unusable, unsupported, or deleted connections, and end their
+     * outages, because the monitor asks them no more.
      *
      * @param list<string> $connectionIds
      * @return Result<int>
      */
     public function pruneExcept(array $connectionIds): Result
     {
+        $at = [DbClock::now(), SQLITE3_TEXT];
         if ($connectionIds === []) {
+            $ended = $this->runner->execute(
+                'UPDATE "runtime"."connection_outages" SET ended_at = :at WHERE ended_at IS NULL',
+                [':at' => $at],
+                'connection outage end all',
+                LogCategory::forClass(self::class),
+            );
+            if ($ended->isFailure()) {
+                return $ended;
+            }
+
             return $this->runner->execute(
                 'DELETE FROM "runtime"."connection_health_states"',
                 [],
@@ -306,6 +407,16 @@ class ConnectionHealthLedger
         }
 
         $in = SqlFragment::placeholders(array_values(array_unique($connectionIds)), new SqlPlaceholderAllocator(), SQLITE3_TEXT);
+        $ended = $this->runner->execute(
+            'UPDATE "runtime"."connection_outages" SET ended_at = :at
+              WHERE ended_at IS NULL AND connection_config_key NOT IN (' . $in->sql . ')',
+            [':at' => $at, ...$in->bindings],
+            'connection outage end of unasked connections',
+            LogCategory::forClass(self::class),
+        );
+        if ($ended->isFailure()) {
+            return $ended;
+        }
 
         return $this->runner->execute(
             'DELETE FROM "runtime"."connection_health_states"
@@ -332,7 +443,7 @@ class ConnectionHealthLedger
                 return [self::STATUS_AVAILABLE, 0, $checkedAt, ConnectionHealthTransition::Restored];
             }
             if ($status === self::STATUS_UNKNOWN || $status === self::STATUS_NEVER_ANSWERED) {
-                return [self::STATUS_AVAILABLE, 0, $checkedAt, ConnectionHealthTransition::None];
+                return [self::STATUS_AVAILABLE, 0, $checkedAt, $status === self::STATUS_UNKNOWN ? ConnectionHealthTransition::None : ConnectionHealthTransition::FirstAnswered];
             }
 
             return [self::STATUS_AVAILABLE, 0, $stateChangedAt, ConnectionHealthTransition::None];
@@ -340,8 +451,11 @@ class ConnectionHealthLedger
 
         if ($status === self::STATUS_UNKNOWN || $status === self::STATUS_NEVER_ANSWERED) {
             $failures = min($failureThreshold, $failures + 1);
+            if ($failures < $failureThreshold) {
+                return [self::STATUS_UNKNOWN, $failures, $stateChangedAt, ConnectionHealthTransition::None];
+            }
 
-            return [$failures >= $failureThreshold ? self::STATUS_NEVER_ANSWERED : self::STATUS_UNKNOWN, $failures, $stateChangedAt, ConnectionHealthTransition::None];
+            return [self::STATUS_NEVER_ANSWERED, $failures, $stateChangedAt, $status === self::STATUS_UNKNOWN ? ConnectionHealthTransition::NeverAnswered : ConnectionHealthTransition::None];
         }
         if ($status === self::STATUS_UNAVAILABLE) {
             return [self::STATUS_UNAVAILABLE, $failureThreshold, $stateChangedAt, ConnectionHealthTransition::None];

@@ -137,7 +137,7 @@ The page opens with the range and the kind of task you last picked in this brows
 3. Fix the cause, such as a folder that is not mounted or a file another program holds, and retry. Starting a retry marks the old run reviewed.
 4. Choose *Mark Reviewed* at the end of the row once there is nothing left to do about it. *Review All* marks every run in the list, after asking.
 
-While {setting:tasks.alert_on_failure} is on, a run that fails or ends with errors raises a warning in the top bar and on {page:Settings.Status}. *Mark Reviewed* clears it, and [Dismiss a task alert](task-monitor.md#dismiss-a-task-alert) covers the choices the warning itself offers. A reviewed run drops off the two error lists, which then say how many reviewed runs they hide, and it stays under *All*. When a later run of the same task succeeded, the failed row says so, as in "A later run succeeded".
+While {setting:tasks.alert_on_failure} is on, a run that fails or ends with errors raises a warning in the top bar and on {page:Settings.Status}, except a run whose only problem is a connection that the page already shows as unavailable, which is in the two lists here alone. *Mark Reviewed* clears it, and [Dismiss a task alert](task-monitor.md#dismiss-a-task-alert) covers the choices the warning itself offers. A reviewed run drops off the two error lists, which then say how many reviewed runs they hide, and it stays under *All*. When a later run of the same task succeeded, the failed row says so, as in "A later run succeeded".
 
 ## Act on many runs at once
 

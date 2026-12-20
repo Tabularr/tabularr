@@ -222,7 +222,7 @@ final readonly class WatchHistoryRestoreSystemTask implements ExecutableTask
     {
         $message = $notRead->sentences($dryRun ? 'its watch history was not compared' : 'its watch history was not restored', $dryRun ? 'their watch history was not compared' : 'their watch history was not restored');
 
-        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyUnavailableConnections: $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, false, true, onlyOutages: $this->reach->onlyOutages($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return list<array{label: string, value: int}> */

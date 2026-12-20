@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
@@ -957,11 +958,11 @@ class BatchProcessor
         $marks = (new \ReflectionClass($this->processorInterface))->getAttributes(\App\Tasks\Contracts\ReadsConnections::class);
         $consequence = $marks === [] ? null : $marks[0]->newInstance();
         $notTold = $this->libraryChangeBroadcaster->connectionsNotTold($consequence->one ?? '', $consequence->many ?? '');
-        $leadIsUnavailable = $lead === '' || ($this->processorInterface instanceof LeadsWithConnectionsNotReadInterface && $this->processorInterface->leadNamesOnlyUnavailable());
-        $this->processState->setClosingLead(
-            trim($lead . ' ' . $notTold),
-            $leadIsUnavailable && ($notTold === '' || $this->libraryChangeBroadcaster->namesOnlyUnavailable()),
-        );
+        $nothing = new OnlyConnectionOutages();
+        $this->processState->setClosingLead(trim($lead . ' ' . $notTold), OnlyConnectionOutages::both(
+            $lead !== '' && $this->processorInterface instanceof LeadsWithConnectionsNotReadInterface ? $this->processorInterface->leadOnlyOutages() : $nothing,
+            $notTold !== '' ? $this->libraryChangeBroadcaster->onlyOutages() : $nothing,
+        ));
 
         $this->reporter->displayScriptEnd($codeStart);
 

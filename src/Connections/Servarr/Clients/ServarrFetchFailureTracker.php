@@ -42,6 +42,9 @@ class ServarrFetchFailureTracker
 {
     private int $failures = 0;
 
+    /** @var array<string, array{nothing: int, answered: int}> how many requests to each connection gave nothing to read, and how many met an error of its own, by config key */
+    private array $kinds = [];
+
     /** The run watch is optional for the tests that build a client without one, and the container names it. */
     public function __construct(private readonly ?ConnectionRunWatch $runWatch = null) {}
 
@@ -60,9 +63,40 @@ class ServarrFetchFailureTracker
         return $this->failures;
     }
 
-    /** Tells the open run, if any, that a request to the context's connection failed this way. */
+    /**
+     * Counts a request to the context's connection that failed this way, and tells the open run, if
+     * any, about it.
+     */
     public function connectionFailed(ServarrContext $context, ConnectionFailure $failure): void
     {
-        $this->runWatch?->failed($context->getConnectionKey(), $failure);
+        $key = $context->getConnectionKey();
+        $this->kinds[$key] ??= ['nothing' => 0, 'answered' => 0];
+        $this->kinds[$key][$failure->gaveNothing() ? 'nothing' : 'answered']++;
+        $this->runWatch?->failed($key, $failure);
+    }
+
+    /**
+     * How many requests to the context's connection gave nothing to read so far in this process, and
+     * how many met an error of its own, which a caller compares with a later call as it does
+     * {@see count()}.
+     *
+     * @return array{nothing: int, answered: int}
+     */
+    public function kindsOf(ServarrContext $context): array
+    {
+        return $this->kinds[$context->getConnectionKey()] ?? ['nothing' => 0, 'answered' => 0];
+    }
+
+    /**
+     * Whether requests to the context's connection failed since `$before`, {@see kindsOf()}'s answer
+     * then, and every one of them gave nothing to read.
+     *
+     * @param array{nothing: int, answered: int} $before
+     */
+    public function onlyNothingSince(ServarrContext $context, array $before): bool
+    {
+        $now = $this->kindsOf($context);
+
+        return $now['nothing'] > $before['nothing'] && $now['answered'] === $before['answered'];
     }
 }

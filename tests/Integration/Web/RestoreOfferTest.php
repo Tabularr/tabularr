@@ -362,17 +362,26 @@ final class RestoreOfferTest extends TestCase
         self::fail('The restore did not finish in 60 s. ' . $log());
     }
 
-    /** Waits until the restore process ended, which frees the lock it holds for its whole run. */
+    /**
+     * Waits until the restore process ended.
+     *
+     * PHP frees the lock the process holds before the process itself ends, and the process's output
+     * file stays open until its end. Windows keeps the name of a deleted file until no process has
+     * the file open, so once the lock is free, the name of that file is gone only when the process is.
+     */
     private function awaitTheRestoreProcess(BackgroundRestore $record): void
     {
+        $runtime = $this->root . '/runtime';
         $until = microtime(true) + 30;
         while (microtime(true) < $until) {
             $lock = $record->holdForRun();
             if ($lock !== null) {
                 flock($lock, LOCK_UN);
                 fclose($lock);
-
-                return;
+                @unlink($runtime . '/' . BackgroundRestoreLauncher::LOG_FILE_NAME);
+                if (!in_array(BackgroundRestoreLauncher::LOG_FILE_NAME, scandir($runtime) ?: [], true)) {
+                    return;
+                }
             }
             usleep(100_000);
         }

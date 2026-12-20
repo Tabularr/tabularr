@@ -21,6 +21,9 @@ use App\Core\Utils\SettingsPath;
  */
 final readonly class HealthIssue
 {
+    /** What {@see notChecked()} appends to the key of the check's fault row. */
+    public const string NOT_CHECKED = '.not_checked';
+
     /**
      * @param string $key         A stable slug such as `tool.ffmpeg` or `boot.errors`.
      * @param string $title       A short noun phrase naming the fault.
@@ -41,6 +44,11 @@ final readonly class HealthIssue
      *                             until it clears, one sentence per line, which Settings, Status
      *                             opens from a help icon after the message, so the message holds
      *                             only the fault. Empty for none.
+     * @param HealthIssueParts|null $parts The things the issue names where each has an alert of its
+     *                             own, or null for an issue that is one fault.
+     * @param bool   $newestNumber Whether $fingerprint is the number of the newest thing the issue
+     *                             counts, so a lower one says that something left the count and
+     *                             nothing new joined it, which is no reason for another alert.
      */
     public function __construct(
         public string         $key,
@@ -55,6 +63,8 @@ final readonly class HealthIssue
         public ?HealthAction  $button = null,
         public string         $helpTitle = '',
         public array          $help = [],
+        public ?HealthIssueParts $parts = null,
+        public bool           $newestNumber = false,
     ) {}
 
     /**
@@ -75,7 +85,7 @@ final readonly class HealthIssue
     public static function notChecked(string $key, string $title, string $source, string $question): self
     {
         return new self(
-            key        : $key . '.not_checked',
+            key        : $key . self::NOT_CHECKED,
             severity   : HealthSeverity::NotChecked,
             title      : $title,
             message    : 'Tabularr could not read ' . $source . ', so it does not know whether ' . $question . '.'

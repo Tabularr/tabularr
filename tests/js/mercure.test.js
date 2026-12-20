@@ -357,6 +357,42 @@ describe('connections.changed → a page that says what work needs reads it agai
     });
 });
 
+describe('health.changed → the Status page and the count in the top bar read Health again', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        resetMercureStreamForTests();
+        window.mediaUiBootstrap = {
+            mercure: {events: {HEALTH_CHANGED: 'health.changed'}, topics: {}},
+        };
+        installFakeSharedWorker();
+        appState.mercureUrl = 'https://hub.example/.well-known/mercure?match=x';
+        appState.debugDisableMercure = false;
+    });
+
+    afterEach(() => {
+        resetMercureStreamForTests();
+        vi.runOnlyPendingTimers();
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+        appState.mercureUrl = null;
+        delete window.mediaUiBootstrap;
+    });
+
+    it('raises health-changed on the body when a check of the connection monitor changed what Status shows', () => {
+        initMercureHook();
+        let seen = 0;
+        const record = () => { seen += 1; };
+        document.body.addEventListener('health-changed', record);
+        try {
+            lastPort().deliver('health.changed', '{"version":1,"event_type":"health.changed"}');
+        } finally {
+            document.body.removeEventListener('health-changed', record);
+        }
+
+        expect(seen).toBe(1);
+    });
+});
+
 describe('provider.matches.changed → the counts of Metadata Matches follow a decision made in another tab', () => {
     beforeEach(() => {
         vi.useFakeTimers();

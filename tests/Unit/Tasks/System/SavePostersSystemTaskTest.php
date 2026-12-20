@@ -268,6 +268,31 @@ final class SavePostersSystemTaskTest extends ArtworkTest
     }
 
     /**
+     * A media manager that answers nothing before the monitor finds it down is what the run waits
+     * for, and one that answered any request, or answered with an error, is a problem of the run.
+     * A metadata provider's pictures come from another host than the one the monitor asks, so a run
+     * never waits for a provider.
+     */
+    public function testARunWaitsForAMediaManagerThatGaveNoAnswer(): void
+    {
+        $this->titles(1, 2);
+        $this->link('sonarr');
+        $silent = ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => ''];
+        $run = function (bool $sonarrFails, array $failure): ?\App\Connections\Registry\OnlyConnectionOutages {
+            $this->store->deleteKeysUnder(['']);
+            $this->owe([1, 2]);
+            /** @var array{ok: bool, status: int, body: string, error: string|null, errno: int, content_type: string} $failure */
+            $this->response = static fn(string $url): array => str_contains($url, 'sonarr.test') === $sonarrFails ? $failure : self::http(200, TinyImages::jpeg(7), 'image/jpeg');
+
+            return $this->runTask()->onlyOutages();
+        };
+
+        self::assertSame(['connection_1'], array_column($run(true, $silent)->waiting ?? [], 'id'));
+        self::assertNull($run(true, self::http(503, '', 'text/plain')), 'It answered with an error.');
+        self::assertNull($run(false, $silent), 'The pictures of the provider come from another host.');
+    }
+
+    /**
      * A media manager the connection monitor holds unavailable is sent no request. A metadata provider
      * it holds so, as one that refuses the key, still gives its posters, which need no key.
      */
@@ -284,6 +309,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
         self::assertStringStartsWith('connection_1 was left out, so its pictures load when a page first shows them, because it has been unavailable since ', $outcome->message);
         self::assertStringEndsWith(' 1 of 2 posters saved; 1 failed.', $outcome->terminalMessage());
         self::assertSame('completed_with_errors', $outcome->terminalStatus());
+        self::assertSame([], $outcome->onlyOutages()?->waiting, 'Status names connection_1 already, so the run waits for nothing.');
     }
 
     /** A nearly full disk keeps no new picture, so the run stops rather than fetch every poster for nothing. */

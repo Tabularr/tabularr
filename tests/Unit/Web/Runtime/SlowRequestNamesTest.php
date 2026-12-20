@@ -42,9 +42,10 @@ final class SlowRequestNamesTest extends TestCase
         $unused = [];
         foreach (self::keys() as $key) {
             [$method, $path] = str_contains($key, ' ') ? explode(' ', $key, 2) : ['', $key];
-            $below = str_ends_with($path, '/*') ? substr($path, 0, -2) : null;
-            $named = array_any($routes, static fn(array $route): bool => ($method === '' || $route[0] === $method)
-                && ($route[1] === $path || ($below !== null && ($route[1] === $below || str_starts_with((string) $route[1], $below . '/')))));
+            $below = str_ends_with($path, '/*');
+            // A `{}` of the key is any part of a route, whether the route names the part or leaves it open.
+            $pattern = '~^' . str_replace('\\{\\}', '[^/]+', preg_quote($below ? substr($path, 0, -2) : $path, '~')) . ($below ? '(/|$)' : '$') . '~';
+            $named = array_any($routes, static fn(array $route): bool => ($method === '' || $route[0] === $method) && preg_match($pattern, (string) $route[1]) === 1);
             if (!$named) {
                 $unused[] = $key;
             }
@@ -105,9 +106,33 @@ final class SlowRequestNamesTest extends TestCase
         yield 'a poster' => ['GET', '/media/44/artwork', 'Loading a poster took longer than expected.'];
         yield 'a save in Settings' => ['POST', '/settings/general/save', 'Saving a change in *Settings* took longer than expected.'];
         yield 'a connection test' => ['POST', '/settings/connections/test', 'Testing a connection took longer than expected.'];
+        yield 'a delete in Settings' => ['POST', '/settings/connections/delete', 'Deleting a connection took longer than expected.'];
+        yield 'another delete in Settings' => ['DELETE', '/ui/settings/extension-groups/audio', 'Making a change in *Settings* took longer than expected.'];
+        yield 'showing a secret' => ['POST', '/ui/settings/notifications/4/reveal', 'Showing a secret of a notification took longer than expected.'];
+        yield 'a delete among the saved paths' => ['POST', '/partials/path-lists/favorites/delete', 'Changing the saved paths took longer than expected.'];
+        yield 'the saved paths' => ['GET', '/partials/path-lists/favorites', 'Reading the saved paths took longer than expected.'];
+        yield 'a button that only starts a task' => ['POST', '/partials/settings/backup-create', 'Starting to create a backup took longer than expected.'];
+        yield 'the button of a notice, which waits for its answer' => ['POST', '/ui/tasks/live-notices/nfo-schedule', 'Adding a schedule took longer than expected.'];
+        yield 'the Save of Setup, which waits until the step is marked' => ['POST', '/setup/libraries/saved', 'Saving a step of *Setup* took longer than expected.'];
         yield 'signing in, not its page' => ['POST', '/login', 'Signing in took longer than expected.'];
         yield 'a HEAD request, as a GET' => ['HEAD', '/staged', 'The *Staged Files* page took longer than expected to respond.'];
         yield 'an address no route serves' => ['GET', '/no-such-page', 'Answering an address that Tabularr does not have took longer than expected.'];
+    }
+
+    /** A delete, a removal, and a read are never called a save, whatever broader key they fall under. */
+    public function testNoDeleteAndNoReadIsCalledASave(): void
+    {
+        $wrong = [];
+        foreach (RegisteredRoutes::all() as $route) {
+            $sentence = (string) SlowRequestNames::sentence($route['method'], self::address($route['path']));
+            $deletes = $route['method'] === 'DELETE' || preg_match('~/(delete|remove|discard|revoke|clear)$~', $route['path']) === 1;
+            if (($deletes && preg_match('/^(Saving|Reading|Opening|Uploading)\b/', $sentence) === 1)
+                || ($route['method'] === 'GET' && preg_match('/^(Saving|Changing|Deleting|Removing)\b/', $sentence) === 1)) {
+                $wrong[] = $route['method'] . ' ' . $route['path'] . ': ' . $sentence;
+            }
+        }
+
+        self::assertSame([], $wrong);
     }
 
     /** Two files, or two searches, are one row that counts up, so no sentence holds what the address names. */

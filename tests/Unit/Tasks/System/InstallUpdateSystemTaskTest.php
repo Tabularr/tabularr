@@ -246,7 +246,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $this->installer->method('handOffReason')->willReturn('This installation runs as a Windows service under a service account of Windows, which is not an administrator');
         $this->installer->method('download')->willReturn(Result::successWithString('C:\\staged\\setup.exe', 'ok'));
         $this->installer->method('askTheTray')->willReturn(Result::successWithString(str_repeat('ab', 16), 'asked'));
-        $this->installer->method('awaitTray')->willReturn(['started' => '', 'lines' => ['alex answered No when Windows asked to allow the installer.']]);
+        $this->installer->method('awaitTray')->willReturn(['started' => '', 'lines' => ['alex did not allow the installer when Windows asked.']]);
         $this->installer->expects(self::once())->method('withdrawTrayRequest')->with(str_repeat('ab', 16));
 
         $outcome = $this->runTask()->getValue();
@@ -254,7 +254,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertInstanceOf(TaskOutcome::class, $outcome);
         self::assertSame(
             'Downloaded and verified 9.9.9-beta. This installation runs as a Windows service under a service account of Windows, which is not an administrator,'
-            . ' so it cannot start an installer that needs administrator rights itself. alex answered No when Windows asked to allow the installer.'
+            . ' so it cannot start an installer that needs administrator rights itself. alex did not allow the installer when Windows asked.'
             . ' Run it yourself from C:\\staged\\setup.exe',
             $outcome->terminalMessage(),
         );
