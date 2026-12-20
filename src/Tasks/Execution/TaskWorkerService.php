@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
-use App\Tasks\Contracts\KeepsRunOutages;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
@@ -36,6 +35,7 @@ use App\Library\Libraries\LibraryRepository;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
 use App\Realtime\Mercure\Presence\CachedMercurePresence;
+use App\Tasks\Contracts\KeepsRunOutages;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\History\JobSettingsRepository;
 use App\Tasks\Execution\Models\JobLifecycle;

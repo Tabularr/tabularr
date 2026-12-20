@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\System;
 
-use App\Tasks\Contracts\KeepsRunOutages;
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -16,6 +15,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Downloads\SubtitleManagerRequestRunner;
+use App\Tasks\Contracts\KeepsRunOutages;
 use App\Tasks\Contracts\ReadsConnections;
 use App\Tasks\Execution\Context\TaskExecutionContext;
 use App\Tasks\Execution\Contracts\ExecutableTask;

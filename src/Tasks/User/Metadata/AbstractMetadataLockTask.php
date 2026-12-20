@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Metadata;
 
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Config\Config;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;

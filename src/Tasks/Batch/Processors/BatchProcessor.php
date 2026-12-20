@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Config\Cli\RunOptions;
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;

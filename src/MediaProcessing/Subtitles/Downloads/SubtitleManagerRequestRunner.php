@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Downloads;
 
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionFailure;
 use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionsNotRead;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Files\FileStamp;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;

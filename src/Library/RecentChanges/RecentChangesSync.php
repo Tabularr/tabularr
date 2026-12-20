@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Library\RecentChanges;
 
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Config\Model\PathMapper;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
@@ -14,6 +13,7 @@ use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\ConnectionRole;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Http\TransferFailure;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Notify;
 
-use App\Connections\Registry\OnlyConnectionOutages;
 use App\Connections\Registry\ConnectionRunWatch;
+use App\Connections\Registry\OnlyConnectionOutages;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaServer\Sync\MediaServerAppChangeReads;
