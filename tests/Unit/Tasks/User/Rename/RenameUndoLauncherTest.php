@@ -11,8 +11,9 @@ use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
+use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
-use App\Tasks\Batch\Processors\StoppedMoveUpdates;
+use App\Tasks\Batch\Progress\TaskRowMutationDispatcher;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -452,11 +453,11 @@ final class RenameUndoLauncherTest extends TestCase
         $fact = MediaMutationFact::independentAdded(41);
         $rows = $this->createMock(StoppedMoveLibraryRows::class);
         $rows->expects(self::once())->method('follow')->with($path . '.gone', $path)->willReturn($fact);
-        $updates = $this->createMock(StoppedMoveUpdates::class);
-        $updates->expects(self::once())->method('send')->with([['kind' => 'file', 'oldPath' => $path . '.gone', 'newPath' => $path]], [$fact], true, 9);
-        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class), 'options_json' => '{"ask_connections_to_rescan":true}']);
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects(self::once())->method('publishFileInserted')->with(9, 41)->willReturn(Result::success());
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
 
-        $undone = $this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => $path, 'new_path' => $path . '.gone']]], self::createStub(MediaFileRepository::class), $handler, [], $rows, $updates)->launch(9);
+        $undone = $this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => $path, 'new_path' => $path . '.gone']]], self::createStub(MediaFileRepository::class), $handler, [], $rows, $publisher)->launch(9);
 
         self::assertTrue($undone->isFailure());
         self::assertSame('The files that task #9 moved are already back where they were.', $undone->getMessage());
@@ -671,7 +672,7 @@ final class RenameUndoLauncherTest extends TestCase
             self::createStub(LoggerInterface::class),
             new TaskRegistry(),
             self::createStub(StoppedMoveLibraryRows::class),
-            self::createStub(StoppedMoveUpdates::class),
+            new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class))),
         ))->launch(9);
 
         self::assertTrue($result->isFileNotFoundFailure());
@@ -687,7 +688,7 @@ final class RenameUndoLauncherTest extends TestCase
      * @param array<string, mixed> $groupValues The job's groups.
      * @param list<array{job_id: int, index: int, item: array<string, mixed>, since: ?int}>|Result<mixed> $later The moves of later jobs that hold `sidecar_of`, or their read's failure.
      */
-    private function launcher(TaskJob $job, array $groupValues, MediaFileRepository $files, TaskHandler $handler, array|Result $later = [], ?StoppedMoveLibraryRows $rows = null, ?StoppedMoveUpdates $updates = null): RenameUndoLauncher
+    private function launcher(TaskJob $job, array $groupValues, MediaFileRepository $files, TaskHandler $handler, array|Result $later = [], ?StoppedMoveLibraryRows $rows = null, ?MercurePublisher $publisher = null): RenameUndoLauncher
     {
         $jobs = self::createStub(TaskJobRepository::class);
         $jobs->method('getById')->willReturn(Result::successWithObject($job));
@@ -704,7 +705,7 @@ final class RenameUndoLauncherTest extends TestCase
             self::createStub(LoggerInterface::class),
             new TaskRegistry(),
             $rows ?? self::createStub(StoppedMoveLibraryRows::class),
-            $updates ?? self::createStub(StoppedMoveUpdates::class),
+            new TaskRowMutationDispatcher($publisher ?? self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class))),
         );
     }
 

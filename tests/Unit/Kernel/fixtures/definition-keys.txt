@@ -249,6 +249,7 @@ App\Library\Services\LibrariesAndConnectionsSave
 App\Library\Services\LibrariesAndConnectionsStart
 App\Library\Services\LibrariesKeptAside
 App\Library\Services\LiveFileRegistrar
+App\Library\Services\ReturningFiles
 App\Library\Services\WorkFolderService
 App\Library\TitleTags\ChangedTitleTagQueue
 App\Library\TitleTags\Remote\RemoteTagGatewayRegistry

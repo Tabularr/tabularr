@@ -16,7 +16,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
-use App\Tasks\Batch\Processors\StoppedMoveUpdates;
+use App\Tasks\Batch\Progress\TaskRowMutationDispatcher;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
@@ -56,7 +56,7 @@ final readonly class RenameUndoLauncher
         private LoggerInterface      $logger,
         private TaskRegistry         $taskRegistry,
         private StoppedMoveLibraryRows $stoppedMoveLibraryRows,
-        private StoppedMoveUpdates   $stoppedMoveUpdates,
+        private TaskRowMutationDispatcher   $rowMutations,
     ) {}
 
     /**
@@ -268,7 +268,7 @@ final readonly class RenameUndoLauncher
                 // An undo that was stopped after it moved the file wrote down no library row for it.
                 $fact = $this->stoppedMoveLibraryRows->follow($move['new_path'], $move['old_path']);
                 if ($fact !== null) {
-                    $followed[] = [['kind' => 'file', 'oldPath' => $move['new_path'], 'newPath' => $move['old_path']], $fact];
+                    $followed[] = $fact;
                 }
                 $this->logger->info('Undo of task #' . $job->id . ' finds ' . LogText::path($move['old_path']) . ' where it was, because the run ended before its move or it went back since.', LogCategory::forClass(self::class));
                 continue;
@@ -301,9 +301,8 @@ final readonly class RenameUndoLauncher
             }
             $entries[] = $entry;
         }
-        $asks = $this->choices($job, $asked)['ask_connections_to_rescan'];
         if ($followed !== []) {
-            $this->stoppedMoveUpdates->send(array_column($followed, 0), array_column($followed, 1), $asks, $job->id);
+            $this->rowMutations->dispatch($job->id, $followed);
         }
         if ($entries === []) {
             return Result::invalidArgumentFailure(
@@ -319,7 +318,7 @@ final readonly class RenameUndoLauncher
             'plan'           => [
                 'version'                   => 1,
                 'destination_dir'           => dirname($entries[0]['new_path']),
-                'ask_connections_to_rescan' => $asks,
+                'ask_connections_to_rescan' => $this->choices($job, $asked)['ask_connections_to_rescan'],
                 'take_sidecars'             => true,
                 'entries'                   => $entries,
                 'prune_roots'               => array_column($movedFolders, 'new_path'),
