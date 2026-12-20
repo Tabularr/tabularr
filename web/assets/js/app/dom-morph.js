@@ -100,6 +100,14 @@ export function morphChildren(current, next, options = {}) {
     /** @type {ChildNode | null} */
     let cursor = current.firstChild;
     for (const incoming of Array.from(next.childNodes)) {
+        // Blank text only lays out the markup. A page's first markup can start with one that a
+        // refresh of the same part does not have, and an element that met it would pair with
+        // nothing, and neither would any element after it.
+        while (incoming instanceof Element && cursor instanceof Text && cursor.data.trim() === "") {
+            const blank = cursor;
+            cursor = cursor.nextSibling;
+            blank.remove();
+        }
         const match = matchFor(incoming, cursor, byId);
         // When only text and keyed elements the new markup no longer holds lie between the cursor
         // and the match, they leave rather than the match moving back to the cursor, because a

@@ -1437,6 +1437,18 @@ All notable changes to this project are documented here. The format follows
   for your approval was left out of the number in the top bar until its run ended, and the number on
   the Staged Files page counted a file that a split or a join was still putting in place. The button,
   the page, its chips, and the Task Dashboard now count the same files.
+- **Tasks — A page that is open shows why a file waits as soon as a stopped install ends.** When a split
+  or a join was stopped, failed, or lost its worker while it put its parts in place, an open Staged
+  Files page could go on showing the file as being installed, with Accept and Reject turned off, and the
+  number on the Staged button was one short until the page was loaded again. Every open page now reads
+  again when such a run ends, after a restart of Tabularr too, so the row says why it waits and can be
+  accepted or rejected. A file that was installed well now also leaves an open page by itself.
+- **Tasks — Reject names the right runs when you reject files of several runs.** With Skip on Later
+  Runs, its question spoke of one task and one run whichever files were selected. It now says that
+  the files' tasks pass over them, and that you allow them again from each run's Skipped tab.
+- **UI — A page that updates itself keeps your place.** When a list on a page such as Staged Files
+  gained its first or lost its last page controls, the list was drawn anew, so the keyboard focus left
+  the button it was on and an open preview started over.
 - **Desktop — On a Mac with a nearly full disk, the app starts again once there is room.** The first
   open of a new version copies its server, and macOS could leave out the files there was no room for
   and still say the copy was made. The app then kept that copy, so it never started, even after you

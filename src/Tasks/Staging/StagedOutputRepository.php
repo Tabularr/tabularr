@@ -448,18 +448,24 @@ class StagedOutputRepository implements HeldOutputTemps
         $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
         $ordered = self::orderSql($order, $descending);
         /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
-        $rows = $this->decodedRows(
+        $rows = $this->decodedRows($this->sqliteStatementRunner->fetchAll(
             "SELECT s.* FROM staged_outputs s WHERE {$where} 0 ORDER BY {$ordered} LIMIT :limit OFFSET :offset",
             $bindings + [':limit' => [$pageSize, SQLITE3_INTEGER], ':offset' => [($page - 1) * $pageSize, SQLITE3_INTEGER]],
             'waitingPage',
-        );
+            LogCategory::forClass(self::CATEGORY),
+        ));
         if ($rows->isFailure()) {
             return $rows;
         }
         $installing = [];
         if ($installingIds !== [] && $page === 1 && !$filter->needsLook) {
             /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
-            $installingRows = $this->decodedRows("SELECT s.* FROM staged_outputs s WHERE {$where} 1 ORDER BY {$ordered}", $bindings, 'waitingPage installing');
+            $installingRows = $this->decodedRows($this->sqliteStatementRunner->fetchAll(
+                "SELECT s.* FROM staged_outputs s WHERE {$where} 1 ORDER BY {$ordered}",
+                $bindings,
+                'waitingPage installing',
+                LogCategory::forClass(self::CATEGORY),
+            ));
             if ($installingRows->isFailure()) {
                 return $installingRows;
             }
@@ -471,14 +477,13 @@ class StagedOutputRepository implements HeldOutputTemps
     }
 
     /**
-     * The rows a SELECT of whole `staged_outputs` rows returns, decoded, or the first failure.
+     * The whole `staged_outputs` rows a read returned, decoded, or the first failure.
      *
-     * @param array<string, array{mixed, int}> $bindings
+     * @param Result<list<array<string, mixed>>> $rowsResult
      * @return Result<list<StagedOutput>>
      */
-    private function decodedRows(string $sql, array $bindings, string $operation): Result
+    private function decodedRows(Result $rowsResult): Result
     {
-        $rowsResult = $this->sqliteStatementRunner->fetchAll($sql, $bindings, $operation, LogCategory::forClass(self::CATEGORY));
         if ($rowsResult->isFailure()) {
             return $rowsResult;
         }

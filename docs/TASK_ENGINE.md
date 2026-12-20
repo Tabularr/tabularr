@@ -1787,7 +1787,9 @@ run stopped partway through the install leaves that row, so the output waits on 
 page, where Accept puts the rest in place, because `StagedOutputInstaller` passes over every move
 already made. Such a row starts to wait when its run ends, although no row changes then, so each
 write that ends a started run calls `StagedOutputNotifier::runsEnded()` after it, which publishes
-`StagedOutputsChangedEvent` once when the run left such a row and nothing for any other run. A run
+`StagedOutputsChangedEvent` once when the run left such a row and nothing for any other run. A
+service that stops ends its runs while the connection to the pages goes down too, so Staged Files and
+the top bar's counts also read again when a page's connection opens. A run
 whose install succeeds sends no message of its own, so a page that read the list during the install
 reads it again when the run's progress names another file or its end, which `staged-files.js` hears. A failed split install that placed nothing deletes the row and discards the parts,
 and one that placed a part keeps the row and the parts' temps. A failed join install puts every

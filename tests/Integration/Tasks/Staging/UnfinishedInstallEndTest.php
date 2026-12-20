@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Tasks\Staging;
 
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Realtime\Mercure\Events\StagedOutputsChangedEvent;
 use App\Realtime\Mercure\MercureEvent;
 use App\Realtime\Mercure\MercurePublisher;
@@ -32,7 +33,7 @@ final class UnfinishedInstallEndTest extends ControllerDatabaseTest
         $publisher->method('publishEvent')->willReturnCallback(function (string $topic, MercureEvent $event): Result {
             if ($event instanceof StagedOutputsChangedEvent) {
                 $count = $event->toArray()['count'];
-                $this->told[] = [is_int($count) ? $count : -1, (string) $this->db->querySingle('SELECT status FROM jobs WHERE id = 7')];
+                $this->told[] = [is_int($count) ? $count : -1, Cast::toString($this->db->querySingle('SELECT status FROM jobs WHERE id = 7'))];
             }
 
             return Result::success();
