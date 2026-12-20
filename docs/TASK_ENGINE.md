@@ -1741,8 +1741,19 @@ Accept run's plan names reads as being accepted, through
 split's parts install only when every part's final name is free. A row with the reason
 `StagedOutputRepository::INSTALL_UNFINISHED` whose own run has not ended is one that run is
 putting in place now, so the page shows it with an Installing label through
-`StagedOutputRepository::idsBeingInstalled()`, and `countWaiting()` leaves it out of the top
-bar's count and of Needs a look.
+`StagedOutputRepository::idsBeingInstalled()`. Such a row waits for nobody, so every read that
+counts waiting rows leaves it out: `countWaiting()` for the top bar, `waitingSummary()` for the
+page's totals, its chips, and its menu of runs, `countsByJob()` for the count of a run on the Task
+Dashboard, and `totalBytes()` for the size warning. Every other row counts, with or without a
+review reason, while its run works and after it. `review_reason` is NULL on most rows, so the
+condition compares it with `IS NOT`, because an `=` inside a NOT would leave those rows out while
+their run works.
+
+A row of the page reads from its first line, as a row of the Task Dashboard's history does: the
+file name, with the task, the run, the tags, the review reason, and the report's sentences under
+it, then the sizes with their difference, the date, and the four buttons. Every cell starts on the
+first line whatever the row's height. The percentage and the bar show only where the exact sizes
+differ by more than 1 percent, which `StagedFilesPresenter` decides.
 
 A split or a join that is installed at once writes its row first, through
 `StagedOutputHolder::recordBeforeInstall()`, with the reason

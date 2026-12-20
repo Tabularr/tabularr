@@ -14,6 +14,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
+use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\WaitingRowsSummary;
 use App\Tasks\User\Convert\ConvertToMkv;
 use App\Tasks\User\Convert\ConvertToMp4;
@@ -209,7 +210,7 @@ final class StagedFilesViewTest extends TestCase
     }
 
     /**
-     * The Needs a look line at the top of Outputs already names a subtitle that cannot be cut, so
+     * The Needs a look line of the row already names a subtitle that cannot be cut, so
      * the sentence after the parts leaves that file out. A file the line does not name, such as
      * one whose file name only ends the same way as a named one, or a line about something else,
      * keeps its sentence.
@@ -227,8 +228,9 @@ final class StagedFilesViewTest extends TestCase
         ];
         $sentence = static fn(string $name): string => '~' . preg_quote($name, '~') . '(?:</bdi>)? cannot be cut at the parts, so it goes to the trash with the original\.~';
 
-        $named = $this->panel($this->render([$this->split($season, 9, $trashed, 'The subtitle files Show S01E01-E02.de.sub and Show S01E01-E02.fr.sub cannot be cut at the parts, because they are not in a format whose times Tabularr can move, so they go to the trash with the original and no part gets them.')]), 'outputs');
-        self::assertStringContainsString('class="sf-warnline"', $named);
+        $row = $this->render([$this->split($season, 9, $trashed, 'The subtitle files Show S01E01-E02.de.sub and Show S01E01-E02.fr.sub cannot be cut at the parts, because they are not in a format whose times Tabularr can move, so they go to the trash with the original and no part gets them.')]);
+        self::assertStringContainsString('class="sf-warnline"', $row);
+        $named = $this->panel($row, 'outputs');
         self::assertSame(0, substr_count($named, 'so it goes to the trash with the original.'), 'the Needs a look line names both files, so no sentence says it again');
 
         $one = $this->panel($this->render([$this->split($season, 10, $trashed, 'The subtitle file Extra Show S01E01-E02.de.sub cannot be cut at the parts, because it holds no times Tabularr can read, so it goes to the trash with the original and no part gets it.')]), 'outputs');
@@ -372,7 +374,7 @@ final class StagedFilesViewTest extends TestCase
 
         self::assertMatchesRegularExpression(
             '~<div role="cell" class="sf-size sf-size--added" data-tooltip="Accept adds this new file beside its original, which stays where it is\.">\s*'
-            . '<span class="sf-size-line"><b>\+69\.35 KB</b></span>\s*<span class="sf-size-ratio"><strong>Added</strong></span>\s*</div>~',
+            . '<span class="sf-size-line"><b>\+69\.35 KB</b></span>\s*<span class="sf-size-diff">Added</span>\s*</div>~',
             $html,
         );
         self::assertStringNotContainsString('sf-size-bar', $html, 'a row with no original has no bar against one');
@@ -450,7 +452,8 @@ final class StagedFilesViewTest extends TestCase
 
         self::assertMatchesRegularExpression('~data-task="@needs-look"[^>]*>\s*<i[^>]*></i> Needs a look <b class="chip__count">1</b>~', $html);
         self::assertStringContainsString('data-needs-look', $html);
-        self::assertMatchesRegularExpression('~<p class="sf-warnline"><i[^>]*></i> No black screen near 22:31, so the cut is at the chapter mark at 22:40.~', $html);
+        self::assertMatchesRegularExpression('~<span role="cell" class="sf-file">(?:(?!<div role="cell").)*<span class="sf-warnline"><i[^>]*></i> <span>No black screen near 22:31, so the cut is at the chapter mark at 22:40.~s', $html);
+        self::assertStringNotContainsString('No black screen', $this->panel($html, 'outputs'), 'the row above the panel gives the reason, so the panel does not say it again');
     }
 
     /**
@@ -475,7 +478,7 @@ final class StagedFilesViewTest extends TestCase
             report: FileReport::summary('Split into 2 parts, waiting in Staged Files')->withDetail(FileReportDetail::text($note)),
         )]);
 
-        self::assertMatchesRegularExpression('~<span role="cell" class="sf-file">(?:(?!</span>\s*<div role="cell").)*<span class="sf-noteline"><i[^>]*></i> ' . preg_quote($note, '~') . '</span>~s', $html);
+        self::assertMatchesRegularExpression('~<span role="cell" class="sf-file">(?:(?!</span>\s*<div role="cell").)*<span class="sf-noteline"><i[^>]*></i> <span>' . preg_quote($note, '~') . '</span></span>~s', $html);
         self::assertStringNotContainsString('data-needs-look', $html);
     }
 
@@ -617,6 +620,96 @@ final class StagedFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('~data-staged-row data-id="9" id="staged-row-9"~', $html);
     }
 
+    /**
+     * A row reads from the file: the checkbox, the file with its task, its run, and its tags under
+     * the name, the size, the date, and the actions, and the headings stand in that order.
+     */
+    public function testARowReadsFromTheFileWithItsTaskUnderTheName(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Show S01E03.mp4',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [new StagedFile('/tv/Show/.tmp/a.mkv', '/tv/Show/Show S01E03.mkv', StagedFileRole::Replacement)],
+            bytes: 1000,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: 'Check it.',
+        )]);
+
+        $row = substr($html, (int) strpos($html, '<div class="sf-row" role="row">'));
+        $row = substr($row, 0, (int) strpos($row, '<div class="sf-fold"'));
+        preg_match_all('~role="cell" class="([^"]+)"~', $row, $cells);
+        self::assertSame(['sf-check-cell', 'sf-file', 'sf-size sf-size--smaller', 'sf-date', 'sf-actions'], $cells[1]);
+        self::assertMatchesRegularExpression('~class="sf-name"[^>]*>.*class="sf-meta".*class="sf-task-name">[^<]+</span>.*class="sf-run-link"[^>]*>Task #12</a>.*class="sf-tags".*Needs a look.*class="sf-warnline"~s', $row);
+        self::assertStringContainsString('<span role="cell" class="sf-date">2026-09-24 10:00:00</span>', $row);
+
+        $head = substr($html, (int) strpos($html, 'sf-list-head" role="row"'));
+        $head = substr($head, 0, (int) strpos($head, '<div class="sf-item'));
+        preg_match_all('~data-sort="([a-z]+)"~', $head, $sorts);
+        self::assertSame(['file', 'percent', 'size', 'date'], $sorts[1], 'each heading stands over what it sorts');
+        self::assertStringNotContainsString('Task and', $head);
+        self::assertSame(5, substr_count($head, 'role="columnheader"'));
+    }
+
+    /** The bar and the percentage show where the size changed, and the two sizes and the difference always. */
+    public function testTheBarAndThePercentageShowOnlyWhereTheSizeChanged(): void
+    {
+        $row = static fn(int $bytes): StagedOutput => new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(ConvertToMkv::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Show S01E03.mp4',
+            sourceSize: 100_000_000,
+            sourceMtime: 1,
+            files: [new StagedFile('/tv/Show/.tmp/a.mkv', '/tv/Show/Show S01E03.mkv', StagedFileRole::Replacement)],
+            bytes: $bytes,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $same = $this->render([$row(100_300_000)]);
+        self::assertStringContainsString('<b>95.37 MB</b>', $same);
+        self::assertStringContainsString('<b>95.65 MB</b>', $same);
+        self::assertStringContainsString('class="sf-size-diff">+293 KB</span>', $same);
+        self::assertStringNotContainsString('sf-size-percent', $same);
+        self::assertStringNotContainsString('sf-size-bar', $same);
+
+        $smaller = $this->render([$row(60_000_000)]);
+        self::assertStringContainsString('class="sf-size-percent">60%</strong>', $smaller);
+        self::assertStringContainsString('sf-size-bar', $smaller);
+        self::assertStringNotContainsString('sf-size-over', $smaller);
+        self::assertStringContainsString('sf-size-over', $this->render([$row(120_000_000)]));
+    }
+
+    /** A page whose only row is being installed by its run counts nothing as waiting and still lists the row. */
+    public function testARowBeingInstalledIsListedWhenNothingElseWaits(): void
+    {
+        $html = $this->render([new StagedOutput(
+            id: 9,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Show S01E03-E04.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:00',
+            reviewReason: StagedOutputRepository::INSTALL_UNFINISHED,
+        )], installing: [9 => true]);
+
+        self::assertStringNotContainsString('No files are waiting for approval.', $html);
+        self::assertStringContainsString('data-staged-row data-id="9"', $html);
+        self::assertStringContainsString('Installing', $html);
+        self::assertMatchesRegularExpression('~All <b class="chip__count">0</b>~', $html);
+        self::assertStringNotContainsString('<dt>Waiting</dt>', $html);
+        self::assertStringNotContainsString('sf-warnline', $html, 'the reason says the run stopped, which is not true while it installs');
+    }
+
     /** The folder is the file name's tooltip rather than a line of its own. */
     public function testTheFileNameCarriesItsPathAsATooltip(): void
     {
@@ -710,8 +803,9 @@ final class StagedFilesViewTest extends TestCase
     /**
      * @param list<StagedOutput> $rows
      * @param array<int, true> $beingAccepted
+     * @param array<int, true> $installing
      */
-    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), string $view = 'partials/staged-files-content.php', ?TaskRegistry $registry = null): string
+    private function render(array $rows, array $beingAccepted = [], StagedFilesQuery $query = new StagedFilesQuery(), string $view = 'partials/staged-files-content.php', ?TaskRegistry $registry = null, array $installing = []): string
     {
         if ($registry === null) {
             $registry = self::createStub(TaskRegistry::class);
@@ -722,12 +816,12 @@ final class StagedFilesViewTest extends TestCase
         $trash->method('decidingFolder')->willReturnCallback(static fn(string $path): string => $folders[str_starts_with($path, '/gone/') ? 0 : 1]);
         $trash->method('unavailableReason')->willReturnCallback(static fn(string $path): string => str_starts_with($path, '/gone/') ? 'The folder /gone is not reachable.' : '');
         $table = self::tableHolding($rows);
-        $summary = $table->waitingSummary()->getValue();
-        $page = $table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize)->getValue();
+        $summary = $table->waitingSummary($installing)->getValue();
+        $page = $table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)->getValue();
         self::assertInstanceOf(WaitingRowsSummary::class, $summary);
         self::assertIsArray($page);
         /** @var array{total: int, page: int, rows: list<StagedOutput>} $page */
-        $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($summary, $page, [], $beingAccepted, $query);
+        $staged = (new StagedFilesPresenter($registry, new ByteFormatter(), \Tests\Support\Files\ProbeGuardFactory::probesEverything(), $trash))->present($summary, $page, [], $beingAccepted, $query, $installing);
 
         return (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render($view, ['staged' => $staged]);
     }

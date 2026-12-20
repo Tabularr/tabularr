@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace App\Tasks\Staging;
 
 /**
- * What every row waiting in Staged Files adds up to, which the page's totals, task pills, and run
- * menu show whatever page or filter is open: how many rows wait, the bytes Accept replaces and the
- * bytes of the outputs, how many rows their task was unsure of, and the rows of each task and each
- * run, each in the order its newest row was staged.
+ * What every row waiting for a decision in Staged Files adds up to, which the page's totals, task
+ * pills, and run menu show whatever page or filter is open: how many rows wait, the bytes Accept
+ * replaces and the bytes of the outputs, how many rows their task was unsure of, and the rows of
+ * each task and each run, each in the order its newest row was staged. A row its own run is
+ * putting in place right now waits for nobody, so it is in none of them.
  */
 final readonly class WaitingRowsSummary
 {
