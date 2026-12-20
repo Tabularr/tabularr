@@ -44,7 +44,8 @@ import {stepPlayer, useEditedAss, useSubtitles} from "app/subtitle-step-player";
 import {autoScroll, VIDEO_SIZE_EVENT} from "app/subtitle-step-layout";
 import {glideList, glideToRow, showRow} from "app/subtitle-step-cue-list";
 import {followVideo, isFollowing, movedByPerson, onFollow, videoMs} from "app/subtitle-step-follow";
-import {cueDirection, withMovedTimes, writtenText} from "app/subtitle-cue-text";
+import {cueDirection} from "app/subtitle-diff";
+import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
 import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
 

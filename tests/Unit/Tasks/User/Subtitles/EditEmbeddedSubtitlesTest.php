@@ -151,6 +151,7 @@ final class EditEmbeddedSubtitlesTest extends TestCase
         ], array_map(static fn(FileReportDetail $detail): string => $detail->text, $result->getValue()->report->details));
 
         $none = $this->task($file, [['stream_order' => 4, 'unique_id' => '44', 'cues' => [$cues[0]]]], formats: ['srt', 'srt', 'sup'])->processItem($file);
+        self::assertTrue($none->isSuccess(), $none->getMessage());
         self::assertSame('Tabularr cannot write cues in the format of the subtitle tracks', $none->getValue()->report?->summary);
     }
 

@@ -54,7 +54,7 @@ final class CueDiffViewTest extends TestCase
 
         self::assertStringContainsString('<span class="diff-view__gone">Removed</span>', $html);
         self::assertStringContainsString('<span class="diff-view__gone diff-view__gone--added">Added</span>', $html);
-        self::assertStringContainsString('<span class="cue-diff__tag">&lt;b&gt;</span>Bold<span class="cue-diff__tag">&lt;/b&gt;</span>', $html);
+        self::assertStringContainsString('<span class="cue-diff__tag" dir="ltr">&lt;b&gt;</span>Bold<span class="cue-diff__tag" dir="ltr">&lt;/b&gt;</span>', $html);
         self::assertStringContainsString('data-action="compare.pick"', $html);
         self::assertStringContainsString('Before (3 cues)', $html);
         self::assertStringContainsString('After (3 cues)', $html);
@@ -71,7 +71,7 @@ final class CueDiffViewTest extends TestCase
         $diff = CueDiffBuilder::build($before, new CueList([]), [new CueDiffGroup([0], [], ['removed'])], [new DiffKind('removed', 'Removed', DiffTone::Danger)], markEmpty: true);
         $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/_cue-diff.php', ['diff' => $diff, 'diffView' => ['scope' => 'subtitle-step', 'key' => 'e']]);
 
-        self::assertMatchesRegularExpression('#<span class="cue-diff__n">8</span>.*<span class="cue-diff__x"><span class="cue-diff__empty">Empty</span></span>#s', $html);
+        self::assertMatchesRegularExpression('#<span class="cue-diff__n">8</span>.*<span class="cue-diff__x" dir="auto"><span class="cue-diff__empty">Empty</span></span>#s', $html);
         self::assertStringContainsString('<span class="diff-view__gone">Removed</span>', $html);
         self::assertStringNotContainsString('cue-diff__empty', $this->render(['scope' => 'compare', 'key' => 'k']), 'A diff that does not ask for it writes no Empty.');
     }

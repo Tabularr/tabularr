@@ -1,12 +1,10 @@
-import {extractErrorMessage} from "app/core";
+import {extractErrorMessage, playedUrl} from "app/core";
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
-import {playedUrl} from "app/played-url";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {spinnerHtml} from "app/spinner";
-import {plainCues} from "app/subtitle-ass-file";
 import {facesFor} from "app/subtitle-fonts";
 
 /**
@@ -919,15 +917,19 @@ export function mountVideoPlayer(host, options) {
             } else if (renderer === "ass") {
                 assFaces = facesFor(typeof source.text === "string" ? source.text : null).join();
                 // A page that cannot draw the file's styles shows its words, rather than no subtitle.
-                const showWords = () => {
-                    if (isCurrent() && typeof source.text === "string") {
-                        destroyJassub();
+                const showWords = async () => {
+                    if (!isCurrent() || typeof source.text !== "string") {
+                        return;
+                    }
+                    destroyJassub();
+                    const {plainCues} = await import("app/subtitle-ass-file");
+                    if (isCurrent()) {
                         cueLayer.set("bottom", plainCues(source.text));
                     }
                 };
-                jassub = createJassub(videoEl, source, showWords);
+                jassub = createJassub(videoEl, source, () => void showWords());
                 if (jassub === null) {
-                    showWords();
+                    await showWords();
                 }
             }
         }

@@ -16,8 +16,8 @@ use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
-use App\Tasks\SubtitleApply\SubtitleApplySelection;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Tasks\SubtitleApply\SubtitleApplySelection;
 use App\Web\Services\Subtitles\SubtitlePreviewState;
 
 /**

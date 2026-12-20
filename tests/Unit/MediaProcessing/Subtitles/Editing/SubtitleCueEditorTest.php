@@ -389,6 +389,7 @@ final class SubtitleCueEditorTest extends TestCase
     {
         $examples = Json::decodeArrayOrEmpty((string) file_get_contents(dirname(__DIR__, 4) . '/Fixtures/edited-event-files.json'));
         self::assertNotSame([], $examples);
+        /** @var array{name: string, extension: string, file: string, cues: list<array{start: int, end: int, text: string, from: int|null}>, written: string} $example */
         foreach ($examples as $example) {
             $name = 'a.' . $example['extension'];
             $keys = array_column($this->editor()->cues($example['file'], $name)->getValue(), 'key');

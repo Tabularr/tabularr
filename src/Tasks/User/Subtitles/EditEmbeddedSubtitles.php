@@ -164,7 +164,7 @@ class EditEmbeddedSubtitles extends AbstractBatchProcessor implements ClosingNot
         }
         $written = $prepared->getValue();
         if ($written->rewrites === []) {
-            return ItemResult::unchanged(EditedTracksReport::withTracksLeft(TaskSkip::of($written->unwritable === [] ? self::NO_EDIT : self::NOT_WRITABLE), $written))->withCategory(LogChannel::SUBTITLE_PLAN);
+            return ItemResult::unchanged(EditedTracksReport::withTracksLeft($written->unwritable === [] ? TaskSkip::of(self::NO_EDIT) : TaskSkip::of(self::NOT_WRITABLE), $written))->withCategory(LogChannel::SUBTITLE_PLAN);
         }
         try {
             $report = EditedTracksReport::of($written, $dryRun);
