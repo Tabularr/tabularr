@@ -35,8 +35,9 @@ use App\MediaManager\MediaManagerTitleListings;
  * files are weak evidence, because two series can share one, so the two titles must then also share
  * an id or a folder name. The two must be of one kind with no id that differs, a person must not have kept them
  * apart, and the old folder must still open or be gone from a parent folder that answers, because
- * a drive or a share that went away reads as empty. A title whose files went to two titles, or
- * left with no copy, merges with nothing.
+ * a drive or a share that went away reads as empty. Files whose lines are in the other title
+ * already were moved there, so the old folder is not asked about them. A title whose files went to
+ * two titles, or left with no copy, merges with nothing.
  *
  * Every scan looks at the titles that emptied in the window, so one that could not be decided,
  * because its media manager did not answer or a copy was in two titles, is decided by a later
@@ -212,6 +213,8 @@ class TitleMerges
         $earlier = [];
         $unsettled = false;
         $evidence = 'files';
+        $gone = array_column($files->getValue(), 'id');
+        $tookLines = true;
         foreach ($media as $file) {
             if ($file['deleted_at'] < $leftWithTheMove) {
                 $earlier[] = $file['successors'];
@@ -220,6 +223,7 @@ class TitleMerges
             if (!in_array($file['reason'], TitleMergeRepository::GONE_REASONS, true)) {
                 return null;
             }
+            $tookLines = $tookLines && !in_array($file['id'], $gone, true);
             $successors = $file['successors'];
             if (isset($awayTitles[$file['id']]) && $awayTitles[$file['id']] !== $titleId) {
                 $successors[] = $awayTitles[$file['id']];
@@ -244,7 +248,7 @@ class TitleMerges
         $unexplained = count(array_filter($earlier, static fn(array $successors): bool => !in_array($targetId, $successors, true)));
         $fewFiles = $evidence !== 'manager' && $unexplained >= count($media) - $unexplained;
 
-        return $this->guarded($titleId, $targetId, $evidence, $fewFiles);
+        return $this->guarded($titleId, $targetId, $evidence, $fewFiles, $tookLines);
     }
 
     /** The time {@see TitleMergeRepository::SUCCESSOR_DAYS} days before `$time`. */
@@ -291,9 +295,10 @@ class TitleMerges
      * folder still opening or gone from a parent folder that answers.
      *
      * @param bool $fewFiles Whether the title lost at least as many files before the move as show it, so the two must also share an id or a folder name.
+     * @param bool $tookLines Whether every file that shows the move took its line to the target, so it is there and the old folder is not asked.
      * @return array{0: int, 1: string, 2: string}|null
      */
-    private function guarded(int $titleId, int $targetId, string $evidence, bool $fewFiles): ?array
+    private function guarded(int $titleId, int $targetId, string $evidence, bool $fewFiles, bool $tookLines): ?array
     {
         $facts = $this->merges->findFacts([$titleId, $targetId])->log($this->resultHandler, __METHOD__);
         $old = $facts->isSuccess() ? ($facts->getValue()[$titleId] ?? null) : null;
@@ -313,7 +318,7 @@ class TitleMerges
         if (!$apart->isSuccess() || $apart->getValue()) {
             return null;
         }
-        if (!$this->folderAnswers($old['path'])) {
+        if (!$tookLines && !$this->folderAnswers($old['path'])) {
             $this->logger->info(sprintf(
                 'Title %d was not merged into title %d, because the folder that held "%s" does not open, so its drive or share may be away.',
                 $titleId,

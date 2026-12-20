@@ -365,6 +365,24 @@ final class TitleMergeTest extends TestCase
     }
 
     /**
+     * Files whose lines went to the other title were moved there, so the old folder needs no word about
+     * them, and a library folder a move emptied whole keeps no title apart from its other half.
+     */
+    public function testFilesThatTookTheirLinesAlongMergeTheTitleOutOfAnEmptiedLibraryFolder(): void
+    {
+        mkdir($this->tempDir . '/mount/Series', 0777, true);
+        $away = $this->tempDir . '/mount/Series/Lab Show (2020)';
+        [$old] = $this->series($away, [], live: false);
+        [$new, $files] = $this->series($this->new, [1], live: true, foundAt: self::HOUR_AGO);
+        $line = RowCast::int($this->scalar('SELECT media_item_id FROM media_files WHERE id = ' . $files[0]));
+        $last = $this->file($line, $away . '/Season 01/E01.mkv', false, 'same1', self::MONTH_AGO, 'moved');
+        self::assertSucceeded($this->leftTitles()->note($old, $line, $last, self::NOW));
+
+        self::assertSucceeded($this->merges()->settle([], [], self::NOW));
+        self::assertSame($new, $this->scalar("SELECT merged_into_id FROM media_titles WHERE id = $old"));
+    }
+
+    /**
      * A merged title keeps its gone folder, so the folder rule must not count it: when the kept
      * title's folder moves on, it is the only title of that folder name left, and keeps its id.
      */
