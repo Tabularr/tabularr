@@ -29,6 +29,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 
 /**
@@ -400,7 +401,8 @@ final class UnfinishedFirstScansTest extends TestCase
      */
     private function activeJob(string $taskKey, array $targets, array $options, string $source = 'manual'): int
     {
-        $stmt = $this->db->prepare("INSERT INTO jobs (task_key, status, target_paths_json, trigger_source, options_json) VALUES (:key, 'running', :targets, :source, :options)");
+        StoredRuns::open($this->db);
+        $stmt = $this->db->prepare("INSERT INTO stored_runs (task_key, status, target_paths_json, trigger_source, options_json) VALUES (:key, 'running', :targets, :source, :options)");
         self::assertNotFalse($stmt);
         $stmt->bindValue(':key', $taskKey, SQLITE3_TEXT);
         $stmt->bindValue(':targets', json_encode($targets, JSON_THROW_ON_ERROR), SQLITE3_TEXT);
@@ -408,7 +410,7 @@ final class UnfinishedFirstScansTest extends TestCase
         $stmt->bindValue(':options', json_encode((object) $options, JSON_THROW_ON_ERROR), SQLITE3_TEXT);
         self::assertNotFalse($stmt->execute());
 
-        return $this->db->lastInsertRowID();
+        return (int) $this->db->querySingle('SELECT MAX(id) FROM jobs');
     }
 
     private function messageOf(int $jobId): ?string

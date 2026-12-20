@@ -27,6 +27,7 @@ use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaFileScopeRepository;
 use App\Library\Files\MediaWriteTransaction;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\ScanScopeResolver;
@@ -305,7 +306,7 @@ final class DeletedFolderReconcileTest extends TestCase
                 new TitleMetadata($titlePath, basename($titlePath), null, null, null),
                 $this->now,
             ));
-        $itemResult = $identity->lineWithoutLinks($titleId, 1, $this->now);
+        $itemResult = $identity->lineOf(FilePlace::unidentified($titleId), $this->now);
         self::assertTrue($itemResult->isSuccess(), $itemResult->getMessage());
 
         self::assertSucceeded($this->fileLifecycleRepository()->insertMediaFile(

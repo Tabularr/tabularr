@@ -135,11 +135,32 @@ account, is named and counts as a failed file, and the run goes on with the othe
 not a failed one. Neither is a file another program is using, a name with a backslash, or a folder a
 scan could not read, so such a run exits 0 and says what it left.
 
+What a run was given to work on is in `job_inputs`, one row for each run that has any of it: its
+list of files or folders, the files a folder watcher's events named, and its plan. It is apart from
+the run's row in `jobs`, because SQLite writes a row whole for each change of one column, and a run's
+progress changes its row several times a second. A move of 50,000 files has a list and a plan of 30 MB,
+which each of those updates would write again. `jobs.target_count` and `jobs.has_plan` say what a run
+has there, and the launch writes both rows in one transaction.
+
+A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
+every run of the same read with one query when the first of them is asked, `planChoices()` does the
+same for the plans without their entries, and `plan()` reads the one plan that is asked for, so a page
+of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs,
+repeats, or undoes a run asks `readInputs()` first. It fails when the run's row says that it has a list
+or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
+worker that meets such a run ends it as failed before it changes a file.
+
+A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
+folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
+scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
+[A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
+describes both sides. A new task that moves or renames files answers `movesFiles()` with true.
+
 Data lands in two places, with different lifetimes:
 
-- The main database holds the `jobs` metadata, `job_path_locks`, `job_settings`, and the
+- The main database holds the `jobs` metadata, `job_inputs`, `job_held_folders`, `job_path_locks`, `job_settings`, and the
   durable `media_file_events` change log and `task_processed_files` memory. A job's
-  settings and locks go with it through their foreign keys, the change log and the memory
+  inputs, settings, and locks go with it through their foreign keys, the change log and the memory
   keep their rows with the job cleared, and a job that still holds a staged output cannot
   be deleted. Pruning skips such a job, and the task history's Delete keeps it and says
   how many it kept until each of its staged files is accepted or rejected. A rejected
@@ -1245,13 +1266,12 @@ scope.
 
 A plan-driven task takes a third input beside targets and options. Its `#[Task]` names a
 `planClass` implementing `PlanInterface`, whose `fromArray()` validates untrusted JSON.
-`TaskHandler` validates the plan once at launch and stores it in `jobs.plan_json`, so an
-invalid plan never creates a job. `TaskJob` keeps that text in a `StoredPlan`, which decodes it at the
-first `plan()` and shares the result with every copy of the job, because the plan of a move of
-50,000 files is 21 MB of text and takes 48 MB more once decoded. A query that lists runs takes the
-plan without its `entries`, through `TaskJobRepository::LISTED_JOB_COLUMNS`, because a list asks a plan
-only for its folders and options, and the background runner, which lists the running jobs again and
-again, has 128 MB in all. Only a read of one run, such as `getById()`, has the entries. A plan with no explicit targets supplies them. In the
+`TaskHandler` validates the plan once at launch and stores it in `job_inputs.plan_json`, so an
+invalid plan never creates a job. `TaskJob` reads that text when `plan()` is first asked for, decodes it
+once, and keeps the array, because the plan of a move of 50,000 files is 21 MB of text and takes 48 MB
+more once decoded, and the background runner, which lists the running jobs again and again, has 128 MB in
+all. A list that shows what a plan says of the whole run asks `planChoices()`, which reads the plans of
+every listed run without their entries in one query. A plan with no explicit targets supplies them. In the
 worker, the registry is seeded with each entry's own path, so the task can say where a planned
 file is now, then each entry's path is re-resolved through `StaleTargetResolver`, except one the
 task says it knows the place of, and the registry is seeded again with the resolved paths, where
@@ -2106,6 +2126,7 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
+| `HeldFolderDuty` | A library scan of the folders that scans left to a run that moved files and was stopped | No, it reads only those folders |
 | `WatchDuty` | A watch scan of a changed folder | No, it follows a change on disk |
 | `ScriptTaskWatchDuty` | The check of a changed script | No, it switches off a script whose file changed |
 

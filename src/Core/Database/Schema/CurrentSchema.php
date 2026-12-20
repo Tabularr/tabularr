@@ -33,6 +33,45 @@ use App\Core\Database\SqliteConnection;
 final class CurrentSchema
 {
     /**
+     * What each run was given to work on: its list of files or folders, the files a folder watcher's
+     * events named, and its plan. They are apart from the run's row, because SQLite writes a row whole
+     * for each change of one column, and the progress of a run changes its row several times a second.
+     * A run that was given none of them has no row, and the row goes with its run.
+     */
+    public const string JOB_INPUTS = 'CREATE TABLE IF NOT EXISTS job_inputs (
+        job_id             INTEGER PRIMARY KEY,
+        target_paths_json  TEXT,
+        watched_files_json TEXT,
+        plan_json          TEXT,
+        FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+    )';
+
+    /**
+     * The folders each running run takes files from or puts files into, which a library scan leaves until
+     * the run is done with them. `folder_key` is the folder in the spelling every reader compares by,
+     * `asked` says a library scan left the folder, and `released` that the run is done with it and the
+     * scan it is owed is being queued. See docs/LIBRARY_SCAN_CONTRACT.md "A scan leaves a running move alone".
+     */
+    public const array JOB_HELD_FOLDERS = [
+        'CREATE TABLE IF NOT EXISTS job_held_folders (
+        folder_key TEXT    NOT NULL,
+        job_id     INTEGER NOT NULL,
+        folder     TEXT    NOT NULL,
+        asked      INTEGER NOT NULL DEFAULT 0 CHECK (asked IN (0, 1)),
+        released   INTEGER NOT NULL DEFAULT 0 CHECK (released IN (0, 1)),
+        PRIMARY KEY (folder_key, job_id),
+        FOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE
+    ) WITHOUT ROWID',
+        'CREATE INDEX IF NOT EXISTS idx_job_held_folders_job ON job_held_folders(job_id)',
+    ];
+
+    /** The columns of `jobs` that say what a run has in {@see JOB_INPUTS}, so the question reads no list and no plan. */
+    public const array JOB_INPUT_MARKS = [
+        'target_count' => 'INTEGER NOT NULL DEFAULT 0',
+        'has_plan'     => 'INTEGER NOT NULL DEFAULT 0',
+    ];
+
+    /**
      * Orders finished runs by when they ended, for the summary endpoint's newest finished run.
      * Every finished run carries `finished_at`, a canceled one included.
      */
@@ -371,6 +410,10 @@ final class CurrentSchema
             )',
         );
 
+        foreach (self::movedLineStatements() as $movedLineSql) {
+            /* sql-identifier: movedLineStatements() returns only literal DDL */
+            $this->db->exec($movedLineSql);
+        }
         foreach (self::currentAddedDateStatements() as $addedDateSql) {
             /* sql-identifier: currentAddedDateStatements() returns only literal DDL */
             $this->db->exec($addedDateSql);
@@ -880,7 +923,6 @@ final class CurrentSchema
                 task_key             TEXT    NOT NULL,
                 status               TEXT    NOT NULL DEFAULT 'queued',
                 percent              INTEGER NOT NULL DEFAULT 0,
-                target_paths_json    TEXT,
                 trigger_source       TEXT    NOT NULL DEFAULT 'manual',
                 schedule_id          INTEGER,
                 writer_handover      INTEGER NOT NULL DEFAULT 0,
@@ -897,7 +939,6 @@ final class CurrentSchema
                 result_matched       INTEGER NOT NULL DEFAULT 0,
                 result_would_change  INTEGER NOT NULL DEFAULT 0,
                 options_json         TEXT    NOT NULL DEFAULT '{}',
-                plan_json            TEXT,
                 result_columns_json  TEXT,
                 worker_pid           INTEGER,
                 cancel_requested_at  TEXT,
@@ -928,6 +969,12 @@ final class CurrentSchema
                 FOREIGN KEY (schedule_id) REFERENCES schedules(id) ON DELETE SET NULL
             )",
         );
+
+        $this->db->exec(self::JOB_INPUTS);
+        foreach (self::JOB_HELD_FOLDERS as $sql) {
+            /* sql-identifier: JOB_HELD_FOLDERS holds only literal DDL */
+            $this->db->exec($sql);
+        }
 
         // job_settings holds the option values a run took from a default, and which default
         // gave each one, as one JSON object per job. The task monitor and a staged output's
@@ -1621,6 +1668,11 @@ final class CurrentSchema
         // Whether a run's message is the sentence that counts its failures, and nothing else. See
         // V357JobMessageIsFailureCount.
         $this->ddl->addColumnIfMissing('jobs', 'message_is_failure_count', 'INTEGER NOT NULL DEFAULT 0');
+        // How many files or folders a run was launched on and whether it has a plan, which are in
+        // job_inputs. See V367RunInputs.
+        foreach (self::JOB_INPUT_MARKS as $column => $definition) {
+            $this->ddl->addColumnIfMissing('jobs', $column, $definition);
+        }
         // The edition of each disc, which tells apart two releases of an album that hold a song at
         // the same disc and number, and the unique key of a disc that names it. See V360MusicEditions.
         $this->ddl->addColumnIfMissing('media_volumes', 'edition', self::MEDIA_VOLUME_EDITION);
@@ -2350,6 +2402,48 @@ SQL;
     BEGIN
         ' . $advanceItemFiles('OLD.id') . '
     END',
+        ];
+    }
+
+    /**
+     * What a file's line needs to go along with its file to another title, and the index a library scan
+     * finds a replaced file by.
+     *
+     * A line that changes its title takes its files there with one write to `media_items`, which no
+     * trigger of `media_files` sees, so two triggers of its own advance the generation of the libraries
+     * of its live files and work out the added date of both titles again. The date is worked out only
+     * where a file of the line can move it, as the triggers of {@see currentAddedDateStatements()} do.
+     *
+     * A file that another file replaced at its own path and that stands at another path now, as two files
+     * that swapped their names do, is found by its size and edge hash among the replaced rows alone,
+     * which are few, see {@see \App\Library\Files\MediaFileRepository::findReplacedFileByEdgeHashAndSize()}.
+     *
+     * @return list<string>
+     */
+    public static function movedLineStatements(): array
+    {
+        $date = self::titleAddedDateSql();
+
+        return [
+            "CREATE INDEX IF NOT EXISTS idx_media_files_edge_replaced ON media_files(edge_hash, file_size) WHERE deleted_reason = 'changed'",
+            "CREATE TRIGGER IF NOT EXISTS media_items_generation_title
+    AFTER UPDATE OF media_title_id ON media_items
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id
+    BEGIN
+        INSERT INTO library_file_generations (library_id, generation)
+        SELECT DISTINCT COALESCE(library_id, 0), 1 FROM media_files WHERE media_item_id = NEW.id AND deleted_at IS NULL
+        ON CONFLICT(library_id) DO UPDATE SET generation = generation + 1;
+    END",
+            "CREATE TRIGGER IF NOT EXISTS media_items_title_added_moved
+    AFTER UPDATE OF media_title_id ON media_items
+    WHEN OLD.media_title_id IS NOT NEW.media_title_id
+     AND EXISTS (SELECT 1 FROM media_files mf WHERE mf.media_item_id = NEW.id AND " . self::countsTowardTitleDateSql('mf') . "
+                    AND (mf.file_mtime <= IFNULL((SELECT mt.added_at FROM media_titles mt WHERE mt.id = OLD.media_title_id), mf.file_mtime)
+                      OR mf.file_mtime < IFNULL((SELECT mt.added_at FROM media_titles mt WHERE mt.id = NEW.media_title_id), mf.file_mtime + 1)))
+    BEGIN
+        UPDATE media_titles SET added_at = {$date}
+         WHERE id IN (OLD.media_title_id, NEW.media_title_id) AND added_at IS NOT {$date};
+    END",
         ];
     }
 

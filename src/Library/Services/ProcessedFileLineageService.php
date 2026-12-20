@@ -16,7 +16,6 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Files\MediaFileLifecycleRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Models\MediaFile;
 use App\Library\Paths\TitlePathResolver;
@@ -35,7 +34,6 @@ class ProcessedFileLineageService
         private readonly RegenerableFileDataCleaner $regenerableCleaner,
         private readonly ResultHandler              $resultHandler,
         private readonly EdgeHashReader             $edgeHashReader,
-        private readonly FilmExtraKeyFollower       $filmExtraKeyFollower,
         private readonly LiveFileRegistrar          $liveFileRegistrar,
         private readonly TitlePathResolver          $titlePathResolver,
         private readonly MediaInfoHistory           $mediaInfoHistory,
@@ -130,27 +128,26 @@ class ProcessedFileLineageService
      * appending a new one. It returns the old and new media_file ids. A caller carrying
      * side-table rows can defer the old row's Tier-1 cleanup with $purgeOldFile.
      *
-     * A move into another title the library holds links the new row to an item of that title,
-     * as a scan of the same move would. Any other move keeps the item. A film extra kept that
-     * way has its key follow the new path. See {@see LiveFileRegistrar::itemForRelocation()}.
+     * The new row is on the file's own line, which goes along to the place the new path gives it, as
+     * {@see LiveFileRegistrar::lineOfMovedFile()} says. `moved_episodes` holds the episodes the file
+     * left where it went to others of its series.
      *
      * @return Result<array<string, mixed>>
      */
     public function recordFileMoved(int $oldMediaFileId, string $newPath, bool $purgeOldFile = true): Result
     {
         $now = DbClock::now();
+        $movedEpisodes = null;
         $result = $this->mediaFileLifecycleRepository->recordFileMoved(
             $oldMediaFileId,
             $newPath,
             $now,
             fn(string $path): ?string => $this->edgeHashReader->forFile($path),
-            fn(MediaFile $oldFile, string $path): int => $this->liveFileRegistrar->itemForRelocation(
-                $oldFile->id,
-                $oldFile->mediaItemId,
-                $path,
-                $this->titlePathResolver->getTitlePath($path),
-                $oldFile->filePath,
-            ),
+            function (MediaFile $oldFile, string $path) use (&$movedEpisodes): int {
+                [$line, $movedEpisodes] = $this->liveFileRegistrar->lineOfMovedFile($oldFile, $path, $this->titlePathResolver->getTitlePath($path));
+
+                return $line;
+            },
         );
 
         if (($result['ok'] ?? false) !== true) {
@@ -165,7 +162,6 @@ class ProcessedFileLineageService
             . ' new=' . (int) $result['new_id'],
             LogCategory::forClass(self::class),
         );
-        $this->filmExtraKeyFollower->follow((int) $result['new_id'], $newPath, $now);
 
         $oldId = (int) $result['old_id'];
         if ($oldId > 0 && $purgeOldFile) {
@@ -176,6 +172,7 @@ class ProcessedFileLineageService
         return Result::successWithArray([
             'old_media_file_id' => (int) $result['old_id'],
             'new_media_file_id' => (int) $result['new_id'],
+            'moved_episodes'    => $movedEpisodes,
         ]);
     }
 

@@ -61,6 +61,7 @@ class ServarrProcessor
          * the processor without one, and the container names it.
          */
         private readonly ?ConnectionRunWatch          $runWatch = null,
+        private readonly ?TitlesKeptFromTheirFolder   $keptTitles = null,
     ) {}
 
     /**
@@ -74,7 +75,9 @@ class ServarrProcessor
      * rather than relocated. This method fixes the pointer.
      *
      * The local media_titles path is updated first and never depends on the external checkbox
-     * or on API availability. With external updates enabled, the same product-neutral PUT
+     * or on API availability. A title that cannot take its new folder here, because another title
+     * holds that folder, is logged as an error, and the media manager is told of the folder all the
+     * same, because its files are there. The next library scan merges the two titles. With external updates enabled, the same product-neutral PUT
      * serves Sonarr and Radarr. A title the service holds at another folder moves only here.
      * A path write the service does not take is owed, and {@see ServarrOwedPathSender} sends it
      * when the service answers, so the title is not refused as a copy of the folder it left.
@@ -125,17 +128,18 @@ class ServarrProcessor
             return false;
         }
 
+        $isMovedHere = true;
         if (!$localPathAlreadyUpdated) {
             $localUpdate = $this->mediaManagerSatelliteRepository->updateTitlePathById($title['id'], $newTitlePath, DbClock::now());
-            $this->resultHandler->log($localUpdate, __METHOD__);
+            $isMovedHere = $localUpdate->isSuccess();
             if ($localUpdate->isFailure()) {
-                return false;
+                $this->keptTitles?->note($oldTitlePath, $newTitlePath, $localUpdate->getMessage());
             }
         }
 
         if (!$updateServarr || ($pathContext !== null && !$pathContext->notifiesOnChanges())) {
             $this->logger->info('Updated local title path after folder move.', LogCategory::forClass(self::class));
-            return true;
+            return $isMovedHere;
         }
 
         if ($connectionId === null || $connectionId < 1) {
@@ -217,11 +221,12 @@ class ServarrProcessor
 
         $this->logger->info('Synced Servarr title path: ' . LogText::path($oldTitlePath) . ' → ' . LogText::path($newTitlePath), LogCategory::forClass(self::class));
 
-        if ($rescan) {
-            return $this->rescan($newTitlePath);
+        if (!$rescan) {
+            return true;
         }
 
-        return true;
+        // The title at the new folder here is another one, so the item is named by its own id.
+        return $isMovedHere ? $this->rescan($newTitlePath) : $this->servarrCommandProcessor->sendRescanCommand($context, $title['servarr_title_id'], $context->getRescanCommand());
     }
 
     /** Opens a run, whose rescans of a whole Lidarr root folder wait for {@see endRun()}. */

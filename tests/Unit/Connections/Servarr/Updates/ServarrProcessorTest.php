@@ -20,6 +20,7 @@ use App\Connections\Servarr\Updates\ServarrFileEditorProcessor;
 use App\Connections\Servarr\Updates\ServarrFolderRenameProcessor;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Connections\Servarr\Updates\ServarrTagProcessor;
+use App\Connections\Servarr\Updates\TitlesKeptFromTheirFolder;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -107,6 +108,8 @@ final class ServarrProcessorTest extends TestCase
         self::assertNull($this->build()->languageIds(self::TITLE_PATH));
     }
 
+    private ?TitlesKeptFromTheirFolder $keptTitles = null;
+
     private function build(?LoggerInterface $logger = null, ?ServarrTitleResolver $resolver = null, ?ServarrTitleHolder $holder = null, ?\App\Connections\Registry\ConnectionRunWatch $runWatch = null): ServarrProcessor
     {
         return new ServarrProcessor(
@@ -126,6 +129,7 @@ final class ServarrProcessorTest extends TestCase
             $this->owedPaths,
             $this->languageClient,
             $runWatch,
+            $this->keptTitles,
         );
     }
 
@@ -1227,18 +1231,15 @@ final class ServarrProcessorTest extends TestCase
         self::assertSame($results, $this->build()->editFiles(self::TITLE_PATH, $changes));
     }
 
-    /** A failed local move prevents every remote action. */
+    /** A title the library does not know, or could not look up, has no id to send. */
     #[DataProvider('localSyncFailures')]
     public function testLocalSyncFailurePreventsExternalWrites(string $failure): void
     {
         $this->contextProcessor->method('create')->willReturn($this->context);
         $this->mediaRepository->method('findTitleByPath')->willReturnOnConsecutiveCalls(
-            $failure === 'update'
-                ? Result::successWithArray(['id' => 10, 'servarr_title_id' => 5, 'connection_id' => 7])
-                : Result::success('No title.'),
+            Result::success('No title.'),
             $failure === 'fallback' ? Result::databaseFailure('Read failed.') : Result::success('No title.'),
         );
-        $this->mediaRepository->method('updateTitlePathById')->willReturn(Result::databaseFailure('Write failed.'));
         $this->folderRenameProcessor->expects(self::never())->method('updateItemPath');
         $this->commandProcessor->expects(self::never())->method('sendRescanCommand');
 
@@ -1250,7 +1251,20 @@ final class ServarrProcessorTest extends TestCase
     {
         yield 'fallback read' => ['fallback'];
         yield 'absent at both paths' => ['missing'];
-        yield 'local write' => ['update'];
+    }
+
+    /** The title's files are in the new folder, so Sonarr is told of it although another title holds it here. */
+    public function testATitleThatCannotTakeItsNewFolderHereIsStillMovedInTheMediaManager(): void
+    {
+        $this->contextProcessor->method('create')->willReturn($this->context);
+        $this->mediaRepository->method('findTitleByPath')->willReturn(Result::successWithArray(['id' => 10, 'servarr_title_id' => 5, 'connection_id' => 7]));
+        $this->mediaRepository->method('updateTitlePathById')->willReturn(Result::databaseFailure('UNIQUE constraint failed: media_titles.title_path'));
+        $this->folderRenameProcessor->expects(self::once())->method('updateItemPath')->willReturn(true);
+        $this->commandProcessor->expects(self::once())->method('sendRescanCommand')->with(self::anything(), 5, self::anything())->willReturn(true);
+        $this->keptTitles = $this->createMock(TitlesKeptFromTheirFolder::class);
+        $this->keptTitles->expects(self::once())->method('note')->with(self::TITLE_PATH, self::TITLE_PATH . ' X', self::stringContains('UNIQUE'));
+
+        self::assertTrue($this->build()->syncTitleFolderPath(self::TITLE_PATH, self::TITLE_PATH . ' X'));
     }
 
     /** A connection identity and a destination context are required for a remote move. */

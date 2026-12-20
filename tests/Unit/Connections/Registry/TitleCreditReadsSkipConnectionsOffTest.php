@@ -43,8 +43,11 @@ final class TitleCreditReadsSkipConnectionsOffTest extends TestCase
         'src/Web/Repositories/PersonPhotoRepository.php' => [2, "It reads where a person's photo can come from, and applies the rule to the connection that would fetch it rather than to the credit."],
     ];
 
-    /** The names that apply the rule. */
-    private const array RULE_NAMES = ['creditCounts', 'creditCountsAcrossTitles', 'IN_USE_IDS'];
+    /**
+     * The names that apply the rule. The list of the connections in use is no such name, because a read
+     * that asks only whether a provider is on still counts the cast of a media server that is off.
+     */
+    private const array RULE_NAMES = ['creditCounts', 'creditCountsAcrossTitles', 'CREDIT_COUNTS'];
 
     /** A read of the credits table, in a `FROM` or a `JOIN`. */
     private const string READ = '/\b(?:FROM|JOIN)\s+"?media_title_people"?\b/i';
@@ -86,7 +89,7 @@ final class TitleCreditReadsSkipConnectionsOffTest extends TestCase
             $offenders[] = $relative . ' (' . implode(', ', $lines) . ')';
         }
         self::assertSame([], $offenders, "These reads of a title's credits take the credits of a metadata provider connection that is off. "
-            . 'Apply ConnectionInUseSql::creditCounts() or ConnectionInUseSql::IN_USE_IDS, or add the file to READS_EVERY_CREDIT with a reason when it keeps every credit on purpose.');
+            . 'Apply ConnectionInUseSql::creditCounts(), because a read that asks only for the connections in use leaves out the rest of the rule, or add the file to READS_EVERY_CREDIT with a reason when it keeps every credit on purpose.');
         foreach (self::READS_EVERY_CREDIT as $relative => [$count]) {
             self::assertSame($count, count($unruled[$relative] ?? []), $relative . ' no longer holds the reads it is excused for, so its entry changes.');
         }
@@ -100,11 +103,12 @@ final class TitleCreditReadsSkipConnectionsOffTest extends TestCase
             $a = $r->fetchAll('SELECT p.name FROM media_title_people mtp JOIN people p ON p.id = mtp.person_id WHERE mtp.media_title_id = :id');
             $b = $r->fetchAll('SELECT p.name FROM media_title_people mtp WHERE ' . ConnectionInUseSql::creditCounts('mtp'));
             $c = $r->execute('DELETE FROM media_title_people WHERE id IN (SELECT c.id FROM media_title_people c WHERE c.media_title_id = :id)');
-            const X = 'SELECT 1 FROM media_title_people t WHERE +t.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS;
+            const X = 'SELECT 1 FROM media_title_people t WHERE ' . ConnectionInUseSql::CREDIT_COUNTS;
+            const Y = 'SELECT 1 FROM media_title_people t WHERE +t.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS;
             PHP;
         $found = array_map(static fn(array $statement): array => [preg_match(self::READ, $statement['sql']), preg_match(self::WRITE, $statement['first']), $statement['rule_calls']], self::statements($source));
 
-        self::assertSame([[1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 0, 1]], $found);
+        self::assertSame([[1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 0, 1], [1, 0, 0]], $found);
     }
 
     /**

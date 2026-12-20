@@ -16,7 +16,6 @@ use App\Library\Exclusions\ScanExclusionPolicyFactory;
 use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Release\MediaFileReleaseRepository;
@@ -168,14 +167,15 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturnMap([['history.mediainfo_retention_days', 0]]);
         $files = new MediaFileRepository($this->main, $this->logger, $this->factory);
+        $registrar = self::createStub(LiveFileRegistrar::class);
+        $registrar->method('lineOfMovedFile')->willReturnCallback(static fn(\App\Library\Models\MediaFile $file): array => [$file->mediaItemId, null]);
         $lineage = new ProcessedFileLineageService(
             new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, $files),
             $this->logger,
             $cleaner,
             $results,
             self::createStub(EdgeHashReader::class),
-            self::createStub(FilmExtraKeyFollower::class),
-            self::createStub(LiveFileRegistrar::class),
+            $registrar,
             self::createStub(TitlePathResolver::class),
             new MediaInfoHistory(new MediaInfoSnapshotRepository($this->main, $this->factory, $this->logger), $config),
             self::createStub(\App\Library\Identity\MediaIdentityRepository::class),

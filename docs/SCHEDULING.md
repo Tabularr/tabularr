@@ -377,6 +377,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `ThisMachineNamesDuty` | Asks the system's resolver for this computer's fully qualified name every five minutes and writes it to `runtime/this-machine-names.json`, so a request reads it there and never waits for the resolver, as [SECURITY.md](SECURITY.md#host-names) describes |
 | `RefusedLibraryRecheckDuty` | Probes again each library root the app could not write |
 | `RefusedShareScanDuty` | Launches a library scan of each folder a scan passed over while its share was marked as not answering, once the share answers again, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-root-on-a-share-already-marked-as-not-answering) describes |
+| `HeldFolderDuty` | Queues the library scan that a stopped run that moved files owes the folders that scans left to it, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone) describes |
 | `LibraryRootPresenceDuty` | Asks whether each configured library root exists |
 | `HlsOutputDuty` | Stops a video preview that wrote more than it may, as [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#how-much-a-preview-may-write) describes |
 | `HealthNotificationDuty` | Raises a `health.alert` notification for each health issue it has not announced, once a minute |

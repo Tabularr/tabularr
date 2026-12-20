@@ -60,6 +60,12 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected FakeWatchHistory $server;
 
+    /** How long a restore waited before it read marks again, in microseconds. */
+    protected int $waitedUs = 0;
+
+    /** @var null|\Closure(): void what happens in each pause of that wait */
+    protected ?\Closure $onWait = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -97,7 +103,12 @@ abstract class WatchHistoryDatabaseTest extends LibraryMutationDatabaseTest
 
     protected function restorer(): WatchHistoryRestorer
     {
-        return new WatchHistoryRestorer($this->histories(), StubConnectionRegistry::of([$this->connection()]), $this->watchFiles(), new WatchHistoryStore($this->logger), $this->databases(), new WatchRestoreRunFactory(new ResultHandler($this->logger)), new ResultHandler($this->logger));
+        return new WatchHistoryRestorer($this->histories(), StubConnectionRegistry::of([$this->connection()]), $this->watchFiles(), new WatchHistoryStore($this->logger), $this->databases(), new WatchRestoreRunFactory(new ResultHandler($this->logger)), new ResultHandler($this->logger), function (int $microseconds): void {
+            $this->waitedUs += $microseconds;
+            if ($this->onWait !== null) {
+                ($this->onWait)();
+            }
+        });
     }
 
     /** The waits of the servers, as kept with the connections of the test database. */

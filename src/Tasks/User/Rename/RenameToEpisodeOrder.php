@@ -805,7 +805,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSide
 
             return Result::fileSystemFailure('Could not rename the file')->withCause($moved);
         }
-        $this->run?->moved($file->path, $file->newPath, $file->mediaFileId, $file->part, versionsFollow: true);
+        $this->run?->moved($file->path, $file->newPath, $file->mediaFileId, $file->part);
         $this->done[$file->path] = $file;
         if ($folder !== dirname($file->path)) {
             $this->left[dirname($file->path)] = true;

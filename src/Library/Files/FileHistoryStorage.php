@@ -11,7 +11,7 @@ final readonly class FileHistoryStorage
 {
     /**
      * Four records hold at most 64 integer bytes, 58 record-header bytes and 53 cell-header bytes per file.
-     * These are SQLite format bounds for the table and its three history-bearing indexes.
+     * These are SQLite format bounds for the table and the three indexes that hold every history entry.
      * Page slack and related tables are excluded, so the sum remains an estimate of disk space.
      */
     private const int OVERHEAD_BYTES_PER_FILE = 64 + 58 + 53;

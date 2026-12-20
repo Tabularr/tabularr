@@ -51,7 +51,8 @@ final class V350OwedWork implements MigrationStep
             }
         }
 
-        $statements = [
+        // An update that makes the jobs table anew makes it as it is now, where no job holds a folder.
+        $statements = !$ddl->columnExists('jobs', 'target_paths_json') || !$ddl->columnExists('jobs', 'plan_json') ? [] : [
             // The jobs whose folders move, remembered for the three statements that follow.
             "CREATE TEMP TABLE v350_owed_jobs AS
                 SELECT id FROM jobs

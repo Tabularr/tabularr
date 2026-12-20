@@ -109,7 +109,7 @@ final class FieldPopulationRepositoryTest extends TestCase
         $db->exec('CREATE TABLE "media_title_people" ("id" INTEGER, "media_title_id" INTEGER, "person_id" INTEGER, "role_kind" TEXT, "sort_order" INTEGER, "provider_connection_id" INTEGER, "server_connection_id" INTEGER)');
         $db->exec('CREATE TABLE "connections" ("id" INTEGER, "type" TEXT, "enabled" INTEGER, "deleted_at" TEXT)');
         // The rule that picks a title's main provider reads the source order and a title's chosen first source.
-        $db->exec('CREATE TABLE "app_settings" ("setting_key" TEXT PRIMARY KEY, "setting_value" TEXT)');
+        $db->exec('CREATE TABLE "app_settings" ("setting_key" TEXT PRIMARY KEY, "setting_value" TEXT, "deleted_at" TEXT)');
         $db->exec('CREATE TABLE "media_title_metadata_choices" ("media_title_id" INTEGER PRIMARY KEY, "first_source" TEXT)');
         $db->exec('INSERT INTO "connections" ("id", "enabled", "deleted_at") VALUES (1, 1, NULL)');
         $db->exec('CREATE TABLE "media_entry_people" ("id" INTEGER, "media_entry_id" INTEGER, "person_id" INTEGER, "role_kind" TEXT, "sort_order" INTEGER)');

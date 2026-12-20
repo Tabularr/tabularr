@@ -157,7 +157,7 @@ class SonarrFilePlacer
             if ($put->isFailure()) {
                 return $put;
             }
-            $moves[$fileId] = ['before' => $put->getValue()['before'], 'after' => $entryIds];
+            $moves[$fileId] = ['before' => $put->getValue(), 'after' => $entryIds];
         }
         foreach ($moves as $fileId => $move) {
             $pairs = [];

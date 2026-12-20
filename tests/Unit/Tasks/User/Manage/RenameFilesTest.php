@@ -1367,6 +1367,7 @@ final class RenameFilesTest extends TestCase
         $map = self::createStub(EpisodeMapRepository::class);
         $map->method('carry')->willReturn(Result::success());
         $map->method('storedMatches')->willReturn(Result::successWithArray([]));
+        $map->method('entriesHoldingOtherVideos')->willReturn(Result::successWithArray([]));
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::success());
         $items = $this->createMock(RenumberedItems::class);

@@ -102,6 +102,7 @@ final class CliRunOpensRunningTest extends TestCase
             new TaskRunEventRecorder(self::createStub(EventRecorder::class), self::createStub(TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)),
             new LiveLogSink(new SystemMonotonicClock(), $this->directory . '/live'),
             self::createStub(\App\Tasks\Execution\AwaitedOutages::class),
+            self::createStub(\App\Tasks\Jobs\RunFolderHold::class),
         );
 
         $opened = $lifecycle->openCliJob(TaskKeys::scan('scan'), ['/media/tv']);

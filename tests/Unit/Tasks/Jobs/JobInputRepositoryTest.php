@@ -1,0 +1,216 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Tasks\Jobs;
+
+use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\RuntimeSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
+use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\ReaderMessage;
+use App\Core\Utils\ResultHandler;
+use App\Core\Utils\SystemMonotonicClock;
+use App\Tasks\Execution\History\JobListedFileRepository;
+use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\Models\TaskResultSnapshot;
+use App\Tasks\Execution\Support\ClosingRunUpdate;
+use App\Tasks\Execution\Support\StoppedRunEvent;
+use App\Tasks\Execution\Support\TaskEndNotifier;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobLifecycleRepository;
+use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Jobs\TaskQueueRepository;
+use App\Tasks\Jobs\UnfinishedFirstScans;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\AssertsResults;
+use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * Mirrors: src/Tasks/Jobs/JobInputRepository.php and src/Tasks/Jobs/JobInputs.php
+ *
+ * What a run was given is written with the run, read only for a reader that asks, and once for all the
+ * runs of a page. A run whose list or plan is damaged or missing says so.
+ */
+final class JobInputRepositoryTest extends TestCase
+{
+    use AssertsResults;
+    use CreatesTemporaryDirectories;
+
+    private string $path;
+
+    private SqliteConnection $db;
+
+    private TaskJobRepository $runs;
+
+    private TaskJobLifecycleRepository $lifecycle;
+
+    protected function setUp(): void
+    {
+        $this->path = $this->createTemporaryDirectory('job-inputs') . '/tabularr.db';
+        $this->db = new SqliteConnection($this->path);
+        self::assertTrue($this->db->exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; ATTACH DATABASE ':memory:' AS runtime"));
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $logger = self::createStub(LoggerInterface::class);
+        (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
+        (new RuntimeSchema())->ensure($this->db);
+        $factory = new SqliteRunnerFactory();
+        $results = new ResultHandler($logger);
+        $registry = new TaskRegistry();
+        $this->runs = new TaskJobRepository(new SystemMonotonicClock(), $main, $factory, $logger, $results, $registry);
+        $queue = new TaskQueueRepository($main, $factory, $logger, $registry, $results, sameFile: new \App\Core\Files\SameFileOnDisk(null));
+        $this->lifecycle = new TaskJobLifecycleRepository(new SystemMonotonicClock(), $main, $factory, $logger, $queue, new JobListedFileRepository($main, $factory, $logger), self::createStub(TaskEndNotifier::class), StoppedRunLogs::inDirectory(), self::createStub(StoppedRunEvent::class), self::createStub(ClosingRunUpdate::class), self::createStub(UnfinishedFirstScans::class));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db->close();
+    }
+
+    public function testARunReadsBackWhatItWasGiven(): void
+    {
+        $id = $this->launch(['/m/a.mkv', '/m/b.mkv'], ['mode' => 'move', 'entries' => [['path' => '/m/a.mkv']]]);
+
+        $job = $this->job($id);
+        self::assertSame(2, $job->targetCount);
+        self::assertTrue($job->hasPlan);
+        self::assertSame(['/m/a.mkv', '/m/b.mkv'], $job->targetPaths);
+        self::assertSame(['mode' => 'move'], $job->planChoices());
+        self::assertSame(['mode' => 'move', 'entries' => [['path' => '/m/a.mkv']]], $job->plan());
+        self::assertSucceeded($job->readInputs());
+    }
+
+    public function testARunWithoutAListAndAPlanHasNoRow(): void
+    {
+        $job = $this->job($this->launch([], []));
+
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_inputs'));
+        self::assertSame([0, false, [], [], []], [$job->targetCount, $job->hasPlan, $job->targetPaths, $job->planChoices(), $job->plan()]);
+        self::assertSucceeded($job->readInputs());
+    }
+
+    /** The run and what it was given are one write, so a launch that cannot write the plan leaves no run that works without it. */
+    public function testALaunchThatCannotWriteThePlanLeavesNoRun(): void
+    {
+        $this->db->exec("CREATE TRIGGER no_inputs BEFORE INSERT ON job_inputs BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+
+        self::assertTrue($this->create(['/m/a.mkv'], ['entries' => [1]])->isFailure());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM jobs'));
+    }
+
+    public function testWhatARunWasGivenGoesWithTheRun(): void
+    {
+        $id = $this->launch(['/m/a.mkv'], ['entries' => [1]]);
+        $this->db->exec('DELETE FROM jobs WHERE id = ' . $id);
+
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM job_inputs'));
+    }
+
+    /**
+     * A page of runs reads no list until one is asked for, and then reads them all at once: the lists
+     * written after the page was read are seen by the first run asked, and those written after that by none.
+     */
+    public function testAPageOfRunsReadsItsListsOnceAndOnlyWhenAsked(): void
+    {
+        foreach ([1, 2, 3] as $number) {
+            $this->launch(["/m/" . $number], ["mode" => "copy"]);
+        }
+        $jobs = self::assertSucceeded($this->runs->listJobs());
+        self::assertCount(3, $jobs);
+        $rewrite = fn(string $to): bool => $this->db->exec("UPDATE job_inputs SET target_paths_json = json_array('/" . $to . "/' || job_id), plan_json = json_object('mode', '" . $to . "')");
+
+        self::assertTrue($rewrite('asked'));
+        $first = array_values($jobs)[0];
+        self::assertSame(['/asked/' . $first->id], $first->targetPaths);
+        self::assertSame(['mode' => 'asked'], $first->planChoices());
+        self::assertTrue($rewrite('later'));
+        foreach ($jobs as $job) {
+            self::assertSame(['/asked/' . $job->id], $job->targetPaths);
+            self::assertSame(['mode' => 'asked'], $job->planChoices());
+        }
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function damage(): iterable
+    {
+        $list = 'The list of files of task #1 is missing or damaged, so no file was changed. Start the task again on the same files or folders.';
+        $plan = 'The plan of task #1 is missing or damaged, so no file was changed. Select the files and start the task again.';
+        yield 'the list is cut short' => ["UPDATE job_inputs SET target_paths_json = substr(target_paths_json, 1, 8)", $list];
+        yield 'the list is gone' => ['UPDATE job_inputs SET target_paths_json = NULL', $list];
+        yield 'the plan is cut short' => ['UPDATE job_inputs SET plan_json = substr(plan_json, 1, 12)', $plan];
+        yield 'the plan is gone' => ['UPDATE job_inputs SET plan_json = NULL', $plan];
+        yield 'the row is gone' => ['DELETE FROM job_inputs', $list];
+    }
+
+    #[DataProvider('damage')]
+    public function testARunWhoseListOrPlanCannotBeReadSaysSo(string $damage, string $message): void
+    {
+        self::assertSame(1, $this->launch(['/m/a.mkv', '/m/b.mkv'], ['entries' => [['path' => '/m/a.mkv']]]));
+        self::assertTrue($this->db->exec($damage));
+
+        $read = $this->job(1)->readInputs();
+
+        self::assertTrue($read->isFailure());
+        self::assertSame($message, ReaderMessage::of($read));
+    }
+
+    /** A queue that cannot read the lists says so, and a damaged list is not such a failure, because its run ends with its own message. */
+    public function testOnlyAFailedReadLeavesTheListUnread(): void
+    {
+        $id = $this->launch(['/m/a.mkv'], []);
+        $this->db->exec("UPDATE job_inputs SET target_paths_json = '[broken'");
+        self::assertFalse($this->job($id)->targetPathsUnread());
+
+        $job = $this->job($id);
+        $this->db->exec('DROP TABLE job_inputs');
+        self::assertTrue($job->targetPathsUnread());
+        self::assertSame(ReaderMessage::DATABASE_ERROR, ReaderMessage::of($job->readInputs()), 'The answer says what the database did, and calls no list damaged.');
+    }
+
+    /** A run's progress writes its own row, so a plan of many megabytes is written once, at the launch. */
+    public function testAProgressUpdateDoesNotWriteThePlanAgain(): void
+    {
+        $entries = array_map(static fn(int $i): array => ['path' => '/media/Series/Show ' . $i . '/Season 01/Show ' . $i . ' - S01E01 - A Title.mkv'], range(1, 20_000));
+        $id = $this->launch(array_column($entries, 'path'), ['entries' => $entries]);
+        self::assertGreaterThan(2_500_000, $this->db->querySingle('SELECT octet_length(plan_json) + octet_length(target_paths_json) FROM job_inputs'));
+        $this->db->querySingle('PRAGMA wal_checkpoint(TRUNCATE)');
+
+        for ($percent = 1; $percent <= 10; $percent++) {
+            $this->db->exec("UPDATE jobs SET percent = " . $percent . ", latest_log_line = 'Moved " . str_repeat('x', $percent) . "' WHERE id = " . $id);
+        }
+        clearstatcache();
+
+        self::assertLessThan(200_000, filesize($this->path . '-wal'));
+    }
+
+    /**
+     * @param list<string>         $targets
+     * @param array<string, mixed> $plan
+     */
+    private function launch(array $targets, array $plan): int
+    {
+        return self::assertSucceeded($this->create($targets, $plan));
+    }
+
+    /**
+     * @param list<string>         $targets
+     * @param array<string, mixed> $plan
+     * @return \App\Core\Models\Result<int>
+     */
+    private function create(array $targets, array $plan): \App\Core\Models\Result
+    {
+        return $this->lifecycle->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_paths' => $targets, 'plan' => $plan]);
+    }
+
+    private function job(int $id): TaskJob
+    {
+        return self::assertSucceeded($this->runs->getById($id));
+    }
+}

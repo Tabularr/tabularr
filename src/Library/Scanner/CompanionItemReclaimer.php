@@ -139,7 +139,7 @@ final class CompanionItemReclaimer
         $moved = 0;
         $now = DbClock::now();
         foreach ($candidates as $candidate) {
-            $placed = $this->mediaItemIdentityResolver->placeSideFile($titleId, $candidate['media_item_id'], $candidate['file_path'], $titlePath, $now);
+            $placed = $this->mediaItemIdentityResolver->placeSideFile($titleId, $candidate['id'], $candidate['media_item_id'], $candidate['file_path'], $titlePath, $now);
             if ($placed->isFailure()) {
                 return $placed;
             }

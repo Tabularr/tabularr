@@ -74,9 +74,9 @@ class TaskFileHistoryRepository
                AND (e.new_media_file_id = l.media_file_id OR (e.media_file_id = l.media_file_id AND e.new_media_file_id IS NULL))
                AND julianday(e.created_at) >= julianday(COALESCE(tfh.resolved_at, tfh.created_at))
         ) THEN 1 ELSE 0 END AS restored,
-        (SELECT MAX(rj.id) FROM jobs rj, json_each(rj.target_paths_json) tp
+        (SELECT MAX(rj.id) FROM jobs rj CROSS JOIN job_inputs ri ON ri.job_id = rj.id, json_each(ri.target_paths_json) tp
           WHERE rj.retry_of_job_id = l.job_id AND l.media_file_id > 0
-            AND json_valid(rj.target_paths_json) AND tp.value = COALESCE(mf.file_path, tfh.file_path)) AS retried_in_job_id,
+            AND json_valid(ri.target_paths_json) AND tp.value = COALESCE(mf.file_path, tfh.file_path)) AS retried_in_job_id,
         CASE WHEN mf.deleted_at IS NOT NULL AND tfh.new_media_file_id IS NULL THEN (
             SELECT lmf.id FROM media_files lmf
              WHERE lmf.file_path = mf.file_path AND lmf.deleted_at IS NULL

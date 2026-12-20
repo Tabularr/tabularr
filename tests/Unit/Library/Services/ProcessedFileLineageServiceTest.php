@@ -12,7 +12,6 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Files\MediaFileLifecycleRepository;
-use App\Library\Identity\FilmExtraKeyFollower;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Scanner\EdgeHashReader;
 use App\Library\Services\LiveFileRegistrar;
@@ -53,7 +52,6 @@ final class ProcessedFileLineageServiceTest extends TestCase
             $this->regenerableCleaner,
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(EdgeHashReader::class),
-            self::createStub(FilmExtraKeyFollower::class),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             $this->history,
@@ -113,7 +111,6 @@ final class ProcessedFileLineageServiceTest extends TestCase
             $this->regenerableCleaner,
             new ResultHandler(self::createStub(LoggerInterface::class)),
             $reader,
-            self::createStub(FilmExtraKeyFollower::class),
             self::createStub(LiveFileRegistrar::class),
             self::createStub(TitlePathResolver::class),
             $this->history,
@@ -196,7 +193,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
         ]);
     }
 
-    /** A move returns the repository ids, lets an extra's key follow, and purges the retired row only when requested. */
+    /** A move returns the repository ids and purges the retired row only when requested. */
     #[DataProvider('cleanupModes')]
     public function testMoveTranslatesIdsAndControlsCleanup(bool $purge): void
     {
@@ -208,14 +205,12 @@ final class ProcessedFileLineageServiceTest extends TestCase
         $cleaner->expects($purge ? self::once() : self::never())->method('purgeByMediaFileIds')
             ->with([41])->willReturn(Result::success());
         $logger = self::createStub(LoggerInterface::class);
-        $follower = $this->createMock(FilmExtraKeyFollower::class);
-        $follower->expects(self::once())->method('follow')->with(42, $path, self::matchesRegularExpression('/^\d{4}-\d{2}-\d{2} /'));
-        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), $follower, self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
+        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
 
         $result = $service->recordFileMoved(41, $path, $purge);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['old_media_file_id' => 41, 'new_media_file_id' => 42], $result->getValue());
+        self::assertSame(['old_media_file_id' => 41, 'new_media_file_id' => 42, 'moved_episodes' => null], $result->getValue());
         // A move keeps the same bytes, so there is no earlier MediaInfo to keep.
         self::assertSame([], $this->history->kept);
     }
@@ -237,7 +232,7 @@ final class ProcessedFileLineageServiceTest extends TestCase
                 return Result::successWithArray([]);
             });
         $logger = self::createStub(LoggerInterface::class);
-        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), self::createStub(FilmExtraKeyFollower::class), self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
+        $service = new ProcessedFileLineageService($this->mediaFileRepository, $logger, $cleaner, new ResultHandler($logger), self::createStub(EdgeHashReader::class), self::createStub(LiveFileRegistrar::class), self::createStub(TitlePathResolver::class), $this->history, self::createStub(\App\Library\Identity\MediaIdentityRepository::class));
 
         $result = $service->recordProcessedReplacement('/library/Show/Episode.mkv', $newPath, 'processed', purgeOldFile: $purge);
 

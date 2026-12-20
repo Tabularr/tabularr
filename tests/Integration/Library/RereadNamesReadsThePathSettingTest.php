@@ -13,6 +13,8 @@ use App\Connections\Registry\ConnectionRegistry;
 use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\MainDatabase;
+use App\Core\Database\Schema\CurrentSchema;
+use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
@@ -86,13 +88,9 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         $this->strictPath = $this->root . '/strict';
 
         $this->db = new SqliteConnection(':memory:');
-        $this->db->exec("CREATE TABLE media_titles (id INTEGER PRIMARY KEY, title TEXT, title_path TEXT NOT NULL DEFAULT '', kind TEXT NOT NULL DEFAULT 'series', year INTEGER, created_at TEXT, updated_at TEXT)");
-        $this->db->exec("CREATE TABLE media_items (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, part_number INTEGER NOT NULL DEFAULT 1, kind TEXT NOT NULL DEFAULT 'title', created_at TEXT, updated_at TEXT)");
-        $this->db->exec('CREATE TABLE media_volumes (id INTEGER PRIMARY KEY AUTOINCREMENT, media_title_id INTEGER, number INTEGER, name TEXT, created_at TEXT, updated_at TEXT, edition TEXT NOT NULL DEFAULT \'\', UNIQUE(media_title_id, edition, number))');
-        $this->db->exec('CREATE TABLE media_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, media_volume_id INTEGER, media_title_id INTEGER, number INTEGER, name TEXT, duration REAL, release_date TEXT, created_at TEXT, updated_at TEXT, UNIQUE (media_volume_id, number))');
-        $this->db->exec('CREATE TABLE media_entry_items (media_entry_id INTEGER NOT NULL, media_item_id INTEGER NOT NULL, media_title_id INTEGER NOT NULL, position INTEGER NOT NULL DEFAULT 1, created_at TEXT, PRIMARY KEY (media_entry_id, media_item_id), UNIQUE (media_item_id, position))');
-        $this->db->exec('CREATE TABLE media_files (id INTEGER PRIMARY KEY, media_item_id INTEGER, library_id INTEGER, file_path TEXT NOT NULL, filename TEXT NOT NULL, file_extension TEXT NOT NULL, file_size INTEGER NOT NULL DEFAULT 0, edge_hash BLOB, file_mtime INTEGER NOT NULL DEFAULT 0, deleted_at TEXT, deleted_reason TEXT, created_at TEXT)');
-        $this->db->exec('CREATE INDEX idx_media_files_path_range ON media_files(file_path)');
+        $library = self::createStub(MainDatabase::class);
+        $library->method('getDb')->willReturn($this->db);
+        (new CurrentSchema($library, new SchemaDdlOperations($library, self::createStub(LoggerInterface::class))))->create();
 
         // One title per path, and the same four unreadable names under each, every one on a
         // dedicated item under a `Season 1` folder the real resolver has to read.
@@ -153,7 +151,7 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
     private function seedTitle(int $titleId, string $titlePath, int $firstItemId, int $firstFileId): void
     {
         $this->db->exec(sprintf(
-            "INSERT INTO media_titles (id, title, title_path, kind) VALUES (%d, '56 Days', '%s', 'series')",
+            "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (%d, '56 Days', '%s', 'series', '2026-09-01 00:00:00', '2026-09-01 00:00:00')",
             $titleId,
             SQLite3::escapeString($titlePath),
         ));
@@ -161,13 +159,13 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
         foreach (self::NAMES as $index => $name) {
             $itemId = $firstItemId + $index;
             $this->db->exec(sprintf(
-                "INSERT INTO media_items (id, media_title_id, kind) VALUES (%d, %d, 'media')",
+                "INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (%d, %d, 'media', '2026-09-01 00:00:00', '2026-09-01 00:00:00')",
                 $itemId,
                 $titleId,
             ));
             $this->db->exec(sprintf(
-                "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, created_at)"
-                . " VALUES (%d, %d, '%s', '%s', 'mkv', '2026-09-01 00:00:00')",
+                "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)"
+                . " VALUES (%d, %d, '%s', '%s', 'mkv', 1, 1, '2026-09-01 00:00:00')",
                 $firstFileId + $index,
                 $itemId,
                 SQLite3::escapeString($titlePath . '/Season 1/' . $name),
@@ -245,8 +243,8 @@ final class RereadNamesReadsThePathSettingTest extends TestCase
                 $mediaTypeClassifier,
                 new MediaKindEntryParsers(new SeriesEntryParser(new EpisodeParserFactory($logger), $optionsFactory, $libraryRegistry, new TitlePathResolver($libraryRegistry, $mountMapResolver), $logger)),
                 new FilmFileRoleParser(),
-                new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), $logger),
-                new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), $logger),
+                new \App\Library\Identity\FilmPartStacks($identity, new FilmFileRoleParser(), new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
+                new \App\Library\Identity\EntryPartStacks($identity, new \App\Library\Scanner\MediaPartParser(), new \App\Library\Identity\PartsReadAgain($identity, new \App\Library\Scanner\MediaPartParser(), $logger), $logger),
                 $logger,
             ),
             self::createStub(ResultHandler::class),

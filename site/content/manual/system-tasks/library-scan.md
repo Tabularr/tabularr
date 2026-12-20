@@ -117,6 +117,10 @@ When you, Sonarr, or Radarr move a show's or a film's folder to another library,
 
 A move to another drive copies the files and then deletes the old ones, so a scan during the copy finds both folders and adds a second title. Once none of the first title's files is left, the scan merges the first title into the second, which keeps your tags, choices, and file history, as [Title History](../tasks/title-history.md#merges-and-split-apart) describes. A folder you rename yourself, which no app lists, also becomes a new title, and the scan merges the old title into it the same way. A copy you keep on purpose is never merged: when you delete one of two copies, the other copy has been there too long to count as the place the files moved to.
 
+### A scan leaves the folders of a running move alone
+
+While a task such as {task:61183c70} or {task:ee3206ea} moves or renames a title's files, some of them are still at the old place and some are already at the new one. A scan that runs meanwhile leaves that title's old and new folders as they were and reads everything else. Its closing line says so, such as "2 folders were left as they were, because task #41 (Move Files) was moving files there; Tabularr scans them once that task has ended." Tabularr queues that scan by itself, also when the task failed or was canceled.
+
 ### A library added inside a removed one passes its matches on
 
 When you remove a library and add a new one inside its folder whose *Title Folders* setting sits one folder deeper, such as a library of one artist's folder whose albums are its titles where the removed library made the whole artist folder one title, the scan places each file in its new title and keeps every file's history. The old title is left with no file, and each new title takes from it:

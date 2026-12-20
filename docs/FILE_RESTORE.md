@@ -458,7 +458,12 @@ task monitor draw a subtitle's Compare only while that copy is still there. A vi
 file's MediaInfo compare reads a live version's stored record, probes a replaced version's
 copy through `MediaInfoVersionReader`, the same `TrashSourceResolver` lookup, and falls back
 to its MediaInfo History snapshot once the copy is gone. Its Compare shows while either is
-there. A split's parts are accepted only as the outputs its run recorded. A subtitle file that
+there. `ComparableVersions` decides which two versions File History compares. The newer one is the next
+version of the line with other content, by size and edge hash, and each side is read from whichever row
+of its content still has the file, its copy, or its snapshot, because a rename or a move leaves a row
+nothing is kept for. Where the next version cannot be read, no Compare shows, and never one against a
+later version. The dialog reads both sides by the same rule, so a link to the row a rename left, as the
+task monitor draws it, opens the file at its new name, and names the task that made the version. A split's parts are accepted only as the outputs its run recorded. A subtitle file that
 waits in Staged Files is compared by `GET /partials/staged/{id}/compare`, which shows the diff its
 Changes panel shows, between the library file and the output that waits, read through
 `StagedChangesPresenter`, so the task monitor offers it while the row waits.
