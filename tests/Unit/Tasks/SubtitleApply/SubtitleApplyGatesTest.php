@@ -167,6 +167,20 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Clean, self::embedded(SubtitleFormat::Srt, 'spa'), $definition, ['cleaning_languages' => []]));
     }
 
+    /** Edit opens each text format, in a file and in a track, and reads no other. */
+    public function testEditTakesEveryTextFormat(): void
+    {
+        $files = $this->registry->get(TaskKeys::of(\App\Tasks\User\Subtitles\EditSubtitleFiles::class));
+        $tracks = $this->registry->get(TaskKeys::of(\App\Tasks\User\Subtitles\EditEmbeddedSubtitles::class));
+
+        foreach ([SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt] as $format) {
+            self::assertNull($this->gates->refusal(SubtitleApplyAction::Edit, self::external('/tv/Show/Show.en.' . $format->sidecarExtension(), $format), $files, []), $format->value);
+            self::assertNull($this->gates->refusal(SubtitleApplyAction::Edit, self::embedded($format, 'en'), $tracks, []), $format->value);
+        }
+        self::assertNull($this->gates->refusal(SubtitleApplyAction::Edit, self::embedded(SubtitleFormat::TimedText, 'en'), $tracks, []));
+        self::assertSame(SubtitleApplyGates::IMAGE_BASED, $this->gates->refusal(SubtitleApplyAction::Edit, self::embedded(SubtitleFormat::Pgs, 'en'), $tracks, []));
+    }
+
     /** The Clean preview names a track as its video task names the extracted file, per 2F. */
     public function testAnExtractedTrackIsNamedByItsVideoItsStreamAndItsLanguage(): void
     {

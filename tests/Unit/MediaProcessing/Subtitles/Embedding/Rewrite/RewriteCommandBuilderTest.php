@@ -49,6 +49,19 @@ final class RewriteCommandBuilderTest extends TestCase
         ], $argv);
     }
 
+    /** A track that never had a flag gets none, because a player takes an Original flag written as off to mean a dubbed track. */
+    public function testATrackFileNamesNoFlagTheSourceTrackLeftOut(): void
+    {
+        $source = TrackRewriteFixtures::parse(['container' => ['type' => 'Matroska', 'recognized' => true, 'supported' => true, 'properties' => ['container_type' => 17]], 'attachments' => [], 'chapters' => [], 'global_tags' => [], 'track_tags' => [], 'tracks' => [
+            ['id' => 0, 'type' => 'subtitles', 'codec' => 'SubRip/SRT', 'properties' => ['codec_id' => 'S_TEXT/UTF8', 'uid' => '7', 'language' => 'eng', 'default_track' => false, 'enabled_track' => true, 'forced_track' => false, 'flag_hearing_impaired' => true]],
+        ]]);
+        $plan = PlannedTrack::forLayout($source, [TrackRewrite::atStreamIndex(0, '7')->withContent('/tmp/new.srt')])->getValue();
+
+        $argv = $this->builder->matroskaTrackFile($plan[0], '/tmp/t.mkv')->argv();
+
+        $this->assertSame(['--default-track-flag', '0:0', '--track-enabled-flag', '0:1', '--forced-display-flag', '0:0', '--hearing-impaired-flag', '0:1', '/tmp/new.srt'], array_slice($argv, -9));
+    }
+
     public function testATrackFileWithNoNameOrLanguageSaysUndAndOmitsTheName(): void
     {
         $plan = $this->plan(

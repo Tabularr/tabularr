@@ -15,6 +15,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
+use App\Streaming\HlsSessionStopper;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -190,6 +191,7 @@ final class MkvMergeProcessorTest extends TestCase
             $transfer,
             $temps,
             $policy,
+            self::createStub(HlsSessionStopper::class),
         );
         $runner = self::createMock(CommandRunner::class);
         $runner->expects($toolRuns ? self::once() : self::never())->method('run')

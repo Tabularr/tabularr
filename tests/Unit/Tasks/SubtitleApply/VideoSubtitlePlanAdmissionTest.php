@@ -79,6 +79,16 @@ final class VideoSubtitlePlanAdmissionTest extends TestCase
         self::assertSame([], $planned->lineOverrides(self::track(2, '333')));
     }
 
+    public function testTheCuesOfAnEditAreGivenByTrackAndOnlyForThePlannedVideo(): void
+    {
+        $cue = ['start' => 1000, 'end' => 2000, 'text' => 'Edited', 'from' => '1000:abc'];
+        $admission = $this->admission([['stream_order' => 3, 'unique_id' => '444', 'cues' => [$cue]], ['stream_order' => 2]]);
+
+        self::assertEquals([3 => [new \App\MediaProcessing\Subtitles\Cues\EditedCue(1000, 2000, 'Edited', '1000:abc')]], $admission->editedCues($this->planned));
+        self::assertSame([], $admission->editedCues($this->other));
+        self::assertSame([], VideoSubtitlePlanAdmissionFactory::withoutPlan()->editedCues($this->planned));
+    }
+
     public function testAVideoThePlanDoesNotNameIsSkipped(): void
     {
         self::assertSame(PlanRefusal::NotPlanned, $this->admission([['stream_order' => 2]])->refusal($this->other));

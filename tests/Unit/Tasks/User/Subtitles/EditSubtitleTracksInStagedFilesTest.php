@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Subtitles\Editing\EditedTrackWriter;
 use App\MediaProcessing\Subtitles\Embedding\EmbeddedTrackRewriter;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\TrackRewrite;
 use App\MediaProcessing\Subtitles\Extraction\SubtitleTrackText;
@@ -231,12 +232,9 @@ final class EditSubtitleTracksInStagedFilesTest extends TestCase
             new ResultHandler($logger),
             $this->plans,
             new WaitingTracks($this->waiting),
-            $trackText,
-            SubtitleCleanerFactory::cueEditor(),
+            new EditedTrackWriter($trackText, SubtitleCleanerFactory::cueEditor(), $temps, FileTransferFactory::sameDevice(), $logger, new ResultHandler($logger)),
             $rewriter,
             $replacer,
-            $temps,
-            FileTransferFactory::sameDevice(),
             self::createStub(SubtitleHelper::class),
         );
     }

@@ -39,6 +39,18 @@ final class VideoSubtitlePlanTest extends TestCase
         self::assertSame([], $entry->tracks[2]->lineOverrides);
     }
 
+    public function testATrackCarriesTheCuesOfTheEditStep(): void
+    {
+        $cue = ['start' => 1000, 'end' => 2000, 'text' => 'Edited', 'from' => '1000:abc'];
+        $read = fn(mixed $cues): \App\Core\Models\Result => VideoSubtitlePlan::fromArray(['version' => 1, 'entries' => [$this->entry(['tracks' => [['stream_order' => 2, 'cues' => $cues]]])]]);
+
+        $plan = $read([$cue]);
+
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        self::assertSame([$cue], array_map(static fn(\App\MediaProcessing\Subtitles\Cues\EditedCue $edited): array => $edited->toArray(), $plan->getValue()->entries()[0]->tracks[0]->editedCues));
+        self::assertTrue($read([[...$cue, 'start' => -1]])->isFailure());
+    }
+
     public function testAnEmptyUniqueIdReadsAsNone(): void
     {
         $plan = VideoSubtitlePlan::fromArray(['version' => 1, 'entries' => [$this->entry([

@@ -168,9 +168,9 @@ through the file.
 - A PGS track keeps its timing and its `.sup` stream up to 64 MiB, so the preview can draw
   it. VobSub and DVB give no cues.
 - Every time it keeps is one of the clock the player shows the video on, which counts from 0. ffmpeg
-  writes such times, and mkvextract writes the times an MKV holds, so every track of an MKV whose
-  clock starts far from 0 is read with ffmpeg. Manifest version 3 marks extractions made under this
-  rule, and one of an earlier version is made again when asked for. Extract Subtitles writes the
+  writes such times, and mkvextract writes the times an MKV holds, so `SubtitleRetimer` takes the
+  start off every time of an MKV whose clock starts far from 0. Manifest version 4 marks extractions
+  made under this rule, and one of an earlier version is made again when asked for. Extract Subtitles writes the
   files beside such an MKV from 0 as well, as Plex, Jellyfin, and mpv place a file beside a video,
   through `SubtitleExtractorUsingMkvMerge`, which has mkvmerge copy the tracks into a temporary MKV
   with the start taken off before mkvextract reads them, so every codec keeps its format.
@@ -480,7 +480,7 @@ different files, and a task's name and its processed-file record say which one i
 | Plan | Names | Carries per entry |
 |---|---|---|
 | `SubtitleFilePlan` | External files | Key, fingerprint, Clean's cue choices, the cues a person edited in Clean and Fix, the Fix changes a person left out, and the Edit step's whole cue list |
-| `VideoSubtitlePlan` | Videos and the tracks to change in each | Video fingerprint, each track's UID and stream order, and the cues a person edited and the Fix changes a person left out |
+| `VideoSubtitlePlan` | Videos and the tracks to change in each | Video fingerprint, each track's UID and stream order, the cues a person edited and the Fix changes a person left out, and the Edit step's whole cue list |
 | `SubtitleEmbedPlan` | Videos and the files to embed | Language, forced, and SDH as the tree read them |
 | `UploadSubtitlesPlan` | Received files and the video each goes beside | Saved name, language, and the Taken Name choice |
 | `TrackEditPlan` | Every stream of a video, for [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) | The stream list after the change, so a left out stream is removed, and the streams it was made from, so a file that gained one is refused |
@@ -505,7 +505,7 @@ different files, and a task's name and its processed-file record say which one i
 |---|---|---|
 | Clean | `clean-subtitle-files` | `clean-embedded-subtitles` |
 | Fix | `fix-subtitle-files` | `fix-embedded-subtitles` |
-| [Edit](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files`, SRT and ASS, plan only | none |
+| [Edit](../site/content/manual/subtitle-tasks/edit-subtitle-files.md) | `edit-subtitle-files`, SRT, ASS, SSA, and WebVTT, plan only | [`edit-embedded-subtitles`](../site/content/manual/subtitle-tasks/edit-embedded-subtitles.md), the same formats, plan only |
 | Basic Sync | `retime-subtitle-files`, SRT, WebVTT, ASS, and SSA | `retime-embedded-subtitles`, SRT only |
 | Convert | `convert-subtitle-files` | `convert-embedded-ass-to-srt`, `convert-embedded-vtt-to-srt` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles`, SRT only | none |
@@ -603,18 +603,36 @@ cleaner never removes it, and gives the cue the person's text after the ad detec
 reason `CuesEditedByHand`.
 
 The Edit step is its own action, because the first page stays a preview. `SubtitleCueEditor`
-reads an SRT or ASS file's cues for the step, each keyed by its identity with `#2` and on added
-to a second cue of the same identity, and writes the list a person left back in the file's own
-format, encoding, byte order mark, and line endings. A written cue starts from a copy of the cue
-it came from, so an ASS cue keeps its style and fields, and an inserted cue starts from the cue
-before it. A cue whose time and text a person left as they were is written as the format writes
-it, and a cue with no text is left out. The page keeps the list in `subtitle-step-table` and draws
+reads the cues of an SRT, ASS, SSA, or WebVTT subtitle for the step, each keyed by its identity
+with `#2` and on added to a second cue of the same identity, and writes the list a person left back
+in the subtitle's own format, encoding, byte order mark, and line endings. `CueFile` holds the
+subtitle as pieces, the cues and everything between them, so a cue whose time and text a person left
+as they were is written with the bytes it had, and a WebVTT header, `STYLE`, `REGION`, or `NOTE`
+block and the script info and styles of an ASS or SSA subtitle stay in their places. A changed cue
+starts from the cue it came from, so an ASS or SSA cue keeps its style and fields and a WebVTT cue
+its settings and identifier. An inserted cue and the second half of a split cue take the style or
+the settings of the cue they come from and no identifier. A cue with no text is left out.
+`WebVttCueText` turns a WebVTT cue's text into what the text box shows and back, so an ampersand, a
+less-than sign, an arrow, or an empty line a person types never ends the cue or the file, and
+`app/subtitle-cue-text` does the same in the page for the video that shows the unsaved edits. Both
+are tested against `tests/Fixtures/webvtt-cue-text.json`. The page keeps the list in `subtitle-step-table` and draws
 the table in `subtitle-step-edit`, and step 2 is drawn again by the server only when a file turns
 edited or unedited, so the list on the left and the Apply button count it. Edit Subtitle Files
 refuses a list whose cues the file no longer holds, as every plan task refuses a file that
-changed since its preview. A WebVTT file and an embedded track cannot be edited yet, because
-`SubtitleFormatter` writes SRT and ASS alone and the track rewrite runs through the Clean and
-Fix workflow.
+changed since its preview.
+
+A track inside a video of the library opens from the embedded text cache, so the step shows that the
+video's subtitles are being read while the cache holds none, and `/subtitles/embedded/{videoId}`
+draws the step again when they are ready. Edit Embedded Subtitles writes every edited track of a
+video in one pass. `EditedTrackWriter` reads each track out of the video on the video's own clock,
+writes the person's cues into it, and hands the tracks to `EmbeddedTrackRewriter`, and Edit Subtitle
+Tracks in Staged Files writes a waiting copy through the same class.
+
+A text track of an MP4, M4V, or MOV video shows one cue at a time, and ffmpeg gives an overlapping
+cue no time of its own: with two cues that start together, the first is written with a duration of 0.
+So `OneCueAtATime` ends a cue that overlaps the next one where the next one starts, and joins cues
+that start at the same time with `JoinedCueText`, as the overlap step of Fix Embedded Subtitles joins
+them. The step warns of both before Save, and only for a track that goes into such a video.
 
 A row of the Edit step is selected as a row of the Media table is, by a click, a Ctrl-click, or a
 Shift-click from the row clicked last, which `clickSelection()` of `subtitle-step-table` decides for
@@ -2118,8 +2136,9 @@ included.
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
   for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
-- An MKV's tracks are extracted with mkvextract, which opens Matroska alone, and its WebVTT
-  tracks, which mkvextract refuses, and every other container's tracks with ffmpeg.
+- An MKV's text tracks are extracted with mkvextract, which opens Matroska alone and keeps the
+  header, styles, notes, identifiers, and settings of a WebVTT track, except a `D_WEBVTT/SUBTITLES`
+  track, which mkvextract refuses. ffmpeg extracts that one and every other container's tracks.
 - An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
   default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
 - A subtitle that cannot be read is a failure of its file with the system's reason, through

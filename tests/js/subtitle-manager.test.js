@@ -56,6 +56,8 @@ describe('the Edit Subtitles modal', () => {
         expect(startedNote([label], [], 0)).toBe('Rename Subtitle Files is running, and the list updates when it finishes.');
         expect(startedNote([label, {task_label: 'Clean Subtitles', job: {job_id: 5}}], [], 0))
             .toBe('Rename Subtitle Files and Clean Subtitles are running, and the list updates when they finish.');
+        expect(startedNote([label, {task_label: 'Clean Subtitles'}, {task_label: 'Edit Tracks'}], [], 0))
+            .toBe('Rename Subtitle Files, Clean Subtitles, and Edit Tracks are running, and the list updates when they finish.');
         expect(startedNote([label], [{task_label: 'Edit Tracks', job: null, error: 'The run limit is reached.'}], 2))
             .toBe('Rename Subtitle Files is running, and the list updates when it finishes. Edit Tracks did not start: The run limit is reached. 2 subtitles were left out.');
         expect(startedNote([], [{task_key: 'abc', job: null, error: ''}], 0)).toBe('No task was started. abc did not start.');

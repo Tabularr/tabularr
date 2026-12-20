@@ -7,28 +7,34 @@ namespace App\Web\Services\SubtitleManager;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
+use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Editing\OneCueAtATime;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
 use App\Tasks\SubtitleApply\SubtitleApplyRequest;
 use App\Tasks\SubtitleApply\SubtitleApplyRouting;
+use App\Web\Services\Subtitles\SubtitlePreviewState;
 
 /**
- * Builds the Edit panel of Edit Subtitles: the cues of the focused subtitle file as the file holds
- * them, or of a track of a copy that waits in Staged Files as the run left it, which the page's
- * editor changes in the browser and sends back with the Apply.
+ * Builds the Edit panel of Edit Subtitles: the cues of the focused subtitle as its file or its video
+ * holds them, or of a track of a copy that waits in Staged Files as the run left it, which the page's
+ * editor changes in the browser and sends back with the Apply. A track inside a library video comes
+ * from the embedded text cache, so the panel says the video is being read until it is.
  *
  * The editor keeps a person's cues in the page, so a redraw draws the person's list over the
  * file's own. The panel reads the file each time, so a list from an earlier version of the file
- * shows as the file is now once the person starts again, and Edit Subtitle Files refuses a list
- * whose cues the file no longer holds.
+ * shows as the file is now once the person starts again, and the task that writes the list refuses
+ * one whose cues the file no longer holds. The panel names the format, because the editor writes the
+ * text of a WebVTT cue for the video as the file will hold it, and whether the subtitle goes into a
+ * video that shows one cue at a time, whose overlapping cues a save shortens and joins.
  *
  * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
  * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
- * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, language: string, mercureUrl: string, cues: list<EditCue>}
+ * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cues: list<EditCue>}
  */
 final readonly class SubtitleEditStep
 {
@@ -38,6 +44,7 @@ final readonly class SubtitleEditStep
         private ResultHandler $resultHandler,
         private LoggerInterface $logger,
         private MercureSettings $mercureSettings,
+        private LanguageUtils $languages,
     ) {}
 
     /**
@@ -75,7 +82,7 @@ final readonly class SubtitleEditStep
         $panel = [
             'focus' => $focus,
             'videoName' => $video === null ? '' : ($video->episodeCode() !== '' ? $video->episodeCode() : $video->titleName),
-            'name' => $source->fileName ?? '',
+            'name' => $source?->displayName($this->languages) ?? '',
             'position' => $position === false ? 0 : $position + 1,
             'total' => count($keys),
             'previous' => $position === false ? '' : ($keys[$position - 1] ?? ''),
@@ -83,6 +90,8 @@ final readonly class SubtitleEditStep
             'state' => 'empty',
             'reason' => '',
             'videoId' => $video === null ? 0 : $video->videoId,
+            'format' => $source === null ? '' : $source->format->sidecarExtension(),
+            'oneCueAtATime' => $source !== null && !$source->isExternal() && OneCueAtATime::isShownBy(pathinfo($source->path, PATHINFO_EXTENSION)),
             // The waveform draws the video's audio track in this language where it has one.
             'language' => $source->languageCode ?? '',
             // A waveform read the strip waits for says how far it got, and when it ended, here.
@@ -93,7 +102,13 @@ final readonly class SubtitleEditStep
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
 
-        $read = $this->textReader->readEditable($source);
+        $read = $this->textReader->read($video, $source);
+        if ($read->state === SubtitlePreviewState::Pending) {
+            $panel['state'] = 'pending';
+            $panel['mercureUrl'] = $this->mercureSettings->subscribeUrl([MercureTopics::embeddedText($video->videoId)]);
+
+            return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
+        }
         if (!$read->isRead()) {
             $panel['state'] = 'failed';
             $panel['reason'] = $read->reason;
@@ -101,7 +116,7 @@ final readonly class SubtitleEditStep
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
         // A track is named by its format, because its path is the video that holds it.
-        $cues = $this->cueEditor->cues($read->text, $source->isWaitingTrack() ? 'track.' . $read->extension : $source->path)->log($this->resultHandler, __METHOD__);
+        $cues = $this->cueEditor->cues($read->text, $source->isExternal() ? $source->path : 'track.' . $read->extension)->log($this->resultHandler, __METHOD__);
         if ($cues->isFailure()) {
             $this->logger->notice(NameMark::fromStars('*Edit Subtitles* could not read the cues of ') . $source->key() . ': ' . $cues->getMessage(), LogChannel::SUBTITLE_MANAGER);
             $panel['state'] = 'failed';

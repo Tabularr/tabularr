@@ -35,7 +35,7 @@ final class VideoSubtitlePlanAdmissionFactory
      * A one-video plan dated with the file's own size and time, naming its tracks by stream
      * order and unique id.
      *
-     * @param list<array{stream_order: int, unique_id?: string|null, line_overrides?: array<string, 'keep'|'remove'>}> $tracks
+     * @param list<array{stream_order: int, unique_id?: string|null, line_overrides?: array<string, 'keep'|'remove'>, cues?: list<array{start: int, end: int, text: string, from: string}>}> $tracks
      */
     public static function planFor(string $videoPath, array $tracks, ?int $size = null, ?int $mtime = null): VideoSubtitlePlan
     {

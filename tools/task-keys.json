@@ -189,7 +189,8 @@
         "38fe7369": "Convert Embedded Picture Subtitles to SRT Files",
         "b8e4abd5": "Add SRT Track from ASS or VTT",
         "2cb5ac23": "Add SRT Track from Image-Based Subtitles",
-        "c0729c4a": "Edit Subtitle Tracks in Staged Files"
+        "c0729c4a": "Edit Subtitle Tracks in Staged Files",
+        "b6201732": "Edit Embedded Subtitles"
     },
     "retired": [
         "3cde026f",

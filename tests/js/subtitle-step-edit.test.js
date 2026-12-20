@@ -5,6 +5,9 @@
 import {afterEach, describe, expect, it} from 'vitest';
 import {
     cueWarnings,
+    oneCueAtATime,
+    WARN_JOINED,
+    WARN_SHORTENED,
     formatTime,
     mergeCues,
     paintEdit,
@@ -61,6 +64,24 @@ describe('warnings', () => {
     });
 });
 
+describe('a video that shows one cue at a time', () => {
+    const cues = [cue(1000, 6000, 'Long'), cue(3000, 4000, 'Inner'), cue(8000, 9000, 'One'), cue(8000, 11000, 'Two'), cue(10000, 12000, 'Next'), cue(11000, 13000, '')];
+
+    it('says which cues a save ends sooner and which it joins', () => {
+        expect(cueWarnings(cues, true)).toEqual([[WARN_SHORTENED], [], [WARN_JOINED], [WARN_JOINED, WARN_SHORTENED], [], [WARN_EMPTY]]);
+    });
+
+    it('keeps the warning of an overlap for every other video and file', () => {
+        expect(cueWarnings(cues)[0]).toEqual([WARN_OVERLAP]);
+    });
+
+    it('gives the cues a save writes', () => {
+        expect(oneCueAtATime(cues)).toEqual([cue(1000, 3000, 'Long'), cue(3000, 4000, 'Inner'), cue(8000, 10000, 'One\nTwo'), cue(10000, 12000, 'Next')]);
+        expect(oneCueAtATime([cue(0, 1000, 'Below'), cue(0, 2000, '{\\an8}Above')])).toEqual([cue(0, 2000, 'Above\nBelow')]);
+        expect(oneCueAtATime([cue(0, 1000, '{\\an8}A'), cue(0, 900, '{\\an8}B')])).toEqual([cue(0, 1000, '{\\an8}A\nB')]);
+    });
+});
+
 describe('changes', () => {
     it('splits a cue at the cursor, at the video time when it lies inside the cue', () => {
         const [first, second] = splitCue(cue(1000, 3000, 'Visit ads.example I will be back', 'k1'), 17, 2200);
@@ -83,6 +104,13 @@ describe('changes', () => {
         const shifted = shiftCues([cue(500, 1500, 'A'), cue(3000, 4000, 'B')], [0, 1], -1000);
 
         expect(shifted).toEqual([cue(0, 1000, 'A'), cue(2000, 3000, 'B')]);
+    });
+
+    it('moves the times inside a WebVTT cue with the cue, and those of no other format', () => {
+        const spoken = cue(1000, 3000, 'One <00:00:02.000>two');
+
+        expect(shiftCues([spoken], [0], 500, true)).toEqual([cue(1500, 3500, 'One <00:00:02.500>two')]);
+        expect(shiftCues([spoken], [0], 500)).toEqual([cue(1500, 3500, 'One <00:00:02.000>two')]);
     });
 
     it('replaces every match and counts the matches and the cues', () => {

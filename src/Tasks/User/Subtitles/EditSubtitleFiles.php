@@ -86,7 +86,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     changeVerb           : 'edited',
     icon                 : 'fa-pen',
     category             : 'subtitles',
-    defaults             : ['include_extensions' => ['srt', 'ass'], 'skip_processed' => false],
+    defaults             : ['include_extensions' => ['srt', 'ass', 'ssa', 'vtt'], 'skip_processed' => false],
     mutatesFiles         : true,
     leavesDiscTreesWhole : true,
     planClass            : SubtitleFilePlan::class,

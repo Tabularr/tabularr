@@ -66,7 +66,7 @@ In the second step, a click anywhere on a subtitle in the list on the left shows
 | *Label* | Sets the language, role, and flags, the title of an embedded track, and renames an external file to match |
 | *Clean* | Removes the advertisements and credits that subtitle sites add, and you can choose which cues go |
 | *Fix* | Repairs the timing, line breaks, and placement |
-| *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT or ASS file |
+| *Edit* | Changes the text and times of cues by hand, and splits, merges, inserts, and deletes them, in an SRT, ASS, SSA, or WebVTT subtitle |
 | *Basic Sync* | Moves every cue earlier or later, and changes the speed for a subtitle timed to another frame rate |
 | *Convert* | Changes the subtitle to another format |
 | *Cover Burned-in Subtitles* | Writes a file of opaque boxes beside an SRT subtitle, so a player hides the burned-in text and shows the SRT over it |
@@ -104,7 +104,7 @@ A save writes a file only while its size and modified time are what the dialog r
 
 ### Edit cues
 
-*Edit* opens a table of the cues of one SRT or ASS file at a time, beside the video. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, or by ten while you hold Shift, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
+*Edit* opens a table of the cues of one subtitle at a time, beside the video. It opens SRT, ASS, SSA, and WebVTT subtitles, both the files beside a video and the tracks inside an MKV, MP4, M4V, or MOV video. The first time you open a track of a video, Tabularr reads the video's subtitles, and the cues appear by themselves when they are ready. Change a cue's start, end, or text in its box, which takes the change when you leave the box or press Enter in a time. In a start or an end, the up and down arrow keys change the hours, minutes, seconds, or milliseconds the cursor is on by one, or by ten while you hold Shift, carrying over as a clock does, and the left and right arrow keys move the cursor to the unit before or after it.
 
 Click a row to select it, Ctrl+click a row to add it or take it away, and Shift+click a row to select every row from the last one you clicked, as in the other tables of this dialog. A selected row is a checked row, so its checkbox selects it too, and typing in a row's boxes selects nothing. Double-click a row, outside its boxes, to play the video from the start of its cue, as a click on the cue's number does.
 
@@ -147,7 +147,9 @@ With *Auto Scroll* on, the waveform and the table follow the video while it play
 
 With *Auto Scroll* off, the waveform moves only when you move it, and a click on a box scrolls the table only as far as its row needs.
 
-A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. *Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and keeps the original in the trash. A WebVTT file and a track inside the video cannot be edited here yet, and the list says so beside each. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
+A line above the table counts the cues that overlap the next one, end before they start, or hold no text, and each such cue has a warning sign left of its number. An MP4, M4V, or MOV video shows one cue at a time, so for a track inside one the line and the warning say what saving does to such a cue: a cue that overlaps the next one ends where the next one starts, and cues that start at the same time become one cue.
+
+*Save* writes each file you changed with [Edit Subtitle Files](/manual/subtitle-tasks/edit-subtitle-files), and each track inside a video with [Edit Embedded Subtitles](/manual/subtitle-tasks/edit-embedded-subtitles). Both keep the original in the trash, and you can save files and tracks together. Each subtitle keeps its format, and everything you did not change stays as it was. An image-based track, such as PGS, holds no text to edit, and the list says so beside it. A track a task wrote into a copy of the video that waits in [Staged Files](/manual/tasks/staged-files) is listed with the video, and the *Edit* step is the one step that changes it: *Save* writes your cues into the waiting copy with [Edit Subtitle Tracks in Staged Files](/manual/subtitle-tasks/edit-subtitle-tracks-in-staged-files), and the other steps say they work on it once you accept the output.
 
 Under its rows, *Label* lists the number, start time, and text of each cue of the first subtitle, or of the subtitle you click, so you can read a subtitle before you set its language. The list changes nothing.
 

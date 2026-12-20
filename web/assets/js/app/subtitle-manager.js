@@ -21,6 +21,7 @@
 
 import {queueAffectedRowsForTask} from "app/row-status";
 import {requestJson} from "app/json-request";
+import {joinNames} from "app/join-names";
 import {followJob} from "app/restore-job";
 import {toast} from "app/toast";
 import {countText, formatCount} from "app/count-formatter";
@@ -798,7 +799,7 @@ export function replacedStaged(root) {
 export function startedNote(started, failed, refused) {
     const label = (/** @type {any} */ route) => String(route?.task_label || route?.task_key || "");
     const parts = [started.length === 0 ? "No task was started."
-        : `${started.map(label).join(" and ")} ${started.length === 1 ? "is running, and the list updates when it finishes"
+        : `${joinNames(started.map(label))} ${started.length === 1 ? "is running, and the list updates when it finishes"
             : "are running, and the list updates when they finish"}.`];
     failed.forEach((route) => parts.push(`${label(route)} did not start${route?.error ? ": " + route.error : "."}`));
     if (refused > 0) {

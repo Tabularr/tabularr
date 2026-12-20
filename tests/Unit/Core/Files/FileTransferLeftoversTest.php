@@ -56,6 +56,22 @@ final class FileTransferLeftoversTest extends TestCase
         self::assertSame('the bytes', file_get_contents($this->copy));
     }
 
+    /** Two runs that write into one folder share its `.tmp/`, and the first to end removes it while it is empty. */
+    public function testAStagingFolderAnotherRunRemovedBeforeItsUseIsMadeAgain(): void
+    {
+        $this->put($this->source, 'the bytes');
+
+        $written = FileTransferFactory::scriptedSource(new FakeTempFileRegistry(losesFolder: true))->writeFile($this->copy, 'new text', TransferOptions::labeled('test'));
+        self::assertTrue($written->isSuccess(), $written->getMessage());
+        self::assertSame('new text', file_get_contents($this->copy));
+
+        unlink($this->copy);
+        $moved = FileTransferFactory::scriptedSource(new FakeTempFileRegistry(losesFolder: true))->move($this->source, $this->copy, TransferOptions::labeled('test'));
+        self::assertTrue($moved->isSuccess(), $moved->getMessage());
+        self::assertSame('the bytes', file_get_contents($this->copy));
+        self::assertSame(['a.mkv'], $this->namesIn('destination'));
+    }
+
     /** A copy another run is still writing is that run's work, however long it takes. */
     public function testAPartialCopyOfARunThatIsStillAliveStays(): void
     {
