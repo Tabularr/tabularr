@@ -17,6 +17,7 @@ use App\Tasks\Staging\StagedOutputLocator;
 use App\Web\Http\ApiResponder;
 use App\Web\Http\ContentDisposition;
 use App\Web\Http\MimeTypes;
+use App\Web\Http\PlayedFile;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Services\Files\DownloadFileLocator;
@@ -33,6 +34,7 @@ final class FileServeController
         private readonly StagedOutputLocator $stagedOutputs,
         private readonly TrashCompanionLocator $trashCompanions,
         private readonly DownloadFileLocator $downloadFiles,
+        private readonly PlayedFile          $playedFile,
     ) {}
 
     /**
@@ -82,7 +84,7 @@ final class FileServeController
         }
 
         // The locator answers the output's real path, so a link swapped in since is refused.
-        $response = Response::serveFile($path, MimeTypes::forExtension(strtolower((string) pathinfo($path, PATHINFO_EXTENSION))), 0, $request->getHeader('range'), resolved: true);
+        $response = $this->playedFile->serve($request, $path, MimeTypes::forExtension(strtolower((string) pathinfo($path, PATHINFO_EXTENSION))));
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
         }
@@ -128,9 +130,6 @@ final class FileServeController
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';
         $previewLimit = $isText && $ext !== 'ass' ? 524288 : 0;
 
-        $rangeHeader = $request->getHeader('range');
-        // Range handling is Response::serveFile's call, derived from
-        // $previewLimit: only the truncated text preview forgoes it.
         $requestMethod = $request->getMethod();
         $userAgent = trim((string) $request->getHeader('user-agent', ''));
 
@@ -157,7 +156,7 @@ final class FileServeController
             . ' method=' . $requestMethod . ' ext=' . $ext . ' type=' . $contentType
             . ' audio_codec=' . $audioCodec . ' video=' . ($isVideo ? 'y' : 'n'), LogCategory::forClass(self::class));
 
-        $response = Response::serveFile($filePath, $contentType, $previewLimit, $rangeHeader, resolved: true);
+        $response = $this->playedFile->serve($request, $filePath, $contentType, $previewLimit);
 
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
@@ -210,7 +209,7 @@ final class FileServeController
 
         $this->logger->debug('serveTrashedVersion media_file_id=' . $mediaFileId . ' ext=' . $ext, LogCategory::forClass(self::class));
 
-        $response = Response::serveFile($located, $contentType, $previewLimit, $request->getHeader('range'), resolved: true);
+        $response = $this->playedFile->serve($request, $located, $contentType, $previewLimit);
 
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
@@ -252,7 +251,7 @@ final class FileServeController
         $this->logger->debug('serveTrashCompanion() path=' . LogText::path($path) . ' type=' . $contentType, LogCategory::forClass(self::class));
 
         // The locator answers the copy's real path, so a link swapped in since is refused.
-        $response = Response::serveFile($path, $contentType, $previewLimit, $request->getHeader('range'), resolved: true);
+        $response = $this->playedFile->serve($request, $path, $contentType, $previewLimit);
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
         }

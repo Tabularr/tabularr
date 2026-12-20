@@ -734,7 +734,7 @@ describe("mountVideoPlayer()", () => {
         await mounted.ready;
 
         expect(host.querySelector(".preview-player-wrap .preview-shaka-host video.preview-video")).toBe(mounted.video);
-        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve", start: 0, mime: undefined}]);
+        expect(players[0].loads).toEqual([{url: "/ui/files/7/serve?play=1", start: 0, mime: undefined}]);
         mounted.destroy();
         expect(beaconUrls()).toEqual([]);
         expect(host.querySelector(".preview-player-wrap")).toBeNull();
@@ -782,7 +782,7 @@ describe("mountVideoPlayer()", () => {
 
         const served = mountVideoPlayer(newHost(), {mediaFileId: 9, serveUrl: "/ui/files/9/serve", canDirectPlay: true});
         await served.ready;
-        expect(served.video.getAttribute("src")).toBe("/ui/files/9/serve");
+        expect(served.video.getAttribute("src")).toBe("/ui/files/9/serve?play=1");
         served.destroy();
     });
 
@@ -1365,7 +1365,7 @@ describe("mountVideoPlayer()", () => {
         expect(mounted.subtitleState()).toEqual({burnTrack: 3, burnProfile: "preview", bitmapActive: false, bitmapError: ""});
 
         await mounted.setSubtitles([]);
-        expect(players[0].loads[2].url).toBe("/serve");
+        expect(players[0].loads[2].url).toBe("/serve?play=1");
         expect(beaconUrls()).toHaveLength(1);
         expect(beaconUrls()[0]).toMatch(/&sub=3&burn=preview$/);
         expect(mounted.subtitleState().burnTrack).toBeNull();

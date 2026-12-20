@@ -2,6 +2,7 @@ import {extractErrorMessage} from "app/core";
 import {csrfToken, postForm, postFormBeacon} from "app/csrf";
 import {emptyLineClass, emptyLineHtml} from "app/empty-state";
 import {iconHtml} from "app/icons";
+import {playedUrl} from "app/played-url";
 import {ensurePlayerRuntime} from "app/player-runtime";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {spinnerHtml} from "app/spinner";
@@ -719,7 +720,7 @@ export function mountVideoPlayer(host, options) {
     /** @param {number} audioIdx @param {number|null} [burnTrack] @param {string|null} [sessionId] */
     const buildSrcUrl = (audioIdx, burnTrack = null, sessionId = null) => {
         if (canDirectPlay && burnTrack === null) {
-            return serveUrl;
+            return playedUrl(serveUrl);
         }
         const base = fileBase + "/hls/" + audioIdx + "/playlist.m3u8?sid=" + encodeURIComponent(sessionId || playerId)
             + playbackTokenParam();

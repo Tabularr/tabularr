@@ -278,6 +278,8 @@ class EmbeddedTrackRewriter
             }
             $trackFile = $track->contentPath . '.track.mkv';
             $trackFiles[$track->source->index] = $trackFile;
+            // Recorded, so a run stopped during the mux leaves no track file in `.tmp/`.
+            $this->outputTempPaths->recordWritten($trackFile, $sourcePath);
             $result = $this->runTool($this->commands->matroskaTrackFile($track, $trackFile), 'Wrapping the new ' . $track->source->describe());
             if ($result->isSuccess() && $track->source->uid !== '') {
                 $result = $this->runTool($this->commands->matroskaTrackUid($trackFile, $track->source->uid), 'Restoring the UID of ' . $track->source->describe());
@@ -298,7 +300,9 @@ class EmbeddedTrackRewriter
         foreach ($trackFiles as $trackFile) {
             if (is_file(WindowsLongPath::forPhp($trackFile)) && !@unlink(WindowsLongPath::forPhp($trackFile))) {
                 $this->logger->warning('Could not remove a track file: ' . LogText::path($trackFile), LogCategory::forClass(self::class));
+                continue;
             }
+            $this->outputTempPaths->release($trackFile);
         }
 
         return $result;

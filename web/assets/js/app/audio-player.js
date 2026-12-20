@@ -19,6 +19,7 @@ import {emptyLineClass} from "app/empty-state";
 import {escapeHtml, setParts} from "app/core";
 import {position} from "app/count-formatter";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
+import {playedUrl} from "app/played-url";
 import {readStoredVolume, storeVolume} from "app/player-volume";
 import {setValueTitle} from "app/value-title";
 
@@ -217,7 +218,7 @@ export function createAudioPlayer(options) {
     // scrubber and the rest waits for a press of play.
     media.preload = autoplay ? "auto" : "metadata";
     if (src !== null && src !== "") {
-        media.src = src;
+        media.src = playedUrl(src);
     }
 
     /** @type {number | null} */

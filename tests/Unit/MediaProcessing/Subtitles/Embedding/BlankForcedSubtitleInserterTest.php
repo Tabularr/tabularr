@@ -101,7 +101,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
-            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
+            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), self::createStub(OutputTempPathProvider::class)),
         );
         $video = new TaskRunFile('/media/episode.mkv');
         $result = $subject->insert($video, $layout, BlankSubtitleFormat::Srt, 'Forced', 'eng');
@@ -131,7 +131,7 @@ final class BlankForcedSubtitleInserterTest extends TestCase
             self::createStub(LoggerInterface::class),
             new SubtitleInsertionPlanFactory(),
             UnreadSourceFactory::reading(),
-            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class)),
+            new MatroskaCovers($runner, ToolPaths::offPath(), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), self::createStub(OutputTempPathProvider::class)),
         );
         $result = $subject->insert(new TaskRunFile('/media/episode.mov'), TrackRewriteFixtures::layout('mp4-mov-text.before'), BlankSubtitleFormat::Srt, 'Forced', 'eng');
         self::assertTrue($result->isFailure());
