@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Models;
 
 use App\Core\Utils\PathNormalizer;
+use App\Library\ValueObjects\LeftFolder;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\UnreachableDirectory;
@@ -68,6 +69,9 @@ class ScanStats
      * @var list<string>
      */
     private array $stillWrittenPaths = [];
+
+    /** @var array<int, array<string, string>> Folders left to a running run, by the run. */
+    private array $leftFolders = [];
     /**
      * Configured roots the pre-flight dropped because they are not on disk, such as an
      * offline mount or a path only another machine has.
@@ -321,6 +325,18 @@ class ScanStats
     public function incrementUnownedFiles(): void
     {
         $this->unownedFiles++;
+    }
+
+    /** Notes a folder the scan left, because a running run takes files from it or puts files into it. */
+    public function noteLeftFolder(LeftFolder $folder): void
+    {
+        $this->leftFolders[$folder->jobId][$folder->folder] = $folder->task;
+    }
+
+    /** @return array<int, array<string, string>> The folders the scan left by the run that holds them, with its task's name. */
+    public function getLeftFolders(): array
+    {
+        return $this->leftFolders;
     }
 
     public function incrementStillWritten(string $path): void

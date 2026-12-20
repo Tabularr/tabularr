@@ -1923,7 +1923,7 @@ const RENAMED_OPTION_KEYS = Object.freeze({
     always_warn_regex_phrases: "flag_phrases",
 });
 
-/** Split Multi-Episode Files, whose remembered `force` becomes Allow Unconfirmed Cuts. */
+/** Split Multi-Episode Files, whose remembered `force` becomes Split Evenly When No Break Is Found. */
 const SPLIT_TASK_KEY = "0dd0c39e";
 
 /**

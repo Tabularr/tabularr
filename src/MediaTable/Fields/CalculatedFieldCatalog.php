@@ -539,12 +539,13 @@ final class CalculatedFieldCatalog
             'needs' => 'media_items',
             'scope' => 'mei_c.media_title_id = mi.media_title_id',
         ],
-        // The people and the roles a title's own credits name.
+        // The people and the roles of the cast the title's page shows, which is one source's, see
+        // ConnectionInUseSql::creditCounts().
         'title_people'        => [
             'alias' => 'ctp',
             'sql'   => '(SELECT mtp_c.media_title_id AS title_id, COUNT(DISTINCT mtp_c.person_id) AS person_count
                          FROM media_title_people mtp_c
-                         WHERE (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')
+                         WHERE ' . ConnectionInUseSql::CREDIT_COUNTS . '
                          GROUP BY mtp_c.media_title_id)',
             'on'    => 'ctp.title_id = mi.media_title_id',
             'needs' => 'media_items',
@@ -554,7 +555,7 @@ final class CalculatedFieldCatalog
             'alias' => 'ctl',
             'sql'   => '(SELECT mtp_c.media_title_id AS title_id, COUNT(DISTINCT mtp_c.role_kind) AS role_count
                          FROM media_title_people mtp_c
-                         WHERE (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')
+                         WHERE ' . ConnectionInUseSql::CREDIT_COUNTS . '
                          GROUP BY mtp_c.media_title_id)',
             'on'    => 'ctl.title_id = mi.media_title_id',
             'needs' => 'media_items',
@@ -572,7 +573,7 @@ final class CalculatedFieldCatalog
                          JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
                          WHERE NOT EXISTS (SELECT 1 FROM media_title_people mtp_c
                                 WHERE mtp_c.media_title_id = mei_c.media_title_id AND mtp_c.person_id = mep_c.person_id
-                                  AND (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
+                                  AND ' . ConnectionInUseSql::CREDIT_COUNTS . ')
                          GROUP BY mei_c.media_item_id)',
             'on'    => 'cip.item_id = mf.media_item_id',
             'needs' => '',
@@ -584,14 +585,14 @@ final class CalculatedFieldCatalog
                          FROM media_entry_items mei_c
                          JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
                          WHERE CASE WHEN (mei_c.media_title_id, mep_c.role_kind) IN (SELECT mtp_c.media_title_id, mtp_c.role_kind
-                                FROM media_title_people mtp_c WHERE (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . ')) THEN 0 ELSE 1 END
+                                FROM media_title_people mtp_c WHERE ' . ConnectionInUseSql::CREDIT_COUNTS . ') THEN 0 ELSE 1 END
                          GROUP BY mei_c.media_item_id)',
             'page'  => '(SELECT mei_c.media_item_id AS item_id, COUNT(DISTINCT mep_c.role_kind) AS role_count
                          FROM media_entry_items mei_c
                          JOIN media_entry_people mep_c ON mep_c.media_entry_id = mei_c.media_entry_id
                          WHERE NOT EXISTS (SELECT 1 FROM media_title_people mtp_c
                                 WHERE mtp_c.media_title_id = mei_c.media_title_id AND mtp_c.role_kind = mep_c.role_kind
-                                  AND (mtp_c.provider_connection_id IS NULL OR mtp_c.provider_connection_id <= 0 OR +mtp_c.provider_connection_id IN ' . ConnectionInUseSql::IN_USE_IDS . '))
+                                  AND ' . ConnectionInUseSql::CREDIT_COUNTS . ')
                          GROUP BY mei_c.media_item_id)',
             'on'    => 'cir.item_id = mf.media_item_id',
             'needs' => '',
@@ -1688,7 +1689,8 @@ final class CalculatedFieldCatalog
      */
     private static function scopedDerivedSelect(array $table): string
     {
-        $declared = $table['page'] ?? $table['sql'];
+        // A page holds few titles, so each credit asks about its own title there.
+        $declared = ConnectionInUseSql::withCreditRule($table['page'] ?? $table['sql'], 'mtp_c', false);
         $sql = self::collapse(str_replace(self::SCOPE, $table['scope'], $declared));
         if (str_starts_with($sql, '(') && str_ends_with($sql, ')')) {
             $sql = substr($sql, 1, -1);
@@ -1750,7 +1752,7 @@ final class CalculatedFieldCatalog
             return $collapsed;
         }
 
-        return strtr($collapsed, [
+        return strtr(ConnectionInUseSql::withCreditRule($collapsed, 'mtp_c', true), [
             ' AND ' . self::SCOPE => '',
             self::CARRIES_NO_MEDIA => self::carriesNoMediaSql(),
             self::COUNTED_FILE_CARRIES_MEDIA => self::carriesMediaSql('mf_c'),

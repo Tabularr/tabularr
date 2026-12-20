@@ -66,6 +66,12 @@ final class FakeWatchHistory implements MediaServerWatchHistory
 
     public bool $forgets = false;
 
+    /** @var list<string> the items whose written state a read shows only after {@see catchUp()}, as a server does that answers a write before it has stored it */
+    public array $late = [];
+
+    /** @var list<array{string, string, WatchState}> the states {@see $late} holds back, each with its account and state key */
+    private array $heldBack = [];
+
     /** Whether every write fails and changes nothing, as a server that refuses marks does. */
     public bool $refuses = false;
 
@@ -101,6 +107,15 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     public function mark(string $accountId, string $key, WatchState $state): void
     {
         $this->states[$accountId][$key] = $state;
+    }
+
+    /** Shows every state it held back. */
+    public function catchUp(): void
+    {
+        foreach ($this->heldBack as [$accountId, $key, $state]) {
+            $this->states[$accountId][$key] = $state;
+        }
+        $this->heldBack = [];
     }
 
     public function state(string $accountId, string $key): WatchState
@@ -145,6 +160,9 @@ final class FakeWatchHistory implements MediaServerWatchHistory
 
         return Result::successWithBool(array_diff(array_column($sharing, 'library'), $libraryIds) === []);
     }
+
+    /** @var list<list<string>> the items each {@see readItems()} asked for */
+    public array $itemReads = [];
 
     /** @var list<string> the reads asked of it, as "accounts" and "readSeries 1" */
     public array $reads = [];
@@ -238,6 +256,7 @@ final class FakeWatchHistory implements MediaServerWatchHistory
     #[Override]
     public function readItems(Connection $connection, string $baseUrl, WatchAccount $account, array $remoteIds): Result
     {
+        $this->itemReads[] = $remoteIds;
         if ($this->onRead !== null) {
             ($this->onRead)();
         }
@@ -267,7 +286,12 @@ final class FakeWatchHistory implements MediaServerWatchHistory
             return Result::dependencyFailure('The server went away.');
         }
         $played = $want->plays === 0 ? null : ($want->plays === $now->state->plays ? $now->state->lastPlayedAt : $this->clock);
-        $this->states[$account->id][$now->stateKey] = new WatchState($want->watched, $want->plays, $played, $want->positionMs, $want->rating, $want->rating === $now->state->rating ? $now->state->ratedAt : $this->clock);
+        $state = new WatchState($want->watched, $want->plays, $played, $want->positionMs, $want->rating, $want->rating === $now->state->rating ? $now->state->ratedAt : $this->clock);
+        if (in_array($now->remoteId, $this->late, true)) {
+            $this->heldBack[] = [$account->id, $now->stateKey, $state];
+        } else {
+            $this->states[$account->id][$now->stateKey] = $state;
+        }
 
         return Result::success();
     }

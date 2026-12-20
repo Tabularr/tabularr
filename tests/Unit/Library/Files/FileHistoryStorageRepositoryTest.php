@@ -90,7 +90,8 @@ final class FileHistoryStorageRepositoryTest extends TestCase
              (SELECT name FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'media_files'
                  AND sql IS NOT NULL AND sql NOT LIKE '%WHERE deleted_at IS NULL' ORDER BY name)",
         );
-        self::assertSame('idx_media_files_deleted_at,idx_media_files_media_item_id,idx_media_files_path_range', $indexes);
+        self::assertSame('idx_media_files_deleted_at,idx_media_files_edge_replaced,idx_media_files_media_item_id,idx_media_files_path_range', $indexes);
+        self::assertSame('edge_hash,file_size', $this->db->querySingle("SELECT group_concat(name) FROM pragma_index_info('idx_media_files_edge_replaced')"));
         self::assertSame('deleted_at', $this->db->querySingle("SELECT group_concat(name) FROM pragma_index_info('idx_media_files_deleted_at')"));
         self::assertSame('media_item_id', $this->db->querySingle("SELECT group_concat(name) FROM pragma_index_info('idx_media_files_media_item_id')"));
         self::assertSame('file_path', $this->db->querySingle("SELECT group_concat(name) FROM pragma_index_info('idx_media_files_path_range')"));

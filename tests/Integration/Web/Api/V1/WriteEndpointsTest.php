@@ -36,6 +36,7 @@ use App\Web\Http\Request;
 use App\Web\Http\Response;
 use App\Web\Routing\Router;
 use SQLite3;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Web\ControllerDatabaseTest;
 use Tests\Support\Web\OpenApiResponseValidator;
@@ -90,7 +91,8 @@ final class WriteEndpointsTest extends ControllerDatabaseTest
         file_put_contents($odd, 'fixture');
         $this->seedFile(7, 1, $odd);
         $sentence = NameMark::fromStars('Stopped, because *Settings → Media Tools* names no tool.');
-        $this->db->exec("UPDATE jobs SET target_paths_json = '" . SQLite3::escapeString((string) json_encode([$odd], JSON_UNESCAPED_UNICODE)) . "', error_message = '" . SQLite3::escapeString($sentence) . "' WHERE id = 40");
+        StoredRuns::giveTargets($this->db, 40, (string) json_encode([$odd], JSON_UNESCAPED_UNICODE));
+        $this->db->exec("UPDATE jobs SET error_message = '" . SQLite3::escapeString($sentence) . "' WHERE id = 40");
 
         $read = $this->call('GET', '/api/v1/files/7');
         self::assertSame([$odd, $name], [$this->responseValue($read, 'data.path'), $this->responseValue($read, 'data.name')]);

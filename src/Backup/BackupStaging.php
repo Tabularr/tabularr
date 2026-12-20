@@ -48,6 +48,8 @@ final readonly class BackupStaging
         ['media_file_trash_entries', 'filename'],
         ['job_path_locks', 'path'],
         ['scan_owed_folders', 'folder'],
+        ['job_held_folders', 'folder'],
+        ['job_held_folders', 'folder_key'],
         ['scan_owed_work_items', 'subject_path'],
         ['media_title_folder_choices', 'folder_name'],
         ['metadataprovider_title_choices', 'not_on_provider_folder'],
@@ -66,6 +68,7 @@ final readonly class BackupStaging
      */
     public const array OTHER_JSON_PATH_COLUMNS = [
         ['jobs', 'target_paths_json'],
+        ['job_inputs', 'target_paths_json'],
         ['api_tokens', 'path_mappings_json'],
         ['notification_targets', 'path_mappings_json'],
         ['system_backups', 'config_json'],

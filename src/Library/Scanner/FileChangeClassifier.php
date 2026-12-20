@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -51,6 +52,7 @@ final class FileChangeClassifier
         private readonly ResultHandler       $resultHandler,
         private readonly DirectoryNameIndex  $directoryNames,
         private readonly TitleMakingFileRule $titleMakingFileRule,
+        private readonly ?RunHeldFolders     $runHeldFolders = null,
     ) {}
 
     /**
@@ -75,7 +77,7 @@ final class FileChangeClassifier
     ): FileClassification {
         $scanned = $this->readScannedFile($filePath);
         if ($scanned === null) {
-            return FileClassification::unreadable(self::statFailureReason($filePath));
+            return $this->heldByARun($filePath) ?? FileClassification::unreadable(self::statFailureReason($filePath));
         }
         // A side file whose loose film the database did not answer about keeps its row as it is.
         if ($scanned instanceof Result) {
@@ -93,6 +95,12 @@ final class FileChangeClassifier
             }
 
             return FileClassification::fastPath();
+        }
+
+        // This is asked once the disk was read, because a run writes a folder down before it touches it.
+        $held = $this->heldByARun($filePath);
+        if ($held !== null) {
+            return $held;
         }
 
         // The live row at this path is asked first. A file that changed at its own path is that
@@ -119,20 +127,25 @@ final class FileChangeClassifier
         // A file that came back or moved keeps its row only when the scan can read that row, so
         // a read the database did not answer leaves the file for the next scan, as the read at
         // its own path does, rather than register it as new beside the row that holds its history.
-        $restoredRead = $this->tryRestoreDeleted($scanned)->log($this->resultHandler, __METHOD__);
-        if ($restoredRead->isFailure()) {
-            return FileClassification::unanswered($restoredRead->getMessage());
-        }
-        $restoredId = $restoredRead->getValue();
-        if ($restoredId !== null) {
-            return FileClassification::restored($scanned, $restoredId);
-        }
-
         $sourceRead = $this->detectMoveOrRename($scanned)->log($this->resultHandler, __METHOD__);
         if ($sourceRead->isFailure()) {
             return FileClassification::unanswered($sourceRead->getMessage());
         }
         $matchedLive = $sourceRead->getValue();
+
+        // A live row whose file is gone from its path is asked before a removed row at this one, because
+        // a file renamed away and back is the same file, whose newest row says where it was last.
+        if ($matchedLive === null || isset($matchedLive['replaced'])) {
+            $restoredRead = $this->tryRestoreDeleted($scanned, $matchedLive['media_file_id'] ?? 0)->log($this->resultHandler, __METHOD__);
+            if ($restoredRead->isFailure()) {
+                return FileClassification::unanswered($restoredRead->getMessage());
+            }
+            $restoredId = $restoredRead->getValue();
+            if ($restoredId !== null) {
+                return FileClassification::restored($scanned, $restoredId);
+            }
+        }
+
         if ($matchedLive !== null) {
             $reason = $this->getDeleteReason($matchedLive['file_path'], $scanned->filePath);
             if ($reason === 'processed') {
@@ -164,6 +177,21 @@ final class FileChangeClassifier
     // The private helpers.
 
     /**
+     * The answer for a file in a folder a running run holds, or null for any other file. A file whose
+     * folder the database did not answer about keeps its row as it is.
+     */
+    private function heldByARun(string $filePath): ?FileClassification
+    {
+        $left = $this->runHeldFolders?->leave($filePath);
+        if ($left?->isFailure() === true) {
+            return FileClassification::unanswered($left->getMessage());
+        }
+        $folder = $left?->getValue();
+
+        return $folder === null ? null : FileClassification::held($folder);
+    }
+
+    /**
      * A file at the path of its own live row. The same size and modification time mean only
      * the resolved title_path changed, as a title_depth fix does, and the row is relinked. A
      * different size or modification time is new content at the same path, and the file gets a
@@ -181,7 +209,24 @@ final class FileChangeClassifier
             return FileClassification::relinked($scanned, $matched);
         }
 
-        return FileClassification::changed($scanned, $matched);
+        return $this->changedFrom($scanned, $matched);
+    }
+
+    /**
+     * A file whose bytes are not those of the live row at its path: the next version of that row's file,
+     * or a file that was at another path and took this one, as two files that swapped their names do.
+     *
+     * @param array{media_file_id: int, file_path: string} $matched
+     */
+    private function changedFrom(ScannedFile $scanned, array $matched): FileClassification
+    {
+        $sourceRead = $this->detectMoveOrRename($scanned)->log($this->resultHandler, __METHOD__);
+        if ($sourceRead->isFailure()) {
+            return FileClassification::unanswered($sourceRead->getMessage());
+        }
+        $source = $sourceRead->getValue();
+
+        return FileClassification::changed($scanned, $matched, $source === null || $source['file_path'] === $scanned->filePath ? null : $source);
     }
 
     /**
@@ -218,7 +263,7 @@ final class FileChangeClassifier
             LogText::path($scanned->filePath),
         ), LogChannel::LIBRARY_SCAN);
 
-        return FileClassification::changed($hashed, [
+        return $this->changedFrom($hashed, [
             'media_file_id' => $row->id,
             'file_path'     => Cast::toString($liveRow['file_path'] ?? null),
         ]);
@@ -421,12 +466,13 @@ final class FileChangeClassifier
     }
 
     /**
-     * The restored media_file_id, or null when the file is not one whose row was deleted. A read
+     * The restored media_file_id, or null when the file is not one whose row was deleted, or when
+     * `$otherRowId`, the row of a replaced file of the same bytes or 0, says it was there later. A read
      * the database did not answer is a failure.
      *
      * @return Result<int|null>
      */
-    private function tryRestoreDeleted(ScannedFile $scanned): Result
+    private function tryRestoreDeleted(ScannedFile $scanned, int $otherRowId): Result
     {
         $edgeHash = $scanned->edgeHash;
         if ($edgeHash === null) {
@@ -438,6 +484,7 @@ final class FileChangeClassifier
             $scanned->fileSize,
             $scanned->fileMtime,
             $edgeHash,
+            $otherRowId,
         );
     }
 
@@ -445,7 +492,7 @@ final class FileChangeClassifier
      * The live row this file moved from, or null when it moved from none. A read the database
      * did not answer is a failure.
      *
-     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}|null>
+     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null>
      */
     private function detectMoveOrRename(ScannedFile $scanned): Result
     {
@@ -475,13 +522,48 @@ final class FileChangeClassifier
         if ($candidateRead->isFailure()) {
             return $candidateRead;
         }
-        /** @var list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}> $candidates */
+        /** @var list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}> $candidates */
         $candidates = $candidateRead->getValue();
-        $source = $this->selectVanishedSource($candidates, $scanned->filePath);
+        $source = $this->selectVanishedSource($candidates, $scanned);
+        if ($source !== null || $candidates !== []) {
+            return $source === null ? Result::success() : Result::successWithArray($source);
+        }
 
-        return $source === null
+        return $this->replacedSource($scanned);
+    }
+
+    /**
+     * The row of this file that a scan closed because another file was at its path, where no live file
+     * has its bytes, or null. Two files that swapped their names, and a file renamed while another took
+     * its name, are met at one of the two paths first, and the file that was there is found here once
+     * the scan, or a later one, meets it at its new path.
+     *
+     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null>
+     */
+    private function replacedSource(ScannedFile $scanned): Result
+    {
+        $read = $this->mediaFileRepository->findReplacedFileByEdgeHashAndSize((string) $scanned->edgeHash, $scanned->fileSize);
+        if ($read->isFailure() || $read->getValue() === null) {
+            return $read->isFailure() ? $read : Result::success();
+        }
+        /** @var array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string} $row */
+        $row = $read->getValue();
+
+        return $row['file_path'] === $scanned->filePath || !self::isToldByItsBytes($scanned, $row)
             ? Result::success()
-            : Result::successWithArray($source);
+            : Result::successWithArray([...$row, 'replaced' => true]);
+    }
+
+    /**
+     * Whether the bytes of a file tell that it is the file of `$row` though another file is at the row's
+     * path now. They do for a video or audio file. The same poster or text lies beside many titles, so a
+     * side file is told by its bytes only inside the title it was in.
+     *
+     * @param array{file_path: string, title_path?: string} $row
+     */
+    private static function isToldByItsBytes(ScannedFile $scanned, array $row): bool
+    {
+        return FileTypeService::isPrimaryMediaExtension($scanned->fileExtension) || ($row['title_path'] ?? '') === $scanned->titlePath;
     }
 
     /**
@@ -491,6 +573,9 @@ final class FileChangeClassifier
      * one that moved is the one no longer on disk, because a candidate still sitting at its own
      * path is a second copy and adopting its identity would hand this file another title's
      * item.
+     *
+     * A path that still opens can hold another file, as after two files swapped their names or a new
+     * file took the old name, and the candidate is gone from it then, see {@see holdsTheFileOf()}.
      *
      * The scan walks the candidates oldest first and takes the first vanished one. Taking only
      * the first candidate, which a single-row lookup gives, lets one surviving copy mask every
@@ -508,20 +593,22 @@ final class FileChangeClassifier
      * A candidate whose stored spelling is gone though its path still opens is the exception, and
      * {@see isGoneAsStored()} states it.
      *
-     * @param  list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}> $candidates
-     * @return array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string}|null
+     * @param  list<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}> $candidates
+     * @return array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, edge_hash?: string, replaced?: bool}|null
      */
-    private function selectVanishedSource(array $candidates, string $filePath): ?array
+    private function selectVanishedSource(array $candidates, ScannedFile $scanned): ?array
     {
+        $filePath = $scanned->filePath;
+        // The same path is not a move. It is this file's own row, whose bytes a new modified time did
+        // not change, or one findLiveFileByPath() could not see, and it is handed back untouched so
+        // getDeleteReason() classifies it as processed.
+        $own = array_find($candidates, static fn(array $candidate): bool => $candidate['file_path'] === $filePath);
+        if ($own !== null) {
+            return $own;
+        }
         $stillPresent = [];
 
         foreach ($candidates as $candidate) {
-            // The same path is not a move. It is this file's own row, reached by a signature
-            // lookup only when findLiveFileByPath() could not see it, and it is handed back
-            // untouched so getDeleteReason() classifies it as processed.
-            if ($candidate['file_path'] === $filePath) {
-                return $candidate;
-            }
 
             // A link still in place is still present, even when its target has gone. Its row is
             // the link's own, and a file that moved is never the link that pointed at it.
@@ -539,7 +626,7 @@ final class FileChangeClassifier
                 return $candidate;
             }
 
-            if ($this->isGoneAsStored($candidate['file_path'], $filePath)) {
+            if ($this->isGoneAsStored($candidate['file_path'], $filePath) || (self::isToldByItsBytes($scanned, $candidate) && !$this->holdsTheFileOf($candidate, $scanned))) {
                 return $candidate;
             }
 
@@ -571,6 +658,29 @@ final class FileChangeClassifier
         $phpPath = WindowsLongPath::forPhp($path);
 
         return file_exists($phpPath) || is_link($phpPath);
+    }
+
+    /**
+     * Whether the file at a candidate's path is still the one its row describes, which has the size and
+     * the edge hash of the scanned file. The bytes are read only where the size is the same and the
+     * modified time is not, and a file that cannot be read counts as the same one.
+     *
+     * @param array<string, mixed> $candidate
+     */
+    private function holdsTheFileOf(array $candidate, ScannedFile $scanned): bool
+    {
+        $path = Cast::toString($candidate['file_path'] ?? null);
+        $phpPath = WindowsLongPath::forPhp($path);
+        $size = @filesize($phpPath);
+        if ($size === false || !is_file($phpPath)) {
+            return true;
+        }
+        if ($size !== $scanned->fileSize || @filemtime($phpPath) === Cast::toInt($candidate['file_mtime'] ?? null)) {
+            return $size === $scanned->fileSize;
+        }
+        $hash = $this->edgeHashProcessor->calculate($path);
+
+        return $hash->isFailure() || $scanned->edgeHash === null || hash_equals($scanned->edgeHash, $hash->getValue());
     }
 
     /**

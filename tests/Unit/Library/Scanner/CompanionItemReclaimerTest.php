@@ -70,7 +70,7 @@ final class CompanionItemReclaimerTest extends TestCase
         $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')->with([3], self::anything())
             ->willReturn(Result::successWithArray([3 => [['id' => 7, 'file_path' => $path, 'media_item_id' => 4]]]));
         $this->resolver->expects(self::once())->method('placeSideFile')
-            ->with(3, 4, $path, '/changed', self::anything())->willReturn(Result::successWithNullableInt($itemId));
+            ->with(3, 7, 4, $path, '/changed', self::anything())->willReturn(Result::successWithNullableInt($itemId));
         $moves = $itemId !== null && $itemId !== 4;
         $this->lifecycle->expects($moves ? self::once() : self::never())->method('relinkMediaFileItem')
             ->with(7, $itemId)->willReturn(Result::successWithInt(1));
@@ -96,7 +96,7 @@ final class CompanionItemReclaimerTest extends TestCase
         $this->files->expects(self::once())->method('findLiveSideFilesWithoutVideo')
             ->willReturn(Result::successWithArray([3 => [['id' => 7, 'file_path' => $path, 'media_item_id' => 4]]]));
         $this->resolver->expects(self::once())->method('placeSideFile')
-            ->with(3, 4, $path, $title, self::anything())->willReturn(Result::successWithNullableInt(6));
+            ->with(3, 7, 4, $path, $title, self::anything())->willReturn(Result::successWithNullableInt(6));
         $this->lifecycle->expects(self::once())->method('relinkMediaFileItem')
             ->with(7, 6)->willReturn(Result::successWithInt(1));
 
@@ -139,7 +139,7 @@ final class CompanionItemReclaimerTest extends TestCase
                 8 => [['id' => 80, 'file_path' => $path, 'media_item_id' => 4]],
             ]));
         $this->resolver->expects(self::exactly(2))->method('placeSideFile')
-            ->willReturnCallback(static function (int $titleId, int $lineId, string $file, string $titlePath): Result {
+            ->willReturnCallback(static function (int $titleId, int $fileId, int $lineId, string $file, string $titlePath): Result {
                 self::assertSame($titleId === 3 ? '/one' : '/two', $titlePath);
 
                 return Result::successWithNullableInt(5);

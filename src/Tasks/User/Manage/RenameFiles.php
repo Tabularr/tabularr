@@ -951,7 +951,7 @@ class RenameFiles extends AbstractBatchProcessor implements RunCompletionProcess
                 $this->shortenedNames->putBack($realPath, $newPath)->log($this->resultHandler, __METHOD__);
             }
             // An undo puts every version back, so they go together as the run it undoes took them.
-            $renumberRun?->moved($realPath, $newPath, $fileId, versionsFollow: $plan->undoOf > 0);
+            $renumberRun?->moved($realPath, $newPath, $fileId);
             $this->folderListing?->moved($realPath, $newPath);
 
             $this->landedChanges[] = ['kind' => 'file', 'oldPath' => $realPath, 'newPath' => $newPath];

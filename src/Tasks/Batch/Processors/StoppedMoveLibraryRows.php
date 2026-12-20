@@ -17,6 +17,7 @@ use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Services\ProcessedFileLineageService;
+use App\Library\ValueObjects\MovedEpisodes;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\Tasks\Batch\Results\MediaMutationFact;
@@ -108,7 +109,8 @@ class StoppedMoveLibraryRows
         $this->mediaManagerSatellites->carryOverFile($oldId, $newId, $now)->log($this->resultHandler, __METHOD__);
         $carried = $this->releases->carryOverAndMerge($oldId, $newId, basename($oldPath), basename($newPath), $now)->log($this->resultHandler, __METHOD__);
         $this->regenerableCleaner->purgeReplaced($oldId, $carried->isSuccess())->log($this->resultHandler, __METHOD__);
-        $this->renumberedFiles->after([$oldId => $newId]);
+        $episodes = $moved->getValue()['moved_episodes'] ?? null;
+        $this->renumberedFiles->after($episodes instanceof MovedEpisodes ? [$newId => $episodes] : []);
         $this->logger->verbose('The library row of ' . LogText::path($oldPath) . ' follows the file to ' . LogText::path($newPath) . ' (old=' . $oldId . ' new=' . $newId . ').', $category);
 
         return MediaMutationFact::relocated($oldId, $newId, $oldPath, $newPath);

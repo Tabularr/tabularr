@@ -730,7 +730,7 @@ because the count of the albums whose media manager has not answered reads the `
 rows. One transaction covers the step, and a second run changes nothing.
 
 R125 moves five runtime tables into the ledger, each as a reason `OwedWorkLedger` names, all under
-one new number of the ledger's sequence: `scan_owed_handovers` becomes `item-handover`,
+one new number of the ledger's sequence: `scan_owed_handovers` becomes `title-handover`,
 `mediamanager_owed_reads` becomes `media-manager-read`, `mediaserver_owed_reads` becomes
 `media-server-read`, `media_file_owed_sidecar_moves` becomes `sidecar-move`, and
 `media_file_owed_speech_profiles` becomes `speech-profile`. A table's reads become the row's attempts,
@@ -761,6 +761,30 @@ from before V292 gets its own when the update creates the journal, and a kept vi
 differs is built again. SQLite refuses to drop a column a trigger names, so a schema step
 that drops a journaled column drops that table's journal triggers first and creates them again
 without the column. Renaming a column rewrites the triggers by itself.
+
+`V367RunInputs` moves each stored run's list of files, its plan, and a waiting scan's watched files
+from its row of `jobs` to `job_inputs`, which TASK_ENGINE.md "Execution flow" describes, and writes
+`target_count` and `has_plan` on the run. The oldest run moves first, in groups of at most 200 runs
+or 16 MB, each in a transaction of its own that writes the new rows and empties the old columns,
+so one plan of 30 MB and thousands of runs both move with little memory. A step that is stopped partway
+leaves every run whole in one of the two places, and the next start moves the rest. A list or a plan
+that is not valid JSON moves as it is, so its run says that it is damaged.
+
+`V368FileKeepsItsLine` puts the earlier versions of each file that was renamed or moved on the line the
+file is on now, as MEDIA_IDENTITY.md "A line per file" describes. It is one transaction, and its work
+tables hold numbers alone and only for the files that were renamed or moved. On a copy of a library with
+1,037,453 files it took 2.2 seconds and 12 MB of memory. It also writes the `title-handover` rows that
+named the item a file left with the title of that item, because the item goes along with the file now.
+
+`V369RunHeldFolders` adds `job_held_folders`, the title folders a running run moves files in, with the
+key `PathHolds::waitKey()` gives the folder first in the primary key, so a scan finds a folder by one
+seek.
+
+`V370CastSourceChangesCounted` counts the changes of Metadata Priority and of the source a person put
+first for a title in `app_table_changes`, because both decide whose cast a title shows and the stored
+People counts read them. Of `app_settings` it counts the one row of Metadata Priority, so a save of any
+other setting drops no stored count, and `TableChangeCounts::readsOnlyCountedRows()` refuses to keep a
+value that read another row of the table.
 
 ## A replaced file
 

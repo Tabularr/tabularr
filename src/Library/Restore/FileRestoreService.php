@@ -43,6 +43,7 @@ use App\Library\Scanner\EdgeHashReader;
 use App\Library\TitleTags\TitleTagPolicyService;
 use App\MediaInfo\History\MediaInfoHistory;
 use App\MediaInfo\Services\MediaInfoService;
+use App\MediaProcessing\Subtitles\Checks\SubtitleChecks;
 
 /**
  * The single authority for undoing a file change the app made, putting a superseded or trashed
@@ -108,6 +109,7 @@ class FileRestoreService
         private readonly EdgeHashReader             $edgeHashReader,
         private readonly RestoredNfoFiles           $restoredNfoFiles,
         private readonly WaitingOutputs             $waitingOutputs,
+        private readonly ?SubtitleChecks            $subtitleChecks = null,
     ) {}
 
     /**
@@ -967,7 +969,7 @@ class FileRestoreService
     /**
      * The post-restore bookkeeping: snapshots the retired successor's MediaInfo and drops its
      * regenerable data, refreshes mediainfo for the row that is live again, records the durable
-     * history event, and queues the completion that tells Sonarr, Radarr, Lidarr and the media
+     * history event, checks the subtitles that were checked on it again, and queues the completion that tells Sonarr, Radarr, Lidarr and the media
      * servers the file is back.
      *
      * Each is best-effort, because the restore has committed and none of them failing is
@@ -989,6 +991,7 @@ class FileRestoreService
             $this->regenerableCleaner->purgeReplaced($supersededId, $factsCarried)->log($this->resultHandler, __METHOD__);
         }
         $this->mediaInfoHistory->forgetLive($version->id)->log($this->resultHandler, __METHOD__);
+        $this->subtitleChecks?->videoCameBack($version->id)->log($this->resultHandler, __METHOD__);
 
         try {
             $this->mediainfoService->populateForMediaFileIds([$version->id, ...$sidecarIds]);

@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {describe, expect, it, vi} from 'vitest';
 
 /** A staged split of a 1400-second file whose one cut sits at a nearly black screen, with a scene change during a silence beside it. */
@@ -28,5 +29,18 @@ describe('Adjust Cuts', () => {
         expect(scene?.getAttribute('data-tooltip')).toBe('Scene change during a silence at 12:21.50');
         expect(scene?.getAttribute('aria-label')).toBe('Move the cut to the scene change at 12:21.50');
         expect(document.querySelectorAll('.tla-overview .tla-faint, .tla-overview .tla-scene')).toHaveLength(2);
+    });
+
+    it('lies over the task monitor, whose row of a file left whole opens it', async () => {
+        openStagedTimeline('4');
+        await vi.waitFor(() => expect(document.querySelector('#timeline-adjust-modal .tla-stretch')).not.toBeNull());
+
+        expect(document.getElementById('timeline-adjust-modal')?.classList.contains('tla-backdrop')).toBe(true);
+        const styles = readFileSync('web/assets/css/app/staged-files.css', 'utf8');
+        const tokens = readFileSync('web/assets/css/app/tokens.css', 'utf8');
+        const layer = (name) => Number(new RegExp(`${name}:\\s*(\\d+)`).exec(tokens)?.[1]);
+        const used = /\.tla-backdrop \{[^}]*z-index: var\((--[\w-]+)\)/.exec(styles)?.[1];
+        expect(layer(used)).toBeGreaterThan(layer('--z-task-monitor-backdrop'));
+        expect(layer(used)).toBeLessThan(layer('--z-overlay'));
     });
 });

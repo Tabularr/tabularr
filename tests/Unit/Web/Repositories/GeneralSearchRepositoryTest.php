@@ -63,7 +63,7 @@ final class GeneralSearchRepositoryTest extends TestCase
             // The year a person sees and a search by ID read a title's provider rows.
             'CREATE TABLE metadataprovider_titles (id INTEGER PRIMARY KEY, media_title_id INTEGER, connection_id INTEGER, service TEXT, year INTEGER, tmdb_id INTEGER, tvdb_id INTEGER, imdb_id TEXT)',
             // The rule that picks a title's main provider reads the source order and a title's chosen first source.
-            'CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)',
+            'CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, deleted_at TEXT)',
             'CREATE TABLE media_title_metadata_choices (media_title_id INTEGER PRIMARY KEY, first_source TEXT)',
             'CREATE TABLE media_entry_people (media_entry_id INTEGER, person_id INTEGER, role_kind TEXT)',
             'CREATE TABLE media_title_names (

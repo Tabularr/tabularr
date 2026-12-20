@@ -1315,7 +1315,7 @@ function showContextMenu(x, y, targetIds, label, cellInfo) {
         + ctxItem("edit-subtitles", `<i class="${iconClasses("edit-subtitles")}"></i> Subtitles`, d(true, subtitleScope.reason), dt(true, subtitleScope.reason))
         + ctxItem("release-info", `<i class="${iconClasses("release-info")}"></i> Release Info`, d(true, noWrite), dt(true, noWrite))
         // Episode Cuts opens Adjust Cuts on the split of this video that waits in Staged Files, or
-        // Choose Where to Cut on the cuts a run that skipped it because nothing confirmed a cut left.
+        // Choose Where to Cut on the cuts left by a run that skipped it because it found no break.
         // It stays hidden until the server says the video has one, which it asks once the menu is
         // open, so the table reads nothing for it.
         + (isSingle && String(firstRowEl?.dataset.fileCategory || "").toLowerCase() === "video"
@@ -3455,7 +3455,7 @@ function openMixedEditDialog(url, fileItems, folderItems) {
 
 /**
  * Shows Episode Cuts in an open file menu when the video's split waits in Staged Files or a split
- * skipped it because nothing confirmed a cut, and leaves it hidden on every other video.
+ * skipped it because it found no break, and leaves it hidden on every other video.
  *
  * @param {HTMLElement} menu
  * @param {number} fileId

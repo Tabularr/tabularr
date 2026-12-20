@@ -39,7 +39,7 @@ use App\Tasks\Execution\TaskRegistry;
  * A scan launch that has to wait adds its folders to the queued scan of the same kind, so a burst
  * of imports, folder changes, and presses behind a running scan leaves one waiting scan. That
  * queued job holds no paths of its own: each folder is a row that names the job, and the job's
- * readers see the rows as its target paths through {@see TaskJobRepository::TARGET_PATHS_COLUMN}.
+ * readers see the rows as its target paths through {@see JobInputRepository::targetPaths()}.
  * The worker that starts the job takes the rows into the job, {@see takeForRun()}. A running
  * plain scan reads the rows of the waiting plain scans inside its folders, {@see foldersWithin()},
  * walks them, and ends the rows it read once the walk returned, {@see takeWalked()}, ending a
@@ -74,6 +74,7 @@ class ScanFoldersOwedRepository
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
+    private readonly JobInputRepository $inputs;
 
     public function __construct(
         MainDatabase $mainDatabase,
@@ -86,6 +87,7 @@ class ScanFoldersOwedRepository
         $this->db = $mainDatabase->getDb();
         $this->runner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
         $this->transactions = $sqliteRunnerFactory->createTransactionRunner($this->db, $this->logger, SqliteRetryPolicy::defaultWrite());
+        $this->inputs = JobInputRepository::on($this->runner);
     }
 
     /**
@@ -234,7 +236,7 @@ class ScanFoldersOwedRepository
     private function holdInside(int $jobId, string $source): Result
     {
         $row = $this->runner->fetchOne(
-            "SELECT target_paths_json FROM jobs WHERE id = :id AND status = 'queued'",
+            "SELECT i.target_paths_json FROM jobs j JOIN job_inputs i ON i.job_id = j.id WHERE j.id = :id AND j.status = 'queued'",
             [':id' => [$jobId, SQLITE3_INTEGER]],
             'holdFoldersOf(read)',
             LogCategory::forClass(self::class),
@@ -252,7 +254,7 @@ class ScanFoldersOwedRepository
             return $written;
         }
         $marked = $this->runner->execute(
-            "UPDATE jobs SET target_paths_json = '[]', options_json = json_set(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "', json('true'))"
+            "UPDATE jobs SET target_count = 0, options_json = json_set(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "', json('true'))"
             . " WHERE id = :id AND status = 'queued' AND json_valid(options_json)",
             [':id' => [$jobId, SQLITE3_INTEGER]],
             'holdFoldersOf(mark)',
@@ -260,6 +262,12 @@ class ScanFoldersOwedRepository
         );
         if ($marked->isFailure()) {
             return $marked;
+        }
+        if ($marked->getValue() === 1) {
+            $cleared = $this->inputs->replaceTargetPaths($jobId, []);
+            if ($cleared->isFailure()) {
+                return $cleared;
+            }
         }
 
         return Result::successWithInt($marked->getValue() === 1 ? self::HELD : self::LEFT_THE_QUEUE, 'Held the folders of the scan.', LogLevel::Debug);
@@ -300,17 +308,13 @@ class ScanFoldersOwedRepository
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $merged = self::merge([], $folders, new SpellingAnswers($this->sameFile->key(...), $this->sameFile->isOne(...)));
-        $pathsJson = Json::encodeStored($merged);
-        if ($pathsJson === null) {
-            return Result::invalidJsonFailure('Could not encode jobs.target_paths_json as JSON: ' . json_last_error_msg());
-        }
-
         $rollbackOutcome = null;
         $committed = $this->transactions->runImmediate(
-            function () use ($jobId, $pathsJson, &$rollbackOutcome): bool {
-                $updated = $this->runner->execute(
-                    "UPDATE jobs SET target_paths_json = :paths, options_json = CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "') ELSE options_json END WHERE id = :id",
-                    [':paths' => [$pathsJson, SQLITE3_TEXT], ':id' => [$jobId, SQLITE3_INTEGER]],
+            function () use ($jobId, $merged, &$rollbackOutcome): bool {
+                $listed = $this->inputs->replaceTargetPaths($jobId, $merged);
+                $updated = $listed->isFailure() ? $listed : $this->runner->execute(
+                    "UPDATE jobs SET target_count = :count, options_json = CASE WHEN json_valid(options_json) THEN json_remove(options_json, '$." . TaskJob::OWED_FOLDERS_OPTION . "') ELSE options_json END WHERE id = :id",
+                    [':count' => [count($merged), SQLITE3_INTEGER], ':id' => [$jobId, SQLITE3_INTEGER]],
                     'takeForRun(job)',
                     LogCategory::forClass(self::class),
                 );
@@ -416,7 +420,7 @@ class ScanFoldersOwedRepository
             $takenJobs[$jobId] = true;
         }
         $files = [];
-        $watched = $this->watchedFilesOfJobs(array_keys($takenJobs));
+        $watched = $this->inputs->watchedFiles(array_keys($takenJobs));
         if ($watched->isFailure()) {
             return $watched;
         }
@@ -490,15 +494,15 @@ class ScanFoldersOwedRepository
                 }
                 foreach (array_keys($jobIds) as $jobId) {
                     // A waiting scan the take ends keeps the folders scanned for it in its record, as a run's record names what it scanned.
-                    $paths = Json::encodeValue($takenOf[$jobId] ?? [], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?? '[]';
+                    $paths = $takenOf[$jobId] ?? [];
                     $end = $this->runner->execute(
                         'UPDATE jobs SET status = :completed, percent = 100, latest_log_line = :line, finished_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP,'
-                        . " target_paths_json = CASE WHEN target_paths_json = '[]' THEN :paths ELSE target_paths_json END"
+                        . ' target_count = CASE WHEN target_count = 0 THEN :count ELSE target_count END'
                         . " WHERE id = :id AND status = 'queued' AND NOT EXISTS (SELECT 1 FROM scan_owed_folders WHERE job_id = :id)",
                         [
                             ':completed' => [JobLifecycle::Completed->value, SQLITE3_TEXT],
                             ':line'      => [$line, SQLITE3_TEXT],
-                            ':paths'     => [$paths, SQLITE3_TEXT],
+                            ':count'     => [count($paths), SQLITE3_INTEGER],
                             ':id'        => [$jobId, SQLITE3_INTEGER],
                         ],
                         'takeWalked(end)',
@@ -510,6 +514,12 @@ class ScanFoldersOwedRepository
                         return false;
                     }
                     if ($end->getValue() === 1) {
+                        $listed = $this->inputs->keepTargetPaths($jobId, $paths);
+                        if ($listed->isFailure()) {
+                            $rollbackOutcome = $listed;
+
+                            return false;
+                        }
                         $ended[] = $jobId;
                     }
                 }
@@ -575,7 +585,7 @@ class ScanFoldersOwedRepository
     {
         if ($job->status !== 'queued' || $plainScanKey === '' || $job->taskKey !== $plainScanKey || $job->targetPaths === []
             || !$job->holdsOwedFolders()
-            || $job->plan() !== [] || $job->retryOfJobId !== null || $job->realRunOfJobId !== null
+            || $job->hasPlan || $job->retryOfJobId !== null || $job->realRunOfJobId !== null
             || TaskExecutionContext::isPersonOrScheduleSource($job->origin)
             || ($job->notBefore !== null && $job->notBefore !== '' && strcmp($job->notBefore, DbClock::now()) > 0)) {
             return false;
@@ -609,13 +619,7 @@ class ScanFoldersOwedRepository
             function () use ($join, $incoming, $sameFile, $queue, &$joined, &$rollbackOutcome): bool {
                 // A waiting scan that was canceled or failed keeps the folders it waited for in
                 // its own record, and its rows go.
-                $kept = $this->runner->execute(
-                    "UPDATE jobs SET target_paths_json = (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = jobs.id ORDER BY o.id))
-                      WHERE finished_at IS NOT NULL AND target_paths_json = '[]' AND id IN (SELECT job_id FROM scan_owed_folders)",
-                    [],
-                    'addToWaitingScan(keep)',
-                    LogCategory::forClass(self::class),
-                );
+                $kept = $this->inputs->keepOwedFoldersOfEndedRuns();
                 $forget = $kept->isFailure() ? $kept : $this->runner->execute(
                     // Read from the folders that wait, each job by its key, so the cost follows them and
                     // not every run Tabularr keeps a record of.
@@ -832,24 +836,6 @@ class ScanFoldersOwedRepository
             $options = 'json_set(' . $options . ", '$." . TaskJob::FEED_ITEM_IDS_OPTION . "', json(:feed_item_ids))";
             $params[':feed_item_ids'] = [$idsJson, SQLITE3_TEXT];
         }
-        if ($watchedFiles !== []) {
-            $filesJson = Json::encodeStored($watchedFiles);
-            if ($filesJson === null) {
-                return Result::invalidJsonFailure('Could not encode the watched files as JSON: ' . json_last_error_msg());
-            }
-            // The held files keep their places, and a new file goes after them unless the job
-            // holds it already. The list is wrapped in json() because SQLite 3.54 drops the JSON
-            // mark of a value that leaves a subquery, and json_set would then store the whole list
-            // as one string.
-            $path = "'$." . TaskJob::WATCHED_FILES_OPTION . "'";
-            $options = 'json_set(' . $options . ', ' . $path . ', json((SELECT json_group_array(file) FROM ('
-                . 'SELECT file, MIN(place) AS place FROM ('
-                . 'SELECT held.value AS file, held.key AS place FROM json_each(jobs.options_json, ' . $path . ") AS held WHERE held.type = 'text'"
-                . ' UNION ALL SELECT added.value, 1000000000 + added.key FROM json_each(:watched_files) AS added'
-                . ') GROUP BY file ORDER BY place'
-                . '))))';
-            $params[':watched_files'] = [$filesJson, SQLITE3_TEXT];
-        }
         $sets[] = 'options_json = CASE WHEN json_valid(options_json) THEN ' . $options . ' ELSE options_json END';
         if (!$join->handsOver) {
             $sets[] = 'writer_handover = 0';
@@ -860,12 +846,18 @@ class ScanFoldersOwedRepository
         }
 
         /* sql-identifier: each SET clause is a literal from the list above, the source a checked token, with every value bound */
-        return $this->runner->execute(
+        $updated = $this->runner->execute(
             'UPDATE jobs SET ' . implode(', ', $sets) . ' WHERE id = :id AND status = :status',
             $params,
             'addToWaitingScan(update)',
             LogCategory::forClass(self::class),
         );
+        if ($updated->isFailure() || $updated->getValue() !== 1 || $watchedFiles === []) {
+            return $updated;
+        }
+        $added = $this->inputs->addWatchedFiles($jobId, $watchedFiles);
+
+        return $added->isFailure() ? $added : $updated;
     }
 
     /**
@@ -889,7 +881,7 @@ class ScanFoldersOwedRepository
         }
         /* sql-identifier: the trigger source clause is a literal, with its value bound */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs'
+            'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs'
             . ' WHERE status = :status AND task_key = :task_key' . $sourceClause . ' ORDER BY id ASC LIMIT 500',
             $params,
             $operation,
@@ -901,13 +893,14 @@ class ScanFoldersOwedRepository
 
         $wantedKind = $this->kindSignature($join->taskKey, $join->options);
         $candidates = [];
+        $inputs = $this->inputs->ofOneRead($rows->getValue(), $this->resultHandler);
         foreach ($rows->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isFailure()) {
                 continue;
             }
             $job = $decoded->getValue();
-            if ($job->plan() !== []
+            if ($job->hasPlan
                 || TaskRunEventRecorder::isStartedByPerson($job->origin) !== $join->byPerson
                 || $this->kindSignature($job->taskKey, $job->options) !== $wantedKind
                 || ($job->targetPaths === [] && !self::coversEverything($job))
@@ -1032,7 +1025,7 @@ class ScanFoldersOwedRepository
         $in = SqlFragment::placeholders($jobIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
         /* sql-identifier: a run of named placeholders, one per bound job id */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . TaskJobRepository::LISTED_JOB_COLUMNS . ' FROM jobs WHERE id IN (' . $in->sql . ')',
+            'SELECT ' . TaskJobRepository::JOB_COLUMNS . ' FROM jobs WHERE id IN (' . $in->sql . ')',
             $in->bindings,
             $operation,
             LogCategory::forClass(self::class),
@@ -1041,47 +1034,15 @@ class ScanFoldersOwedRepository
             return $rows;
         }
         $jobs = [];
+        $inputs = $this->inputs->ofOneRead($rows->getValue(), $this->resultHandler);
         foreach ($rows->getValue() as $row) {
-            $decoded = $this->readJob($row, __METHOD__);
+            $decoded = $this->readJob($row, __METHOD__, $inputs);
             if ($decoded->isSuccess()) {
                 $jobs[$decoded->getValue()->id] = $decoded->getValue();
             }
         }
 
         return Result::successWithArray($jobs, 'Read the jobs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-    }
-
-    /**
-     * The files a watcher's events named on each of `$jobIds`, read one row at a time from the
-     * options, so the list never passes through a JSON decode. See
-     * {@see TaskJobRepository::OPTIONS_COLUMN} for why a job read leaves them out.
-     *
-     * @param list<int> $jobIds
-     * @return Result<list<string>>
-     */
-    private function watchedFilesOfJobs(array $jobIds): Result
-    {
-        if ($jobIds === []) {
-            return Result::successWithArray([], 'No queued scan to read the watched files of.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
-        }
-        $in = SqlFragment::placeholders($jobIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        /* sql-identifier: a run of named placeholders, one per bound job id */
-        $rows = $this->runner->fetchAll(
-            "SELECT watched.value AS file FROM jobs, json_each(jobs.options_json, '$." . TaskJob::WATCHED_FILES_OPTION . "') AS watched"
-            . ' WHERE jobs.id IN (' . $in->sql . ") AND json_valid(jobs.options_json) AND watched.type = 'text'",
-            $in->bindings,
-            'watchedFilesOfJobs',
-            LogCategory::forClass(self::class),
-        );
-        if ($rows->isFailure()) {
-            return $rows;
-        }
-
-        return Result::successWithArray(
-            array_values(array_filter(array_map(static fn(array $row): string => RowCast::string($row['file'] ?? null), $rows->getValue()), static fn(string $file): bool => $file !== '')),
-            'Read the watched files of the queued scans.',
-            LogLevel::Debug,
-        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<int> */
@@ -1237,9 +1198,9 @@ class ScanFoldersOwedRepository
      * @param array<string, mixed> $row
      * @return Result<TaskJob>
      */
-    private function readJob(array $row, string $context): Result
+    private function readJob(array $row, string $context, JobInputs $inputs): Result
     {
-        $decoded = TaskJob::fromRow($row)->log($this->resultHandler, $context);
+        $decoded = TaskJob::fromRow($row, $inputs)->log($this->resultHandler, $context);
         if ($decoded->isFailure()) {
             return $decoded;
         }

@@ -121,13 +121,12 @@ final class FileHistoryByIdentityTest extends TestCase
         self::assertSame([['film:2', 'film', null, null, false]], $this->identities(202));
     }
 
-    /** 750 S4: a file a scan found renamed to another episode lists its earlier version as its own. */
+    /** 750 S4: a file a scan found renamed to another episode took its line along, so it lists its earlier version as its own. */
     public function testAFileAScanFoundRenamedToAnotherEpisodeListsItsEarlierVersion(): void
     {
-        $this->item(10, 1, 'media', [2]);
-        $this->item(11, 1, 'media', [3]);
+        $this->item(10, 1, 'media', [3]);
         $this->file(100, 10, '/tv/Show/Show - S01E02 - Two.mkv', self::THEN, self::LATER, 'renamed', 'cc', 800);
-        $this->file(101, 11, '/tv/Show/Show - S01E03 - Two.mkv', self::LATER, null, null, 'cc', 800);
+        $this->file(101, 10, '/tv/Show/Show - S01E03 - Two.mkv', self::LATER, null, null, 'cc', 800);
 
         self::assertSame(['own' => [100, 101]], $this->lines(101));
         self::assertSame(['own' => [100, 101]], $this->lines(100));
@@ -149,9 +148,9 @@ final class FileHistoryByIdentityTest extends TestCase
     }
 
     /**
-     * The same subtitle beside two episodes, renamed with both in the same second, gives each old
-     * row two new ones of the same bytes. Each old row continues on the one of its own episode, so
-     * neither episode's History lists the other's files by their checksum alone.
+     * The same subtitle beside two episodes, renamed with both in the same second, gives two old and two
+     * new rows of the same bytes. Each subtitle keeps its line, so neither episode's History lists the
+     * other's files by their checksum alone.
      */
     public function testTwoSubtitlesOfTheSameBytesRenamedInOneSecondEachContinueOnTheirOwnEpisode(): void
     {
@@ -159,18 +158,16 @@ final class FileHistoryByIdentityTest extends TestCase
         $this->item(11, 1, 'media', [2]);
         $this->item(12, 1, 'media', [1]);
         $this->item(13, 1, 'media', [2]);
-        $this->sideFileItem(20, 1, 10, [1]);
-        $this->sideFileItem(21, 1, 11, [2]);
-        $this->sideFileItem(22, 1, 12, [1]);
-        $this->sideFileItem(23, 1, 13, [2]);
+        $this->sideFileItem(20, 1, 12, [1]);
+        $this->sideFileItem(21, 1, 13, [2]);
         $this->file(100, 10, '/tv/Show/Show - S01E01 x264.mkv', self::THEN, self::LATER, 'missing', 'a1', 900);
         $this->file(101, 11, '/tv/Show/Show - S01E02 x264.mkv', self::THEN, self::LATER, 'missing', 'a2', 901);
         $this->file(200, 20, '/tv/Show/Show - S01E01 x264.en.srt', self::THEN, self::LATER, 'renamed', '5b', 50);
         $this->file(201, 21, '/tv/Show/Show - S01E02 x264.en.srt', self::THEN, self::LATER, 'renamed', '5b', 50);
         $this->file(120, 12, '/tv/Show/Show - S01E01 x265.mkv', self::LATER, null, null, 'b1', 500);
         $this->file(130, 13, '/tv/Show/Show - S01E02 x265.mkv', self::LATER, null, null, 'b2', 501);
-        $this->file(220, 22, '/tv/Show/Show - S01E01 x265.en.srt', self::LATER, null, null, '5b', 50);
-        $this->file(230, 23, '/tv/Show/Show - S01E02 x265.en.srt', self::LATER, null, null, '5b', 50);
+        $this->file(220, 20, '/tv/Show/Show - S01E01 x265.en.srt', self::LATER, null, null, '5b', 50);
+        $this->file(230, 21, '/tv/Show/Show - S01E02 x265.en.srt', self::LATER, null, null, '5b', 50);
 
         self::assertSame(['own' => [200, 220], 'entry:1' => [100, 120]], $this->lines(200));
         self::assertSame(['own' => [201, 230], 'entry:2' => [101, 130]], $this->lines(230));

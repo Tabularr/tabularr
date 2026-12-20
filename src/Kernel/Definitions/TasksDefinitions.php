@@ -192,6 +192,7 @@ final class TasksDefinitions
             LibraryScanCliRunner::class                       => autowire(),
             TaskWorkerRunner::class                           => autowire(),
             TaskJobLifecycle::class                           => autowire(),
+            \App\Tasks\User\Rename\MovedTitleFolder::class    => autowire()->constructorParameter('moveNotice', get(\App\Core\Files\MoveNotice::class)),
             BatchTaskAdapter::class                           => autowire()
                 ->constructorParameter('titleTagTaskScope', get(\App\Library\TitleTags\TitleTagTaskScope::class))
                 ->constructorParameter('libraryChangeBroadcaster', get(\App\MediaServer\Notify\LibraryChangeBroadcaster::class))

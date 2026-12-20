@@ -45,7 +45,8 @@ not deleted, through `ConnectionInUseSql::creditCounts()`. A provider's credit n
 `provider_connection_id`, and a media server's credit names the Plex, Jellyfin, or Emby connection whose
 sync wrote it in `server_connection_id`, so a provider or a server that is off gives the title no cast while
 its credits stay stored. A credit that names neither, which an NFO file or a music tag wrote, always counts.
-`TitleCreditReadsSkipConnectionsOffTest` holds every such read to the rule.
+`TitleCreditReadsSkipConnectionsOffTest` holds every such read to the whole rule, the counts of people in
+the media table included, and a read that asks only whether the provider is on does not pass it.
 
 A media server's cast and a provider's cast can both be stored for one title, because the cast of a server
 that is off is no other source's to a provider, see [Metadata provider credits](#metadata-provider-credits), and so

@@ -16,19 +16,19 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * The read of the extra a moved file is on seeks the file's item by its key, whatever the
- * planner statistics say.
+ * The read of the line a moved file is on seeks the line by the file's row, whatever the planner
+ * statistics say.
  *
  * A library holds few extras beside many films and episodes, so true statistics rate the
- * partial index of the extras as tiny, and the planner read every extra once for each file a
- * rename or a move took, which QueryPlanAuditor reported as a scan of `media_items` on every
- * move of a live run on 2026-11-30. The read now starts from the file's row and seeks its item.
+ * partial index of the extras as tiny, and an earlier form of this read went over every extra once for
+ * each file a rename or a move took, which QueryPlanAuditor reported as a scan of `media_items`.
  */
 final class ExtraKeyOfFileSeekTest extends TestCase
 {
@@ -70,7 +70,7 @@ final class ExtraKeyOfFileSeekTest extends TestCase
         $db->exec('ANALYZE main.media_items');
 
         $plan = '';
-        $result = $db->query('EXPLAIN QUERY PLAN ' . str_replace(':file_id', '1', MediaIdentityRepository::EXTRA_KEY_OF_FILE_SQL));
+        $result = $db->query('EXPLAIN QUERY PLAN ' . str_replace([':file', ':companion', ':side'], ['1', "'companion'", '0'], MediaIdentityRepository::LINE_OF_ROW_SQL));
         self::assertNotFalse($result);
         while (($row = $result->fetchArray(SQLITE3_ASSOC)) !== false) {
             $plan .= RowCast::string($row['detail'] ?? null) . "\n";
@@ -83,8 +83,8 @@ final class ExtraKeyOfFileSeekTest extends TestCase
             VALUES (1, 3, 1, '/m/Film (2001)/Trailers/Film.mkv', 'Film.mkv', 'mkv', 1, 1, '" . self::NOW . "'),
                    (2, 9, 1, '/m/Film (2001)/Film - cd1.mkv', 'Film - cd1.mkv', 'mkv', 1, 1, '" . self::NOW . "')"), $db->lastErrorMsg());
         $repository = new MediaIdentityRepository($this->mainDatabase(), self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
-        self::assertSame(['media_item_id' => 3, 'extra_key' => 'trailer-3', 'title_path' => '/m/Film (2001)'], $repository->findExtraKeyOfFile(1)->getValue());
-        self::assertNull($repository->findExtraKeyOfFile(2)->getValue(), 'A film part is on no extra item.');
+        self::assertSame(3, $repository->lineOf(FilePlace::extra(1, 'trailer-3'), self::NOW, 1)->getValue(), 'The extra\'s file goes on with its line.');
+        self::assertSame(9, $repository->lineOf(FilePlace::film(1, 9), self::NOW, 2)->getValue(), 'A film part goes on with its line.');
     }
 
     private function db(): SqliteConnection

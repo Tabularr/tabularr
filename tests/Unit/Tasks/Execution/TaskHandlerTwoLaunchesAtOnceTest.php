@@ -44,6 +44,7 @@ use Tests\Support\Library\TaskFirstScanGateFactory;
 use Tests\Support\LibraryPathGuardFactory;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\StoppedRunLogs;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolAvailabilityFactory;
@@ -75,8 +76,9 @@ final class TaskHandlerTwoLaunchesAtOnceTest extends TestCase
         (new CurrentSchema($main, new SchemaDdlOperations($main, $logger)))->create();
         (new RuntimeSchema())->ensure($setup);
         // A library scan runs for hours, so every launch behind it waits.
+        StoredRuns::open($setup);
         self::assertTrue($setup->exec(sprintf(
-            "INSERT INTO jobs (id, task_key, status, target_paths_json, trigger_source, origin, options_json, worker_pid, started_at)
+            "INSERT INTO stored_runs (id, task_key, status, target_paths_json, trigger_source, origin, options_json, worker_pid, started_at)
              VALUES (1, '%s', 'running', '[\"/media/Movies\",\"/media/Series\"]', 'scan-all', 'scan-all', '{\"scan_gates\":\"scan\"}', %d, CURRENT_TIMESTAMP)",
             TaskKeys::scan('scan'),
             getmypid(),

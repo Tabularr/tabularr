@@ -58,7 +58,7 @@ final class CalculatedFieldExecutionTest extends TestCase
         $db->exec('CREATE TABLE media_title_people (media_title_id INTEGER, person_id INTEGER, role_kind TEXT, sort_order INTEGER, id INTEGER, provider_connection_id INTEGER, server_connection_id INTEGER)');
         $db->exec('CREATE TABLE connections (id INTEGER PRIMARY KEY, type TEXT, enabled INTEGER NOT NULL DEFAULT 1, deleted_at TEXT)');
         // The rule that picks a title's main provider reads the source order and a title's chosen first source.
-        $db->exec('CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT)');
+        $db->exec('CREATE TABLE app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT, deleted_at TEXT)');
         $db->exec('CREATE TABLE media_title_metadata_choices (media_title_id INTEGER PRIMARY KEY, first_source TEXT)');
         $db->exec('CREATE TABLE media_entry_people (media_entry_id INTEGER, person_id INTEGER, role_kind TEXT, sort_order INTEGER, id INTEGER)');
         $db->exec('CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT)');

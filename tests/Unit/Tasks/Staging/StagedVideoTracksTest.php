@@ -30,6 +30,7 @@ use App\Tasks\Staging\StagedVideoTracks;
 use App\Tasks\User\Subtitles\CleanEmbeddedSubtitles;
 use App\Tasks\User\Subtitles\FixSubtitleFiles;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Tasks\StoredRuns;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -55,7 +56,8 @@ final class StagedVideoTracksTest extends TestCase
         $this->db->exec(V83StagedOutputs::ddl());
         $this->db->exec('ALTER TABLE staged_outputs ADD COLUMN review_reason TEXT');
         $this->db->exec('ALTER TABLE staged_outputs RENAME COLUMN task_id TO task_key');
-        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, plan_json TEXT)');
+        $this->db->exec('CREATE TABLE jobs (id INTEGER PRIMARY KEY, task_key TEXT, status TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0)');
+        StoredRuns::open($this->db);
         $this->dir = $this->createTemporaryDirectory('staged-video-tracks');
         mkdir($this->dir . '/.tmp');
         $this->copy = $this->dir . '/.tmp/Show S01E01.a1b2.mkv';

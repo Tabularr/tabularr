@@ -46,6 +46,7 @@ class LidarrUpdateProcessor
         private readonly ServarrItemClient $itemClient,
         private readonly MediaManagerSatelliteRepository $mediaRepository,
         private readonly MediaManagerArtistFolderRepository $artistFolderRepository,
+        private readonly ?TitlesKeptFromTheirFolder $keptTitles = null,
     ) {}
 
     /**
@@ -191,7 +192,9 @@ class LidarrUpdateProcessor
                 DbClock::now(),
             );
             $this->resultHandler->log($localUpdate, __METHOD__);
-            if ($localUpdate->isFailure()) {
+            $this->noteAlbumsKept($old, $new);
+            // Lidarr is told of the folder whether or not the library could follow it, because the files are there.
+            if ($localUpdate->isFailure() && !$updateLidarr) {
                 return false;
             }
         }
@@ -202,6 +205,15 @@ class LidarrUpdateProcessor
         }
 
         return $this->syncArtistFolder($context, $old, $new);
+    }
+
+    /** Notes each album that kept its path below the folder that moved, which another title's path stopped. */
+    private function noteAlbumsKept(string $old, string $new): void
+    {
+        $kept = $this->keptTitles === null ? null : $this->mediaRepository->findAlbumTitlePathsUnderFolder($old)->log($this->resultHandler, __METHOD__);
+        foreach ($kept?->isSuccess() === true ? $kept->getValue() : [] as $album) {
+            $this->keptTitles?->note($album, $new . substr($album, strlen($old)), '');
+        }
     }
 
     private function syncAlbumFolder(
@@ -218,8 +230,10 @@ class LidarrUpdateProcessor
                 $newPath,
                 DbClock::now(),
             );
-            $this->resultHandler->log($localUpdate, __METHOD__);
             if ($localUpdate->isFailure()) {
+                $this->keptTitles?->note($oldPath, $newPath, $localUpdate->getMessage());
+            }
+            if ($localUpdate->isFailure() && !$updateLidarr) {
                 return false;
             }
         }

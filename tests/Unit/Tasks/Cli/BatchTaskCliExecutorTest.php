@@ -64,7 +64,7 @@ final class BatchTaskCliExecutorTest extends TestCase
         $this->catalog = new CliTaskCatalog(new TaskRegistry());
 
         // Final classes to build real from mocked leaves.
-        $lifecycle = new TaskJobLifecycle($repo, $publisher, $handler, $logger, new TaskRegistry(), new \App\Tasks\Execution\Support\TaskRunEventRecorder(self::createStub(\App\Core\Events\EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)), new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class));
+        $lifecycle = new TaskJobLifecycle($repo, $publisher, $handler, $logger, new TaskRegistry(), new \App\Tasks\Execution\Support\TaskRunEventRecorder(self::createStub(\App\Core\Events\EventRecorder::class), self::createStub(\App\Tasks\Execution\Support\TaskEndNotifier::class), self::createStub(\App\Library\Paths\TitlePathResolver::class)), new \App\Core\Logging\LiveLogSink(new \App\Core\Utils\SystemMonotonicClock(), sys_get_temp_dir() . '/live-log-test'), self::createStub(\App\Tasks\Execution\AwaitedOutages::class), self::createStub(\App\Tasks\Jobs\RunFolderHold::class));
         $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $repo, $publisher, $logger, $handler, $recorder);
         $applier = new TaskOptionApplier($runOptions, new TaskRunOptions(), self::createStub(\App\Library\Extensions\ExtensionGroupService::class));
 

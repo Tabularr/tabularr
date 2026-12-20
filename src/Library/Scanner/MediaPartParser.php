@@ -29,6 +29,18 @@ final class MediaPartParser
     }
 
     /**
+     * The last part index a name holds, 2 for `Dune (1984) - cd2.mkv`, or null where it holds none. It
+     * compares two names of one line alone, because a name by itself never makes a file a part. An index
+     * inside a `{edition-Part 2}` tag names an edition and gives none.
+     */
+    public function namedPart(string $basename, MediaKind $kind): ?int
+    {
+        $indexes = self::stackIndexes($basename, $kind);
+
+        return $indexes === [] ? null : self::indexValue($basename[array_last($indexes)[1]]);
+    }
+
+    /**
      * The part a video is among the other videos of its folder, by Plex's stacking rule.
      *
      * A part index is one of the kind's {@see MediaKind::partTokens()}, any spaces, an optional

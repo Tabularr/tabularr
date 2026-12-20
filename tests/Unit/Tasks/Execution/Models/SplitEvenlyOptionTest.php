@@ -10,6 +10,8 @@ use App\Core\Logging\LoggerInterface;
 use App\Tasks\Execution\LaunchOptionSanitizer;
 use App\Tasks\Execution\Models\MasterOptions;
 use App\Tasks\Execution\Models\TaskDefinition;
+use App\Tasks\Execution\SavedTaskOptions;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskPresetOptionsValidator;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\User\Manage\SplitMultiEpisodeFile;
@@ -18,10 +20,17 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\TaskKeys;
 
-/** Only Split Multi-Episode Files has Allow Unconfirmed Cuts, as an option of its own. */
-final class AllowUnconfirmedCutsOptionTest extends TestCase
+/**
+ * Only Split Multi-Episode Files has Split Evenly When No Break Is Found, as an option of its own.
+ * Its key is the one it had as Allow Unconfirmed Cuts, so a saved set of options and a script that
+ * calls the API keep it on.
+ */
+final class SplitEvenlyOptionTest extends TestCase
 {
     private const string KEY = 'allow_unconfirmed_cuts';
+
+    /** The option Search for Weaker Signs had, which every run does by itself now. */
+    private const string RETIRED_KEY = 'search_for_weaker_signs';
 
     public function testOnlySplitMultiEpisodeFileDeclaresIt(): void
     {
@@ -48,11 +57,11 @@ final class AllowUnconfirmedCutsOptionTest extends TestCase
         self::assertInstanceOf(TaskDefinition::class, $split);
         $field = LaunchOptionSanitizer::fieldsByKey($split)[self::KEY];
 
-        self::assertSame('Allow Unconfirmed Cuts', $field['label'] ?? null);
+        self::assertSame('Split Evenly When No Break Is Found', $field['label'] ?? null);
         self::assertTrue($field['folded'] ?? null);
         self::assertFalse($split->getDefaultOptions()[self::KEY] ?? null);
         self::assertSame(
-            'A cut that no black screen or chapter mark confirms is made at the exact share of the runtime, and the parts follow Finished Output, whose Wait When Unsure keeps them in Staged Files. Off, a file with such a cut is not split.',
+            'A file where the task finds no place to cut is split into equal parts, such as in half for two episodes. Where it finds only some of the cuts, only the missing ones are placed evenly. When this is off, the file is not split, and you can choose the cuts yourself from its row.',
             $field['description'] ?? null,
         );
     }
@@ -68,6 +77,37 @@ final class AllowUnconfirmedCutsOptionTest extends TestCase
             self::assertSame($isSplit ? [self::KEY => true] : [], $sanitizer->sanitize([self::KEY => 'true'], $definition), $definition->getLabel());
             self::assertSame($isSplit ? [self::KEY => true] : [], $validator->check([self::KEY => true], $definition)->options, $definition->getLabel());
         }
+    }
+
+    /** The panel, the API, and the command line offer no option for the weaker signs. */
+    public function testNoTaskDeclaresTheOptionForTheWeakerSigns(): void
+    {
+        foreach ((new TaskRegistry())->all() as $definition) {
+            self::assertArrayNotHasKey(self::RETIRED_KEY, LaunchOptionSanitizer::fieldsByKey($definition), $definition->getLabel());
+            self::assertArrayNotHasKey(self::RETIRED_KEY, $definition->getDefaultOptions(), $definition->getLabel());
+        }
+    }
+
+    /**
+     * A preset, a schedule, a trigger, and a queued run read their saved options with forRun(), a
+     * run in the history and its defaults with the other two, so each is read without the option
+     * that went away and keeps the even split it was saved with.
+     */
+    public function testASavedSetReadsWithoutTheRetiredOptionAndKeepsTheEvenSplit(): void
+    {
+        $split = (new TaskRegistry())->get(TaskKeys::of(SplitMultiEpisodeFile::class));
+        self::assertInstanceOf(TaskDefinition::class, $split);
+        $saved = [self::KEY => true, self::RETIRED_KEY => true, 'intro_padding_seconds' => 10];
+        $read = [self::KEY => true, 'intro_padding_seconds' => 10];
+
+        self::assertSame($read, SavedTaskOptions::forRun($split, $saved, TaskOptionHistory::VERSION));
+        self::assertSame($read, SavedTaskOptions::forRun($split, $saved, TaskOptionHistory::VERSION, false), 'A schedule that runs presets reads the same.');
+        self::assertSame($read, SavedTaskOptions::asRan($split, $saved));
+        self::assertSame([], SavedTaskOptions::forRun($split, [self::RETIRED_KEY => false], 0));
+        self::assertSame(
+            [self::KEY => ['value' => false, 'source' => 'task']],
+            SavedTaskOptions::recordedDefaults($split, [self::KEY => ['value' => false, 'source' => 'task'], self::RETIRED_KEY => ['value' => false, 'source' => 'task']]),
+        );
     }
 
     /** The old shared option is gone from the panel, the API, and the command line. */
