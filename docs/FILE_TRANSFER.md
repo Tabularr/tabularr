@@ -46,6 +46,7 @@ output identity contract, and the lab matrix that tests them on real mounts.
 | `isStoppedMove()`, `finishStoppedMove()` | A move to another device that ended after its copy took the name, with the same size, time and bytes at both ends and two file numbers, is found and finished: the copy is synced, the source gives up its name, and it is removed once the copy still opens. |
 | `putBackSetAsideSource()` | A source that a finish set aside under its `.move-finishing` name, in a process that ended before the delete, has its name again, so the caller's next step finds the file. |
 | `settleSetAsideSource()` | The same file, for the sweep of abandoned temp files: it is removed when the copy the ledger names is whole, and has its old name again when that copy is not. |
+| `isThere()` | Nothing changed. Whether a name is in its folder, read from the folder's listing as well, because an NFS client keeps finding a file at its old name for more than a minute after a process was killed in the middle of the rename. A name only the client still knows is renamed once, which the server refuses, so the client forgets it. |
 | `removeEmptyFile()` | A file the app emptied is gone, and one that holds anything stays. |
 | `opensForRewrite()` | Nothing changed. A file that refuses the rewrite, or one library access does, is known before a copy of it goes to the trash. |
 | `createDirectory()` | A folder and its missing parents, each taking its parent's group and mode, and the list of folders created so a failure can remove them. |
@@ -354,6 +355,10 @@ needs anyway.
 - The real extension stays last, because ffmpeg reads the container off the name. The eight
   random hex characters mark a file nobody meant to keep. At least one is a letter, so a date of
   eight digits is never read as one.
+- Files that wait while files trade names are in a hidden folder beside their video, whose name
+  `TempDirectoryNames::tradingNamesFolder()` gives and `isInTradingNamesFolder()` knows, and which no
+  scan enters. No sweep touches it, because each file in it is the only copy. `StoppedNameTrades`
+  gives the files their names back, see [TASK_ENGINE.md](TASK_ENGINE.md).
 - A sweep deletes a file only where the ledger records it or `TempDirectoryNames` knows its name.
   Clean Up Tabularr Data takes recorded outputs and the `scratch-*` and `scan-enrich-lanes-*` folders of
   `temp_dir`. The scan's backstop takes the unrecorded outputs of a `.tmp/`. Any other file or

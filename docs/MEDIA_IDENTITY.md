@@ -249,6 +249,9 @@ and `S01E04-x265` name one episode, and a Duplicate link names the same season, 
 A library scan reads the name of a file when the file is new, renamed, or moved, and never the name of an
 unchanged file, because Sonarr or a person may have the file on other episodes than its name gives. A
 file named `S01E05E06` that Sonarr has on episode 5 alone therefore stays on episode 5 through every scan.
+A file whose title folder alone was renamed, or that a corrected title depth gives another title, keeps
+its own name, so it keeps the season and episode it was on there too, while a file moved alone into
+another series goes by its name.
 
 So a change to how names are read, such as a new range pattern, reaches only the files found after it. A
 change that must reach the files already in the library brings a step with it that reads their names once,
