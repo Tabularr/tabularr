@@ -680,7 +680,7 @@ describe("the pinned help popover", () => {
     });
 
     it("says what its icon now says when a live update patches the region and keeps the icon", () => {
-        document.body.innerHTML = '<div id="swapped"><button id="btn" data-help data-help-title="What Fails Until It Answers" aria-expanded="false">i</button>'
+        document.body.innerHTML = '<div id="swapped"><button id="btn" data-help data-help-title="What Fails Until It Is Available" aria-expanded="false">i</button>'
             + '<span data-help-body hidden>Syncs that need Lab Radarr fail.</span></div>';
         const button = document.getElementById("btn");
         button.click();
@@ -689,15 +689,15 @@ describe("the pinned help popover", () => {
         expect(document.activeElement).toBe(close);
 
         // The patch writes the server's attributes onto the icon that stays, its closed state included.
-        button.dataset.helpTitle = "What Fails Until They Answer";
+        button.dataset.helpTitle = "What Fails Until They Are Available";
         button.setAttribute("aria-expanded", "false");
         button.nextElementSibling.textContent = "Syncs that need Lab Radarr or Lab Sonarr fail.";
         fire(document.getElementById("swapped"), "htmx:afterSwap");
 
         expect(openHelpTrigger()).toBe(button);
         expect(document.querySelectorAll(".help-popover")).toHaveLength(1);
-        expect(panel.querySelector(".help-popover__title").textContent).toBe("What Fails Until They Answer");
-        expect(panel.getAttribute("aria-label")).toBe("What Fails Until They Answer");
+        expect(panel.querySelector(".help-popover__title").textContent).toBe("What Fails Until They Are Available");
+        expect(panel.getAttribute("aria-label")).toBe("What Fails Until They Are Available");
         expect(panel.querySelector(".help-popover__body").textContent).toBe("Syncs that need Lab Radarr or Lab Sonarr fail.");
         expect(button.getAttribute("aria-expanded")).toBe("true");
         expect(document.activeElement).toBe(close);
