@@ -153,7 +153,8 @@ class FolderCoverReader
             timeoutSeconds: SettingsRegistry::ALBUM_COVER_READ_TIMEOUT_SECONDS,
             maxOutputBytes: SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES,
         );
-        $output = $this->runner->output();
+        // The picture itself goes to stdout, and the warning below quotes this text.
+        $said = $this->runner->stderr();
         $timedOut = $this->runner->timedOut();
         $ran = $this->runner->programRan();
         $tooLarge = $this->runner->outputLimitReached();
@@ -175,13 +176,13 @@ class FolderCoverReader
         if ($tooLarge && $diagnostics !== null) {
             $diagnostics->unreadable[] = 'The cover embedded in ' . basename($path) . ' was not read, because it is larger than ' . intdiv(SettingsRegistry::MEDIA_ARTWORK_FETCH_MAX_BYTES, 1_048_576) . ' MB';
         }
-        if ($ran && !$timedOut && !$tooLarge && !$run->isSuccess() && !self::holdsNoPicture($output)) {
+        if ($ran && !$timedOut && !$tooLarge && !$run->isSuccess() && !self::holdsNoPicture($said)) {
             if ($diagnostics !== null) {
                 $diagnostics->unreadable[] = 'The cover embedded in ' . basename($path) . ' was not read, because FFmpeg could not read the file';
             }
             if (self::firstWarning($path)) {
                 $this->logger->warning(
-                    'The cover embedded in ' . LogText::path($path) . ' was not read, because ffmpeg could not read the file: ' . self::reason($output),
+                    'The cover embedded in ' . LogText::path($path) . ' was not read, because ffmpeg could not read the file: ' . self::reason($said),
                     LogCategory::forClass(self::class),
                 );
             }

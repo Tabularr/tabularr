@@ -110,6 +110,33 @@ final class TasksThatReadConnectionsTest extends TestCase
     }
 
     /**
+     * A system task that names the connections it could not read also says whether they are its only
+     * problem, so Settings → Status does not count the run beside the row that names the connection.
+     * A task over files says it through the batch engine, which asks
+     * {@see \App\Tasks\Batch\Contracts\LeadsWithConnectionsNotReadInterface}.
+     */
+    public function testASystemTaskSaysWhenAnUnavailableConnectionIsItsOnlyProblem(): void
+    {
+        $silent = [];
+        foreach (self::tasks() as $class) {
+            $reflection = new ReflectionClass($class);
+            if ($reflection->getAttributes(ReadsConnections::class) === [] || !$reflection->implementsInterface(\App\Tasks\Execution\Contracts\ExecutableTask::class)) {
+                continue;
+            }
+            // It ends without errors whatever it could not read, because the next run reads it.
+            if ($class === \App\Tasks\System\FinishMediaServerReadsSystemTask::class) {
+                continue;
+            }
+            $source = (string) file_get_contents((string) $reflection->getFileName());
+            if (!str_contains($source, 'onlyUnavailable')) {
+                $silent[] = $class;
+            }
+        }
+
+        self::assertSame([], $silent, 'The task hands `onlyUnavailableConnections` to its SystemTaskOutcome, from ConnectionReach::namesOnlyUnavailable().');
+    }
+
+    /**
      * Whether the class holds a run's {@see \App\Connections\Registry\ConnectionsNotRead}, which it
      * names, or makes through {@see \App\Connections\Registry\ConnectionReach::notRead()}.
      *

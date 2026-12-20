@@ -1561,6 +1561,13 @@ final class SettingsRegistry
     public const float CHILD_END_GRACE_SECONDS = 0.2;
 
     /**
+     * Seconds `App\Core\Process\PosixStop` waits for a process to end after each signal, before it
+     * sends SIGKILL or gives up. A process that ends sooner is waited for no longer. It is short,
+     * because the request that closes the player waits for it.
+     */
+    public const float PROCESS_END_GRACE_SECONDS = 0.2;
+
+    /**
      * How long Empty Trash waits for one copy to be deleted before it calls the trash folder
      * silent, in seconds. A delete over a share answers in milliseconds, and a large file on a
      * slow disk in a few seconds. The copies not reached stay with their records.

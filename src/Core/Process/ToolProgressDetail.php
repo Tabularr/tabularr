@@ -36,6 +36,7 @@ final class ToolProgressDetail
         private readonly \Closure $report,
         private readonly \Closure $clock,
         private readonly float $startedAt,
+        private readonly bool $readsStdout = true,
     ) {
         $this->reportedAt = $startedAt;
     }
@@ -61,13 +62,13 @@ final class ToolProgressDetail
             $logger->detail($line, LogCategory::forClass(self::class));
         };
 
-        return new self($tool, $report, $clock, $clock());
+        return new self($tool, $report, $clock, $clock(), !ToolDataOutput::writesMedia($command));
     }
 
-    /** Takes the output written since the last call. */
+    /** Takes the output written since the last call, and reads stdout only where it holds text. */
     public function __invoke(string $stdout, string $stderr): void
     {
-        $this->tail = substr($this->tail . $stdout . $stderr, -self::TAIL_BYTES);
+        $this->tail = substr($this->tail . ($this->readsStdout ? $stdout : '') . $stderr, -self::TAIL_BYTES);
         $now = ($this->clock)();
         if ($now - $this->reportedAt < SettingsRegistry::TOOL_PROGRESS_DETAIL_INTERVAL_SECONDS) {
             return;

@@ -458,6 +458,15 @@ final class GateTests
         return ($this->walks[$file] ?? false) || isset($this->rejected()[$file]);
     }
 
+    /**
+     * Whether a class rejected one of the last landings. A check runs such a class however long it
+     * takes, because what failed for one branch fails for the next one soonest.
+     */
+    public function rejectedLately(string $file): bool
+    {
+        return isset($this->rejected()[$file]);
+    }
+
     /** @return array<string,true> the test files that rejected a landing lately */
     private function rejected(): array
     {

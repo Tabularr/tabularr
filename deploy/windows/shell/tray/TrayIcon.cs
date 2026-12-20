@@ -468,7 +468,7 @@ namespace Tabularr.Tray
             });
         }
 
-        /// <summary>Takes the offer away once the service no longer asks, from any thread.</summary>
+        /// <summary>Takes the offer away once the service no longer asks or this session left the screen, from any thread.</summary>
         private void WithdrawTheUpdate()
         {
             OnTheDrawingThread(delegate { updateItem.Visible = false; updateBalloonShown = false; });

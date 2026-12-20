@@ -39,6 +39,7 @@
     <extensions>
         <bootstrap class="Tests\Support\DataRoot\StrayDataRootGuardExtension"/>
         <bootstrap class="Tests\Support\Process\LeakedProcessGuardExtension"/>
+        <bootstrap class="Tests\Support\Environment\EnvironmentGuardExtension"/>
         <bootstrap class="Tests\Support\Outbound\NoOutboundRequestsExtension"/>
     </extensions>
 

@@ -88,10 +88,11 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
         // before it is cut names them.
         $lead = $notRead->sentences('its watch history was not put back', 'their watch history was not put back');
         $message = $lead === '' ? self::sentence($outcomes, $problems) : trim($lead . ' ' . self::sentence($outcomes, $problems, false));
-        $failed = !$notRead->isEmpty() || $problems !== [] || array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->problems !== []);
+        $hasProblems = $problems !== [] || array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->problems !== []);
+        $failed = !$notRead->isEmpty() || $hasProblems;
         $changed = array_any($outcomes, static fn(WatchPutBackOutcome $outcome): bool => $outcome->reports !== []);
 
-        return Result::successWithObject(new SystemTaskOutcome($message, $changed, $failed), $message)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new SystemTaskOutcome($message, $changed, $failed, onlyUnavailableConnections: !$hasProblems && $this->reach->namesOnlyUnavailable($notRead)), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

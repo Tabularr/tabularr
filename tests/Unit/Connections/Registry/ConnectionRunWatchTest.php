@@ -137,6 +137,65 @@ final class ConnectionRunWatchTest extends TestCase
         self::assertTrue($watch->mayAsk('sonarr_lab'), 'The next run asks again.');
     }
 
+    /** The run names only what Settings → Status names when the monitor holds every connection of it. */
+    public function testARunSaysWhetherTheMonitorHoldsEveryConnectionItCouldNotRead(): void
+    {
+        $watch = $this->watch(['radarr_lab' => new ConnectionOutage('2026-12-10 16:46:39', '')]);
+        $watch->begin();
+        self::assertFalse($watch->namesOnlyUnavailable(), 'A run that read every connection names none.');
+
+        self::assertFalse($watch->mayAsk('radarr_lab'));
+        self::assertTrue($watch->namesOnlyUnavailable());
+
+        $watch->failed('sonarr_lab', ConnectionFailure::Refused);
+        self::assertFalse($watch->namesOnlyUnavailable(), 'The monitor holds Lab Sonarr available, so no row names it.');
+    }
+
+    /**
+     * A request can fail before the monitor asks the connection again, so the connection is looked up
+     * as the run ends, and by then the monitor holds it unavailable.
+     */
+    public function testAConnectionThatFailedInTheRunIsLookedUpAsTheRunEnds(): void
+    {
+        $watch = $this->watch(['sonarr_lab' => new ConnectionOutage('2026-12-10 16:46:39', '')]);
+        $watch->begin();
+        $watch->failed('sonarr_lab', ConnectionFailure::Refused);
+
+        self::assertTrue($watch->namesOnlyUnavailable());
+    }
+
+    public function testAConnectionThatAnsweredAgainInTheRunIsAProblemOfTheRun(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $watch = $this->watch(['radarr_lab' => new ConnectionOutage('2026-12-10 16:46:39', '')], $clock);
+        $watch->begin();
+        self::assertFalse($watch->mayAsk('radarr_lab', 'Movie (2001)'));
+        $this->answers = true;
+        $clock->advance(ConnectionRunWatch::RECHECK_SECONDS);
+        self::assertTrue($watch->mayAsk('radarr_lab'));
+
+        self::assertFalse($watch->namesOnlyUnavailable(), 'Movie (2001) was left out of a connection that is available.');
+    }
+
+    /** A scan's lane hands its list over as data, and the run still knows which connections they are. */
+    public function testTheConnectionsALaneCouldNotReadAreLookedUpToo(): void
+    {
+        $lane = $this->watch();
+        $lane->begin();
+        $lane->failed('sonarr_lab', ConnectionFailure::Refused);
+        $saved = json_decode((string) json_encode($lane->notRead()?->toArray()), true);
+
+        $run = $this->watch(['sonarr_lab' => new ConnectionOutage('2026-12-10 16:46:39', '')]);
+        $run->begin();
+        $run->absorb($saved);
+        self::assertTrue($run->namesOnlyUnavailable());
+
+        $other = $this->watch();
+        $other->begin();
+        $other->absorb($saved);
+        self::assertFalse($other->namesOnlyUnavailable());
+    }
+
     /** Whether the monitor has seen each connection answer since the run found it down. */
     private bool $answers = false;
 

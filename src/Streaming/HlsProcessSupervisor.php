@@ -10,6 +10,7 @@ use App\Core\Platform\HostPlatform;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\DetachedProcess;
+use App\Core\Process\PosixStop;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Process\WindowsProcessTree;
@@ -258,7 +259,16 @@ class HlsProcessSupervisor
         return ProcessUtils::isAlive($pid);
     }
 
-    /** Stops a running PID using best-effort platform commands. */
+    /**
+     * Stops a running PID using best-effort platform commands, and waits until it has ended, at most
+     * twice {@see \App\Config\SettingsRegistry::PROCESS_END_GRACE_SECONDS}.
+     *
+     * FFmpeg itself is killed at once. Asked to end, it first writes out the segment it is in, which
+     * took it 90 to 580 ms on a Debian 13 guest, and nobody wants that segment: a closed player's
+     * segments are deleted, and so is the one a seek cuts off. A program that stands in FFmpeg's
+     * place, such as a script that runs FFmpeg in a container, is asked first, because it cannot
+     * pass SIGKILL on.
+     */
     public function stopPid(int $pid): void
     {
         if ($pid <= 0) {
@@ -269,14 +279,23 @@ class HlsProcessSupervisor
             return;
         }
         if (function_exists('posix_kill')) {
-            @posix_kill($pid, 15);
-            usleep(200000);
-            if (@posix_kill($pid, 0)) {
-                @posix_kill($pid, 9);
-            }
+            $signal = static fn(int $number): bool => @posix_kill($pid, $number);
+            $isRunning = static fn(): bool => ProcessUtils::isAliveWithoutSpawning($pid) === true;
+            self::isFfmpegItself($pid) ? PosixStop::kill($signal, $isRunning) : PosixStop::end($signal, $isRunning);
             return;
         }
         @exec('kill ' . (int) $pid . ' >/dev/null 2>&1');
+    }
+
+    /**
+     * Whether the program the process runs is FFmpeg rather than a script or a loader in its place.
+     * Only Linux tells it without starting a program, so every other host answers false.
+     */
+    private static function isFfmpegItself(int $pid): bool
+    {
+        $program = HostPlatform::current() === HostPlatform::Linux ? @readlink('/proc/' . $pid . '/exe') : false;
+
+        return is_string($program) && str_starts_with(basename($program), 'ffmpeg');
     }
 
     /** Opens and locks the stable session file until the caller releases it. */

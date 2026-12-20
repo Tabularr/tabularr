@@ -1336,7 +1336,7 @@ class BatchItemProcessor
         match ($outcome->resolution) {
             ItemResolution::Evaluated => $this->processState->incrementTotalEvaluated(),
             ItemResolution::Skipped   => $this->processState->incrementTotalSkipped(),
-            ItemResolution::Failed    => $this->processState->incrementTotalFailed(),
+            ItemResolution::Failed    => $this->processState->incrementTotalFailed($outcome->report instanceof FileReport && $outcome->report->forConnection),
         };
 
         // The rows the monitor lists under Blocked are counted apart, so the run's closing

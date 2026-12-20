@@ -6,6 +6,7 @@ namespace App\Connections\Servarr\Updates;
 
 use App\Config\Model\PathMapper;
 use App\Config\Model\SonarrSeriesType;
+use App\Connections\Registry\ConnectionNotAsked;
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Clients\ServarrFilesClient;
 use App\Connections\Servarr\Clients\ServarrLanguageClient;
@@ -587,7 +588,7 @@ class ServarrProcessor
             return Result::dependencyFailure('No media manager owns this title');
         }
         if (!$this->mayAsk($context, $newTitlePath)) {
-            return Result::dependencyFailure($this->notAskedSentence($context), LogLevel::Debug);
+            return Result::dependencyFailure($this->notAskedSentence($context), LogLevel::Debug)->withFailureReason(ConnectionNotAsked::NotAsked);
         }
 
         return $this->servarrCommandProcessor->awaitMove($context, $itemId);
@@ -758,7 +759,7 @@ class ServarrProcessor
     {
         if (!$this->mayAsk($context, $titlePath)) {
             /** @var Result<array<string, mixed>> */
-            return Result::commandFailure($this->notAskedSentence($context), LogLevel::Debug);
+            return Result::commandFailure($this->notAskedSentence($context), LogLevel::Debug)->withFailureReason(ConnectionNotAsked::NotAsked);
         }
 
         return $this->titleResolver->resolve($context, $titlePath, sendOwedFolder: $sendOwedFolder)->log($this->resultHandler, $origin);

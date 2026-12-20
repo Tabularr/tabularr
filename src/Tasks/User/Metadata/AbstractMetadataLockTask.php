@@ -166,6 +166,12 @@ abstract class AbstractMetadataLockTask extends AbstractBatchProcessor implement
     }
 
     #[\Override]
+    public function leadNamesOnlyUnavailable(): bool
+    {
+        return $this->run?->namesOnlyUnavailable() ?? false;
+    }
+
+    #[\Override]
     public function getDefaultBatchMode(): string
     {
         return BatchMode::TITLE;

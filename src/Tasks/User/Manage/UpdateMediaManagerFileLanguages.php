@@ -112,6 +112,8 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
         private readonly BatchLogPresenter     $presenter,
         private readonly TaskRunOptions $taskRunOptions,
         private readonly LanguageUtils $languageUtils,
+        /** The run's watch of its connections. Optional for the tests that build the task without one, and the container names it. */
+        private readonly ?ConnectionRunWatch $runWatch = null,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -153,7 +155,8 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
         $editor = $this->router->serviceFor($this->editors, $titlePath, 'getFilesByTitlePath');
         $servarrFiles = $editor?->languageFiles($titlePath);
         if ($editor === null || $servarrFiles === null) {
-            $report = FileReport::summary($editor === null ? 'No media manager owns this title' : $name . ' returned no files for this title');
+            $report = FileReport::summary($editor === null ? 'No media manager owns this title' : $name . ' returned no files for this title')
+                ->causedByConnection($editor !== null && $this->runWatch?->couldNotRead($name) === true);
             foreach ($taskRunFiles as $mi) {
                 $batch->setOutcome($mi, ProcessOutcome::failed()->withReport($report));
             }
@@ -213,7 +216,8 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
                 $vocabularyRead = true;
             }
             if ($vocabulary === null) {
-                $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($name . ' did not list the languages it names')));
+                $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary($name . ' did not list the languages it names')
+                    ->causedByConnection($this->runWatch?->couldNotRead($name) === true)));
                 continue;
             }
 
@@ -272,7 +276,8 @@ class UpdateMediaManagerFileLanguages extends AbstractBatchProcessor
         }
 
         foreach ($pendingItemsByFileId as $fileId => $taskRunFile) {
-            $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary('Could not update the file languages in ' . $name)));
+            $batch->setOutcome($taskRunFile, ProcessOutcome::failed()->withReport(FileReport::summary('Could not update the file languages in ' . $name)
+                ->causedByConnection($this->runWatch?->couldNotRead($name) === true)));
         }
         $results = $editor->updateLanguages($titlePath, $vocabulary, $changes);
         if ($results === null) {

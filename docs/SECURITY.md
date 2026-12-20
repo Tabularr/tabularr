@@ -3523,7 +3523,10 @@ runs in each signed-in person's session and starts it there, with that person's 
   a tray whose session is on a screen creates it, which is the session at the computer's own screen
   or a remote session that is connected, because a prompt in a session that is signed in but
   disconnected waits unseen. Such a tray answers that it waits, and asks once its person is back at
-  a screen while the service still waits for answers.
+  a screen while the service still waits for answers. A tray whose session leaves the screen after
+  it offered the installer and before its person's click takes the offer back within 5 seconds,
+  closes the installer, and removes its claim, so a tray on a screen asks next. The 10 minutes the
+  service waits count from its request, whoever asks.
 - An answer names the account that wrote it, and another account signed in at the computer could
   write a file that claims another name. The answers only tell the card what happened, and Setup
   starts only with a Yes at Windows' own prompt, so a false answer changes what the card says and

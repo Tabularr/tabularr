@@ -249,8 +249,11 @@ the merge base of the branch and the trunk, and an edit that is not committed co
 Git does not ignore counts too. It then runs these.
 
 - The test files the change adds or edits.
-- The fast guards, as "What starts first" describes, and the repository-wide tests.
-- The test files that name a changed class by its full name, or a changed file by its file name.
+- The guards that take less than a second, as "What starts first" describes, every class that
+  rejected one of the last landings, however long it takes, and the repository-wide tests.
+- The test files that name a changed class by its full name, or a changed file by its file name. When
+  more than 200 do, the check runs those that name the change most closely, as the paragraph about
+  them below describes.
 - The test files that declare a folder holding a changed file, at any depth below it. A test that
   reads a folder of the repository whole declares it with the `ReadsFolders` attribute of
   `tests/Support/ReadsFolders.php`, such as `#[ReadsFolders('src/Web/Views')]` on
@@ -285,8 +288,8 @@ Git does not ignore counts too. It then runs these.
   connection type the change adds, as the paragraph about connection types below describes.
 - The long share path tests among those test files.
 
-A guard that rejected a landing is one of the fast guards only while that landing is among the last
-400 entries of `<git dir>/gate/history.jsonl`, because the check reads no further back. A guard that
+A class that rejected a landing runs in every check only while that landing is among the last 400
+entries of `<git dir>/gate/history.jsonl`, because the check reads no further back. A class that
 has rejected nothing for that long drops back out of a check, unless it walks folders, is on the
 repository-wide list, or names what the change touched, and the landing still runs it.
 
@@ -294,7 +297,10 @@ When the trunk already holds a number of the branch's new schema steps, the chec
 tests start and names `php tools/gate.php renumber`, as "Renumbering a schema step" describes.
 
 With test files named, it runs those in place of the first five. When more than 200 test files name
-what changed, the check says so and runs none of them, because the landing runs every one. It asks PHP
+what changed, the check takes the changed files in the order of how few tests name each one, because a
+file that three tests name is what those three are about, while a thousand tests name the settings
+registry. It runs their tests for as long as they fit in 240 seconds on a quiet machine, which is a
+minute in its 4 processes, and it says how many it left to the landing, which runs every one. It asks PHP
 CS Fixer about the changed files itself, so it leaves `CodeStyleTest` out, unless the change edits the
 fixer's configuration.
 

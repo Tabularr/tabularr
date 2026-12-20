@@ -20,6 +20,9 @@ class ProcessState
 {
     private int $totalEvaluated = 0;
     private int $totalFailed = 0;
+
+    /** The failed items that failed only because the run could not read a connection. */
+    private int $totalFailedForConnections = 0;
     private int $totalSkipped = 0;
 
     /**
@@ -123,6 +126,9 @@ class ProcessState
     /** The sentence that names the connections the run could not read, which leads its closing line. */
     private string $closingLead = '';
 
+    /** Whether the lead names only connections the connection monitor holds unavailable. */
+    private bool $leadNamesOnlyUnavailable = false;
+
     /** The unit the run reports by, File for a run that gives each file its row. */
     private ReportUnit $reportUnit = ReportUnit::File;
 
@@ -175,6 +181,8 @@ class ProcessState
         $this->closingNote = '';
         $this->scopeIncomplete = false;
         $this->closingLead = '';
+        $this->leadNamesOnlyUnavailable = false;
+        $this->totalFailedForConnections = 0;
         $this->reportUnit = ReportUnit::File;
         $this->unitTally = null;
         $this->deferredRetried = false;
@@ -347,9 +355,16 @@ class ProcessState
         $this->totalEvaluated++;
     }
 
-    public function incrementTotalFailed(): void
+    public function getTotalFailedForConnections(): int
+    {
+        return $this->totalFailedForConnections;
+    }
+
+    /** `$forConnection` says that the item failed only because the run could not read a connection. */
+    public function incrementTotalFailed(bool $forConnection = false): void
     {
         $this->totalFailed++;
+        $this->totalFailedForConnections += $forConnection ? 1 : 0;
     }
 
     public function incrementTotalSkipped(): void
@@ -505,9 +520,16 @@ class ProcessState
         return $this->scopeIncomplete;
     }
 
-    public function setClosingLead(string $lead): void
+    /** `$onlyUnavailable` says whether the connection monitor holds every connection the lead names unavailable. */
+    public function setClosingLead(string $lead, bool $onlyUnavailable = false): void
     {
         $this->closingLead = trim($lead);
+        $this->leadNamesOnlyUnavailable = $onlyUnavailable;
+    }
+
+    public function leadNamesOnlyUnavailable(): bool
+    {
+        return $this->leadNamesOnlyUnavailable;
     }
 
     /** Records the run's units once it is over, which its closing sentence counts in. */

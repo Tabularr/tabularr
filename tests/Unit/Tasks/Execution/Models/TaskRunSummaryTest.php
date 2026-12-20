@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Models;
 
+use App\Core\Models\FailureCause;
 use App\Core\Utils\NameMark;
 use App\Library\FileUse\FileUseCause;
 use App\Tasks\Batch\Models\ProcessState;
@@ -13,6 +14,7 @@ use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskResultWording;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\Models\TaskTerminalVerdict;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -885,5 +887,33 @@ final class TaskRunSummaryTest extends TestCase
         $state->setUnits(ReportUnit::Title, (new OutcomeTally())->plus(TaskMonitorTab::Deferred, 2)->plusAlsoChanged(2));
 
         self::assertSame(2, TaskRunSummary::fromProcessState($state)->units?->alsoChanged);
+    }
+
+    /**
+     * A run whose only problem is a connection the monitor holds unavailable says so, because
+     * Settings → Status names that connection in a row of its own. A failed file counts with it only
+     * when the connection is why it failed.
+     */
+    #[DataProvider('problemsOfARun')]
+    public function testARunSaysWhenAnUnavailableConnectionIsItsOnlyProblem(TaskRunSummary $summary, ?FailureCause $cause): void
+    {
+        self::assertSame('completed_with_errors', $summary->terminalStatus());
+        self::assertSame($cause, $summary->failureCause());
+        self::assertSame($cause, TaskTerminalVerdict::fromOutcome($summary)->cause);
+    }
+
+    /** @return iterable<string, array{TaskRunSummary, FailureCause|null}> */
+    public static function problemsOfARun(): iterable
+    {
+        $run = static fn(int $failed, int $for, bool $incomplete = false): TaskRunSummary => new TaskRunSummary(5, 5 - $failed, $failed, 0, 1, scopeIncomplete: $incomplete, failedForConnections: $for);
+        $lead = 'Lab Sonarr was left out.';
+        yield 'an unavailable connection alone' => [$run(0, 0)->withClosingLead($lead, true), FailureCause::UnavailableConnection];
+        yield 'files that failed because of it' => [$run(2, 2)->withClosingLead($lead, true), FailureCause::UnavailableConnection];
+        yield 'a file that failed for another reason' => [$run(2, 1)->withClosingLead($lead, true), null];
+        yield 'a connection the monitor does not hold' => [$run(0, 0)->withClosingLead($lead), null];
+        yield 'one of each' => [$run(0, 0)->withClosingLead($lead)->withClosingLead('Lab Plex was left out.', true), null];
+        yield 'two unavailable connections' => [$run(0, 0)->withClosingLead($lead, true)->withClosingLead('Lab Plex was left out.', true), FailureCause::UnavailableConnection];
+        yield 'a folder that could not be read' => [$run(0, 0, true)->withClosingLead($lead, true), null];
+        yield 'a failed file and no connection' => [$run(1, 0), null];
     }
 }

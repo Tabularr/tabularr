@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Runtime;
 
 use App\Config\SettingsRegistry;
-use App\Core\Diagnostics\WorkerActivity;
-use App\Core\Utils\NameMark;
 use App\Web\Runtime\RequestTimingPolicy;
 use PHPUnit\Framework\TestCase;
 
@@ -23,12 +21,6 @@ final class RequestTimingPolicyTest extends TestCase
         self::assertNotNull($default);
         self::assertTrue($default->allows(RequestTimingPolicy::detailLevel()), 'the default log keeps the route and time');
         self::assertFalse(\App\Core\Logging\LogThreshold::Warning->allows(RequestTimingPolicy::detailLevel()), 'one Events row a slow page, not two');
-    }
-
-    public function testSettingsAndOtherRoutesHaveDistinctHealthMessages(): void
-    {
-        self::assertSame(NameMark::fromStars('A *Settings* page took longer than expected to respond.'), RequestTimingPolicy::eventMessage('/settings/security'));
-        self::assertSame('A page took longer than expected to respond.', RequestTimingPolicy::eventMessage('/api/fake'));
     }
 
     public function testExpectedMediaTableCostHasAnEndpointSpecificThreshold(): void
@@ -52,15 +44,6 @@ final class RequestTimingPolicyTest extends TestCase
         self::assertSame(SettingsRegistry::SLOW_REQUEST_THRESHOLD_MS, RequestTimingPolicy::thresholdMs('/partials/title/12/tags'));
     }
 
-    public function testTheHealthSentenceIsStableAcrossTimingAndQueryVariations(): void
-    {
-        self::assertSame(
-            NameMark::fromStars('The *Media Table* took longer than expected to respond.'),
-            RequestTimingPolicy::eventMessage('/media'),
-        );
-        self::assertStringNotContainsString('ms', RequestTimingPolicy::eventMessage('/media'));
-    }
-
     /**
      * A worker's first minute compiles code and builds its container, so a slow page then is a
      * notice and stays off the Events page. A warm worker's slow page is a warning.
@@ -70,25 +53,11 @@ final class RequestTimingPolicyTest extends TestCase
         self::assertSame(
             [\App\Core\Models\LogLevel::Notice, \App\Core\Models\LogLevel::Notice, \App\Core\Models\LogLevel::Warning],
             [
-                RequestTimingPolicy::eventLevel('/media', 0.0),
-                RequestTimingPolicy::eventLevel('/media', SettingsRegistry::SLOW_REQUEST_WARM_UP_SECONDS - 0.5),
-                RequestTimingPolicy::eventLevel('/media', SettingsRegistry::SLOW_REQUEST_WARM_UP_SECONDS),
+                RequestTimingPolicy::eventLevel(0.0),
+                RequestTimingPolicy::eventLevel(SettingsRegistry::SLOW_REQUEST_WARM_UP_SECONDS - 0.5),
+                RequestTimingPolicy::eventLevel(SettingsRegistry::SLOW_REQUEST_WARM_UP_SECONDS),
             ],
         );
-    }
-
-    /**
-     * Tabularr's own calls, the background runner's memory release and the Windows tray's
-     * activity poll, are no page a person waited for, so a slow one is a notice and stays off
-     * the Events page. The sixth purge's Events page held four warnings for the release.
-     */
-    public function testTabularrsOwnCallsNeverWarnThatAPageWasSlow(): void
-    {
-        $warm = SettingsRegistry::SLOW_REQUEST_WARM_UP_SECONDS + 60.0;
-
-        self::assertSame(\App\Core\Models\LogLevel::Notice, RequestTimingPolicy::eventLevel(WorkerActivity::RELEASE_PROBE_PATH, $warm));
-        self::assertSame(\App\Core\Models\LogLevel::Notice, RequestTimingPolicy::eventLevel('/ui/system/tray-activity', $warm));
-        self::assertSame(\App\Core\Models\LogLevel::Warning, RequestTimingPolicy::eventLevel('/ui/system/memory/release', $warm), 'The button a person presses still warns.');
     }
 
     /**

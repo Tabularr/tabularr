@@ -86,13 +86,13 @@ final class TitleTagSendStatus
      * are spent, those refused, the last error, and those that wait on a held link with its reason.
      *
      * @param list<int>|null $connectionIds null covers every connection
-     * @return Result<array<int, array{pending: int, failed: int, stuck: int, refused: int, last_error: string, waiting: int, waiting_reason: string}>>
+     * @return Result<array<int, array{pending: int, failed: int, stuck: int, refused: int, last_error: string, connection_id: int, waiting: int, waiting_reason: string}>>
      */
     public function statusByMapping(?array $connectionIds = null): Result
     {
         /* sql-identifier: HeldTagLink builds the held test from the literal alias it is given */
         $fetched = $this->runner->fetchAll(
-            "SELECT p.mapping_id,
+            "SELECT p.mapping_id, m.connection_id,
                     SUM(CASE WHEN p.send_state IN ('waiting', 'sent') THEN 1 ELSE 0 END) AS pending,
                     SUM(CASE WHEN p.send_state IN ('waiting', 'sent') AND COALESCE(p.last_error, '') <> '' AND NOT held.is_held THEN 1 ELSE 0 END) AS failed,
                     SUM(CASE WHEN p.send_state = 'waiting' AND p.attempts >= :max_attempts THEN 1 ELSE 0 END) AS stuck,
@@ -131,6 +131,7 @@ final class TitleTagSendStatus
                 'stuck' => RowCast::int($row['stuck'] ?? null),
                 'refused' => RowCast::int($row['refused'] ?? null),
                 'last_error' => RowCast::string($row['last_error'] ?? null),
+                'connection_id' => RowCast::int($row['connection_id'] ?? null),
                 'waiting' => $waiting,
                 'waiting_reason' => $waiting === 0 ? '' : HeldTagLink::message(
                     RowCast::string($row['tag_label'] ?? null),

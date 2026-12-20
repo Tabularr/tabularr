@@ -533,8 +533,12 @@ warning. [SECURITY.md](SECURITY.md#media-files-nobody-vouches-for) lists the oth
 
 ## When nobody is watching
 
-Closing a player, loading the page again, and leaving the page each send the session's stop,
-which ends ffmpeg at once. A browser that crashes, loses its network, or sleeps sends nothing,
+Closing a player, loading the page again, and leaving the page each send the session's stop. It
+marks the session as canceled, ends ffmpeg, waits only until it has ended, and answers. The segments
+are deleted after the answer, because those of a film of 60 Mbit/s fill 2 GB. `HlsProcessSupervisor`
+ends a program named ffmpeg with `SIGKILL`, because nothing reads the segment it was writing. Any other
+program set as ffmpeg, such as a script that starts it in a container, gets `SIGTERM` first and up to
+200 ms to pass it on, and `SIGKILL` after that. `PosixStop` holds both. A browser that crashes, loses its network, or sleeps sends nothing,
 so the server learns it from silence. Every playlist and segment request touches the session's
 `.hls.alive`, and an open player sends `POST …/hls/{audioTrack}/alive` with the session's query
 every minute, paused or not, which touches it too. The request goes through `fetch()`, which marks
