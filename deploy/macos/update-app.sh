@@ -118,9 +118,9 @@ full_disk() {
     copied="$(du -sk "$STAGED" 2>/dev/null | cut -f1)"
     free="$(df -kP "$PARENT" 2>/dev/null | awk 'NR == 2 { print $4 }')"
     if [ -n "$needed" ] && [ -n "$free" ] && [ $((free + ${copied:-0})) -lt "$needed" ]; then
-        echo "There is not enough free space in $PARENT for the new version, so nothing was installed. It needs $(size_of "$needed"), and $(size_of $((free + ${copied:-0}))) is free. Free up some space, and then choose Install Update again."
+        echo "There is not enough free space in $PARENT for the new version, so nothing was installed. It needs $(size_of "$needed"), and $(size_of $((free + ${copied:-0}))) is free. Free up some space, and then install the update again."
     else
-        case "$1" in *"No space left on device"*) echo "There is not enough free space in $PARENT for the new version, so nothing was installed. Free up some space, and then choose Install Update again." ;; esac
+        case "$1" in *"No space left on device"*) echo "There is not enough free space in $PARENT for the new version, so nothing was installed. Free up some space, and then install the update again." ;; esac
     fi
 }
 

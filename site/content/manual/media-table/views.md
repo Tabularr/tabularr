@@ -203,7 +203,7 @@ When you go to another folder or library, a filter preset can stay or be cleared
 
 ## Selecting rows
 
-Clicking a row opens its details in the media panel, and Ctrl-click or Shift-click adds rows to the selection. [The media panel](the-detail-panel.md) covers what the panel shows for one file, a folder, and a selection.
+Clicking a row opens its details in the media panel, and Ctrl-click, or Cmd-click on a Mac, or Shift-click adds rows to the selection. [The media panel](the-detail-panel.md) covers what the panel shows for one file, a folder, and a selection.
 
 The *Selection* group of the [table options](#the-table-options-menu) has the selection tools:
 

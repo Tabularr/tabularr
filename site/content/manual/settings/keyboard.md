@@ -21,6 +21,8 @@ Come here when a key clashes with your browser, your screen reader, or your habi
 
 The page lists each command under *Navigation*, *Media Table*, *Selection*, *Files*, *Builders*, or *Window*, with its name, what it does, and its keys. A *Desktop App* badge marks a command that only works in the desktop app's window, such as *New Window* and *Reload*, and in a browser it is dimmed.
 
+On a Mac, hold Cmd where this page says Ctrl, and the page in Tabularr shows Cmd there. The space bar and the page keys stay with Ctrl, because Cmd with the space bar opens Spotlight.
+
 | Command | Key on a new install |
 |---|---|
 | *Back*, *Forward* | Alt+Left, Alt+Right, in the desktop app |
@@ -53,7 +55,7 @@ Esc closes the open dialog, menu, or popover, and clears the selection when noth
 
 ## Change a key
 
-*Change* on a row opens a box that records the next key you press, along with any Ctrl, Alt, and Shift you hold. On a Mac, Cmd counts as Ctrl.
+*Change* on a row opens a box that records the next key you press, along with any Ctrl, Alt, and Shift you hold. Your keys are saved once for every computer, so a key you choose on a Mac with Cmd is the same key with Ctrl on Windows and Linux.
 
 | In the box | What it does |
 |---|---|
@@ -64,7 +66,7 @@ Esc closes the open dialog, menu, or popover, and clears the selection when noth
 
 Each change is saved at once, and the list updates every row it affected. *Reset All* in the page header puts every command back to its original keys, after asking.
 
-Some keys can't be used. Alt+F4 belongs to the system, and a browser keeps Ctrl+N, Ctrl+T, Ctrl+W, their Shift versions, Ctrl+Page Up, Ctrl+Page Down, and F11 for itself, so only a desktop app command can have them. Esc and Tab are never recorded.
+Some keys can't be used. Alt+F4 belongs to the system, and a browser keeps Ctrl+N, Ctrl+T, Ctrl+W, their Shift versions, Ctrl+Page Up, Ctrl+Page Down, and F11 for itself, so only a desktop app command can have them. A browser on a Mac also keeps Cmd+Alt+Left and Cmd+Alt+Right. Esc and Tab are never recorded.
 
 ## Pitfalls
 

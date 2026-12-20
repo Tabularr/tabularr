@@ -385,7 +385,7 @@ class UpdateInstaller
         $size = new ByteFormatter();
 
         return sprintf(
-            'There is not enough free space in %s for the update, so nothing was installed. It needs %s, and %s is free. Free up some space, and then choose Install Update again.',
+            'There is not enough free space in %s for the update, so nothing was installed. It needs %s, and %s is free. Free up some space, and then install the update again.',
             LogText::path($directory),
             $size->formatStaged($needed),
             $size->formatStaged((int) $free + $written),

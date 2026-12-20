@@ -8,7 +8,7 @@ namespace App\Web\Config;
  * The spelling of a key combination, which `chordFromEvent()` in `app/shortcuts` builds in the browser.
  *
  * A chord is `Ctrl+Alt+Shift+Key` with each modifier optional and in that order. `Ctrl` stands
- * for Ctrl, or Cmd on a Mac. A letter is upper case, a named key is its `KeyboardEvent.key`
+ * for Ctrl, or Cmd on a Mac, where {@see CommandKey} says what a person reads. A letter is upper case, a named key is its `KeyboardEvent.key`
  * name, and the space bar is `Space`. A punctuation key is the character it types and never carries Shift,
  * because Shift is how the character is typed. Escape and Tab are never a chord, because
  * `app/escape-layers` owns the one and focus moves on the other.
@@ -77,24 +77,27 @@ final class KeyboardChord
     }
 
     /**
-     * The key caps a person reads for a chord in its one spelling, such as `Ctrl` and `Page Down`.
+     * The key caps a person reads for a chord in its one spelling, such as `Ctrl` and `Page Down`,
+     * with the command key of the computer they read it on.
      *
      * @return list<string>
      */
-    public static function keys(string $chord): array
+    public static function keys(string $chord, CommandKey $commandKey): array
     {
         if ($chord === '+') {
             return ['+'];
         }
         $parts = str_ends_with($chord, '++') ? [...explode('+', substr($chord, 0, -2)), '+'] : explode('+', $chord);
 
-        return array_map(static fn(string $part): string => self::KEY_LABELS[$part] ?? $part, $parts);
+        $ctrl = $commandKey->with((string) end($parts))->label();
+
+        return array_map(static fn(string $part): string => $part === 'Ctrl' ? $ctrl : self::KEY_LABELS[$part] ?? $part, $parts);
     }
 
     /** A chord written out for a sentence, such as `Ctrl+Page Down`. */
-    public static function display(string $chord): string
+    public static function display(string $chord, CommandKey $commandKey): string
     {
-        return implode('+', self::keys($chord));
+        return implode('+', self::keys($chord, $commandKey));
     }
 
     private static function modifier(string $part): ?string

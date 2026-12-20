@@ -19,6 +19,7 @@ use App\MediaTable\Fields\MediaTableMetadata;
 use App\Realtime\Mercure\MercureEvents;
 use App\Realtime\Mercure\MercureTopics;
 use App\Web\Config\AppDestination;
+use App\Web\Config\CommandKey;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
@@ -87,7 +88,7 @@ $__thinScrollbars = ($thinScrollbars ?? true) ? '1' : '0';
 $__titleTagStyle = ($titleTagStyle ?? 'simple') === 'colorful' ? 'colorful' : 'simple';
 ?>
 <html lang="en" data-theme="<?= $__theme; ?>" data-thin-scrollbars="<?= $__thinScrollbars; ?>"
-      data-tag-style="<?= $__titleTagStyle; ?>"
+      data-tag-style="<?= $__titleTagStyle; ?>" data-command-key="<?= ViewEscape::escape(CommandKey::current()->label()) ?>"
       class="<?= $__hostClasses; ?>">
 <head>
     <meta charset="utf-8">

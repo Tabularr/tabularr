@@ -29,6 +29,7 @@ import {
     rowIdOf,
 } from "app/selection-model";
 // A drag carries the whole selection, which the model holds and the DOM does not.
+import {commandKey} from "app/key-caps";
 import {SELECTION_PATHS_MAX, fileCount, rootsAmong, selectionEntries} from "app/selection-paths";
 import {appState} from "app/state";
 // The drag highlights the row it carries without checking it. See focusOnlyThisRow().
@@ -135,7 +136,7 @@ function dragEntriesFor(row) {
         return {
             entries: [],
             refusal: `${fileCount(unknownIds.length)} in the selection ${unknownIds.length === 1 ? "is" : "are"} `
-                + "not loaded in the table, so nothing was dragged. Use Ctrl+C or Ctrl+X to copy or move "
+                + `not loaded in the table, so nothing was dragged. Use ${commandKey()}+C or ${commandKey()}+X to copy or move `
                 + "the whole selection.",
         };
     }

@@ -24,6 +24,21 @@ final class KeyCapsTest extends TestCase
         );
     }
 
+    public function testAPersonOnAMacReadsCmd(): void
+    {
+        $before = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        $_SERVER['HTTP_USER_AGENT'] = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)';
+        try {
+            self::assertStringContainsString('<kbd class="key-caps-key">Cmd</kbd>', KeyCaps::html(['Ctrl+A']));
+            self::assertStringContainsString('<kbd class="key-caps-key">Ctrl</kbd>', KeyCaps::html(['Ctrl+Space']));
+        } finally {
+            unset($_SERVER['HTTP_USER_AGENT']);
+            if ($before !== null) {
+                $_SERVER['HTTP_USER_AGENT'] = $before;
+            }
+        }
+    }
+
     public function testTwoChordsHaveOrBetween(): void
     {
         self::assertSame(

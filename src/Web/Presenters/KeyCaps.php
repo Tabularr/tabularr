@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Presenters;
 
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardChord;
 
 /**
  * The key caps of a command's keys, such as `Ctrl` + `A` or `Del`, from chords in the spelling
- * {@see KeyboardChord} defines.
+ * {@see KeyboardChord} defines, with `Cmd` in place of `Ctrl` for a person on a Mac.
  *
  * Settings → Keyboard and the shortcuts dialog draw keys through it, and `app/settings-keyboard`
  * builds the same markup for the key the capture popover records.
@@ -28,12 +29,13 @@ final readonly class KeyCaps
         }
 
         $html = '';
+        $commandKey = CommandKey::current();
         foreach ($chords as $index => $chord) {
             if ($index > 0) {
                 $html .= '<span class="key-caps-or">or</span>';
             }
             $html .= '<span class="key-caps-chord">';
-            foreach (KeyboardChord::keys($chord) as $position => $key) {
+            foreach (KeyboardChord::keys($chord, $commandKey) as $position => $key) {
                 if ($position > 0) {
                     $html .= '<span class="key-caps-plus" aria-hidden="true">+</span>';
                 }

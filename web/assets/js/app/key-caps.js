@@ -7,6 +7,43 @@
  * leaves out Escape, which is never a chord and which only `app/escape-layers` may name.
  */
 
+/** The keys a Mac or its browsers keep when Cmd is held, which `KeyboardChordTest` holds equal to `App\Web\Config\CommandKey`. */
+export const KEPT_BY_A_MAC = Object.freeze(["Space", "`", "Q", "H", "M", "PageUp", "PageDown"]);
+
+/**
+ * The key a person holds for a command, `Cmd` on a Mac and `Ctrl` everywhere else.
+ *
+ * `App\Web\Config\CommandKey` decides it for the page from the browser's computer, and the
+ * layout writes it on the root element, so a text drawn here names the same key as one the
+ * server drew. A script that names the key in a text calls this and never writes the key itself.
+ *
+ * @param {Document} [doc]
+ * @returns {"Ctrl"|"Cmd"}
+ */
+export function commandKey(doc = document) {
+    return doc.documentElement.dataset.commandKey === "Cmd" ? "Cmd" : "Ctrl";
+}
+
+/**
+ * The key {@link commandKey} names, as `aria-keyshortcuts` spells it.
+ *
+ * @returns {"Control"|"Meta"}
+ */
+export function ariaCommandKey() {
+    return commandKey() === "Cmd" ? "Meta" : "Control";
+}
+
+/**
+ * Says whether a press or a click holds the key {@link commandKey} names. Ctrl counts on a Mac too,
+ * and the Windows or Super key never counts, because it belongs to the system.
+ *
+ * @param {KeyboardEvent|MouseEvent} event
+ * @returns {boolean}
+ */
+export function commandHeld(event) {
+    return event.ctrlKey || (event.metaKey && commandKey() === "Cmd");
+}
+
 /** @type {Readonly<Record<string, string>>} The key caps whose label differs from the key's name. */
 export const KEY_LABELS = Object.freeze({
     "ArrowUp": "Up",
@@ -21,7 +58,7 @@ export const KEY_LABELS = Object.freeze({
 });
 
 /**
- * The key caps of a chord in its one spelling, in order.
+ * The key caps of a chord in its one spelling, in order, with the command key of this computer.
  *
  * @param {string} chord such as `Ctrl+PageDown`, or `Ctrl++` for the plus key
  * @returns {string[]}
@@ -32,7 +69,9 @@ export function chordKeys(chord) {
     }
     const parts = chord.endsWith("++") ? [...chord.slice(0, -2).split("+"), "+"] : chord.split("+");
 
-    return parts.map((part) => KEY_LABELS[part] ?? part);
+    const ctrl = KEPT_BY_A_MAC.includes(String(parts.at(-1))) ? "Ctrl" : commandKey();
+
+    return parts.map((part) => (part === "Ctrl" ? ctrl : KEY_LABELS[part] ?? part));
 }
 
 /**

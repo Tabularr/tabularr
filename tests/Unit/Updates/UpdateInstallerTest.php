@@ -190,7 +190,7 @@ final class UpdateInstallerTest extends TestCase
 
         $folder = str_replace('\\', '/', $this->installer()->stagingDirectory());
         self::assertSame(
-            "There is not enough free space in {$folder} for the update, so nothing was installed. It needs 214 MB, and 160 MB is free. Free up some space, and then choose Install Update again.",
+            "There is not enough free space in {$folder} for the update, so nothing was installed. It needs 214 MB, and 160 MB is free. Free up some space, and then install the update again.",
             str_replace('\\', '/', $download(159 * 1048576)),
         );
         self::assertStringContainsString('Failure writing output to destination', $download(900 * 1048576));

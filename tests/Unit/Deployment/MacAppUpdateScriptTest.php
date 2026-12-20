@@ -138,8 +138,8 @@ final class MacAppUpdateScriptTest extends TestCase
      */
     public static function fullDisks(): iterable
     {
-        yield 'ditto leaves files out and says nothing' => ['', '1', 'There is not enough free space in %s for the new version, so nothing was installed. It needs 640 MB, and 160 MB is free. Free up some space, and then choose Install Update again.'];
-        yield 'ditto says so' => ['No space left on device', '0', 'There is not enough free space in %s for the new version, so nothing was installed. It needs 640 MB, and 160 MB is free. Free up some space, and then choose Install Update again.'];
+        yield 'ditto leaves files out and says nothing' => ['', '1', 'There is not enough free space in %s for the new version, so nothing was installed. It needs 640 MB, and 160 MB is free. Free up some space, and then install the update again.'];
+        yield 'ditto says so' => ['No space left on device', '0', 'There is not enough free space in %s for the new version, so nothing was installed. It needs 640 MB, and 160 MB is free. Free up some space, and then install the update again.'];
     }
 
     #[DataProvider('fullDisks')]
@@ -160,7 +160,7 @@ final class MacAppUpdateScriptTest extends TestCase
         $this->standIns();
 
         self::assertSame(
-            [3, "refused\r\nThere is not enough free space in " . $this->root . '/Applications for the new version, so nothing was installed. Free up some space, and then choose Install Update again.'],
+            [3, "refused\r\nThere is not enough free space in " . $this->root . '/Applications for the new version, so nothing was installed. Free up some space, and then install the update again.'],
             $this->refusal(),
         );
     }

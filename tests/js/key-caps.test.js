@@ -7,9 +7,9 @@
  * Mirrors: web/assets/js/app/key-caps.js
  */
 
-import {describe, expect, it} from "vitest";
+import {afterEach, describe, expect, it} from "vitest";
 
-import {chordKeys, chordText, keyCapsElement} from "app/key-caps";
+import {ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement} from "app/key-caps";
 
 describe("reading a chord", () => {
     it("labels the named keys a person reads differently", () => {
@@ -29,6 +29,28 @@ describe("reading a chord", () => {
     it("writes a chord out for a menu", () => {
         expect(chordText("Ctrl+PageUp")).toBe("Ctrl+Page Up");
         expect(chordText("ContextMenu")).toBe("Menu");
+    });
+});
+
+describe("the key of the computer the browser runs on", () => {
+    afterEach(() => {
+        delete document.documentElement.dataset.commandKey;
+    });
+
+    it("is the one the server wrote on the page, and Ctrl when it wrote none", () => {
+        expect(commandKey()).toBe("Ctrl");
+        expect(ariaCommandKey()).toBe("Control");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(commandKey()).toBe("Cmd");
+        expect(ariaCommandKey()).toBe("Meta");
+    });
+
+    it("is named in every chord but one a Mac keeps for itself", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(chordText("Ctrl+Shift+A")).toBe("Cmd+Shift+A");
+        expect(chordKeys("Ctrl++")).toEqual(["Cmd", "+"]);
+        expect(chordText("Ctrl+Space")).toBe("Ctrl+Space");
+        expect(chordText("F2")).toBe("F2");
     });
 });
 

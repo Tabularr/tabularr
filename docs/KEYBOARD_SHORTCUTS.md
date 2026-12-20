@@ -4,6 +4,7 @@ covers:
   - src/Web/Config/KeyboardShortcutGroup.php
   - src/Web/Config/KeyboardShortcutScope.php
   - src/Web/Config/KeyboardShortcutSurface.php
+  - src/Web/Config/CommandKey.php
   - src/Web/Config/KeyboardChord.php
   - src/Web/Config/KeyboardKeyClaims.php
   - src/Web/Services/KeyboardShortcuts
@@ -113,13 +114,17 @@ optional.
 `KeyboardChord::normalize()` checks and normalizes a chord on the server, and
 `chordFromEvent()` builds one from a key event.
 
-- Cmd reads as Ctrl on a Mac. Elsewhere a press holding the Windows or Super key spells no
+- Cmd reads as Ctrl on a Mac, and the chord keeps the spelling `Ctrl`, so the saved keys are the
+  same on every computer. What a person reads there says Cmd, which `CommandKey` decides. See
+  CODING_STANDARDS "The key a command is held with". Elsewhere a press holding the Windows or Super key spells no
   chord, because a chord that dropped the key would run a plain-key binding.
 - AltGr, which Windows reports as Ctrl and Alt together, reads as neither, because it types a
   character.
 - With Ctrl or Alt held, a letter key on a non-Latin layout takes the Latin letter of
   `KeyboardEvent.code`, so Ctrl+C copies on a Russian keyboard. A Latin layout keeps its own
   letter.
+- Option on a Mac types another character on most keys, such as a not sign on L, so with it a
+  letter, a digit, or the space bar is read from `KeyboardEvent.code`.
 
 ## Stored bindings
 
@@ -180,6 +185,13 @@ reach the page first and can be taken, though people expect the browser's behavi
 | Reserved by a browser | Ctrl+N, Ctrl+T, and Ctrl+W, each with or without Shift, Ctrl+Page Up, Ctrl+Page Down, F11 | Refused, except for a desktop command |
 | Owned by a browser | Ctrl+F, F3, Ctrl+P, Ctrl+S, Ctrl+D, Ctrl+L, F6, Ctrl+K, Ctrl+H, Ctrl+J, Ctrl+R, F5, Ctrl+Shift+R, Ctrl+U, F1, F7, F10, F12, Ctrl+Shift+I, Ctrl with plus, equals, minus, or 0, Alt+Left, Alt+Right | Allowed with a warning |
 | Never a chord | Escape, which `app/escape-layers` owns, and Tab, which moves focus | Not recorded |
+
+The browsers of a Mac use other keys for some of these, so a person there is warned from a list of
+their own, with Ctrl+Y for History and Ctrl+[ and Ctrl+Left for Back, and without the function
+keys. `KeyboardKeyClaims` holds it in the same spelling. The saved keys are the same on every
+computer, so a key refused elsewhere is refused on a Mac too, and the text then says it belongs to
+Windows and Linux. A Mac's browser also keeps Ctrl+Alt+Left and Ctrl+Alt+Right for its tabs, which
+are refused on a Mac alone.
 
 The desktop app's window has no tabs, so a desktop command may take a key a browser reserves.
 Ctrl+F stays the browser's find in page on both surfaces, and `/` is the app's search.

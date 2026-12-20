@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardChord;
 use App\Web\Config\KeyboardKeyClaims;
 use App\Web\Config\KeyboardShortcut;
@@ -82,17 +83,18 @@ final class SettingsKeyboardController
             return Response::json(['ok' => true, 'chord' => '', 'keys' => [], 'refusal' => 'That key cannot be bound.', 'warning' => null, 'moves' => null]);
         }
 
+        $commandKey = CommandKey::current();
         $holders = $this->bindings->holders($command, $chord);
-        $moves = $holders === [] ? null : KeyboardChord::display($chord) . ' runs '
+        $moves = $holders === [] ? null : KeyboardChord::display($chord, $commandKey) . ' runs '
             . implode(' and ', array_map(static fn(KeyboardShortcut $holder): string => $holder->label(), $holders))
             . '. Saving moves it to ' . $command->label() . '.';
 
         return Response::json([
             'ok'      => true,
             'chord'   => $chord,
-            'keys'    => KeyboardChord::keys($chord),
-            'refusal' => KeyboardKeyClaims::refusal($chord, $command->surface()),
-            'warning' => KeyboardKeyClaims::warning($chord),
+            'keys'    => KeyboardChord::keys($chord, $commandKey),
+            'refusal' => KeyboardKeyClaims::refusal($chord, $command->surface(), $commandKey),
+            'warning' => KeyboardKeyClaims::warning($chord, $commandKey),
             'moves'   => $moves,
         ]);
     }
