@@ -1367,12 +1367,12 @@ All notable changes to this project are documented here. The format follows
   minutes for them. Tabularr now sends the library scan of such a folder, for a series and for a
   movie. Emby can read that folder in the smaller library alone, so Emby is also sent one library
   scan of the library that holds the series or movie among others, at the end of the run.
-- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server
-  that Tabularr did not ask for a library scan.** A media server whose connection has Scan
-  Requests set to Off, or that refused the library scan, does not read a rename by itself, and the task waited for it three times. It now puts back
-  the marks on the other servers, and its closing line names the server it left out, the reason,
-  and what to do. The watch history stays saved, and Tabularr puts it back by itself after you
-  scan the library in that server.
+- **Tasks — Restore Watch History After Renames no longer waits 30 minutes for a media server that
+  Tabularr did not ask for a library scan.** A media server whose connection has Scan Requests set
+  to Off, or that refused the library scan, does not read a rename by itself, and the task waited
+  for it three times. It now puts back the marks on the other servers, and its closing line names
+  the server it left out, the reason, and what to do. The watch history stays saved, and Tabularr
+  puts it back by itself after you scan the library in that server.
 - **Connections — Restore Watch History After Renames puts back the marks of a series that two Emby
   libraries hold.** The task took such a series for one that the two libraries show in two episode
   orders, looked for its old items, which Emby had replaced, and said that the marks were left out
