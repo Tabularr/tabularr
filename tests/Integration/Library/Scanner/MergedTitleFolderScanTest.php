@@ -462,12 +462,14 @@ final class MergedTitleFolderScanTest extends TestCase
         return $stats;
     }
 
+    /** Writes a file with bytes of its own and a modified time no earlier write had, so a scan sees that a second write changed it. */
     private function writeAt(string $path): string
     {
         if (!is_dir(dirname($path))) {
             mkdir(dirname($path), 0777, true);
         }
         file_put_contents($path, $path . '#' . (++$this->contentSerial) . str_repeat('.', 64));
+        touch($path, time() - 3600 + $this->contentSerial);
 
         return $path;
     }

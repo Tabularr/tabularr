@@ -764,8 +764,8 @@ without the column. Renaming a column rewrites the triggers by itself.
 
 `V367RunInputs` moves each stored run's list of files, its plan, and a waiting scan's watched files
 from its row of `jobs` to `job_inputs`, which TASK_ENGINE.md "Execution flow" describes, and writes
-`target_count` and `has_plan` on the run. The runs move in order of their id, in groups of at most 200
-runs or 16 MB, each in a transaction of its own that writes the new rows and empties the old columns,
+`target_count` and `has_plan` on the run. The oldest run moves first, in groups of at most 200 runs
+or 16 MB, each in a transaction of its own that writes the new rows and empties the old columns,
 so one plan of 30 MB and thousands of runs both move with little memory. A step that is stopped partway
 leaves every run whole in one of the two places, and the next start moves the rest. A list or a plan
 that is not valid JSON moves as it is, so its run says that it is damaged.
