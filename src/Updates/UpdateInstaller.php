@@ -18,6 +18,8 @@ use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
+use App\Core\Process\ProcessIdentity;
+use App\Core\Process\ProcessPresence;
 use App\Core\ReleaseFile;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\NameMark;
@@ -73,6 +75,9 @@ class UpdateInstaller
     /** The Mac app update script's log, in {@see stagingDirectory()}. */
     private const string MAC_LOG_FILE = AppDataRoot::UPDATE_MAC_APP_LOG;
 
+    /** Which Mac app update script runs and the release it installs, in {@see stagingDirectory()}, which {@see updateUnderway()} reads. */
+    private const string MAC_RUN_FILE = AppDataRoot::UPDATE_MAC_APP_RUN;
+
     /** How long to wait for Setup's outcome. Its checks take seconds, or a minute over a very large data folder. */
     private const int OUTCOME_WAIT_SECONDS = 900;
 
@@ -89,9 +94,18 @@ class UpdateInstaller
     /** @var \Closure(string): (float|false) */
     private readonly \Closure $freeSpace;
 
+    /** @var \Closure(int): ?bool */
+    private readonly \Closure $isAlive;
+
+    /** @var \Closure(int): ?string */
+    private readonly \Closure $startMarkOf;
+
     /**
      * @param HostPlatform|null $platform The host this runs on, or null to ask this one.
      * @param ?\Closure(string): (float|false) $freeSpace The free space of a folder's disk, `disk_free_space()` by default.
+     * @param ?\Closure(int): ?bool $isAlive Whether a pid runs, {@see ProcessUtils::isAlive()} by default.
+     * @param ?\Closure(int): ?string $startMarkOf A pid's start mark, {@see ProcessUtils::startMarkBySpawning()} by default,
+     *        which reads it on macOS, where no other probe does.
      */
     public function __construct(
         private readonly HttpClient         $httpClient,
@@ -103,8 +117,12 @@ class UpdateInstaller
         private readonly ?HostPlatform      $platform = null,
         private readonly WindowsTrayUpdate  $tray = new WindowsTrayUpdate(),
         ?\Closure                            $freeSpace = null,
+        ?\Closure                            $isAlive = null,
+        ?\Closure                            $startMarkOf = null,
     ) {
         $this->freeSpace = $freeSpace ?? static fn(string $folder): float|false => @disk_free_space($folder);
+        $this->isAlive = $isAlive ?? ProcessUtils::isAlive(...);
+        $this->startMarkOf = $startMarkOf ?? ProcessUtils::startMarkBySpawning(...);
     }
 
     /** How this installation installs a release when a person chooses Install Update. */
@@ -123,21 +141,55 @@ class UpdateInstaller
     }
 
     /**
-     * Whether the release is in its place already though this server still runs the old version.
+     * Whether the release is in its place already, or on its way there, though this server still
+     * runs the old version.
      *
      * Only the Mac app is replaced before its server stops: update-app.sh swaps the app and opens
      * it, and the old server answers until the new one does. A second Install Update, pressed while
      * the first ran, then runs in the old server, which would install the same release again and
-     * close the window the first one opened. Windows Setup and the Linux package manager stop the
-     * server before they replace it, so a run left behind runs in the new server, which is current.
+     * close the window the first one opened. It starts as soon as the first run reads the script's
+     * checked outcome, about 20 seconds before the script swaps the app, so the release the script
+     * still installs, {@see updateUnderway()}, counts as installed too. Windows Setup and the Linux
+     * package manager stop the server before they replace it, so a run left behind runs in the new
+     * server, which is current.
      */
     public function installedAlready(Release $release): bool
     {
+        if ($this->route() !== UpdateRoute::MacApp) {
+            return false;
+        }
+        if ($this->updateUnderway() === $release->version) {
+            return true;
+        }
         $numbers = explode('-', $release->version, 2)[0];
 
-        return $this->route() === UpdateRoute::MacApp
-            && substr_count($numbers, '.') === 3
-            && $this->macApp->appVersion() === $numbers;
+        return substr_count($numbers, '.') === 3 && $this->macApp->appVersion() === $numbers;
+    }
+
+    /**
+     * The release the Mac app's update script that this server started is installing, while that
+     * script runs, or null.
+     *
+     * The script lives until it has put the new app in its place and opened it, so while it runs
+     * the release is on its way, whether or not it has written its outcome yet. A script that ended
+     * either put the app in place, which {@see installedAlready()} reads from the app itself, or
+     * failed, and then nothing is underway. A script an earlier version of the server started is
+     * over, because this server is the version it left, and a pid another process has now is not
+     * the script, which the start mark tells.
+     */
+    public function updateUnderway(): ?string
+    {
+        if ($this->route() !== UpdateRoute::MacApp) {
+            return null;
+        }
+        $text = @file_get_contents($this->stagingDirectory() . DIRECTORY_SEPARATOR . self::MAC_RUN_FILE);
+        $lines = is_string($text) ? explode("\n", $text) : [];
+        if (count($lines) < 4 || !ctype_digit($lines[0]) || $lines[2] !== AppVersion::full() || $lines[3] === '') {
+            return null;
+        }
+        $script = new ProcessIdentity((int) $lines[0], $lines[1]);
+
+        return $script->presence($this->isAlive, $this->startMarkOf) === ProcessPresence::Gone ? null : $lines[3];
     }
 
     /**
@@ -520,6 +572,15 @@ class UpdateInstaller
         if ($spawn->isFailure()) {
             return Result::commandFailure($spawn->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
+
+        // Best effort: without the record, a second Install Update finds the release only once
+        // the script has put the app in its place.
+        $script = ProcessIdentity::of((int) $spawn->getValue(), $this->startMarkOf);
+        @file_put_contents(
+            $this->stagingDirectory() . DIRECTORY_SEPARATOR . self::MAC_RUN_FILE,
+            implode("\n", [$script->pid, $script->startMark, AppVersion::full(), $version]) . "\n",
+            LOCK_EX,
+        );
 
         return $spawn;
     }

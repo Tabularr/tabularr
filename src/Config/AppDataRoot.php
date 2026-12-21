@@ -232,6 +232,7 @@ final class AppDataRoot
     public const string UPDATE_OUTCOME_PREFIX = 'setup-outcome-';
     public const string UPDATE_SETUP_LOG = 'setup.log';
     public const string UPDATE_MAC_APP_LOG = 'update-app.log';
+    public const string UPDATE_MAC_APP_RUN = 'update-app.run';
 
     /** The file a Windows spawn writes its child's output to beside the child's log, which it then adds to the log. */
     public const string SPAWN_OUTPUT_SUFFIX = '.{hex:16}.part';
@@ -434,7 +435,7 @@ final class AppDataRoot
         'text' => ['files' => [self::LOCK_SUFFIX, '{name}.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)[.styling][.{hex}.tmp]']],
         'updates' => [
             'files' => [
-                self::UPDATE_DOWNLOAD_PREFIX . '{name}(-setup.exe|.dmg)[.part]', self::UPDATE_SETUP_LOG, self::UPDATE_MAC_APP_LOG,
+                self::UPDATE_DOWNLOAD_PREFIX . '{name}(-setup.exe|.dmg)[.part]', self::UPDATE_SETUP_LOG, self::UPDATE_MAC_APP_LOG, self::UPDATE_MAC_APP_RUN,
                 self::UPDATE_OUTCOME_PREFIX . '{name}.txt[.new]', self::ROOT_UPDATE_REQUEST,
             ],
             'folders' => [self::TRAY_UPDATE_FOLDER => 'tray'],

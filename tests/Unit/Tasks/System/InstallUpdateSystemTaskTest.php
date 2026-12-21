@@ -365,6 +365,47 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertSame(['running', 100, $message, null, 'info'], end($events));
     }
 
+    /**
+     * A second Install Update of a newer release than the one the update script still installs runs
+     * in the old server too, which the script is about to stop. It queues Install Update again for
+     * after the new app has started, whose server installs the newer release.
+     */
+    public function testANewerReleaseIsInstalledOnceTheReleaseUnderwayHasStarted(): void
+    {
+        $this->route = UpdateRoute::MacApp;
+        $this->installer->method('updateUnderway')->willReturn('9.9.8-beta');
+        $this->installer->expects(self::never())->method('download');
+        $this->installer->expects(self::never())->method('launch');
+        $tasks = $this->createMock(\App\Tasks\Execution\TaskHandler::class);
+        $tasks->expects(self::once())->method('launchDelayed')
+            ->with(['task_key' => TaskKeys::of(InstallUpdateSystemTask::class), 'trigger_source' => 'manual'], InstallUpdateSystemTask::AFTER_THE_UPDATE_SECONDS)
+            ->willReturn(Result::successWithArray(['job_id' => 2], 'queued'));
+        $events = [];
+
+        $result = $this->task(taskHandler: $tasks)->execute($this->context(), $this->recordingReporter($events));
+
+        $message = 'Tabularr 9.9.8-beta is being installed, so Install Update runs again in a minute and installs 9.9.9-beta once Tabularr has started on 9.9.8-beta.';
+        self::assertSame([ResultStatus::Success, $message], [$result->getStatus(), $result->getMessage()]);
+        self::assertSame(['running', 100, $message, null, 'info'], end($events));
+    }
+
+    /** A run that cannot queue Install Update again asks the person to choose it again. */
+    public function testANewerReleaseThatCannotBeQueuedAgainIsLeftToThePerson(): void
+    {
+        $this->route = UpdateRoute::MacApp;
+        $this->installer->method('updateUnderway')->willReturn('9.9.8-beta');
+        $this->installer->expects(self::never())->method('launch');
+        $tasks = self::createStub(\App\Tasks\Execution\TaskHandler::class);
+        $tasks->method('launchDelayed')->willReturn(Result::databaseFailure('The database is locked.'));
+
+        $result = $this->task(taskHandler: $tasks)->execute($this->context(), self::createStub(TaskProgressReporter::class));
+
+        self::assertSame(
+            [ResultStatus::Success, NameMark::fromStars('Tabularr 9.9.8-beta is being installed, so 9.9.9-beta was not installed. Choose *Install Update* again once Tabularr has started on 9.9.8-beta.')],
+            [$result->getStatus(), $result->getMessage()],
+        );
+    }
+
     // Refusals
 
     public function testANonWindowsInstallRefusesBeforeAnythingElse(): void
@@ -852,7 +893,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
         $this->installer->method('awaitTray')->willReturn(['started' => '', 'lines' => ['No one is signed in to Windows with the Tabularr tray icon running, so nobody could be asked to allow the installer.']]);
     }
 
-    private function task(?\App\Tasks\Execution\TaskDeadline $deadline = null): InstallUpdateSystemTask
+    private function task(?\App\Tasks\Execution\TaskDeadline $deadline = null, ?\App\Tasks\Execution\TaskHandler $taskHandler = null): InstallUpdateSystemTask
     {
         $logger = new SpyLogger();
         $resultHandler = new ResultHandler($logger);
@@ -886,6 +927,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
             $resultHandler,
             new RunningTaskInspector($this->taskQueue, new TaskRegistry(), $resultHandler),
             deadline: $deadline ?? new \App\Tasks\Execution\TaskDeadline(new \Tests\Support\Clock\SettableMonotonicClock()),
+            taskHandler: $taskHandler,
         );
     }
 

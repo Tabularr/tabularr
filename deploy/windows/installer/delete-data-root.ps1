@@ -426,7 +426,7 @@ $TabularrDataKinds = @{
     'uploads' = @{ Files = '(upload\-[0-9a-f]{32}\-\d+\.upload(\.complete)?)' }
     'texts' = @{ Files = '(\.queue\-lock|\.worker\-\d+\.lock|\.worker\-\d+\.reserved)'; Dirs = @(, @('\d+\-\d+\-\d+', 'text')) }
     'text' = @{ Files = '(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' }
-    'updates' = @{ Files = '(Tabularr\-[A-Za-z0-9._-]+(\-setup\.exe|\.dmg)(\.part)?|setup\.log|update\-app\.log|setup\-outcome\-[A-Za-z0-9._-]+\.txt(\.new)?|root\-update\-request)'; Own = @{ 'tray' = 'tray' } }
+    'updates' = @{ Files = '(Tabularr\-[A-Za-z0-9._-]+(\-setup\.exe|\.dmg)(\.part)?|setup\.log|update\-app\.log|update\-app\.run|setup\-outcome\-[A-Za-z0-9._-]+\.txt(\.new)?|root\-update\-request)'; Own = @{ 'tray' = 'tray' } }
     'tray' = @{ Files = '(request\.txt(\.new)?|claim\-[0-9a-f]{32}\.txt|answer\-[0-9a-f]{32}\-\d+\-S\-[0-9-]+\.txt)' }
     'caddy' = @{ Files = '(autosave\.json|instance\.uuid|last_clean\.json|mercure\.db(\.lock)?)'; Own = @{ 'locks' = 'caddylocks' } }
     'caddylocks' = @{ Files = '([A-Za-z0-9._-]+\.lock)' }
