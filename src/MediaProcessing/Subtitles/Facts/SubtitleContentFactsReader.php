@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Facts;
 
 use App\Core\Models\ReaderMessage;
-use App\Core\Utils\ListWords;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageEvidence;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
@@ -84,7 +83,7 @@ final readonly class SubtitleContentFactsReader
                 null,
                 null,
                 null,
-                'The cleaner works on SRT and ASS subtitles, so it was not run on this subtitle.',
+                'The cleaner works on ' . SubtitleFormat::cleanableNames('and') . ' subtitles, so it was not run on this subtitle.',
                 'Tabularr reads the cues of SRT, ASS, SSA, and WebVTT subtitles, and this subtitle is a .' . $extension . ' file.',
             );
         }
@@ -179,9 +178,7 @@ final readonly class SubtitleContentFactsReader
         // too, so a row never promises a clean that no Clean action runs on its subtitle.
         $format = SubtitleFormat::fromExtension($extension);
         if (!$format->canClean()) {
-            $cleaned = array_map(static fn(string $cleanable): string => SubtitleFormat::fromExtension($cleanable)->label(), SubtitleFormat::cleanableExtensions());
-
-            return [null, 'The cleaner works on ' . ListWords::joined($cleaned) . ' subtitles, so it was not run on this ' . $format->label() . ' subtitle.', [], [], []];
+            return [null, 'The cleaner works on ' . SubtitleFormat::cleanableNames('and') . ' subtitles, so it was not run on this ' . $format->label() . ' subtitle.', [], [], []];
         }
         $name = 'subtitle.' . $extension;
         $ads = $this->cleanPreview->fromText($text, $name, SubtitleCleaningOptions::fromValues([...SubFixerTaskOptionsMapper::CLEANING_DEFAULTS, SubFixerTaskOptionsMapper::CLEANING_LANGUAGES_OPTION => []]));

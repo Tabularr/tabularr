@@ -12,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
@@ -24,9 +25,6 @@ use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
  */
 final readonly class CueListLoader
 {
-    /** The extension each readable format is parsed as. */
-    private const array PARSED_AS = ['srt' => 'srt', 'vtt' => 'vtt', 'ass' => 'ass', 'ssa' => 'ass'];
-
     public function __construct(
         private SubtitleParser $parser,
         private SubtitleTextNormalizer $normalizer,
@@ -38,7 +36,7 @@ final readonly class CueListLoader
     /** Whether a file with this extension can be read into cues. */
     public static function canRead(string $extension): bool
     {
-        return isset(self::PARSED_AS[strtolower(ltrim($extension, '.'))]);
+        return SubtitleFormat::fromExtension($extension)->parsedAs() !== '';
     }
 
     /**
@@ -69,8 +67,8 @@ final readonly class CueListLoader
      */
     public function fromText(string $text, string $extension, string $name = 'subtitle'): Result
     {
-        $parsedAs = self::PARSED_AS[strtolower(ltrim($extension, '.'))] ?? null;
-        if ($parsedAs === null) {
+        $parsedAs = SubtitleFormat::fromExtension($extension)->parsedAs();
+        if ($parsedAs === '') {
             return Result::invalidFileExtensionFailure('Cannot read cues from a .' . $extension . ' file.')->withCategory(LogCategory::forClass(self::class));
         }
 
