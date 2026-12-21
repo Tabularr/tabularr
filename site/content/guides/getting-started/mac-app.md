@@ -168,7 +168,9 @@ Your settings and databases stay in `~/Library/Application Support/Tabularr`, so
 
 ### Remove everything
 
-To leave nothing behind, choose *Shut Down* and quit Tabularr as above, but leave it in Applications until the end, because the command that deletes your data is inside it. Run these in Terminal in this order, then drag Tabularr to the Trash and empty the Trash:
+To leave nothing behind, choose *Shut Down* and quit Tabularr as above, but leave it in Applications until the end, because the command that deletes your data is inside it. If you moved Tabularr to the Trash already, put it back in Applications first: open the Trash, select Tabularr, and choose *Put Back* from the File menu. It does not open by itself, so the server stays stopped.
+
+Run these in Terminal in this order, then drag Tabularr to the Trash and empty the Trash:
 
 ```console title="Terminal"
 $ launchctl bootout gui/$(id -u)/com.tabularr.tabularr.server
@@ -191,8 +193,6 @@ The first two lines stop the server's background service and remove it with Tabu
 The two `tccutil` lines forget your answers about protected folders, disks, and shares, so Files & Folders in System Settings no longer lists Tabularr. They come before the `bash` line because macOS finds the server's name through a file in the data folder, which that line deletes, and once it is gone it answers `No such bundle identifier`. If you also run the server with [Homebrew](homebrew-on-a-mac.md), skip the `launchctl`, `rm -f`, and first `tccutil` lines, because Homebrew's server uses the same service, and its answers are kept under the same name, so the line would forget them too.
 
 The `bash` line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded, and cannot be undone. It deletes only what Tabularr made in `~/Library/Application Support/Tabularr`, so a file you put there yourself stays, and it lists each one it left. It also lists any folder where you had Tabularr keep its database, backups, or other data outside that folder, and deletes nothing in it. The `rm` lines then delete the window's own settings, cache, and web storage. `defaults delete` clears the window's preferences, and says `Domain ... not found` when there are none, and the last line deletes the empty file it leaves.
-
-If you moved Tabularr to the Trash already, put it back in Applications first: open the Trash, select Tabularr, and choose *Put Back* from the File menu. It does not open by itself, so the server stays stopped.
 
 <!-- fold What do `bash`, `cd`, and `rm -rf` do? -->
 
