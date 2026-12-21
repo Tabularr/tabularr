@@ -305,7 +305,7 @@ final class ConvertAssToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English or Middle English ASS subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English ASS subtitle', $this->unchangedSummary($result));
         self::assertIsArray($capturedFilters);
         self::assertSame(['ass'], $capturedFilters['ext']);
         self::assertSame(['en', 'enm'], $capturedFilters['language']);
@@ -437,7 +437,7 @@ final class ConvertAssToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English or Middle English ASS subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English ASS subtitle', $this->unchangedSummary($result));
     }
 
     public function testCustomLanguagesOptionReachesTheFilter(): void
@@ -587,7 +587,7 @@ final class ConvertAssToSrtTest extends TestCase
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
         self::assertTrue($outcome->changed);
-        self::assertStringContainsString('Tabularr picked subtitle 2 (English, ASS), because the run works on English or Middle English tracks in ASS and it is at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
+        self::assertStringContainsString('Tabularr picked subtitle 2 (English, ASS), because the run works on English tracks in ASS and it is at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
         self::assertStringContainsString('Tabularr did not pick subtitle 4 (English, ASS), because it is not at position 2, which Required Track Positions names.', $outcome->report->toLogLine());
     }
 

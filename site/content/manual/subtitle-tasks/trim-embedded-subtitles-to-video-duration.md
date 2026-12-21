@@ -53,7 +53,7 @@ It needs the media information a library scan reads to find the video, and mkvme
 
 ### Track Languages to Trim and Subtitle Formats to Trim
 
-Together they choose the tracks the task reads, English and Middle English SRT and ASS by default. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. A track outside them stays as it is even when it runs past the end, so add its language to trim it. An image format, such as PGS, has no timing lines to trim, and the task never reads one.
+Together they choose the tracks the task reads, English SRT and ASS by default. Some releases tag English tracks `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. A track outside them stays as it is even when it runs past the end, so add its language to trim it. An image format, such as PGS, has no timing lines to trim, and the task never reads one.
 
 ## What it skips
 

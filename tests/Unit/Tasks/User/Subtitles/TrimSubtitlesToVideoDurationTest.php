@@ -434,8 +434,8 @@ final class TrimSubtitlesToVideoDurationTest extends TestCase
     public static function reportPaths(): iterable
     {
         yield 'empty' => ['empty', 'No subtitle track', false, false, false, false, []];
-        yield 'filter' => ['filter', 'No English or Middle English SRT or ASS subtitle', false, false, false, false, []];
-        yield 'none extracted' => ['miss', 'No English or Middle English SRT or ASS subtitle to trim', false, false, false, false, []];
+        yield 'filter' => ['filter', 'No English SRT or ASS subtitle', false, false, false, false, []];
+        yield 'none extracted' => ['miss', 'No English SRT or ASS subtitle to trim', false, false, false, false, []];
         yield 'within duration' => ['within', '1 subtitle already ends before the video ends', false, false, false, false, [['Within video duration', FileReportTagTone::Kept]]];
         yield 'empty text' => ['empty-text', '1 subtitle is empty', false, false, false, false, [['Empty', FileReportTagTone::Kept]]];
         yield 'two within duration' => ['within-two', '2 subtitles already end before the video ends', false, false, false, false, [['Within video duration', FileReportTagTone::Kept]]];

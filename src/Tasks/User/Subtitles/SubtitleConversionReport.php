@@ -83,7 +83,8 @@ final class SubtitleConversionReport
 
     /**
      * The task's languages as a reader names them, such as "English" or "English or
-     * French", for "No English ASS subtitle".
+     * French", for "No English ASS subtitle", with the English default named English, as
+     * {@see LanguageUtils::listedLanguages()} says.
      *
      * @param list<string> $codes
      */
@@ -91,7 +92,7 @@ final class SubtitleConversionReport
     {
         $names = array_values(array_unique(array_filter(array_map(
             static fn(string $code): string => $languages->displayName($code),
-            $codes,
+            $languages->listedLanguages($codes),
         ), static fn(string $name): bool => $name !== '')));
 
         return ListWords::joined($names, 'or');
