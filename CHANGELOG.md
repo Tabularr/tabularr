@@ -1483,7 +1483,7 @@ All notable changes to this project are documented here. The format follows
   "after". The Staged Files row of such a cut gives the distance once, in its reason.
 - **Processing — A cut you set reads as you set it.** A cut set to 5:10.00 in Adjust Cuts read "Cut
   at 5:09.9, where you set the cut." on its row, and now reads 5:10.0.
-- **Notifications — The message of a split names the file that was split.** File Changed by Task
+- **Diagnostics — The message of a split names the file that was split.** File Changed by Task
   said "split Show - S01E25 - Title.mkv", the first part, and now names the file the parts replaced,
   such as "split Show - S01E25-E26 - Title.mkv", in a webhook, a script, and a chat message.
 - **Tasks — A file a canceled run was working on says so.** Its row said "Not reached before the
