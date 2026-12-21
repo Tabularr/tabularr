@@ -79,7 +79,8 @@ The tabs above the list sort the files by what happened to them, with a count on
 |---|---|
 | *All* | Every file of the run, in the order the run found them, which is show, then season, then episode |
 | The task's own word, such as Edited | The files the run changed. A dry run calls the tab *Would Change*, and a finder names it after what it looks for. |
-| *Unchanged* | The files the task looked at and left alone |
+| *Unchanged* | The files the task looked at and left alone. A finder names the tab after what it passed, such as *Intact*. |
+| The finder's word for a related file, such as *Changed* or *Season peer* | The files a finder lists beside what it found without finding them, such as a file {task:874df7b5} did not read because its size or modified time changed, or the other episodes of a season with an abnormal episode, when the run has any |
 | *Staged* | The new files waiting in [Staged Files](staged-files.md), when the run held any |
 | *Skipped* | The files set aside, with the reason, such as one your options leave out |
 | *Deferred* | The files the run put off for a later run, because another program had them open or was still writing them, when the run has any. *Retry Deferred* runs them again. |
@@ -147,7 +148,7 @@ When *Restore Original* can't work, it stays in place, dimmed, and its tooltip s
 |---|---|
 | *Stages* | The steps of the run, such as finding the files, processing them, and asking Sonarr, Radarr, and the media servers to rescan. The line under the step in progress moves on with the file list, also when the page gets no live updates and reloads the list every few seconds instead. |
 | *Run* | When the run was queued, started, and finished, its *Origin*, the *Sources* of a waiting scan that later scans joined, which say who asked for it and how many times, as in "Check Files on Disk asked for this scan 32 times.", the run it retried or that retried it, as in "Retried as #42", or "Ran again as #42" when *Run Again* started the newer run, and, for a run started by *Run for Real*, the dry run it came from under *Real run of*. The origin says how the run started and from where, such as *Started manually by Scan Libraries* or *Started on schedule*. A run another app started through the API shows *Started automatically by the API* with the label the calling app sent after it in parentheses. *Target* says what the run works on, and for a run that waits for a later start, such as a run Tabularr queued in the first minutes after it started, when it starts. *Task page* opens the task's page in the manual, once the task has one. |
-| *Settings* | The options the run used, with those *Changed for this run* first, and the preset it ran with. Libraries and connections show by name. |
+| *Settings* | The options the run used, with those *Changed for this run* first, and the preset it ran with. An advanced option sits under *More Options* while it holds its default, and shows with the others once the run or its preset changed it. Libraries and connections show by name. |
 | *Scope* | The folders and files the run covered. Past the first five, the button under them continues the list with the rest, up to 100 in all, and a count names any beyond that. A run started by the *Run for Real* button that counts what the dry run found shows no *Scope*, because its *Target* names the files the dry run found, as in "5 files that dry run #32 found". |
 
 ## The footer

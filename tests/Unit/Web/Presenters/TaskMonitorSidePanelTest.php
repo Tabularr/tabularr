@@ -212,7 +212,23 @@ final class TaskMonitorSidePanelTest extends TestCase
         ], self::sources($panel));
         self::assertSame([RunSettingSource::Run, RunSettingSource::Preset], $panel['markers']);
         self::assertSame('Changed for this run. The default is 0 s.', $panel['groups'][2]['rows'][0]['hint']);
-        self::assertTrue($panel['groups'][2]['rows'][0]['folded']);
+        self::assertFalse($panel['groups'][2]['rows'][0]['folded'], 'An option the run changed from its default shows in the open list, Advanced or not.');
+    }
+
+    /**
+     * An Advanced option folds under More Options while it holds its default, and shows in the open
+     * list once the run changed it, whether the run or its preset did, so the panel says what the
+     * run did without a click.
+     */
+    public function testAnAdvancedOptionFoldsOnlyWhileItHoldsItsDefault(): void
+    {
+        $definition = ['options_schema' => [['key' => 'rename_title_folders', 'type' => 'checkbox', 'label' => 'Rename Title Folders', 'folded' => true]]];
+        $recorded = ['rename_title_folders' => ['value' => false, 'source' => RunSettingSource::Task]];
+        $folded = static fn(array $panel): bool => $panel['groups'][0]['rows'][0]['folded'];
+
+        self::assertTrue($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => false]), $definition, $recorded)));
+        self::assertFalse($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded)));
+        self::assertFalse($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded, ['rename_title_folders' => true])));
     }
 
     /** An empty list, and the field that qualifies it, are left out unless the run changed them. */
