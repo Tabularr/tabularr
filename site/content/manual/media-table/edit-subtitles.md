@@ -35,7 +35,7 @@ On a Mac, hold Cmd where this page says Ctrl.
 
 The list groups the subtitles under each video, with their *Name*, *Language*, *Flags*, *Format*, *Cues*, and *Status*. *Flags* shows whether the subtitle is forced, the video's default, for the hearing impaired, or a commentary, in that order, as {page:NewSubtitles} does. A flag that is on is teal, except the forced flag, which is gold, and a flag that is off is a faint gray. A VobSub file that holds several languages is one subtitle that names each of them, and the language filter finds it by any of them. *Columns* picks what the list shows.
 
-Check a subtitle, check a language chip beside a video, or Ctrl-click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. *Follow video* keeps the cue that is playing in view, and scrolling the cue list yourself turns it off, so the list stays where you put it. Turning it on again jumps back to the cue that is playing. In a narrow window the panel becomes a strip that opens over the list.
+Check a subtitle, check a language chip beside a video, or Ctrl+click a row. *Clear* empties the selection. The panel beside the list previews one subtitle, as its raw file or over the video. *Follow video* keeps the cue that is playing in view, and scrolling the cue list yourself turns it off, so the list stays where you put it. Turning it on again jumps back to the cue that is playing. In a narrow window the panel becomes a strip that opens over the list.
 
 Dropping subtitle files on the dialog, or choosing *browse*, matches them to the video and runs {task:8dd9d4f9}.
 
@@ -195,7 +195,7 @@ With one subtitle selected, or in a narrow window, the list on the left starts f
 
 With one subtitle file checked, *Basic Sync* compares its timing with a subtitle track inside the video that the check against the audio found in sync, as [Comparing the timing with a track inside the video](new-subtitles.md#comparing-the-timing-with-a-track-inside-the-video) describes, whether you opened the dialog from {page:NewSubtitles} or from the {page:MediaTable}. When the comparison is sure, a note above the cues says what it found, such as "This subtitle is about 1.4 seconds late against the English subtitle in track 4 inside the video.", and Tabularr fills in that offset and speed once, while both are still at zero and *No Change*. When the comparison is unclear, has too few lines, or finds nothing to compare with, the step says nothing and fills in nothing. When Tabularr has not read that track yet, the note says that Tabularr is reading it, and the offset and speed are filled in when it is done.
 
-1. Set *Subtitle Time Offset* in milliseconds. A negative number shows the subtitles earlier. The minus and plus buttons change it by the step size beside them, 10 ms, 100 ms, or 1 s, and Shift-click changes it by ten steps.
+1. Set *Subtitle Time Offset* in milliseconds. A negative number shows the subtitles earlier. The minus and plus buttons change it by the step size beside them, 10 ms, 100 ms, or 1 s, and Shift+click changes it by ten steps.
 2. Pick a *Subtitle Speed Change* when the subtitle drifts, such as *25 to 23.976* for a subtitle timed for a 25 fps release. *Custom* takes a factor of your own.
 3. Set *Video* to *Small* or *Large* to watch the subtitle with its new timing, and click a cue to play the video from its new start.
 4. Apply. The same offset and speed apply to every subtitle checked on the left, files and tracks alike.

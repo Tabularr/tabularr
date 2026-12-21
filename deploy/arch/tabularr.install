@@ -21,6 +21,8 @@ SUMMARY="$APP_DIR/bin/install-summary.php"
 TOOL_REPORT="$APP_DIR/bin/tool-report.php"
 CADDYFILE="$DATA_ROOT/runtime/Caddyfile"
 CONFIG="$DATA_ROOT/config.json"
+# Where a removal copies deploy/delete-data-root.sh, which the command post_remove names runs.
+DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 
 log() {
     echo "[tabularr] $*"
@@ -63,6 +65,10 @@ CLAIM_CODE_SWITCH="$(claim_code_switch)"
 # Every step is checked, because the shell runs this without `set -e`, and a step that
 # failed unnoticed would leave a data root the service cannot use.
 tabularr_configure() {
+    # The copy of the deletion script that an earlier removal left, which belongs to no install that
+    # is there, so a later removal makes its own.
+    rm -rf "${DELETE_SCRIPT%/*}"
+
     if [ ! -x "$FRANKENPHP" ]; then
         echo "This Tabularr package is incomplete: $FRANKENPHP is missing. Download the package again." >&2
         return 1
@@ -220,6 +226,12 @@ pre_remove() {
         systemctl --no-reload disable --now tabularr.service >/dev/null 2>&1 || true
         systemctl --no-reload disable --now tabularr-update.path >/dev/null 2>&1 || true
     fi
+    # The script that deletes what Tabularr stored in the data root, copied out of the program
+    # folder before its files go, because the command post_remove names runs it from there.
+    if [ -f "$APP_DIR/deploy/delete-data-root.sh" ]; then
+        install -d -m 0755 "${DELETE_SCRIPT%/*}"
+        install -m 0644 "$APP_DIR/deploy/delete-data-root.sh" "$DELETE_SCRIPT" || true
+    fi
 }
 
 # The data root and the account are kept.
@@ -235,11 +247,14 @@ post_remove() {
     # What the root updater made, which exists only once an update ran from the app.
     rm -rf /var/lib/tabularr-update /var/cache/tabularr-update /run/tabularr-update
     if [ -d "$DATA_ROOT" ]; then
-        echo "Tabularr was removed. Your library database, settings, logs, and the tools"
-        echo "Tabularr downloaded are still in $DATA_ROOT, so a later install picks"
-        echo "them up again. Your media files were not touched."
-        echo "To delete the database, settings, logs, and the tools Tabularr downloaded as well,"
-        echo "which cannot be undone:"
-        echo "    sudo rm -r $DATA_ROOT"
+        echo "Tabularr was removed. Your library database, settings, logs, backups, and the"
+        echo "tools Tabularr downloaded are still in $DATA_ROOT, so a later install"
+        echo "picks them up again. Your media files were not touched."
+        if [ -f "$DELETE_SCRIPT" ]; then
+            echo "To delete the database, settings, logs, backups, and the tools Tabularr"
+            echo "downloaded as well, which cannot be undone, run the command below. It deletes"
+            echo "only what Tabularr made, so files you put in $DATA_ROOT yourself stay:"
+            echo "    sudo bash $DELETE_SCRIPT"
+        fi
     fi
 }

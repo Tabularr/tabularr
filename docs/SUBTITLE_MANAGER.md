@@ -666,8 +666,8 @@ that start at the same time with `JoinedCueText`, as the overlap step of Fix Emb
 them. The step warns of both before Save, and only for a track that goes into such a video. The page
 counts them with rules of its own, and both are tested against `tests/Fixtures/one-cue-at-a-time.json`.
 
-A row of the Edit step is selected as a row of the Media table is, by a click, a Ctrl-click, or a
-Shift-click from the row clicked last, which `clickSelection()` of `subtitle-step-table` decides for
+A row of the Edit step is selected as a row of the Media table is, by a click, a Ctrl+click, or a
+Shift+click from the row clicked last, which `clickSelection()` of `subtitle-step-table` decides for
 both, and its checkbox is the same selection, so every button that acts on checked cues acts on the
 selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
@@ -897,8 +897,8 @@ renames an external file to match.
   choice. SDH, AD, commentary, and original are independent flags, each Keep, On or Off.
 - Each row shows its subtitle after the change, and its own controls set that row. A
   changed value carries the modified mark. The bulk controls above the table set the
-  selected rows, or every row when none is selected. Rows select with click, Ctrl-click, and
-  Shift-click.
+  selected rows, or every row when none is selected. Rows select with click, Ctrl+click, and
+  Shift+click.
 - A row's language field and flags are the `lang-field` and `track-flag` components Edit
   Tracks uses, and `app/language-field` runs the language picker for both dialogs.
 - A file name holds the language, `forced`, and `sdh`. It keeps a `default` or

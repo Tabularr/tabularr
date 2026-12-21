@@ -312,7 +312,8 @@ RUN rm -rf ./deploy/windows ./deploy/debian ./deploy/rpm ./deploy/linux ./deploy
     ./deploy/render-php-ini.ps1 ./deploy/git-hooks ./deploy/build.ps1 ./deploy/build.cmd \
     ./deploy/website.ps1 ./deploy/website.cmd \
     ./deploy/build-number-base ./deploy/frankenphp.json ./deploy/check-frankenphp-pin.php \
-    ./deploy/check-update-keys.php ./deploy/stamp-provider-keys.php ./deploy/tabularr-update.php ./deploy/put-back-settings.php
+    ./deploy/check-update-keys.php ./deploy/stamp-provider-keys.php ./deploy/tabularr-update.php ./deploy/put-back-settings.php \
+    ./deploy/delete-data-root.sh
 
 # The extension gate runs against the runtime this image has, with the script the .deb
 # build uses and the same source of truth in composer.json, suggestions included. A missing
