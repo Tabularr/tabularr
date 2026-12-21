@@ -384,7 +384,7 @@ final class InstallUpdateSystemTaskTest extends TestCase
 
         $result = $this->task(taskHandler: $tasks)->execute($this->context(), $this->recordingReporter($events));
 
-        $message = 'Tabularr 9.9.8-beta is being installed, so Install Update runs again in a minute and installs 9.9.9-beta once Tabularr has started on 9.9.8-beta.';
+        $message = NameMark::fromStars('Tabularr 9.9.8-beta is being installed, so *Install Update* runs again in a minute and installs 9.9.9-beta once Tabularr has started on 9.9.8-beta.');
         self::assertSame([ResultStatus::Success, $message], [$result->getStatus(), $result->getMessage()]);
         self::assertSame(['running', 100, $message, null, 'info'], end($events));
     }
@@ -399,8 +399,12 @@ final class InstallUpdateSystemTaskTest extends TestCase
     public function testTheRunQueuedAgainWaitsLongerThanTheUpdateScriptTakesToSwapTheApps(): void
     {
         $script = (string) file_get_contents(dirname(__DIR__, 4) . '/deploy/macos/update-app.sh');
-        self::assertSame(1, preg_match('/GRACE_SECONDS="\$\{TABULARR_UPDATE_GRACE_SECONDS:-(\d+)\}"/', $script, $grace));
-        self::assertSame(1, preg_match('/for _ in ([\d ]+); do\n\s*\[ -n "\$\(window_processes\)" \] \|\| break/', $script, $rounds));
+        if (preg_match('/GRACE_SECONDS="\$\{TABULARR_UPDATE_GRACE_SECONDS:-(\d+)\}"/', $script, $grace) !== 1) {
+            self::fail('update-app.sh no longer sets its grace period as this test reads it.');
+        }
+        if (preg_match('/for _ in ([\d ]+); do\n\s*\[ -n "\$\(window_processes\)" \] \|\| break/', $script, $rounds) !== 1) {
+            self::fail('update-app.sh no longer waits for the window as this test reads it.');
+        }
         $beforeTheSwap = (int) $grace[1] + count(explode(' ', trim($rounds[1])));
 
         self::assertGreaterThan($beforeTheSwap, InstallUpdateSystemTask::AFTER_THE_UPDATE_SECONDS);

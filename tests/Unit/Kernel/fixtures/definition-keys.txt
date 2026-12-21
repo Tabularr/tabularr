@@ -450,6 +450,7 @@ App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
 App\Tasks\System\HeldFolderDuty
+App\Tasks\System\InstallUpdateSystemTask
 App\Tasks\System\WaitingFolderIgnoreDuty
 App\Tasks\System\LibraryScanSystemTask
 App\Tasks\System\MediaServerSyncSystemTask

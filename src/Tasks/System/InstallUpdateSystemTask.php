@@ -286,7 +286,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         )->log($this->resultHandler, __METHOD__);
         $message = $queued !== null && $queued->isSuccess()
             ? sprintf(
-                '%s %s is being installed, so Install Update runs again in a minute and installs %s once %s has started on %s.',
+                NameMark::fromStars('%s %s is being installed, so *Install Update* runs again in a minute and installs %s once %s has started on %s.'),
                 AppVersion::NAME,
                 $underway,
                 $offered->version,
