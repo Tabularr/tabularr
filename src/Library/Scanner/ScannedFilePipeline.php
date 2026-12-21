@@ -49,6 +49,7 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\MediaItemIdentityResolver;
 use App\Library\Identity\MovedTitleClaims;
 use App\Library\Identity\OwedHandoverRepository;
+use App\Library\Identity\PathsGoneFromTheDisk;
 use App\Library\Identity\ReturnedTitle;
 use App\Library\Identity\TitleMakingFileRule;
 use App\Library\Identity\UntitledFileAdopter;
@@ -217,6 +218,7 @@ class ScannedFilePipeline
         private readonly ?ReturnedTitle $returnedTitle = null,
         private readonly ?UnfinishedTradeFiles $unfinishedTrades = null,
         private readonly ?RunHeldFolders $runHeldFolders = null,
+        private readonly ?PathsGoneFromTheDisk $goneFromTheDisk = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -276,9 +278,13 @@ class ScannedFilePipeline
         // when it ends, here, however it ends. One that died left it set aside, and this one
         // builds it first. See FileNameIndexPause.
         $this->fileNameIndexPause?->beginWalk()->log($this->resultHandler, __METHOD__);
+        // The paths of the live files the walk does not find, which give a new file the line of a
+        // file that is gone, are kept while the walk runs and forgotten however it ends.
+        $this->goneFromTheDisk?->begin();
         try {
             return $this->walkAndReconcile($rowUpdatePublisher, $progress, $scope, $reparseAbsoluteNumbers, $start, $scanStartedAt);
         } finally {
+            $this->goneFromTheDisk?->end();
             if ($this->fileNameIndexPause?->isSetAside() === true) {
                 $progress->note('building the index of the file names');
             }
@@ -498,6 +504,9 @@ class ScannedFilePipeline
             }
             $this->progress->sizeWalk($scannedFiles, $snapshot, $laterSliceFiles, count($laterSlices), $emptyLaterSlices);
             $state->beginSlice($snapshot->pathToIdMap());
+            // The slice's live rows the walk did not find are gone from the disk before any new file
+            // of the slice is written, so a new version continues the line of the file it replaced.
+            $this->goneFromTheDisk?->add(array_keys(array_diff_key($snapshot->pathToIdMap(), array_flip($scannedFiles))));
             $this->claimMovedTitles($scannedFiles, $snapshot, $state);
 
             $progressTotal = $this->progressTotal($estimatedTotal + ($laterSlices === [] ? 0 : $expectedNewFiles), $walkedTotal, $state);

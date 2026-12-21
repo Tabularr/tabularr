@@ -358,6 +358,95 @@ class TaskResultRepository
     }
 
     /**
+     * The decoded values of one group without the items of its list `$exceptListKey`, as
+     * {@see findGroupValues()} gives them otherwise, so a reader that pages through that list with
+     * {@see groupListPageOfJob()} holds no more of it than a page.
+     *
+     * @return Result<array<string, mixed>>
+     */
+    public function findGroupValuesExceptList(int $jobId, string $groupKey, string $exceptListKey): Result
+    {
+        $fetch = $this->sqliteStatementRunner->fetchOne(
+            'SELECT id, data_json FROM "runtime"."job_data_groups" WHERE job_id = :job_id AND group_key = :group_key',
+            [
+                ':job_id' => [$jobId, SQLITE3_INTEGER],
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+            ],
+            'findGroupValuesExceptList',
+            LogCategory::forClass(self::class),
+        );
+        if ($fetch->isFailure()) {
+            return $fetch;
+        }
+        $row = $fetch->getValue();
+        $valuesJson = RowCast::string($row['data_json'] ?? '');
+        $values = trim($valuesJson) === '' ? [] : Json::decodeStored($valuesJson, $jsonError);
+        if (!is_array($values) || array_filter(array_keys($values), is_int(...)) !== []) {
+            $this->logger->warning(StoredJsonProblem::row('runtime.job_data_groups', 'data_json', RowCast::int($row['id'] ?? null), $jsonError ?? 'Expected an array or object.', 'no group values'), LogCategory::forClass(self::class));
+            $values = [];
+        }
+        $values = Cast::toStringKeyedArray($values);
+        unset($values[$exceptListKey]);
+        $items = $this->sqliteStatementRunner->fetchAll(
+            'SELECT list_key, item_json FROM "runtime"."job_data_group_items"
+              WHERE job_id = :job_id AND group_key = :group_key AND list_key <> :except ORDER BY id',
+            [
+                ':job_id' => [$jobId, SQLITE3_INTEGER],
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+                ':except' => [$exceptListKey, SQLITE3_TEXT],
+            ],
+            'findGroupValuesExceptList(items)',
+            LogCategory::forClass(self::class),
+        );
+        if ($items->isFailure()) {
+            return $items;
+        }
+        $lists = [];
+        foreach ($items->getValue() as $item) {
+            $lists[RowCast::string($item['list_key'] ?? null)][] = Json::decodeStored(RowCast::string($item['item_json'] ?? null), $itemError);
+        }
+        foreach ($lists as $listKey => $list) {
+            $values[$listKey] = $list;
+        }
+
+        return Result::successWithArray($values, 'Group values without one list loaded.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * One page of the items of the list `$listKey` in one job's group `$groupKey`, the newest first,
+     * from the item before position `$before`, or from the newest when it is null. The position of the
+     * last item of a page is where the next page starts, and a page shorter than `$limit` is the last.
+     *
+     * @return Result<list<array{position: int, item: array<string, mixed>}>>
+     */
+    public function groupListPageOfJob(int $jobId, string $groupKey, string $listKey, ?int $before, int $limit): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT position, item_json AS item FROM "runtime"."job_data_group_items"
+              WHERE group_key = :group_key AND list_key = :list_key AND job_id = :job_id AND position < :before
+              ORDER BY position DESC LIMIT :limit',
+            [
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+                ':list_key'  => [$listKey, SQLITE3_TEXT],
+                ':job_id'    => [$jobId, SQLITE3_INTEGER],
+                ':before'    => [$before ?? PHP_INT_MAX, SQLITE3_INTEGER],
+                ':limit'     => [max(1, $limit), SQLITE3_INTEGER],
+            ],
+            'groupListPageOfJob',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(
+            static fn(array $row): array => [
+                'position' => RowCast::int($row['position'] ?? null),
+                'item' => Cast::toStringKeyedArray(Json::decodeArrayOrEmpty(RowCast::string($row['item'] ?? null))),
+            ],
+            $rows->getValue(),
+        ), 'A page of a job\'s group list read.', LogLevel::Debug);
+    }
+
+    /**
      * The items of the list `$listKey` in one job's group `$groupKey`, in the order they were appended,
      * read through the list's own index without the group's other lists.
      *

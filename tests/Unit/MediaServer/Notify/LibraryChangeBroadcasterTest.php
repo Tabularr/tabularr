@@ -66,6 +66,35 @@ final class LibraryChangeBroadcasterTest extends TestCase
             ->afterMoveOrRename($changes, false, ['/lib/b.mkv']);
     }
 
+    /**
+     * Sonarr and Radarr are written down as told of a move before the media servers are sent its
+     * requests, and the caller hears of it then, so a run stopped while the servers' requests wait
+     * for their gap asks Sonarr and Radarr nothing again.
+     */
+    public function testAMoveIsWrittenDownAsToldToTheMediaManagersBeforeTheMediaServersHearOfIt(): void
+    {
+        $changes = [['kind' => 'file', 'oldPath' => '/tv/One/a.mkv', 'newPath' => '/foreign/One/a.mkv']];
+        $order = [];
+        $mediaManagers = self::createStub(MediaManagerChangeSink::class);
+        $mediaManagers->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'media managers';
+        });
+        $mediaServers = $this->createMock(MediaServerNotifier::class);
+        $mediaServers->expects(self::once())->method('mediaManagersTold')->with(['/tv/One', '/foreign/One'])->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'written down';
+        });
+        $mediaServers->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'media servers';
+        });
+
+        (new LibraryChangeBroadcaster($mediaManagers, $mediaServers, self::createStub(\App\MediaServer\Sync\MediaServerAppChangeReads::class)))
+            ->afterMoveOrRename($changes, true, ['/foreign/One/a.mkv'], null, static function () use (&$order): void {
+                $order[] = 'caller';
+            });
+
+        self::assertSame(['media managers', 'written down', 'caller', 'media servers'], $order);
+    }
+
     /** The wait before a title folder move shows as a media manager update and hands its watch on. */
     public function testTheTitleFolderWaitGoesThroughThePortUnderTheObserver(): void
     {
