@@ -18,6 +18,7 @@ use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\System\WaitingFolderIgnoreDuty;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Library\OwedNameTradesFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -75,7 +76,10 @@ final class WaitingFolderIgnoreDutyTest extends TestCase
     /**
      * A title whose waiting folders get their first `.ignore` file is sent one library scan of its
      * folder, never a metadata refresh, however many of its folders got one, so Emby on Windows drops
-     * a copy it listed before the update. A later start, where every folder has its file, sends none.
+     * a copy it listed before the update. The scan waits ten minutes after the file is written,
+     * because Windows reading a Samba share keeps the listing of a folder it holds a directory lease
+     * on, and a scan in the first minutes read the folder without its new file (lab guest 1625,
+     * 2026-12-21). A later start, where every folder has its file, sends none.
      */
     public function testATitleWhoseFolderGotItsFirstIgnoreFileIsSentOneLibraryScanAndALaterStartNone(): void
     {
@@ -95,14 +99,27 @@ final class WaitingFolderIgnoreDutyTest extends TestCase
 
         $notifier = $this->createMock(MediaServerNotifier::class);
         $notifier->expects(self::once())->method('afterWaitingFoldersMarked')->with([$root . '/Show'])->willReturn(['Emby']);
-        self::assertTrue($this->duty($staged, $owed->repository, $notifier, $root)->tick()->isSuccess());
+        $clock = new SettableMonotonicClock();
+        $duty = $this->duty($staged, $owed->repository, $notifier, $root, $clock);
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertFileExists($root . '/Show/Season 01/.tmp/.ignore', 'The .ignore file is written at once.');
+        self::assertSame(600, $duty->secondsUntilNextTick(), 'The library scan waits ten minutes after the .ignore file.');
+        $clock->advance(599);
+        self::assertSame(1, $duty->secondsUntilNextTick());
+        self::assertTrue($duty->tick()->isNoOp(), 'A pass before the ten minutes sends nothing.');
+        $clock->advance(1);
+        self::assertSame(0, $duty->secondsUntilNextTick());
+        self::assertTrue($duty->tick()->isSuccess());
+        self::assertGreaterThan(3600, $duty->secondsUntilNextTick(), 'Once sent, the duty rests.');
+        // A pass after the scan sends nothing more, which the notifier's single expected call holds.
+        $duty->tick()->log(new ResultHandler(new SpyLogger()), __METHOD__);
 
         $later = $this->createMock(MediaServerNotifier::class);
         $later->expects(self::never())->method('afterWaitingFoldersMarked');
         self::assertTrue($this->duty($staged, $owed->repository, $later, $root)->tick()->isSuccess());
     }
 
-    private function duty(StagedOutputRepository $staged, \App\Library\Rename\OwedNameTradeRepository $trades, MediaServerNotifier $notifier, string $root): WaitingFolderIgnoreDuty
+    private function duty(StagedOutputRepository $staged, \App\Library\Rename\OwedNameTradeRepository $trades, MediaServerNotifier $notifier, string $root, ?SettableMonotonicClock $clock = null): WaitingFolderIgnoreDuty
     {
         $titles = self::createStub(TitlePathResolver::class);
         $titles->method('getTitlePath')->willReturnCallback(static function (string $path) use ($root): string {
@@ -111,6 +128,6 @@ final class WaitingFolderIgnoreDutyTest extends TestCase
             return $root . '/' . explode('/', $below)[0];
         });
 
-        return new WaitingFolderIgnoreDuty($staged, $trades, FileTransferFactory::sameDevice(), new ResultHandler(new SpyLogger()), $titles, $notifier);
+        return new WaitingFolderIgnoreDuty($staged, $trades, FileTransferFactory::sameDevice(), new ResultHandler(new SpyLogger()), $titles, $notifier, $clock ?? new SettableMonotonicClock());
     }
 }
