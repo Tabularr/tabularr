@@ -39,7 +39,7 @@ final class WatchHistoryStore
      * deleted is not given again within its second. Its name does not start with {@see NAME_PREFIX}, so no
      * listing reads it as a save.
      */
-    public const string LAST_NAME = 'last-save-name.txt';
+    public const string LAST_NAME = AppDataRoot::WATCH_HISTORY_LAST_SAVE;
 
     /** The shape of a save's name, with a counter when two share a second. */
     private const string NAME_PATTERN = '/\Awatch-history-\d{8}-\d{6}(?:-\d{1,3})?\z/';

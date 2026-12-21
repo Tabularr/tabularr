@@ -20,8 +20,15 @@ use Tests\Support\ReadsFolders;
 #[ReadsFolders('src', 'bin', 'web')]
 final class DataRootNamesTest extends TestCase
 {
-    /** The folder getters of AppDataRoot whose paths are in the data root. */
-    private const string DATA_ROOT_FOLDERS = 'resolve|runtimeDir|tasksDir|scriptsDir|supportExportDir|exportsDir|libraryListDir|watchHistoryDir';
+    /**
+     * The calls that answer a folder in the data root: the folder getters of AppDataRoot and of
+     * Config, the tool folders, and the update staging folder. A process's scratch folder is
+     * Tabularr's whole, so the names in it compose themselves.
+     */
+    private const string DATA_ROOT_FOLDERS = 'AppDataRoot::(?:resolve|runtimeDir|tasksDir|scriptsDir|supportExportDir|exportsDir|libraryListDir|watchHistoryDir)\(\)'
+        . '|->get(?:DataDir|LogDir|DbDir|DbBackupDir|TempDir|TranscodeDir|TranscodeHlsDir)\(\)'
+        . '|ManagedToolPaths::(?:root|stagingRoot|downloadsRoot)\(\)'
+        . '|->stagingDirectory\(\)';
 
     /** The public constants of AppDataRoot that name no file or folder Tabularr writes in the data root. */
     private const array NOT_NAMES = ['ENV_VAR', 'FOLDER_NAME', 'MACOS_HOME_PATH'];
@@ -120,12 +127,21 @@ final class DataRootNamesTest extends TestCase
         self::assertSame($matches, preg_match('~^' . AppDataRoot::regexOf($pattern) . '$~', $name) === 1);
     }
 
-    /** Whether a name, or a pattern given as one, is a file or a folder of a kind in the list, or a sibling a writer adds. */
+    /**
+     * Whether the list names a name, or a pattern given as one, as a file or a folder of a kind, a
+     * sibling a writer adds, or the file that makes a folder Tabularr's. The list must spell it,
+     * because a pattern such as a tool folder's `{any}` matches every name.
+     */
     private function listHolds(string $name): bool
     {
-        foreach (AppDataRoot::NAMES as $rule) {
-            foreach ([...$rule['files'] ?? [], ...$rule['siblings'] ?? [], ...array_keys($rule['folders'] ?? [])] as $pattern) {
-                if ($pattern === $name || str_contains($pattern, $name) || preg_match('~^' . AppDataRoot::regexOf($pattern) . '$~', $name) === 1) {
+        if (str_starts_with(AppDataRoot::WRITE_PROBE, $name)) {
+            return true;
+        }
+        foreach (array_keys(AppDataRoot::NAMES) as $kind) {
+            $rule = AppDataRoot::kind($kind);
+            $names = [...$rule['files'], ...$rule['siblings'], ...array_keys($rule['folders']), $rule['record'], $rule['needs']];
+            foreach ($names as $pattern) {
+                if ($pattern !== '' && str_contains($pattern, $name)) {
                     return true;
                 }
             }
@@ -143,7 +159,7 @@ final class DataRootNamesTest extends TestCase
     private static function namesAdded(string $source): array
     {
         preg_match_all(
-            "~AppDataRoot::(?:" . self::DATA_ROOT_FOLDERS . ")\(\)\s*\.\s*(?:(?:DIRECTORY_SEPARATOR|'/')\s*\.\s*)?(?:'/?([A-Za-z0-9._-][^']*)'|((?:\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*|self|static)::[A-Z][A-Z0-9_]*))~",
+            "~(?:" . self::DATA_ROOT_FOLDERS . ")(?:\s*,\s*'/\\\\\\\\'\))?\s*\.\s*(?:(?:DIRECTORY_SEPARATOR|'/')\s*\.\s*)?(?:'/?([A-Za-z0-9._-][^']*)'|((?:\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*|self|static)::[A-Z][A-Z0-9_]*))~",
             $source,
             $matches,
             PREG_SET_ORDER,
