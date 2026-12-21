@@ -1491,7 +1491,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Backups — A backup from before an update that stayed uncompressed is compressed after the next
+- **Backup — A backup from before an update that stayed uncompressed is compressed after the next
   start.** A backup stayed a `.db` file until the next update or a Run Task when Compress Backups was
   turned on after the update, the run was stopped, or the backup waited beside the database because the
   backup folder could not take it then. Now Compress Update Backups starts by itself five minutes after
