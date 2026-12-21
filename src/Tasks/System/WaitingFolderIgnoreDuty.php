@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Tasks\System;
+
+use App\Core\Background\BackgroundDuty;
+use App\Core\Files\FileTransfer;
+use App\Core\Files\WaitingFolders;
+use App\Core\Logging\LogCategory;
+use App\Core\Models\LogLevel;
+use App\Core\Models\Result;
+use App\Core\Utils\ResultHandler;
+use App\Library\Rename\OwedNameTradeRepository;
+use App\Tasks\Staging\StagedOutputRepository;
+use Override;
+
+/**
+ * Writes the empty `.ignore` file into each folder a file waits in that has none, once each time
+ * the background runner starts, so a file that an older version staged, or put aside while files
+ * traded names, is kept out of Emby on Windows after an update as well.
+ *
+ * The folders are the `.tmp/` folders of the files that wait in Staged Files and the folders that
+ * end in `.trading-names` of the trades of names that are not finished. Each costs one look at the
+ * disk and, where the file is missing, one empty file, and a folder that is gone is passed by.
+ * {@see WaitingFolders} says why the file is there.
+ */
+final class WaitingFolderIgnoreDuty implements BackgroundDuty
+{
+    private bool $done = false;
+
+    public function __construct(
+        private readonly StagedOutputRepository  $stagedOutputs,
+        private readonly OwedNameTradeRepository $trades,
+        private readonly FileTransfer            $fileTransfer,
+        private readonly ResultHandler           $resultHandler,
+    ) {}
+
+    #[Override]
+    public function name(): string
+    {
+        return 'waiting-folder-ignore';
+    }
+
+    /** Due once, as the runner starts, and dormant for the rest of the runner's life. */
+    #[Override]
+    public function secondsUntilNextTick(): int
+    {
+        return $this->done ? 86_400 : 0;
+    }
+
+    /** @return Result<null> */
+    #[Override]
+    public function tick(): Result
+    {
+        if ($this->done) {
+            return Result::noOp();
+        }
+        $this->done = true;
+        $folders = [];
+        $staged = $this->stagedOutputs->listWaiting()->log($this->resultHandler, __METHOD__);
+        foreach ($staged->isSuccess() ? $staged->getValue() : [] as $output) {
+            foreach ($output->files as $file) {
+                if ($file->role->holdsTemp()) {
+                    $folders[dirname($file->tempPath)] = true;
+                }
+            }
+        }
+        $trades = $this->trades->all()->log($this->resultHandler, __METHOD__);
+        foreach ($trades->isSuccess() ? $trades->getValue() : [] as $trade) {
+            foreach ($trade->asides as $aside) {
+                $folders[dirname($aside->aside)] = true;
+            }
+        }
+        $marked = 0;
+        foreach (array_keys($folders) as $folder) {
+            if (WaitingFolders::isWaitingFolder($folder) && $this->fileTransfer->markWaitingFolder($folder)) {
+                $marked++;
+            }
+        }
+
+        return Result::success('Each of the ' . $marked . ' folders files wait in has its .ignore file.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** Nothing is held between passes. */
+    #[Override]
+    public function shutdown(): void {}
+}

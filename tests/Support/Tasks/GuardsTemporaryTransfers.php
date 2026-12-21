@@ -139,6 +139,13 @@ trait GuardsTemporaryTransfers
                 return $engine->createDirectory($directory);
             },
         );
+        foreach (['markWaitingFolder', 'removeEmptyWaitingFolder'] as $method) {
+            $transfer->method($method)->willReturnCallback(static function (string $directory) use ($root, $engine, $method): bool {
+                self::assertTrue(PathNormalizer::isAncestorOrEqualOnDisk($root, $directory), $directory);
+
+                return $engine->$method($directory);
+            });
+        }
         $transfer->method('removeCreatedFolders')->willReturnCallback(
             /** @return list<string> */
             static function (array $folders) use ($root, $engine): array {
@@ -226,6 +233,9 @@ trait GuardsTemporaryTransfers
                 array_values(array_map(static fn(mixed $folder): string => Cast::toString($folder), $folders)),
             ),
         );
+        foreach (['markWaitingFolder', 'removeEmptyWaitingFolder'] as $method) {
+            $transfer->method($method)->willReturnCallback(static fn(string $directory): bool => $guarded->$method($directory));
+        }
         $transfer->method('moveLink')->willReturnCallback(
             /** @return Result<TransferReport> */
             static fn(string $link, string $destination): Result => $guarded->moveLink($link, $destination),

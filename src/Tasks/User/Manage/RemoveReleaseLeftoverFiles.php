@@ -126,8 +126,8 @@ class RemoveReleaseLeftoverFiles extends AbstractBatchProcessor implements Narro
     /**
      * Files a player, a media server, or a media manager reads that no group above names: NFO
      * files Kodi, Jellyfin, Emby, Sonarr, and Radarr write, the `.plexmatch` and `.plexignore` Plex
-     * reads, the `.ignore` Jellyfin reads, playlists, cue sheets, and the `.bif` previews Plex and
-     * Emby read.
+     * reads, the `.ignore` Jellyfin and Emby read, which Tabularr writes into each folder a file
+     * waits in, playlists, cue sheets, and the `.bif` previews Plex and Emby read.
      */
     private const array READ_EXTENSIONS = ['nfo', 'xml', 'plexmatch', 'plexignore', 'ignore', 'lrc', 'cue', 'm3u', 'm3u8', 'pls', 'bif'];
 
