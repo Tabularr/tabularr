@@ -510,21 +510,26 @@ had and never which line its new episode has.
   another under a new name, as a Sonarr upgrade does, finds the old file's row still live. A live row
   whose path is gone from the disk counts as gone there, so the upgrade still continues the old
   file's line, and the run of a task that listed the old file finds its new version.
-- While a library scan runs, `lineOf()` asks the disk about no file the scan has read. A line whose
-  file is gone is one that holds no live video or audio file as `media_item_live_files` counts them,
-  or whose every live file is at a path the scan found gone, because a scan reads each piece of its
-  folders before it writes their new files and records in `PathsGoneFromTheDisk` the live rows its
-  walk did not find. Every other line holds a live file the scan read, so a new file of a place whose
-  every line holds a live file, such as one more copy of an episode with thousands of copies, gets a
-  line of its own after one read of the place's lines.
+- While a library scan runs, `lineOf()` asks the disk only about the files the scan's walk did not
+  list. A line whose file is gone is one that holds no live video or audio file as
+  `media_item_live_files` counts them, or whose every live file is at a path the walk did not list and
+  that the disk does not hold either, because a scan reads each piece of its folders before it writes
+  their new files and records in `PathsGoneFromTheDisk` the live rows its walk did not find. The disk
+  is asked about those, because a file outside every library, in a work folder, or excluded from the
+  walk is not listed and is still there, and the scan keeps its row live. The rows beneath a folder the
+  walk could not open, a linked folder whose target is gone, and a share that is away or silent are
+  not recorded at all, because the scan keeps them without asking the disk. Every other line holds a
+  live file the scan read, so a new file of a place whose every line holds a live file the walk
+  listed, such as one more copy of an episode with thousands of copies, gets a line of its own after
+  one read of the place's lines.
 - A scan writes a new file of a title whose folder it has not read whole only after its last piece,
   because a live file of the same place in a folder that a later piece reads, or that a scan narrowed
   to some folders never reads, can be the file the new one replaced. A full scan has read every folder
-  of the title by then, so it asks the disk about no file, and a narrowed scan, such as one the folder
-  watcher starts, asks the disk only about the live files of the place outside the folders it read.
-  Nothing shows the new file before then, so nothing shows it on a line it would leave. A file that
-  replaced another in the folder the scan reads, as a Sonarr upgrade does, is written with the other
-  new files of that piece.
+  of the title by then, so it asks the disk only about the files it did not list, and a narrowed scan,
+  such as one the folder watcher starts, asks the disk also about the live files of the place outside
+  the folders it read. Nothing shows the new file before then, so nothing shows it on a line it would
+  leave. A file that replaced another in the folder the scan reads, as a Sonarr upgrade does, is
+  written with the other new files of that piece.
 - Outside a scan, as when a task adds a file, `lineOf()` reads the lines of the place oldest first and
   stops at the first line that fits, so a new version asks the disk only about the live files of the
   lines before it and of that line.

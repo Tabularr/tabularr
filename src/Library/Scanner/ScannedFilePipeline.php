@@ -521,9 +521,15 @@ class ScannedFilePipeline
             }
             $this->progress->sizeWalk($scannedFiles, $snapshot, $laterSliceFiles, count($laterSlices), $emptyLaterSlices);
             $state->beginSlice($snapshot->pathToIdMap());
-            // The slice's live rows the walk did not find are gone from the disk before any new file
-            // of the slice is written, so a new version continues the line of the file it replaced.
-            $this->goneFromTheDisk?->add(array_keys(array_diff_key($snapshot->pathToIdMap(), array_flip($scannedFiles))));
+            // The slice's live rows the walk did not find are recorded before any new file of the
+            // slice is written, so a new version continues the line of the file it replaced, but for
+            // the rows finalizeMissingFiles() keeps without asking the disk, which stay live.
+            $this->goneFromTheDisk?->add(array_keys(array_diff_key($snapshot->pathToIdMap(), array_flip($scannedFiles))), [
+                ...array_keys($unreadableDirectories),
+                ...array_keys($danglingLinks),
+                ...$scope->unopenedFolders(),
+                ...$this->fileSearch->givenUpRoots(),
+            ]);
             $this->goneFromTheDisk?->walked([...$slice->directories, ...$slice->files]);
             $this->claimMovedTitles($scannedFiles, $snapshot, $state);
 

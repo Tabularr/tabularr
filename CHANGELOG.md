@@ -1578,6 +1578,12 @@ All notable changes to this project are documented here. The format follows
   Rename Files in Media Manager wrote each subtitle into the list for Undo only after its video moved,
   so a run stopped in between left the subtitle out. Each subtitle now goes into the list with its
   video, before the video moves.
+- **Library — A new copy of an episode no longer takes over the history of a file that is still there.**
+  When a library scan found a new copy of an episode while it could not open the folder of another
+  copy, it read that copy as deleted and listed the new copy as its next version in File History, so
+  two files that both exist shared one history. A copy outside every library or in a work folder was
+  read the same way during the scan. The scan now keeps the history of a copy it could not reach with
+  that copy, and gives the new copy a history of its own.
 - **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
   canceled a run that works a season or a title at a time while it worked on one, the files of that
   season after the one in work read as checked with nothing to change and counted as checked, and a
