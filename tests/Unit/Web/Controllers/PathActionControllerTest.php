@@ -45,6 +45,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Web\ReadsTriggerRows;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FileRowLookup;
@@ -84,6 +85,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class PathActionControllerTest extends TestCase
 {
+    use ReadsTriggerRows;
+
     use UnreadableMediaFiles;
     use \Tests\Support\Config\BuildsWebSettings;
 
@@ -1277,8 +1280,13 @@ final class PathActionControllerTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
-            '{"ctx:pathMoved":{"succeeded":2,"fileIds":[7,8],"folderPaths":[],"jobId":42,"destinationPath":"/media/dest"}}',
+            '{"ctx:pathMoved":{"succeeded":2,"jobId":42,"destinationPath":"/media/dest"}}',
             $response->getHeaders()['HX-Trigger-After-Swap'] ?? '',
+            'The header names the run alone, so it is one size for any selection.',
+        );
+        self::assertSame(
+            ['succeeded' => 2, 'jobId' => 42, 'destinationPath' => '/media/dest', 'fileIds' => [7, 8], 'folderPaths' => []],
+            self::triggerDetail($response, 'ctx:pathMoved', ['fileIds', 'folderPaths']),
         );
     }
 

@@ -93,6 +93,7 @@ import {installFetchGuard} from "app/core";
 import {installPageSentRequests, markFetch} from "app/page-sent-requests";
 import {installHtmxCsrfRecovery, recoverStaleCsrfRefusal} from "app/csrf-recovery";
 import {installHtmxJsonBody} from "app/htmx-json-body";
+import {installHtmxTriggerBody} from "app/htmx-trigger-body";
 import {installHtmxFreshGets} from "app/fresh-requests";
 import "app/state";
 import "app/dom";
@@ -662,6 +663,9 @@ installHtmxFreshGets(document);
 if (window.htmx) {
     installHtmxJsonBody(window.htmx);
 }
+// An answer that names many files carries them in its body, and its event's detail gets them. See
+// app/htmx-trigger-body.
+installHtmxTriggerBody(document);
 initHtmxHooks();
 // Route every hx-confirm through the styled dialog. A native confirm() is kept for a
 // beforeunload page-leave guard alone.

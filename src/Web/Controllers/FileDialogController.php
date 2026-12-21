@@ -364,14 +364,13 @@ final class FileDialogController
 
         $this->logger->info('Queued renaming of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
 
-        return JsonResponseHeader::apply(Response::html(''), [
-            'ctx:filesRenamed' => [
-                'renamed' => $renamed,
-                'fileIds' => array_column($entries, 'media_file_id'),
-                'taskKey' => $this->taskRegistry->keyFor(RenameFiles::class),
-                'jobId' => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
-            ],
-        ], $this->logger, 'HX-Trigger-After-Swap');
+        return JsonResponseHeader::withRowsInBody('ctx:filesRenamed', [
+            'taskKey' => $this->taskRegistry->keyFor(RenameFiles::class),
+            'jobId' => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
+        ], [
+            'renamed' => $renamed,
+            'fileIds' => array_column($entries, 'media_file_id'),
+        ], $this->logger);
     }
 
     /**

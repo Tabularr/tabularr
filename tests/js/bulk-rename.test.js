@@ -327,6 +327,38 @@ describe('refreshPreview() — title case', () => {
 });
 
 describe('refreshPreview() — status / apply state', () => {
+    /**
+     * The server draws the dialog again with the reason it refused the launch, and the preview
+     * that runs as it opens must not write the count over it. A change to the rules ends it.
+     */
+    it('keeps the reason a launch was refused until the person changes the rules', () => {
+        const root = buildDialog(
+            [{original: 'old-a.mkv', dir: '/d'}, {original: 'keep.mkv', dir: '/d'}],
+            {'br-find': 'old', 'br-replace': 'new'},
+        );
+        const reason = 'This server runs no jobs, because APP_DISABLE_JOBS is set.';
+        const status = root.querySelector('#br-status');
+        status.textContent = reason;
+        status.classList.add('is-error');
+        status.setAttribute('data-br-refusal', '');
+
+        refreshPreview(root);
+        refreshPreview(root);
+
+        expect(status.textContent).toBe(reason);
+        expect(status.classList.contains('is-error')).toBe(true);
+        expect(root.querySelector('#br-apply').textContent).toBe('Rename 1', 'Apply still says what a new try renames.');
+
+        root.querySelector('#br-replace').value = 'newer';
+        refreshPreview(root);
+
+        expect(status.textContent).toBe('1 of 2 selected will be renamed.');
+        expect(status.classList.contains('is-error')).toBe(false);
+        root.querySelector('#br-replace').value = 'new';
+        refreshPreview(root);
+        expect(status.textContent).toBe('1 of 2 selected will be renamed.', 'The reason does not come back with the old rules.');
+    });
+
     it('marks changed rows, enables Apply, and shows the change count', () => {
         const root = buildDialog(
             [{original: 'old-a.mkv', dir: '/d'}, {original: 'keep.mkv', dir: '/d'}],

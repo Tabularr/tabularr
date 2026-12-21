@@ -1600,6 +1600,23 @@ describe('initComboboxAuto()', () => {
         expect(slot.querySelector('.combobox-input').value).toBe('User tasks');
     });
 
+    /**
+     * Reorder Files offers every episode of a series in each file's list, so the episodes are
+     * drawn once and each list reads them, and each list still opens on its own value.
+     */
+    it('reads the options of several comboboxes from the one element that holds them', () => {
+        const episodes = JSON.stringify([{ value: '1', label: 'S01E01 Pilot' }, { value: '2', label: 'S01E02 Second' }]);
+        document.body.innerHTML = `<div id="eps" hidden data-combo-options='${episodes}'></div>`
+            + `<div id="one" data-combo='${JSON.stringify({ name: 'choice[7]', value: '2', optionsFrom: 'eps' })}'></div>`
+            + `<div id="two" data-combo='${JSON.stringify({ name: 'choice[8]', value: '1', optionsFrom: 'eps' })}'></div>`;
+
+        initComboboxAuto();
+
+        expect(document.querySelector('#one .combobox-input').value).toBe('S01E02 Second');
+        expect(document.querySelector('#two .combobox-input').value).toBe('S01E01 Pilot');
+        expect(document.querySelector('#one input[name="choice[7]"]').value).toBe('2');
+    });
+
     it('passes ariaLabel through to the text input', () => {
         const named = JSON.stringify({ options: [{ value: 'a', label: 'A' }], icon: 'fa-solid fa-gear', ariaLabel: 'Search types' });
         document.body.innerHTML = `<div id="named-slot" data-combo='${named}'></div>`;

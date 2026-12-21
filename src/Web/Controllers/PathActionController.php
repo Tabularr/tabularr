@@ -346,10 +346,11 @@ final class PathActionController
         // end removes those rows and a row whose record did not resolve should not be on
         // screen either way.
         return $this->successResponse('ctx:pathMoved', count($entries), [
-            'fileIds'     => $fileIds,
-            'folderPaths' => $operationFolders,
             'jobId'       => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
             'destinationPath' => $destinationPath,
+        ], [
+            'fileIds'     => $fileIds,
+            'folderPaths' => $operationFolders,
         ]);
     }
 
@@ -906,13 +907,20 @@ final class PathActionController
      * leaves an unreachable branch in the front end formatting a failure count that never
      * arrives.
      *
+     * `$rows` names the files and folders the run acts on, which go in the body, so the header
+     * stays one size however many files the selection holds.
+     *
      * @param array<string, mixed> $extraPayload
+     * @param array<string, mixed> $rows
      */
-    private function successResponse(string $eventName, int $entryCount, array $extraPayload): Response
+    private function successResponse(string $eventName, int $entryCount, array $extraPayload, array $rows = []): Response
     {
-        return JsonResponseHeader::apply(Response::html(''), [
-            $eventName => ['succeeded' => $entryCount] + $extraPayload,
-        ], $this->logger, 'HX-Trigger-After-Swap');
+        $run = ['succeeded' => $entryCount] + $extraPayload;
+        if ($rows === []) {
+            return JsonResponseHeader::apply(Response::html(''), [$eventName => $run], $this->logger, 'HX-Trigger-After-Swap');
+        }
+
+        return JsonResponseHeader::withRowsInBody($eventName, $run, $rows, $this->logger);
     }
 
     /**
