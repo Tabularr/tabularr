@@ -2670,6 +2670,21 @@ waited at most 0.27 seconds while 20,000 gone folders were purged, where it wait
 when the purge ran in one transaction, and the purge took 7.6 to 9.9 seconds in 200 chunks against
 8.5 to 10.6 seconds in one, in four runs of each.
 
+## A scan knows its gone files before it writes a new one
+
+A scan walks each piece of its folders before it writes the new files of that piece, so the live rows
+of the piece that the walk did not find are known before any of them. The scan records their paths in
+`PathsGoneFromTheDisk` for the length of its walk, and `MediaIdentityRepository::lineOf()` reads them
+with the count of live files each line holds, `media_item_live_files`, rather than asking the disk
+about each live file of a place. A new file of an episode whose old file is gone then continues the
+old file's line, as an upgrade does, and a new copy of an episode whose every copy is still there gets
+a line of its own after one read of the place's lines, however many copies the place holds. The record
+is emptied when the walk ends, however it ends.
+
+It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it reads nothing a scan did not
+read, because the walk and the piece's live rows are read already, and it marks nothing earlier,
+because the gone files are still marked at the scan's end.
+
 ## A scan leaves a running move alone
 
 A task that moves files writes each one's new path in the database right after the file moved, and a
