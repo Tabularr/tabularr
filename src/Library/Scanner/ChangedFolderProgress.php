@@ -8,6 +8,7 @@ use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
+use App\Library\Scanner\Progress\ScanInterlude;
 use App\Library\ValueObjects\ScanPhase;
 use Override;
 
@@ -25,6 +26,11 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
 {
     private const string READING_NFO = 'reading NFO files in the folders that changed';
 
+    /** The key and the label of the row a full scan shows while it walks the folders that changed during it. */
+    public const string KEY = 'changed_folders';
+
+    private const string LABEL = 'Changed Folders';
+
     private ?ScanProgressReporter $walk = null;
 
     private float $stepStartedAt = 0.0;
@@ -40,6 +46,24 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
         private readonly MonotonicClock       $clock,
     ) {}
 
+    /**
+     * The Changed Folders row with `$note`, which says what the walk does in whole words. The
+     * walk runs inside media info's step, at its end, so it owns no part of the bar, and it is
+     * shown only once it begins, because whether any folder changed is known only then. See
+     * docs/LIBRARY_SCAN_CONTRACT.md "A full scan takes in the folders that changed while it ran".
+     */
+    public static function row(string $note): ScanInterlude
+    {
+        return new ScanInterlude(
+            self::KEY,
+            self::LABEL,
+            'waiting for the folders that changed during the scan',
+            'look through the folders that changed during the scan',
+            'looked through the folders that changed during the scan',
+            $note,
+        );
+    }
+
     /** Takes the reporter the walk reports to, which reports back to this object. */
     public function follow(ScanProgressReporter $walk): void
     {
@@ -50,7 +74,9 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
     public function begin(string $note): void
     {
         $this->stepStartedAt = $this->clock->now();
-        $this->scan->beginChangedFolders($note);
+        // Media info and the lanes waiting for it wait while the walk runs, because a lane cannot
+        // start its next pass and media info cannot read the files the walk queues before it ends.
+        $this->scan->beginInterlude(self::row($note));
     }
 
     /**
@@ -73,7 +99,7 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
         $this->walkSeconds = max(0.0, $now - $this->stepStartedAt);
         $this->stepStartedAt = $now;
         $this->readsNfo = true;
-        $this->scan->advanceChangedFolders(0, 0, self::READING_NFO);
+        $this->scan->advanceInterlude(0, 0, self::READING_NFO);
     }
 
     /** Ends the row with its totals in `$figure`, or with `$note` where it has none. */
@@ -85,7 +111,7 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
         } else {
             $this->walkSeconds = $spent;
         }
-        $this->scan->endChangedFolders($figure, $note);
+        $this->scan->endInterlude($figure, $note);
     }
 
     /** How long the walk took, from the row's start to the start of the NFO read. */
@@ -108,14 +134,14 @@ final class ChangedFolderProgress implements ScanProgressListener, WorkProgressL
             return;
         }
         [$done, $total] = $this->walk->currentCounts();
-        $this->scan->advanceChangedFolders($done, $total);
+        $this->scan->advanceInterlude($done, $total);
     }
 
     /** The NFO read counts the files it has read. */
     #[Override]
     public function advance(int $done, int $total, string $detail = ''): void
     {
-        $this->scan->advanceChangedFolders($done, $total, self::READING_NFO, 'NFO files');
+        $this->scan->advanceInterlude($done, $total, self::READING_NFO, 'NFO files');
     }
 
     /** The NFO read says nothing beside its count, so a note changes nothing on the row. */

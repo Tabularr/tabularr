@@ -6,7 +6,10 @@ namespace Tests\Unit\Library\Scanner;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
+use App\Library\Scanner\Progress\WalkStep;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -41,22 +44,22 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
     public function testAScanThatOnlyReadsTheMediaInfoAnEarlierScanLeftUnreadKeepsTheBarBesideTheTime(): void
     {
         $files = 20_000;
-        $costs = new ScanCostModel(8);
+        $costs = new MediaInfoReadCosts(8);
         $reporter = $this->reporter($costs);
         $startedAt = $this->clock->now;
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list');
         // What the scan counts before its walk's first slice returns: the files in its scope
         // that have no MediaInfo.
-        $reporter->expectUnreadMediaInfo(0, $files);
+        MediaInfoStep::in($reporter)?->expectUnread(0, $files);
         $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: $files));
-        $walkSeconds = $files * SettingsRegistry::SCAN_RECONCILE_KNOWN_FILE_COST_MICROSECONDS / 1_000_000;
+        $walkSeconds = $files * WalkStep::KNOWN_FILE_COST_MICROSECONDS / 1_000_000;
         $this->walk($walkSeconds, $startedAt, static function (float $share) use ($reporter, $files): void {
             $reporter->advance((int) round($share * $files), $files);
         });
         $reporter->endPhase();
 
-        $this->readMediaInfo($reporter, $files, $costs->mediaInfoFileSeconds(false), $startedAt, 339, null);
+        $this->readMediaInfo($reporter, $files, $costs->fileSeconds(false), $startedAt, 339, null);
 
         $total = $this->clock->now - $startedAt;
         [$lead] = $this->worst($total);
@@ -67,7 +70,7 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
     public function testTheBarSizesMediaInfoByTheReadsAutomaticSettledOn(): void
     {
         $files = 4_000;
-        $costs = new ScanCostModel(8);
+        $costs = new MediaInfoReadCosts(8);
         $reporter = $this->reporter($costs);
         $startedAt = $this->clock->now;
 
@@ -80,7 +83,7 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
 
         // Automatic settles on 2 reads at once after 200 files, so each file takes four times
         // what 8 reads at once would take.
-        $this->readMediaInfo($reporter, $files, new ScanCostModel(2)->mediaInfoFileSeconds(false), $startedAt, 200, 2);
+        $this->readMediaInfo($reporter, $files, new MediaInfoReadCosts(2)->fileSeconds(false), $startedAt, 200, 2);
 
         $total = $this->clock->now - $startedAt;
         [$lead] = $this->worst($total);
@@ -96,8 +99,8 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
      */
     public function testAScanThatReadsItsFewNewFilesInDetailPricesThemSo(): void
     {
-        $automatic = $this->barOfAScanOf60NewFiles(new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: DetailedMediaInfoMode::AUTOMATIC_DETAILED_FILES), true);
-        $inDetail = $this->barOfAScanOf60NewFiles(new ScanCostModel(2, MediaInfoParseSpeed::detailed()), false);
+        $automatic = $this->barOfAScanOf60NewFiles(new MediaInfoReadCosts(2, MediaInfoParseSpeed::Fast, detailedUpTo: DetailedMediaInfoMode::AUTOMATIC_DETAILED_FILES), true);
+        $inDetail = $this->barOfAScanOf60NewFiles(new MediaInfoReadCosts(2, MediaInfoParseSpeed::detailed()), false);
 
         self::assertSame($inDetail, $automatic);
     }
@@ -108,7 +111,7 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
      *
      * @return list<array{float, int}>
      */
-    private function barOfAScanOf60NewFiles(ScanCostModel $costs, bool $saysInDetail): array
+    private function barOfAScanOf60NewFiles(MediaInfoReadCosts $costs, bool $saysInDetail): array
     {
         $files = 60;
         $reporter = $this->reporter($costs);
@@ -120,12 +123,12 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
         });
         $reporter->endPhase();
 
-        $this->readMediaInfo($reporter, $files, new ScanCostModel(2)->mediaInfoFileSeconds(false), $startedAt, 0, null, $saysInDetail);
+        $this->readMediaInfo($reporter, $files, new MediaInfoReadCosts(2)->fileSeconds(false), $startedAt, 0, null, $saysInDetail);
 
         return array_map(static fn(array $sample): array => [round($sample[0], 3), $sample[1]], $this->samples);
     }
 
-    private function reporter(ScanCostModel $costs): ScanProgressReporter
+    private function reporter(MediaInfoReadCosts $costs): ScanProgressReporter
     {
         $this->clock = new SettableMonotonicClock();
         $this->listener = new RecordingScanProgressListener();
@@ -136,7 +139,7 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            $costs,
+            new ScanStepCatalog($costs),
         );
     }
 
@@ -158,13 +161,13 @@ final class ScanProgressReporterUnreadMediaInfoTest extends TestCase
                 $reporter->endPhase();
                 continue;
             }
-            $reporter->sizeMediaInfo(0, $files, $inDetail);
+            MediaInfoStep::in($reporter)?->size(0, $files, $inDetail);
             $reporter->advance(0, $files);
             for ($read = 1; $read <= $files; $read++) {
                 $this->clock->now += $secondsEach;
                 $reporter->countFile(false);
                 if ($settled !== null && $read === $settleAt) {
-                    $reporter->useMediaInfoReads($settled);
+                    MediaInfoStep::in($reporter)?->useReads($settled);
                 }
                 $reporter->advance($read, $files);
                 if ($read % 20 === 0 || $read === $settleAt) {

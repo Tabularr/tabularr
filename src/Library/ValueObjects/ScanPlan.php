@@ -513,7 +513,7 @@ final readonly class ScanPlan
         if ($gates->reconcileFiles) {
             // These weights hold only until the walk returns. From then the reporter spends the
             // bar by the time each step is predicted to take, from the walk's own files and
-            // titles. See ScanCostModel and ScanProgressReporter::sizeWalk().
+            // titles. See ScanProgressReporter::sizeWalk() and the scan steps it sizes.
             //
             // Each weight is the time the phase added to production's first scan of 138,000
             // files: reconcile about 1 h 4 min, media info about 1 h 33 min and wave 2 about 20 min.
