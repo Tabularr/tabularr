@@ -969,7 +969,7 @@ class MetadataMergeService
             }
         }
 
-        return Result::successWithInt($written, sprintf('Merge updated %s canonical row(s).', CountFormatter::format($written)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($written, sprintf('Merge updated %s.', CountFormatter::withNoun($written, 'canonical row', 'canonical rows')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -998,7 +998,7 @@ class MetadataMergeService
             $written += $result->getValue();
         }
 
-        return Result::successWithInt($written, sprintf('Merge after source removal updated %s canonical row(s).', CountFormatter::format($written)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($written, sprintf('Merge after source removal updated %s.', CountFormatter::withNoun($written, 'canonical row', 'canonical rows')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1185,7 +1185,7 @@ class MetadataMergeService
         $writtenCount = (is_int($written) ? $written : 0) + $wentWritten;
         $this->metadataProviderIdChanges?->idsChanged($anchorsMoved, $anchorsWritten);
 
-        return Result::successWithInt($writtenCount, sprintf('Merge updated %s canonical row(s).', CountFormatter::format($writtenCount)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($writtenCount, sprintf('Merge updated %s.', CountFormatter::withNoun($writtenCount, 'canonical row', 'canonical rows')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

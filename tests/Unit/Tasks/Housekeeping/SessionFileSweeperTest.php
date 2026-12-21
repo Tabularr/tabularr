@@ -161,7 +161,7 @@ final class SessionFileSweeperTest extends TestCase
         $result = $this->sweep();
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('Deleted 1 expired session file(s); 1 still active.', $result->getMessage());
+        self::assertSame('Deleted 1 expired session file; 1 still active.', $result->getMessage());
     }
 
     /**

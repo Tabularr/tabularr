@@ -70,7 +70,7 @@ final class LoginAttemptPrunerTest extends TestCase
     public function testADeletionIsReported(): void
     {
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects($this->once())->method('debug')->with('Pruned 12 login attempt(s) older than 30 days.');
+        $logger->expects($this->once())->method('debug')->with('Pruned 12 login attempts older than 30 days.');
         $this->repository->method('pruneOlderThan')->willReturn(Result::successWithInt(12));
 
         $result = (new LoginAttemptPruner($this->repository, self::createStub(ResultHandler::class), $logger))->prune();

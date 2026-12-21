@@ -25,6 +25,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -138,7 +139,7 @@ class MusicTagIdentityRefiner
             $reconciled += $this->refineTitle($titleId, []);
         }
         if ($reconciled > 0) {
-            $this->logger->verbose('Renumbered ' . $reconciled . ' track(s) the media servers number differently.', LogCategory::forClass(self::class));
+            $this->logger->verbose('Renumbered ' . CountFormatter::withNoun($reconciled, 'track', 'tracks') . ' the media servers number differently.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($reconciled, 'Refinement complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -286,7 +287,7 @@ class MusicTagIdentityRefiner
         }
 
         if ($reconciled > 0) {
-            $this->logger->verbose('Reconciled ' . $reconciled . ' track(s) from tags.', LogCategory::forClass(self::class));
+            $this->logger->verbose('Reconciled ' . CountFormatter::withNoun($reconciled, 'track', 'tracks') . ' from tags.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($reconciled, 'Refinement complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

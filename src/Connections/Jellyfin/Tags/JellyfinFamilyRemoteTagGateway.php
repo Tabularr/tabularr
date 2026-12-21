@@ -83,7 +83,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
         }
         $holds = $read->getValue()[$tag->key] ?? [];
 
-        return Result::successWithArray($holds, sprintf('Read the tag of %s item(s) back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+        return Result::successWithArray($holds, sprintf('Read the tag of %s back.', CountFormatter::withNoun(count($holds), 'item', 'items')), LogLevel::Debug);
     }
 
     /**
@@ -131,7 +131,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
             }
         }
 
-        return Result::successWithArray($out, sprintf('Read the tags of %s item(s) back.', CountFormatter::format(count($ids))), LogLevel::Debug);
+        return Result::successWithArray($out, sprintf('Read the tags of %s back.', CountFormatter::withNoun(count($ids), 'item', 'items')), LogLevel::Debug);
     }
 
     #[Override]
@@ -222,7 +222,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
         if ($unaddressable > 0) {
             $errors[] = sprintf('%s got no tag, because Tabularr sends a tag only to a movie, a series, or an album with an item ID.', CountFormatter::withNoun($unaddressable, 'title', 'titles'));
         }
-        $message = sprintf('%s the tag on %s item(s).', $operation === RemoteTagOperation::Add ? 'Added' : 'Removed', CountFormatter::format(count($accepted)));
+        $message = sprintf('%s the tag on %s.', $operation === RemoteTagOperation::Add ? 'Added' : 'Removed', CountFormatter::withNoun(count($accepted), 'item', 'items'));
         $outcome = new RemoteTagApplyOutcome($accepted, $errors === [] ? null : implode(' ', $errors), $reported, $reverted, unanswered: $errors !== [] && $unaddressable === 0 && $unanswered);
 
         return $errors === []
@@ -251,7 +251,7 @@ final class JellyfinFamilyRemoteTagGateway implements RemoteTagGateway
 
         return Result::successWithObject(
             new RemoteTagSnapshot($catalog, [], false),
-            sprintf('%s tag(s) read from %s.', CountFormatter::format(count($catalog)), LogText::name($target->name)),
+            sprintf('%s read from %s.', CountFormatter::withNoun(count($catalog), 'tag', 'tags'), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }

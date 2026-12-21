@@ -263,14 +263,14 @@ final class TaskLogStitcherTest extends TestCase
         $footer = substr($out, -1024);
         $this->assertStringContainsString('Log truncated at 32 MB', $footer);
         $this->assertStringContainsString('Open an individual file', $footer);
-        // The COUNT, not just the sentence. 'of 60 per-file log(s) not shown'
+        // The COUNT, not just the sentence. 'of 60 per-file logs not shown'
         // is satisfied by any number in front of it, so it held neither the
         // `break` that stops the walk at the cap (turn it into `continue` and
         // $truncatedAt runs on to 60, so the footer claims 1 file was omitted)
         // nor the `$total - $truncatedAt + 1` arithmetic that counts them.
         // 1 MB per file against a 32 MB cap: file 33 is the first that cannot
         // be inlined, leaving 60 - 33 + 1 = 28.
-        $this->assertStringContainsString('28 of 60 per-file log(s) not shown', $footer);
+        $this->assertStringContainsString('28 of 60 per-file logs not shown', $footer);
         $this->assertStringContainsString('(from file 33 onward)', $footer);
         // The files before the cap are still fully inlined.
         $this->assertStringContainsString('File: /media/1.mkv', substr($out, 0, 1024));

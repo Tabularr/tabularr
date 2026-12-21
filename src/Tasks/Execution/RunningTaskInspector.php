@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Jobs\TaskQueueRepository;
@@ -85,7 +86,7 @@ final class RunningTaskInspector
         /** @var Result<list<string>> $result */
         $result = Result::successWithArray(
             $labels,
-            count($labels) . ' task(s) running.',
+            CountFormatter::withNoun(count($labels), 'task', 'tasks') . ' running.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
 

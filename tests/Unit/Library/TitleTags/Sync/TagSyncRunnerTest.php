@@ -291,7 +291,7 @@ final class TagSyncRunnerTest extends TestCase
         $outcomes = $this->sync([self::MAIN, self::ANIME]);
 
         self::assertSame(
-            ['Sonarr Anime: 1 created, 1 assignment(s) pulled.', 'Sonarr Main: 1 created, 1 assignment(s) pulled.'],
+            ['Sonarr Anime: 1 created, 1 assignment pulled.', 'Sonarr Main: 1 created, 1 assignment pulled.'],
             array_map(static fn(TagSyncConnectionOutcome $o): string => $o->sentence(), $outcomes),
         );
         self::assertSame(

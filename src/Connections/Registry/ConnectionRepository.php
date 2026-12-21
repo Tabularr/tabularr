@@ -299,7 +299,7 @@ final class ConnectionRepository
             ];
         }
 
-        return Result::successWithArray($states, sprintf('%s connection state(s) loaded.', CountFormatter::format(count($states))), LogLevel::Debug)
+        return Result::successWithArray($states, sprintf('%s loaded.', CountFormatter::withNoun(count($states), 'connection state', 'connection states')), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

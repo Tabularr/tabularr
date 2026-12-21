@@ -238,8 +238,8 @@ class ServarrLookupClient extends AbstractServarrClient
         }
         $this->cache->put($cacheKey, $result);
         $this->logger->debug(sprintf(
-            'fetchLookupResult: cached %s result(s) for %s/%s (internal id=%s)',
-            CountFormatter::format(count($result)),
+            'fetchLookupResult: cached %s for %s/%s (internal id=%s)',
+            CountFormatter::withNoun(count($result), 'result', 'results'),
             $context->getEndpoint(),
             $externalId,
             Cast::toString($result[0]['id'] ?? 'n/a'),

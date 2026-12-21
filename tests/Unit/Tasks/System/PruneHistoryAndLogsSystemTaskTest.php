@@ -70,12 +70,12 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 10, 'Event history (runtime database): ok.'],
             ['running', 15, 'Requests Plex made of the metadata provider (runtime database): ok.'],
             ['running', 20, 'Subtitle timing comparisons (runtime database): ok.'],
-            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): Dropped 0 speech profile(s) and waveform(s).'],
+            ['running', 25, 'Speech profiles and waveforms no longer kept (runtime database): Dropped 0 speech profiles and waveforms.'],
             ['running', 30, 'Checks against the audio no longer kept (runtime database): ok.'],
             ['running', 35, 'Stored counts nothing counted again (runtime database): ok.'],
             ['running', 40, 'Task metadata (main database): jobs done'],
             ['running', 45, 'Log files: logs done'],
-            ['running', 50, 'Login attempts: Pruned 0 login attempt(s).'],
+            ['running', 50, 'Login attempts: Pruned 0 login attempts.'],
             ['running', 55, NameMark::fromStars('*MediaInfo History* (main database): ok.')],
             ['running', 60, 'Metadata provider data (main database): ok.'],
             ['running', 65, 'Metadata provider images and credits: ok.'],
@@ -84,7 +84,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             ['running', 80, 'Unused shared strings (main database): ok.'],
             ['running', 85, NameMark::fromStars('Naming Formats: Refreshed the *Automatic* formats from 2 media managers.')],
             ['running', 90, 'Series types: Read the type of 0 series.'],
-            ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index row(s) in 12 ms.'],
+            ['running', 95, 'Query planner statistics: Refreshed query-planner statistics: 171 index rows in 12 ms.'],
         ], $events);
         $outcome = $result->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
@@ -133,9 +133,9 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     {
         $captured = [];
         $result = $this->task(
-            Result::successWithInt(19, 'Pruned 19 run-data row(s).')->withCategory('TaskHistoryPruner'),
-            Result::successWithInt(7, 'Pruned 7 job row(s).')->withCategory('JobsPruner'),
-            Result::successWithInt(2, 'Compressed 1 log archive(s); deleted 2 archive(s).')->withCategory('LogFilePruner'),
+            Result::successWithInt(19, 'Pruned 19 run-data rows.')->withCategory('TaskHistoryPruner'),
+            Result::successWithInt(7, 'Pruned 7 job rows.')->withCategory('JobsPruner'),
+            Result::successWithInt(2, 'Compressed 1 log archive; deleted 2 archives.')->withCategory('LogFilePruner'),
         )->execute($this->context(), $this->reporterCapturing($captured));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -153,9 +153,9 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
 
         // Each step's own numbers reach the user, with the log-prefix stripped.
         $messages = implode("\n", array_column($captured, 1));
-        self::assertStringContainsString('Pruned 19 run-data row(s).', $messages);
-        self::assertStringContainsString('Pruned 7 job row(s).', $messages);
-        self::assertStringContainsString('deleted 2 archive(s).', $messages);
+        self::assertStringContainsString('Pruned 19 run-data rows.', $messages);
+        self::assertStringContainsString('Pruned 7 job rows.', $messages);
+        self::assertStringContainsString('deleted 2 archives.', $messages);
         self::assertStringNotContainsString('[JobsPruner]', $messages, 'the class-name log prefix is noise on a progress line');
     }
 
@@ -242,9 +242,9 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     {
         $captured = [];
         $result = $this->task(
-            Result::successWithInt(0, 'Pruned 0 run-data row(s).')->withCategory('TaskHistoryPruner'),
-            Result::successWithInt(0, 'Pruned 0 job row(s).')->withCategory('JobsPruner'),
-            Result::successWithInt(0, 'Deleted 0 archive(s).')->withCategory('LogFilePruner'),
+            Result::successWithInt(0, 'Pruned 0 run-data rows.')->withCategory('TaskHistoryPruner'),
+            Result::successWithInt(0, 'Pruned 0 job rows.')->withCategory('JobsPruner'),
+            Result::successWithInt(0, 'Deleted 0 archives.')->withCategory('LogFilePruner'),
         )->execute($this->context(), $this->reporterCapturing($captured));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -356,7 +356,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
-            sharedCounts: Result::successWithInt(60, 'Deleted 60 stored count(s) not counted for 30 days.'),
+            sharedCounts: Result::successWithInt(60, 'Deleted 60 stored counts not counted for 30 days.'),
         )->execute($this->context(), $this->reporterCapturing($captured));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -382,7 +382,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
-            speechProfiles: Result::successWithInt(2, 'Dropped 2 old speech profile(s) and ask(s).'),
+            speechProfiles: Result::successWithInt(2, 'Dropped 2 old speech profiles and asks.'),
         )->execute($this->context(), $this->reporterCapturing($captured));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -432,7 +432,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
             Result::successWithInt(0, 'ok.'),
-            comparisons: Result::successWithInt(4, 'Deleted 4 subtitle timing comparison(s) older than 30 days.'),
+            comparisons: Result::successWithInt(4, 'Deleted 4 subtitle timing comparisons older than 30 days.'),
         )->execute($this->context(), $this->reporterCapturing($captured));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
@@ -477,7 +477,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
         $logPruner = self::createStub(LogFilePruner::class);
         $logPruner->method('run')->willReturn($logs);
         $loginAttemptPruner = self::createStub(LoginAttemptPruner::class);
-        $loginAttemptPruner->method('prune')->willReturn($logins ?? Result::successWithInt(0, 'Pruned 0 login attempt(s).'));
+        $loginAttemptPruner->method('prune')->willReturn($logins ?? Result::successWithInt(0, 'Pruned 0 login attempts.'));
 
         $eventsPruner = self::createStub(\App\Tasks\Housekeeping\EventsPruner::class);
         $eventsPruner->method('run')->willReturn(Result::successWithInt(0, 'ok.')->withCategory('EventsPruner'));
@@ -602,7 +602,7 @@ final class PruneHistoryAndLogsSystemTaskTest extends TestCase
     {
         $refresher = self::createStub(PlannerStatisticsRefresher::class);
         $refresher->method('run')->willReturn(
-            Result::successWithInt(171, 'Refreshed query-planner statistics: 171 index row(s) in 12 ms.')
+            Result::successWithInt(171, 'Refreshed query-planner statistics: 171 index rows in 12 ms.')
                 ->withCategory('PlannerStatisticsRefresher'),
         );
 

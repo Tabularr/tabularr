@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -223,10 +224,10 @@ final class TaskPresetTransfer
             return $created;
         }
         $this->logger->info(sprintf(
-            'Imported the %s preset "%s" with %d option(s) left out.',
+            'Imported the %s preset "%s" with %s left out.',
             LogText::name($preset->taskLabel),
             LogText::name($preset->finalName),
-            count($preset->problems),
+            CountFormatter::withNoun(count($preset->problems), 'option', 'options'),
         ), LogCategory::forClass(self::class));
 
         return Result::successWithObject($preset->withPresetId($created->getValue()), 'Preset imported.')->withCategory(LogCategory::forClass(self::class));

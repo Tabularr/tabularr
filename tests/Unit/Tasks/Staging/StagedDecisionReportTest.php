@@ -70,7 +70,7 @@ final class StagedDecisionReportTest extends TestCase
 
         self::assertSame(NameMark::fromStars('Split into 2 parts, waiting in *Staged Files*'), $split->summary);
         self::assertSame('Staged change: Split into 2 parts', StagedDecisionReport::rejected($split)->details[0]->text ?? null);
-        self::assertSame('Split into 2 parts (Check the cut.; Accepted in Staged Files)', StagedDecisionReport::accepted($split)->toLogLine());
+        self::assertSame('Split into 2 parts (Check the cut. Accepted in Staged Files)', StagedDecisionReport::accepted($split)->toLogLine());
         self::assertSame('Installed the staged output (Split into 2 parts; Check the cut.)', StagedDecisionReport::installed($split)->toLogLine());
     }
 

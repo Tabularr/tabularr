@@ -2233,8 +2233,8 @@
                     "when": "The file belongs to no series of the library, or lies outside its title folder."
                 },
                 {
-                    "reason": "No Plex library holds the series",
-                    "when": "No enabled Plex connection holds the series, as of its last sync."
+                    "reason": "No Plex library holds the series or its folder",
+                    "when": "As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",
@@ -12892,9 +12892,9 @@
             "category": "metadata",
             "labels": [
                 {
-                    "text": "Modifies",
+                    "text": "Adds files",
                     "tone": "neutral",
-                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                    "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
             "scope": "user",
@@ -12905,10 +12905,10 @@
             },
             "changes": {
                 "writes_files": true,
-                "mutates_files": true,
+                "mutates_files": false,
                 "stages_output": false,
                 "reversible": false,
-                "leaves_disc_trees_whole": true,
+                "leaves_disc_trees_whole": false,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
                 "result_profile": "metadata"
@@ -12974,16 +12974,12 @@
             "requires_one_of": [],
             "skips": [
                 "not-found",
-                "disc-tree",
                 "hidden",
-                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
                 "outside-library",
-                "protected",
                 "read-only",
-                "gone",
                 "run-time-limit"
             ],
             "own_skips": [
@@ -12996,8 +12992,8 @@
                     "when": "The file belongs to no series of the library, or lies outside its title folder."
                 },
                 {
-                    "reason": "No Plex library holds the series",
-                    "when": "No enabled Plex connection holds the series, as of its last sync."
+                    "reason": "No Plex library holds the series or its folder",
+                    "when": "As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",

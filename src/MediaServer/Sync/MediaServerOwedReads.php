@@ -198,10 +198,10 @@ class MediaServerOwedReads
             }
         }
         $this->logger->verbose(sprintf(
-            'Reading %s title(s) again for %s file(s) a media server had not listed, %s read(s) in all.',
-            CountFormatter::format(count($titles)),
-            CountFormatter::format(count($files)),
-            CountFormatter::format(count($clockRows) + count($moved)),
+            'Reading %s again for %s a media server had not listed, %s in all.',
+            CountFormatter::withNoun(count($titles), 'title', 'titles'),
+            CountFormatter::withNoun(count($files), 'file', 'files'),
+            CountFormatter::withNoun(count($clockRows) + count($moved), 'read', 'reads'),
         ), LogCategory::forClass(self::class));
 
         return new MediaServerOwedReadBatch($clockRows, $byService, $readAt, $moved, $held);
@@ -282,8 +282,9 @@ class MediaServerOwedReads
         }
         if ($unread !== $batch->unreadLibraryRows) {
             $this->logger->verbose(sprintf(
-                '%s changed file(s) wait on a library a media server has scanned since, but its change feed named none of their titles, so they are not read and the scan counts toward their end.',
-                CountFormatter::format(count($unread) - count($batch->unreadLibraryRows)),
+                '%s %s on a library a media server has scanned since, but its change feed named none of their titles, so they are not read and the scan counts toward their end.',
+                CountFormatter::withNoun(count($unread) - count($batch->unreadLibraryRows), 'changed file', 'changed files'),
+                count($unread) - count($batch->unreadLibraryRows) === 1 ? 'waits' : 'wait',
             ), LogCategory::forClass(self::class));
         }
 
@@ -525,10 +526,11 @@ class MediaServerOwedReads
                 ));
                 if (count($covered) < $inBound) {
                     $this->logger->debug(sprintf(
-                        '%s: %d of %d changed file(s) lie outside its library folders, so no read waits on them.',
+                        '%s: %d of %s %s outside its library folders, so no read waits on them.',
                         LogText::name($server['label']),
                         $inBound - count($covered),
-                        $inBound,
+                        CountFormatter::withNoun($inBound, 'changed file', 'changed files'),
+                        $inBound - count($covered) === 1 ? 'lies' : 'lie',
                     ), LogCategory::forClass(self::class));
                 }
             }
@@ -547,9 +549,9 @@ class MediaServerOwedReads
 
         if ($written > 0) {
             $this->logger->verbose(sprintf(
-                '%s changed file(s) not listed by a media server yet, %s read(s) in all; their titles are read again from %s.',
-                CountFormatter::format(count($fileIds)),
-                CountFormatter::format($written),
+                '%s not listed by a media server yet, %s in all; their titles are read again from %s.',
+                CountFormatter::withNoun(count($fileIds), 'changed file', 'changed files'),
+                CountFormatter::withNoun($written, 'read', 'reads'),
                 $firstReadAt,
             ), LogCategory::forClass(self::class));
         }
@@ -718,9 +720,10 @@ class MediaServerOwedReads
         }
         if ($answered !== [] || $late !== [] || $moved > 0 || $undecided !== []) {
             $this->logger->debug(sprintf(
-                '%s: %s changed file(s) lie in a library this scan filled for the first time and the server has scanned, so no read waits on them; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
+                '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on them; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
                 LogText::name($server['label']),
-                CountFormatter::format(count($answered)),
+                CountFormatter::withNoun(count($answered), 'changed file', 'changed files'),
+                count($answered) === 1 ? 'lies' : 'lie',
                 CountFormatter::format(count($late)),
                 CountFormatter::format($moved),
                 CountFormatter::format(count($undecided)),
@@ -784,9 +787,10 @@ class MediaServerOwedReads
             $fileIds[$file['media_file_id']] = true;
         }
         $this->logger->verbose(sprintf(
-            '%s did not give the state of a library this scan filled for the first time, so %s changed file(s) wait for its next listing.',
+            '%s did not give the state of a library this scan filled for the first time, so %s %s for its next listing.',
             LogText::name($server['label']),
-            CountFormatter::format(count($files)),
+            CountFormatter::withNoun(count($files), 'changed file', 'changed files'),
+            count($files) === 1 ? 'waits' : 'wait',
         ), LogCategory::forClass(self::class));
 
         return $recorded->getValue();
@@ -835,10 +839,10 @@ class MediaServerOwedReads
         if ($recorded->getValue() > 0) {
             $this->logger->verbose(sprintf(
                 $marks === null
-                    ? '%s neither watches its folders nor is asked to scan, and did not list its libraries, so %s changed file(s) it has not listed wait for its next listing.'
-                    : '%s neither watches its folders nor is asked to scan, so %s changed file(s) it has not listed wait on its next library scan.',
+                    ? '%s neither watches its folders nor is asked to scan, and did not list its libraries, so %s it has not listed wait for its next listing.'
+                    : '%s neither watches its folders nor is asked to scan, so %s it has not listed wait on its next library scan.',
                 LogText::name($server['label']),
-                CountFormatter::format($recorded->getValue()),
+                CountFormatter::withNoun($recorded->getValue(), 'changed file', 'changed files'),
             ), LogCategory::forClass(self::class));
         }
 
@@ -952,22 +956,23 @@ class MediaServerOwedReads
         if ($ended !== []) {
             $this->repository->forgetRows($ended)->log($this->resultHandler, __METHOD__);
             $this->logger->verbose(sprintf(
-                'Ended %s media-server read(s) waiting on a library scan that no server can read any more.',
-                CountFormatter::format(count($ended)),
+                'Ended %s waiting on a library scan that no server can read any more.',
+                CountFormatter::withNoun(count($ended), 'media-server read', 'media-server reads'),
             ), LogCategory::forClass(self::class));
         }
         if ($firstFillAnswered !== []) {
             $this->endAnswered($firstFillAnswered);
             $this->logger->verbose(sprintf(
-                'Ended %s media-server read(s) of a first fill, because the server scanned the library after those files arrived and did not list them.',
-                CountFormatter::format(count($firstFillAnswered)),
+                'Ended %s of a first fill, because the server scanned the library after those files arrived and did not list them.',
+                CountFormatter::withNoun(count($firstFillAnswered), 'media-server read', 'media-server reads'),
             ), LogCategory::forClass(self::class));
         }
         $this->endAged($aged, $services);
         if ($moved !== []) {
             $this->logger->verbose(sprintf(
-                '%s changed file(s) wait on a library a media server has scanned or changed since, so their titles are read again.',
-                CountFormatter::format(count($moved)),
+                '%s %s on a library a media server has scanned or changed since, so their titles are read again.',
+                CountFormatter::withNoun(count($moved), 'changed file', 'changed files'),
+                count($moved) === 1 ? 'waits' : 'wait',
             ), LogCategory::forClass(self::class));
         }
 

@@ -112,7 +112,7 @@ final class MergeProgress
 
         $deferred->owe($titleIds);
 
-        return Result::successWithInt(0, 'Merge deferred for ' . count($titleIds) . ' title(s).', LogLevel::Debug)
+        return Result::successWithInt(0, 'Merge deferred for ' . CountFormatter::withNoun(count($titleIds), 'title', 'titles') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

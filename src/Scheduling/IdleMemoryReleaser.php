@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -485,13 +486,13 @@ class IdleMemoryReleaser
         // gives the web server's memory before it and after the restarts, which is what the
         // release gave back.
         $message = sprintf(
-            'Idle release: %d of %d worker(s) released their caches%s, in %d probe(s).%s',
+            'Idle release: %d of %s released their caches%s, in %s.%s',
             $outcome->workersReleased,
-            $outcome->workersAsked,
+            CountFormatter::withNoun($outcome->workersAsked, 'worker', 'workers'),
             $outcome->workersRestarting > 0
-                ? sprintf(', and %d worker(s) restart to give the rest back to the system', $outcome->workersRestarting)
+                ? sprintf(', and %s %s to give the rest back to the system', CountFormatter::withNoun($outcome->workersRestarting, 'worker', 'workers'), $outcome->workersRestarting === 1 ? 'restarts' : 'restart')
                 : '',
-            $outcome->probes,
+            CountFormatter::withNoun($outcome->probes, 'probe', 'probes'),
             $outcome->didRelease() ? ' ' . $this->webServerSentence($outcome) : '',
         );
 

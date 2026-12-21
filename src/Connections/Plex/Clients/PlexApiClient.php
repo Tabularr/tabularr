@@ -824,7 +824,7 @@ class PlexApiClient
             }
 
             return Result::success(
-                sprintf('%s label on %s item(s).', $remove ? 'Removed' : 'Added', CountFormatter::format(count($ratingKeys))),
+                sprintf('%s label on %s.', $remove ? 'Removed' : 'Added', CountFormatter::withNoun(count($ratingKeys), 'item', 'items')),
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {

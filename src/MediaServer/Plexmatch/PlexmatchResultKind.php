@@ -11,7 +11,4 @@ enum PlexmatchResultKind: string
     case Would = 'would';
     case Done = 'done';
     case Failed = 'failed';
-
-    /** The run may not change the series now, for a reason the caller gave. */
-    case Held = 'held';
 }

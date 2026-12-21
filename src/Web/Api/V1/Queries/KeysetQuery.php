@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * The read runner and the keyset page fetch the v1 queries share.
@@ -89,7 +90,7 @@ abstract class KeysetQuery
             $page[] = ['row' => $row, 'keyset' => $order->keyset($row)];
         }
 
-        return Result::successWithArray($page, $context . ' read ' . count($page) . ' row(s).', LogLevel::Debug)
+        return Result::successWithArray($page, $context . ' read ' . CountFormatter::withNoun(count($page), 'row', 'rows') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(static::class));
     }
 

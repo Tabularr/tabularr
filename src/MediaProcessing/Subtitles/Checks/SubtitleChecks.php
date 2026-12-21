@@ -9,6 +9,7 @@ use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
@@ -372,7 +373,7 @@ class SubtitleChecks
             }
         } while (count($page->getValue()) === self::MARK_CHUNK);
 
-        return Result::successWithArray(['read' => $read, 'unread' => $unread], sprintf('Read the languages of %d VobSub subtitle(s), and %d could not be read.', count($read), $unread), LogLevel::Debug);
+        return Result::successWithArray(['read' => $read, 'unread' => $unread], sprintf('Read the languages of %s, and %d could not be read.', CountFormatter::withNoun(count($read), 'VobSub subtitle', 'VobSub subtitles'), $unread), LogLevel::Debug);
     }
 
     /**
@@ -647,7 +648,7 @@ class SubtitleChecks
                 }
             }
 
-            return Result::successWithInt(count($moving), sprintf('Moved %d track row(s) to a renamed video.', count($moving)), LogLevel::Debug);
+            return Result::successWithInt(count($moving), sprintf('Moved %s to a renamed video.', CountFormatter::withNoun(count($moving), 'track row', 'track rows')), LogLevel::Debug);
         });
     }
 
@@ -831,8 +832,8 @@ class SubtitleChecks
         }
 
         $message = $left === 0
-            ? sprintf('Marked %d subtitle(s) as checked.', count($planned))
-            : sprintf('Marked %d subtitle(s) as checked, and left %d whose file or video is gone.', count($planned), $left);
+            ? sprintf('Marked %s as checked.', CountFormatter::withNoun(count($planned), 'subtitle', 'subtitles'))
+            : sprintf('Marked %s as checked, and left %d whose file or video is gone.', CountFormatter::withNoun(count($planned), 'subtitle', 'subtitles'), $left);
 
         return Result::successWithInt(count($planned), $message, LogLevel::Debug)->withCategory(self::category());
     }
@@ -1014,7 +1015,7 @@ class SubtitleChecks
                 }
             }
 
-            return Result::successWithInt(count($carried), sprintf('Carried %d subtitle check(s) to a new video.', count($carried)), LogLevel::Debug);
+            return Result::successWithInt(count($carried), sprintf('Carried %s to a new video.', CountFormatter::withNoun(count($carried), 'subtitle check', 'subtitle checks')), LogLevel::Debug);
         });
     }
 
@@ -1110,7 +1111,7 @@ class SubtitleChecks
             $checked++;
         }
 
-        return Result::successWithInt($checked, $checked . ' subtitle(s) are checked again, because their video is back.', LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($checked, CountFormatter::withNoun($checked, 'subtitle', 'subtitles') . ($checked === 1 ? ' is checked again, because its video is back.' : ' are checked again, because their videos are back.'), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**
@@ -1279,7 +1280,7 @@ class SubtitleChecks
             }
         }
 
-        return Result::successWithInt($marked, sprintf('Marked %d of %d subtitle(s) as checked.', $marked, count($all)), LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($marked, sprintf('Marked %d of %s as checked.', $marked, CountFormatter::withNoun(count($all), 'subtitle', 'subtitles')), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**
@@ -1308,7 +1309,7 @@ class SubtitleChecks
             return $ignored;
         }
 
-        return Result::successWithInt($ignored->getValue(), sprintf('Ignored %d new subtitle(s).', $ignored->getValue()), LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($ignored->getValue(), sprintf('Ignored %s.', CountFormatter::withNoun($ignored->getValue(), 'new subtitle', 'new subtitles')), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**
@@ -1323,7 +1324,7 @@ class SubtitleChecks
             return $listed;
         }
 
-        return Result::successWithInt($listed->getValue(), sprintf('Stopped ignoring %d new subtitle(s).', $listed->getValue()), LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($listed->getValue(), sprintf('Stopped ignoring %s.', CountFormatter::withNoun($listed->getValue(), 'new subtitle', 'new subtitles')), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**
@@ -1546,7 +1547,7 @@ class SubtitleChecks
                 }
             }
 
-            return Result::successWithInt(count($reopen), sprintf('%d checked subtitle(s) wait for a check again.', count($reopen)), LogLevel::Debug);
+            return Result::successWithInt(count($reopen), sprintf('%s %s for a check again.', CountFormatter::withNoun(count($reopen), 'checked subtitle', 'checked subtitles'), count($reopen) === 1 ? 'waits' : 'wait'), LogLevel::Debug);
         });
     }
 

@@ -7,6 +7,7 @@ namespace App\Core\Database;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * The table of distinct long strings, its kinds, and the columns that reference each kind.
@@ -233,7 +234,7 @@ final class SharedStrings
             $deleted += $result->getValue();
         }
 
-        return Result::successWithInt($deleted, sprintf('Deleted %d unused shared string(s).', $deleted), LogLevel::Debug)
+        return Result::successWithInt($deleted, sprintf('Deleted %s.', CountFormatter::withNoun($deleted, 'unused shared string', 'unused shared strings')), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

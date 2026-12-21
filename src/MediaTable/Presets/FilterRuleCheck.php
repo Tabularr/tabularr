@@ -208,7 +208,7 @@ final class FilterRuleCheck
             $out[] = self::stored($rule, $values, self::rowId($rule['id'] ?? '', 'rule_', $ids));
         }
 
-        return Result::successWithArray($out, 'Checked ' . count($out) . ' rule(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($out, 'Checked ' . CountFormatter::withNoun(count($out), 'rule', 'rules') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

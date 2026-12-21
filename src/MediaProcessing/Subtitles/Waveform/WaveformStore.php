@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
@@ -149,7 +150,7 @@ class WaveformStore
             }
             $dropped = $old->getValue() + $gone->getValue();
 
-            return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' waveform(s).', LogLevel::Debug)->withCategory(self::category());
+            return Result::successWithInt($dropped, 'Dropped ' . CountFormatter::withNoun($dropped, 'waveform', 'waveforms') . '.', LogLevel::Debug)->withCategory(self::category());
         }, 'waveforms');
     }
 

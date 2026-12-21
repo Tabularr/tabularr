@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DirectoryTools;
 use App\Core\Utils\ProcessUtils;
@@ -109,12 +110,13 @@ class TempDirectorySweeper
         }
 
         return Result::successWithInt($removedDirs + $removedFiles + $registrySwept, sprintf(
-            'Removed %d abandoned temp folder(s), %d scratch file(s) and %d abandoned '
-            . 'output temp file(s); %d folder(s) still belong to a live process.',
-            $removedDirs,
-            $removedFiles,
-            $registrySwept,
-            $liveSkipped,
+            'Removed %s, %s, and %s; '
+            . '%s still %s to a live process.',
+            CountFormatter::withNoun($removedDirs, 'abandoned temp folder', 'abandoned temp folders'),
+            CountFormatter::withNoun($removedFiles, 'scratch file', 'scratch files'),
+            CountFormatter::withNoun($registrySwept, 'abandoned output temp file', 'abandoned output temp files'),
+            CountFormatter::withNoun($liveSkipped, 'folder', 'folders'),
+            $liveSkipped === 1 ? 'belongs' : 'belong',
         ), $removedDirs + $removedFiles + $registrySwept > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

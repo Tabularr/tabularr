@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
@@ -78,7 +79,7 @@ class StoppedBackups
                 ->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($settled, 'Settled ' . $settled . ' backup row(s) a stopped backup left.', $settled > 0 ? LogLevel::Info : LogLevel::Debug)
+        return Result::successWithInt($settled, 'Settled ' . CountFormatter::withNoun($settled, 'backup row', 'backup rows') . ' a stopped backup left.', $settled > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -230,7 +231,7 @@ class StoppedBackups
             $removed += $delete->isSuccess() ? $delete->getValue() : 0;
         }
         if ($removed > 0) {
-            $this->logger->info('Removed ' . $removed . ' row(s) of backups that were stopped or failed a day ago.', LogCategory::forClass(self::class));
+            $this->logger->info('Removed ' . CountFormatter::withNoun($removed, 'row', 'rows') . ' of backups that were stopped or failed a day ago.', LogCategory::forClass(self::class));
         }
     }
 

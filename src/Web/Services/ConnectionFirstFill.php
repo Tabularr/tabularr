@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryConnectionServing;
 use App\Library\Libraries\ServedConnection;
@@ -118,8 +119,8 @@ class ConnectionFirstFill implements ConnectionServingSave
         foreach ($libraryIdsByUpdate as $type => $libraryIds) {
             $gates = $type === '' ? ScanGates::forcePopulateServarr() : ScanGates::forcePopulateMediaServer((string) $type);
             $this->logger->info(sprintf(
-                'A connection started serving %d librar(ies), so %s is queued over them.',
-                count($libraryIds),
+                'A connection started serving %s, so %s is queued over them.',
+                CountFormatter::withNoun(count($libraryIds), 'library', 'libraries'),
                 LogText::name($gates->presetName()),
             ), LogCategory::forClass(self::class));
             $launched = $this->libraryScanService->launchForLibraries($libraryIds, $gates, null, 'auto')
