@@ -1686,8 +1686,8 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — A move or rename of many files no longer slows down as it goes.** For each file it moved
   or renamed, a run looked up what it had written down for Sonarr and Radarr about the file, and that
   lookup read every record the run had written before, so the last files of a large run took much
-  longer than the first. It now finds the file's record at once, which saved 279 seconds of a move of
-  51,791 files on a test server.
+  longer than the first. It now finds the file's record at once. On a test server that lookup took 279
+  seconds of a move of 51,791 files.
 - **Library — A library scan that merges many titles no longer keeps everything else from writing.** A
   scan that found thousands of folders copied into one folder merged their titles one after another,
   each slower than the one before, and held the database the whole time, so tasks, pages, and the
