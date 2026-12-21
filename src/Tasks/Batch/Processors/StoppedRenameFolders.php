@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Processors;
 use App\Core\Files\PathAnswer;
 use App\Core\Logging\LogText;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashLocations;
 use App\Library\Cleanup\TrashRootJudgment;
 use App\Library\Rename\OwedRenameNote;
@@ -52,6 +53,36 @@ class StoppedRenameFolders
             && $this->locations->stateOfFolder($folder, $note->volumes[$folder] ?? '') !== TrashRootJudgment::GONE);
 
         return $away === null ? null : 'the folder ' . LogText::path($away) . ' is not there now';
+    }
+
+    /**
+     * Why the files of a stopped run's list wait, as it reads after "because", or null when none of them
+     * waits. A file waits while the library or work folder it is in does not answer or is not there, as on
+     * a disk or share that is not connected. A folder that is not there in a library folder that is there
+     * is gone, as a title folder that was renamed is, so its files do not wait for it.
+     *
+     * @param list<string> $folders
+     */
+    public function whyLibraryAway(array $folders): ?string
+    {
+        $configured = array_map(static fn(string $folder): string => rtrim(PathNormalizer::normalize($folder), '/'), $this->locations->configuredFolders());
+        $roots = [];
+        foreach (array_unique($folders) as $folder) {
+            $within = array_filter($configured, static fn(string $root): bool => $folder === $root || str_starts_with($folder, $root . '/'));
+            usort($within, static fn(string $one, string $other): int => strlen($other) <=> strlen($one));
+            $roots[$within[0] ?? $folder] = $within !== [];
+        }
+        foreach ($roots as $root => $isConfigured) {
+            $root = (string) $root;
+            if ($this->locations->answerOf($root) !== PathAnswer::Answered) {
+                return 'the folder ' . LogText::path($root) . ' does not answer';
+            }
+            if ($isConfigured && !is_dir(WindowsLongPath::forPhp($root))) {
+                return 'the folder ' . LogText::path($root) . ' is not there now';
+            }
+        }
+
+        return null;
     }
 
     /** @param list<string> $paths */

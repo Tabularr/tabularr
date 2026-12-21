@@ -67,6 +67,22 @@ class StoppedRunRecord
     }
 
     /**
+     * Writes into the stopped run's list for Undo what went along with each video, which the run moved and
+     * did not write down yet, so Undo puts it back with the video. Nothing goes into its Run Info, because
+     * the run itself made those moves.
+     *
+     * @param array<string, string> $videos The path each video has now, by the path it had before the run.
+     * @param array<string, list<SidecarMove>> $beside What went along with each video, by the same path.
+     */
+    public function writeBesideForUndo(int $jobId, OwedRenameNote $note, array $videos, array $beside): void
+    {
+        $job = $jobId < 1 ? null : $this->jobs->getById($jobId);
+        if ($job !== null && $job->isSuccess() && in_array($this->tasks->get($job->getValue()->taskKey)?->getClassName(), RenameMoveList::TASK_CLASSES, true)) {
+            $this->writeForUndo($jobId, $note, $videos, $beside);
+        }
+    }
+
+    /**
      * @param array<string, string> $videos
      * @param array<string, list<SidecarMove>> $beside
      */

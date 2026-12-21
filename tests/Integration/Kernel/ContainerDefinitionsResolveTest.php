@@ -315,9 +315,11 @@ final class ContainerDefinitionsResolveTest extends TestCase
 
         (new \ReflectionMethod($runner, 'expectProviderFetches'))->invoke($runner, $gates, new \App\Library\Scanner\ScanState());
 
+        $tvdb = \App\Library\ValueObjects\ScanPhase::forType('thetvdb');
+        self::assertNotNull($tvdb);
         self::assertSame(
-            ['thetvdb' => ['titles' => 3, 'due' => 3, 'dueSeries' => 2]],
-            (new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'providerDue'))->getValue($progress),
+            ['titles' => 3, 'due' => 3, 'dueSeries' => 2],
+            \App\Library\Scanner\Progress\MetadataProviderStep::in($progress, $tvdb)?->expectedFetches(),
             'The TheTVDB pass is sized by its three fetches, two of them series.',
         );
     }

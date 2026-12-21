@@ -1499,6 +1499,17 @@ All notable changes to this project are documented here. The format follows
 - **Docs — The Write .plexmatch Files page says only what Scan Series in Plex does.** It said the
   library scan also places the episodes of a series no Plex library holds yet, but the task skips such a
   series and writes no file for it.
+- **Processing — A rename task that is stopped after it renamed a file has the library list the file by
+  its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
+  renamed a file and before the library had the new name, the library kept the old name, which pointed at
+  no file, and listed nothing at the new name until the next library scan of the folder. This happened to a
+  video without subtitles, and to one whose subtitles had already followed it. Finish Stopped Renames now
+  reads the list that Undo Rename keeps for the stopped run, and the library lists each file the disk shows
+  renamed by its new name, with its media information, its matches, and its checked subtitles, together
+  with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
+  Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
+  did not write down before it stopped.
+
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
   file showed two lines in the file's File History, the change, such as "Checksum recorded", and

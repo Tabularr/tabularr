@@ -13,6 +13,9 @@ use App\Connections\Registry\MissingApiKeyText;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MetadataProviderStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
@@ -47,8 +50,8 @@ final class ScanProgressReporterFactory
 
     /**
      * The reporter for a real scan, carrying the phase plan `$gates` and the usable connections
-     * imply, and reporting to `$listener`. Its costs scale media info by the configured workers
-     * and parse speed.
+     * imply, and reporting to `$listener`. Its media info step prices its reads by the configured
+     * workers and parse speed.
      */
     public function create(ScanGates $gates, ScanProgressListener $listener): ScanProgressReporter
     {
@@ -58,12 +61,11 @@ final class ScanProgressReporterFactory
             $listener,
             $this->clock,
             $this->logger,
-            $this->costModel(),
+            new ScanStepCatalog($this->mediaInfoCosts(), $gates->shouldPopulateMediaInfo()),
             $this->workloadCounter,
-            $gates->shouldPopulateMediaInfo(),
         );
         if ($this->config->settingBool('scan.parallel_enrichment')) {
-            $reporter->laneProviders(self::lanedProviders($gates, $plan));
+            MetadataProviderStep::runAsLanes($reporter, self::lanedProviders($gates, $plan));
         }
 
         return $reporter;
@@ -89,15 +91,15 @@ final class ScanProgressReporterFactory
     }
 
     /**
-     * The costs a real scan's bar spends, with media info scaled by the configured workers and
-     * the level a scan reads at, and with the number of new files a scan reads in detail while
-     * Detailed MediaInfo is Automatic, whose scans otherwise read at the fast level.
+     * What a MediaInfo read costs a real scan's bar, scaled by the configured workers and the level
+     * a scan reads at, and with the number of new files a scan reads in detail while Detailed
+     * MediaInfo is Automatic, whose scans otherwise read at the fast level.
      */
-    public function costModel(): ScanCostModel
+    public function mediaInfoCosts(): MediaInfoReadCosts
     {
         $mode = DetailedMediaInfoMode::fromStored($this->config->settingString(DetailedMediaInfoMode::SETTING));
 
-        return new ScanCostModel(
+        return new MediaInfoReadCosts(
             $this->config->getMediaInfoWorkers(),
             $mode->scanSpeed(),
             detailedUpTo: $mode->detailedScanLimit(),

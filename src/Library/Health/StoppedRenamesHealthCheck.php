@@ -15,6 +15,8 @@ use App\Library\Rename\NameTradeAside;
 use App\Library\Rename\NameTradeMember;
 use App\Library\Rename\OwedNameTrade;
 use App\Library\Rename\OwedNameTradeRepository;
+use App\Library\Rename\OwedRenameRun;
+use App\Library\Rename\OwedRenameRunRepository;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
 use App\MediaManager\UnfinishedManagerRenames;
@@ -37,6 +39,12 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     /** The title of a video whose subtitles and other files wait. */
     private const string SIDECAR_TITLE = 'Subtitles and other files do not have the file name of their video yet';
 
+    /** The title of a stopped run whose renamed files the library still lists by their old file names. */
+    private const string RUN_TITLE = 'The library still lists renamed files by their old file names';
+
+    /** What to do while the library folder of a stopped run's files does not answer or is not there. */
+    private const string WHAT_TO_DO_FOR_THE_LIBRARY = 'Connect the disk or the network share that holds the library folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
+
     private const string WHAT_TO_DO = 'Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
 
     /** What to do while the media manager the `%s` names may still make the rename itself. */
@@ -45,6 +53,7 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     public function __construct(
         private readonly OwedNameTradeRepository   $trades,
         private readonly OwedSidecarMoveRepository $sidecarMoves,
+        private readonly OwedRenameRunRepository   $renameRuns,
         private readonly ResultHandler             $resultHandler,
     ) {}
 
@@ -54,12 +63,14 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     {
         $trades = $this->trades->all()->log($this->resultHandler, __METHOD__);
         $sidecarMoves = $this->sidecarMoves->all()->log($this->resultHandler, __METHOD__);
-        if ($trades->isFailure() || $sidecarMoves->isFailure()) {
+        $renameRuns = $this->renameRuns->all()->log($this->resultHandler, __METHOD__);
+        if ($trades->isFailure() || $sidecarMoves->isFailure() || $renameRuns->isFailure()) {
             return [HealthIssue::notChecked(self::KEY, 'Could not check for files that a stopped task left without their file names', 'the renames in its database', 'any file waits for its file name')];
         }
         $issues = [
             ...array_map(self::trade(...), array_values(array_filter($trades->getValue(), static fn(OwedNameTrade $trade): bool => $trade->note->why !== ''))),
             ...array_map(self::sidecars(...), array_values(array_filter($sidecarMoves->getValue(), static fn(OwedSidecarMoves $owed): bool => $owed->note->why !== ''))),
+            ...array_map(self::run(...), array_values(array_filter($renameRuns->getValue(), static fn(OwedRenameRun $run): bool => $run->note->why !== ''))),
         ];
         $more = count($issues) - SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;
         if ($more < 1) {
@@ -100,6 +111,16 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             PathNormalizer::forDisplay(dirname($owed->videoPath)),
             $count === 1 ? 'has' : 'have',
         ), $owed->note->why);
+    }
+
+    private static function run(OwedRenameRun $run): HealthIssue
+    {
+        return new HealthIssue(
+            self::KEY . '.run.' . $run->id,
+            HealthSeverity::Warning,
+            self::RUN_TITLE,
+            'A task was stopped after it renamed files, and the library still lists them by their old file names, because ' . rtrim($run->note->why, '.') . '. ' . self::WHAT_TO_DO_FOR_THE_LIBRARY,
+        );
     }
 
     /**

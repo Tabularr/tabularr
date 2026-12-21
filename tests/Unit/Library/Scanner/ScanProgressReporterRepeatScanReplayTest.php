@@ -6,7 +6,9 @@ namespace Tests\Unit\Library\Scanner;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -16,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\RecordingScanProgressListener;
 use Tests\Support\Scanner\ScanPhases;
+use Tests\Support\Scanner\ScanStepFeeds;
 
 /**
  * Replays a large library's plain scan, the one after its first, through the real reporter and
@@ -98,13 +101,13 @@ final class ScanProgressReporterRepeatScanReplayTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel(8),
+            new ScanStepCatalog(new MediaInfoReadCosts(8)),
         );
         $reporter = $this->reporter;
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
         if ($withFill) {
-            $reporter->sizeFill(self::fillSeconds());
+            ScanStepFeeds::owe($reporter, self::fillSeconds());
         }
         $this->replayReconcile($startedAt);
         $reporter->endPhase();
@@ -160,8 +163,8 @@ final class ScanProgressReporterRepeatScanReplayTest extends TestCase
         $reporter = $this->reporter;
         $groupStart = $this->clock->now;
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeServerLanes(self::LANE_TITLES);
-        $reporter->sizeMediaInfo(0, self::MEDIA_INFO_FILES);
+        MediaInfoStep::in($reporter)?->sizeServerLanes(self::LANE_TITLES);
+        MediaInfoStep::in($reporter)?->size(0, self::MEDIA_INFO_FILES);
 
         // Wave 1: media info reads its files evenly while each lane's first pass ends at its time.
         $ends = self::FIRST_PASS_ENDS;

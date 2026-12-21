@@ -17,6 +17,7 @@ use App\Library\Rename\SidecarMove;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Health\AssertsNotChecked;
 use Tests\Support\Library\OwedNameTradesFactory;
+use Tests\Support\Library\OwedRenameRunsFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
 
@@ -27,12 +28,14 @@ final class StoppedRenamesHealthCheckTest extends TestCase
 
     private OwedNameTradesFactory $trades;
     private OwedSidecarMovesFactory $sidecars;
+    private OwedRenameRunsFactory $runs;
 
     #[\Override]
     protected function setUp(): void
     {
         $this->trades = new OwedNameTradesFactory();
         $this->sidecars = new OwedSidecarMovesFactory();
+        $this->runs = new OwedRenameRunsFactory();
     }
 
     public function testAVideoThatWaitsIsNamedWithItsHiddenFolderTheReasonAndWhatToDo(): void
@@ -100,6 +103,26 @@ final class StoppedRenamesHealthCheckTest extends TestCase
         );
     }
 
+    /**
+     * A stopped run whose renamed files the library still lists by their old file names waits while the library
+     * folder is away, and the row says so and tells the person to connect it.
+     */
+    public function testAStoppedRunWhoseLibraryFolderIsAwaySaysWhatToConnect(): void
+    {
+        $id = $this->runs->repository->write(5, new ProcessIdentity(0, ''), 1)->getValue();
+        self::assertSame([], $this->issues(), 'the first attempt comes seconds after the run ended, so nothing is wrong yet');
+        $this->waits($this->runs->repository->rows, $id, 'the folder /m/TV is not there now');
+
+        $issues = $this->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame([HealthSeverity::Warning, 'The library still lists renamed files by their old file names'], [$issues[0]->severity, $issues[0]->title]);
+        self::assertSame(
+            'A task was stopped after it renamed files, and the library still lists them by their old file names, because the folder /m/TV is not there now. Connect the disk or the network share that holds the library folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+            $issues[0]->message,
+        );
+    }
+
     public function testThePageNamesSomeAndCountsTheRest(): void
     {
         $limit = SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT;
@@ -124,7 +147,7 @@ final class StoppedRenamesHealthCheckTest extends TestCase
     /** @return list<HealthIssue> */
     private function issues(): array
     {
-        return (new StoppedRenamesHealthCheck($this->trades->repository, $this->sidecars->repository, new ResultHandler(new SpyLogger())))->issues();
+        return (new StoppedRenamesHealthCheck($this->trades->repository, $this->sidecars->repository, $this->runs->repository, new ResultHandler(new SpyLogger())))->issues();
     }
 
     private function trade(int $number): int

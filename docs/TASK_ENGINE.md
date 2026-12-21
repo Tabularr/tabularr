@@ -536,6 +536,23 @@ scan of the title's folder, when the stopped run was one that asks connections t
 Media Table replaces the row of each file whose library row followed. No metadata refresh is asked for.
 A row goes only after that, so a pass that is stopped itself leaves the next one to tell the connections.
 
+A run of a task that writes an Undo list, every task of `RenameMoveList::TASK_CLASSES`, also writes a
+`rename-run` row before its first file, through `StoppedRunLists::begin()` in `BatchProcessor`, and
+deletes it once the run ended whole. A run that throws hands the row on with no process, because its
+worker may go on to other jobs. A row whose process is gone names a run that was stopped after a rename
+reached the disk and before the library row followed it, which no `sidecar-move` row names when the
+video has no sidecar or its sidecars had followed. The pass reads that run's Undo list after the
+sidecar and trade rows, and `StoppedMoveLibraryRows::followToAFreePath()` has the library row of each
+rename the disk shows made follow its file: the folder lists the file by exactly its new name and no
+longer by its old one, and the library lists no file at the new path, because two paths alone do not
+tell the row of a file that left a path from the row of the file that took it, as after files traded
+names. A file that a `name-trade` row still holds is the trade's. The subtitles and other files beside
+each such video follow it too, by the video's new stem in its folder and its `Subs` folder, and one the
+list did not name yet is written into it through `StoppedRunRecord::writeBesideForUndo()`, so Undo puts
+it back with the video. Nothing moves and no row is deleted. The row waits only while the library folder
+of the files does not answer or is not there, as `StoppedRenameFolders::whyLibraryAway()` reads it,
+because the row holds no volume for folders it did not know when it was written.
+
 A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
 `BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each
 sidecar a row still owes a move, when the task carries sidecars. Of two runs that start at once
