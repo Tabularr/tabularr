@@ -126,10 +126,13 @@ class MediaIdentityRepository
     private readonly SqliteStatementRunner $sqliteStatementRunner;
     private readonly PathsGoneFromTheDisk $goneFromTheDisk;
 
-    /** @var array<int, list<int>> The lines that hold a path {@see $goneFromTheDisk} holds, by title, as read at {@see $goneLinesVersion}. */
+    /** @var array<int, array<int, true>> The lines that hold a path {@see $goneFromTheDisk} holds, by title, of the paths read so far. */
     private array $goneLines = [];
 
-    private int $goneLinesVersion = -1;
+    /** The record {@see $goneLines} was read from, and how many of its paths it has read. */
+    private int $goneLinesGeneration = -1;
+
+    private int $goneLinesRead = 0;
 
     /**
      * @param PathsGoneFromTheDisk|null $goneFromTheDisk The paths a running library scan found gone,
@@ -2104,41 +2107,41 @@ class MediaIdentityRepository
 
     /**
      * The lines of title `$titleId` that hold a live media file at a path the running scan found gone,
-     * oldest first. They are read once each time the scan adds paths, for every title at once.
+     * oldest first. Only the paths the scan added since the last read are read, for every title at
+     * once, so a scan that finds many files gone reads each of their lines once.
      *
      * @return Result<list<int>>
      */
     private function goneLinesOf(int $titleId): Result
     {
-        if ($this->goneLinesVersion !== $this->goneFromTheDisk->version()) {
-            $byTitle = [];
-            foreach (array_chunk($this->goneFromTheDisk->paths(), 500) as $chunk) {
-                $rows = $this->sqliteStatementRunner->fetchAll(
-                    'SELECT /* bulk-read-allow: the lines of the files a scan found gone, a piece at a time */ DISTINCT mi.media_title_id, mi.id
-                       FROM json_each(:paths) p
-                       CROSS JOIN media_files f ON f.file_path = p.value AND f.deleted_at IS NULL
-                       CROSS JOIN media_items mi ON mi.id = f.media_item_id',
-                    [':paths' => [(string) Json::encodeValue($chunk), SQLITE3_TEXT]],
-                    'goneLinesOf',
-                    LogCategory::forClass(self::class),
-                );
-                if ($rows->isFailure()) {
-                    return Result::databaseFailure($rows->getMessage());
-                }
-                foreach ($rows->getValue() as $row) {
-                    $byTitle[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['id'] ?? null)] = true;
-                }
-            }
+        if ($this->goneLinesGeneration !== $this->goneFromTheDisk->generation()) {
             $this->goneLines = [];
-            foreach ($byTitle as $title => $lines) {
-                $ids = array_keys($lines);
-                sort($ids);
-                $this->goneLines[$title] = $ids;
-            }
-            $this->goneLinesVersion = $this->goneFromTheDisk->version();
+            $this->goneLinesRead = 0;
+            $this->goneLinesGeneration = $this->goneFromTheDisk->generation();
         }
+        $added = $this->goneFromTheDisk->pathsFrom($this->goneLinesRead);
+        foreach (array_chunk($added, 500) as $chunk) {
+            $rows = $this->sqliteStatementRunner->fetchAll(
+                'SELECT /* bulk-read-allow: the lines of the files a scan found gone, a piece at a time */ DISTINCT mi.media_title_id, mi.id
+                   FROM json_each(:paths) p
+                   CROSS JOIN media_files f ON f.file_path = p.value AND f.deleted_at IS NULL
+                   CROSS JOIN media_items mi ON mi.id = f.media_item_id',
+                [':paths' => [(string) Json::encodeValue($chunk), SQLITE3_TEXT]],
+                'goneLinesOf',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return Result::databaseFailure($rows->getMessage());
+            }
+            foreach ($rows->getValue() as $row) {
+                $this->goneLines[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['id'] ?? null)] = true;
+            }
+            $this->goneLinesRead += count($chunk);
+        }
+        $lines = array_keys($this->goneLines[$titleId] ?? []);
+        sort($lines);
 
-        return Result::successWithArray($this->goneLines[$titleId] ?? []);
+        return Result::successWithArray($lines);
     }
 
     /**

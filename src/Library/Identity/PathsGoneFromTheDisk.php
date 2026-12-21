@@ -24,14 +24,18 @@ final class PathsGoneFromTheDisk
     /** @var array<string, true>|null The paths, or null while no scan runs. */
     private ?array $paths = null;
 
-    /** How many times the paths changed, which tells a reader its lines read before are stale. */
-    private int $version = 0;
+    /** @var list<string> The paths in the order the scan added them, so a reader maps only those it has not read yet. */
+    private array $order = [];
+
+    /** Which record this is, which tells a reader its lines read before belong to another scan. */
+    private int $generation = 0;
 
     /** Starts the record of a scan, empty. */
     public function begin(): void
     {
         $this->paths = [];
-        $this->version++;
+        $this->order = [];
+        $this->generation++;
     }
 
     /**
@@ -44,12 +48,11 @@ final class PathsGoneFromTheDisk
         if ($this->paths === null) {
             return;
         }
-        $before = count($this->paths);
         foreach ($paths as $path) {
-            $this->paths[$path] = true;
-        }
-        if (count($this->paths) !== $before) {
-            $this->version++;
+            if (!isset($this->paths[$path])) {
+                $this->paths[$path] = true;
+                $this->order[] = $path;
+            }
         }
     }
 
@@ -57,7 +60,8 @@ final class PathsGoneFromTheDisk
     public function end(): void
     {
         $this->paths = null;
-        $this->version++;
+        $this->order = [];
+        $this->generation++;
     }
 
     /** Whether a scan keeps the record now, so that a live file whose path is not in it is on the disk. */
@@ -72,14 +76,18 @@ final class PathsGoneFromTheDisk
         return isset($this->paths[$path]);
     }
 
-    /** @return list<string> */
-    public function paths(): array
+    /**
+     * The paths added from the `$offset`th on, in the order they were added.
+     *
+     * @return list<string>
+     */
+    public function pathsFrom(int $offset): array
     {
-        return array_keys($this->paths ?? []);
+        return array_slice($this->order, $offset);
     }
 
-    public function version(): int
+    public function generation(): int
     {
-        return $this->version;
+        return $this->generation;
     }
 }

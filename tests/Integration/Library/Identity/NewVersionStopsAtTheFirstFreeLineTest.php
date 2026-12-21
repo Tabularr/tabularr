@@ -192,6 +192,33 @@ final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
         }
     }
 
+    /**
+     * A scan that finds files gone piece by piece is answered for each piece, and the record gives a
+     * reader the paths it added since the last read, each once, so the lines of a scan's gone files
+     * are read once however many pieces it walks.
+     */
+    public function testAScanThatFindsFilesGoneInPiecesFreesTheLineOfEachPiece(): void
+    {
+        $this->bootTheApp('gone-in-pieces');
+        $entry = $this->episode();
+        $first = $this->line([$entry], 'live but gone from the disk');
+        $second = $this->line([$entry], 'live but gone from the disk');
+        $gone = $this->service(PathsGoneFromTheDisk::class);
+        $gone->begin();
+        $gone->add([CountedFiles::PREFIX . $second . '.mkv']);
+
+        self::assertSame($second, $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry])), 'The first piece frees the second line.');
+        self::assertSame([CountedFiles::PREFIX . $second . '.mkv'], $gone->pathsFrom(0));
+
+        $gone->add([CountedFiles::PREFIX . $first . '.mkv', CountedFiles::PREFIX . $second . '.mkv']);
+
+        self::assertSame([CountedFiles::PREFIX . $first . '.mkv'], $gone->pathsFrom(1), 'A path added again is not read again.');
+        self::assertSame($first, $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry])), 'The next piece frees the older line.');
+        $gone->end();
+        $gone->begin();
+        self::assertSame([], $gone->pathsFrom(0), 'A new scan starts an empty record.');
+    }
+
     /** The line `lineOf()` gives a new file at `$place`, or null where it starts a new line, which is rolled back. */
     private function lineOfANewFile(FilePlace $place): ?int
     {
