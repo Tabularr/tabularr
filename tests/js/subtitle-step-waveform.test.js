@@ -247,6 +247,26 @@ describe('the strip in the panel', () => {
         expect([...root.querySelectorAll('[data-edit-row].is-selected')].length).toBe(2);
     });
 
+    it('leaves a Ctrl-click on a box on a Mac to the menu, as macOS sends it as a right-click, and adds a box with Cmd', async () => {
+        document.documentElement.dataset.commandKey = 'Cmd';
+        try {
+            const root = panel(two);
+            await show(root);
+            pointer(root.querySelector('[data-wave-cue="1"]'), 'pointerdown', {clientX: 300});
+            pointer(root.querySelector('[data-wave-cue="1"]'), 'pointerup', {clientX: 300});
+
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100, ctrlKey: true});
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100, ctrlKey: true});
+            expect([...root.querySelectorAll('[data-edit-row].is-selected')].map((r) => r.dataset.editRow)).toEqual(['1']);
+
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100, metaKey: true});
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100, metaKey: true});
+            expect([...root.querySelectorAll('[data-edit-row].is-selected')].length).toBe(2);
+        } finally {
+            delete document.documentElement.dataset.commandKey;
+        }
+    });
+
     it('shows a drag in the row as it goes, takes it as one change, and leaves the view where it was', async () => {
         const root = panel(two);
         await show(root);

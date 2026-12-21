@@ -44,6 +44,29 @@ export function commandHeld(event) {
     return event.ctrlKey || (event.metaKey && commandKey() === "Cmd");
 }
 
+/**
+ * Says whether a click on a row adds the row to the checked rows or takes it away: Cmd on a Mac, and
+ * Ctrl elsewhere, where the Windows or Super key counts as well, as it always has.
+ *
+ * @param {MouseEvent|{ctrlKey: boolean, metaKey: boolean}} event
+ * @returns {boolean}
+ */
+export function addsToSelection(event) {
+    return commandKey() === "Cmd" ? event.metaKey && !event.ctrlKey : event.ctrlKey || event.metaKey;
+}
+
+/**
+ * Says whether a click is a Mac's Ctrl+click, which macOS sends as a right-click. It opens the row's
+ * menu as a right-click does on Windows and Linux, so a list's click handler leaves it alone, and it
+ * checks no row and opens nothing.
+ *
+ * @param {MouseEvent|{ctrlKey: boolean}} event
+ * @returns {boolean}
+ */
+export function opensTheMenu(event) {
+    return event.ctrlKey && commandKey() === "Cmd";
+}
+
 /** @type {Readonly<Record<string, string>>} The key caps whose label differs from the key's name. */
 export const KEY_LABELS = Object.freeze({
     "ArrowUp": "Up",
