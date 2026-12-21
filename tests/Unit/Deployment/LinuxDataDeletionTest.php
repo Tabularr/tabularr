@@ -71,6 +71,31 @@ final class LinuxDataDeletionTest extends TestCase
     }
 
     /**
+     * The names of Caddy's folders and of the mark of an upload's folder reach only what Caddy and
+     * Tabularr write there: another program's folder in `.config` or `.local/share`, a file of a person's
+     * own in Caddy's folder, and a file beside an upload stay, and an `.ignore` file outside an upload's
+     * folder is not Tabularr's.
+     */
+    public function testTheAccountsHomeFoldersAndAnUploadsMarkReachOnlyTheirOwnNames(): void
+    {
+        $root = $this->filledRoot('home-names');
+        $upload = 'runtime/subtitle-received/0123456789abcdef0123456789abcdef/.tmp';
+        $mine = ['.config/my-editor/settings.ini', '.config/caddy/my-site.caddy', '.local/share/other-app/data.db', '.local/notes.txt', $upload . '/my-subtitle.srt', 'temp/.ignore', 'backups/.ignore'];
+        foreach ($mine as $file) {
+            $this->file($root . '/' . $file, "mine\n");
+        }
+        $this->file($root . '/' . $upload . '/.ignore', '');
+
+        [$code, , $left] = $this->delete($root);
+
+        $expected = array_map(static fn(string $file): string => $root . '/' . $file, ['.config/caddy/my-site.caddy', '.config/my-editor', '.local/notes.txt', '.local/share/other-app', $upload . '/my-subtitle.srt', 'backups/.ignore', 'temp/.ignore']);
+        sort($expected);
+        self::assertSame([3, $expected], [$code, $left]);
+        self::assertFileDoesNotExist($root . '/' . $upload . '/.ignore');
+        self::assertFileDoesNotExist($root . '/.config/caddy/autosave.json');
+    }
+
+    /**
      * A file a person put in the data root stays with the folders above it and is named, in the data
      * root itself, beside the backups, among the logs, in the folders a person fills by hand, and in
      * a tool folder Tabularr did not install, while everything of Tabularr's beside them goes.
@@ -133,6 +158,147 @@ final class LinuxDataDeletionTest extends TestCase
         self::assertFileExists($elsewhere . '/tabularr.db');
     }
 
+    /**
+     * A file name with a new line or an escape character is named on one line, with each control
+     * character shown as a question mark, so a name cannot add a line of its own to the list or
+     * change the terminal the command runs in.
+     */
+    public function testAControlCharacterInAFileNameIsShownAsAQuestionMark(): void
+    {
+        $root = $this->filledRoot('control');
+        $made = new Process([(string) self::bash(), '-c', 'touch -- "$1/My notes"$\'\\n\'"Tabularr\'s data was deleted.txt" "$1/backups/red"$\'\\e\'"[31m.txt"', 'bash', $root]);
+        $made->run();
+        self::assertTrue($made->isSuccessful(), $made->getErrorOutput());
+
+        [$code, , $left] = $this->delete($root);
+
+        self::assertSame([3, [$root . '/My notes?Tabularr\'s data was deleted.txt', $root . '/backups/red?[31m.txt']], [$code, $left]);
+    }
+
+    /**
+     * A socket of Tabularr's goes with its other files, such as the admin socket of the Caddy inside
+     * the server, which stays in the runtime folder when the server was stopped by force, while a
+     * socket of another name stays.
+     */
+    public function testASocketOfTabularrsIsDeleted(): void
+    {
+        if (!in_array('unix', stream_get_transports(), true)) {
+            self::markTestSkipped('PHP cannot make a socket file on this host.');
+        }
+        $root = $this->filledRoot('socket');
+        $sockets = [];
+        foreach (['runtime/' . AppDataRoot::ADMIN_SOCKET, 'runtime/my-own.sock'] as $name) {
+            $socket = stream_socket_server('unix://' . $root . '/' . $name, $errorCode, $error);
+            self::assertNotFalse($socket, $error ?? 'PHP gave no reason.');
+            $sockets[] = $socket;
+        }
+        array_map(fclose(...), $sockets);
+        clearstatcache();
+        self::assertSame('socket', filetype($root . '/runtime/' . AppDataRoot::ADMIN_SOCKET));
+
+        [$code, , $left] = $this->delete($root);
+
+        self::assertSame([3, [$root . '/runtime/my-own.sock']], [$code, $left]);
+    }
+
+    /**
+     * The folders config.json has Tabularr keep its data in outside the data root are named after
+     * what was left, as the Windows uninstaller names them, and nothing in them is deleted. A setting
+     * inside the data root, one that is not a whole path, one naming a folder that does not exist, a
+     * second setting naming the same folder, and a key of the same name in another object name nothing.
+     */
+    public function testTheFoldersTheSettingsPlaceOutsideTheDataRootAreNamedAndKept(): void
+    {
+        $databases = str_replace('\\', '/', $this->createTemporaryDirectory('elsewhere-databases'));
+        $trash = str_replace('\\', '/', $this->createTemporaryDirectory("elsewhere trash 'kept'"));
+        $this->file($databases . '/tabularr.db', 'x');
+        $this->file($trash . '/Movie (2021).mkv', 'x');
+        mkdir($trash . '/library');
+        $root = $this->filledRoot('elsewhere');
+        $settings = [
+            'db_dir' => $this->posix($databases) . '/',
+            'trash_dir' => $this->posix($trash),
+            'db_backup_dir' => $this->posix($databases),
+            'temp_dir' => $this->posix($root) . '/temp',
+            'log_dir' => 'logs-somewhere',
+            'transcode_dir' => $this->posix($databases) . '/never-made',
+        ];
+        // Written with its slashes escaped, as another program may write it, which reads the same.
+        $config = (string) json_encode(['schema_version' => 4, 'global_config' => $settings, 'libraries' => [['trash_dir' => $this->posix($trash) . '/library']]], JSON_PRETTY_PRINT);
+        file_put_contents($root . '/config.json', $config);
+
+        [$code, $said] = $this->runScript($this->posix($root));
+
+        $posixRoot = $this->posix($root);
+        self::assertSame(3, $code);
+        self::assertSame(
+            "Tabularr's data in {$posixRoot} was deleted.\n"
+            . "These folders outside {$posixRoot}, where the settings had Tabularr keep its data, were not deleted:\n"
+            . '    ' . $this->posix($databases) . "\n    " . $this->posix($trash) . "\n",
+            $said,
+        );
+        self::assertFileExists($databases . '/tabularr.db');
+        self::assertFileExists($trash . '/Movie (2021).mkv');
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * The script runs with the bash 3.2 that macOS ships, so it uses nothing a later bash added, and
+     * expands an array that may be empty only through a check that it is set, because before 4.4
+     * bash calls an empty array unbound under `set -u`. A Debian guest ran it under a bash 3.2 built
+     * from GNU's source.
+     */
+    public function testTheScriptUsesNothingTheBashOfAMacLacks(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::DELETE_SCRIPT);
+        $code = (string) preg_replace('/^\s*#.*$/m', '', $script);
+        $later = [
+            'an associative array' => '/\b(?:declare|local|typeset)\s+-[a-zA-Z]*A/',
+            'mapfile or readarray' => '/\b(?:mapfile|readarray)\b/',
+            'a change of case' => '/\$\{[A-Za-z_][A-Za-z0-9_]*(?:\[[^]]*\])?(?:,,?|\^\^?)\}/',
+            'a pipe of both outputs' => '/\|&/',
+            'an append of both outputs' => '/&>>/',
+            'a case that falls through' => '/;;&|;&/',
+            'a coprocess' => '/\bcoproc\b/',
+            'a transformation' => '/\$\{[^}]*@[QEPAKaUuL]\}/',
+            'a negative index' => '/\[\s*-[0-9]+\s*\]\}/',
+        ];
+        foreach ($later as $what => $pattern) {
+            self::assertDoesNotMatchRegularExpression($pattern, $code, "The script uses {$what}, which the bash of a Mac does not have.");
+        }
+        preg_match_all('/(.{0,40})"\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}"/', $code, $uses, PREG_SET_ORDER);
+        self::assertNotSame([], $uses);
+        foreach ($uses as [, $before, $array]) {
+            if (in_array($array, ['LOG_NAMES', 'KIND_DIRS'], true)) {
+                continue;
+            }
+            self::assertStringEndsWith('${' . $array . '[@]+', $before, "{$array} may be empty, so it is expanded only when it is set.");
+        }
+    }
+
+    /**
+     * Root never deletes below the data root: it starts the script again as the tabularr account, or,
+     * when that account is gone, as the user and group that own the data root by their numbers, and it
+     * deletes as root itself only in a data root root owns. The script starts itself again by its whole
+     * path, because it changes to the folder / first, so a run started by a relative path is the same.
+     * A Debian guest ran each case as root, which this test cannot.
+     */
+    public function testRootStartsTheDeletionAsTheOwnerOfTheDataRootByTheScriptsWholePath(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::DELETE_SCRIPT);
+        self::assertStringContainsString('SCRIPT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}', $script);
+        preg_match_all('/^.*--as-account "\$DATA_ROOT".*$/m', $script, $starts);
+        self::assertCount(3, $starts[0]);
+        self::assertStringContainsString('runuser -u "$ACCOUNT" -- bash "$SCRIPT" --as-account', $starts[0][0]);
+        self::assertStringContainsString('sudo -u "#$OWNER_UID" -- bash "$SCRIPT" --as-account', $starts[0][1]);
+        self::assertStringContainsString('chroot --userspec="+$OWNER_UID:+$OWNER_GID" --groups="+$OWNER_GID" --skip-chdir / bash "$SCRIPT" --as-account', $starts[0][2]);
+        $root = substr($script, (int) strpos($script, 'if [[ $(id -u) == 0 ]]; then'));
+        $root = substr($root, 0, (int) strpos($root, "\nelif [[ -O \$DATA_ROOT ]]"));
+        self::assertSame(1, substr_count($root, 'lines=$(delete_contents)'));
+        self::assertMatchesRegularExpression('/elif \[\[ \$OWNER_UID != 0 \]\]; then.*?\n    else\n        lines=\$\(delete_contents\)\n    fi/s', $root);
+        self::assertStringNotContainsString('"${BASH_SOURCE[0]}" --as-account', $script);
+    }
+
     public function testADataRootThatDoesNotExistIsNothingLeft(): void
     {
         $root = $this->createTemporaryDirectory('none') . '/tabularr';
@@ -171,6 +337,22 @@ final class LinuxDataDeletionTest extends TestCase
      */
     private function delete(string $root): array
     {
+        [$code, $output] = $this->runScript($root);
+        $lines = explode("\n", rtrim($output));
+        $said = (string) array_shift($lines);
+        $left = array_map(static fn(string $line): string => substr($line, 4), $lines);
+        sort($left);
+
+        return [$code, $said, $left];
+    }
+
+    /**
+     * Runs the script on a data root.
+     *
+     * @return array{int, string} the exit code and what it printed
+     */
+    private function runScript(string $root): array
+    {
         $bash = self::bash();
         if ($bash === null) {
             self::markTestSkipped('No bash on this host to run the script with.');
@@ -179,12 +361,22 @@ final class LinuxDataDeletionTest extends TestCase
         $process->setTimeout(120);
         $process->run();
         self::assertSame('', $process->getErrorOutput());
-        $lines = explode("\n", rtrim(str_replace("\r", '', $process->getOutput())));
-        $said = (string) array_shift($lines);
-        $left = array_map(static fn(string $line): string => substr($line, 4), $lines);
-        sort($left);
 
-        return [(int) $process->getExitCode(), $said, $left];
+        return [(int) $process->getExitCode(), str_replace("\r", '', $process->getOutput())];
+    }
+
+    /**
+     * A path as a whole path the script reads, which on Windows is the drive's folder in Git Bash, such
+     * as /c/Users for C:/Users, because the script takes a setting for a folder only when it starts with
+     * a slash.
+     */
+    private function posix(string $path): string
+    {
+        $path = str_replace('\\', '/', $path);
+
+        return PHP_OS_FAMILY === 'Windows' && preg_match('~^([A-Za-z]):/~', $path, $drive) === 1
+            ? '/' . strtolower($drive[1]) . substr($path, 2)
+            : $path;
     }
 
     private function removeTree(string $path): void
