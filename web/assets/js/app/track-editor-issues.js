@@ -17,7 +17,7 @@ import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTop
 const sessions = new WeakMap();
 
 /** Hard refusals the browser computes from the rows on every edit, so a server copy is never fresher. */
-const LOCAL_SAFETY_CODES = new Set(["no_tracks", "last_video_removed", "last_audio_removed", "invalid_plan", "mp4_defaults_cleared"]);
+const LOCAL_SAFETY_CODES = new Set(["no_tracks", "last_video_removed", "last_audio_removed", "invalid_plan", "mp4_defaults_cleared", "mov_cannot_hold"]);
 
 /** Titles for the findings the browser raises itself, matching TrackIssueCode::title(). */
 const LOCAL_TITLES = {
@@ -26,6 +26,7 @@ const LOCAL_TITLES = {
     last_audio_removed: "No audio track",
     invalid_plan: "Invalid track order",
     mp4_defaults_cleared: "MP4 defaults cleared",
+    mov_cannot_hold: "MOV cannot hold the edit",
     preset_all_skipped: "Every file skipped",
     checks_unavailable: "Issue checks unavailable",
 };

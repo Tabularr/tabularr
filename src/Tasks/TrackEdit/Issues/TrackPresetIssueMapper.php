@@ -15,7 +15,7 @@ final class TrackPresetIssueMapper
         return match ($code) {
             TrackCompilationNoteCode::NoneMatchedKeptAll => TrackIssueCode::PresetNoneMatchedKeptAll,
             TrackCompilationNoteCode::NoneMatchedRemoved => TrackIssueCode::PresetNoneMatchedRemoved,
-            TrackCompilationNoteCode::FileSkipped, TrackCompilationNoteCode::Mp4WithoutDefault => TrackIssueCode::PresetFileSkipped,
+            TrackCompilationNoteCode::FileSkipped, TrackCompilationNoteCode::Mp4WithoutDefault, TrackCompilationNoteCode::MovCannotHold => TrackIssueCode::PresetFileSkipped,
             TrackCompilationNoteCode::OriginalLanguageUnknown => TrackIssueCode::OriginalLanguageUnknown,
             TrackCompilationNoteCode::NoDefaultMatch => TrackIssueCode::NoDefaultMatch,
             TrackCompilationNoteCode::MinimumKept => TrackIssueCode::PresetMinimumKept,

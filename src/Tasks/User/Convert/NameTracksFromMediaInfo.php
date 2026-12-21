@@ -38,6 +38,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\TrackEdit\Compiler\TrackCompiledStreamFactory;
 use App\Tasks\TrackEdit\Compiler\TrackTitleTransformer;
@@ -127,6 +128,12 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
         ToolFiles::OTHER_FILE => [ExternalTool::Ffmpeg],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
+    ],
+    // Required Extensions was mkv, mp4, and m4v before version 3, when the task took MOV. A preset or
+    // schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes MOV too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
 )]
 class NameTracksFromMediaInfo extends AbstractBatchProcessor implements UsesDetailedMediaInfoInterface

@@ -13,7 +13,7 @@ final class TrackCompilationNoteCodeTest extends TestCase
     public function testValues(): void
     {
         self::assertSame(
-            ['none_matched_kept_all', 'none_matched_removed', 'file_skipped', 'original_language_unknown', 'no_default_match', 'minimum_kept', 'keep_list_empty', 'multiple_defaults', 'mp4_without_default'],
+            ['none_matched_kept_all', 'none_matched_removed', 'file_skipped', 'original_language_unknown', 'no_default_match', 'minimum_kept', 'keep_list_empty', 'multiple_defaults', 'mp4_without_default', 'mov_cannot_hold'],
             array_map(static fn(TrackCompilationNoteCode $code): string => $code->value, TrackCompilationNoteCode::cases()),
         );
     }

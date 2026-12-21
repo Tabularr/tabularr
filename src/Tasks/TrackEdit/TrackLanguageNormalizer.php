@@ -6,6 +6,7 @@ namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\LanguageUtils;
 use App\MediaProcessing\Formats\VideoContainers;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 
 /**
  * Reduces a track language, a list item or a title's original language to one comparable
@@ -105,6 +106,16 @@ final class TrackLanguageNormalizer
     public function mp4Code(string $language): ?string
     {
         return $this->languageUtils->mp4Code($language);
+    }
+
+    /**
+     * The code a track of a video of the MP4 family is given for a tag: three letters in an MP4 or
+     * an M4V, and the code of QuickTime's own table in a MOV, or null when the tag names no known
+     * language or the container cannot hold it.
+     */
+    public function writtenCode(string $language, string $container): ?string
+    {
+        return MovTrackLimits::languageCode($language, $container, $this->languageUtils);
     }
 
     /**

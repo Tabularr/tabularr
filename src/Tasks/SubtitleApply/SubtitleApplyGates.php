@@ -38,7 +38,7 @@ final readonly class SubtitleApplyGates
 {
     public const string IMAGE_BASED = 'Image-based subtitles have no text.';
 
-    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.';
+    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, M4V, and MOV files only.';
 
     public const string EXTRACT_EXTERNAL = 'Only embedded tracks can be extracted.';
 
