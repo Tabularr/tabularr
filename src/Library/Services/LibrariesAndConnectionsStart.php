@@ -38,8 +38,8 @@ use App\Library\Libraries\Location\MediaLocationMover;
  *    which is config schema 4 and below. Its blocks are imported a last time, moved to the copy, and
  *    config.json is written at schema 5 without them, see {@see moveOutOfConfigJson()}.
  * 2. The database is new and holds no library and no connection, while the copy beside config.json
- *    holds some, as after Start New Database or a database that was damaged or lost. The copy is
- *    imported, see {@see importCopyIntoNewDatabase()}.
+ *    holds some, as after Start New Database or a database that was damaged or lost. One process
+ *    imports the copy, see {@see importCopyIntoNewDatabase()}.
  *
  * Every start first makes config.json agree with the database after a media location move that
  * stopped before it finished, see {@see MediaLocationMover::settleInterrupted()}. After the imports it
@@ -116,7 +116,10 @@ final class LibrariesAndConnectionsStart
      *
      * The whole move runs under the config.json lock, so of the workers and processes that start
      * together one moves them and the others find config.json moved. An import that fails leaves
-     * config.json as it was, so the next start tries again.
+     * config.json as it was, so the next start tries again. The import writes the copy once when it
+     * ends, see {@see LibrariesAndConnectionsCopy::import()}, and leaves it as it is when the
+     * database holds no library and no connection after it, as blocks that name none leave a new
+     * database, so the copy is what {@see importCopyIntoNewDatabase()} imports next.
      *
      * When the import would soft-delete more files than the bulk deletion guard allows, the libraries
      * keep the structure the database holds, see {@see LibrariesAndConnectionsImport::replace()},
@@ -141,7 +144,7 @@ final class LibrariesAndConnectionsStart
             if (!ConfigSchema::holdsLibrariesAndConnections($document)) {
                 return $document;
             }
-            $imported = $this->import->replace($document);
+            $imported = $this->copy->import(fn(): Result => $this->import->replace($document));
             if ($imported->isFailure()) {
                 $failure = $imported;
 
@@ -172,7 +175,6 @@ final class LibrariesAndConnectionsStart
         if (!$moved) {
             return Result::noOp('Another process moved the libraries and the connections.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
-        $this->copy->write()->log($this->resultHandler, __METHOD__);
         if ($removal instanceof BulkDeletionAssessment) {
             $this->keptAside->record($removal, $this->keptAsidePath());
             $this->logger->warning(sprintf(
@@ -191,6 +193,11 @@ final class LibrariesAndConnectionsStart
      * Imports the copy into a database that holds no library and no connection, not even a
      * removed one, which is a database Tabularr built new.
      *
+     * Every start but the first on a new database reads one row and ends here. The first takes the
+     * copy's lock and reads again under it, see {@see LibrariesAndConnectionsCopy::import()}, so of
+     * the workers and processes that start together on a new database one imports the copy, and
+     * every other one waits for it and then finds the libraries and the connections there.
+     *
      * @return Result<mixed>
      */
     public function importCopyIntoNewDatabase(): Result
@@ -198,6 +205,17 @@ final class LibrariesAndConnectionsStart
         $any = $this->stored->holdsAnyRow();
         if ($any->isFailure() || $any->getValue()) {
             return $any->isFailure() ? $any : Result::noOp('The database holds libraries or connections.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->copy->import($this->importCopyUnderLock(...));
+    }
+
+    /** @return Result<mixed> */
+    private function importCopyUnderLock(): Result
+    {
+        $any = $this->stored->holdsAnyRow();
+        if ($any->isFailure() || $any->getValue()) {
+            return $any->isFailure() ? $any : Result::noOp('Another process imported the copy into the new database.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         $copy = $this->copy->read();
         if ($copy->isFailure()) {

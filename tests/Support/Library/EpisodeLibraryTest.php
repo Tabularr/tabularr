@@ -57,6 +57,7 @@ abstract class EpisodeLibraryTest extends TestCase
 
     protected function tearDown(): void
     {
+        LiveFileCounts::assertKeptWhereCounted($this->db);
         $this->container = null;
         $this->db?->close();
         $this->db = null;

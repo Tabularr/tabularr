@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Config\Model\Library;
+use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Core\Files\ConfiguredMounts;
 use App\Core\Files\MountTable;
@@ -79,13 +80,64 @@ final class AwayStorageTest extends TestCase
         self::assertSame([$empty], $storage->holding([$empty . '/Film.mkv']));
     }
 
-    /** @param list<string> $roots */
-    private function storage(array $roots, bool $indexed): AwayStorage
+    /**
+     * A work folder that an undo emptied and took away, or that a person deleted, is gone from a
+     * disk that answers, so a move into it makes its folders rather than reading the drive as not
+     * answering.
+     */
+    public function testAMissingWorkFolderWithNothingIndexedBelowAFolderThatAnswersIsGone(): void
+    {
+        mkdir($this->base . '/second');
+        file_put_contents($this->base . '/second/Other.mkv', 'x');
+        $work = $this->base . '/second/Show (2001)/Season 01';
+
+        $away = $this->storage([], indexed: false, workFolders: [$work])->holding([$work . '/Show - S01E01.mkv']);
+
+        self::assertSame([], $away);
+    }
+
+    /**
+     * A work folder that files are indexed under may be a disk that was removed with its folder,
+     * so its files stay unjudged as in a library folder, and so does a work folder whose nearest
+     * folder that is there does not open.
+     */
+    public function testAMissingWorkFolderStaysAwayWithFilesIndexedOrBelowAFolderThatDoesNotOpen(): void
+    {
+        mkdir($this->base . '/second');
+        $indexed = $this->base . '/second/Show (2001)';
+
+        self::assertSame([$indexed], $this->storage([], indexed: true, workFolders: [$indexed])->holding([$indexed . '/Show.mkv']));
+
+        $failed = self::createStub(MediaFileScopeRepository::class);
+        $failed->method('hasLiveFilesUnderPath')->willReturn(Result::databaseFailure('locked'));
+        $unread = new AwayStorage($this->shares(), FixedLibraryRegistry::of([$this->libraryOf($indexed, LibraryKind::WorkFolder)]), $failed);
+        self::assertSame([$indexed], $unread->holding([$indexed . '/Show.mkv']));
+    }
+
+    /** A missing library folder is away whatever its parent folder answers, as the scan's pre-flight refuses it. */
+    public function testAMissingLibraryFolderBelowAFolderThatAnswersStaysAway(): void
+    {
+        mkdir($this->base . '/media');
+        file_put_contents($this->base . '/media/Other.mkv', 'x');
+        $library = $this->base . '/media/Films';
+
+        self::assertSame([$library], $this->storage([$library], indexed: false)->holding([$library . '/Film (2001)/Film.mkv']));
+    }
+
+    /**
+     * @param list<string> $roots
+     * @param list<string> $workFolders
+     */
+    private function storage(array $roots, bool $indexed, array $workFolders = []): AwayStorage
     {
         $files = self::createStub(MediaFileScopeRepository::class);
         $files->method('hasLiveFilesUnderPath')->willReturn(Result::successWithBool($indexed));
+        $entries = [
+            ...array_map(fn(string $root): Library => $this->libraryOf($root), $roots),
+            ...array_map(fn(string $root): Library => $this->libraryOf($root, LibraryKind::WorkFolder), $workFolders),
+        ];
 
-        return new AwayStorage($this->shares(), FixedLibraryRegistry::of(array_map($this->libraryOf(...), $roots)), $files);
+        return new AwayStorage($this->shares(), FixedLibraryRegistry::of($entries), $files);
     }
 
     private function shares(): ShareMountPoints
@@ -104,8 +156,8 @@ final class AwayStorageTest extends TestCase
         );
     }
 
-    private function libraryOf(string $path): Library
+    private function libraryOf(string $path, LibraryKind $kind = LibraryKind::Library): Library
     {
-        return new Library(md5($path), basename($path), '', [new LibraryPath($path, 'movie', 1, null, false)]);
+        return new Library(md5($path), basename($path), '', [new LibraryPath($path, 'movie', 1, null, false)], $kind);
     }
 }
