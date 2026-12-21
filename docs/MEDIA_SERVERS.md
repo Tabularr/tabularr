@@ -1358,8 +1358,9 @@ reader, which hold it for the end of a run.
   run would have sent for it, made by the same client from the same folders: a library scan of each
   title folder, of a library's own folder, or of the whole library past 25 folders, never a metadata
   refresh and never `force=1`. Sonarr or Radarr is sent a `RescanSeries` or `RescanMovie` of each
-  title folder a file went to, as the finished run sends it, for the moves Tabularr made itself and
-  not for those it asked Sonarr or Radarr to make. A run that asks no connection to rescan, or a dry
+  title that holds a folder a file left or went to, once, for the moves Tabularr made itself and not
+  for those it asked Sonarr or Radarr to make: the folder a file went to as the finished run sends
+  it, and the folder it left for a title moved in part, which keeps its old path there. A run that asks no connection to rescan, or a dry
   run, writes no move down. A run started again after a cancel sends the requests of the titles it
   changes again, as any run does.
 - A rename that a stopped run left is finished by Finish Stopped Renames, or by a task that changes

@@ -221,7 +221,7 @@ final class OwedScanDutyTest extends TestCase
      * Sonarr or Radarr is asked to rescan each title folder a stopped run moved files into itself,
      * once, and not one that Sonarr or Radarr moved files into, as the finished run asks them.
      */
-    public function testSonarrAndRadarrRescanTheTitlesAStoppedRunMovedFilesInto(): void
+    public function testSonarrAndRadarrRescanTheTitlesAStoppedRunMovedFilesOutOfAndInto(): void
     {
         $ledger = $this->ledgers()->start();
         self::assertInstanceOf(RemovalLedger::class, $ledger);
@@ -238,7 +238,9 @@ final class OwedScanDutyTest extends TestCase
             self::pass($duty);
         }
 
-        self::assertSame(['/tv/One'], $this->rescanned);
+        // Each folder a file left or went to once, so a title moved in part, which keeps its old
+        // path in Sonarr, is rescanned there and sees its files gone.
+        self::assertSame(['/outside/One', '/tv/One', '/tv/Two'], $this->rescanned);
         self::assertSame([], $this->files());
     }
 

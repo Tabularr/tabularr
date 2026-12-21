@@ -19,8 +19,8 @@ use Throwable;
 /**
  * Sends what a stopped run still owed a media server, Sonarr, or Radarr: the library scans of what a
  * run of Move to Trash or Delete Title removed, and of the title folders a run that moves or renames
- * files moved them out of and into, with the rescan of each title the files went to by Sonarr or
- * Radarr where the run moved them itself.
+ * files moved them out of and into, with the rescan by Sonarr or Radarr of each title the files left
+ * or went to where the run moved them itself.
  *
  * A canceled run is ended with its process, so it cannot send anything itself. Its
  * {@see RemovalLedger} says what it removed and moved. A pass sends one request at most and waits
@@ -146,8 +146,11 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
     }
 
     /**
-     * The rescan by Sonarr or Radarr of each title folder a stopped run moved files into itself, as
-     * the finished run would have asked for it, without the ones that left already.
+     * The rescan by Sonarr or Radarr of each title folder a stopped run moved files out of or into
+     * itself, without the ones that left already. The folder the files went to is the one the
+     * finished run would have asked for, and the folder they left is the title a move stopped in
+     * part, which keeps its old path in Sonarr or Radarr and sees its files gone. A folder that no
+     * title of theirs holds sends nothing.
      *
      * @return list<OwedRequest>
      */
@@ -155,16 +158,20 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
     {
         $rescans = [];
         foreach ($contents->untoldMoves as $move) {
-            $to = $move['to'];
-            if (!$move['asksMediaManagers'] || $to === '' || isset($rescans[$to])
-                || isset($contents->sent[RemovalLedgerContents::requestKey(self::MEDIA_MANAGERS, $to)])) {
+            if (!$move['asksMediaManagers']) {
                 continue;
             }
-            $rescans[$to] = new OwedRequest(self::MEDIA_MANAGERS, self::MEDIA_MANAGERS, $to, function () use ($to): null {
-                $this->mediaManagers->afterInPlaceChange([$to]);
+            foreach ([$move['from'], $move['to']] as $folder) {
+                if ($folder === '' || isset($rescans[$folder])
+                    || isset($contents->sent[RemovalLedgerContents::requestKey(self::MEDIA_MANAGERS, $folder)])) {
+                    continue;
+                }
+                $rescans[$folder] = new OwedRequest(self::MEDIA_MANAGERS, self::MEDIA_MANAGERS, $folder, function () use ($folder): null {
+                    $this->mediaManagers->afterInPlaceChange([$folder]);
 
-                return null;
-            });
+                    return null;
+                });
+            }
         }
 
         return array_values($rescans);
