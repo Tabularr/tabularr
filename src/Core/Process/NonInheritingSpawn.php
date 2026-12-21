@@ -299,7 +299,7 @@ final class NonInheritingSpawn
      */
     public static function outputFileFor(string $logFile): string
     {
-        return str_replace('/', '\\', $logFile) . '.' . bin2hex(random_bytes(8)) . '.part';
+        return str_replace('/', '\\', $logFile) . AppDataRoot::name(AppDataRoot::SPAWN_OUTPUT_SUFFIX, bin2hex(random_bytes(8)));
     }
 
     /**

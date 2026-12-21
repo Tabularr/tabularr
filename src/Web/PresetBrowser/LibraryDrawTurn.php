@@ -33,10 +33,10 @@ final readonly class LibraryDrawTurn
     public const string FILE_NAME = AppDataRoot::LIBRARY_DRAW_LOCK;
 
     /** The file that holds the ID of the drawing that has the turn, beside the lock file. */
-    public const string HOLDER_FILE_NAME = 'library-draw.holder';
+    public const string HOLDER_FILE_NAME = AppDataRoot::LIBRARY_DRAW_HOLDER;
 
     /** The file that holds, for each page that dropped a drawing, the highest count it dropped, beside the lock file. */
-    public const string DROPPED_FILE_NAME = 'library-draw.dropped';
+    public const string DROPPED_FILE_NAME = AppDataRoot::LIBRARY_DRAW_DROPPED;
 
     /**
      * How many pages the file of drops remembers, the pages that dropped one most recently. A page
