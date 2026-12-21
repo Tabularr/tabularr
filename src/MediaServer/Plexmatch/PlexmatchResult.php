@@ -49,12 +49,6 @@ final readonly class PlexmatchResult
         return new self(PlexmatchResultKind::Failed, $failure->getMessage(), failure: $failure);
     }
 
-    /** @param Result<mixed> $why The caller's own answer, which it gives back as it is. */
-    public static function held(Result $why): self
-    {
-        return new self(PlexmatchResultKind::Held, '', failure: $why);
-    }
-
     /** @param list<string> $details */
     public function withDetails(array $details): self
     {

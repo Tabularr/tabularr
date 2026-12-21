@@ -547,7 +547,7 @@ final class PlannerStatisticsRefresherTest extends TestCase
             self::assertSame('PlannerStatisticsRefresher', $retries[1][1]);
             self::assertIsString($retries[1][0]);
             self::assertMatchesRegularExpression(
-                '/^Refreshed query-planner statistics: 2 index row\(s\) from 2 table\(s\) in \d+ ms \(longest single lock hold \d+ ms on main\.jobs\); bumped the schema cookie of 2 schema\(s\)\.$/',
+                '/^Refreshed query-planner statistics: 2 index rows from 2 tables in \d+ ms \(longest single lock hold \d+ ms on main\.jobs\); bumped the schema cookie of 2 schemas\.$/',
                 $retries[1][0],
             );
         } finally {

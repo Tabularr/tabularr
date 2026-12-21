@@ -130,8 +130,8 @@ class ChangedFolderScan
         }
 
         $this->logger->verbose(sprintf(
-            'Auto-scan queued (deferred) for %s folder(s) with missing or stale files: %s',
-            CountFormatter::format(count($folders)),
+            'Auto-scan queued (deferred) for %s with missing or stale files: %s',
+            CountFormatter::withNoun(count($folders), 'folder', 'folders'),
             implode(', ', array_map(LogText::path(...), $folders)),
         ), LogCategory::forClass(self::class));
     }

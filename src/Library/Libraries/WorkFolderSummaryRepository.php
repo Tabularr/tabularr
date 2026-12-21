@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Reads the work folders the Libraries settings page lists, each with its file count and
@@ -76,7 +77,7 @@ class WorkFolderSummaryRepository
 
         $summaries = array_values(array_map(WorkFolderSummary::fromRow(...), $fetchResult->getValue()));
 
-        return Result::successWithArray($summaries, 'Listed ' . count($summaries) . ' work folder(s).', LogLevel::Debug)
+        return Result::successWithArray($summaries, 'Listed ' . CountFormatter::withNoun(count($summaries), 'work folder', 'work folders') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

@@ -9,6 +9,7 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Library\Identity\ChangedRows;
 
 /**
@@ -61,6 +62,6 @@ class EpisodeGuard
             }
         }
 
-        return Result::successWithInt($changed, sprintf('%d media server episode mark(s) changed.', $changed), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($changed, sprintf('%s changed.', CountFormatter::withNoun($changed, 'media server episode mark', 'media server episode marks')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

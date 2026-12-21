@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
@@ -130,7 +131,7 @@ class ProviderRequestLog
             LogCategory::forClass(self::class),
         );
 
-        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . $deleted->getValue() . ' Plex provider request(s) older than ' . SettingsRegistry::PLEX_PROVIDER_REQUEST_DAYS . ' days.', LogLevel::Debug)
+        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . CountFormatter::withNoun($deleted->getValue(), 'Plex provider request', 'Plex provider requests') . ' older than ' . SettingsRegistry::PLEX_PROVIDER_REQUEST_DAYS . ' days.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -1756,7 +1756,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
         $sweptLocks = $sweepResult->getValue();
         if ($sweptLocks > 0) {
-            $this->logger->debug(sprintf('Swept %s orphaned path lock(s).', CountFormatter::format($sweptLocks)), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('Swept %s.', CountFormatter::withNoun($sweptLocks, 'orphaned path lock', 'orphaned path locks')), LogCategory::forClass(self::class));
         }
 
         // Only a sweep that CHANGED something speaks, and it speaks once. A job finalized
@@ -1765,8 +1765,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         // row changing under them has no other explanation. The counts ride on that line.
         if ($reconciled > 0) {
             return Result::successWithInt($reconciled, sprintf(
-                'Reconciled %s orphaned job(s) whose worker PID is gone (alive=%d aliveWithCancelRequest=%d).',
-                CountFormatter::format($reconciled),
+                'Reconciled %s whose worker PID is gone (alive=%d aliveWithCancelRequest=%d).',
+                CountFormatter::withNoun($reconciled, 'orphaned job', 'orphaned jobs'),
                 $aliveWithoutCancel,
                 $aliveWithCancelRequest,
             ), LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));

@@ -31,20 +31,20 @@ final class PlexPlexmatchReaderTest extends TestCase
     /** @var array<string, array<string, mixed>|int|\Closure(): array<string, mixed>> a container, a status, or what gives one, by the start of a path */
     private array $answers = [];
 
-    public function testTheSeriesLibrariesAreReadWithTheirOrderAndWhetherTheyReadNfoFiles(): void
+    public function testTheSeriesLibrariesAreReadWithTheirOrderTheirFoldersAndWhetherTheyReadNfoFiles(): void
     {
         $this->answers = [
             '/library/sections/2/prefs' => ['Setting' => [['id' => 'other', 'value' => 'x'], ['id' => 'showOrdering', 'value' => 'tmdbAiring']]],
             '/library/sections/3/prefs' => ['Setting' => []],
             '/library/sections'         => ['Directory' => [
                 ['key' => '1', 'title' => 'Movies', 'type' => 'movie', 'agent' => 'tv.plex.agents.movie'],
-                ['key' => '2', 'title' => 'TV', 'type' => 'show', 'agent' => 'tv.plex.agents.series'],
+                ['key' => '2', 'title' => 'TV', 'type' => 'show', 'agent' => 'tv.plex.agents.series', 'Location' => [['id' => 4, 'path' => '/data/tv'], ['id' => 5, 'path' => '/data/anime']]],
                 ['key' => '3', 'title' => 'NFO', 'type' => 'show', 'agent' => 'tv.plex.agents.nfo.series'],
             ]],
         ];
 
         self::assertEquals(
-            [2 => new PlexmatchLibrary('2', 'TV', false, 'tmdbAiring'), 3 => new PlexmatchLibrary('3', 'NFO', true, '')],
+            [2 => new PlexmatchLibrary('2', 'TV', false, 'tmdbAiring', ['/data/tv', '/data/anime']), 3 => new PlexmatchLibrary('3', 'NFO', true, '')],
             self::assertSucceeded($this->reader()->libraries(self::connection(), 'http://plex')),
         );
     }

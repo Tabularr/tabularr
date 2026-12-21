@@ -2156,6 +2156,16 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
   fit. The Episode Matching card counts the same way, through `EpisodeOrderReaches::plexmatchFacts()`.
 - A library on an agent that reads NFO files gives none, because Plex reads no NFO file of a video a
   line names. So do two libraries that show the series in different orders.
+- A series no Plex server lists yet, such as one Sonarr just imported, is decided by each Plex library
+  whose own folder holds the series folder, on the media servers its library path names, in the
+  library's `showOrdering`, because Plex adds a series in that order at its first library scan of the
+  folder and reads the `.plexmatch` in the same scan (`PlexmatchPlaces::covering()`). Every rule above
+  applies to those libraries. Only a library a sync has read in full counts, because only then does a
+  series it does not store mean one Plex does not list, and a series Plex lists has a watch history to
+  keep. A server whose last sync found the series matched to another work is left out, because it lists
+  the series there. Such a library has no watch history of the series, so
+  nothing is saved for it. Its library scan is sent and not waited for, because Plex answers before it
+  has added the series, so the record keeps `read_owed` and the next run that asks Plex sees it read.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger
   after an import runs before the scan that does. It registers the files it was named as well.
 - A file gets a line where one match is sure or a person's, the order lists that episode once, and

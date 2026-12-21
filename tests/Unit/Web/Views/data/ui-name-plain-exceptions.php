@@ -58,7 +58,6 @@ return [
     ['name' => 'Episode', 'sentence' => '[-] Episode breaks', 'why' => 'The log line names the lines of a subtitle that open with the word Episode.'],
     ['name' => 'Next', 'sentence' => 'Next due', 'why' => 'The log line says when a schedule is due next.'],
     ['name' => 'Database', 'sentence' => 'Database left at v', 'why' => 'The log line says which version the database stays at.'],
-    ['name' => 'Scan', 'sentence' => 'Starting File(s) Scan:', 'why' => 'The log line opens the list of a run.'],
     ['name' => 'Paths', 'sentence' => 'Include Paths:', 'why' => 'The log line names a field of a run by the key the command line takes.'],
     ['name' => 'Paths', 'sentence' => 'Exclude Paths:', 'why' => 'The log line names a field of a run by the key the command line takes.'],
     ['name' => 'Extensions', 'sentence' => 'Include Extensions:', 'why' => 'The log line names a field of a run by the key the command line takes.'],

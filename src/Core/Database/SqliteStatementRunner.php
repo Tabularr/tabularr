@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PerfTrace;
 
 /**
@@ -483,7 +484,7 @@ final class SqliteStatementRunner
             return $this->failureResult($context, 'fetch', $category);
         }
 
-        return $this->categorize(Result::successWithInt($rowsRead, "$context: streamed ($rowsRead row(s))" . self::took($mark), LogLevel::Debug), $category);
+        return $this->categorize(Result::successWithInt($rowsRead, $context . ': streamed (' . CountFormatter::withNoun($rowsRead, 'row', 'rows') . ')' . self::took($mark), LogLevel::Debug), $category);
     }
 
     /**
@@ -630,7 +631,7 @@ final class SqliteStatementRunner
         $result->finalize();
         $changes = $this->db->changes();
 
-        return $this->categorize(Result::successWithInt($changes, "$context: executed ($changes row(s) affected)" . self::took($mark), LogLevel::Debug), $category);
+        return $this->categorize(Result::successWithInt($changes, $context . ': executed (' . CountFormatter::withNoun($changes, 'row', 'rows') . ' affected)' . self::took($mark), LogLevel::Debug), $category);
     }
 
     /**
@@ -658,7 +659,7 @@ final class SqliteStatementRunner
                 return $this->failureResult($context, 'fetch', $category);
             }
 
-            return $this->categorize(Result::successWithArray($rows, "$context: executed (" . count($rows) . ' row(s) returned)' . self::took($perfMark), LogLevel::Debug), $category);
+            return $this->categorize(Result::successWithArray($rows, "$context: executed (" . CountFormatter::withNoun(count($rows), 'row', 'rows') . ' returned)' . self::took($perfMark), LogLevel::Debug), $category);
         } finally {
             $this->done('db_write', $perfMark, $context, $category);
         }

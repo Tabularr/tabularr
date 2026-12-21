@@ -127,7 +127,7 @@ class LibraryMaintenanceController
             'message' => match (true) {
                 $deduplicated   => 'This scan is already queued, so nothing was added.',
                 $launch->joined => 'Added ' . CountFormatter::withNoun(count($pathsTrimmed), 'folder', 'folders') . ' to the scan already queued as job #' . $launch->jobId . '.',
-                default         => 'Queued scan for ' . count($pathsTrimmed) . ' folder(s).',
+                default         => 'Queued scan for ' . CountFormatter::withNoun(count($pathsTrimmed), 'folder', 'folders') . '.',
             },
             'data'    => [
                 'queued'              => [

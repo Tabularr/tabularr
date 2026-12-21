@@ -111,8 +111,8 @@ class ImportController
         }
 
         $this->logger->info(sprintf(
-            'Queued an import of %s file(s).',
-            CountFormatter::format($summary['files']),
+            'Queued an import of %s.',
+            CountFormatter::withNoun($summary['files'], 'file', 'files'),
         ), LogCategory::forClass(self::class));
 
         $launched = $launch->getValue();

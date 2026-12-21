@@ -615,7 +615,7 @@ class MediaDetailRepository
             CountFormatter::format(count($items)),
         ), LogCategory::forClass(self::class));
 
-        return Result::successWithArray($items, 'Title(s) loaded by path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($items, 'Titles loaded by path.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<array<mixed>> */

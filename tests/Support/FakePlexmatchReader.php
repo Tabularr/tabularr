@@ -31,6 +31,12 @@ final class FakePlexmatchReader implements PlexmatchReader
 
     public string $order = '';
 
+    /** @var list<string> the folders of the server's library of series, as it names them */
+    public array $locations = ['/data'];
+
+    /** @var list<array{string, string}> more libraries of series, each its key and its order, over the same folders */
+    public array $moreLibraries = [];
+
     /** Whether the server still holds the series. */
     public bool $holds = true;
 
@@ -66,7 +72,10 @@ final class FakePlexmatchReader implements PlexmatchReader
     public function libraries(Connection $connection, string $baseUrl): Result
     {
         return $this->answers
-            ? Result::successWithArray(['7' => new PlexmatchLibrary('7', 'TV', $this->readsNfo, $this->defaultOrder)])
+            ? Result::successWithArray(['7' => new PlexmatchLibrary('7', 'TV', $this->readsNfo, $this->defaultOrder, $this->locations), ...array_combine(
+                array_column($this->moreLibraries, 0),
+                array_map(fn(array $one): PlexmatchLibrary => new PlexmatchLibrary($one[0], 'TV ' . $one[0], false, $one[1], $this->locations), $this->moreLibraries),
+            )])
             : Result::dependencyFailure('No answer.');
     }
 

@@ -73,7 +73,7 @@ final class TagSyncRunner
             $outcomes[] = $outcome;
         }
 
-        return Result::successWithArray($outcomes, sprintf('Synced the tags of %s connection(s).', CountFormatter::format(count($outcomes))), LogLevel::Debug);
+        return Result::successWithArray($outcomes, sprintf('Synced the tags of %s.', CountFormatter::withNoun(count($outcomes), 'connection', 'connections')), LogLevel::Debug);
     }
 
     /**
@@ -97,7 +97,7 @@ final class TagSyncRunner
             }
         }
 
-        return Result::successWithArray($targets, sprintf('%s connection(s) to sync.', CountFormatter::format(count($targets))), LogLevel::Debug);
+        return Result::successWithArray($targets, sprintf('%s to sync.', CountFormatter::withNoun(count($targets), 'connection', 'connections')), LogLevel::Debug);
     }
 
     /**

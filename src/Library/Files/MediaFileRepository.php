@@ -648,9 +648,9 @@ class MediaFileRepository
         }
 
         $this->logger->debug(sprintf(
-            '%s match: %s candidate source(s), first → %s',
+            '%s match: %s, first → %s',
             $signature,
-            CountFormatter::format(count($rows)),
+            CountFormatter::withNoun(count($rows), 'candidate source', 'candidate sources'),
             RowCast::string($rows[0]['file_path'] ?? ''),
         ), LogCategory::forClass(self::class));
 

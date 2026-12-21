@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\TitleHistory\TitleChangeCause;
@@ -138,7 +139,7 @@ class EmptiedTitleHandover
             return $forgotten;
         }
 
-        return Result::successWithInt($handed->getValue(), sprintf('%d new title(s) took the matches of an emptied title.', $handed->getValue()), LogLevel::Debug)
+        return Result::successWithInt($handed->getValue(), sprintf('%s took the matches of an emptied title.', CountFormatter::withNoun($handed->getValue(), 'new title', 'new titles')), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

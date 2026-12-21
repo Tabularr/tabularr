@@ -13,6 +13,7 @@ use App\Core\Database\SqliteFileSwap;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Tasks\Execution\Models\JobLifecycle;
 
 /**
@@ -114,7 +115,7 @@ final class RestoreSettlement
 
             return Result::successWithInt(
                 $ended->getValue(),
-                'Ended ' . $ended->getValue() . ' waiting task run(s) and raised ' . count($raised->getValue()) . ' sequence(s) in the restored database.',
+                'Ended ' . CountFormatter::withNoun($ended->getValue(), 'waiting task run', 'waiting task runs') . ' and raised ' . CountFormatter::withNoun(count($raised->getValue()), 'sequence', 'sequences') . ' in the restored database.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         } finally {

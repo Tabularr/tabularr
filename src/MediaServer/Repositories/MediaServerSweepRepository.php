@@ -80,7 +80,7 @@ class MediaServerSweepRepository implements ConnectionTypeChangePurge
                 $deleted += $result->getValue();
             }
         }
-        return Result::successWithInt($deleted, 'Swept ' . $deleted . ' stale media-server row(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($deleted, 'Swept ' . CountFormatter::withNoun($deleted, 'stale media-server row', 'stale media-server rows') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -272,10 +272,10 @@ class MediaServerSweepRepository implements ConnectionTypeChangePurge
         return Result::successWithInt(
             $deleted,
             sprintf(
-                'Swept %s stale media-server row(s) across %s title(s) in %s library(ies).',
-                CountFormatter::format($deleted),
-                CountFormatter::format($titleCount),
-                CountFormatter::format(count($titleIdsByLibrary)),
+                'Swept %s across %s in %s.',
+                CountFormatter::withNoun($deleted, 'stale media-server row', 'stale media-server rows'),
+                CountFormatter::withNoun($titleCount, 'title', 'titles'),
+                CountFormatter::withNoun(count($titleIdsByLibrary), 'library', 'libraries'),
             ),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
@@ -1304,7 +1305,7 @@ class StagedOutputRepository implements HeldOutputTemps
 
         $jobIds = array_map(static fn(array $row): int => RowCast::int($row['job_id'] ?? null), $rowsResult->getValue());
 
-        return Result::successWithArray($jobIds, count($jobIds) . ' run(s) rejected the file.', LogLevel::Debug)
+        return Result::successWithArray($jobIds, CountFormatter::withNoun(count($jobIds), 'run', 'runs') . ' rejected the file.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

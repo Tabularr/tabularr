@@ -19,6 +19,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Access\LibraryPathGuard;
@@ -1121,10 +1122,11 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
                 continue;
             }
             $this->logger->warning(sprintf(
-                'Source folder not fully cleared: %s still holds %d untracked file(s) '
-                . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove them manually.',
+                'Source folder not fully cleared: %s still holds %s '
+                . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove %s manually.',
                 $root,
-                $leftover,
+                CountFormatter::withNoun($leftover, 'untracked file', 'untracked files'),
+                $leftover === 1 ? 'it' : 'them',
             ), LogCategory::forClass(self::class));
         }
     }

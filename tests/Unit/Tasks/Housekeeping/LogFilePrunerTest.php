@@ -76,7 +76,7 @@ final class LogFilePrunerTest extends TestCase
         self::assertSame(1, $result->getValue());
         self::assertFileDoesNotExist($idle);
         self::assertFileExists($recent, 'a log written inside the window is in use, and its writer rotates it by age');
-        self::assertStringContainsString('1 idle log(s)', $result->getMessage());
+        self::assertStringContainsString('1 idle log', $result->getMessage());
     }
 
     public function testRetentionOfZeroKeepsIdleLiveLogsForever(): void

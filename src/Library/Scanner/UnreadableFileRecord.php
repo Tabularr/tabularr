@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -151,7 +152,7 @@ class UnreadableFileRecord
             $forgotten++;
         }
 
-        return Result::successWithInt($forgotten, 'Forgot ' . $forgotten . ' unreadable file row(s).', LogLevel::Debug);
+        return Result::successWithInt($forgotten, 'Forgot ' . CountFormatter::withNoun($forgotten, 'unreadable file row', 'unreadable file rows') . '.', LogLevel::Debug);
     }
 
     /** @param list<string> $roots */

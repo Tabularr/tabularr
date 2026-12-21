@@ -203,9 +203,9 @@ final class PathActionController
         $folderPaths = $this->extractStringList($request->getQueryParam('folder_paths', []));
 
         $this->logger->debug(sprintf(
-            'moveDialogPartial: %s file(s), %s folder(s)',
-            CountFormatter::format(count($fileIds)),
-            CountFormatter::format(count($folderPaths)),
+            'moveDialogPartial: %s, %s',
+            CountFormatter::withNoun(count($fileIds), 'file', 'files'),
+            CountFormatter::withNoun(count($folderPaths), 'folder', 'folders'),
         ), LogCategory::forClass(self::class));
 
         if ($fileIds === [] && $folderPaths === []) {
@@ -294,10 +294,10 @@ final class PathActionController
         }
 
         $this->logger->debug(sprintf(
-            'moveDialogPost: mode=%s %s file(s), %s folder(s) to destination=%s askConnections=%s',
+            'moveDialogPost: mode=%s %s, %s to destination=%s askConnections=%s',
             $operationMode,
-            CountFormatter::format(count($fileIds)),
-            CountFormatter::format(count($operationFolders)),
+            CountFormatter::withNoun(count($fileIds), 'file', 'files'),
+            CountFormatter::withNoun(count($operationFolders), 'folder', 'folders'),
             LogText::path($destinationPath),
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
@@ -361,7 +361,7 @@ final class PathActionController
 
         $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
 
-        $this->logger->info('Queued moving of ' . $entryCount . ' file(s).', LogCategory::forClass(self::class));
+        $this->logger->info('Queued moving of ' . CountFormatter::withNoun($entryCount, 'file', 'files') . '.', LogCategory::forClass(self::class));
 
         // This counts entries rather than the selection, because an id that no longer
         // resolves is not moving and a folder is one selection but however many files it
@@ -417,9 +417,9 @@ final class PathActionController
         $folderPaths = $this->extractStringList($request->getQueryParam('folder_paths', []));
 
         $this->logger->debug(sprintf(
-            'copyDialogPartial: %s file(s), %s folder(s)',
-            CountFormatter::format(count($fileIds)),
-            CountFormatter::format(count($folderPaths)),
+            'copyDialogPartial: %s, %s',
+            CountFormatter::withNoun(count($fileIds), 'file', 'files'),
+            CountFormatter::withNoun(count($folderPaths), 'folder', 'folders'),
         ), LogCategory::forClass(self::class));
 
         if ($fileIds === [] && $folderPaths === []) {
@@ -495,10 +495,10 @@ final class PathActionController
         }
 
         $this->logger->debug(sprintf(
-            'copyDialogPost: mode=%s %s file(s), %s folder(s) to destination=%s askConnections=%s',
+            'copyDialogPost: mode=%s %s, %s to destination=%s askConnections=%s',
             $operationMode,
-            CountFormatter::format(count($fileIds)),
-            CountFormatter::format(count($operationFolders)),
+            CountFormatter::withNoun(count($fileIds), 'file', 'files'),
+            CountFormatter::withNoun(count($operationFolders), 'folder', 'folders'),
             LogText::path($destinationPath),
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
@@ -541,7 +541,7 @@ final class PathActionController
 
         $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
 
-        $this->logger->info('Queued copying of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+        $this->logger->info('Queued copying of ' . CountFormatter::withNoun(count($entries), 'file', 'files') . '.', LogCategory::forClass(self::class));
 
         return $this->successResponse('ctx:pathCopied', count($entries), []);
     }

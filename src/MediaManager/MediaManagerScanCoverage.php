@@ -10,6 +10,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\MountMapResolver;
 use App\Core\Utils\PathNormalizer;
@@ -95,9 +96,9 @@ class MediaManagerScanCoverage
     public static function unassignedWarning(int $titles): string
     {
         return sprintf(
-            'No Servarr data was read: all %d title(s) in scope sit under a library path that is not '
+            'No Servarr data was read, because the library paths of the %s in scope are not '
             . 'assigned to a Sonarr, Radarr, or Lidarr connection that is enabled and holds its API key.',
-            $titles,
+            CountFormatter::withNoun($titles, 'title', 'titles'),
         );
     }
 

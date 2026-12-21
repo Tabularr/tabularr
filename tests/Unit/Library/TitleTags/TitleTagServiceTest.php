@@ -476,7 +476,7 @@ final class TitleTagServiceTest extends TestCase
         $merged = $this->service->merge($source->id, $target->id);
 
         self::assertTrue($merged->isSuccess(), $merged->getMessage());
-        self::assertStringContainsString('3 saved preset reference(s)', $merged->getMessage());
+        self::assertStringContainsString('3 saved preset references', $merged->getMessage());
         $sourceReferences = $this->presets->countTitleTagReferences($source->tagKey);
         self::assertTrue($sourceReferences->isSuccess(), $sourceReferences->getMessage());
         self::assertSame(0, $sourceReferences->getValue());

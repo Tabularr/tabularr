@@ -84,6 +84,52 @@ class PlexmatchSeriesRepository
     }
 
     /**
+     * The media servers whose last sync found the series matched to another work, by the key of
+     * the connection.
+     *
+     * @return Result<list<string>>
+     */
+    public function matchedToAnotherWork(int $titleId): Result
+    {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
+        $rows = $this->runner->fetchAll(
+            'SELECT DISTINCT c.config_key
+               FROM mediaserver_titles s
+               JOIN connections c ON c.id = s.connection_id AND ' . ConnectionInUseSql::row('c') . '
+              WHERE s.media_title_id = :media_title_id AND s.matched_another_work = 1
+              ORDER BY c.config_key',
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'plexmatch matched to another work',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['config_key'] ?? null), $rows->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
+     * The libraries of a media server that a sync has read in full, by the server's own key, so a
+     * series that none of them listed then is one the server did not hold.
+     *
+     * @return Result<list<string>>
+     */
+    public function readLibraries(string $connectionKey): Result
+    {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
+        $rows = $this->runner->fetchAll(
+            "SELECT l.remote_library_id
+               FROM mediaserver_libraries l
+               JOIN connections c ON c.id = l.connection_id AND " . ConnectionInUseSql::row('c') . "
+              WHERE c.config_key = :connection AND l.last_walked_at <> ''
+              ORDER BY l.remote_library_id",
+            [':connection' => [$connectionKey, SQLITE3_TEXT]],
+            'plexmatch libraries read',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(static fn(array $row): string => RowCast::string($row['remote_library_id'] ?? null), $rows->getValue()), '', LogLevel::Debug);
+    }
+
+    /**
      * What the last sync of a media server stored of each of its episodes of the series: the number
      * at which the server lists it, in the order it showed the series in then, its GUID, title, date,
      * and provider IDs, whether the wrong episode guard marks it as shown wrong, and the file it

@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -133,7 +134,7 @@ class SubtitleDownloadReader
             }
         }
 
-        return Result::successWithArray($stored, sprintf('Read %d subtitle download(s).', count($stored)), LogLevel::Debug);
+        return Result::successWithArray($stored, sprintf('Read %s.', CountFormatter::withNoun(count($stored), 'subtitle download', 'subtitle downloads')), LogLevel::Debug);
     }
 
     /**

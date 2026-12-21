@@ -20,6 +20,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 
@@ -243,7 +244,7 @@ final class MediaSplitter
 
         return Result::successWithArray(
             $segments,
-            'Split produced ' . count($segments) . ' segment(s).',
+            'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . '.',
             LogLevel::Debug,
         );
     }

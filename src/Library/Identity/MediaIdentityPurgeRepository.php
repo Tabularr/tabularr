@@ -20,6 +20,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -938,7 +939,7 @@ class MediaIdentityPurgeRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' orphaned media_item(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'orphaned media_items row', 'orphaned media_items rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);
@@ -1064,7 +1065,7 @@ class MediaIdentityPurgeRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' orphaned media_entry(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'orphaned media_entries row', 'orphaned media_entries rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);
@@ -1133,7 +1134,7 @@ class MediaIdentityPurgeRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' orphaned media_volume(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'orphaned media_volumes row', 'orphaned media_volumes rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);
@@ -1225,7 +1226,7 @@ class MediaIdentityPurgeRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' orphaned media_title(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'orphaned media_titles row', 'orphaned media_titles rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);

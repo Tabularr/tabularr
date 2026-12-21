@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 
 /**
@@ -44,7 +45,7 @@ final class PresetShapeMigration
             return Result::databaseFailure('Could not commit the preset migration: ' . $error)->withCategory($category);
         }
 
-        return Result::success(sprintf('Rewrote %d %s preset(s) to version %d.', $rewritten, $change->kind(), $change->version()))->withCategory($category);
+        return Result::success(sprintf('Rewrote %s to version %d.', CountFormatter::withNoun($rewritten, $change->kind() . ' preset', $change->kind() . ' presets'), $change->version()))->withCategory($category);
     }
 
     /** Rewrites the presets and returns how many changed, or what went wrong. */

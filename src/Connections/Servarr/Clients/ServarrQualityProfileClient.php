@@ -109,7 +109,7 @@ class ServarrQualityProfileClient extends AbstractServarrClient
             }
         }
 
-        return Result::successWithArray($names, 'Read ' . CountFormatter::format(count($names)) . ' quality profile(s).', LogLevel::Debug);
+        return Result::successWithArray($names, 'Read ' . CountFormatter::withNoun(count($names), 'quality profile', 'quality profiles') . '.', LogLevel::Debug);
     }
 
     /**

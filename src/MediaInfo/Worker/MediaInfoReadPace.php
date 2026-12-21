@@ -6,6 +6,7 @@ namespace App\MediaInfo\Worker;
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 
 /**
@@ -237,8 +238,8 @@ final class MediaInfoReadPace
         $this->decide($step, $files);
 
         return sprintf(
-            'Automatic measured %d MediaInfo read(s) at once: %.1f files a second%s over %.1f s. Next: %s with %d.',
-            $measured,
+            'Automatic measured %s at once: %.1f files a second%s over %.1f s. Next: %s with %d.',
+            CountFormatter::withNoun($measured, 'MediaInfo read', 'MediaInfo reads'),
             $doneFiles / $seconds,
             $this->measuresBytes ? ' and ' . new ByteFormatter()->format((int) ($doneBytes / $seconds)) . ' a second' : '',
             $seconds,

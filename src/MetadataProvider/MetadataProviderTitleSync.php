@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\WorkProgressListener;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
@@ -1212,9 +1213,9 @@ class MetadataProviderTitleSync
         $settled = $this->owed->fail($context->connectionId, $titleIds)->log($this->resultHandler, __METHOD__);
         if ($settled->isSuccess() && $settled->getValue() > 0) {
             $this->logger->info(sprintf(
-                NameMark::fromStars('%s answered %d title(s) with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
+                NameMark::fromStars('%s answered %s with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
                 LogText::name($context->connection->name),
-                $settled->getValue(),
+                CountFormatter::withNoun($settled->getValue(), 'title', 'titles'),
                 SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
             ), LogCategory::forClass(self::class));
         }

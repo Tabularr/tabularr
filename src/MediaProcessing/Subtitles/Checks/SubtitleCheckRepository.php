@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
@@ -537,7 +538,7 @@ class SubtitleCheckRepository
                 $added += $inserted->getValue();
             }
 
-            return Result::successWithInt($added, sprintf('Listed %d existing subtitle(s).', $added), LogLevel::Debug);
+            return Result::successWithInt($added, sprintf('Listed %s.', CountFormatter::withNoun($added, 'existing subtitle', 'existing subtitles')), LogLevel::Debug);
         });
     }
 
