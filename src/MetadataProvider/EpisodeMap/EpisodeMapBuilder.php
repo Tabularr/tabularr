@@ -34,7 +34,7 @@ class EpisodeMapBuilder
      * Raised with any change to what the matcher answers, so every map is built again: as its title
      * merges, and by Rebuild Episode Matches in the background after the update.
      */
-    public const int VERSION = 11;
+    public const int VERSION = 12;
 
     /** How often a title another merge wrote meanwhile is read and compared again. */
     private const int ATTEMPTS = 5;
@@ -42,11 +42,14 @@ class EpisodeMapBuilder
     /**
      * @param int $version The matcher's version, {@see VERSION} but in a test that stands for an
      *        update to a later one.
+     * @param AirDateFilePlacer|null $dated Puts the files of a series named by an air date on their
+     *        episode before the series is matched.
      */
     public function __construct(
         private readonly EpisodeMapRepository $repository,
         private readonly ?EpisodeOrderUpkeep $orders = null,
         private readonly int $version = self::VERSION,
+        private readonly ?AirDateFilePlacer $dated = null,
     ) {}
 
     /** The start of every map key this matcher writes, which names its version, such as "v11:". */
@@ -91,6 +94,11 @@ class EpisodeMapBuilder
      */
     private function rebuildChunk(array $titleIds, array &$waited): Result
     {
+        // A file named by an air date stands on its episode before the map reads the files.
+        $placed = $this->dated?->place($titleIds);
+        if ($placed !== null && $placed->isFailure()) {
+            return Result::databaseFailure($placed->getMessage())->withCategory(LogCategory::forClass(self::class));
+        }
         $titles = $this->repository->titles($titleIds);
         if ($titles->isFailure()) {
             return Result::databaseFailure($titles->getMessage())->withCategory(LogCategory::forClass(self::class));

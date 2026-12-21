@@ -869,6 +869,58 @@ final class EpisodeMatchRunTest extends TestCase
     }
 
     /**
+     * A file no media manager has, named by its air date alone, stands on the episode of that date, so
+     * the date and the number it took from the date are its proofs, whatever else the order lists.
+     */
+    public function testAFileNamedByAnAirDateOneEpisodeHasIsThatEpisodeForSure(): void
+    {
+        $matches = self::match(
+            [self::file(2024, 2, fileName: 'Lab Daily Talk - 2024-03-06 - [WEBDL-1080p].mkv')],
+            [self::episode(2024, 1, 'Harbor Lights', '2024-03-05'), self::episode(2024, 2, 'Copper Kettle', '2024-03-06'), self::episode(2024, 3, 'Night Market', '2024-03-07')],
+        );
+
+        self::assertSame(['2024x2'], $matches[202402]->providerIds);
+        self::assertSame(EpisodeMatchState::Sure, $matches[202402]->state);
+        self::assertTrue(EpisodeProof::Date->in($matches[202402]->proofs));
+        self::assertTrue($matches[202402]->joins());
+    }
+
+    /**
+     * Where two episodes share the air date a file is named by, the number the file took from that
+     * date tells nothing, so a person chooses its episode, also when two such files stand on the two.
+     */
+    #[DataProvider('filesOfADayTwoEpisodesShare')]
+    public function testAFileNamedByAnAirDateTwoEpisodesShareWaitsForAPerson(array $numbers): void
+    {
+        $files = array_map(static fn(int $number): FileEpisode => self::file(2024, $number, fileName: 'Lab Daily Talk - 2024-03-06 - ' . [2 => 'Studio Tour', 3 => 'Viewer Mail'][$number] . '.mkv'), $numbers);
+
+        $matches = self::match($files, [self::episode(2024, 1, 'Harbor Lights', '2024-03-05'), self::episode(2024, 2, 'Copper Kettle', '2024-03-06'), self::episode(2024, 3, 'Night Market', '2024-03-06')]);
+
+        foreach ($numbers as $number) {
+            self::assertSame(EpisodeMatchState::Review, $matches[202400 + $number]->state, (string) $number);
+            self::assertSame(['2024x' . $number], $matches[202400 + $number]->providerIds, 'It is offered the episode it stands on.');
+            self::assertFalse($matches[202400 + $number]->joins(), 'The episode\'s text waits for the person too.');
+        }
+    }
+
+    /** @return array<string, array{list<int>}> */
+    public static function filesOfADayTwoEpisodesShare(): array
+    {
+        return ['one file' => [[2]], 'a file on each' => [[2, 3]]];
+    }
+
+    /** The episode title after the date tells which of the day's episodes the file is. */
+    public function testTheTitleAfterAnAirDateTwoEpisodesShareNamesItsEpisode(): void
+    {
+        $matches = self::match(
+            [self::file(2024, 2, fileName: 'Lab Daily Talk - 2024-03-06 - Night Market.mkv')],
+            [self::episode(2024, 2, 'Copper Kettle', '2024-03-06'), self::episode(2024, 3, 'Night Market', '2024-03-06')],
+        );
+
+        self::assertSame([EpisodeMatchState::Sure, ['2024x3']], [$matches[202402]->state, $matches[202402]->providerIds]);
+    }
+
+    /**
      * @param list<FileEpisode> $files
      * @param list<MetadataProviderEpisode> $targets
      * @param array<int, list<string>> $answers
