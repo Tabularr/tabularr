@@ -3400,14 +3400,19 @@ function openDryRunMonitor(jobId) {
  * run's files that are still there, with its choices and Dry Run on, Files for Move to Trash and
  * Titles for Delete Title. Nothing runs until the person presses the dialog's button.
  *
- * @param {{task_key?: string, options?: Record<string, unknown>, targets?: Array<{type: string, path: string, id?: number}>}} edit
+ * The lines Edit Options sends with them, such as how many files are gone since, show as toasts,
+ * and with no file left the first says why the dialog does not open.
+ *
+ * @param {{task_key?: string, options?: Record<string, unknown>, targets?: Array<{type: string, path: string, id?: number}>, notices?: Array<{message: string, type: string}>}} edit
  */
 function openTrashDialogForDryRun(edit) {
     const fileIds = (edit.targets ?? []).map((target) => Number(target.id || 0)).filter((id) => id > 0);
+    const notices = (edit.notices ?? []).filter((notice) => String(notice.message ?? "") !== "");
     if (fileIds.length === 0) {
-        toast.error("None of the files of the dry run is in the library any more.");
+        toast.error(notices[0]?.message ?? "None of the files of the dry run is in the library any more.");
         return;
     }
+    notices.forEach((notice) => (notice.type === "warning" ? toast.warning : toast.info)(notice.message));
     const titles = edit.task_key === taskKey("deleteTitle");
     dismissCtxDialog();
     const params = new URLSearchParams();

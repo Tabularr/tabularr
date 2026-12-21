@@ -117,10 +117,13 @@ describe('openTrashDialog', () => {
         expect(url.searchParams.get('remove_from_media_manager')).toBe('1');
     });
 
-    it('opens nothing for a dry run none of whose files is in the library', () => {
-        openDryRunDialog({job_id: 7, task_key: 'trash', dialog: 'delete', options: {}, targets: []});
+    it('opens nothing for a dry run none of whose files is in the library, and says why', async () => {
+        const {toast} = await import('app/toast');
+        openDryRunDialog({job_id: 7, task_key: 'trash', dialog: 'delete', options: {}, targets: [],
+            notices: [{message: 'None of the files and folders of the dry run could be reached.', type: 'warning'}]});
 
         expect(window.htmx.ajax).not.toHaveBeenCalled();
+        expect(toast.error).toHaveBeenCalledWith('None of the files and folders of the dry run could be reached.');
     });
 
     it('leaves a dry run of another dialog to that dialog', () => {
