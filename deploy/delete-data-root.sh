@@ -92,6 +92,8 @@ declare -A KIND_OWN=(
     ['root/tools']='tools'
     ['root/tasks']='empty'
     ['root/scripts']='empty'
+    ['root/.config']='homeconfig'
+    ['root/.local']='homelocal'
     ['database/.backup-working']='backupwork'
     ['cache/artwork']='images'
     ['cache/icons']='images'
@@ -133,6 +135,9 @@ declare -A KIND_OWN=(
     ['runtime/page-reads']='pagereads'
     ['receivedfiles/.tmp']='uploads'
     ['updates/tray']='tray'
+    ['homeconfig/caddy']='caddy'
+    ['homelocal/share']='homeshare'
+    ['homeshare/caddy']='caddy'
     ['caddy/locks']='caddylocks'
 )
 # The kind of each folder named by a pattern, as the kind of its folder, the pattern, and its kind.

@@ -47,6 +47,30 @@ final class LinuxDataDeletionTest extends TestCase
     }
 
     /**
+     * Caddy's own state goes too. On Linux the data root is the tabularr account's home, so the Caddy
+     * inside the server keeps its settings in `.config/caddy` and its data in `.local/share/caddy`
+     * there, as a Debian guest's install showed, and a file a person put in `.config` stays.
+     */
+    public function testCaddysStateInTheAccountsHomeIsDeleted(): void
+    {
+        $root = $this->filledRoot('caddy');
+        $this->file($root . '/.config/caddy/autosave.json', '{}');
+        $this->file($root . '/.local/share/caddy/instance.uuid', 'x');
+        $this->file($root . '/.local/share/caddy/last_clean.json', '{}');
+
+        self::assertSame([0, "Tabularr's data in {$root} was deleted.", []], $this->delete($root));
+
+        $mine = $this->filledRoot('caddy-mine');
+        $this->file($mine . '/.config/caddy/autosave.json', '{}');
+        $this->file($mine . '/.config/my-editor/settings.ini', "mine\n");
+
+        [$code, , $left] = $this->delete($mine);
+
+        self::assertSame([3, [$mine . '/.config/my-editor']], [$code, $left]);
+        self::assertFileDoesNotExist($mine . '/.config/caddy/autosave.json');
+    }
+
+    /**
      * A file a person put in the data root stays with the folders above it and is named, in the data
      * root itself, beside the backups, among the logs, in the folders a person fills by hand, and in
      * a tool folder Tabularr did not install, while everything of Tabularr's beside them goes.

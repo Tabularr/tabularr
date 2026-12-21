@@ -378,7 +378,7 @@ public sealed class TabularrDataFolder : IDisposable
 # files have names of Tabularr's alone.
 # BEGIN the data root names, written by php tools/data-root-names.php from AppDataRoot::NAMES.
 $TabularrDataKinds = @{
-    'root' = @{ Files = '(config\.json(\.lock|\.\d+\.tmp)?|config\.restored\-from\-backup\.json|config\.before\-one\-store\.json|libraries\-and\-connections\.json(\.lock|\.\d+\.tmp)?|claim\-code\.txt)'; Own = @{ 'databases' = 'database'; 'logs' = 'log'; 'backups' = 'backup'; 'library-lists' = 'lists'; 'exports' = 'exports'; 'watch-history' = 'watched'; 'cache' = 'cache'; 'temp' = 'temp'; 'transcode' = 'transcode'; 'runtime' = 'runtime'; 'support' = 'support'; 'tools' = 'tools'; 'tasks' = 'empty'; 'scripts' = 'empty' } }
+    'root' = @{ Files = '(config\.json(\.lock|\.\d+\.tmp)?|config\.restored\-from\-backup\.json|config\.before\-one\-store\.json|libraries\-and\-connections\.json(\.lock|\.\d+\.tmp)?|claim\-code\.txt)'; Own = @{ 'databases' = 'database'; 'logs' = 'log'; 'backups' = 'backup'; 'library-lists' = 'lists'; 'exports' = 'exports'; 'watch-history' = 'watched'; 'cache' = 'cache'; 'temp' = 'temp'; 'transcode' = 'transcode'; 'runtime' = 'runtime'; 'support' = 'support'; 'tools' = 'tools'; 'tasks' = 'empty'; 'scripts' = 'empty'; '.config' = 'homeconfig'; '.local' = 'homelocal' } }
     'empty' = @{}
     'tree' = @{ Files = '(.+)'; Dirs = @(, @('.+', 'tree')) }
     'database' = @{ Files = '((tabularr\.db|runtime\.db))(\-(wal|shm|journal)|\.lock|\.swap\.lock|\.swap\-journal(\.tmp)?|\.restored\.lock|\.staging\.lock|\.restored\-(config|serving|report)(\.[A-Za-z0-9._-]+)?|\.pending\-restore(\-(config|serving|report))?(\.[A-Za-z0-9._-]+)?(\-(wal|shm|journal))?|\.(swap|restore)\-[0-9a-f]{12}(\.tmp)?(\-(wal|shm|journal))?|\.set\-aside\-\d{8}\-\d{6}(\-\d+)?(\-(wal|shm))?)?'; Own = @{ '.backup-working' = 'backupwork' }; Alone = $true; Needs = 'tabularr.db' }
@@ -428,6 +428,9 @@ $TabularrDataKinds = @{
     'text' = @{ Files = '(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' }
     'updates' = @{ Files = '(Tabularr\-[A-Za-z0-9._-]+(\-setup\.exe|\.dmg)(\.part)?|setup\.log|update\-app\.log|update\-app\.run|setup\-outcome\-[A-Za-z0-9._-]+\.txt(\.new)?|root\-update\-request)'; Own = @{ 'tray' = 'tray' } }
     'tray' = @{ Files = '(request\.txt(\.new)?|claim\-[0-9a-f]{32}\.txt|answer\-[0-9a-f]{32}\-\d+\-S\-[0-9-]+\.txt)' }
+    'homeconfig' = @{ Own = @{ 'caddy' = 'caddy' } }
+    'homelocal' = @{ Own = @{ 'share' = 'homeshare' } }
+    'homeshare' = @{ Own = @{ 'caddy' = 'caddy' } }
     'caddy' = @{ Files = '(autosave\.json|instance\.uuid|last_clean\.json|mercure\.db(\.lock)?)'; Own = @{ 'locks' = 'caddylocks' } }
     'caddylocks' = @{ Files = '([A-Za-z0-9._-]+\.lock)' }
 }

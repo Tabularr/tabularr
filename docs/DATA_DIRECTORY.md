@@ -78,6 +78,9 @@ agent sets `TABULARR_DATA_DIR` to it as well.
   scripts/           programs the user's Script notification targets run
   tools/             the tools Tabularr installed, one folder each, Tesseract's models,
                      and .downloads, what an install that stopped leaves for the next
+  .config/caddy/     Caddy's settings, on Linux, where the data root is the account's
+                     home, and in the container
+  .local/share/caddy/ Caddy's data, in the same places
 ```
 
 `AppDataRoot::NAMES` holds every file and folder name Tabularr writes in the data root, by the

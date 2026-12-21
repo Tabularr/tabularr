@@ -445,7 +445,7 @@ final class WindowsDataDeletionTest extends TestCase
         $script = $this->read(self::DELETE_SCRIPT);
         $entrypoint = $this->read('deploy/docker/entrypoint.sh');
         preg_match("/^KNOWN_DATA_ROOT_CHILDREN='([^']+)'$/m", $entrypoint, $known);
-        $expected = array_values(array_diff(explode(' ', $known[1] ?? ''), ['config.json', 'claim-code.txt', '.config', '.local']));
+        $expected = array_values(array_diff(explode(' ', $known[1] ?? ''), ['config.json', 'claim-code.txt']));
         $actual = array_keys(AppDataRoot::NAMES['root']['folders']);
         sort($expected);
         sort($actual);
