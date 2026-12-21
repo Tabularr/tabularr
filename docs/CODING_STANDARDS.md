@@ -611,7 +611,7 @@ that do not:
   table, and an index copied into the test passes while the schema lacks it. A table that is a queue,
   such as the owed work ledger `scan_owed_work_items`, is also planned on the statistics of a table of
   one row, because a queue is often analyzed while it is nearly empty, and on them SQLite reads a
-  whole reason in the order of its ids to save sorting the one row it expects. A read that a run
+  whole reason in the order of its IDs to save sorting the one row it expects. A read that a run
   makes once for each file seeks its index by name with `INDEXED BY`, as
   `OwedFileRecordRepository::at()` does.
 - A statement count. `HotRequestStatementsTest` serves each request a person waits on, steady and

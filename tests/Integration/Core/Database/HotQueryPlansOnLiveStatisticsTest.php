@@ -172,7 +172,7 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
      * and seeks that path, so a move of 51,791 files does not read every record it wrote before for
      * each file. The ledger is a queue that is empty most of the time, so the statistics SQLite keeps
      * for it are often those of a table of one row, as on a copy of a production database, and on them
-     * SQLite would read every record of the reason in the order of their ids to save sorting one row.
+     * SQLite would read every record of the reason in the order of their IDs to save sorting one row.
      */
     public function testTheRecordOfARenamedFileSeeksItsPathOnTheStatisticsOfANearlyEmptyLedger(): void
     {

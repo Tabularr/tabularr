@@ -30,7 +30,7 @@ final readonly class OwedFileRecordRepository
     /**
      * The index a read of one path seeks. The ledger is a queue that is empty most of the time, so the
      * statistics SQLite keeps for it are often those of a table of one row, and on them SQLite would read
-     * the rows of the reason in the order of their ids, to save sorting the one row it expects. A run
+     * the rows of the reason in the order of their IDs, to save sorting the one row it expects. A run
      * reads one path for each file it renames, so without the index each read goes through every record
      * the run wrote before it: 5.2 ms a file, and 279 seconds of a move of 51,791 files on a lab copy.
      */
