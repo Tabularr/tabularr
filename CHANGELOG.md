@@ -1473,6 +1473,10 @@ All notable changes to this project are documented here. The format follows
   library still listed the file at its old place, and Undo Move left it where the move had put it,
   with a warning that Tabularr had no record of it. Undo Move now brings that file back with the
   others, under its own record.
+- **Tasks — Undo Move of files moved out of a work folder makes no work folders.** While Tasks
+  Outside Libraries was on, Undo Move of a move out of a work folder added a work folder for each
+  folder it brought files back from. Undo Move now brings the files back into the work folder they
+  came from and adds no other work folder.
 - **Processing — A dialogue line that reads "- No." comes out of OCR as "- No.".** Tesseract reads
   the No of a dialogue line in a large picture subtitle as a backslash and a bracket, as in
   `= \[e}` or `= \\[o}`, and its dash as an equals sign. Convert Embedded Image-Based Subtitles to
