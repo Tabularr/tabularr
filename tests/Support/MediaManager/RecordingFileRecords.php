@@ -33,7 +33,7 @@ final class RecordingFileRecords extends KeptFileRecords
     ) {}
 
     #[\Override]
-    public function keep(array $moves, RenamedFilePlace $place): Result
+    public function keep(array $moves, RenamedFilePlace $place, int $undoes = 0): Result
     {
         $this->kept[] = ['moves' => $moves, 'place' => $place];
         if ($this->onKeep !== null) {

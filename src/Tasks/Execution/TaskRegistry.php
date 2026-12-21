@@ -2073,7 +2073,7 @@ class TaskRegistry implements TaskLabels
             'c5a94e17',
             \App\Tasks\System\FinishStoppedRenamesSystemTask::class,
             'Finish Stopped Renames',
-            'Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.',
+            'Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Sonarr, Radarr, and Lidarr get the details of renamed files back where they could not take them at the time. Tabularr starts it by itself.',
             false,
             false,
             1,

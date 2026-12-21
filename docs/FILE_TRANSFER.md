@@ -554,7 +554,10 @@ second record is two installs clobbering each other and fails.
 `OutputFileReconciler` applies the transitions after the task runs.
 
 - Replace is derived from the recorded `FileReplacement`, never declared, so a rename cannot
-  be lost between the processor and the database.
+  be lost between the processor and the database. A replacement at another path also has
+  `KeptFileRecords::keepReplaced()` write down what Sonarr, Radarr, or Lidarr records for the
+  original, so the new file gets that record after the manager's library scan, as
+  [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md) "Files Tabularr renames keep their records" says.
 - Move, Trash, Add, and their kin are declared by the task as `OutputKind` outputs, because the
   destination is something the task knows. A declared Move or Add path missing from disk fails
   the item.

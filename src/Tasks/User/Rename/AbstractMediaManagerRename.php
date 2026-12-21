@@ -653,6 +653,9 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
             return Result::fileSystemFailure('Could not rename the file')->withCause($aimed);
         }
+        // What Sonarr or Radarr renames beside the video may get a file name of its own format, which the
+        // folder's listing after the rename finds by the file itself.
+        $before = $planned->byApp ? ['files' => [], 'names' => []] : $this->sidecarFiles->filesBefore($owed->getValue());
         try {
             $renamed = $planned->byApp
                 ? $this->renameInApp($rename)
@@ -672,7 +675,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
 
                 return $renamed;
             }
-            $elsewhere = $this->sidecarFiles->madeElsewhere($owed->getValue());
+            $elsewhere = $this->sidecarFiles->madeElsewhere($owed->getValue(), $before);
             $sidecars = $this->sidecarFiles->renameWith($rename->oldPath, $rename->newPath, $override)->log($this->resultHandler, __METHOD__);
             $this->sidecarFiles->followed($owed->getValue());
             $released = $held === null ? [] : $this->nameTrades->release($held, $rename->oldPath, $rename->newPath);

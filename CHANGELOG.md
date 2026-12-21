@@ -1453,6 +1453,26 @@ All notable changes to this project are documented here. The format follows
   library.", Move and Copy said "The library holds no file of this selection.", Bulk Rename found no files
   to rename, and Delete said "There is nothing to delete." They now change the new file, and a task you
   start from such a dialog names the new file too.
+- **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
+  file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
+  Sonarr and Radarr made the new file a record of their own at their next library scan, and its
+  quality, revision, languages, release group, and edition were read from the new file name and the
+  picture. The new file now keeps the details and the episode or movie of the file it replaced, both
+  at Install and when you accept it in Staged Files.
+- **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
+  file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
+  Rename gave the old file name back while the file kept the detail the new name had stated. Undo
+  Rename now gives each file the quality, revision, languages, release group, and edition it had
+  before the rename, unless you or Sonarr changed them after the rename, which then stay.
+- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files in
+  Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until the
+  next library scan of the title, because Sonarr and Radarr give such a file a file name of their own
+  format. The run now finds each one in the title's folder, so the library lists it under its new file
+  name when the run ends.
+- **Library — The Status page says what to check for files that wait for Sonarr or Radarr.** Files beside
+  a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
+  task had renamed the video, with an instruction about disks and folders. The row now says that the
+  task waited for that app to rename the video, and to check that the app is running and reachable.
 - **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
   the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
   the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
