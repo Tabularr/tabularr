@@ -269,14 +269,6 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
 
             return $claim;
         }
-        // What Sonarr records for the file is written down, so it has it again at the new path.
-        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
-        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
-            $this->fileTransfer->removeCreatedFolders($made->getValue());
-
-            return Result::fileSystemFailure('Could not move the episode')->withCause($kept);
-        }
         // The sidecars are written down before the video moves, so a run stopped in between leaves
         // them for the next run to move rather than in the series folder the video left.
         $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
@@ -284,6 +276,16 @@ class MoveEpisodesIntoSeasonFolders extends AbstractBatchProcessor implements Ca
             $this->fileTransfer->removeCreatedFolders($made->getValue());
 
             return Result::fileSystemFailure('Could not move the episode')->withCause($owed);
+        }
+        // The moves for Undo, the sidecars' with them, and what Sonarr records for the file, so it has it again
+        // at the new path.
+        $noted = $this->writeMovesForUndo([$realPath => $newPath], $sidecars)->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->followingSidecars->settle($owed->getValue());
+            $this->fileTransfer->removeCreatedFolders($made->getValue());
+
+            return Result::fileSystemFailure('Could not move the episode')->withCause($kept);
         }
         try {
             $moved = $this->fileTransfer->move($realPath, $newPath, $options)->log($this->resultHandler, __METHOD__);

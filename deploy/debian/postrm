@@ -11,20 +11,26 @@
 set -e
 
 DATA_ROOT=/var/lib/tabularr
+# The copy of deploy/delete-data-root.sh that prerm made before the program files went.
+DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 # What deb-systemd-invoke asks before it stops a service.
 POLICY=/usr/sbin/policy-rc.d
 
-# Says where the data is and how to delete it. The tabularr account is left in place too,
-# because deleting it would orphan every file under the data root, and a later reinstall would
-# hand those files to whatever uid the name gets next.
+# Says where the data is and how to delete it, with the command that deletes only what Tabularr
+# made there. The tabularr account is left in place too, because deleting it would orphan every
+# file under the data root, and a later reinstall would hand those files to whatever uid the name
+# gets next.
 data_is_kept() {
     if [ -d "$DATA_ROOT" ]; then
-        echo "Tabularr was removed. Your library database, settings, logs, and the tools"
-        echo "Tabularr downloaded are still in $DATA_ROOT, so a later install picks"
-        echo "them up again. Your media files were not touched."
-        echo "To delete the database, settings, logs, and the tools Tabularr downloaded as well,"
-        echo "which cannot be undone:"
-        echo "    sudo rm -r $DATA_ROOT"
+        echo "Tabularr was removed. Your library database, settings, logs, backups, and the"
+        echo "tools Tabularr downloaded are still in $DATA_ROOT, so a later install"
+        echo "picks them up again. Your media files were not touched."
+        if [ -f "$DELETE_SCRIPT" ]; then
+            echo "To delete the database, settings, logs, backups, and the tools Tabularr"
+            echo "downloaded as well, which cannot be undone, run the command below. It deletes"
+            echo "only what Tabularr made, so files you put in $DATA_ROOT yourself stay:"
+            echo "    sudo bash $DELETE_SCRIPT"
+        fi
     fi
 }
 

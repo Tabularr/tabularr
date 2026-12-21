@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Config;
 
 use App\Config\AppDataRoot;
+use App\Core\Files\WaitingFolders;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
@@ -64,6 +65,36 @@ final class DataRootNamesTest extends TestCase
         $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/delete-data-root.ps1');
 
         self::assertSame(\DataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
+    }
+
+    /**
+     * The Linux deletion script, which the command a package names after its removal runs, holds the
+     * same list, as php tools/data-root-names.php writes it.
+     */
+    public function testTheLinuxDeletionScriptHoldsTheList(): void
+    {
+        require_once dirname(__DIR__, 3) . '/tools/data-root-names-core.php';
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/delete-data-root.sh');
+
+        self::assertNotNull(\LinuxDataRootNamesTable::written($script), 'The marker lines of the table are missing.');
+        self::assertSame(\LinuxDataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
+        // A pattern of the list reads the same in the script as in PHP.
+        foreach (['config.json.1234.tmp', 'tabularr.db-wal', 'job-7.log.1', 'support-export_x.db.gz'] as $name) {
+            self::assertSame(1, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json[.lock|.{number}.tmp]|(tabularr.db|runtime.db)[-(wal|shm|journal)]|job-{number}.(log[.1]|watch)|support-(export|logs)_{name}.(db|log)[.gz]') . ')$~', $name), $name);
+        }
+        self::assertSame(0, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json') . ')$~', 'configxjson'));
+    }
+
+    /**
+     * The folder an upload waits in, `.tmp` in a folder of received subtitle files, gets the mark
+     * FileTransfer gives every folder a file waits in, so the list holds the mark where that folder
+     * is, and both deletions delete it with the upload.
+     */
+    public function testTheMarkOfAFolderAFileWaitsInIsInTheList(): void
+    {
+        self::assertTrue(WaitingFolders::isWaitingFolder('/data/runtime/subtitle-received/' . str_repeat('a1', 16) . '/.tmp'));
+        self::assertSame('uploads', AppDataRoot::kind('receivedfiles')['folders']['.tmp'] ?? null);
+        self::assertContains(WaitingFolders::IGNORE_FILE, AppDataRoot::kind('uploads')['files']);
     }
 
     public function testEveryWriterTakesItsNameFromTheList(): void

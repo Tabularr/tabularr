@@ -83,6 +83,7 @@ final class FileTransferNamePolicyTest extends TestCase
     private const array EXEMPT_INTERNAL = [
         'App\Library\Services\ReturningFiles::takeBack' => 'Puts back the modified time of a file that came back to a library, and names nothing.',
         'App\Tasks\User\Manage\MoveFiles::wholeRenamesOf' => 'Asks whether the new folder name is the old one in other letter case, and writes nothing.',
+        'App\Tasks\User\Manage\MoveFiles::announceMovesAhead' => 'Writes the title folders of the files a batch is about to move down for the media servers, and moves and names nothing.',
         'App\Library\Artwork\ArtworkExporter::trash' => 'Moves a replaced image to the internal trash name from TrashPathProvider.',
         'App\Tasks\Execution\Support\WebhookUpgradeCleanup::move' => 'TrashPathProvider supplies the internal trash name. A failed ledger write returns the file to its exact original path.',
         'App\Core\Files\OutputTempPathProvider::issuePath' => 'Creates the internal output temp directory. Folder names are never shortened.',

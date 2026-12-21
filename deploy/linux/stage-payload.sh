@@ -229,6 +229,15 @@ log "checking that the FrankenPHP runtime's php-cli passes a script its argument
 "$FRANKENPHP" php-cli "$LINUX_DIR/check-php-cli-argv.php" first second \
     || die "the runtime's php-cli shifts a script's arguments - see above"
 
+# A run's PHP signal handler has to survive SIGINT and SIGTERM.
+#
+# Ctrl+C on bin/run.php and a stop of the service reach a run as these signals, and its handler
+# cancels it cleanly. FrankenPHP's own threads take a signal sent to the process, and PHP's pcntl
+# handler crashed there until the recipe's pcntl patch. check-php-cli-signals.php says why.
+log "checking that a php-cli script's signal handler survives SIGINT and SIGTERM"
+"$FRANKENPHP" php-cli "$LINUX_DIR/check-php-cli-signals.php" "$FRANKENPHP" \
+    || die "a php-cli script with a signal handler crashes when its process is signaled - see above"
+
 # The version comes from the app's own authority. It is read out of App\Core\AppVersion
 # rather than restated here, because a second copy of a version is a second thing to forget
 # on release day. It is parsed rather than executed, so this needs no PHP beyond the runtime
@@ -390,8 +399,9 @@ fi
 # Linux install needs: run-app.sh, which is the supervisor the unit executes, the
 # php.posix.ini it names in PHPRC, check-runtime-extensions.php, notify-status.php, which
 # run-app.sh runs to set the unit's status line on a systemd older than 246,
-# tabularr-update.php, the root updater that tabularr-update.service runs, and
-# put-back-settings.php, which the package scripts run when an older version replaces this one. The Windows
+# tabularr-update.php, the root updater that tabularr-update.service runs,
+# put-back-settings.php, which the package scripts run when an older version replaces this one, and
+# delete-data-root.sh, which a removal copies out for the command its message names. The Windows
 # installer tree and the packages' own build scripts are build-time or other-platform
 # material. Shipping them bloats the package, puts a second copy of the maintainer scripts somewhere nobody will remember to update, and
 # makes lintian and rpmlint complain about non-executable scripts that have no business
@@ -408,7 +418,7 @@ fi
 #
 # The inverse of this list is the contract, and Tests\Unit\Deployment\DebianPayloadTest
 # reads this list to enforce it: a Debian or RPM install needs run-app.sh, php.posix.ini,
-# check-runtime-extensions.php, notify-status.php, tabularr-update.php, and put-back-settings.php and nothing else. Anything else under
+# check-runtime-extensions.php, notify-status.php, tabularr-update.php, put-back-settings.php, and delete-data-root.sh and nothing else. Anything else under
 # deploy/ in `dpkg -c` or `rpm -qlp` is a leak.
 rm -rf \
     "$APP_STAGE/deploy/windows" \

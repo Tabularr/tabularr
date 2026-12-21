@@ -631,20 +631,25 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($this->renamer === null || $this->title === null) {
             return Result::invalidArgumentFailure('No media manager owns this title.');
         }
-        // The files of a ring are in the list of the trade until they all have their names.
-        $noted = $inRing ? null : $this->writeMovesForUndo([$rename->oldPath => $rename->newPath])->log($this->resultHandler, __METHOD__);
+        $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override, byMediaManager: !$planned->byApp)->log($this->resultHandler, __METHOD__);
+        if ($owed->isFailure()) {
+            return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
+        }
+        // The files of a ring are in the list of the trade until they all have their names. The sidecars the
+        // app renames itself go into the list with the video, and those Sonarr or Radarr renames once they did.
+        $noted = $inRing ? null : $this->writeMovesForUndo([$rename->oldPath => $rename->newPath], $planned->byApp ? $this->sidecarFiles->movesWrittenDown($owed->getValue()) : [])->log($this->resultHandler, __METHOD__);
         if ($noted?->isFailure() === true) {
+            $this->sidecarFiles->settle($owed->getValue());
+
             return Result::fileSystemFailure('Could not rename the file')->withCause($noted);
         }
         // Sonarr and Radarr know a file again that they renamed themselves, and no other, so what they record
         // for the others is written down, for the files of a ring by tradeNames().
         $kept = $planned->byApp && !$inRing ? $this->fileRecords->keep([$rename->oldPath => $rename->newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__) : null;
         if ($kept?->isFailure() === true) {
+            $this->sidecarFiles->settle($owed->getValue());
+
             return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
-        }
-        $owed = $this->sidecarFiles->writeDown($rename->oldPath, $rename->newPath, $override, byMediaManager: !$planned->byApp)->log($this->resultHandler, __METHOD__);
-        if ($owed->isFailure()) {
-            return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
         $held = $this->held?->holds($rename->oldPath) === true ? $this->held : null;
         $aimed = $held === null ? null : $this->nameTrades->aim($held, $rename->oldPath, $rename->newPath);

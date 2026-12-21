@@ -39,6 +39,7 @@ output identity contract, and the lab matrix that tests them on real mounts.
 |---|---|
 | `move()` | The source is gone and the destination is complete, or the `Result` says why neither happened. |
 | `announceMove()` | Nothing changed. A task says that Sonarr or Radarr is about to move a file because it asked for it, and a library scan leaves both folders until its run is done with them, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md) "A scan leaves a running move alone" says. The moves and folder renames of this class announce themselves. |
+| `announceMovesAhead()` | Nothing changed. A task that knows where its files go says which files a batch is about to move, before the first of them moves, so the run writes their title folders down for the media servers on the disk, as TASK_ENGINE.md says. Each move still announces itself as it is made. |
 | `copy()` | The source is untouched and the destination is complete. |
 | `renameFolder()` | A same-device rename of a folder with everything in it. A change of letter case alone lands on a disk that ignores letter case as well, through the same waypoint a file takes. A link and another device are failures. |
 | `mayRenameFolderInto()` | Nothing changed. Whether `renameFolder()` can take a folder into a destination on the same device, asked of the nearest folder of the destination that exists, so a task plans a folder's move only where it can be made. |

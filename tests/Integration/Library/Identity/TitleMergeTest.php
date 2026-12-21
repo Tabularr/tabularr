@@ -40,6 +40,7 @@ use App\Web\PresetPreview\ShippedExtensionGroups;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Database\ReadsEveryCount;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -81,6 +82,7 @@ final class TitleMergeTest extends TestCase
 
     protected function tearDown(): void
     {
+        LiveFileCounts::assertKeptWhereCounted($this->mainDatabase?->getDb());
         $this->mainDatabase = null;
     }
 

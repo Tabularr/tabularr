@@ -81,7 +81,7 @@ A Plex library whose own folder is the series folder is not sent the library sca
 
 ### Another task on the same series
 
-A series that {task:79e7bc1a} or {task:3b3ffe32} is working on is skipped, and so is one whose watch history is being put back. The result names the task. Run this one again when that has ended.
+A series that {task:79e7bc1a} or {task:3b3ffe32} is working on is skipped, and so is one whose watch history is being put back. The result names the task. Run this one again when that has ended. When another task, such as a conversion, is already changing a video of the series, the run waits until it is done, up to {setting:tasks.file_lock_timeout_seconds}, because the file changes what Plex shows for every video of the series.
 
 ### When a disk is away
 

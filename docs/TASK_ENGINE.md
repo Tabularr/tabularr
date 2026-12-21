@@ -149,8 +149,26 @@ of runs never asks once for each run, and a reader that asks for none loads none
 repeats a run, a retry of some of its files and a dry run made real included, asks `readInputs()` first.
 It fails when the run's row says that it has a list or a plan that cannot be read, because a run without
 its list would work on its task's whole scope. A worker that meets such a run ends it as failed before it
-changes a file. Undo reads neither, because `RenameUndoLauncher` takes the moves the run recorded in its
-results, so a damaged list or plan leaves Undo as it was.
+changes a file. Undo reads neither, because it takes the moves the run recorded in its results: Undo
+Rename through `RenameUndoLauncher`, and Undo Move in its own run, which `MoveBackPlan` gives the moves
+at its start in pages of 2,000, so a damaged list or plan leaves Undo as it was.
+
+A task that moves or renames files writes each move into that list, synced to the disk, before the file
+moves, and writes what Sonarr or Radarr records for the file, synced too, so a computer that loses its
+power keeps both. The sidecars that follow the file, as the sidecar row the task wrote down before holds
+them, go into the list in the same write, before the file's move, so a run stopped after a file and its
+subtitle moved leaves Undo knowing both, even where Replace Special Characters cleaned the subtitle's own
+ending and its old name cannot be read from the new one. A sidecar that did not move leaves the list again
+once the file's step ends. A task that knows where its files go before it works on them, as Move Files and Undo
+Move know from their plan, takes `WritesMovesAheadInterface` and says so through `movesAheadOf()`. The
+batch processor then has it write down the moves of the next files together before the first of them
+moves, `SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC` files at a time and never part of a batch: the
+title folders the media servers are owed for, the Sonarr and Radarr records, and the list for Undo, with
+one sync of each where each file took two. Each file's own step then writes only what differs, as for a
+file that got another name at its new folder, whose earlier move and record go. A move written down that
+its file did not make leaves the list before the next files are written down and at the end of the run,
+and a run killed in the middle leaves it to the next start, which finds the file at its old path, as it
+finds one whose move was written down right before a kill.
 
 A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
 folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
@@ -397,7 +415,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and the plan's `returning` entries for the exceptions |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and for the exceptions the plan's `returning` entries, and `MovePlan::readsMovesAtStart()` for an Undo Move that reads its moves at its start, whose run then skips a file outside every library that does not come back into one |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -448,6 +466,7 @@ never hold half.
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
+| [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | The series' other videos in the batch, which carry the outcome of the series' one change |
 
 A task that renames a title folder takes every file in it along. `claimFolder()` claims the folder
 and each file below it before the folder moves, and `releaseFolder()` lets them go once it has
@@ -1068,9 +1087,9 @@ process tree, and the job is finalized `canceled` when no live worker remains. O
 it first sends the worker `RunStopSignal::number()`, SIGUSR1, and waits up to
 `TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end, because the worker's handler,
 `RunStopSignal`, writes the results the run holds through `RunStopWrites::writeNow()` and then ends
-the worker as SIGTERM would. FrankenPHP keeps SIGUSR1 off its own threads, so a PHP handler of it
-runs, where a handler of SIGINT or SIGTERM crashes the bundled runtime's `php-cli` when one of
-FrankenPHP's threads takes the signal. `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
+the worker as SIGTERM would. The same handler takes SIGTERM, which a stop of Tabularr's service
+sends the worker, so a service stop also keeps every file the run finished. FrankenPHP's own threads take SIGINT and SIGTERM, and the bundled runtime's pcntl patch passes them
+to the PHP thread, where the handler runs (docs/PACKAGING.md "The Linux build"). `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
 the process never commits because it ends, so the results and the run's end are written on their
 own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
 `writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run

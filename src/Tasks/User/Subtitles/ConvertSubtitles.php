@@ -35,6 +35,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -59,7 +60,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     icon: 'fa-right-left',
     category: 'subtitles',
     defaults: [
-        'include_extensions' => ['srt', 'ass', 'vtt'],
+        'include_extensions' => ['srt', 'ass', 'ssa', 'vtt'],
         // A file is skipped as not convertible when the run's target is its own format, and a
         // processed-file memory would then skip it again in a later run with another target.
         'skip_processed' => false,
@@ -72,6 +73,12 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
         'shadow' => self::DEFAULT_SHADOW,
         'bottom_margin' => self::DEFAULT_BOTTOM_MARGIN,
         'update_version_tag' => false,
+    ],
+    // Required Extensions was srt, ass, and vtt before version 2, when the task converted SSA. A
+    // preset or schedule saved before then holds that list because the Run Task panel saves every
+    // value it shows, so it takes SSA too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['srt', 'ass', 'vtt'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     // Sonarr and Radarr hand over the imported video path. Opting in expands a video target
     // to its adjacent sidecars, and include_extensions then selects them.
@@ -108,7 +115,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
     public const float DEFAULT_SHADOW = 1.0;
     public const int DEFAULT_BOTTOM_MARGIN = 40;
 
-    #[SkipReason(when: 'The file and *Output Subtitle Format* are not one of the three pairs the task converts, ASS to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one.')]
+    #[SkipReason(when: 'The file and *Output Subtitle Format* are not one of the four pairs the task converts, ASS to SRT, SSA to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one.')]
     private const string NOT_CONVERTIBLE = '{from} cannot be converted to {to}';
 
     #[SkipReason(when: 'A file with the converted file\'s name, the subtitle\'s name with the target extension, is already beside it.', blocked: true)]
@@ -143,7 +150,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
         }
         $extension = strtolower(pathinfo($source, PATHINFO_EXTENSION));
         $target = strtolower(Cast::toString($this->taskOptions->get('target_format', self::DEFAULT_TARGET_FORMAT)));
-        if (!in_array($extension . ':' . $target, ['ass:srt', 'vtt:srt', 'srt:ass'], true)) {
+        if (!ConvertPreview::converts($extension, $target)) {
             return ItemResult::unchanged(TaskSkip::of(self::NOT_CONVERTIBLE, from: strtoupper($extension), to: strtoupper($target)));
         }
         $destination = preg_replace('/\.[^.]+$/', '.' . $target, $source) ?? $source;

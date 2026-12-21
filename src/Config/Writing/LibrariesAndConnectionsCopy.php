@@ -41,6 +41,9 @@ final class LibrariesAndConnectionsCopy
     /** The copy's own format, which a later version that changes the shape raises. */
     public const int FORMAT = 1;
 
+    /** Whether this process is inside {@see import()}, so a write waits for its end. */
+    private bool $importing = false;
+
     public function __construct(
         private readonly Config $config,
         private readonly StoredLibrariesAndConnections $stored,
@@ -63,36 +66,68 @@ final class LibrariesAndConnectionsCopy
      * Writes the libraries and the connections the database holds now to the copy.
      *
      * A lock beside the copy is held from the read to the rename, so two saves that end at once
-     * write in turn and the later one writes what the database holds after both.
+     * write in turn and the later one writes what the database holds after both. While this
+     * process imports a document, see {@see import()}, it writes nothing here, because the import
+     * writes the copy once when it ends.
      *
      * @return Result<null>
      */
     public function write(): Result
     {
-        $path = $this->path();
-        $lock = @fopen($path . '.lock', 'c');
-        if ($lock !== false) {
-            @flock($lock, LOCK_EX);
+        if ($this->importing) {
+            return Result::noOp('The copy is written once the import ends.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
+        $path = $this->path();
+        $lock = self::lock($path);
 
         try {
             $written = $this->writeUnderLock($path);
         } finally {
-            if ($lock !== false) {
-                @flock($lock, LOCK_UN);
-                @fclose($lock);
-            }
+            self::unlock($lock);
         }
-        if ($written->isFailure()) {
-            $this->logger->warning(sprintf(
-                'Tabularr could not write the copy of the libraries and the connections to %s: %s. '
-                . 'The database holds every change, and Tabularr writes the copy again at the next change of a library or a connection.',
-                LogText::path($path),
-                $written->getMessage(),
-            ), LogCategory::forClass(self::class));
-        }
+        $this->reportFailure($written, $path);
 
         return $written;
+    }
+
+    /**
+     * Runs `$import`, which imports a document of libraries and connections into the database, with
+     * the copy's lock held, and writes the copy once when it ends.
+     *
+     * Of the processes that start together on a new database, one imports, and every other one
+     * waits here and then finds the libraries in the database, as does a save in another process
+     * that writes the copy. While `$import` runs, this process writes no copy, because the database
+     * holds only part of the document until the import ends, and a copy written then is the one
+     * the next start imports. When the database holds no library and no connection after it, not
+     * even a removed one, the copy is left as it is, because a copy written from that database
+     * would erase the libraries the next new database takes from it.
+     *
+     * @template T
+     * @param callable(): Result<T> $import
+     * @return Result<T> what `$import` answered
+     */
+    public function import(callable $import): Result
+    {
+        $path = $this->path();
+        $lock = self::lock($path);
+
+        try {
+            $this->importing = true;
+            try {
+                $imported = $import();
+            } finally {
+                $this->importing = false;
+            }
+            $any = $this->stored->holdsAnyRow();
+            if ($any->isSuccess() && $any->getValue()) {
+                $written = $this->writeUnderLock($path);
+                $this->reportFailure($written, $path);
+            }
+
+            return $imported;
+        } finally {
+            self::unlock($lock);
+        }
     }
 
     /**
@@ -125,6 +160,48 @@ final class LibrariesAndConnectionsCopy
             'The copy of the libraries and the connections was read.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The lock beside the copy, held until {@see unlock()}, or false where the folder takes no lock
+     * file, as a folder that refuses the copy's own write does too.
+     *
+     * @return resource|false
+     */
+    private static function lock(string $path)
+    {
+        $lock = @fopen($path . '.lock', 'c');
+        if ($lock !== false) {
+            @flock($lock, LOCK_EX);
+        }
+
+        return $lock;
+    }
+
+    /** @param resource|false $lock */
+    private static function unlock($lock): void
+    {
+        if ($lock !== false) {
+            @flock($lock, LOCK_UN);
+            @fclose($lock);
+        }
+    }
+
+    /**
+     * Logs a warning that names the reason when the write of the copy failed.
+     *
+     * @param Result<null> $written
+     */
+    private function reportFailure(Result $written, string $path): void
+    {
+        if ($written->isFailure()) {
+            $this->logger->warning(sprintf(
+                'Tabularr could not write the copy of the libraries and the connections to %s: %s. '
+                . 'The database holds every change, and Tabularr writes the copy again at the next change of a library or a connection.',
+                LogText::path($path),
+                $written->getMessage(),
+            ), LogCategory::forClass(self::class));
+        }
     }
 
     /** @return Result<null> */

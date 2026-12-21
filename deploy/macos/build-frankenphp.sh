@@ -102,7 +102,7 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 
 OUTPUT="$OUTPUT_DIR/$NAME"
 SOURCES_TAR="$OUTPUT-sources.tar"
-INPUTS="$(cat "$APP_ROOT/deploy/linux/frankenphp-build.json" "$MACOS_DIR/frankenphp-build.json" "$APP_ROOT/composer.json" "$MACOS_DIR/build-frankenphp.sh" "$APP_ROOT/deploy/linux/frankenphp-build.php" "$MACOS_DIR/check-runtime.php" | shasum -a 256 | cut -c1-64)"
+INPUTS="$(cat "$APP_ROOT/deploy/linux/frankenphp-build.json" "$MACOS_DIR/frankenphp-build.json" "$APP_ROOT/composer.json" "$MACOS_DIR/build-frankenphp.sh" "$APP_ROOT/deploy/linux/frankenphp-build.php" "$MACOS_DIR/check-runtime.php" "$APP_ROOT/deploy/linux/php-pcntl-signal-thread.patch" | shasum -a 256 | cut -c1-64)"
 
 build() {
     rm -f "$OUTPUT.inputs"

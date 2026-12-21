@@ -78,19 +78,24 @@ agent sets `TABULARR_DATA_DIR` to it as well.
   scripts/           programs the user's Script notification targets run
   tools/             the tools Tabularr installed, one folder each, Tesseract's models,
                      and .downloads, what an install that stopped leaves for the next
+  .config/caddy/     Caddy's settings, on Linux, where the data root is the account's
+                     home, and in the container
+  .local/share/caddy/ Caddy's data, in the same places
 ```
 
 `AppDataRoot::NAMES` holds every file and folder name Tabularr writes in the data root, by the
 kind of folder it is written in, each a name or a pattern such as `folder-count-{number}.lock`.
 Every writer takes its name from a constant of `AppDataRoot`, and `AppDataRoot::name()` fills a
-pattern's parts. The Windows uninstaller deletes the data from the same list, which
-`php tools/data-root-names.php` writes into `deploy/windows/installer/delete-data-root.ps1`, so a
-writer with a name of its own would leave its file behind. `DataRootNamesTest` fails for a path in the
-data root built from a name that no constant of `AppDataRoot` holds and for a script the tool did not
-write last, and `WindowsDataDeletionTest`
-fills a data root with every name of the list and deletes it. A new name goes into the list with its
-writer, and the tool is run again. On Linux and on a Mac nothing deletes the data root by itself, and
-the command a removal names deletes the whole folder.
+pattern's parts. The Windows uninstaller and the command a Linux package names after its removal
+delete the data from the same list, which `php tools/data-root-names.php` writes into
+`deploy/windows/installer/delete-data-root.ps1` and `deploy/delete-data-root.sh`, so a writer
+with a name of its own would leave its file behind. `DataRootNamesTest` fails for a path in the data
+root built from a name that no constant of `AppDataRoot` holds and for a script the tool did not write
+last, and `WindowsDataDeletionTest` and `LinuxDataDeletionTest` fill a data root with every name of
+the list and delete it. A new name goes into the list with its writer, and the tool is run again. On
+Linux nothing deletes the data root by itself, and a removal names the command that deletes only what
+Tabularr made there. On a Mac nothing deletes it by itself either, and the commands the Mac and
+Homebrew removals name delete the whole folder.
 
 The container depends on the layout above. A PUID/PGID remap walks the data root's own directories
 and treats anything else at the top level as possibly somebody's media, taking it over only
@@ -124,7 +129,9 @@ changes nothing:
 
 - `LibrariesAndConnectionsStart::importCopyIntoNewDatabase()` imports it into a database that holds
   no library and no connection, not even a removed one, as after Start New Database or a lost
-  database.
+  database. It reads the database again and imports with the copy's lock held, so of the web
+  workers, the background runner, and a command-line run that start together on a new database,
+  one imports the copy and every other one waits for it and then finds the libraries there.
 - `deploy/windows/installer/list-library-paths.ps1`, `lock-data-root.ps1`, and
   `grant-library-folders.ps1` read the library paths from it, or from config.json while no copy
   exists yet.
@@ -138,6 +145,13 @@ it was for the next start. When the import would take more files out of the Medi
 bulk deletion guard allows, the tables keep their libraries, config.json as it was goes to
 `config.before-one-store.json`, and Settings, Status says so, see
 [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#when-the-updates-import-trips-it).
+
+Both imports run through `LibrariesAndConnectionsCopy::import()`, which holds the copy's lock, so a
+save in another process waits for the import. While it runs, the importing process writes no copy,
+and it writes the copy once when the import ends. When the database holds no library and no
+connection after the import, as blocks that name none leave a new database, the copy is left as it
+is, because a copy written from that database would erase the libraries and the connections the
+new database then takes from it.
 
 `temp/` is the app's scratch and nothing else: mediainfo and ffprobe list files, command
 wrappers, the small things nothing installs anywhere. A task's media output does not go

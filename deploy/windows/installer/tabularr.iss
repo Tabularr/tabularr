@@ -447,9 +447,10 @@ Type: dirifempty; Name: "{app}"
 ; of its own, right after this confirmation, so the user chooses rather than being told what
 ; will happen. This message therefore promises nothing about the data root, because saying it
 ; will be kept here while the next page offers to delete it would contradict itself.
-ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what happens to your library database, settings, logs, and the tools Tabularr downloaded on the next page.
-; Inno shows this one text whether the data was kept or not, and expands no constant in it.
-UninstalledAll=%1 was removed. Your library database, settings, logs, and the tools Tabularr downloaded are still in C:\ProgramData\Tabularr, unless you chose to delete them.
+ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what happens to your library database, settings, logs, backups, and the tools Tabularr downloaded on the next page.
+; Inno shows this one text whether the data was kept or not, so it says only that the program was
+; removed. CurUninstallStepChanged says what happened to the data in a message right after it.
+UninstalledAll=%1 was removed.
 
 [Code]
 // The version-ordering helpers the maintenance page below judges a re-run with:
@@ -1661,7 +1662,7 @@ begin
   // armed by someone who is upgrading. It is unchecked by default, because keeping the data
   // is the outcome nobody regrets.
   DeleteDataIndex := MaintenancePage.CheckListBox.AddCheckBox(
-    'Also delete my library database, settings, logs, and the tools Tabularr downloaded',
+    'Also delete my library database, settings, logs, backups, and the tools Tabularr downloaded',
     '', 1, False, True, False, False, nil);
 
   MaintenancePage.SelectedValueIndex := MaintenanceRepairIndex;
@@ -1679,7 +1680,7 @@ begin
   // The last sentence settles it for most people, because an app that indexes a
   // library is one a user would reasonably fear deleting the library.
   DataNote.Caption := 'Deleting removes everything Tabularr stored in ' + DataRootPath()
-    + ' - your library index, settings, logins, and logs. It cannot be undone.'
+    + ' - your library index, settings, logins, logs, and backups. It cannot be undone.'
     + ' Your media files are not touched.';
 
   if Direction < 0 then
@@ -1809,7 +1810,7 @@ begin
     // Next button cannot carry through into a deletion.
     if MsgBox('Delete all {#AppName} data?' + #13#10 + #13#10
       + 'This permanently deletes what Tabularr stored in ' + DataRoot + ' - your library index, settings,'
-      + ' logins, and logs. It cannot be undone.' + #13#10 + #13#10
+      + ' logins, logs, and backups. It cannot be undone.' + #13#10 + #13#10
       + 'Your media files are not touched.' + #13#10 + #13#10
       + 'Continue?', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
       Exit;
@@ -1847,7 +1848,7 @@ begin
     // data root from under a service that has not stopped is how a half-removed install
     // becomes an unrecoverable one.
     MsgBox('The uninstaller did not finish within a minute, so your library database, settings, logs,'
-      + ' and the tools Tabularr downloaded were not deleted. Check the list of apps in Windows Settings, then try again.',
+      + ' backups, and the tools Tabularr downloaded were not deleted. Check the list of apps in Windows Settings, then try again.',
       mbError, MB_OK);
     Exit;
   end;
@@ -1867,7 +1868,7 @@ begin
   end
   else
     MsgBox('{#AppName} has been removed.' + #13#10 + #13#10
-      + 'Your library database, settings, logs, and the tools Tabularr downloaded are still in ' + DataRoot + '.',
+      + 'Your library database, settings, logs, backups, and the tools Tabularr downloaded are still in ' + DataRoot + '.',
       mbInformation, MB_OK);
 
   // Leave. There is no API for finishing a wizard early, so this flags it, closes the form,
@@ -2034,7 +2035,7 @@ begin
   // The caption is set last, and everything below is anchored on the real Height AutoSize
   // then produces, which is the rule the maintenance page's notes follow: a longer data root
   // or a larger system font grows this label downwards.
-  Explain.Caption := 'Your library database, settings, logins, logs, and the tools Tabularr downloaded are kept in'
+  Explain.Caption := 'Your library database, settings, logins, logs, backups, and the tools Tabularr downloaded are in'
     + #13#10 + DataRootPath() + #13#10 + #13#10
     + 'They stay unless you say otherwise, so a later reinstall picks them up again.';
 
@@ -2046,7 +2047,7 @@ begin
   DeleteDataCheck.Width := UninstallProgressForm.StatusLabel.Width;
   DeleteDataCheck.Height := ScaleY(17);
   DeleteDataCheck.Checked := False;
-  DeleteDataCheck.Caption := 'Also delete my library database, settings, logs, and the tools Tabularr downloaded';
+  DeleteDataCheck.Caption := 'Also delete my library database, settings, logs, backups, and the tools Tabularr downloaded';
 
   Consequence := TNewStaticText.Create(UninstallProgressForm);
   Consequence.Parent := DataPage;
@@ -2103,26 +2104,36 @@ begin
     Abort();
 end;
 
-// The scripts are copied before the program's files go, and run once the app has stopped.
+// What the deletion left, which the message at the end names.
+var
+  UninstallLeftData: TArrayOfString;
+
+// The scripts are copied before the program's files go, and run once the app has stopped. Inno
+// shows UninstalledAll after usPostUninstall and before usDone, with one text whatever the person
+// chose, so the message that says what happened to the data comes at usDone, right after it, and
+// reads the checkbox.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Installer: String;
-  LeftData: TArrayOfString;
 begin
-  if not UninstallDeleteData then
-    Exit;
-  if CurUninstallStep = usUninstall then
+  if UninstallDeleteData and (CurUninstallStep = usUninstall) then
   begin
     Installer := ExpandConstant('{app}\deploy\windows\installer');
     CopyFile(Installer + '\lock-data-root.ps1', ExpandConstant('{tmp}\setup-lock-data-root.ps1'), False);
     CopyFile(Installer + '\delete-data-root.ps1', ExpandConstant('{tmp}\setup-delete-data-root.ps1'), False);
   end;
-  if CurUninstallStep = usPostUninstall then
-  begin
-    LeftData := DeleteStoredData(ExpandConstant('{tmp}'));
-    if GetArrayLength(LeftData) > 0 then
-      ShowLeftData('{#AppName}''s data was deleted, except what is listed here:', LeftData);
-  end;
+  if UninstallDeleteData and (CurUninstallStep = usPostUninstall) then
+    UninstallLeftData := DeleteStoredData(ExpandConstant('{tmp}'));
+  if (CurUninstallStep <> usDone) or UninstallSilent then
+    Exit;
+  if not UninstallDeleteData then
+    MsgBox('Your library database, settings, logs, backups, and the tools Tabularr downloaded are still in '
+      + DataRootPath() + ', so a later install picks them up again.', mbInformation, MB_OK)
+  else if GetArrayLength(UninstallLeftData) = 0 then
+    MsgBox('Your library database, settings, logs, backups, and the tools Tabularr downloaded were deleted too.',
+      mbInformation, MB_OK)
+  else
+    ShowLeftData('{#AppName}''s data was deleted, except what is listed here:', UninstallLeftData);
 end;
 
 // Whether Setup runs with /CLAIMCODE, which makes a new install ask for a claim code before

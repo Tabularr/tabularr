@@ -66,6 +66,7 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\FakeMediaServerSyncAdapter;
 
@@ -260,7 +261,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
         $itemClient = new ServarrItemClient($this->logger, $http, $failures);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             $contexts,
             new ServarrBulkClient($this->logger, $http, $failures),

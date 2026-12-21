@@ -3759,7 +3759,7 @@
         },
         "22da6dcb": {
             "label": "Embed Subtitles",
-            "description": "Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
+            "description": "Subtitle files beside an MKV, MP4, or M4V video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
             "notice": "",
             "category": "subtitles",
             "labels": [
@@ -3807,7 +3807,7 @@
                         ]
                     },
                     {
-                        "files": "An MP4 that keeps its container",
+                        "files": "An MP4 or M4V that keeps its container",
                         "tools": [
                             {
                                 "name": "FFmpeg",
@@ -3836,7 +3836,8 @@
                 ],
                 "file_types": [
                     "mkv",
-                    "mp4"
+                    "mp4",
+                    "m4v"
                 ]
             },
             "options": [
@@ -3855,7 +3856,7 @@
                     "key": "subtitle_extensions",
                     "label": "Subtitle Formats to Embed",
                     "type": "tag-input",
-                    "description": "Only subtitle files with these extensions are embedded. Blank accepts every supported format; MP4 keeps text subtitles only unless *Convert Video to MKV* is enabled.",
+                    "description": "Only subtitle files with these extensions are embedded. Blank accepts every supported format; an MP4 or M4V video keeps text subtitles only unless *Convert Video to MKV* is enabled.",
                     "default": [
                         "srt",
                         "ass",
@@ -3894,7 +3895,7 @@
                     "key": "convert_to_mkv",
                     "label": "Convert Video to MKV",
                     "type": "checkbox",
-                    "description": "Non-MKV videos selected by the extension filter become MKV when subtitles are embedded. When this is off, MP4 stays MP4 and accepts text subtitles only.",
+                    "description": "Non-MKV videos selected by the extension filter become MKV when subtitles are embedded. When this is off, an MP4 or M4V video keeps its container and takes text subtitles only.",
                     "default": false,
                     "heading": "Output"
                 },
@@ -3986,7 +3987,8 @@
                 "skip_processed": false,
                 "include_extensions": [
                     "mkv",
-                    "mp4"
+                    "mp4",
+                    "m4v"
                 ]
             },
             "presets": [],
@@ -4012,16 +4014,16 @@
                     "when": "The file is not a video, such as a subtitle a run on a folder picks up when its file types include one."
                 },
                 {
-                    "reason": "Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video",
-                    "when": "The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off."
+                    "reason": "Only MKV, MP4, and M4V can keep their container. Turn on *Convert Video to MKV* for this video",
+                    "when": "The video is not an MKV, an MP4, or an M4V, and *Convert Video to MKV* is off."
                 },
                 {
                     "reason": "No subtitle file beside the video shares its name",
                     "when": "No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from *Edit Subtitles* planned none."
                 },
                 {
-                    "reason": "An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles",
-                    "when": "The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub."
+                    "reason": "An MP4 or M4V video takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles",
+                    "when": "The video is an MP4 or an M4V, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub."
                 },
                 {
                     "reason": "{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons",
@@ -9854,7 +9856,8 @@
                 "tools_for": [],
                 "file_types": [
                     "srt",
-                    "ass"
+                    "ass",
+                    "ssa"
                 ]
             },
             "options": [
@@ -10174,7 +10177,8 @@
                 "skip_processed": false,
                 "include_extensions": [
                     "srt",
-                    "ass"
+                    "ass",
+                    "ssa"
                 ]
             },
             "presets": [],
@@ -15545,6 +15549,7 @@
                 "file_types": [
                     "srt",
                     "ass",
+                    "ssa",
                     "vtt"
                 ]
             },
@@ -15664,6 +15669,7 @@
                 "include_extensions": [
                     "srt",
                     "ass",
+                    "ssa",
                     "vtt"
                 ]
             },
@@ -15688,7 +15694,7 @@
             "own_skips": [
                 {
                     "reason": "{from} cannot be converted to {to}",
-                    "when": "The file and *Output Subtitle Format* are not one of the three pairs the task converts, ASS to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one."
+                    "when": "The file and *Output Subtitle Format* are not one of the four pairs the task converts, ASS to SRT, SSA to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one."
                 },
                 {
                     "reason": "The target subtitle already exists",

@@ -325,8 +325,8 @@ final class EmbedSubtitlesTest extends TestCase
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertTrue($outcome->isSkipped());
-        self::assertSame(NameMark::fromStars('Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video'), $outcome->report?->summary);
-        self::assertSame('Skipped: Only MKV and MP4 can keep their container. Turn on ' . NameMark::of('Convert Video to MKV') . ' for this video.', $result->getMessage());
+        self::assertSame(NameMark::fromStars('Only MKV, MP4, and M4V can keep their container. Turn on *Convert Video to MKV* for this video'), $outcome->report?->summary);
+        self::assertSame('Skipped: Only MKV, MP4, and M4V can keep their container. Turn on ' . NameMark::of('Convert Video to MKV') . ' for this video.', $result->getMessage());
         self::assertSame(\App\Core\Models\LogLevel::Info, $result->getLogLevel());
         self::assertSame('EmbedSubtitles', $result->getCategory());
     }
@@ -791,6 +791,27 @@ final class EmbedSubtitlesTest extends TestCase
         self::assertSame(['Movie.en.srt'], array_keys(self::embeddedTracks($run['tracks'])));
         self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.sup');
         self::assertTrue(self::outcome($run['result'])->changed);
+    }
+
+    /** An M4V is an MP4 by another name, so FFmpeg embeds its text subtitle and leaves its image subtitle beside it. */
+    public function testM4vEmbedsTextWithFfmpegAndKeepsItsContainer(): void
+    {
+        $run = $this->embedRun([], ['Movie.en.srt', 'Movie.en.sup'], 'm4v');
+
+        self::assertSame('ffmpeg', $run['muxer']);
+        self::assertNull($run['installedExtension']);
+        self::assertSame(['Movie.en.srt'], array_keys(self::embeddedTracks($run['tracks'])));
+        self::assertFileExists($this->tmp . DIRECTORY_SEPARATOR . 'Movie.en.sup');
+        self::assertTrue(self::outcome($run['result'])->changed);
+    }
+
+    /** A MOV keeps no embedded subtitle QuickTime is sure to play, so it is embedded into only as the MKV it becomes. */
+    public function testMovIsNotEmbeddedIntoWhileItKeepsItsContainer(): void
+    {
+        $run = $this->embedRun([], ['Movie.en.srt'], 'mov');
+
+        self::assertTrue(self::outcome($run['result'])->isSkipped());
+        self::assertSame('', $run['muxer']);
     }
 
     public function testMp4ImageSubtitleNeedsExplicitConversion(): void
@@ -1703,7 +1724,7 @@ final class EmbedSubtitlesTest extends TestCase
     public static function reportPaths(): iterable
     {
         yield 'missing sidecars' => ['missing-sidecars', 'No subtitle file beside the video shares its name', false, false, false, true, []];
-        yield 'format skip' => ['format-skip', NameMark::fromStars('An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles'), false, false, false, true, []];
+        yield 'format skip' => ['format-skip', NameMark::fromStars('An MP4 or M4V video takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles'), false, false, false, true, []];
         yield 'changed' => ['changed', 'Embedded 1 subtitle', true, false, false, false, [['Embedded', FileReportTagTone::Added]]];
         yield 'dry' => ['dry', 'Would embed 1 subtitle', false, true, false, false, [['Would embed', FileReportTagTone::Added]]];
         yield 'convert dry' => ['convert-dry', 'Would embed 1 subtitle and convert to MKV', false, true, false, false, [['Would embed', FileReportTagTone::Added]]];

@@ -50,6 +50,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -1288,7 +1289,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
         $itemClient = new ServarrItemClient($this->logger, $http, $failures);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             $contexts,
             new ServarrBulkClient($this->logger, $http, $failures),
