@@ -652,7 +652,7 @@ final class PrepareReleaseTest extends TestCase
         );
         self::assertSame(BuilderFiles::REQUIRED, array_slice(array_keys($pinned), 0, 3));
         self::assertSame([], array_diff(array_keys($pinned), array_keys(BuilderFiles::ORIGINS)));
-        // A macOS pin that waits for GitHub's build names no file, so a release made from it lacks the
+        // A macOS pin that waits for a Mac's build names no file, so a release made from it lacks the
         // macOS runtime and its sources and is refused until the pin lands.
         $pins = json_decode((string) file_get_contents(self::REPOSITORY . '/deploy/frankenphp.json'), true);
         self::assertIsArray($pins);

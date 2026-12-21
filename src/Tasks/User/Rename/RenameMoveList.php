@@ -276,10 +276,20 @@ final class RenameMoveList
         return self::foldersFromGroupValues([self::FOLDERS_KEY => $groupValues[self::MOVED_FOLDERS_KEY] ?? null]);
     }
 
-    /** Records a sidecar move that followed the video now at `$videoPath`, when the run has a job. */
-    public static function recordSidecar(?TaskResultRecorder $recorder, string $oldPath, string $newPath, string $videoPath): void
+    /**
+     * Records a sidecar move that follows the video at `$videoPath`, when the run has a job. A move written
+     * before the video moves is on the disk with the synced write of the video's move after it, or is synced
+     * itself where the video's move was written down earlier.
+     */
+    public static function recordSidecar(?TaskResultRecorder $recorder, string $oldPath, string $newPath, string $videoPath, bool $isSynced = false): bool
     {
-        $recorder?->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath, self::SIDECAR_OF_KEY => $videoPath]);
+        return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath, self::SIDECAR_OF_KEY => $videoPath], $isSynced);
+    }
+
+    /** Takes one recorded sidecar move back, because it was not made. */
+    public static function takeBackSidecar(?TaskResultRecorder $recorder, string $oldPath, string $newPath, string $videoPath): void
+    {
+        $recorder?->removeFromGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath, self::SIDECAR_OF_KEY => $videoPath], 'old_path');
     }
 
     /**

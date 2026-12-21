@@ -22,6 +22,7 @@ use App\Connections\Servarr\Resolution\LidarrArtistResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
 use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Sync\SonarrSyncAdapter;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Cache\VersionedCache;
 use App\Core\Utils\ResultHandler;
@@ -34,6 +35,7 @@ use App\MediaManager\MediaManagerSyncStats;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -56,8 +58,8 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
         $meta = ServarrTypeMeta::forType('sonarr');
         self::assertNotNull($meta);
 
-        (new \ReflectionMethod(ServarrSyncService::class, 'syncEpisodes'))->invoke(
-            $this->service($episodes),
+        (new \ReflectionMethod(SonarrSyncAdapter::class, 'syncEpisodes'))->invoke(
+            ServarrSyncGraph::partOf($this->service($episodes), SonarrSyncAdapter::class),
             new ServarrContext($meta, '/tv/Ippo', 'http://sonarr.fixture', 'fixture-token', 1, 'sonarr'),
             1,
             7,
@@ -97,7 +99,7 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
         $meta = ServarrTypeMeta::forType('sonarr');
         self::assertNotNull($meta);
         $stats = new MediaManagerSyncStats();
-        (new \ReflectionMethod(ServarrSyncService::class, 'syncEpisodes'))->invoke($this->service($episodes), new ServarrContext($meta, '/tv/Ippo', 'http://sonarr.fixture', 'fixture-token', 1, 'sonarr'), 1, 7, $stats);
+        (new \ReflectionMethod(SonarrSyncAdapter::class, 'syncEpisodes'))->invoke(ServarrSyncGraph::partOf($this->service($episodes), SonarrSyncAdapter::class), new ServarrContext($meta, '/tv/Ippo', 'http://sonarr.fixture', 'fixture-token', 1, 'sonarr'), 1, 7, $stats);
 
         return $stats;
     }
@@ -106,7 +108,7 @@ final class SonarrAbsoluteEpisodesTest extends LibraryMutationDatabaseTest
     {
         $identity = new MediaIdentityRepository($this->main, $this->logger, $this->factory);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             self::createStub(ServarrContextProcessor::class),
             self::createStub(ServarrBulkClient::class),

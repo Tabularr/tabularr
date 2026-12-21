@@ -45,6 +45,9 @@ const MACOS_PKG_CONFIG = '/opt/homebrew/bin/pkgconf';
 /** The patch that makes PHP's proc_open() use posix_spawn() on glibc 2.28, applied before buildconf. */
 const PROC_OPEN_PATCH = 'deploy/linux/php-proc-open-posix-spawn.patch';
 
+/** The patch that has PHP's pcntl pass a signal that lands on a thread running no PHP to the thread whose handler it is. */
+const PCNTL_PATCH = 'deploy/linux/php-pcntl-signal-thread.patch';
+
 /** The machines the recipe builds for, as static-php-cli names a platform. */
 const PLATFORMS = ['linux-x86_64', 'linux-aarch64', MACOS];
 
@@ -119,8 +122,8 @@ function recipeFor(string $src, string $platform): array
 function recipeFiles(string $platform): array
 {
     return $platform === MACOS
-        ? [RECIPE, MACOS_RECIPE, 'composer.json', 'deploy/macos/build-frankenphp.sh', 'deploy/macos/check-runtime.php', 'deploy/linux/frankenphp-build.php']
-        : [RECIPE, 'composer.json', 'deploy/linux/build-frankenphp.sh', 'deploy/linux/frankenphp-build.php', PROC_OPEN_PATCH];
+        ? [RECIPE, MACOS_RECIPE, 'composer.json', 'deploy/macos/build-frankenphp.sh', 'deploy/macos/check-runtime.php', 'deploy/linux/frankenphp-build.php', PCNTL_PATCH]
+        : [RECIPE, 'composer.json', 'deploy/linux/build-frankenphp.sh', 'deploy/linux/frankenphp-build.php', PROC_OPEN_PATCH, PCNTL_PATCH];
 }
 
 /** The folder static-php-cli extracts Go into and installs xcaddy in, under the image's package root. */
@@ -418,28 +421,32 @@ function prepare(array $recipe, string $src, string $work): void
         fail("{$target} no longer installs xcaddy from master. Read how it installs xcaddy and update the patch");
     }
 
+    // static-php-cli applies these patches to php-src before buildconf. PHP's pcntl reads the
+    // globals of the PHP thread in its signal handler, and a FrankenPHP runtime has Go threads
+    // that take SIGINT and SIGTERM, where the handler crashed the process, so the pcntl patch has
+    // it pass such a signal to the PHP thread, on Linux and macOS. On Linux, PHP's proc_open()
+    // also starts a child with posix_spawn() only where configure finds
+    // posix_spawn_file_actions_addchdir_np(), which glibc has from 2.29. Against the image's 2.28
+    // it falls back to fork(), which copies the runtime's page tables for every child and costs
+    // about 2.4 ms more per start on the arm64 server. It also hands a script with no #! line to
+    // /bin/sh, where posix_spawn() refuses it. The proc_open() patch takes posix_spawn() on glibc
+    // and looks the chdir action up when the process runs.
+    $phpPatches = platform() === MACOS ? [PCNTL_PATCH] : [PROC_OPEN_PATCH, PCNTL_PATCH];
+    $target = "{$work}/static-php-cli/src/Package/Target/php/unix.php";
+    $source = (string) file_get_contents($target);
+    $hook = '';
+    foreach ($phpPatches as $phpPatch) {
+        $hook .= "        SourcePatcher::patchFile(" . var_export("{$src}/{$phpPatch}", true) . ", \$package->getSourceDir());\n";
+    }
+    $patched = str_replace("SourcePatcher::patchPhpSrc();\n", "SourcePatcher::patchPhpSrc();\n" . $hook, $source, $count);
+    if ($count !== 1 || file_put_contents($target, $patched) === false) {
+        fail("{$target} no longer patches php-src before buildconf the way this build hooks in. Read patchBeforeBuildconf and update the hook");
+    }
+
     if (platform() === MACOS) {
         prepareMacos($recipe, $work);
 
         return;
-    }
-
-    // PHP's proc_open() starts a child with posix_spawn() only where configure finds
-    // posix_spawn_file_actions_addchdir_np(), which glibc has from 2.29. Against the image's 2.28
-    // it falls back to fork(), which copies the runtime's page tables for every child and costs
-    // about 2.4 ms more per start on the arm64 server. It also hands a script with no #! line to
-    // /bin/sh, where posix_spawn() refuses it. The patch takes posix_spawn() on glibc and looks
-    // the chdir action up when the process runs. static-php-cli applies it before buildconf.
-    $target = "{$work}/static-php-cli/src/Package/Target/php/unix.php";
-    $source = (string) file_get_contents($target);
-    $patched = str_replace(
-        "SourcePatcher::patchPhpSrc();\n",
-        "SourcePatcher::patchPhpSrc();\n        SourcePatcher::patchFile(" . var_export("{$src}/" . PROC_OPEN_PATCH, true) . ", \$package->getSourceDir());\n",
-        $source,
-        $count,
-    );
-    if ($count !== 1 || file_put_contents($target, $patched) === false) {
-        fail("{$target} no longer patches php-src before buildconf the way this build hooks in. Read patchBeforeBuildconf and update the hook");
     }
 
     // The builder image carries a Go and an xcaddy where static-php-cli extracts the recipe's Go,

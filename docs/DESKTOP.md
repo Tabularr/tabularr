@@ -1368,8 +1368,9 @@ focus rule.
 disk image.
 
 - The window builds on a Mac, for `aarch64-apple-darwin`, because it links against the macOS
-  SDK. A release's window is built on GitHub's macOS runner by `.github/workflows/runtimes.yml`,
-  with the pinned compiler and no warning allowed in Tabularr's own crate, and
+  SDK. A release's window is built on a Mac with Apple silicon by `.github/ci/runtime-build.sh
+  macos-window`, on the project's Mac or GitHub's macOS runner, with the pinned compiler and no
+  warning allowed in Tabularr's own crate, and
   `deploy/macos/assemble-app.sh` puts the bundle and the `.dmg` together on the build rig. On a
   Mac, `deploy/macos/build-app.sh` builds the window the same way, assembles the bundle, signs it
   ad hoc, and makes the `.dmg`. PACKAGING.md "The macOS app" has both routes.

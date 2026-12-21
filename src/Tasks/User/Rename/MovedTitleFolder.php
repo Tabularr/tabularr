@@ -69,7 +69,7 @@ class MovedTitleFolder
     public function settle(MediaManagerFolderRenamer $renamer, MediaManagerFolderRename $rename, string $oldPath, string $newPath, bool $askMediaServers, ?EpisodeRenameRun $run = null): Result
     {
         // The media manager moves the folder itself, so the run writes both folders down here.
-        $this->moveNotice?->beforeFolderMove($oldPath, $newPath);
+        $this->moveNotice?->beforeFolderMove($oldPath, $newPath, byMediaManager: true);
         $noted = $run?->movingFolder(PathNormalizer::normalize($oldPath), PathNormalizer::normalize($newPath), true);
         if ($noted === false) {
             $this->logger->warning('The data folder took no note of the rename of the title folder ' . LogText::path($oldPath) . ', so its watch history is not put back.', LogCategory::forClass(self::class));

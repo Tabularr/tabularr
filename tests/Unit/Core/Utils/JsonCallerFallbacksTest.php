@@ -21,7 +21,7 @@ final class JsonCallerFallbacksTest extends TestCase
     {
         yield 'LaneSupervisor progress' => [\App\Library\Scanner\Parallel\LaneSupervisor::class, 'applyEvent', [[], '{broken', static function (): void {}], [], true];
         yield 'AppSettingsRepository raw JSON setting' => [\App\Config\AppSettingsRepository::class, 'castValue', ['{broken', 'json', 'example'], '{broken', true];
-        yield 'ServarrSyncService stored tags' => [\App\Connections\Servarr\Services\ServarrSyncService::class, 'getChangedTitleDiffs', [['tags' => '{broken'], []], [], true];
+        yield 'ServarrItemReconcile stored tags' => [\App\Connections\Servarr\Sync\ServarrItemReconcile::class, 'getChangedTitleDiffs', [['tags' => '{broken'], []], [], true];
         yield 'MediaTableService tag labels' => [\App\Web\Services\MediaTableService::class, 'withMediaManagerTagLabels', [['tags' => '{broken']], ['tags' => '{broken', 'tag_labels' => []], true];
         yield 'Cast CSV input' => [\App\Core\Utils\Cast::class, 'toListFromJsonOrCsv', ['{broken'], ['{broken'], false];
         yield 'TasksController options' => [\App\Web\Controllers\TasksController::class, 'decodeOptionsPayload', ['{broken', ['keep' => true]], ['keep' => true], false];

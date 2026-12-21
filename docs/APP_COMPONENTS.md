@@ -202,7 +202,8 @@ no file, while the title and item relationship remains durable.
 | `Updates` | Coordinate file and folder rename, remote file edits, tags, rescans, commands, and title removal through the clients. `ServarrProcessor` is the file-management entry point. `ServarrRenamePath` applies the shared rename path rules. |
 | `Services` | Resolve title-path context and read custom-format scores. |
 | `Models` | `ServarrLanguageMapper` interprets the API's language values. |
-| `ServarrSyncService` | Runs scoped quick sync, the owed read pass, and force sync across every title in scope. |
+| `ServarrSyncService` | Runs scoped quick sync, the owed read pass, and force sync across every title in scope, as one reconcile shared by Sonarr, Radarr, and Lidarr. |
+| `Sync` | The adapter of each app, which lists its catalog, looks up one item, maps an item to a title's row, and lists an item's files, and the steps the adapters share. Sonarr's and Radarr's look each title up alone through `ServarrItemReconcile`, and Lidarr's walks its artists for the albums. |
 | `MediaManagerSatelliteRepository` | Finds titles needing sync, matches entries, and writes the title, volume, entry, file, and tag satellites. |
 
 `ServarrFileRenameProcessor` gets a rename preview, filters it, then sends a rename

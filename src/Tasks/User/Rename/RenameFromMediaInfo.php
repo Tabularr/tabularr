@@ -428,17 +428,20 @@ class RenameFromMediaInfo extends AbstractBatchProcessor implements CarriesSidec
             return $claim;
         }
 
-        // What the media manager records for the file is written down too, so it has it again under the new name.
-        $noted = $this->writeMovesForUndo([$taskRunFile->getRealPath() => $new_file])->log($this->resultHandler, __METHOD__);
-        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
-            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
-        }
         // Written down before the video moves, so a run stopped in between leaves the sidecars
         // for the next run to move rather than at a name no video has.
         $owed = $this->sidecarFiles->writeDown($taskRunFile->getRealPath(), $new_file, $override)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
+        }
+        // The moves for Undo, the sidecars' with them, and what the media manager records for the file,
+        // so it has it again under the new name.
+        $noted = $this->writeMovesForUndo([$taskRunFile->getRealPath() => $new_file], $this->sidecarFiles->movesWrittenDown($owed->getValue()))->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$taskRunFile->getRealPath() => $new_file], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->sidecarFiles->settle($owed->getValue());
+
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
         }
         try {
             $renamed = $this->fileTransfer->rename($taskRunFile->getRealPath(), $new_file)

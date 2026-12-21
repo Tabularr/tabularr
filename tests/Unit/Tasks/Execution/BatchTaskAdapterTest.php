@@ -1149,6 +1149,60 @@ final class BatchTaskAdapterTest extends TestCase
     }
 
     /**
+     * A launch that left its plan's entries to the start of the run has them read then, with the run's
+     * own id, so the run works on the files that reading found, and a refusal that only the reading
+     * finds ends the run with its reason.
+     */
+    public function testARunWhosePlanIsReadAtItsStartRunsOnWhatTheReadingFound(): void
+    {
+        foreach ([true, false] as $reads) {
+            $master = new RunOptions([]);
+            $master->beginRun();
+            $plans = new \App\Tasks\Plans\TaskPlanRegistry();
+            $catalog = $this->createCatalog(['plan-task' => [
+                'class' => 'Some\\Processor', 'defaults' => [],
+                'planClass' => \Tests\Unit\Tasks\Plans\Fixtures\StubPlan::class,
+                'resolvesStaleTargets' => false,
+            ]]);
+            $asked = [];
+            $processor = self::createStubForIntersectionOfInterfaces([ProcessorInterface::class, \App\Tasks\Batch\Contracts\ReadsItsPlanAtRunStartInterface::class]);
+            $processor->method('readsPlanAtRunStart')->willReturn(true);
+            $processor->method('readPlanAtRunStart')->willReturnCallback(static function (array $plan, int $jobId) use (&$asked, $reads): \App\Core\Models\Result {
+                $asked[] = $jobId;
+
+                return $reads
+                    ? \App\Core\Models\Result::successWithArray(['entries' => [['media_file_id' => 23, 'path' => '/media/read.mkv']]] + $plan)
+                    : \App\Core\Models\Result::invalidArgumentFailure('The files that task #9 moved are already back where they were.');
+            });
+            $instantiator = self::createStub(TaskInstantiator::class);
+            $instantiator->method('instantiate')->willReturn($processor);
+            $finalizer = self::createStub(BatchTaskFinalizer::class);
+            $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(new \App\Tasks\Execution\Models\TaskRunSummary(0, 0, 0, 0, 0)));
+            $adapter = $this->createAdapter($master, $catalog, $instantiator, $finalizer, plans: $plans);
+            $context = new TaskExecutionContext(0, 'plan-task', ['target_paths' => ['/media/now']], [], null, ['version' => 1, 'entries' => []]);
+            $failed = [];
+            $reporter = self::createStub(TaskProgressReporter::class);
+            $reporter->method('emit')->willReturnCallback(static function (string $stage, int $percent, string $message) use (&$failed): void {
+                if ($stage === 'failed') {
+                    $failed[] = $message;
+                }
+            });
+            $previous = getenv('TASK_JOB_ID');
+            try {
+                putenv('TASK_JOB_ID=77');
+                $result = $adapter->execute($context, $reporter);
+            } finally {
+                putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
+            }
+            if ($reads) {
+                self::assertSame([true, [77], ['/media/read.mkv'], []], [$result->isSuccess(), $asked, $master->getFiles(), $failed]);
+            } else {
+                self::assertSame([false, [77], ['The files that task #9 moved are already back where they were.']], [$result->isSuccess(), $asked, $failed]);
+            }
+        }
+    }
+
+    /**
      * A file that is not at its path is dropped when the run's files are looked for, so a task that
      * can put a planned source back under its name is asked before that, with the plan.
      */

@@ -22,8 +22,9 @@ use App\Core\Utils\ResultHandler;
  * where two libraries show the series in two episode orders, each mark goes to its own episode in
  * every library that shows it. An item is written only where its state differs, once per state the
  * server keeps, and read again after. A server can answer a read that follows a write at once with
- * the state before it, so the items that differ are read once more after a short wait, see
- * {@see readAgain()}, before the report says that the server did not keep them.
+ * the state before it, and take the write seconds later, so the items that differ are read again once
+ * the run wrote every account, at waits that grow, see {@see readAgain()}, before the report says that
+ * the server did not keep them.
  */
 final class WatchHistoryRestorer
 {
@@ -117,6 +118,7 @@ final class WatchHistoryRestorer
         $run = $this->runs->create($history, $connection, $baseUrl, $save, $request, $report, $written->getValue(), $serverTime->getValue(), $sameDatabase->getValue(), $each);
         $turns = $this->turns($save, $request, $accounts->getValue());
         $ahead = 0;
+        $late = [];
         foreach ($save->accounts as $id => $held) {
             $id = (string) $id;
             if ($request->accountIds !== [] && !in_array($id, $request->accountIds, true)) {
@@ -149,7 +151,11 @@ final class WatchHistoryRestorer
                 $ahead += WatchHistorySaver::ACCOUNTS_PER_READ;
             }
             $report->begin($account->id, $account->name);
-            $done = $this->restoreAccount($run, $account, $marks->getValue()['asked'], $marks->getValue()['others'], $stop, $progress)->log($this->resultHandler, __METHOD__);
+            $differing = [];
+            $done = $this->putBack($run, $account, $marks->getValue()['asked'], $marks->getValue()['others'], $stop, $progress, $differing)->log($this->resultHandler, __METHOD__);
+            if ($differing !== []) {
+                $late[] = [$account, $differing];
+            }
             if ($done->isFailure()) {
                 // The run's list may be older than the failure, so an account that left the server since is told as gone.
                 $now = $listed->again($history, $connection, $baseUrl)->log($this->resultHandler, __METHOD__);
@@ -161,6 +167,7 @@ final class WatchHistoryRestorer
                 break;
             }
         }
+        $this->readAgain($run, $late, $stop);
 
         return Result::successWithObject($report);
     }
@@ -238,25 +245,6 @@ final class WatchHistoryRestorer
             ?? array_find($accounts->unread, static fn(UnreadWatchAccount $account): bool => $account->everyone);
 
         return new UnreadWatchAccount($name, $known !== null ? $known->reason : WatchHistorySaver::GONE, $id, true);
-    }
-
-    /**
-     * Puts an account's marks back, and reads those that differ once more at its end, which tells
-     * them also where the account failed or the run was canceled partway.
-     *
-     * @param list<SavedWatchMark> $marks
-     * @param list<SavedWatchMark> $others the account's marks the run was not asked for
-     * @param null|callable(): bool $stop
-     * @param null|callable(string, int, int): void $progress
-     * @return Result<null>
-     */
-    private function restoreAccount(WatchRestoreRun $run, WatchAccount $account, array $marks, array $others, ?callable $stop, ?callable $progress): Result
-    {
-        $differing = [];
-        $done = $this->putBack($run, $account, $marks, $others, $stop, $progress, $differing);
-        $this->readAgain($run, $account, $differing, $stop);
-
-        return $done;
     }
 
     /**
@@ -731,25 +719,43 @@ final class WatchHistoryRestorer
     }
 
     /**
-     * Reads the account's items that differed from what was written once more, after a wait, and
-     * tells each. The wait is one for the whole account, however many items differ, and it ends at
-     * once when the run is canceled.
+     * Reads again the marks of every account that differed from what was written, once the run wrote
+     * them all, and tells each. A server can take a mark seconds after it answered the write, so the
+     * reads wait twice as long each time, from {@see SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS},
+     * and stop once every mark holds. A mark that still differs after
+     * {@see SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS} in all is one the server did not
+     * take. The wait is one for the whole run, however many accounts and marks differ, and it ends at
+     * once when the run is canceled, with one more read.
      *
-     * @param array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}> $differing by item
+     * @param list<array{WatchAccount, array<array-key, array{WatchState, WatchItem, WatchRestoreDecision}>}> $late the marks that differ, by account and item
      * @param null|callable(): bool $stop
      */
-    private function readAgain(WatchRestoreRun $run, WatchAccount $account, array $differing, ?callable $stop): void
+    private function readAgain(WatchRestoreRun $run, array $late, ?callable $stop): void
     {
-        if ($differing === []) {
-            return;
-        }
-        for ($left = SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS; $left > 0 && ($stop === null || !$stop()); $left -= self::PAUSE_MILLISECONDS) {
-            ($this->sleep)(min($left, self::PAUSE_MILLISECONDS) * 1000);
-        }
-        foreach (array_chunk($differing, SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, true) as $chunk) {
-            $states = $this->statesOf($run, $account, array_keys($chunk));
-            foreach ($chunk as $remoteId => [$saved, $item, $decision]) {
-                $run->line(self::written($account, $saved, $item, $decision, self::holds($states, $remoteId, $decision) ? '' : self::NOT_TAKEN));
+        $waited = 0;
+        for ($wait = SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS; $late !== []; $wait *= 2) {
+            $wait = min($wait, SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS - $waited);
+            for ($left = $wait; $left > 0 && ($stop === null || !$stop()); $left -= self::PAUSE_MILLISECONDS) {
+                ($this->sleep)(min($left, self::PAUSE_MILLISECONDS) * 1000);
+                $waited += min($left, self::PAUSE_MILLISECONDS);
+            }
+            $last = $waited >= SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS || ($stop !== null && $stop());
+            foreach ($late as $index => [$account, $differing]) {
+                foreach (array_chunk($differing, SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE, true) as $chunk) {
+                    $states = $this->statesOf($run, $account, array_keys($chunk));
+                    foreach ($chunk as $remoteId => [$saved, $item, $decision]) {
+                        $holds = self::holds($states, $remoteId, $decision);
+                        if ($holds || $last) {
+                            $run->line(self::written($account, $saved, $item, $decision, $holds ? '' : self::NOT_TAKEN));
+                            unset($differing[$remoteId]);
+                        }
+                    }
+                }
+                if ($differing === []) {
+                    unset($late[$index]);
+                } else {
+                    $late[$index] = [$account, $differing];
+                }
             }
         }
     }

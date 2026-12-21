@@ -180,7 +180,20 @@ class FileTransfer
     /** Tells {@see MoveNotice} of a move that Sonarr or Radarr is about to make because a run asked for it. */
     public function announceMove(string $source, string $destination): void
     {
-        $this->moveNotice?->beforeFileMove($source, $destination);
+        $this->moveNotice?->beforeFileMove($source, $destination, byMediaManager: true);
+    }
+
+    /**
+     * Tells {@see MoveNotice} of the files of a batch that a task is about to move, each from its path to the
+     * one it gets, before the first of them moves. {@see move()} still tells it of each one as it moves.
+     *
+     * @param list<array{string, string}> $moves
+     */
+    public function announceMovesAhead(array $moves): void
+    {
+        if ($moves !== []) {
+            $this->moveNotice?->beforeFileMovesAhead($moves);
+        }
     }
 
     /**

@@ -41,7 +41,7 @@
     pinned runtimes and a fresh vendor/, so it refuses -WithoutProviderKeys, -SkipComposer,
     -Arch and the options that name a runtime, and it refuses a checkout with uncommitted
     changes, which tools/prepare-release.php would refuse. The arm64 image needs the arm64
-    runtime, which GitHub's arm64 runner builds with .github/workflows/runtimes.yml, so without
+    runtime, which a Mac with Apple silicon builds in an arm64 Linux virtual machine, so without
     that runtime the check says so and the run builds the amd64 image alone. The run ends by
     naming what a release still needs and where each is made, such as the Mac app and its disk
     image, which deploy/macos/assemble-app.sh makes on the build rig.
@@ -69,8 +69,9 @@
     arm64 on this amd64 rig runs under QEMU, which needs
     `apt install qemu-user-static binfmt-support` in the distro. The prerequisite check names it
     when it is missing. The arm64 image runs deploy\linux\dist\frankenphp-linux-aarch64, which
-    GitHub's arm64 runner builds with .github/workflows/runtimes.yml, so it is copied there with
-    its sources tar first, once its attestation is checked.
+    a Mac with Apple silicon builds in an arm64 Linux virtual machine, so it is copied there with
+    its sources tar first, once it is checked as docs/PACKAGING.md "The macOS and arm64 runtimes"
+    says.
 
 .PARAMETER FrankenPhpDir
     The extracted FrankenPHP Windows bundle. Left out, the installer build downloads the zip
@@ -507,12 +508,12 @@ function Test-DockerArchPrerequisites {
     if ($missing -match 'NOQEMU') {
         $problems += "No qemu-aarch64 binfmt entry inside $Distro, so an arm64 image cannot build here: wsl -d $Distro -u root -e apt-get install -y qemu-user-static binfmt-support"
     }
-    # One sentence for both files, because one run of GitHub's arm64 runner makes both.
+    # One sentence for both files, because one build makes both.
     $missingFiles = @(@('frankenphp-linux-aarch64', 'frankenphp-linux-aarch64-sources.tar') |
         Where-Object { -not (Test-Path (Join-Path $repoRoot "deploy\linux\dist\$_")) } |
         ForEach-Object { "deploy\linux\dist\$_" })
     if ($missingFiles.Count -gt 0) {
-        $problems += "An arm64 image cannot be built on this PC without $($missingFiles -join ' and '), which GitHub's arm64 runner builds with .github/workflows/runtimes.yml, so run that workflow, check the files' attestation, and copy the runtime and its sources tar into deploy\linux\dist."
+        $problems += "An arm64 image cannot be built on this PC without $($missingFiles -join ' and '), which a Mac with Apple silicon builds in an arm64 Linux virtual machine, so build them, check them as docs/PACKAGING.md ""The macOS and arm64 runtimes"" says, and copy them into deploy\linux\dist."
     }
 
     return $problems
@@ -922,7 +923,7 @@ function Invoke-DockerBuildFor {
 
         # Each image runs the trimmed runtime for its architecture, read from deploy/linux/dist
         # through a named build context. The amd64 one is the runtime the Linux packages bundle
-        # and builds here. The arm64 one is built on GitHub's arm64 runner and copied in. The check
+        # and builds here. The arm64 one is built on a Mac with Apple silicon and copied in. The check
         # runs here, because the image ships neither the pin nor its checker, and it runs on the
         # x86_64 runtime, because QEMU has no aarch64 glibc to start the aarch64 one.
         $ErrorActionPreference = $previous
@@ -1050,9 +1051,10 @@ if ([string]::IsNullOrWhiteSpace($Target)) {
     foreach ($entry in $menu) { Write-Host ('  {0,3}  {1}' -f $entry.Choice, $entry.Label) }
     Write-Host ''
     Write-Host '  A container image takes longer to build than a package, and an arm64 image needs the arm64'
-    Write-Host '  runtime, which GitHub''s arm64 runner builds. Everything a release needs builds every package, the'
-    Write-Host '  container images, the macOS server tarball, and the sources of the Windows and macOS runtimes, as'
-    Write-Host '  far as this PC can build them, and then names what the release still needs and where it is made.'
+    Write-Host '  runtime, which a Mac with Apple silicon builds in an arm64 Linux virtual machine. Everything a'
+    Write-Host '  release needs builds every package, the container images, the macOS server tarball, and the'
+    Write-Host '  sources of the Windows and macOS runtimes, as far as this PC can build them, and then names'
+    Write-Host '  what the release still needs and where it is made.'
     Write-Host ''
     $choice = Read-Host '  Choice [1]'
     if ([string]::IsNullOrWhiteSpace($choice)) { $choice = '1' }
@@ -1087,8 +1089,8 @@ $version = $script:buildFacts.Version
 Write-Step "version $version (commit $($script:buildFacts.Commit))"
 
 # What a release needs and this PC cannot build, each said in one sentence before anything is built.
-# The arm64 image runs the arm64 runtime, which GitHub's arm64 runner builds with
-# .github/workflows/runtimes.yml, so without it the release builds the amd64 image alone rather than nothing.
+# The arm64 image runs the arm64 runtime, which a Mac with Apple silicon builds, so without it the
+# release builds the amd64 image alone rather than nothing.
 $script:arm64Skipped = $false
 $notHere = @()
 if ($Target -eq 'release') {
@@ -1099,9 +1101,9 @@ if ($Target -eq 'release') {
     } else {
         $Arch = 'amd64'
         $script:arm64Skipped = $true
-        $notHere += 'The arm64 container image and the sources of its runtime cannot be built on this PC, because they need deploy\linux\dist\frankenphp-linux-aarch64 and its sources tar, which GitHub''s arm64 runner builds with .github/workflows/runtimes.yml, so this run builds the amd64 image alone.'
+        $notHere += 'The arm64 container image and the sources of its runtime cannot be built on this PC, because they need deploy\linux\dist\frankenphp-linux-aarch64 and its sources tar, which a Mac with Apple silicon builds in an arm64 Linux virtual machine, so this run builds the amd64 image alone.'
     }
-    $notHere += 'The Mac app and its disk image are not built by this run, because deploy/macos/assemble-app.sh makes them on the build rig from the macOS server tarball this run builds and the window GitHub''s macOS runner builds.'
+    $notHere += 'The Mac app and its disk image are not built by this run, because deploy/macos/assemble-app.sh makes them on the build rig from the macOS server tarball this run builds and the window a Mac with Apple silicon builds.'
 }
 if ($notHere.Count -gt 0) {
     Write-Host ''
@@ -1136,9 +1138,9 @@ if ($WithoutProviderKeys) { Write-Step 'a test package, without the TMDB and The
 function Write-ReleaseRemainder {
     $facts = $script:buildFacts
     $items = @()
-    $items += "The Mac app's disk image, Tabularr-$($facts.Version).dmg, signed and notarized: deploy/macos/assemble-app.sh makes it on the build rig from the macOS server tarball and the window GitHub's macOS runner builds, as docs/PACKAGING.md ""The macOS app"" says."
+    $items += "The Mac app's disk image, Tabularr-$($facts.Version).dmg, signed and notarized: deploy/macos/assemble-app.sh makes it on the build rig from the macOS server tarball and the window a Mac with Apple silicon builds, as docs/PACKAGING.md ""The macOS app"" says."
     if ($script:arm64Skipped) {
-        $items += 'The arm64 container image and frankenphp-linux-aarch64-sources.tar: build the arm64 runtime on GitHub''s arm64 runner with .github/workflows/runtimes.yml, check its attestation, pin its SHA-256 in deploy/frankenphp.json, copy the runtime and its sources tar into deploy\linux\dist, and choose Everything a release needs again.'
+        $items += 'The arm64 container image and frankenphp-linux-aarch64-sources.tar: build the arm64 runtime on a Mac with Apple silicon in an arm64 Linux virtual machine, check it and pin its SHA-256 in deploy/frankenphp.json as docs/PACKAGING.md "The macOS and arm64 runtimes" says, copy the runtime and its sources tar into deploy\linux\dist, and choose Everything a release needs again.'
     }
     $items += "The signature of the .rpm: deploy\repository\repository.ps1 sign -Version $($facts.Version -replace '-', '~') signs it once, in place."
     $previous = $ErrorActionPreference

@@ -1484,6 +1484,7 @@ final class MediaServerNotifierTest extends TestCase
             $config,
             new \Tests\Support\Clock\SettableMonotonicClock(),
             $this->spyLogger,
+            self::createStub(\App\MediaManager\MediaManagerChangeSink::class),
         );
         for ($pass = 0; $pass < 5; $pass++) {
             self::assertFalse($duty->tick()->isFailure());
@@ -1509,6 +1510,207 @@ final class MediaServerNotifierTest extends TestCase
 
         $this->sendWhatStoppedRunsOwed($this->plexNotifier($copies, $sent));
         self::assertCount(2, $sent);
+    }
+
+    /**
+     * A run that asks connections to rescan and is stopped after it moved a title, before it asked
+     * about it, has each server sent once the library scans the finished run would have sent for the
+     * title folders the files left and went to, and never a metadata refresh.
+     */
+    public function testATitleAStoppedRunMovedIsSentWhatTheFinishedRunSends(): void
+    {
+        $changes = [
+            ['kind' => 'file', 'oldPath' => 'C:/media/A/One/S1/e1.mkv', 'newPath' => 'C:/media/B/One/S1/e1.mkv'],
+            ['kind' => 'file', 'oldPath' => 'C:/media/A/One/S1/e2.mkv', 'newPath' => 'C:/media/B/One/S1/e2.mkv'],
+        ];
+        $finished = [];
+        $run = $this->plexNotifier([], $finished);
+        $run->beginRun();
+        $run->runAsksConnections(true);
+        foreach ($changes as $change) {
+            $run->movingFiles($change['oldPath'], $change['newPath'], false, false);
+        }
+        $run->afterMoveOrRename($changes, true);
+        $run->endRun();
+        self::assertNotSame([], $finished);
+
+        $sent = [];
+        $canceled = $this->plexNotifier([], $sent);
+        $canceled->beginRun();
+        $canceled->runAsksConnections(true);
+        foreach ($changes as $change) {
+            $canceled->movingFiles($change['oldPath'], $change['newPath'], false, false);
+        }
+        self::assertSame([], $sent);
+        unset($canceled);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame($finished, $sent);
+        self::assertSame([], $this->ledgerFiles());
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame($finished, $sent);
+    }
+
+    /**
+     * A run stopped while it sends the requests for a move it made has not told the servers of
+     * it, so the move is sent from outside the run as the finished run sends it.
+     */
+    public function testAMoveARunIsStoppedInTheRequestsOfIsSentAgain(): void
+    {
+        $changes = [['kind' => 'file', 'oldPath' => 'C:/media/A/One/e1.mkv', 'newPath' => 'C:/media/B/One/e1.mkv']];
+        $finished = [];
+        $run = $this->plexNotifier([], $finished);
+        $run->beginRun();
+        $run->runAsksConnections(true);
+        $run->movingFiles($changes[0]['oldPath'], $changes[0]['newPath'], false, false);
+        $run->afterMoveOrRename($changes, true);
+        $run->endRun();
+
+        $sent = [];
+        $stopped = $this->plexNotifier([], $sent, true);
+        $stopped->beginRun();
+        $stopped->runAsksConnections(true);
+        $stopped->movingFiles($changes[0]['oldPath'], $changes[0]['newPath'], false, false);
+        $stopped->afterMoveOrRename($changes, true);
+        unset($stopped);
+        self::assertSame([], $sent);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+
+        self::assertSame($finished, $sent);
+    }
+
+    /**
+     * A title the stopped run asked about before the stop is not asked about again, and a title it
+     * moved into afterwards is.
+     */
+    public function testATitleTheStoppedRunAskedAboutIsNotSentAgain(): void
+    {
+        $sent = [];
+        $canceled = $this->plexNotifier([], $sent);
+        $canceled->beginRun();
+        $canceled->runAsksConnections(true);
+        $canceled->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        $canceled->afterMoveOrRename([['kind' => 'file', 'oldPath' => 'C:/media/A/One/e1.mkv', 'newPath' => 'C:/media/B/One/e1.mkv']], true);
+        $told = count($sent);
+        $canceled->movingFiles('C:/media/A/Two/e1.mkv', 'C:/media/B/Two/e1.mkv', false, false);
+        unset($canceled);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+
+        self::assertSame([['7', '/srv/media/B/One']], array_slice($sent, 0, $told));
+        self::assertSame([['7', '/srv/media/B/Two']], array_slice($sent, $told));
+    }
+
+    /**
+     * A run that asks connections to rescan writes down each title folder whose file records it kept, by
+     * the title folder, and one that does not ask writes nothing.
+     */
+    public function testARunWritesDownTheTitlesWhoseFileRecordsItKept(): void
+    {
+        $sent = [];
+        $asks = $this->plexNotifier([], $sent);
+        $asks->beginRun();
+        $asks->runAsksConnections(true);
+        $asks->recordsKept('C:/media/A/One');
+        $asks->recordsKept('C:/media/A/One');
+        unset($asks);
+        $file = $this->ledgerFiles()[0] ?? '';
+        self::assertSame(1, substr_count((string) file_get_contents($file), 'F ' . rawurlencode('C:/media/A/One') . "\n"));
+        foreach ($this->ledgerFiles() as $left) {
+            unlink($left);
+        }
+
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->recordsKept('C:/media/A/One');
+        self::assertSame([], $this->ledgerFiles());
+    }
+
+    /**
+     * A batch writes the title folders its files go between down once, with the files of each, before the
+     * first of them moves, and a file that moves later finds its folders written and writes nothing more.
+     */
+    public function testABatchWritesItsTitleFoldersDownOnceBeforeItsFilesMove(): void
+    {
+        $sent = [];
+        $asks = $this->plexNotifier([], $sent);
+        $asks->beginRun();
+        $asks->runAsksConnections(true);
+        $asks->movingFilesAhead([['C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv'], ['C:/media/A/One/e2.mkv', 'C:/media/B/One/e2.mkv'], ['C:/media/A/Two/e1.mkv', 'C:/media/B/Two/e1.mkv']]);
+        $asks->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        $asks->movingFilesAhead([['C:/media/A/One/e3.mkv', 'C:/media/B/One/e3.mkv']]);
+        unset($asks);
+        $lines = explode("\n", trim((string) file_get_contents($this->ledgerFiles()[0] ?? '')));
+
+        self::assertSame(['P', 'W', 'W', 'P', 'W'], array_map(static fn(string $line): string => explode(' ', $line)[0], $lines));
+        self::assertStringStartsWith('P ' . rawurlencode('C:/media/A/One') . ' ' . rawurlencode('C:/media/B/One') . ' ', $lines[0]);
+        foreach ($this->ledgerFiles() as $left) {
+            unlink($left);
+        }
+
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->movingFilesAhead([['C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv']]);
+        self::assertSame([], $this->ledgerFiles());
+    }
+
+    /** A run that does not ask connections to rescan, and a dry run, write no move down, so a stop of either sends nothing. */
+    public function testAStoppedRunThatAsksNoConnectionOrIsDrySendsNothingForItsMoves(): void
+    {
+        $sent = [];
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        unset($off);
+        [$dry] = $this->notifier([$this->connection('plex', 'plex')], dryRun: true);
+        $dry->beginRun();
+        $dry->runAsksConnections(true);
+        $dry->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        unset($dry);
+
+        self::assertSame([], $this->ledgerFiles());
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame([], $sent);
+    }
+
+    /**
+     * A title a stopped run brought back whole into a title folder that holds nothing else is sent as
+     * the finished run sends it, as a title folder the server does not hold yet, which Jellyfin and
+     * Emby read their whole library for.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('jellyfinAndEmby')]
+    public function testATitleAStoppedRunBroughtBackWholeIsSentAsTheFinishedRunSendsIt(string $type): void
+    {
+        $asked = function (array &$into): \Closure {
+            return static function (string $baseUrl, string $token, array $updates) use (&$into): Result {
+                $into[] = $updates;
+
+                return Result::success();
+            };
+        };
+        $finished = [];
+        [$run, , $jellyfin] = $this->notifier([$this->connection($type, $type)]);
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($asked($finished));
+        $run->afterMoveOrRename([['kind' => 'file', 'oldPath' => 'D:/outside/Gone/e1.mkv', 'newPath' => 'C:/media/A/Gone/e1.mkv']], true);
+
+        $owed = [];
+        [$notifier, , $jellyfin] = $this->notifier([$this->connection($type, $type)]);
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($asked($owed));
+        $requests = $notifier->requestsOwedBy(new \App\MediaServer\Notify\RemovalLedgerContents([], [], [], [], [
+            ['from' => 'D:/outside/Gone', 'to' => 'C:/media/A/Gone', 'arrived' => true, 'asksMediaManagers' => true],
+        ]));
+        foreach ($requests->requests as $request) {
+            ($request->send)();
+        }
+
+        self::assertTrue($requests->isComplete);
+        self::assertNotSame([], $finished);
+        self::assertSame($finished, $owed);
     }
 
     /** The title a run was stopped in has its own copy, and the files of its folder that were told before count with it. */

@@ -558,13 +558,6 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             return $claim;
         }
 
-        // What the media manager records for the file is written down too, so it has it again under the new name.
-        // By the path the run was given, where the title folder of the file was renamed since, as Undo reads it.
-        $noted = $this->writeMovesForUndo([$listedPath => $newFile])->log($this->resultHandler, __METHOD__);
-        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newFile], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
-            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
-        }
         // The fit reserved room for every sidecar at the target, so the sidecars are checked
         // against the name limit only. The setting's own Windows limit can be below the target.
         // They are written down before the video moves, so a run stopped in between leaves them
@@ -572,6 +565,15 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
         $owed = $this->sidecarFiles->writeDown($realPath, $newFile, LongNameMode::FitFileNames)->log($this->resultHandler, __METHOD__);
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
+        }
+        // The moves for Undo, the sidecars' with them, by the path the run was given, where the title folder
+        // of the file was renamed since, as Undo reads it, and what the media manager records for the file.
+        $noted = $this->writeMovesForUndo([$listedPath => $newFile], $this->sidecarFiles->movesWrittenDown($owed->getValue()))->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newFile], RenamedFilePlace::Named)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->sidecarFiles->settle($owed->getValue());
+
+            return Result::fileSystemFailure('Could not rename the file')->withCause($kept);
         }
         try {
             $renamed = $this->fileTransfer->rename($realPath, $newFile)->log($this->resultHandler, __METHOD__);
