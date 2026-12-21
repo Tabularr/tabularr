@@ -132,6 +132,36 @@ final class StagedFilesPageControllerTest extends TestCase
         self::assertStringContainsString('Beta.mkv', $response->getBody());
     }
 
+    /**
+     * A read for a message that named its rows decodes and draws only the named rows and the rows
+     * the page does not show, and an empty stand-in for each other row, in the page's order, with
+     * the first row's and the accepted row's classes.
+     */
+    public function testANamedReadDrawsOnlyTheNamedRowsAndTheRowsThePageLacks(): void
+    {
+        $new = new StagedOutput(5, 12, 'split', 9, '/library/New.mkv', 8, 1, [], 4, '2026-10-06 13:00:00');
+        $back = new StagedOutput(2, 12, 'split', 9, '/library/Back.mkv', 8, 1, [], 4, '2026-10-06 11:00:00');
+        $this->repository = $this->createMock(StagedOutputRepository::class);
+        $this->repository->expects(self::never())->method('waitingPage');
+        $this->repository->method('waitingSummary')->willReturn(Result::successWithObject(new WaitingRowsSummary(4, 24, 12)));
+        $this->repository->expects(self::once())->method('waitingPageIds')
+            ->willReturn(Result::successWithArray(['total' => 4, 'page' => 1, 'rows' => [5, 4, 3, 2], 'installing' => []]));
+        $this->repository->expects(self::once())->method('rowsById')->with([5, 2])
+            ->willReturn(Result::successWithArray([5 => $new, 2 => $back]));
+        $this->repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([3 => true]));
+        $this->repository->method('idsBeingInstalled')->willReturn(Result::successWithArray([]));
+
+        $body = $this->controller()->content(new Request('GET', '/', ['shown' => '4,3,1', 'changed' => '5,1']))->getBody();
+
+        preg_match_all('/id="staged-row-(\d+)"/', $body, $all);
+        self::assertSame(['5', '4', '3', '2'], $all[1]);
+        self::assertStringContainsString('New.mkv', $body);
+        self::assertStringContainsString('Back.mkv', $body);
+        self::assertStringContainsString('<div class="sf-item" id="staged-row-4" data-morph-same="sf-item--lead is-accepting"></div>', $body);
+        self::assertStringContainsString('<div class="sf-item is-accepting" id="staged-row-3" data-morph-same="sf-item--lead is-accepting"></div>', $body);
+        self::assertMatchesRegularExpression('/class="sf-item sf-item--lead"[^>]*id="staged-row-5"/', $body);
+    }
+
     public function testContentReadFailuresShowTheEmptyState(): void
     {
         $this->repository->method('waitingSummary')->willReturn(Result::databaseFailure('Sums unavailable.'));

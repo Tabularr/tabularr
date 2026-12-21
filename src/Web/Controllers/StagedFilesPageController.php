@@ -23,6 +23,7 @@ use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\Staging\WaitingRowsSummary;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Presenters\ListRowsRead;
 use App\Web\Presenters\StagedChangesPresenter;
 use App\Web\Presenters\StagedFilesPresenter;
 use App\Web\Presenters\StagedFilesQuery;
@@ -152,7 +153,8 @@ class StagedFilesPageController
      * The page's view model. The database sums every waiting row for the totals, the pills and the
      * run menu, and filters, sorts and pages the rows, so only the page's rows are read and
      * decoded, because 20,000 rows that a run at Always Wait leaves are too many to decode for
-     * one page.
+     * one page. A read for a message that named its rows reads in full only the rows
+     * {@see ListRowsRead} says it draws, and the rest of the page by ID alone.
      *
      * @return array<string, mixed>
      */
@@ -172,8 +174,7 @@ class StagedFilesPageController
             $request->getStringQuery('dir'),
         );
         $summary = $this->stagedOutputs->waitingSummary($installing)->log($this->resultHandler, __METHOD__);
-        $page = $this->stagedOutputs->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)
-            ->log($this->resultHandler, __METHOD__);
+        $page = $this->pageRows($query, $installing, ListRowsRead::fromRequest($request));
         $summaryValue = $summary->isSuccess() ? $summary->getValue() : new WaitingRowsSummary();
 
         $jobs = [];
@@ -186,12 +187,54 @@ class StagedFilesPageController
 
         return $this->presenter->present(
             $summaryValue,
-            $page->isSuccess() ? $page->getValue() : ['total' => 0, 'page' => 1, 'rows' => [], 'installing' => []],
+            $page ?? ['total' => 0, 'page' => 1, 'rows' => [], 'installing' => []],
             $jobs,
             $beingAccepted->isSuccess() ? $beingAccepted->getValue() : [],
             $query,
             $installing,
             $this->config->settingBool('ui.mediainfo_friendly_labels'),
         );
+    }
+
+    /**
+     * The rows of the page the query asks for, in order: each row the read draws in full decoded,
+     * and each other row by its ID alone, or null when the database could not be read. A row a
+     * decision removed between the two reads is left out.
+     *
+     * @param array<int, true> $installing
+     * @return array{total: int, page: int, rows: list<StagedOutput|int>, installing: list<StagedOutput|int>}|null
+     */
+    private function pageRows(StagedFilesQuery $query, array $installing, ListRowsRead $read): ?array
+    {
+        if (!$read->partial) {
+            $whole = $this->stagedOutputs->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)
+                ->log($this->resultHandler, __METHOD__);
+
+            return $whole->isSuccess() ? $whole->getValue() : null;
+        }
+        $ids = $this->stagedOutputs->waitingPageIds($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing)
+            ->log($this->resultHandler, __METHOD__);
+        if ($ids->isFailure()) {
+            return null;
+        }
+        $found = $ids->getValue();
+        $drawn = array_values(array_filter([...$found['rows'], ...$found['installing']], $read->drawsInFull(...)));
+        $rows = $this->stagedOutputs->rowsById($drawn)->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure()) {
+            return null;
+        }
+        $byId = $rows->getValue();
+        $inOrder = ['rows' => [], 'installing' => []];
+        foreach (['rows', 'installing'] as $list) {
+            foreach ($found[$list] as $id) {
+                if (!$read->drawsInFull($id)) {
+                    $inOrder[$list][] = $id;
+                } elseif (isset($byId[$id])) {
+                    $inOrder[$list][] = $byId[$id];
+                }
+            }
+        }
+
+        return ['total' => $found['total'], 'page' => $found['page'], 'rows' => $inOrder['rows'], 'installing' => $inOrder['installing']];
     }
 }

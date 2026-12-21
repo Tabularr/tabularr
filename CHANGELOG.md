@@ -1483,6 +1483,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled, or
+  stopped when its worker or the machine stopped, now shows each file it finished with that file's own
+  result. A canceled run shows the file it was working on as "Canceled while the run was working on
+  it" and the files it never reached as "Not reached before the run was canceled", and its counts add
+  up to its files. A finished file of a run that checks files quickly, such as Check
+  Video Integrity, read "Not reached before the run was canceled" before. Runs from before the update
+  read as they did.
+- **Tasks — Staged Files stays quick while a fast run stages files.** Each time a run stages,
+  accepts, or rejects a file, the Staged Files page reads only the rows that changed and the counts,
+  rather than its whole list, so at four files a second the page is held up for about 1.2 seconds
+  in a minute rather than 3. A tab that was hidden or lost its connection reads its whole list once
+  when it is shown again.
+- **Tasks — A note names the English default "English".** A task's note, report, or option that
+  names the languages it works on says "English" for the English default, rather than "English or
+  Middle English", as in "Tabularr picked subtitle 1 (English, ASS), because the run works on English
+  tracks in ASS." A list with Middle English and no English still names Middle English.
 - **UI — Space works after a Ctrl+click.** After a Ctrl+click, a Cmd+click on a Mac, took the check
   off a row or checked a folder, Space and Ctrl+Space checked no row, or the row of an earlier click.
   They now act on the row clicked last, in every table and list whose rows are checked.
@@ -1533,7 +1549,16 @@ All notable changes to this project are documented here. The format follows
   of its own. Tabularr now puts an empty file named `.ignore` into each folder it makes for a file that
   waits, before the file goes in, which keeps Emby out of the folder, and takes it away with the folder.
   It does so on every system, because the computer Emby runs on counts, not the one Tabularr runs on. A
-  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update.
+  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update,
+  and ten minutes later each Emby connection that runs on Windows is sent one library scan of that title's
+  folder, so Emby stops listing a copy it listed before the update. The scan waits because Windows can go on
+  reading a folder on a Samba share as it was for a few minutes after a change made on the server. A later
+  start sends nothing.
+- **Connections — A library scan of one title on a Windows share reaches only that title in Emby.**
+  Tabularr named the folder to Emby and Jellyfin on Windows with forward slashes, such as
+  `//nas/media/Shows/Show`, and Emby for Windows took that for no folder it holds and scanned its whole
+  library instead. Tabularr now names it as Windows does, `\\nas\media\Shows\Show`, so Emby scans the one
+  title.
 - **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
   the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
   `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook

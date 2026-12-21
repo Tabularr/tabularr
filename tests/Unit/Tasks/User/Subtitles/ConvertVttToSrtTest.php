@@ -478,7 +478,7 @@ final class ConvertVttToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English or Middle English VTT subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English VTT subtitle', $this->unchangedSummary($result));
         self::assertIsArray($capturedFilters);
         self::assertSame(['vtt'], $capturedFilters['ext']);
         self::assertSame(['en', 'enm'], $capturedFilters['language']);
@@ -501,7 +501,7 @@ final class ConvertVttToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame(['No English or Middle English VTT subtitle', 0], [$this->unchangedSummary($result), $calls]);
+        self::assertSame(['No English VTT subtitle', 0], [$this->unchangedSummary($result), $calls]);
     }
 
     /**
@@ -527,14 +527,14 @@ final class ConvertVttToSrtTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame('No English or Middle English VTT subtitle', $this->unchangedSummary($result));
+        self::assertSame('No English VTT subtitle', $this->unchangedSummary($result));
         self::assertTrue($result->isSuccess());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
         self::assertNotNull($outcome->report);
         self::assertSame([
-            'Tabularr did not pick subtitle 1 (English, SRT), because the video has no English or Middle English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
-            'Tabularr did not pick subtitle 2 (English, SRT), because the video has no English or Middle English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
+            'Tabularr did not pick subtitle 1 (English, SRT), because the video has no English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
+            'Tabularr did not pick subtitle 2 (English, SRT), because the video has no English VTT subtitle to convert, and Tabularr cleans the other subtitles only beside a conversion.',
         ], array_map(static fn($detail): string => $detail->text, $outcome->report->details));
     }
 

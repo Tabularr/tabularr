@@ -425,6 +425,39 @@ class StagedOutputRepository implements HeldOutputTemps
      */
     public function waitingPage(WaitingRowsFilter $filter, WaitingRowsOrder $order, bool $descending, int $page, int $pageSize, array $installingIds = []): Result
     {
+        $ids = $this->waitingPageIds($filter, $order, $descending, $page, $pageSize, $installingIds);
+        if ($ids->isFailure()) {
+            return $ids;
+        }
+        $found = $ids->getValue();
+        $rows = $this->rowsById([...$found['rows'], ...$found['installing']]);
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $byId = $rows->getValue();
+        $inOrder = ['rows' => [], 'installing' => []];
+        foreach (['rows', 'installing'] as $list) {
+            foreach ($found[$list] as $id) {
+                if (isset($byId[$id])) {
+                    $inOrder[$list][] = $byId[$id];
+                }
+            }
+        }
+
+        return Result::successWithArray(['total' => $found['total'], 'page' => $found['page'], 'rows' => $inOrder['rows'], 'installing' => $inOrder['installing']], 'A page of staged outputs read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::CATEGORY));
+    }
+
+    /**
+     * The IDs of the rows {@see waitingPage()} reads, in the same order, with no row decoded, so a
+     * page that already shows most of them reads in full only the rows it does not hold or that
+     * changed.
+     *
+     * @param array<int, true> $installingIds
+     * @return Result<array{total: int, page: int, rows: list<int>, installing: list<int>}>
+     */
+    public function waitingPageIds(WaitingRowsFilter $filter, WaitingRowsOrder $order, bool $descending, int $page, int $pageSize, array $installingIds = []): Result
+    {
         $registered = $this->registerFunctions();
         if ($registered->isFailure()) {
             return $registered;
@@ -456,55 +489,56 @@ class StagedOutputRepository implements HeldOutputTemps
         $page = min(max(1, $page), max(1, (int) ceil($total / $pageSize)));
         $ordered = self::orderSql($order, $descending);
         /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
-        $rows = $this->decodedRows($this->sqliteStatementRunner->fetchAll(
-            "SELECT s.* FROM staged_outputs s WHERE {$where} 0 ORDER BY {$ordered} LIMIT :limit OFFSET :offset",
+        $rows = $this->sqliteStatementRunner->fetchColumnList(
+            "SELECT s.id FROM staged_outputs s WHERE {$where} 0 ORDER BY {$ordered} LIMIT :limit OFFSET :offset",
             $bindings + [':limit' => [$pageSize, SQLITE3_INTEGER], ':offset' => [($page - 1) * $pageSize, SQLITE3_INTEGER]],
             'waitingPage',
             LogCategory::forClass(self::CATEGORY),
-        ));
+        );
         if ($rows->isFailure()) {
             return $rows;
         }
         $installing = [];
         if ($installingIds !== [] && $page === 1 && !$filter->needsLook) {
             /* sql-identifier: the WHERE clause and orderSql() are fixed SQL text of this class */
-            $installingRows = $this->decodedRows($this->sqliteStatementRunner->fetchAll(
-                "SELECT s.* FROM staged_outputs s WHERE {$where} 1 ORDER BY {$ordered}",
+            $installingRows = $this->sqliteStatementRunner->fetchColumnList(
+                "SELECT s.id FROM staged_outputs s WHERE {$where} 1 ORDER BY {$ordered}",
                 $bindings,
                 'waitingPage installing',
                 LogCategory::forClass(self::CATEGORY),
-            ));
+            );
             if ($installingRows->isFailure()) {
                 return $installingRows;
             }
-            $installing = $installingRows->getValue();
+            $installing = array_map(RowCast::int(...), $installingRows->getValue());
         }
 
-        return Result::successWithArray(['total' => $total, 'page' => $page, 'rows' => $rows->getValue(), 'installing' => $installing], 'A page of staged outputs read.', LogLevel::Debug)
+        return Result::successWithArray(['total' => $total, 'page' => $page, 'rows' => array_map(RowCast::int(...), $rows->getValue()), 'installing' => $installing], 'The IDs of a page of staged outputs read.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**
-     * The whole `staged_outputs` rows a read returned, decoded, or the first failure.
+     * The rows with these IDs, decoded, by ID. An ID with no row is left out, because a decision
+     * removed it since the IDs were read.
      *
-     * @param Result<list<array<string, mixed>>> $rowsResult
-     * @return Result<list<StagedOutput>>
+     * @param list<int> $ids
+     * @return Result<array<int, StagedOutput>>
      */
-    private function decodedRows(Result $rowsResult): Result
+    public function rowsById(array $ids): Result
     {
-        if ($rowsResult->isFailure()) {
-            return $rowsResult;
+        if ($ids === []) {
+            return Result::successWithArray([], 'No staged outputs to read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
-        $outputs = [];
-        foreach ($rowsResult->getValue() as $row) {
-            $decoded = StagedOutput::fromRow($row)->log($this->resultHandler, __METHOD__);
-            if ($decoded->isFailure()) {
-                return $decoded;
-            }
-            $outputs[] = $decoded->getValue();
+        $found = $this->findMany($ids);
+        if ($found->isFailure()) {
+            return $found;
+        }
+        $byId = [];
+        foreach ($found->getValue() as $row) {
+            $byId[$row->id] = $row;
         }
 
-        return Result::successWithArray($outputs, 'Staged outputs decoded.', LogLevel::Debug);
+        return Result::successWithArray($byId, 'Staged outputs read by ID.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
     /**

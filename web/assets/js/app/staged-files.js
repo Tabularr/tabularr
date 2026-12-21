@@ -15,6 +15,10 @@
  * focus leaves, or its own Accept starts accepting it, the focus goes to the same control of the
  * row that takes its place, as on New Subtitles, so a keyboard user goes on from there rather
  * than from the top of the page.
+ *
+ * A read that the messages of a run cause names the rows they named and the rows the page shows,
+ * so the server draws only the named rows and the rows the page does not hold, and stands in for
+ * the rest, which the patch keeps as they are. Any other read draws the whole list.
  */
 
 import {requestJson} from "app/json-request";
@@ -352,10 +356,70 @@ function closeRunMenu() {
     }
 }
 
-/** Tells the page and the top bar to read the list again. */
-function refresh() {
-    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true}));
+/**
+ * Tells the page and the top bar to read the list again, naming the rows that changed when they
+ * are known, so the page reads only those.
+ *
+ * @param {string[]} [ids]
+ */
+function refresh(ids) {
+    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail: ids === undefined ? {} : {ids: ids.map(Number)}}));
 }
+
+/**
+ * The rows the messages since the page's last read named, and whether one of them named none,
+ * which has the next read read the whole list.
+ *
+ * @type {{ids: Set<number>, whole: boolean}}
+ */
+const named = {ids: new Set(), whole: false};
+
+/** The rows the read in flight asks about, which a read that replaces it before its answer asks about again. */
+let asked = /** @type {Set<number> | null} */ (null);
+
+// Every message, from the server or from this page, says which rows changed or that it does not know.
+document.addEventListener("staged-outputs-changed", (event) => {
+    const ids = /** @type {CustomEvent} */ (event).detail?.ids;
+    if (Array.isArray(ids)) {
+        ids.forEach((id) => named.ids.add(Number(id)));
+    } else {
+        named.whole = true;
+    }
+});
+
+// A read of the list for a message sends the rows it is about and the rows the page shows. It reads
+// the whole list instead after a message that named no rows, for every other cause, such as a filter
+// or an answer that stood in for a row the page lacks, and when the messages named more rows than the
+// page shows, because then a whole read costs no more.
+document.addEventListener("htmx:configRequest", (event) => {
+    const detail = /** @type {CustomEvent} */ (event).detail;
+    if (!(detail?.elt instanceof HTMLElement) || detail.elt.id !== "staged-files" || !detail.parameters) {
+        return;
+    }
+    const ids = new Set([...(asked ?? []), ...named.ids]);
+    const whole = named.whole || detail.triggeringEvent?.type !== "staged-outputs-changed";
+    named.ids = new Set();
+    named.whole = false;
+    const shown = rows().map((element) => String(element.dataset.id || ""));
+    if (whole || ids.size === 0 || ids.size > shown.length) {
+        asked = null;
+        return;
+    }
+    asked = ids;
+    detail.parameters.changed = [...ids].sort((a, b) => a - b).join(",");
+    detail.parameters.shown = shown.join(",");
+});
+
+// A read that failed leaves the page as it was, so the next read reads the whole list.
+document.addEventListener("htmx:afterRequest", (event) => {
+    const detail = /** @type {CustomEvent} */ (event).detail;
+    if (detail?.elt instanceof HTMLElement && detail.elt.id === "staged-files") {
+        if (!detail.successful && asked !== null) {
+            named.whole = true;
+        }
+        asked = null;
+    }
+});
 
 /**
  * The response's error message, or `fallback` when it has none.
@@ -439,7 +503,7 @@ async function reject(ids) {
     }
     ids.forEach((id) => state.selected.delete(id));
     toast.success("Rejected " + countText(ids.length, "file.", "files."));
-    refresh();
+    refresh(ids);
 }
 
 /** @returns {string[]} */

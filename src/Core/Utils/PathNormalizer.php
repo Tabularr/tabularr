@@ -356,6 +356,17 @@ final class PathNormalizer
     }
 
     /**
+     * A forward-slashed path of another service in the spelling that service uses for its own
+     * folders: a drive-letter or `//` UNC path with backslashes, and any other path as it is. A
+     * server on Windows matches a folder it is sent to the folders it holds only in its own
+     * spelling, so a request that names a folder leaves Tabularr this way.
+     */
+    public static function spelledForService(string $path): string
+    {
+        return self::isWindowsPath($path) ? str_replace('/', '\\', $path) : $path;
+    }
+
+    /**
      * Whether a forward-slashed path another service reports is `$root` or lies under it.
      *
      * A root with a drive letter or a `//` UNC share compares in any case, as Windows

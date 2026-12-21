@@ -56,6 +56,15 @@ interface MediaServerNotifyClient extends ConnectionPort
     public function keepsLeftFolders(): bool;
 
     /**
+     * Whether the connection's server lists a file that waits in a hidden folder Tabularr made before
+     * such folders held an `.ignore` file, so a library scan of the title's folder, once the folder
+     * has its file, makes the server drop the copy. Emby on Windows lists such a file, and Emby on
+     * Linux, Jellyfin, and Plex list none (lab guests 1612 and 1613, 2026-12-20). Null where the
+     * server's answer does not say which system it runs on.
+     */
+    public function listsFilesOfUnmarkedWaitingFolders(Connection $connection, string $baseUrl): ?bool;
+
+    /**
      * One library scan of the folder a title left whole, for each library that still lists a file of
      * the title there and lists that file at the title's new folder too, so the server drops the old
      * path. Both folders lie under one of that library's own folders. The server is read once for each

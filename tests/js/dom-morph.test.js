@@ -150,6 +150,49 @@ describe('morphChildren()', () => {
     });
 });
 
+describe('morphChildren() with stand-ins', () => {
+    it('keeps the live row a stand-in names as it is and in its place, and puts a new row before it', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<div id="r1" class="row lead is-open" data-x="1"><b>one</b></div><div id="r2" class="row" data-x="2"><b>two</b></div>';
+        const [r1, r2] = list.children;
+        const inside = r1.firstChild;
+        const changed = [];
+
+        morphChildren(list, fragment('<div id="r3" class="row lead"><b>three</b></div>'
+            + '<div id="r1" class="row" data-morph-same="lead"></div><div id="r2" class="row" data-morph-same="lead"></div>'), {changed});
+
+        expect(Array.from(list.children).map((row) => row.id)).toEqual(['r3', 'r1', 'r2']);
+        expect(list.children[1]).toBe(r1);
+        expect(list.children[2]).toBe(r2);
+        expect(r1.firstChild).toBe(inside);
+        expect(r1.getAttribute('data-x')).toBe('1');
+        expect(r1.hasAttribute('data-morph-same')).toBe(false);
+        // The stand-in decides only the classes it names, so a class a script gave the row stays.
+        expect(r1.className).toBe('row is-open');
+        expect(changed.map((element) => element.id)).toEqual(['r3']);
+    });
+
+    it('takes out a live row the answer neither draws nor stands in for', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<div id="r1">one</div><div id="r2">two</div><div id="r3">three</div>';
+
+        morphChildren(list, fragment('<div id="r1" data-morph-same=""></div><div id="r3" data-morph-same=""></div>'));
+
+        expect(list.innerHTML).toBe('<div id="r1">one</div><div id="r3">three</div>');
+    });
+
+    it('names a stand-in whose row the page does not hold, and puts nothing in its place', () => {
+        const list = document.createElement('div');
+        list.innerHTML = '<div id="r1">one</div>';
+        const missing = [];
+
+        morphChildren(list, fragment('<div id="r1" data-morph-same=""></div><div id="r9" data-morph-same=""></div>'), {missing});
+
+        expect(missing).toEqual(['#r9']);
+        expect(list.innerHTML).toBe('<div id="r1">one</div>');
+    });
+});
+
 describe('morphElement()', () => {
     it('removes attributes the new markup drops', () => {
         const element = document.createElement('div');

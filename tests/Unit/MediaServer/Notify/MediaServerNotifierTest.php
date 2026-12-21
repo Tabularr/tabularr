@@ -132,6 +132,48 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A folder a copy waited in before Tabularr gave such folders an `.ignore` file, which Emby on
+     * Windows lists, gets its first `.ignore` file, and Emby on Windows alone is sent one library scan
+     * of the title's folder, never a metadata refresh, so it drops the copy. Emby on Linux, Jellyfin,
+     * and Plex never list such a copy, an Emby whose answer names no system is not known to, and an
+     * Emby whose Scan Requests are off is sent nothing, so none of them is asked.
+     */
+    public function testOnlyEmbyOnWindowsIsSentALibraryScanOfATitleWhoseWaitingFolderGotItsIgnoreFile(): void
+    {
+        $ids = ['plex', 'jellyfin', 'emby', 'embylinux', 'embyunsaid', 'embyoff'];
+        [$notifier, $plex, $jellyfin] = $this->notifier([
+            $this->connection('plex', 'plex'),
+            $this->connection('jellyfin', 'jellyfin'),
+            $this->connection('emby', 'emby'),
+            $this->connection('embylinux', 'emby'),
+            $this->connection('embyunsaid', 'emby'),
+            $this->connection('embyoff', 'emby', false),
+        ], new LibraryPath('C:/media', 'series', 2, null, false, $ids), held: ['C:/media/Show' => 'series']);
+        $asked = [];
+        $jellyfin->method('getOperatingSystem')->willReturnCallback(static function (string $baseUrl) use (&$asked): Result {
+            $asked[] = $baseUrl;
+
+            return Result::successWithString(match ($baseUrl) {
+                'http://emby', 'http://embyoff' => 'Windows',
+                'http://embylinux' => 'Linux',
+                default => '',
+            });
+        });
+        $plex->expects(self::never())->method('refreshSectionPath');
+        $sent = [];
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use (&$sent): Result {
+            $sent[] = [$baseUrl, array_column($updates, 'path')];
+
+            return Result::success();
+        });
+
+        self::assertCount(1, $notifier->afterWaitingFoldersMarked(['C:/media/Show', 'C:/media/Show']));
+        self::assertSame([['http://emby', ['/srv/media/Show']]], $sent);
+        self::assertNotContains('http://jellyfin', $asked, 'Jellyfin is never asked which system it runs on.');
+        self::assertNotSame([], array_filter($this->spyLogger->messagesAt(LogLevel::Notice), static fn(string $line): bool => str_contains($line, 'Embyunsaid')), 'An Emby that does not say which system it runs on is named.');
+    }
+
+    /**
      * A title's folder that is another library's own folder on Jellyfin or Emby is asked for, because
      * the notifier names it as the title's folder, whichever folder of the title changed. Before 818
      * nothing was sent, and the follow-up read did not count the title as asked about.

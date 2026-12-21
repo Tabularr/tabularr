@@ -177,6 +177,8 @@ class StagedOutputDecisions
         $beingAccepted = $beingAcceptedResult->getValue();
 
         $rejected = 0;
+        /** @var list<int> $rejectedIds */
+        $rejectedIds = [];
         $failures = [];
         foreach ($rowsResult->getValue() as $row) {
             // An Accept run may already be moving this row's files, and deleting them under
@@ -227,11 +229,12 @@ class StagedOutputDecisions
                 $this->notifier->skipChanged($row->taskKey, $row->mediaFileId);
             }
             $this->logger->info('Rejected the staged output of ' . LogText::path($row->sourcePath), LogCategory::forClass(self::CATEGORY));
+            $rejectedIds[] = $row->id;
             $rejected++;
         }
 
         if ($rejected > 0) {
-            $this->notifier->changed();
+            $this->notifier->changed($rejectedIds);
         }
 
         if ($failures !== []) {

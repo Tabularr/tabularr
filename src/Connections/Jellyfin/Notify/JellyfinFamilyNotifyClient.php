@@ -100,6 +100,23 @@ final readonly class JellyfinFamilyNotifyClient implements MediaServerNotifyClie
         return false;
     }
 
+    /**
+     * Emby lists such a file when it runs on Windows, as its own system information says, and Jellyfin
+     * lists none, so Jellyfin is not asked.
+     */
+    public function listsFilesOfUnmarkedWaitingFolders(Connection $connection, string $baseUrl): ?bool
+    {
+        if (strtolower($connection->type) !== 'emby') {
+            return false;
+        }
+        $system = $this->mediaUpdates->operatingSystem($connection, $baseUrl)->log($this->resultHandler, __METHOD__);
+        if ($system->isFailure() || $system->getValue() === '') {
+            return null;
+        }
+
+        return strcasecmp($system->getValue(), 'Windows') === 0;
+    }
+
     public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
     {
         return new MediaServerRequests([]);

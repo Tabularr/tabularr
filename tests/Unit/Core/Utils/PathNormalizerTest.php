@@ -334,6 +334,14 @@ final class PathNormalizerTest extends TestCase
         self::assertFalse(PathNormalizer::isWindowsPath('D:media'));
     }
 
+    /** A share or a drive-letter path goes to its service with backslashes, and a POSIX path as it is. */
+    public function testSpelledForServiceUsesBackslashesForAWindowsPathOnly(): void
+    {
+        self::assertSame('\\\\nas\\media\\Show', PathNormalizer::spelledForService('//nas/media/Show'));
+        self::assertSame('D:\\Media\\Show', PathNormalizer::spelledForService('D:/Media/Show'));
+        self::assertSame('/srv/media/Show', PathNormalizer::spelledForService('/srv/media/Show'));
+    }
+
     public function testIsAncestorOrEqualOnDisk(): void
     {
         $this->assertTrue(PathNormalizer::isAncestorOrEqualOnDisk('/media/tv', '/media/tv'));

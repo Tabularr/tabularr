@@ -105,7 +105,7 @@ class StagedCopyReplacer
             $this->logger->warning('Could not remove the copy the edit replaced: ' . LogText::path($oldCopy), LogCategory::forClass(self::class));
         }
         $this->outputTemps->release($oldCopy);
-        $this->notifier->changed();
+        $this->notifier->changed([$row->id]);
 
         return Result::success(NameMark::fromStars('The edited copy waits in *Staged Files* in place of the copy it was made from.'));
     }
