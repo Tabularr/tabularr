@@ -81,6 +81,7 @@ use App\Web\Services\Files\WrittenFileReader;
  *     resolved_at?:        string|null,
  *     report_json?:        string|null,
  *     file_path?:          string,
+ *     staged_copy_label?:  string, // a copy of a video that waits in Staged Files: the video's file name and the page, marked
  *     filename?:           string,
  *     file_extension?:     string,
  *     new_file_path?:      string,
@@ -112,7 +113,7 @@ use App\Web\Services\Files\WrittenFileReader;
  *     person left the file out. A file of a season or title is chosen with its unit's row.
  */
 
-/** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null, skip_stands?: int} $row */
+/** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, staged_copy_label?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null, skip_stands?: int} $row */
 $row = is_array($row ?? null) ? $row : [];
 
 if ($row === []) {
@@ -142,6 +143,9 @@ $filename = (string) ($row['filename'] ?? '');
 $newFilePath = (string) ($row['new_file_path'] ?? '');
 $newFilename = (string) ($row['new_filename'] ?? basename($newFilePath));
 $displayPath = $filename !== '' ? $filename : basename($filePath);
+// A copy of a video that waits in Staged Files is named by its video, and its path line says where it
+// waits, because the copy's own path holds a name Tabularr gave it.
+$stagedCopyLabel = Cast::toString($row['staged_copy_label'] ?? '');
 $hasLog = (bool) ($row['has_file_log'] ?? false);
 $fileHistId = (int) ($row['id'] ?? 0);
 
@@ -643,7 +647,7 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
             <?php elseif ($filePath !== ''): ?>
                 <div class="tmr-path-line">
                     <?php if ($newFilePath !== '' && $newFilePath !== $filePath): ?><span class="tmr-path-label">Before</span><?php endif; ?>
-                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($filePath) ?>><?= ViewEscape::shownPath($filePath) ?></span>
+                    <span class="tmr-path-text" tabindex="0"<?= $pathMenu($filePath) ?>><?= $stagedCopyLabel !== '' ? OptionName::marked($stagedCopyLabel) : ViewEscape::shownPath($filePath) ?></span>
                 </div>
             <?php endif; ?>
             <?php if ($newFilePath !== '' && $newFilePath !== $filePath): ?>

@@ -382,16 +382,35 @@ final class TaskMonitorSidePanelTest extends TestCase
         self::assertSame('/media/Show/' . ($limit + 1), $panel['scopeFolded'][0]['path']);
         self::assertSame(0, $panel['scopeUnlisted']);
         self::assertCount($limit, $panel['scope']);
-        self::assertSame(['label' => 'Show / 1', 'path' => '/media/Show/1'], $panel['scope'][0]);
+        self::assertSame(['label' => 'Show / 1', 'path' => '/media/Show/1', 'marked' => false], $panel['scope'][0]);
         $empty = TaskMonitorSidePanel::build(self::job([]), []);
         self::assertSame([], $empty['scopeFolded']);
         self::assertSame(0, $empty['scopeUnlisted']);
         self::assertFalse($empty['unlisted']);
         $root = self::assertSucceeded(TaskJob::fromRow(['id' => 1, 'task_key' => 'inspect', 'target_paths_json' => '["/"]']));
-        self::assertSame([['label' => '/', 'path' => '/']], TaskMonitorSidePanel::build($root, [])['scope']);
+        self::assertSame([['label' => '/', 'path' => '/', 'marked' => false]], TaskMonitorSidePanel::build($root, [])['scope']);
         self::assertSame('Started by Webhook', TaskHistorySearch::startedLabel('webhook'));
     }
 
+
+    /**
+     * A copy of a video that waits in Staged Files is named in the scope by the video's file name and the
+     * page, rather than by the name the copy waits under, as `.tmp / .Show - S01E08.101188f8.mkv`.
+     */
+    public function testACopyThatWaitsInStagedFilesIsNamedByItsVideoInTheScope(): void
+    {
+        $copy = '/media/Show/Season 01/.tmp/.Show - S01E08.101188f8.mkv';
+        $video = '/media/Show/Season 01/Show - S01E08.mkv';
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 4, 'task_key' => 'c0729c4a', 'target_paths_json' => json_encode([$copy])]));
+
+        $before = TaskMonitorSidePanel::build($job, []);
+        $after = TaskMonitorSidePanel::build($job, [], copies: \App\Web\Presenters\StagedCopyNames::of([4 => [\App\Core\Utils\PathNormalizer::onDiskKey($copy) => $video]]));
+
+        self::assertSame(['label' => '.tmp / .Show - S01E08.101188f8.mkv', 'path' => $copy, 'marked' => false], $before['scope'][0]);
+        self::assertSame($video, $after['scope'][0]['path']);
+        self::assertTrue($after['scope'][0]['marked']);
+        self::assertSame('Show - S01E08.mkv in Staged Files', \App\Core\Utils\NameMark::plain($after['scope'][0]['label']));
+    }
     /**
      * A real run on the files a dry run found lists no folder as its scope, because its targets
      * are the dry run's folders, which it does not walk, and its Target line names the files it takes.

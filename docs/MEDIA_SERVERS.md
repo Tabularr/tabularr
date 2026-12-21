@@ -1056,13 +1056,33 @@ evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-
 | Plex 1.43.6.11212 | Scan My Library Automatically, with and without Run a Partial Scan When Changes Are Detected | Not listed | Not listed |
 | Jellyfin 10.11.11 | A library scan request that names the hidden folder, the file, or the title's folder, a library scan of everything, and its real time monitoring | Not listed | Not listed |
 | Emby 4.9.5.0 | The same as Jellyfin | Not listed | Not listed |
+| Plex 1.43.6.11212 on Windows 11, on its own disk and on an SMB share | A library scan that names the hidden folder | Listed 2 to 10 s after the scan | Not listed |
+| Plex 1.43.6.11212 on Windows 11, on its own disk and on an SMB share | A library scan of the title's folder or of the whole library, and Scan My Library Automatically | Not listed | Not listed |
+| Jellyfin 12.4.0 on Windows 11, on its own disk and on an SMB share | Every request above, and its real time monitoring | Not listed | Not listed |
+| Emby 4.10.3.0 on Windows 11, on its own disk and on an SMB share | A library scan that names the hidden folder, the title's folder, or the file, and a library scan of the whole library | Listed 1 to 97 s after the scan | Listed, as fast |
+| Emby 4.10.3.0 on Windows 11 | Its real time monitoring of an SMB share whose files were written through the share | Listed 92 s after the write | Listed, as fast |
+| Plex 1.43.6.11212, Jellyfin 12.4, and Emby 4.10.3.0 on Debian 13, the library on an SMB share | The requests and the monitoring above | Plex listed it after a library scan that names the hidden folder, and nothing else did | Not listed |
 | Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3, Lidarr 3.1.0 | A rescan of the title, and Manual Import of the title's folder | Not listed | Not listed |
 | Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
 | Lidarr 3.1.0 | Manual Import of the hidden folder itself | Offered | Not offered |
 
 The media servers gave the same answers for the same libraries on an NFS 4.2 share, whose files were
-written on the computer that serves it. Only Emby's own monitoring is not measured there, because it
-had not listed the file in the title's folder after 151 s either. An SMB share is not measured.
+written on the computer that serves it. Emby's own monitoring there had not listed the file in the
+title's folder after 151 s either, and it is measured below.
+
+Measured again on lab guests 1612, Debian 13, and 1613, Windows 11, on 2026-12-20, with the same
+libraries, for a video and a song in `.tmp/` and in a `.trading-names` folder under the name before
+the dot and under the name with the dot, on each guest's own disk and on an SMB share that 1612 serves,
+written through the share and on the disk that serves it. Emby on Windows reads a name with a dot as
+any other name, and it lists such a file even when Windows' Hidden attribute is set on the file, on its
+folder, or on both. An `.ignore` file in the hidden folder, empty or with `*`, and an `.embyignore` with
+`*`, kept the file out of it for the 150 s each was read. Its real time monitoring of the share listed no
+waiting file when the files were written on the disk that serves the share, though it listed the file in
+the title's folder at once. Emby on Debian monitors an NFS 4.2 share in real time, and listed the file
+in the title's folder 71 to 91 s after it was written and no file in a hidden folder. Jellyfin's real time monitoring on Debian, and Emby's of its own disk on Windows, listed
+not even the file in the title's folder within 130 s, so they are not measured, and neither is a library
+scan that names a file in Plex, which listed not even that file on either system. The evidence is in the
+private `verify/waiting-runs-show-their-video-and-windows-servers-2026-12-20/`.
 
 None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
 staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
@@ -1085,8 +1105,11 @@ code after it, so no file that waits has to be renamed at an update.
 
 A run that split 60 double episodes, whose 240 outputs waited, made Autoscan ask each server for 84 to
 118 library scans of `.tmp/` folders in three runs, with its `minimum-age` at 10 s, and Plex listed none
-of the outputs once their names had the dot. With `'/\.(tmp|trash)(/|$)'` under `exclude` of its inotify trigger it asked for none. The
-manual's Staged Files page shows those lines.
+of the outputs once their names had the dot. With a line under `exclude` of its inotify trigger that left
+out `.tmp` and `.trash` it asked for none. The manual's Staged Files page gives the line,
+`'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`, which also leaves out the `.<8 hex>.trading-names`
+folder that files wait in for a moment while they trade names, and `AutoscanExcludeLineTest` holds what
+it matches and what it keeps.
 
 Reject sends Plex no library scan of its own for this, because it changes no library file, and only an
 output made before the dot can have an entry.

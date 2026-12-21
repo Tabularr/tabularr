@@ -677,6 +677,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The Staged Files page says that Emby on Windows lists a file that waits.** The page said that
+  Plex, Jellyfin, and Emby list no file that waits in Staged Files. Emby running on Windows lists such a file
+  after a library scan of its folder, while Emby on Linux, Plex, and Jellyfin list none.
+- **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
+  while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
+  line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
+  `config.yml` and start it again.
 - **UI — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl
   key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
   click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
@@ -1468,6 +1475,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
+  the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
+  `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook
+  carries the video of each copy in `stagedCopyVideos`.
+- **Processing — A new output of a file never takes the name of an earlier one that still waits.** Two outputs
+  of one file could draw the same eight characters of a waiting name, and the later output then replaced the
+  earlier one in Staged Files, so the earlier output was lost. A name that a file or folder already has is drawn
+  again.
 - **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
   on another computer, did nothing on a Mac, where Option types another character, and could not be
   recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit

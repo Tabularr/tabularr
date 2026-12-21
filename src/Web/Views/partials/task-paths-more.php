@@ -3,7 +3,9 @@ declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
+use App\Core\Utils\NameMark;
 use App\Web\Presenters\OptionName;
+use App\Web\Presenters\StagedCopyNames;
 use App\Web\Presenters\TaskPathsDisclosure;
 use App\Web\Presenters\ValueTitle;
 use App\Web\Presenters\ViewEscape;
@@ -28,6 +30,8 @@ use App\Web\Presenters\ViewEscape;
  * @param bool         $pathsExpanded Whether the extra paths are currently shown.
  * @param list<string> $paths         Paths beyond the 3-path preview. The expanded list shows
  *                                    them up to the run's listed limit and counts the rest.
+ * @param StagedCopyNames $stagedCopyNames The video of each copy that waits in Staged Files, which a
+ *                                    line names in the copy's place.
  */
 
 $pathsJobId = Cast::toInt($pathsJobId ?? 0);
@@ -40,12 +44,13 @@ $paths = is_array($paths ?? null) ? array_values($paths) : [];
 require __DIR__ . '/_path-display.php';
 /** @var callable(string): string $showPath */
 $pathsListed = array_slice($paths, 0, max(0, SettingsRegistry::TASK_TARGET_PATHS_LISTED - 3));
+$stagedCopyNames = ($stagedCopyNames ?? null) instanceof StagedCopyNames ? $stagedCopyNames : StagedCopyNames::none();
 $pathsUnlisted = count($paths) - count($pathsListed);
 ?>
 <span class="td-path-extra">
     <?php if ($pathsExpanded): ?>
-        <?php foreach ($pathsListed as $pathsExtra): ?>
-            <span class="td-path-line"<?= ValueTitle::attribute($showPath($pathsExtra)) ?>><?= ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
+        <?php foreach ($pathsListed as $pathsExtra): $copyLabel = $stagedCopyNames->label($pathsJobId, $pathsExtra); ?>
+            <span class="td-path-line<?= $copyLabel !== null ? ' is-staged-copy' : '' ?>"<?= ValueTitle::attribute($copyLabel !== null ? NameMark::plain($copyLabel) : $showPath($pathsExtra)) ?>><?= $copyLabel !== null ? OptionName::marked($copyLabel) : ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
         <?php endforeach; ?>
         <?php if ($pathsUnlisted > 0): ?>
             <span class="td-path-line"><?= OptionName::marked(TaskPathsDisclosure::unlistedNote($pathsUnlisted)) ?></span>

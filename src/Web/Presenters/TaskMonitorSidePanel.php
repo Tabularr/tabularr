@@ -62,13 +62,15 @@ final readonly class TaskMonitorSidePanel
      * @param string $scanScope Scope inferred from current libraries for a run without a record.
      * @param ReferenceIndex|null $references What the row ids of an option name, or null to show
      *        the ids.
+     * @param StagedCopyNames|null $copies The video of each copy the run takes that waits in Staged
+     *        Files, which the scope names in the copy's place with its label marked for `OptionName::marked()`.
      * @return array{
      *     groups: list<array{title: string, rows: list<array{label: string, value: string, tags: list<string>, source: RunSettingSource, hint: string, folded: bool}>}>,
      *     markers: list<RunSettingSource>,
      *     unlisted: bool,
      *     presets: list<string>,
-     *     scope: list<array{label: string, path: string}>,
-     *     scopeFolded: list<array{label: string, path: string}>,
+     *     scope: list<array{label: string, path: string, marked: bool}>,
+     *     scopeFolded: list<array{label: string, path: string, marked: bool}>,
      *     scopeUnlisted: int
      * }
      */
@@ -80,6 +82,7 @@ final readonly class TaskMonitorSidePanel
         array   $currentDefaults = [],
         string  $scanScope = '',
         ?ReferenceIndex $references = null,
+        ?StagedCopyNames $copies = null,
     ): array {
         $schema = is_array($definition['options_schema'] ?? null) ? $definition['options_schema'] : [];
         $taskDefaults = is_array($definition['default_options'] ?? null) ? $definition['default_options'] : [];
@@ -195,7 +198,13 @@ final readonly class TaskMonitorSidePanel
 
         // The first paths show, the next ones up to the listed limit fold under a disclosure,
         // and the rest are only counted.
-        $scopeEntry = static fn(string $path): array => ['label' => self::scopeLabel($path), 'path' => $path];
+        $scopeEntry = static function (string $path) use ($job, $copies): array {
+            $video = $copies?->videoOf($job->id, $path);
+
+            return $video === null
+                ? ['label' => self::scopeLabel($path), 'path' => $path, 'marked' => false]
+                : ['label' => StagedCopyNames::labelFor($video), 'path' => $video, 'marked' => true];
+        };
         $listed = array_slice($job->listedTargetPaths(), 0, SettingsRegistry::TASK_TARGET_PATHS_LISTED);
         $scope = array_map($scopeEntry, array_slice($listed, 0, SettingsRegistry::TASK_MONITOR_SCOPE_ENTRIES));
         $scopeFolded = array_map($scopeEntry, array_slice($listed, SettingsRegistry::TASK_MONITOR_SCOPE_ENTRIES));

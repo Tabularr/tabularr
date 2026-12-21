@@ -115,7 +115,7 @@ Check rows to accept or reject many files at once, with the bar at the bottom.
 
 ## Media servers while a file waits
 
-A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. {page:Staged} always shows the name the file will get.
+A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex and Jellyfin list no file with such a name, so nobody starts a new file you have not looked at yet. Emby lists no such file when it runs on Linux, but when it runs on Windows it lists the file like any other, after a library scan of its folder. {page:Staged} always shows the name the file will get.
 
 You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
 
@@ -125,14 +125,14 @@ A name that starts with a dot is hidden on Linux and on a Mac, and on a network 
 
 ### Autoscan
 
-A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. In tests that split 60 files, Autoscan asked Plex for 84 to 118 of these scans while the parts were made, and for none with the lines below. You can have Autoscan leave out the folders `.tmp` and `.trash` with these lines under `inotify` in its `config.yml`, and then start it again:
+A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. In tests that split 60 files, Autoscan asked Plex for 84 to 118 of these scans while the parts were made, and for none with the lines below. You can have Autoscan leave out the folders `.tmp` and `.trash`, and the hidden folder whose name ends with `.trading-names`, which files wait in for a moment while they trade names, with these lines under `inotify` in its `config.yml`, and then start it again:
 
 ```yaml
 triggers:
   inotify:
     - priority: 0
       exclude:
-        - '/\.(tmp|trash)(/|$)'
+        - '/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'
       paths:
         - path: /mnt/media
 ```

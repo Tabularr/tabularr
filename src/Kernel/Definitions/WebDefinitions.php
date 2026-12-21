@@ -273,7 +273,8 @@ final class WebDefinitions
             \App\Web\Controllers\PlexProviderSettingsController::class => autowire(),
             TaskPartialsController::class                     => autowire()
                 ->constructorParameter('reportUnits', get(\App\Tasks\Execution\History\JobReportUnitRepository::class))
-                ->constructorParameter('dryRunFoundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
+                ->constructorParameter('dryRunFoundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class))
+                ->constructorParameter('stagedCopyVideos', get(\App\Tasks\Staging\StagedCopyVideos::class)),
             // The found files are optional only so that a test of something else may leave them out.
             TasksController::class                            => autowire()
                 ->constructorParameter('dryRunFoundFiles', get(\App\Tasks\Execution\DryRunFoundFiles::class)),
