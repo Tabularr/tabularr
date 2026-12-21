@@ -29,7 +29,8 @@ final class DataRootNamesTable
     public static function render(): string
     {
         $lines = [self::BEGIN, '$TabularrDataKinds = @{'];
-        foreach (AppDataRoot::NAMES as $kind => $rule) {
+        foreach (array_keys(AppDataRoot::NAMES) as $kind) {
+            $rule = AppDataRoot::kind($kind);
             $entries = [];
             $files = self::filesRegex($rule);
             if ($files !== null) {
@@ -37,7 +38,8 @@ final class DataRootNamesTable
             }
             $own = [];
             $dirs = [];
-            foreach ($rule['folders'] ?? [] as $folder => $folderKind) {
+            foreach ($rule['folders'] as $folder => $folderKind) {
+                $folder = (string) $folder;
                 if (preg_match('/[{(\[\\\\]/', $folder) === 1) {
                     $dirs[] = '@(' . self::quote(AppDataRoot::regexOf($folder)) . ', ' . self::quote($folderKind) . ')';
                 } else {
@@ -50,16 +52,16 @@ final class DataRootNamesTable
             if ($dirs !== []) {
                 $entries[] = 'Dirs = @(' . (count($dirs) === 1 ? ', ' : '') . implode(', ', $dirs) . ')';
             }
-            if (($rule['logs'] ?? false) === true) {
+            if ($rule['logs']) {
                 $entries[] = 'Log = $true';
             }
-            if (($rule['alone'] ?? false) === true) {
+            if ($rule['alone']) {
                 $entries[] = 'Alone = $true';
             }
-            if (isset($rule['needs'])) {
+            if ($rule['needs'] !== '') {
                 $entries[] = 'Needs = ' . self::quote($rule['needs']);
             }
-            if (isset($rule['record'])) {
+            if ($rule['record'] !== '') {
                 $entries[] = 'Record = ' . self::quote($rule['record']);
             }
             $lines[] = '    ' . self::quote($kind) . ' = @{' . ($entries === [] ? '' : ' ' . implode('; ', $entries) . ' ') . '}';
@@ -137,22 +139,24 @@ final class LinuxDataRootNamesTable
         $dirs = [];
         $logs = [];
         $records = [];
-        foreach (AppDataRoot::NAMES as $kind => $rule) {
+        foreach (array_keys(AppDataRoot::NAMES) as $kind) {
+            $rule = AppDataRoot::kind($kind);
             $regex = self::filesRegex($rule);
             if ($regex !== null) {
                 $files[] = '    [' . $kind . ']=' . self::quote($regex);
             }
-            foreach ($rule['folders'] ?? [] as $folder => $folderKind) {
+            foreach ($rule['folders'] as $folder => $folderKind) {
+                $folder = (string) $folder;
                 if (preg_match('/[{(\[\\\\]/', $folder) === 1) {
                     $dirs[] = '    ' . self::quote($kind) . ' ' . self::quote(self::regexOf($folder)) . ' ' . self::quote($folderKind);
                 } else {
                     $own[] = '    [' . self::quote($kind . '/' . $folder) . ']=' . self::quote($folderKind);
                 }
             }
-            if (($rule['logs'] ?? false) === true) {
+            if ($rule['logs']) {
                 $logs[] = '    [' . $kind . ']=1';
             }
-            if (isset($rule['record'])) {
+            if ($rule['record'] !== '') {
                 $records[] = '    [' . $kind . ']=' . self::quote($rule['record']);
             }
         }

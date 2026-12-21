@@ -20,7 +20,8 @@ $tables = [
     DataRootNamesTable::SCRIPT => DataRootNamesTable::written(...),
     LinuxDataRootNamesTable::SCRIPT => LinuxDataRootNamesTable::written(...),
 ];
-$check = array_slice($argv, 1) === ['--check'];
+$arguments = is_array($_SERVER['argv'] ?? null) ? $_SERVER['argv'] : [];
+$check = array_slice($arguments, 1) === ['--check'];
 $status = 0;
 foreach ($tables as $path => $write) {
     $name = basename($path);
