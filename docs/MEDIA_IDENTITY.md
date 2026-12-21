@@ -934,8 +934,9 @@ episode's links rather than from every line of its series, a moved file's copy i
 bytes before its line is asked about, the rows a merge made are read from the marks it took, and a
 file that arrives at a title earlier than the title's date gives the title its own time rather
 than the title's files being read again, as DATABASE.md says of `V371TitleDatesFromArrivingFiles`. Before
-these, each merge read the whole kept title several times, so 2,000 folders merged into one took
-0.65 to 0.77 s a title by the end and held the lock nearly all the time.
+these, each merge read the whole kept title several times, so 2,000 folders of 12 episodes merged
+into one took 1,896 s on a private data root and held the lock nearly all the time, and they now
+take 12 s.
 
 Each case comes out one scan at a time:
 
