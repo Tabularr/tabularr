@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider;
 
+use App\Config\AppDataRoot;
 use Closure;
 
 /**
@@ -17,7 +18,7 @@ use Closure;
 final class MetadataProviderRateLimiters
 {
     /** The folder under the runtime folder that holds the turn files. */
-    public const string TURN_FOLDER = 'metadata-provider-turns';
+    public const string TURN_FOLDER = AppDataRoot::METADATA_PROVIDER_TURNS_FOLDER;
 
     /** @var array<string, MetadataProviderRateLimiter> */
     private array $limiters = [];

@@ -175,8 +175,9 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
     }
 
     /**
-     * Batched sibling of {@see add()} for the buffered inconsequential-resolution path in
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer}. Every entry is a proven no-op,
+     * Batched sibling of {@see add()} for the inconsequential-resolution path in
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer}, which writes one entry as each
+     * file ends. Every entry is a proven no-op,
      * so no entry carries a produced file or a trash copy and none writes a
      * `media_file_events` row.
      *

@@ -326,7 +326,7 @@ final class NonInheritingSpawn
 
         foreach (array_unique([$runtimeDir, sys_get_temp_dir()]) as $directory) {
             $scriptPath = $directory . DIRECTORY_SEPARATOR
-                . 'detached-spawn-' . bin2hex(random_bytes(8)) . '.ps1';
+                . AppDataRoot::name(AppDataRoot::DETACHED_SPAWN_SCRIPT, bin2hex(random_bytes(8)));
             if (@file_put_contents($scriptPath, self::UTF8_MARK . $script) !== false) {
                 return $scriptPath;
             }

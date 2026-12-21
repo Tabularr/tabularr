@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Tasks\Batch\Progress;
 
 /**
- * One buffered inconsequential resolution, held by {@see DeferredResolutionBuffer} until a
- * flush converges it to `runtime.job_files` in one batched transaction.
+ * One inconsequential resolution, which {@see DeferredResolutionBuffer} writes to
+ * `runtime.job_files` as its file ends and whose live status message it sends with others.
  *
  * Scalars only, by contract. The buffer must never pin a
  * {@see \App\MediaProcessing\Pipeline\Models\TaskRunFile} or any other per-batch object, because
@@ -29,8 +29,8 @@ final readonly class DeferredResolution
         public string $status,
         /**
          * True only for an Evaluated outcome on a wet run whose outcome->writeRunHistory is
-         * set. The entry then writes a run-history row and a task_processed_files row at
-         * flush, and its captured {@see self::$fileLog} is stored and referenced by a
+         * set. The entry then writes a run-history row and a task_processed_files row when
+         * it is added, and its captured {@see self::$fileLog} is stored and referenced by a
          * marker. When false the entry is a status-only UPDATE, $fileLog is empty, and the
          * item's __file_log is left in place for inline folding.
          */

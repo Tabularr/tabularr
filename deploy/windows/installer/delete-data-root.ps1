@@ -376,130 +376,64 @@ public sealed class TabularrDataFolder : IDisposable
 # them Tabularr's, which are the ones followed when they are links. A folder in neither list stays
 # with all it holds. 'tree' holds whatever Tabularr unpacked there, and Alone marks the kinds whose
 # files have names of Tabularr's alone.
+# BEGIN the data root names, written by php tools/data-root-names.php from AppDataRoot::NAMES.
 $TabularrDataKinds = @{
-    root = @{
-        Files = 'config\.json(\.lock|\.\d+\.tmp)?|config\.restored-from-backup\.json|config\.before-one-store\.json|libraries-and-connections\.json(\.lock|\.\d+\.tmp)?|claim-code\.txt'
-        Own = @{
-            databases = 'database'; logs = 'log'; backups = 'backup'; 'library-lists' = 'lists'; exports = 'exports'
-            'watch-history' = 'watched'
-            cache = 'cache'; temp = 'temp'; transcode = 'transcode'; runtime = 'runtime'; support = 'support'
-            tasks = 'empty'; scripts = 'empty'; tools = 'tools'
-        }
-    }
-    # The user fills these by hand.
-    empty = @{}
-    tree = @{ Files = '.+'; Dirs = @(, @('.+', 'tree')) }
-    database = @{
-        Alone = $true; Needs = 'tabularr.db'
-        Files = '(tabularr|runtime)\.db(-(wal|shm|journal)|\.lock|\.swap\.lock|\.swap-journal(\.tmp)?|\.restored\.lock|\.staging\.lock' +
-            '|\.restored-(config|serving|report)(\.[a-z0-9.]+)?|\.pending-restore(-(config|serving|report))?(\.[a-z0-9.]+)?(-(wal|shm|journal))?' +
-            '|\.(swap|restore)-[0-9a-f]{12}(\.tmp)?(-(wal|shm|journal))?|\.set-aside-\d{8}-\d{6}(-\d+)?(-(wal|shm))?)?'
-    }
-    log = @{ Files = ''; Log = $true; Alone = $true }
-    backup = @{ Alone = $true; Files = '(backup|pre_restore)_v\d+\.\d+\.\d+[A-Za-z0-9.-]*_\d{8}_\d{6}(_\d+)?\.db(\.gz)?(\.[0-9a-f]{8}\.tmp)?(-(wal|shm|journal))?' }
-    lists = @{
-        Alone = $true
-        Files = '\.library-list-partial-[0-9a-f]{8}\.lock'
-        Dirs = @(, @('library-list-\d{8}-\d{6}(-\d+)?|\.library-list-partial-[0-9a-f]{8}', 'list'))
-    }
-    list = @{ Files = '(radarr|sonarr|lidarr)-list\.json|export\.json|tabularr-titles-[0-9-]+\.csv|tabularr-files-[0-9-]+\.csv(\.gz)?' }
-    watched = @{
-        Alone = $true
-        Files = 'written-[0-9a-f]{16}\.jsonl'
-        Dirs = @(, @('watch-history-\d{8}-\d{6}(-\d{1,3})?', 'watchsave'))
-    }
-    watchsave = @{ Files = 'manifest\.json|marks\.jsonl\.gz|preview\.json' }
-    exports = @{ Alone = $true; Files = 'media-table-\d+\.csv(\.[A-Za-z0-9.]+\.tmp)?' }
-    cache = @{ Files = 'online-presets\.json'; Own = @{ artwork = 'images'; icons = 'images' } }
-    images = @{ Files = '[A-Za-z0-9._-]+\.(cache|miss|tmp|probe|probing|up|marker)' }
-    temp = @{
-        Files = '\..+_(audio_)?track\d+_\[.+\]\.[A-Za-z0-9]+'
-        Dirs = @(@('\d+|[0-9a-f]{12}', 'scratch'), @('(scan-enrich-lanes|mediainfo-workers)-[0-9a-f.]+', 'pool'))
-    }
-    scratch = @{
-        Files = '(command|notification-script)-[0-9a-f]{16}\.(in|out|err)|mediainfo-(batch|read)-[A-Za-z0-9.]+\.(txt|json)' +
-            '|vid-trunc-[0-9a-f]{16}\.jpg|(integrity-[a-z]+|blank-forced)-[0-9a-f]{16}\.[a-z0-9]+'
-    }
-    pool = @{ Files = '(worker_\d+_[a-z]+|lane_[a-z_]+)\.(json|ndjson)' }
-    transcode = @{ Own = @{ hls = 'hls' } }
-    hls = @{ Dirs = @(, @('[A-Za-z0-9._-]+', 'stream')) }
-    stream = @{ Files = 'playlist\.m3u8|\.ffmpeg_out\.m3u8|\.hls\.(lock|canceled|limit)|\.segment_layout|\.restart_anchor|seg_\d+\.ts|(playlist\.m3u8|\.ffmpeg_out\.m3u8|seg_\d+\.ts)\.tmp' }
-    support = @{ Alone = $true; Files = 'support-(export|logs)_[A-Za-z0-9._-]+\.(db|log)(\.gz)?(\.[0-9a-f]{8}\.tmp)?(-(wal|shm|journal))?' }
-    # A tool's folder, its staging folder, and the parts of its downloads carry its package's name,
-    # which is a word of lower-case letters, digits, and underscores, so a package a later version
-    # adds is deleted too. The tool kind's record keeps a folder Tabularr did not install.
-    tools = @{
-        Own = @{ '.staging' = 'staging'; '.downloads' = 'downloads'; tessdata = 'models' }
-        Dirs = @(, @('[a-z][a-z0-9_]*', 'tool'))
-    }
-    downloads = @{ Files = '\.lock|[a-z][a-z0-9_]*-[0-9a-f]{64}\.[a-z0-9.]+' }
-    staging = @{ Dirs = @(, @('[a-z][a-z0-9_]*-.+', 'tree')) }
-    # A folder Tabularr unpacked a tool into holds its record. Another one is the user's.
-    tool = @{ Files = '.+'; Dirs = @(, @('.+', 'tree')); Record = '.installed.json' }
-    # The language models of Tesseract, which Tabularr downloads into a folder of their own.
-    models = @{ Files = '[A-Za-z0-9_]+\.traineddata' }
-    runtime = @{
-        Files = '(admin\.sock|Caddyfile|power-intent|shutdown-intent|stop-requested|refused-start|supervisor\.lock' +
-            '|provision-preflight\.(out|err)|admin-port\.json|boot-banner\.pid|boot-error\.log' +
-            '|database-(damage\.json|epoch|opened|recovery\.lock|recovery-(form|code|attempts|account))|new-database-consent' +
-            '|directory-sizes\.json|known-browser\.key|login-form\.key|api-token-fingerprint\.key|address-check\.key|download-ticket\.key|preset-source-key|plex-provider(-activity|-hosts)?\.json|this-machine-names\.json' +
-            '|migrat(e\.log|ion\.lock|ion-state\.json|ion-runner\.started)|worker-bootstrap\.log|embedded-text-extract\.log' +
-            '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|waveform-read\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
-            '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|background-task-turns\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
-            '|port-changed\.json|webhook-saves-unconfirmed\.json|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
-            '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock' +
-            '|folder-count-\d+\.lock|task-definitions-[0-9a-f]{12}\.ser)' +
-            '(\.[A-Za-z0-9.-]+\.tmp|\.\d+)?|detached-spawn-[0-9a-f]{16}\.ps1'
-        Own = @{
-            background = 'runtimelog'; scheduler = 'runtimelog'; watcher = 'runtimelog'; 'task-worker' = 'runtimelog'
-            live = 'live'; 'launch-latches' = 'hashes'; pacing = 'hashes'; 'silent-shares' = 'hashes'; php = 'php'
-            sessions = 'sessions'; startup = 'startup'; 'subtitle-received' = 'received'; 'embedded-text' = 'texts'
-            updates = 'updates'; hls = 'hls'; caddy = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'
-            'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'; 'poster-saves-owed' = 'ledgers'
-            'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'
-            'scan-walks' = 'scanwalks'; 'shared-sets' = 'sharedsets'
-            'address-check-receipts' = 'receipts'; 'waveform-locks' = 'waveformlocks'; 'waveform-reads' = 'waveformreads'
-        }
-    }
-    runtimelog = @{ Files = '(background-runner|scheduler|library-watcher|worker-\d+)\.log(\.\d+)?' }
-    waveformlocks = @{ Files = '\d+-\d+\.lock' }
-    scanwalks = @{ Files = '\d+\.json' }
-    sharedsets = @{ Files = 'folder-count-\d+\.lock' }
-    waveformreads = @{ Files = '\.lock|\d+\.json' }
-    live = @{ Files = 'job-\d+\.(log(\.1)?|watch|children\.log)' }
-    hashes = @{ Files = '[0-9a-f]{40}(\.(lock|json))?(\.[A-Za-z0-9.]+\.tmp)?' }
-    php = @{ Files = 'php\.ini|trusted-roots\.pem(\.[0-9a-f]{8}\.tmp)?' }
-    sorts = @{ Files = '[0-9a-f]{32}\.(values|ended)|lane\.lock' }
-    ledgers = @{ Files = '\d+-[0-9a-f]{16}\.ledger' }
-    claims = @{ Files = '\d+-[0-9a-f]{16}\.claim(\.lock)?|claims\.lock' }
-    sessions = @{ Files = 'sess_[A-Za-z0-9,-]+' }
-    ticketmarks = @{ Files = '\d{1,12}\.[0-9a-f]{32}' }
-    receipts = @{ Files = '\d{1,12}\.[0-9a-f]{32}' }
-    turns = @{ Files = '[A-Za-z0-9-]+\.turn' }
-    startup = @{ Files = '(startup-issue\.txt|served)(\.\d+\.tmp)?' }
-    received = @{ Dirs = @(, @('[0-9a-f]{32}', 'receivedfiles')) }
-    receivedfiles = @{ Files = '[0-9a-f]{32}\.json'; Dirs = @(, @('\.tmp', 'uploads')) }
-    uploads = @{ Files = 'upload-[0-9a-f]{32}-\d+\.upload(\.complete)?' }
-    texts = @{ Dirs = @(, @('\d+-\d+-\d+', 'text')) }
-    text = @{ Files = '\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?' }
-    updates = @{
-        Files = 'Tabularr-[A-Za-z0-9._-]+-setup\.exe(\.part)?|setup\.log|setup-outcome-[A-Za-z0-9._-]+\.txt(\.new)?'
-        Own = @{ tray = 'tray' }
-    }
-    # The request the service leaves for the tray icons, the claim of the tray that asks, and each tray's answer.
-    tray = @{ Files = 'request\.txt(\.new)?|claim-[0-9a-f]{32}\.txt|answer-[0-9a-f]{32}-\d+-S-[0-9-]+\.txt' }
-    caddy = @{ Files = 'autosave\.json|instance\.uuid|last_clean\.json|mercure\.db(\.lock)?'; Own = @{ locks = 'caddylocks' } }
-    caddylocks = @{ Files = '[A-Za-z0-9._-]+\.lock' }
+    'root' = @{ Files = '(config\.json(\.lock|\.\d+\.tmp)?|config\.restored\-from\-backup\.json|config\.before\-one\-store\.json|libraries\-and\-connections\.json(\.lock|\.\d+\.tmp)?|claim\-code\.txt)'; Own = @{ 'databases' = 'database'; 'logs' = 'log'; 'backups' = 'backup'; 'library-lists' = 'lists'; 'exports' = 'exports'; 'watch-history' = 'watched'; 'cache' = 'cache'; 'temp' = 'temp'; 'transcode' = 'transcode'; 'runtime' = 'runtime'; 'support' = 'support'; 'tools' = 'tools'; 'tasks' = 'empty'; 'scripts' = 'empty' } }
+    'empty' = @{}
+    'tree' = @{ Files = '(.+)'; Dirs = @(, @('.+', 'tree')) }
+    'database' = @{ Files = '((tabularr\.db|runtime\.db))(\-(wal|shm|journal)|\.lock|\.swap\.lock|\.swap\-journal(\.tmp)?|\.restored\.lock|\.staging\.lock|\.restored\-(config|serving|report)(\.[A-Za-z0-9._-]+)?|\.pending\-restore(\-(config|serving|report))?(\.[A-Za-z0-9._-]+)?(\-(wal|shm|journal))?|\.(swap|restore)\-[0-9a-f]{12}(\.tmp)?(\-(wal|shm|journal))?|\.set\-aside\-\d{8}\-\d{6}(\-\d+)?(\-(wal|shm))?)?'; Alone = $true; Needs = 'tabularr.db' }
+    'log' = @{ Log = $true; Alone = $true }
+    'backup' = @{ Files = '((backup|pre_restore)_v\d+\.\d+\.\d+[A-Za-z0-9.-]*_\d{8}_\d{6}(_\d+)?\.db)((\.gz)?(\.[0-9a-f]{8}\.tmp)?(\-(wal|shm|journal))?)?'; Alone = $true }
+    'lists' = @{ Files = '(\.library\-list\-partial\-[0-9a-f]{8}\.lock)'; Dirs = @(, @('(library\-list\-\d{8}\-\d{6}(\-\d+)?|\.library\-list\-partial\-[0-9a-f]{8})', 'list')); Alone = $true }
+    'list' = @{ Files = '((radarr|sonarr|lidarr)\-list\.json|export\.json|tabularr\-titles\-[0-9-]+\.csv|tabularr\-files\-[0-9-]+\.csv(\.gz)?)' }
+    'watched' = @{ Files = '(written\-[0-9a-f]{16}\-[0-9a-f]{16}\.jsonl)'; Dirs = @(, @('watch\-history\-\d{8}\-\d{6}(\-\d{1,3})?', 'watchsave')); Alone = $true }
+    'watchsave' = @{ Files = '(manifest\.json|marks\.jsonl\.gz|preview\.json)' }
+    'exports' = @{ Files = '(media\-table\-\d+\.csv(\.[A-Za-z0-9._-]+\.tmp)?)'; Alone = $true }
+    'cache' = @{ Files = '(online\-presets\.json)'; Own = @{ 'artwork' = 'images'; 'icons' = 'images' } }
+    'images' = @{ Files = '([A-Za-z0-9._-]+\.(cache|miss|tmp|probe|probing|up|marker))' }
+    'temp' = @{ Files = '(\..+_(audio_)?track\d+_\[.+\]\.[A-Za-z0-9]+)'; Dirs = @(@('(\d+|[0-9a-f]{12})', 'scratch'), @('(scan\-enrich\-lanes|mediainfo\-workers)\-[0-9a-f.]+', 'pool')) }
+    'scratch' = @{ Files = '((command|notification\-script)\-[0-9a-f]{16}\.(in|out|err)|mediainfo\-(batch|read)\-[A-Za-z0-9.]+\.(txt|json)|vid\-trunc\-[0-9a-f]{16}\.jpg|(integrity\-[a-z]+|blank\-forced)\-[0-9a-f]{16}\.[a-z0-9]+)' }
+    'pool' = @{ Files = '((worker_\d+_[a-z]+|lane_[a-z_]+)\.(json|ndjson))' }
+    'transcode' = @{ Own = @{ 'hls' = 'hls' } }
+    'hls' = @{ Dirs = @(, @('[A-Za-z0-9._-]+', 'stream')) }
+    'stream' = @{ Files = '(playlist\.m3u8(\.tmp)?|\.ffmpeg_out\.m3u8(\.tmp)?|\.hls\.(lock|canceled)|\.hls\.limit|\.segment_layout|\.restart_anchor|seg_\d+\.ts(\.tmp)?)' }
+    'support' = @{ Files = '(support\-(export|logs)_[A-Za-z0-9._-]+\.(db|log)(\.gz)?(\.[0-9a-f]{8}\.tmp)?(\-(wal|shm|journal))?)'; Alone = $true }
+    'tools' = @{ Own = @{ '.staging' = 'staging'; '.downloads' = 'downloads'; 'tessdata' = 'models' }; Dirs = @(, @('[a-z][a-z0-9_]*', 'tool')) }
+    'downloads' = @{ Files = '(\.lock|[a-z][a-z0-9_]*\-[0-9a-f]{64}\.[a-z0-9.]+)' }
+    'staging' = @{ Dirs = @(, @('[a-z][a-z0-9_]*\-.+', 'tree')) }
+    'tool' = @{ Files = '(.+)'; Dirs = @(, @('.+', 'tree')); Record = '.installed.json' }
+    'models' = @{ Files = '([A-Za-z0-9_]+\.traineddata)' }
+    'runtime' = @{ Files = '(shutdown\-intent|refused\-start|supervisor\.lock|provision\-preflight\.(out|err)|admin\-port\.json|admin\.sock|Caddyfile|power\-intent|stop\-requested|boot\-banner\.pid|boot\-error\.log|database\-damage\.json|database\-epoch|database\-opened|database\-recovery\.lock|database\-recovery\-form|database\-recovery\-code|database\-recovery\-attempts|database\-recovery\-account|new\-database\-consent|directory\-sizes\.json|known\-browser\.key|login\-form\.key|api\-token\-fingerprint\.key|address\-check\.key|download\-ticket\.key|preset\-source\-key|plex\-provider\.json|plex\-provider\-activity\.json|plex\-provider\-hosts\.json|this\-machine\-names\.json|migrate\.log|migration\.lock|migration\-state\.json|migration\-runner\.started|worker\-bootstrap\.log|embedded\-text\-extract\.log|notification\-worker\.log|notifications\.lock|script\-task\-probe\.log|script\-task\-probe\.lock|script\-task\-probe\.request|setup\-webhook\-job\.log|waveform\-read\.log|setup\-webhooks\-[a-z]+\.json|process\-table\.json|tool\-identity\.json|web\-activity\.stamp|runner\-release\.request|runner\-first\-start\.json|background\-task\-turns\.json|runner\-launch\.json|restore\-report\.json|background\-restore\.json|background\-restore\.log|background\-restore\.lock|background\-restore\.claim|media\-location\-move\.json|changed\-folder\-scan\.lock|webhook\-port\-move\.lock|cli\-viewer\.lock|online\-presets\.lock|port\-changed\.json|webhook\-saves\-unconfirmed\.json|loopback\-relay\.json|plain\-http\-visitor\.json|refused\-host\-names\.json|untrusted\-proxy\.json|startup\-issue\.txt|mercure\-history\.db|earlier\-hub\-history\.txt|backup\-run\.lock|restore\.lock|poster\-fetch\.lock|library\-draw\.lock|library\-edit\.lock|folder\-count\-\d+\.lock|task\-definitions\-[0-9a-f]{12}\.ser|detached\-spawn\-[0-9a-f]{16}\.ps1|spoken\-language\-[0-9a-f]{12}\-\d+(\-speech)?\.wav)((\.[A-Za-z0-9._-]+\.tmp|\.\d+)?)?'; Own = @{ 'background' = 'runtimelog'; 'scheduler' = 'runtimelog'; 'watcher' = 'runtimelog'; 'task-worker' = 'runtimelog'; 'live' = 'live'; 'launch-latches' = 'hashes'; 'pacing' = 'hashes'; 'silent-shares' = 'hashes'; 'refused-share-scans' = 'hashes'; 'php' = 'php'; 'sessions' = 'sessions'; 'startup' = 'startup'; 'subtitle-received' = 'received'; 'embedded-text' = 'texts'; 'updates' = 'updates'; 'hls' = 'hls'; 'caddy' = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'; 'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'; 'poster-saves-owed' = 'ledgers'; 'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'; 'scan-walks' = 'scanwalks'; 'shared-sets' = 'sharedsets'; 'address-check-receipts' = 'receipts'; 'waveform-locks' = 'waveformlocks'; 'waveform-reads' = 'waveformreads'; 'page-reads' = 'pagereads' } }
+    'runtimelog' = @{ Files = '((background\-runner\.log|(scheduler|library\-watcher|worker\-\d+)\.log)(\.\d+)?)' }
+    'waveformlocks' = @{ Files = '(\d+\-\d+\.lock)' }
+    'scanwalks' = @{ Files = '(\d+\.json)' }
+    'sharedsets' = @{ Files = '(folder\-count\-\d+\.lock)' }
+    'waveformreads' = @{ Files = '(\.lock|\d+\.json)' }
+    'pagereads' = @{ Files = '(\d+\-[0-9a-f]{12}\.(path|lock|stop))' }
+    'live' = @{ Files = '(job\-\d+\.(log(\.1)?|watch|children\.log))' }
+    'hashes' = @{ Files = '([0-9a-f]{40}(\.(lock|json))?(\.[A-Za-z0-9._-]+\.tmp)?)' }
+    'php' = @{ Files = '(php\.ini|trusted\-roots\.pem(\.[0-9a-f]{8}\.tmp)?)' }
+    'sorts' = @{ Files = '([0-9a-f]{32}\.(values|ended)|lane\.lock)' }
+    'ledgers' = @{ Files = '(\d+\-[0-9a-f]{16}\.ledger)' }
+    'claims' = @{ Files = '(\d+\-[0-9a-f]{16}\.claim(\.lock)?|claims\.lock)' }
+    'sessions' = @{ Files = '(sess_[A-Za-z0-9,-]+)' }
+    'ticketmarks' = @{ Files = '(\d{1,12}\.[0-9a-f]{32})' }
+    'receipts' = @{ Files = '(\d{1,12}\.[0-9a-f]{32})' }
+    'turns' = @{ Files = '([A-Za-z0-9-]+\.turn)' }
+    'startup' = @{ Files = '((startup\-issue\.txt|served)(\.\d+\.tmp)?)' }
+    'received' = @{ Dirs = @(, @('[0-9a-f]{32}', 'receivedfiles')) }
+    'receivedfiles' = @{ Files = '([0-9a-f]{32}\.json)'; Own = @{ '.tmp' = 'uploads' } }
+    'uploads' = @{ Files = '(upload\-[0-9a-f]{32}\-\d+\.upload(\.complete)?)' }
+    'texts' = @{ Dirs = @(, @('\d+\-\d+\-\d+', 'text')) }
+    'text' = @{ Files = '(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' }
+    'updates' = @{ Files = '(Tabularr\-[A-Za-z0-9._-]+\-setup\.exe(\.part)?|setup\.log|setup\-outcome\-[A-Za-z0-9._-]+\.txt(\.new)?|root\-update\-request)'; Own = @{ 'tray' = 'tray' } }
+    'tray' = @{ Files = '(request\.txt(\.new)?|claim\-[0-9a-f]{32}\.txt|answer\-[0-9a-f]{32}\-\d+\-S\-[0-9-]+\.txt)' }
+    'caddy' = @{ Files = '(autosave\.json|instance\.uuid|last_clean\.json|mercure\.db(\.lock)?)'; Own = @{ 'locks' = 'caddylocks' } }
+    'caddylocks' = @{ Files = '([A-Za-z0-9._-]+\.lock)' }
 }
-
-# The probe a boot writes in each of the app's folders, which a crash can leave.
-$TabularrWriteProbe = '\.write-probe-[A-Za-z0-9-]+'
-
-# The names of the logs each process of the app writes. LogOrigin::APPLICATION_NAMES holds the same.
-$TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'backup-copy', 'check-downgrade', 'check-port',
-    'clean-retired-task-files', 'disk-answer', 'embedded-text-extract', 'install-summary', 'install-tool', 'library-scan',
-    'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'restore-in-background',
-    'run', 'scan-enrich', 'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'waveform-read', 'scheduler', 'library-watcher')
+$TabularrWriteProbe = '\.write\-probe\-[A-Za-z0-9-]+'
+$TabularrLogNames = @('app', 'index', 'database_errors', 'command_errors', 'background-runner', 'backup-copy', 'check-downgrade', 'check-port', 'clean-retired-task-files', 'disk-answer', 'embedded-text-extract', 'install-summary', 'install-tool', 'library-scan', 'mediainfo-sync', 'migrate', 'notification-worker', 'provision', 'render-caddyfile', 'restore-backup', 'restore-in-background', 'run', 'scan-enrich', 'script-task-probe', 'setup-webhook-job', 'subfixer', 'task-worker', 'tool-report', 'trash-survey', 'waveform-read', 'scheduler', 'library-watcher')
+# END the data root names.
 
 # The first text of a log, unpacked when it is a compressed archive.
 function Get-TabularrLogHead($Folder, [string] $Name) {

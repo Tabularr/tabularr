@@ -233,7 +233,7 @@ final class BootError
         if ($logDir === '') {
             // An empty log_dir means `{root}/logs`, the same fallback Config::getLogDir()
             // uses, so a boot error lands in the file the real Logger will use.
-            $logDir = AppDataRoot::resolve() . '/logs';
+            $logDir = AppDataRoot::resolve() . '/' . AppDataRoot::LOGS_FOLDER;
         }
 
         $mainLog = LogPaths::mainLogFile($logDir, $globalConfig['main_log_filename'] ?? '');
@@ -442,7 +442,7 @@ final class BootError
      */
     public static function fallbackLogPath(): string
     {
-        return AppDataRoot::runtimeDir() . '/boot-error.log';
+        return AppDataRoot::runtimeDir() . '/' . AppDataRoot::BOOT_ERROR_LOG;
     }
 
     /**

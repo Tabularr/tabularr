@@ -70,6 +70,8 @@ parameters:
         - tools/prepare-release-core.php
         # UploadWebsiteTest and UploadWebsiteRemoteTest load the upload command's classes.
         - tools/upload-website-core.php
+        # WindowsDataDeletionTest loads the table the Windows deletion script holds of the data root's names.
+        - tools/data-root-names-core.php
         # The merge gate's classes, which its tests load through tools/gate/load.php.
         - tools/gate/support.php
         - tools/gate/process.php

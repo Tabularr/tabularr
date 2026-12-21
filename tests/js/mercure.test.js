@@ -616,6 +616,58 @@ describe('staged.outputs.changed → at most one read a second', () => {
             document.body.removeEventListener('staged-outputs-changed', heard);
         }
     });
+
+    /** @param {number} count @param {number[]|undefined} ids */
+    function pushStagedRows(count, ids) {
+        lastPort().deliver('staged.outputs.changed', JSON.stringify({version: 1, event_type: 'staged.outputs.changed', count, ...(ids ? {ids} : {})}));
+    }
+
+    /**
+     * The messages a second holds back pass on every row they named, so the page reads each of
+     * them, and one message that named no rows makes the event name none, so the page reads its
+     * whole list.
+     */
+    it('passes on every row the messages it held named, or none when one of them named none', () => {
+        initMercureHook();
+        /** @type {Array<unknown>} */
+        const heard = [];
+        const record = (/** @type {Event} */ event) => heard.push(/** @type {CustomEvent} */ (event).detail?.ids);
+        document.body.addEventListener('staged-outputs-changed', record);
+        try {
+            pushStagedRows(1, [11]);
+            pushStagedRows(2, [12]);
+            pushStagedRows(3, [13, 12]);
+            vi.advanceTimersByTime(1000);
+            pushStagedRows(4, [14]);
+            pushStagedRows(5, undefined);
+            pushStagedRows(6, [16]);
+            vi.advanceTimersByTime(1000);
+        } finally {
+            document.body.removeEventListener('staged-outputs-changed', record);
+        }
+
+        expect(heard).toEqual([[11], [12, 13], undefined]);
+    });
+
+    /** A tab that was hidden reads its whole list when it is shown, whatever the messages named. */
+    it('passes on no rows to a tab shown again, so it reads its whole list', () => {
+        initMercureHook();
+        let hidden = true;
+        Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
+        const heard = vi.fn();
+        document.body.addEventListener('staged-outputs-changed', heard);
+        try {
+            pushStagedRows(1, [21]);
+            hidden = false;
+            document.dispatchEvent(new Event('visibilitychange'));
+        } finally {
+            document.body.removeEventListener('staged-outputs-changed', heard);
+        }
+
+        expect(heard).toHaveBeenCalledOnce();
+        expect(heard.mock.calls[0][0].detail.count).toBe(1);
+        expect(heard.mock.calls[0][0].detail.ids).toBeUndefined();
+    });
 });
 
 describe('task.jobs.mutated → dashboard refresh in a non-acting tab', () => {

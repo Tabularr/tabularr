@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Diagnostics;
 
+use App\Config\AppDataRoot;
+
 /**
  * A person's request that the background runner give its cached memory back, as a count of the
  * requests made, which one file holds.
@@ -18,7 +20,7 @@ namespace App\Core\Diagnostics;
 final class RunnerReleaseRequest
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'runner-release.request';
+    public const string FILE_NAME = AppDataRoot::RUNNER_RELEASE_REQUEST;
 
     public function __construct(
         private readonly string $path,

@@ -20,7 +20,7 @@ use DateTimeZone;
 final readonly class StopRecord
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'stop-requested';
+    public const string FILE_NAME = AppDataRoot::STOP_RECORD;
 
     public function __construct(
         private string $path,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Diagnostics;
 
+use App\Config\AppDataRoot;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessBootLatch;
 use App\Core\Utils\Cast;
@@ -56,7 +57,7 @@ use App\Core\Utils\StoredJsonProblem;
 final class AppProcessTableCache
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'process-table.json';
+    public const string FILE_NAME = AppDataRoot::PROCESS_TABLE;
 
     /** How long a temp file may sit unrenamed before it reads as abandoned. */
     private const int ABANDONED_TEMPORARY_SECONDS = 3600;

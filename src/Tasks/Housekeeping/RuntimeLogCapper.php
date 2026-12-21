@@ -55,7 +55,7 @@ use App\Tasks\Scripts\ScriptTaskProbeLauncher;
 class RuntimeLogCapper
 {
     /** The log of the jobs that write the webhooks Setup adds, which their launcher names too. */
-    public const string SETUP_WEBHOOK_JOB_LOG = 'setup-webhook-job.log';
+    public const string SETUP_WEBHOOK_JOB_LOG = AppDataRoot::SETUP_WEBHOOK_JOB_LOG;
 
     public function __construct(
         private readonly DirectoryTools  $directoryTools,
@@ -121,9 +121,9 @@ class RuntimeLogCapper
         $runtime = AppDataRoot::runtimeDir();
 
         return [
-            $runtime . '/worker-bootstrap.log',
-            $runtime . '/background/background-runner.log',
-            $runtime . '/migrate.log',
+            $runtime . '/' . AppDataRoot::WORKER_BOOTSTRAP_LOG,
+            $runtime . '/' . AppDataRoot::BACKGROUND_LOGS_FOLDER . '/' . AppDataRoot::BACKGROUND_RUNNER_LOG,
+            $runtime . '/' . AppDataRoot::MIGRATE_LOG,
             $runtime . '/' . EmbeddedTextExtractionLauncher::LOG_FILE,
             $runtime . '/' . NotificationSenderLauncher::LOG_FILE,
             $runtime . '/' . ScriptTaskProbeLauncher::LOG_FILE,

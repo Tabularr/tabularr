@@ -39,7 +39,7 @@ use App\Core\Utils\StoredJsonProblem;
 final class DirectorySizeReport
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'directory-sizes.json';
+    public const string FILE_NAME = AppDataRoot::DIRECTORY_SIZES;
 
     /**
      * One measured directory.

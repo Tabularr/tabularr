@@ -58,7 +58,7 @@ final class LiveLogSink implements LogSink
 
     public function directory(): string
     {
-        return $this->directory ??= AppDataRoot::runtimeDir() . '/live';
+        return $this->directory ??= AppDataRoot::runtimeDir() . '/' . AppDataRoot::LIVE_LOGS_FOLDER;
     }
 
     public function logFile(int $jobId): string

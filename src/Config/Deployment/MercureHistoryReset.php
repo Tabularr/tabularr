@@ -39,7 +39,7 @@ final readonly class MercureHistoryReset
     private const string CADDY_HISTORY_NAME = 'mercure.db';
 
     /** The note that an earlier Caddyfile left the history to Caddy, beside the Caddyfile. */
-    public const string EARLIER_NOTE_NAME = 'earlier-hub-history.txt';
+    public const string EARLIER_NOTE_NAME = AppDataRoot::EARLIER_HUB_HISTORY;
 
     /** The line {@see CaddyfileRenderer}'s banner puts in every Caddyfile it writes. */
     private const string RENDERED_MARK = 'Rendered from Caddyfile.template';

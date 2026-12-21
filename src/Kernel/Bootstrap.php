@@ -662,7 +662,7 @@ class Bootstrap
         $this->reportedUnavailable = $unavailable->message();
 
         $logger = $this->resolve($container, LoggerInterface::class);
-        if (self::isRealCli() || (new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches'))->claim('database-unavailable')) {
+        if (self::isRealCli() || (new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER))->claim('database-unavailable')) {
             $logger->error($unavailable->message(), LogCategory::forClass(self::class));
 
             return;
@@ -678,7 +678,7 @@ class Bootstrap
     private function reportRefusedDatabase(Container $container, string $refusal): void
     {
         $logger = $this->resolve($container, LoggerInterface::class);
-        if ((new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches'))->claim('database-refused-at-migration-gate')) {
+        if ((new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER))->claim('database-refused-at-migration-gate')) {
             $logger->warning($refusal, LogCategory::forClass(self::class));
 
             return;

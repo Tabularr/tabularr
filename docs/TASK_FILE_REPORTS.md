@@ -138,8 +138,10 @@ each, and the wording rule.
   the monitor falls back to the profile's "No Change".
 
 `DeferredOutcomeClassifier` keeps an evaluated outcome with a report deferrable, because a
-report is not an effect, and `DeferredResolutionBuffer` hands the report to
-`TaskRunHistory::addResolvedBatch()` with the rest of the batch.
+report is not an effect. `DeferredResolutionBuffer` writes the report through
+`TaskRunHistory::addResolvedBatch()` as the file ends, so a run that is canceled keeps it, and it
+gathers only the live status messages of such files, which it sends a hundred at a time or every
+two seconds.
 
 ## Surfaces that show a per-file result
 

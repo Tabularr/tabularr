@@ -3512,6 +3512,12 @@ class FileTransfer
         }
     }
 
+    /** Whether a folder a file waits in holds its `.ignore` file already. */
+    public function waitingFolderIsMarked(string $directory): bool
+    {
+        return is_file(WindowsLongPath::forPhp($directory . DIRECTORY_SEPARATOR . WaitingFolders::IGNORE_FILE));
+    }
+
     /**
      * Writes the empty `.ignore` file into a folder a file waits in that has none, with the group and
      * mode its folder implies, and answers whether the folder has one now. Any other folder, a folder

@@ -136,7 +136,7 @@ class StagedOutputHolder
             CountFormatter::format($outputs),
             LogText::name(basename($sourcePath)),
         ), LogCategory::forClass(self::class));
-        $this->notifier->changed();
+        $this->notifier->changed($replaced === null ? [$stageResult->getValue()] : [$stageResult->getValue(), $replaced->id]);
 
         return $outcome;
     }
@@ -269,7 +269,7 @@ class StagedOutputHolder
             NameMark::fromStars('The install of staged output %d did not finish, so it waits in *Staged Files*, where *Accept* puts the rest in place.'),
             $stagedId,
         ), LogCategory::forClass(self::class));
-        $this->notifier->changed();
+        $this->notifier->changed([$stagedId]);
     }
 
     private function discard(ProcessOutcome $outcome, string $reason): ProcessOutcome

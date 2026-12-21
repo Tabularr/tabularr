@@ -436,7 +436,7 @@ final class RemoveNonEnglishAudioTest extends TestCase
         $result = $this->task([new MediaInfoAudio(streamOrder: 1, language: 'eng')])->processItem(new TaskRunFile('/library/Movie.mkv'));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('Every audio track is in English, Middle English, or Multiple languages', $result->getValue()->report?->summary);
+        self::assertSame('Every audio track is in English or Multiple languages', $result->getValue()->report?->summary);
     }
 
     /** All undetermined spellings follow the option even when omitted from the keep list. */

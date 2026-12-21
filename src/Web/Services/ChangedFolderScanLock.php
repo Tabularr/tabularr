@@ -17,7 +17,7 @@ use App\Config\AppDataRoot;
 class ChangedFolderScanLock
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'changed-folder-scan.lock';
+    public const string FILE_NAME = AppDataRoot::CHANGED_FOLDER_SCAN_LOCK;
 
     public function __construct(private readonly string $path) {}
 

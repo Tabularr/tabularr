@@ -24,7 +24,7 @@ use App\Core\Utils\ProcessUtils;
  */
 class EmbeddedTextExtractionLauncher
 {
-    public const string LOG_FILE = 'embedded-text-extract.log';
+    public const string LOG_FILE = AppDataRoot::EMBEDDED_TEXT_LOG;
 
     public function __construct(
         private readonly LoggerInterface $logger,

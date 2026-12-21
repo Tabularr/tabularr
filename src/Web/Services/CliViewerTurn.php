@@ -16,7 +16,7 @@ use App\Config\AppDataRoot;
 class CliViewerTurn
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'cli-viewer.lock';
+    public const string FILE_NAME = AppDataRoot::CLI_VIEWER_LOCK;
 
     /** @var resource|null Held while this process has the turn. */
     private $handle = null;

@@ -38,9 +38,9 @@ use Closure;
  */
 final readonly class WindowsTrayUpdate
 {
-    public const string FOLDER = 'tray';
+    public const string FOLDER = AppDataRoot::TRAY_UPDATE_FOLDER;
 
-    public const string REQUEST = 'request.txt';
+    public const string REQUEST = AppDataRoot::TRAY_UPDATE_REQUEST;
 
     /** How long a tray has to say it saw the request. Every tray looks every 5 seconds. */
     private const int ASK_SECONDS = 30;
@@ -178,7 +178,7 @@ final readonly class WindowsTrayUpdate
 
     public function folder(): string
     {
-        return $this->folder ?? AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'updates' . DIRECTORY_SEPARATOR . self::FOLDER;
+        return $this->folder ?? AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::UPDATES_FOLDER . DIRECTORY_SEPARATOR . self::FOLDER;
     }
 
     /** @return list<array{state: string, account: string, detail: string}> By file name, so two looks compare. */

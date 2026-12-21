@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Config\AppDataRoot;
+
 /**
  * The one place the names of the app's own scratch in the library are spelled, being the
  * output temp directory and the write probe's file.
@@ -31,7 +33,7 @@ final class TempDirectoryNames
      * every probe raises inotify events. The watcher must never read one as a change to the
      * library, because the file is gone before the scan it would schedule runs.
      */
-    public const string WRITE_PROBE_PREFIX = '.write-probe-';
+    public const string WRITE_PROBE_PREFIX = AppDataRoot::WRITE_PROBE_PREFIX;
 
     /** The start of a process's scratch folder in the Temp Directory, which its process token ends. */
     public const string SCRATCH_PREFIX = 'scratch-';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Services;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\ConfigSchema;
 use App\Config\Writing\ConfigJsonStore;
@@ -50,7 +51,7 @@ use App\Library\Libraries\Location\MediaLocationMover;
 final class LibrariesAndConnectionsStart
 {
     /** The file beside config.json that keeps config.json as it was when its libraries could not be imported. */
-    public const string KEPT_ASIDE_FILE = 'config.before-one-store.json';
+    public const string KEPT_ASIDE_FILE = AppDataRoot::CONFIG_BEFORE_ONE_STORE_FILE;
 
     public function __construct(
         private readonly Config $config,

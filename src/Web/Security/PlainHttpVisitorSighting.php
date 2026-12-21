@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 
@@ -19,7 +20,7 @@ use App\Core\Utils\Json;
 final readonly class PlainHttpVisitorSighting
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'plain-http-visitor.json';
+    public const string FILE_NAME = AppDataRoot::PLAIN_HTTP_VISITOR;
 
     public function __construct(
         private string $path,

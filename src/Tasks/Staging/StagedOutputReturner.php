@@ -147,7 +147,7 @@ class StagedOutputReturner
                 $this->directoryTools->pruneEmptyParents($source, $root);
             }
         }
-        $this->notifier->changed();
+        $this->notifier->changed([$staged->getValue()]);
         $this->notifier->skipChanged($output->taskKey, $output->mediaFileId, [$output->jobId]);
         $this->logger->info('Returned the rejected output of ' . LogText::path($output->sourcePath) . NameMark::fromStars(' to *Staged Files*.'), LogCategory::forClass(self::class));
 

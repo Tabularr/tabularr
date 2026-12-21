@@ -944,6 +944,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 | Jellyfin, Emby | `POST /Library/Media/Updated` with the changed folders of titles the server holds | The same work as the first Plex row | Library scan | Measured below. Neither server refreshed the metadata of any item it held, in any case. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with every folder of one library | Once at the end of a run, for each library that holds a folder the server reaches only through its whole library: a new, renamed, or deleted title folder, a title it never had, except for a change in place of its files, a file directly in the library's own folder, in Jellyfin a movie's folder, and in Emby a title folder that is another library's own folder, for the library that holds it | Library scan | One walk of the whole library, as the table below gives for each such folder, in place of one walk for each. |
 | Jellyfin, Emby | `POST /Library/Media/Updated` with the one folder of a library that is the changed title's folder or lies in it | Once at the end of a run, for a title's folder that is a library's own folder, whether the library has that folder alone or others too, where no other library holds the title, and for a new or renamed title folder and in Jellyfin a movie's folder also where another library holds it. A title folder that is gone and that another library holds is not asked for so, because the one library scan of that library reaches it | Library scan | Refreshed that one title and changed no other, for a series and a movie, also in a library whose other folder held 12 titles (lab guest 1580, 2026-12-20). |
+| Emby on Windows | `POST /Library/Media/Updated` with the folder of each title whose waiting folder got its first `.ignore` file | Once, ten minutes after the background runner's first start after an update from a version that wrote no `.ignore` file, to each Emby connection whose Emby Scan Requests include Tabularr's changes and whose `/System/Info` names Windows. Jellyfin, Plex, and Emby on another system are sent nothing, and a later start sends nothing | Library scan | Measured below the next table. Emby dropped each copy and refreshed the metadata of no item. |
 | Jellyfin, Emby | `POST /Items/{id}/Refresh?Recursive=true&MetadataRefreshMode=FullRefresh&ReplaceAllMetadata=false&ReplaceAllImages=false` | Set Episode Order in Media Servers and Look for New Orders, for the one series | Metadata refresh of one item with its seasons and episodes, which fills in what is missing and replaces nothing | That series alone: 4 NFS calls and 0.15 s of Jellyfin's time, 212 calls and 0.44 s of Emby's, and no item's metadata replaced. |
 
 Jellyfin 10.11.11 and Emby 4.9.5 were measured on lab guest 1377 on 2026-12-16 and 2026-12-17, in a
@@ -965,6 +966,24 @@ one. The evidence is in the private `verify/every-app-request-audit-2026-12-16/`
 | A deleted movie folder | The whole library, 7,259 calls | The whole library, 2,924 calls |
 | A file directly in the library's own folder, which Tabularr sends only as the one library scan of the whole library at the run's end | The whole library, 3,818 calls | The whole library, 4,704 calls |
 | Two new folders 1 s apart | One walk of the whole library, 3,941 calls | Two walks of the whole library, 8,173 calls |
+
+The library scan for the first `.ignore` files was measured on 2026-12-21 on lab guests 1618, Debian
+13 with Tabularr, Emby 4.10.3.0 for Linux, and a Samba 4.22 share, and 1625, Windows 11 with Emby
+4.10.3.0 reading that share, in a library of 43 series and a second library whose own folder is one of
+them. Tabularr before this change staged a copy in three series, and Emby for Windows listed each.
+Ten minutes after Tabularr with this change started, Emby for Windows was sent one library scan naming
+the three series folders and, because one of them is the second library's own folder, the library
+scan of the whole first library that Emby is sent for a title folder that is another library's own
+folder. Emby dropped the three copies 90 s later and
+kept every other file, and Emby on Linux was asked which system it runs on and sent nothing. A second
+start sent neither server anything in 12 minutes. A library scan sent as the `.ignore` file is written
+does not drop the copy: Windows holds a directory lease on the share's folder, Samba does not end it
+for a file written on the server's own disk, and a scan 91 s or 212 s after the file read the folder
+as it was, while a scan 271 s to 6 minutes after it, and a scan at once with Samba's directory leases
+off, dropped the copy. Before this change Tabularr named the folder `//host/share/Show`, which Emby
+for Windows matched to no folder it holds, so it scanned its whole library instead, and it now names
+it `\\host\share\Show`, as Windows does. The evidence is in the private
+`verify/staged-files-reads-only-what-changed-and-a-cancel-keeps-finished-files-2026-12-21/`.
 
 A library scan that found files gone was measured on lab guest 1521 on 2026-12-19, with Plex
 1.43.6, Jellyfin 10.11.11, and Emby 4.9.5, in a library of 112 movies and one of 22 series. Plex was

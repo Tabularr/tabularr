@@ -29,7 +29,7 @@ use App\Core\Utils\ProcessUtils;
 class BackgroundRestoreLauncher
 {
     /** The process's output, in the runtime directory, for a restore that fails before it can log. */
-    public const string LOG_FILE_NAME = 'background-restore.log';
+    public const string LOG_FILE_NAME = AppDataRoot::BACKGROUND_RESTORE_LOG;
 
     public function __construct(private readonly LoggerInterface $logger) {}
 

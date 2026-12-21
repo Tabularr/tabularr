@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/../vendor/autoload.php';
+
+use App\Config\AppDataRoot;
+use App\Core\Logging\LogOrigin;
+
+/**
+ * The list of the data root's names, {@see AppDataRoot::NAMES}, as the PowerShell table that
+ * `deploy/windows/installer/delete-data-root.ps1` deletes by.
+ *
+ * The script runs when the program files are gone, so it holds the table itself, between the two
+ * marker lines. `php tools/data-root-names.php` writes it there and `WindowsDataDeletionTest` holds
+ * the script to it.
+ */
+final class DataRootNamesTable
+{
+    public const string SCRIPT = __DIR__ . '/../deploy/windows/installer/delete-data-root.ps1';
+
+    public const string BEGIN = '# BEGIN the data root names, written by php tools/data-root-names.php from AppDataRoot::NAMES.';
+
+    public const string END = '# END the data root names.';
+
+    private function __construct() {}
+
+    /** The table and the two names beside it, between the marker lines. */
+    public static function render(): string
+    {
+        $lines = [self::BEGIN, '$TabularrDataKinds = @{'];
+        foreach (AppDataRoot::NAMES as $kind => $rule) {
+            $entries = [];
+            $files = self::filesRegex($rule);
+            if ($files !== null) {
+                $entries[] = 'Files = ' . self::quote($files);
+            }
+            $own = [];
+            $dirs = [];
+            foreach ($rule['folders'] ?? [] as $folder => $folderKind) {
+                if (preg_match('/[{(\[\\\\]/', $folder) === 1) {
+                    $dirs[] = '@(' . self::quote(AppDataRoot::regexOf($folder)) . ', ' . self::quote($folderKind) . ')';
+                } else {
+                    $own[] = self::quote($folder) . ' = ' . self::quote($folderKind);
+                }
+            }
+            if ($own !== []) {
+                $entries[] = 'Own = @{ ' . implode('; ', $own) . ' }';
+            }
+            if ($dirs !== []) {
+                $entries[] = 'Dirs = @(' . (count($dirs) === 1 ? ', ' : '') . implode(', ', $dirs) . ')';
+            }
+            if (($rule['logs'] ?? false) === true) {
+                $entries[] = 'Log = $true';
+            }
+            if (($rule['alone'] ?? false) === true) {
+                $entries[] = 'Alone = $true';
+            }
+            if (isset($rule['needs'])) {
+                $entries[] = 'Needs = ' . self::quote($rule['needs']);
+            }
+            if (isset($rule['record'])) {
+                $entries[] = 'Record = ' . self::quote($rule['record']);
+            }
+            $lines[] = '    ' . self::quote($kind) . ' = @{' . ($entries === [] ? '' : ' ' . implode('; ', $entries) . ' ') . '}';
+        }
+        $lines[] = '}';
+        $lines[] = '$TabularrWriteProbe = ' . self::quote(AppDataRoot::regexOf(AppDataRoot::WRITE_PROBE));
+        $names = array_map(static fn(string $log): string => self::quote(basename($log, '.log')), [...LogOrigin::APPLICATION_NAMES, ...AppDataRoot::RETIRED_LOGS]);
+        $lines[] = '$TabularrLogNames = @(' . implode(', ', $names) . ')';
+        $lines[] = self::END;
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    /** The script with its table replaced by {@see render()}, or null when its marker lines are missing. */
+    public static function written(string $script): ?string
+    {
+        $begin = strpos($script, self::BEGIN);
+        $end = strpos($script, self::END);
+        if ($begin === false || $end === false || $end < $begin) {
+            return null;
+        }
+
+        return substr($script, 0, $begin) . self::render() . substr($script, $end + strlen(self::END) + 1);
+    }
+
+    /**
+     * The regular expression a file's whole name matches in a kind of folder, or null for a kind
+     * that holds no file of its own.
+     *
+     * @param array{files?: list<string>, siblings?: list<string>} $rule
+     */
+    public static function filesRegex(array $rule): ?string
+    {
+        $files = $rule['files'] ?? [];
+        if ($files === []) {
+            return null;
+        }
+        $regex = '(' . implode('|', array_map(AppDataRoot::regexOf(...), $files)) . ')';
+        $siblings = $rule['siblings'] ?? [];
+
+        return $siblings === [] ? $regex : $regex . '(' . implode('|', array_map(AppDataRoot::regexOf(...), $siblings)) . ')?';
+    }
+
+    private static function quote(string $text): string
+    {
+        return "'" . str_replace("'", "''", $text) . "'";
+    }
+}

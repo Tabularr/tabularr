@@ -20,7 +20,7 @@ use App\Core\Files\PrivateDataFile;
 final readonly class WaveformReadLock
 {
     /** The folder of the lock files inside the runtime directory. */
-    public const string FOLDER = 'waveform-locks';
+    public const string FOLDER = AppDataRoot::WAVEFORM_LOCKS_FOLDER;
 
     /** @param string|null $runtimeDir the runtime directory, or null for the data root's own */
     public function __construct(private ?string $runtimeDir = null) {}

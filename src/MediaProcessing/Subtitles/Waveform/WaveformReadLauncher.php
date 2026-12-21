@@ -32,7 +32,7 @@ class WaveformReadLauncher
     public const string SCRIPT_NAME = 'waveform-read';
 
     /** The reads' raw stdout, under the runtime directory, capped by the log housekeeping. */
-    public const string LOG_FILE = 'waveform-read.log';
+    public const string LOG_FILE = AppDataRoot::WAVEFORM_READ_LOG;
 
     /**
      * The arguments after the script's path. `cli_boot()` refuses an option it does not know, so a

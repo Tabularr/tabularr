@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
+
 /**
  * Makes one process at a time move a database file aside while the start is held.
  *
@@ -16,7 +18,7 @@ namespace App\Core\Database;
 final readonly class DatabaseRecoveryLock
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'database-recovery.lock';
+    public const string FILE_NAME = AppDataRoot::DATABASE_RECOVERY_LOCK;
 
     public function __construct(private string $path) {}
 

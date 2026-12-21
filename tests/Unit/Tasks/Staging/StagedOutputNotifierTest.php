@@ -45,6 +45,26 @@ final class StagedOutputNotifierTest extends TestCase
         self::assertSame([true, true], [$lookup->isHandled(), $publication->isHandled()]);
     }
 
+    /** A change that knows its rows names them, each once, and one that does not names none. */
+    public function testAChangeNamesTheRowsItChangedEachOnce(): void
+    {
+        $repository = self::createStub(StagedOutputRepository::class);
+        $repository->method('countWaiting')->willReturn(Result::successWithInt(4));
+        $sent = [];
+        $publisher = self::createStub(MercurePublisher::class);
+        $publisher->method('publishEvent')->willReturnCallback(static function (string $topic, MercureEvent $event) use (&$sent): Result {
+            $sent[] = $event->toArray()['ids'] ?? null;
+
+            return Result::success('Published.');
+        });
+        $notifier = new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger()));
+
+        $notifier->changed([7, 9, 7]);
+        $notifier->changed();
+
+        self::assertSame([[7, 9], null], $sent);
+    }
+
     /** A run that leaves no output partly in place ends without a message here. */
     public function testOnlyTheEndOfARunThatLeftAnInstallUnfinishedIsPublished(): void
     {

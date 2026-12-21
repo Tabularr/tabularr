@@ -4539,6 +4539,15 @@ final class ScannedFilePipelineTest extends TestCase
             ),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
+            new \App\Library\Cleanup\MissingFilesMarkedInTurns(
+                $this->writeTransaction,
+                $this->snapshotRepository,
+                $this->history,
+                $this->regenerableCleaner,
+                new \App\Core\Database\WriteLockTurns(new \App\Core\Utils\SystemMonotonicClock()),
+                new ResultHandler($this->logger),
+                $this->logger,
+            ),
             $this->mediaFileReleaseRepository,
             $this->volumeSettleWait ?? new \App\Library\Scanner\VolumeSettleWait(
                 false,

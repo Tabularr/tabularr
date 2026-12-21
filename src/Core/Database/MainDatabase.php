@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
@@ -26,7 +27,7 @@ use App\Core\Utils\MonotonicClock;
 class MainDatabase implements MainConnection, SqlitePageCacheReporter, SqliteMemoryReleaser, ReplaceableDatabase, RecoverableConnection, PageCacheCeiling
 {
     /** The file name under the database directory when no define names another. */
-    public const string DEFAULT_FILE_NAME = 'tabularr.db';
+    public const string DEFAULT_FILE_NAME = AppDataRoot::MAIN_DATABASE;
 
     /** The `--define` key that names another file, as in `tabularr.db-file=custom.db`. */
     public const string FILE_NAME_DEFINE = 'tabularr.db-file';

@@ -28,7 +28,7 @@ use App\Core\Utils\Json;
  */
 final class MediaLocationMoveJournal
 {
-    public const string FILE_NAME = 'media-location-move.json';
+    public const string FILE_NAME = AppDataRoot::MEDIA_LOCATION_MOVE;
 
     /** @var resource|null Held from {@see begin()} to {@see end()}. */
     private $handle = null;

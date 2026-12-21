@@ -27,6 +27,15 @@ final readonly class OwedFileRecordRepository
 {
     private const string COLUMNS = 'subject_id, source, subject_path, detail';
 
+    /**
+     * The index a read of one path seeks. The ledger is a queue that is empty most of the time, so the
+     * statistics SQLite keeps for it are often those of a table of one row, and on them SQLite would read
+     * the rows of the reason in the order of their IDs, to save sorting the one row it expects. A run
+     * reads one path for each file it renames, so without the index each read goes through every record
+     * the run wrote before it: 5.2 ms a file, and 279 seconds of a move of 51,791 files on a lab copy.
+     */
+    private const string PATH_INDEX = 'idx_scan_owed_work_items_path';
+
     private SqliteStatementRunner $runner;
 
     private SqliteConnection $db;
@@ -130,7 +139,7 @@ final readonly class OwedFileRecordRepository
      */
     public function at(string $path): Result
     {
-        $rows = $this->read('AND subject_path = :path', [':path' => [$path, SQLITE3_TEXT]]);
+        $rows = $this->read('AND subject_path = :path', [':path' => [$path, SQLITE3_TEXT]], self::PATH_INDEX);
         if ($rows->isFailure()) {
             return $rows;
         }
@@ -142,13 +151,14 @@ final readonly class OwedFileRecordRepository
 
     /**
      * @param array<string, array{mixed, int}> $params
+     * @param string $index the index the read must seek, empty to leave the choice to SQLite
      * @return Result<list<OwedFileRecord>>
      */
-    private function read(string $where, array $params): Result
+    private function read(string $where, array $params, string $index = ''): Result
     {
-        /* sql-identifier: the two conditions are constants of this class with bound values */
+        /* sql-identifier: the two conditions and the index are constants of this class with bound values */
         $rows = $this->runner->fetchAll(
-            'SELECT ' . self::COLUMNS . ' FROM scan_owed_work_items WHERE reason = :reason ' . $where . ' ORDER BY subject_id',
+            'SELECT ' . self::COLUMNS . ' FROM scan_owed_work_items' . ($index === '' ? '' : ' INDEXED BY ' . $index) . ' WHERE reason = :reason ' . $where . ' ORDER BY subject_id',
             [':reason' => [OwedWorkLedger::FILE_RECORD, SQLITE3_TEXT]] + $params,
             'read the records of renamed files',
             LogCategory::forClass(self::class),

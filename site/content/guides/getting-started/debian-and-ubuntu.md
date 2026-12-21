@@ -320,7 +320,7 @@ Then `sudo apt upgrade` installs the new version and keeps your data.
 
 ## Remove it
 
-`sudo apt remove tabularr` removes Tabularr. `sudo apt purge tabularr` removes its service settings as well. Both keep `/var/lib/tabularr`, because it holds your library database and settings, and a later install picks it up again. Each command ends by naming that folder and the command that deletes it. Your library files are never touched.
+`sudo apt remove tabularr` removes Tabularr. `sudo apt purge tabularr` removes its service settings as well. Both keep `/var/lib/tabularr`, because it holds your library database, settings, logs, and the tools Tabularr downloaded, and a later install picks it up again. Each command ends by naming that folder and the command that deletes it. Your library files are never touched.
 
 ```console title="Delete the data as well"
 $ sudo rm -r /var/lib/tabularr

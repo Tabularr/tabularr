@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\AppDataRoot;
 use App\Core\AppVersion;
 use App\Core\Diagnostics\ProcessRole;
 use App\Core\Logging\LogCategory;
@@ -35,8 +36,6 @@ use App\Tasks\Execution\Models\TaskDefinition;
  */
 final class TaskDefinitionCache
 {
-    private const string FILE_PREFIX = 'task-definitions-';
-
     /** The files besides the user tasks' own whose code shapes a definition. */
     private const array SHAPING_FILES = [
         __DIR__ . '/TaskRegistry.php',
@@ -164,7 +163,7 @@ final class TaskDefinitionCache
     /** The file of this program folder. */
     private function path(): string
     {
-        return rtrim($this->runtimeDir, '/\\') . '/' . self::FILE_PREFIX . substr(hash('xxh128', $this->programDir), 0, 12) . '.ser';
+        return rtrim($this->runtimeDir, '/\\') . '/' . AppDataRoot::name(AppDataRoot::TASK_DEFINITIONS_CACHE, substr(hash('xxh128', $this->programDir), 0, 12));
     }
 
     /**

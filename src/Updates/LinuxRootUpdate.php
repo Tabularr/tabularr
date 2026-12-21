@@ -204,7 +204,7 @@ final readonly class LinuxRootUpdate
 
     private function ownRequestFile(): string
     {
-        return $this->ownRequest ?? AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'updates' . DIRECTORY_SEPARATOR . 'root-update-request';
+        return $this->ownRequest ?? AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::UPDATES_FOLDER . DIRECTORY_SEPARATOR . AppDataRoot::ROOT_UPDATE_REQUEST;
     }
 
     /** @return array{state: string, detail: string, token: string}|null */

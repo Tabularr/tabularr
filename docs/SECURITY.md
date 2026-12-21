@@ -3339,7 +3339,9 @@ reads its secrets from the data root, so no other account may change either.
 the uninstaller, elevated, once the app is gone.
 
 - It deletes a file whose folder and name are Tabularr's, from one table, and a folder only once it
-  is empty. Anything else stays, so a data root that leads to a folder other programs use loses
+  is empty. The table is the list of the data root's names, `AppDataRoot::NAMES`, which every writer
+  takes its name from and `php tools/data-root-names.php` writes into the script, so a new name
+  reaches the deletion with the writer that adds it. Anything else stays, so a data root that leads to a folder other programs use loses
   nothing of theirs. `tasks` and `scripts` are the user's. A log is Tabularr's by its name and how
   its first line starts, also in a compressed one, and a tool folder by the record its install
   wrote.

@@ -21,7 +21,7 @@ use App\Config\SettingsRegistry;
  */
 final class MigrationRunnerStartClaim
 {
-    public const string FILE_NAME = 'migration-runner.started';
+    public const string FILE_NAME = AppDataRoot::MIGRATION_RUNNER_STARTED;
 
     public function __construct(
         private readonly string $path,
