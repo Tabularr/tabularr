@@ -21,7 +21,7 @@ use App\Connections\Servarr\Models\ServarrContext;
  * between them ({@see \App\Config\Model\PathMapper}), and every route they name is
  * tried ({@see \App\MediaManager\Repositories\MediaManagerSatelliteRepository::findTitleIdAmongFilePaths()}).
  * Without that translation a mismatch makes every album fail to match rather than
- * erroring. {@see \App\Connections\Servarr\Services\ServarrSyncService::syncLidarrArtists()} warns when
+ * erroring. {@see \App\Connections\Servarr\Sync\LidarrSyncAdapter::syncLidarrArtists()} warns when
  * an artist's track files all miss, which is the signal to check the mappings.
  *
  * `GET /trackfile` with no params answers 400, so this is always per-artist. Each file

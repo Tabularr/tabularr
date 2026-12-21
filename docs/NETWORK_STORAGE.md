@@ -801,7 +801,7 @@ existing server shows no such step.
 | Which media servers hold a path the dialog names | `App\Web\Services\MediaServerFolderCheck` |
 | Which library paths a new media server holds, and adding it to them | `MediaServerFolderCheck::forConnection()`, then `LibrariesAndConnectionsSave::addMediaServerToPaths()` |
 | Whether a Web URL leads to the right service | `App\Web\Services\WebUrlIdentityProbe` (advisory) beside `WebUrlValidator` (blocking) |
-| Matching a Sonarr/Radarr file to yours | `ServarrSyncService::syncFiles()` then `MediaManagerSatelliteRepository::findMediaFileIdAmongPaths()` |
+| Matching a Sonarr/Radarr file to yours | `ServarrFileSync::syncFiles()` then `MediaManagerSatelliteRepository::findMediaFileIdAmongPaths()` |
 | Saying a connection matched no files | `ServarrSyncService::warnIfNoFileMatched()` |
 | Saying a media server overlapped nothing | `App\MediaServer\Support\MediaServerOverlapDiagnostic` |
 | Reading a path past `MAX_PATH` with an external tool | `App\Core\Process\WindowsLongPath` |

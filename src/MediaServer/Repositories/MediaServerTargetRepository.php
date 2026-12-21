@@ -94,7 +94,7 @@ class MediaServerTargetRepository
      * downstream.
      *
      * The check runs before the query for the reason it does in
-     * {@see \App\Connections\Servarr\Services\ServarrSyncService::syncFiles()}: the row is not going to
+     * {@see \App\Connections\Servarr\Sync\ServarrFileSync::syncFiles()}: the row is not going to
      * be written, so its id is not worth a round trip.
      *
      * @return array{media_file_id: int, media_title_id: int, media_entry_ids: list<int>, primary_media_entry_id: int|null, media_volume_id: int|null}|null

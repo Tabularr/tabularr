@@ -710,7 +710,7 @@ folder name, by the record of the import that wrote its files, or by its path. A
 optional. A library whose folders carry none matches a new title through the service's history
 or by path, and from then on each title is found by its stored ID.
 
-A scan's sync pass decides for each title alone, in `ServarrSyncService::processTitles()`.
+A scan's sync pass decides for each title alone, in `ServarrItemReconcile`, the reconcile Sonarr and Radarr share.
 
 | Step | Source | Accepted when |
 |---|---|---|

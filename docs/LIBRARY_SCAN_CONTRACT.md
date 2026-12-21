@@ -2587,7 +2587,7 @@ After the walk, `settleUnanswered()` answers the titles still unplaced:
 A plain scan never asks Lidarr again about a folder it answered within the TTL, so the cost of a
 full sweep recurs at most once per TTL. Refreshing those answers is Scan & Update's job, and the
 rule rides on one negation at the single `resolve()` call site in
-`ServarrSyncService::syncLidarrArtists()`:
+`LidarrSyncAdapter::syncLidarrArtists()`:
 
 ```php
 bypassCache: !$restrictToRequestedTitles,
