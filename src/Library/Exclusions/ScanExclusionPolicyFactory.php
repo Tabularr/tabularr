@@ -244,8 +244,9 @@ class ScanExclusionPolicyFactory
         $isOnlyList = $key === self::KEY_INDEX_ONLY_EXTENSIONS || $key === self::KEY_ENRICH_ONLY_EXTENSIONS;
 
         $this->logger->warning(sprintf(
-            '%s references unknown extension group(s): %s. %s',
+            '%s references unknown %s: %s. %s',
             $key,
+            CountFormatter::noun(count(array_unique($unknownGroups)), 'extension group', 'extension groups'),
             implode(', ', array_unique($unknownGroups)),
             $isOnlyList
                 ? 'They add no extensions, so this only-list does not narrow anything.'

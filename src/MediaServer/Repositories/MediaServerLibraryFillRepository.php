@@ -16,6 +16,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LibraryOfPathSql;
@@ -293,7 +294,7 @@ class MediaServerLibraryFillRepository
             return $cleared;
         }
 
-        return Result::successWithInt($deleted, 'Forgot ' . $deleted . ' media-server library fill(s).', LogLevel::Debug);
+        return Result::successWithInt($deleted, 'Forgot ' . CountFormatter::withNoun($deleted, 'media-server library fill', 'media-server library fills') . '.', LogLevel::Debug);
     }
 
     /**
@@ -639,7 +640,7 @@ class MediaServerLibraryFillRepository
             return $cleared;
         }
 
-        return Result::successWithInt($written, 'Recorded ' . $written . ' settled media-server librar(ies).', LogLevel::Debug);
+        return Result::successWithInt($written, 'Recorded ' . CountFormatter::withNoun($written, 'settled media-server library', 'settled media-server libraries') . '.', LogLevel::Debug);
     }
 
     /**

@@ -456,7 +456,7 @@ final class InotifyWaitProcessTest extends TestCase
         $result = $process->start();
         self::assertTrue($result->isSuccess());
         self::assertSame(LogLevel::Info, $result->getLogLevel());
-        self::assertSame('Filesystem monitoring started for 1 folder(s).', $result->getMessage());
+        self::assertSame('Filesystem monitoring started for 1 folder.', $result->getMessage());
         self::assertSame([
             0 => ['file', '/dev/null', 'r'],
             1 => ['pipe', 'w'],

@@ -9,6 +9,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\ReleaseFile;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 
 /**
@@ -160,7 +161,7 @@ final class UpdateManifestParser
 
         return Result::successWithObject(
             new UpdateManifest($schema, $releases),
-            'Parsed ' . count($releases) . ' channel(s).',
+            'Parsed ' . CountFormatter::withNoun(count($releases), 'channel', 'channels') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

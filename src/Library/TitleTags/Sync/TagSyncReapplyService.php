@@ -107,7 +107,7 @@ final readonly class TagSyncReapplyService
 
             return Result::successWithArray(
                 ['changed' => $changed, 'name_conflicts' => $nameConflicts],
-                sprintf('Reapplied sync options to %s tag(s).', CountFormatter::format($changed)),
+                sprintf('Reapplied sync options to %s.', CountFormatter::withNoun($changed, 'tag', 'tags')),
             );
         });
 

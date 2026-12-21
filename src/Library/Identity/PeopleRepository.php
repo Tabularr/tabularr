@@ -21,6 +21,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\MediaInfo\Parsing\MultiValueSplitter;
@@ -1611,7 +1612,7 @@ class PeopleRepository
         $total = $this->db->changes();
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' unreferenced people row(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'unreferenced people row', 'unreferenced people rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);

@@ -119,7 +119,7 @@ class TaskCatalogTable
             return Result::databaseFailure('Could not rewrite runtime.tasks: ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
 
-        $this->logger->debug('runtime.tasks rewritten with ' . CountFormatter::format(count($wanted)) . ' task(s).', LogCategory::forClass(self::class));
+        $this->logger->debug('runtime.tasks rewritten with ' . CountFormatter::withNoun(count($wanted), 'task', 'tasks') . '.', LogCategory::forClass(self::class));
         return Result::successWithInt(count($wanted), 'runtime.tasks rewritten.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

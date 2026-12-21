@@ -173,8 +173,8 @@ final class MediaServerScopeDispatch
                     $itemCount,
                     self::STRATEGY_SPLIT,
                     sprintf(
-                        '%s unresolved title(s), at least one without a canonical path — walking the full scope',
-                        CountFormatter::format($unresolvedCount),
+                        '%s, at least one without a canonical path — walking the full scope',
+                        CountFormatter::withNoun($unresolvedCount, 'unresolved title', 'unresolved titles'),
                     ),
                     $targetedMs,
                     $walkMs,
@@ -191,7 +191,7 @@ final class MediaServerScopeDispatch
             $unresolvedCount,
             $itemCount,
             self::STRATEGY_SPLIT,
-            sprintf('%s unresolved title(s) — walking only the libraries covering them', CountFormatter::format($unresolvedCount)),
+            sprintf('%s — walking only the libraries covering them', CountFormatter::withNoun($unresolvedCount, 'unresolved title', 'unresolved titles')),
             $targetedMs,
             $walkMs,
         );

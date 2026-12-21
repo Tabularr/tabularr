@@ -143,8 +143,8 @@ final class UnlistedFileRescans
         }
 
         $this->logger->verbose(sprintf(
-            'Asked for a rescan of %s title(s) whose changed file a media manager did not list, %d per run: %s.',
-            CountFormatter::format(count($asked)),
+            'Asked for a rescan of %s whose changed file a media manager did not list, %d per run: %s.',
+            CountFormatter::withNoun(count($asked), 'title', 'titles'),
             $cap,
             implode(', ', $asked),
         ), LogCategory::forClass(self::class));

@@ -111,10 +111,11 @@ final class PerfTrace
         foreach ($segments as $name => $sec) {
             $callCount = self::$calls[$name] ?? 0;
             $lines[] = sprintf(
-                '[Perf] %-24s %9.3fs %8s call(s)  avg %9.4fms',
+                '[Perf] %-24s %9.3fs %8s %-5s  avg %9.4fms',
                 $name,
                 $sec,
                 CountFormatter::format($callCount),
+                CountFormatter::noun($callCount, 'call', 'calls'),
                 $callCount > 0 ? ($sec * 1000 / $callCount) : 0.0,
             );
         }

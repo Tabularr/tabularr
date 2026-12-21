@@ -395,7 +395,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             );
         }
 
-        return MediaServerLibraryListing::identified($run, $libraries, 'Listed ' . count($libraries) . ' Plex section(s).');
+        return MediaServerLibraryListing::identified($run, $libraries, 'Listed ' . CountFormatter::withNoun(count($libraries), 'Plex section', 'Plex sections') . '.');
     }
 
     /**
@@ -1297,10 +1297,10 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         if ($unknown > 0) {
             $this->note(sprintf(
-                'section "%s": %s of %s album(s) in scope have no Plex ID from the change feed or an earlier read, so the albums are read by artist folder.',
+                'section "%s": %s of %s in scope have no Plex ID from the change feed or an earlier read, so the albums are read by artist folder.',
                 $library->label,
                 CountFormatter::format($unknown),
-                CountFormatter::format(count($expected)),
+                CountFormatter::withNoun(count($expected), 'album', 'albums'),
             ));
 
             return false;
@@ -1310,9 +1310,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $this->resultHandler->log($probe, __METHOD__);
         if ($probe->isFailure() || self::foreignAlbum($probe->getValue()['items'], $asked) !== null || ($probe->getValue()['items'] === [] && $chunks[0] !== [])) {
             $this->note(sprintf(
-                'section "%s": Plex did not answer the read of %s album(s) by ID with those albums alone, so the albums are read by artist folder.',
+                'section "%s": Plex did not answer the read of %s by ID with those albums alone, so the albums are read by artist folder.',
                 $library->label,
-                CountFormatter::format(count($asked)),
+                CountFormatter::withNoun(count($asked), 'album', 'albums'),
             ), LogLevel::Info);
 
             return false;
@@ -1362,9 +1362,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $missing = array_diff_key($asked, $answered);
         if ($foreign !== null || $missing !== []) {
             $this->note(sprintf(
-                'section "%s": Plex answered the read of %s album(s) by ID with %s, so the albums are read by artist folder.',
+                'section "%s": Plex answered the read of %s by ID with %s, so the albums are read by artist folder.',
                 $library->label,
-                CountFormatter::format(count($asked)),
+                CountFormatter::withNoun(count($asked), 'album', 'albums'),
                 $foreign !== null ? 'a track of an album not asked for' : CountFormatter::withNoun(count($missing), 'album', 'albums') . ' left out',
             ), LogLevel::Info);
 
@@ -1381,12 +1381,12 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         $run->stats->incrementSectionsFresh();
         $this->note(sprintf(
-            'section "%s": the read of %s album(s) by their Plex IDs in %s request(s) covered %s of %s album(s), with no walk.%s',
+            'section "%s": the read of %s by their Plex IDs in %s covered %s of %s, with no walk.%s',
             $library->label,
-            CountFormatter::format(count($asked)),
-            CountFormatter::format(count($chunks)),
+            CountFormatter::withNoun(count($asked), 'album', 'albums'),
+            CountFormatter::withNoun(count($chunks), 'request', 'requests'),
             CountFormatter::format(count($expected) - count($missingTitles)),
-            CountFormatter::format(count($expected)),
+            CountFormatter::withNoun(count($expected), 'album', 'albums'),
             self::sample(' Not listed yet: ', $missingTitles),
         ), LogLevel::Info);
 
@@ -1452,9 +1452,9 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         if (count($scoped['folders']) > SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS) {
             $this->note(sprintf(
-                'section "%s": %s artist folder(s) in scope exceed the scoped-pass bound of %d, so the section is walked.',
+                'section "%s": %s in scope exceed the scoped-pass bound of %d, so the section is walked.',
                 $library->label,
-                CountFormatter::format(count($scoped['folders'])),
+                CountFormatter::withNoun(count($scoped['folders']), 'artist folder', 'artist folders'),
                 SettingsRegistry::MEDIASERVER_MAX_SCOPED_MUSIC_ARTISTS,
             ));
             return false;
@@ -1532,11 +1532,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
         }
         $run->stats->incrementSectionsFresh();
         $this->note(sprintf(
-            'section "%s": the read of %s artist folder(s) covered %s of %s album(s), with no walk.%s',
+            'section "%s": the read of %s covered %s of %s, with no walk.%s',
             $library->label,
-            CountFormatter::format(count($scoped['folders'])),
+            CountFormatter::withNoun(count($scoped['folders']), 'artist folder', 'artist folders'),
             CountFormatter::format(count($expected) - count($missing)),
-            CountFormatter::format(count($expected)),
+            CountFormatter::withNoun(count($expected), 'album', 'albums'),
             self::sample(' Not listed yet: ', $missing),
         ), LogLevel::Info);
         if (count($missing) > ListWords::LISTED) {

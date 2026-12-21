@@ -129,7 +129,7 @@ final class StylePresetCheck
 
         return Result::successWithArray(
             ['config' => ['version' => UiPreset::STYLE_VERSION, 'styles' => $styles], 'notes' => $notes],
-            'Checked ' . count($styles) . ' style(s).',
+            'Checked ' . CountFormatter::withNoun(count($styles), 'style', 'styles') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

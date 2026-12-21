@@ -20,6 +20,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerWebhookReaders;
@@ -491,7 +492,7 @@ class TriggerRepository
             $names[$id] = RowCast::string($row['name'] ?? null);
         }
 
-        return Result::successWithArray($names, 'Turned off ' . count($names) . ' trigger(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($names, 'Turned off ' . CountFormatter::withNoun(count($names), 'trigger', 'triggers') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

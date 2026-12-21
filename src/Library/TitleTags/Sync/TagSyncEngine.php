@@ -181,7 +181,7 @@ final class TagSyncEngine
         return Result::successWithObject(
             TagSyncApplied::of($plan, $linkIds, $added, $removed),
             sprintf(
-                'Synced tags of %s: %s created, %s linked by name, %s for review, %s skipped, %s renamed, %s deleted there%s; +%d assignment(s).',
+                'Synced tags of %s: %s created, %s linked by name, %s for review, %s skipped, %s renamed, %s deleted there%s; +%s.',
                 LogText::name($connection->name),
                 CountFormatter::format($counts['created']),
                 CountFormatter::format($counts['linked']),
@@ -190,7 +190,7 @@ final class TagSyncEngine
                 CountFormatter::format($counts['renamed']),
                 CountFormatter::format($counts['remote_deleted']),
                 $counts['archived_in_use'] > 0 ? ', ' . TagSyncPlan::archivedInUseClause($counts['archived_in_use']) : '',
-                $added,
+                CountFormatter::withNoun($added, 'assignment', 'assignments'),
             ),
             array_sum($counts) === 0 && $added === 0 && $removed === 0 ? LogLevel::Debug : LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::CATEGORY));

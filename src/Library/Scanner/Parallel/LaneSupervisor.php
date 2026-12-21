@@ -613,7 +613,7 @@ final class LaneSupervisor
                 // Only the running lanes stalled. The queue keeps its lanes, the next drain
                 // starts them in their place, and each gets a full window of its own.
                 $this->logger->warning(sprintf(
-                    'No lane progress for %s. Terminating the running lane(s)%s.',
+                    'No lane progress for %s. Terminating the running lanes%s.',
                     DurationFormatter::words((int) SettingsRegistry::SCAN_LANE_STALL_TIMEOUT_SECONDS),
                     $this->queued === [] ? '' : ', and the queued ones start in their place',
                 ), LogCategory::forClass(self::class));

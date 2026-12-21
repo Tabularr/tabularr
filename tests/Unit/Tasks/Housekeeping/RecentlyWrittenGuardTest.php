@@ -151,7 +151,7 @@ final class RecentlyWrittenGuardTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(4, $result->getValue());
-        self::assertSame('Removed 4 retired artifact(s).', $result->getMessage());
+        self::assertSame('Removed 4 retired artifacts.', $result->getMessage());
         self::assertDirectoryDoesNotExist($this->root . '/runtime/scheduler');
         self::assertDirectoryDoesNotExist($this->root . '/runtime/watcher');
         self::assertFileDoesNotExist($schedulerLog);
@@ -217,8 +217,8 @@ final class RecentlyWrittenGuardTest extends TestCase
         self::assertSame($kept ? 0 : 1, $result->getValue());
         self::assertSame(
             $kept
-                ? 'Deleted 0 expired session file(s); 1 still active.'
-                : 'Deleted 1 expired session file(s); 0 still active.',
+                ? 'Deleted 0 expired session files; 1 still active.'
+                : 'Deleted 1 expired session file; 0 still active.',
             $result->getMessage(),
         );
         $kept ? self::assertFileExists($session) : self::assertFileDoesNotExist($session);
@@ -243,7 +243,7 @@ final class RecentlyWrittenGuardTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(3, $result->getValue());
-        self::assertSame('Deleted 3 expired session file(s); 2 still active.', $result->getMessage());
+        self::assertSame('Deleted 3 expired session files; 2 still active.', $result->getMessage());
     }
 
     /**
@@ -258,7 +258,7 @@ final class RecentlyWrittenGuardTest extends TestCase
         $result = $this->sessionSweeper()->run();
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('Deleted 0 expired session file(s); 0 still active.', $result->getMessage());
+        self::assertSame('Deleted 0 expired session files; 0 still active.', $result->getMessage());
     }
 
     /** No session directory at all is its own answer, not an empty sweep. */

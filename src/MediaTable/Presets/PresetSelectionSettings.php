@@ -7,6 +7,7 @@ namespace App\MediaTable\Presets;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
 
@@ -229,7 +230,7 @@ final class PresetSelectionSettings
         /** @var Result<array{value: string, preset_names: list<string>}> $result */
         $result = Result::successWithArray(
             ['value' => $sentinel, 'preset_names' => $names],
-            'Translated ' . $key . ' to ' . count($names) . ' name(s).',
+            'Translated ' . $key . ' to ' . CountFormatter::withNoun(count($names), 'name', 'names') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;
@@ -292,7 +293,7 @@ final class PresetSelectionSettings
         /** @var Result<array{value: ?string, missing: list<string>}> $result */
         $result = Result::successWithArray(
             ['value' => $ids === [] ? null : implode(',', $ids), 'missing' => array_values(array_unique($missing))],
-            'Resolved ' . count($ids) . ' of ' . count($names) . ' name(s) for ' . $key . '.',
+            'Resolved ' . count($ids) . ' of ' . CountFormatter::withNoun(count($names), 'name', 'names') . ' for ' . $key . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;

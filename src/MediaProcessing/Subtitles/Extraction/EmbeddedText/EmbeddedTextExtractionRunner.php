@@ -136,8 +136,8 @@ final class EmbeddedTextExtractionRunner
         }
 
         $this->logger->verbose(sprintf(
-            'Extracted %s subtitle track(s) of media_file_id=%d in %.1f s.',
-            CountFormatter::format(count($tracks)),
+            'Extracted %s of media_file_id=%d in %.1f s.',
+            CountFormatter::withNoun(count($tracks), 'subtitle track', 'subtitle tracks'),
             $key->mediaFileId,
             $this->monotonicClock->now() - $started,
         ), LogCategory::forClass(self::class));

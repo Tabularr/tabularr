@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
@@ -83,7 +84,7 @@ class MountPointRecord
             $written++;
         }
 
-        return Result::successWithInt($written, 'Recorded ' . $written . ' mount point(s).', LogLevel::Debug);
+        return Result::successWithInt($written, 'Recorded ' . CountFormatter::withNoun($written, 'mount point', 'mount points') . '.', LogLevel::Debug);
     }
 
     /**
@@ -108,7 +109,7 @@ class MountPointRecord
             $removed++;
         }
 
-        return Result::successWithInt($removed, 'Forgot ' . $removed . ' mount point(s).', LogLevel::Debug);
+        return Result::successWithInt($removed, 'Forgot ' . CountFormatter::withNoun($removed, 'mount point', 'mount points') . '.', LogLevel::Debug);
     }
 
     /**

@@ -158,12 +158,12 @@ class ParallelEnrichmentCoordinator
                     // This line lands in the job log as the answer to why a scan did not
                     // parallelize, so it spells the two cases in words and keeps the
                     // measurements that let a reader check the verdict.
-                    '%s (mediainfo=%s file(s), scope=%s title(s), %s)',
+                    '%s (mediainfo=%s, scope=%s, %s)',
                     $sizable === 0
                         ? 'no workstream was big enough to be worth a second process'
                         : 'only one workstream was big enough to be worth a second process',
-                    CountFormatter::format(count($pendingMediaInfoIds)),
-                    CountFormatter::format($satelliteScopeSize),
+                    CountFormatter::withNoun(count($pendingMediaInfoIds), 'file', 'files'),
+                    CountFormatter::withNoun($satelliteScopeSize, 'title', 'titles'),
                     // Never empty, because the no-lane case returned above.
                     implode(' ', $laneSizes),
                 ),
@@ -341,8 +341,8 @@ class ParallelEnrichmentCoordinator
         }
 
         $this->logger->verbose(sprintf(
-            '%d lane(s) running alongside media info, %d at once (%s; media managers %s, media servers %s): %s in scope, %s held for wave 2. The limit is %s.',
-            $spawnResult->getValue(),
+            '%s running alongside media info, %d at once (%s; media managers %s, media servers %s): %s in scope, %s held for wave 2. The limit is %s.',
+            CountFormatter::withNoun($spawnResult->getValue(), 'lane', 'lanes'),
             min($atOnce, $spawnResult->getValue()),
             implode(', ', array_map(static fn(EnrichmentLane $lane): string => $lane->label(), $plan->lanes)),
             $plan->servarrForce ? 'force' : 'quick',
@@ -414,8 +414,8 @@ class ParallelEnrichmentCoordinator
         }
 
         $this->logger->verbose(sprintf(
-            'Wave 2 reads %d source(s) in lanes of their own, %d at once: %s. The limit is %s.',
-            $spawnResult->getValue(),
+            'Wave 2 reads %s in lanes of their own, %d at once: %s. The limit is %s.',
+            CountFormatter::withNoun($spawnResult->getValue(), 'source', 'sources'),
             min($atOnce, $spawnResult->getValue()),
             implode(', ', array_map(static fn(LaneScope $scope): string => $scope->lane->label(), $scopes)),
             $limitReason,

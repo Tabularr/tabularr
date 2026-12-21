@@ -51,7 +51,7 @@ final class R120SpeechOfVideosWithoutTrackDelaysTest extends TestCase
         self::assertSame(120, $step->targetVersion());
         $applied = $step->apply($main, new RuntimeDdlOperations(), $logger);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
-        self::assertStringStartsWith('2 speech profile(s)', $applied->getMessage());
+        self::assertStringStartsWith('2 speech profiles', $applied->getMessage());
         self::assertTrue($step->apply($main, new RuntimeDdlOperations(), $logger)->isSuccess(), 'A second run finds nothing more and changes nothing.');
 
         self::assertSame('1,2,4', $main->querySingle('SELECT group_concat(media_file_id) FROM (SELECT media_file_id FROM runtime.cache_speech_profiles ORDER BY 1)'));

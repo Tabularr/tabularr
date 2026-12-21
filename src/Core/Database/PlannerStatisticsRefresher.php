@@ -140,21 +140,21 @@ class PlannerStatisticsRefresher
         $rows = $this->countStatRows($schemas);
 
         $this->logger->debug(sprintf(
-            'Refreshed query-planner statistics: %d index row(s) from %d table(s) in %d ms'
-            . ' (longest single lock hold %d ms on %s); bumped the schema cookie of %d schema(s).',
-            $rows,
-            $analyzed,
+            'Refreshed query-planner statistics: %s from %s in %d ms'
+            . ' (longest single lock hold %d ms on %s); bumped the schema cookie of %s.',
+            CountFormatter::withNoun($rows, 'index row', 'index rows'),
+            CountFormatter::withNoun($analyzed, 'table', 'tables'),
             $elapsedMs,
             $longestMs,
             $longestName === '' ? 'none' : LogText::name($longestName),
-            count($schemas),
+            CountFormatter::withNoun(count($schemas), 'schema', 'schemas'),
         ), LogCategory::forClass(self::class));
 
         // This reads under the step's own label in the task monitor, which already says
         // "Query planner statistics", so it does not repeat the label.
         return Result::successWithInt(
             $rows,
-            sprintf('Recorded %s index row(s) from %d table(s) in %d ms.', CountFormatter::format($rows), $analyzed, $elapsedMs),
+            sprintf('Recorded %s from %s in %d ms.', CountFormatter::withNoun($rows, 'index row', 'index rows'), CountFormatter::withNoun($analyzed, 'table', 'tables'), $elapsedMs),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -417,7 +417,7 @@ class PlannerStatisticsRefresher
             }
         }
 
-        return Result::successWithArray($counts, 'Read ' . count($counts) . ' recorded row count(s).', LogLevel::Debug);
+        return Result::successWithArray($counts, 'Read ' . CountFormatter::withNoun(count($counts), 'recorded row count', 'recorded row counts') . '.', LogLevel::Debug);
     }
 
     /**
@@ -484,7 +484,7 @@ class PlannerStatisticsRefresher
             }
         }
 
-        return Result::successWithArray($schemas, 'Found ' . count($schemas) . ' schema(s).', LogLevel::Debug)
+        return Result::successWithArray($schemas, 'Found ' . CountFormatter::withNoun(count($schemas), 'schema', 'schemas') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -515,7 +515,7 @@ class PlannerStatisticsRefresher
             }
         }
 
-        return Result::successWithArray($tables, 'Found ' . count($tables) . ' table(s).', LogLevel::Debug)
+        return Result::successWithArray($tables, 'Found ' . CountFormatter::withNoun(count($tables), 'table', 'tables') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

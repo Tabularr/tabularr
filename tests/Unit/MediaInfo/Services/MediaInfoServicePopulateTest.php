@@ -837,7 +837,7 @@ final class MediaInfoServicePopulateTest extends TestCase
         self::assertSame('measuring with 2 reads at once', $this->service->readPaceNote());
         self::assertNotSame([], array_filter(
             $log->messagesAt(\App\Core\Models\LogLevel::Verbose),
-            static fn(string $line): bool => str_contains($line, 'with up to 4 MediaInfo process(es) at once')
+            static fn(string $line): bool => str_contains($line, 'with up to 4 MediaInfo processes at once')
                 && str_contains($line, 'Automatic reads MediaInfo from 2 files at once and is still measuring whether another number is faster.'),
         ));
     }

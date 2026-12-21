@@ -106,8 +106,8 @@ class DirectorySizeMeter
         }
 
         return Result::successWithInt(count($measured), sprintf(
-            'Measured %s data folder(s).',
-            CountFormatter::format(count($measured)),
+            'Measured %s.',
+            CountFormatter::withNoun(count($measured), 'data folder', 'data folders'),
         ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))->withCause($written);
     }
 

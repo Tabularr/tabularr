@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Takes away the kept speech profiles, and the settled checks against the audio, of every video
@@ -86,7 +87,7 @@ final class R120SpeechOfVideosWithoutTrackDelays implements RuntimeMigrationStep
             return Result::databaseFailure('Could not commit taking away the speech of videos without track delays: ' . $message)->withCategory($category);
         }
 
-        return Result::success($taken->getValue() . ' speech profile(s) of videos whose MediaInfo gives no track delay will be read again when asked for.', LogLevel::Info)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($taken->getValue(), 'speech profile', 'speech profiles') . ' of videos whose MediaInfo gives no track delay will be read again when asked for.', LogLevel::Info)->withCategory($category);
     }
 
     /**

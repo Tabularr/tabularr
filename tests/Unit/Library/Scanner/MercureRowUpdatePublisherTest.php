@@ -151,7 +151,7 @@ final class MercureRowUpdatePublisherTest extends TestCase
         $service->flush();
         $service->flush();
 
-        self::assertSame([NameMark::fromStars('Suppressed 501 row mutation(s) (no *Media Table*).')], $logger->messagesAt(LogLevel::Debug));
+        self::assertSame([NameMark::fromStars('Suppressed 501 row mutations (no *Media Table*).')], $logger->messagesAt(LogLevel::Debug));
     }
 
     /** Media info publishes a scanning badge per file, so a first scan suppresses one per file. */
@@ -170,8 +170,8 @@ final class MercureRowUpdatePublisherTest extends TestCase
         $service->flush();
 
         self::assertSame([
-            NameMark::fromStars('Suppressed 1 row mutation(s) (no *Media Table*).'),
-            NameMark::fromStars('Suppressed 300 scanning badge(s) (no *Media Table*).'),
+            NameMark::fromStars('Suppressed 1 row mutation (no *Media Table*).'),
+            NameMark::fromStars('Suppressed 300 scanning badges (no *Media Table*).'),
         ], $logger->messagesAt(LogLevel::Debug));
     }
 

@@ -1388,7 +1388,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
      * from tracks the same pass had just fetched, yet `/Items?Ids=…` answered HTTP 200
      * with zero items. So the album loop wrote nothing, `pages_failed` stayed at 0, and
      * the coverage check passed because it proves the TRACKS arrived. The pass logged
-     * "261 album(s) … no full walk needed" and left Emby without a single album row.
+     * "261 albums … no full walk needed" and left Emby without a single album row.
      *
      * The client-side retry fixes the specific server behavior; this is the guard that
      * catches the next one. Note it is zero-of-N only. A SHORT batch really can mean an
@@ -5263,7 +5263,7 @@ final class JellyfinFamilySyncServiceTest extends TestCase
         ]]));
         $result = $this->service($api)->listLibraries($this->adapterRun());
         self::assertTrue($result->isSuccess());
-        self::assertSame([LogLevel::Debug, 'Listed 1 Jellyfin librar(ies).'], [$result->getLogLevel(), $result->getMessage()]);
+        self::assertSame([LogLevel::Debug, 'Listed 1 Jellyfin library.'], [$result->getLogLevel(), $result->getMessage()]);
         $library = $result->getValue()[0];
         self::assertSame('library', $library->id);
         self::assertSame('movies', $library->type);

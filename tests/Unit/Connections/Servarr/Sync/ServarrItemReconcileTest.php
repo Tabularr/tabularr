@@ -118,7 +118,7 @@ final class ServarrItemReconcileTest extends TestCase
 
         $this->service()->syncForce();
 
-        self::assertContains('Discounted 1 title(s) outside a usable Sonarr, Radarr, or Lidarr connection.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Discounted 1 title outside a usable Sonarr, Radarr, or Lidarr connection.', $this->log->messagesAt(LogLevel::Verbose));
         self::assertSame([], array_filter($this->log->messagesAt(LogLevel::Warning), static fn(string $line): bool => $line === MediaManagerScanCoverage::unassignedWarning(1)));
     }
 
@@ -132,7 +132,7 @@ final class ServarrItemReconcileTest extends TestCase
         $this->service()->syncForce(skipTitleIds: [1]);
 
         self::assertNotContains(MediaManagerScanCoverage::unassignedWarning(1), $this->log->messagesAt(LogLevel::Warning));
-        self::assertContains('Deferred 1 title(s) to wave 2 — their media info is still being read this scan.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Deferred 1 title to wave 2 — their media info is still being read this scan.', $this->log->messagesAt(LogLevel::Verbose));
     }
 
     /** A context without a connection reads the tag list but writes no tag catalog, and a title it matches cannot be saved. */
@@ -248,7 +248,7 @@ final class ServarrItemReconcileTest extends TestCase
 
         $this->service()->syncForce(preferBulkPathLookup: true, onlyType: 'sonarr');
 
-        self::assertContains('Recorded 1 title(s) as probed with no Servarr match.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Recorded 1 title as probed with no Servarr match.', $this->log->messagesAt(LogLevel::Verbose));
         self::assertContains('Done. Total=2 Updated=1 Unchanged=0 Skipped=0 Failed=0 NotListed=1 Files=0/1 matched', $this->log->messagesAt(LogLevel::Verbose));
 
         $this->log = new SpyLogger();

@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Takes away the kept speech profiles, and the settled checks against the audio, of every video
@@ -96,7 +97,7 @@ final class R119SpeechReadOnTheClockFromZero implements RuntimeMigrationStep
             return Result::databaseFailure('Could not commit taking away the speech read on a clock far from 0: ' . $message)->withCategory($category);
         }
 
-        return Result::success($taken->getValue() . ' speech profile(s) of videos whose clock starts far from 0 will be read again when asked for.', LogLevel::Info)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($taken->getValue(), 'speech profile', 'speech profiles') . ' of videos whose clock starts far from 0 will be read again when asked for.', LogLevel::Info)->withCategory($category);
     }
 
     /**

@@ -75,7 +75,7 @@ final class OptionSpecRegistry
                     $o->setFiles(Cast::toStringListFromScalarOrArray($v));
                 },
                 '<path>',
-                'Process specific file(s) (repeatable)',
+                'Process the given file (repeatable)',
             ),
             new OptionSpec(
                 'include-paths',
