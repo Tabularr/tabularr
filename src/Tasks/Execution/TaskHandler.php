@@ -155,7 +155,9 @@ class TaskHandler
      * The paths outside every library left once the files that the Undo of Move Files brings back are
      * taken out: each entry its plan marks as returning whose new place is in a library or a work
      * folder. The run moves such a file only when its bytes are those the library held at that place,
-     * so the mark opens no other file of the computer.
+     * so the mark opens no other file of the computer. An undo whose run reads its files when it
+     * starts leaves none, because its paths are the folders the files are in now and the run asks the
+     * same of each file, see {@see \App\Tasks\User\Rename\MoveBackPlan}.
      *
      * @param array<string, mixed> $plan
      * @param list<string> $outside
@@ -170,6 +172,11 @@ class TaskHandler
         $returning = [];
         $parsed = MovePlan::fromArray($plan);
         $undo = $parsed->isSuccess() ? $parsed->getValue() : null;
+        // An undo whose run reads its files when it starts names the folders they are in now, and the
+        // run skips each file outside every library that it does not bring back, as any run does.
+        if ($undo instanceof MovePlan && $undo->readsMovesAtStart) {
+            return [];
+        }
         foreach ($undo instanceof MovePlan && $undo->undoOf > 0 ? $undo->entries() : [] as $entry) {
             if ($entry->returning && $entry->newPath !== null) {
                 $returning[$entry->path] = $entry->newPath;

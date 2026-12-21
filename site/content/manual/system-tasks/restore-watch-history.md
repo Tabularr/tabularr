@@ -33,7 +33,7 @@ It makes each account's watched marks on the server match the save again. By def
 1. When the dialog opens, it starts a dry run, which reads the server and changes nothing. The account boxes are grayed out until its answer arrives.
 2. The dialog shows, for each account, how many marks are already right, would change, and would be left alone, with the first lines of each. What a run would take away has its own list, *Will Lose Marks*, shown first.
 3. *Restore* needs a dry run of the options as they are now, so after you change an option, or when the results of a dry run did not load, press the *Dry Run* button again. *Edit Options…* in a dry run's task monitor opens this dialog on any page with that dry run's accounts, titles, and *Clear Marks Not in the Save*, and starts a dry run of them.
-4. The restore writes one item at a time, reads each back, and names anything the server did not keep.
+4. The restore writes one item at a time and reads each back. A server can take a mark a few seconds after it answers, so once every account is written, the restore reads the marks that still differ again, for up to a minute, and names only what the server still did not keep.
 
 The task monitor counts the marks that were changed, were already right, were left alone, or failed, and the accounts that could not be read.
 

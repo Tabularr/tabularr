@@ -62,6 +62,9 @@ class SidecarFiles
      */
     private array $open = [];
 
+    /** @var array<int, list<SidecarMove>> The moves each row this process wrote down holds, by its id, until the row is done with. */
+    private array $written = [];
+
     public function __construct(
         private readonly FileTransfer              $fileTransfer,
         private readonly ResultHandler             $resultHandler,
@@ -753,8 +756,20 @@ class SidecarFiles
                 ->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
         $this->open[$written->getValue()] = true;
+        $this->written[$written->getValue()] = $moves;
 
         return $written;
+    }
+
+    /**
+     * The moves the row `$owed` that this process wrote down holds, so the run writes them into its list
+     * for Undo with the video's move, before the video moves. None for 0 or a row it is done with.
+     *
+     * @return list<SidecarMove>
+     */
+    public function movesWrittenDown(int $owed): array
+    {
+        return $this->written[$owed] ?? [];
     }
 
     /**
@@ -770,7 +785,7 @@ class SidecarFiles
         if ($owed < 1) {
             return;
         }
-        unset($this->open[$owed]);
+        unset($this->open[$owed], $this->written[$owed]);
         // A row the database did not give back stays, and the run after this process moves what it still owes.
         $found = $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__);
         if ($found->isFailure()) {
@@ -951,7 +966,7 @@ class SidecarFiles
      */
     public function settle(int $owed): void
     {
-        unset($this->open[$owed]);
+        unset($this->open[$owed], $this->written[$owed]);
         if ($owed > 0) {
             $this->owedMoves->rows->delete($owed)->log($this->resultHandler, __METHOD__);
         }
@@ -982,6 +997,7 @@ class SidecarFiles
      */
     public function release(int $owed, bool $mayStillMove = false): void
     {
+        unset($this->written[$owed]);
         if (!isset($this->open[$owed])) {
             return;
         }

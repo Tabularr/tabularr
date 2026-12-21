@@ -12,9 +12,24 @@ namespace App\Core\Files;
  */
 interface MoveNotice
 {
-    /** A file or a link goes from `$source`, or stays there where it is null, to `$destination`. */
-    public function beforeFileMove(?string $source, string $destination): void;
+    /**
+     * A file or a link goes from `$source`, or stays there where it is null, to `$destination`.
+     * `$byMediaManager` says Sonarr or Radarr makes the move because a run asked for it.
+     */
+    public function beforeFileMove(?string $source, string $destination, bool $byMediaManager = false): void;
 
-    /** A folder goes, with everything in it, from `$source` to `$destination`. */
-    public function beforeFolderMove(string $source, string $destination): void;
+    /**
+     * A folder goes, with everything in it, from `$source` to `$destination`. `$byMediaManager`
+     * says Sonarr or Radarr makes the move because a run asked for it.
+     */
+    public function beforeFolderMove(string $source, string $destination, bool $byMediaManager = false): void;
+
+    /**
+     * The files of a batch are about to go, each from its path to the one it gets, and the run writes
+     * them down together, on the disk, before the first of them moves. {@see beforeFileMove()} is still
+     * told of each one as it moves.
+     *
+     * @param list<array{string, string}> $moves
+     */
+    public function beforeFileMovesAhead(array $moves): void;
 }

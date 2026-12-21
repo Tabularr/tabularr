@@ -28,6 +28,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
+use App\Library\Rename\SidecarMove;
 use App\Library\TitleTags\TitleTagProtection;
 use App\Library\TitleTags\TitleTagRunEffect;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
@@ -100,8 +101,14 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     private array $claimedAlong = [];
     private ?FileUseVerdict $itemFileUseVerdict = null;
 
-    /** @var array<string, array{string, string}> The old and the new path of each file whose move {@see writeMovesForUndo()} wrote down and that has no result yet, by its normalized old path. */
+    /** @var array<string, array{string, string}> The old and the new path of each file whose move {@see writeMovesForUndo()} or {@see writeMovesAhead()} wrote down and that has no result yet, by its normalized old path. */
     private array $writtenMoves = [];
+
+    /** @var array<string, list<array{string, string, string}>> The old and the new path of each sidecar whose move {@see writeMovesForUndo()} wrote down before its video moved, with the video's new path, by the video's normalized old path. */
+    private array $writtenSidecars = [];
+
+    /** The run's results, which {@see settleMovesAhead()} takes the moves its files did not make out of between two batches. */
+    private ?TaskResultRecorder $aheadRecorder = null;
 
     /** @var array<int, true> The items of the batch that {@see settleTogether()} settled, by object ID. */
     private array $settledTogether = [];
@@ -380,6 +387,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
             } finally {
                 $this->settleWrittenMove($taskRunFile->getRealPath(), []);
+                $this->settleWrittenSidecars($taskRunFile->getRealPath(), []);
                 // A file stopped at a limit is one that failed or threw with the limit passed.
                 // Work that succeeded keeps its outcome, even when its install finished late.
                 $this->afterItem($taskRunFile, $batch);
@@ -481,26 +489,195 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * not on the disk. The result of each file says whether its move was made, and takes one that was not
      * out of the list again. A failure means that Undo would not know the moves, so the caller makes none.
      *
+     * The sidecars that follow the file, as the sidecar row the task wrote down before holds them, go
+     * into the list in the same write, before the file's move, so a run stopped after the file and its
+     * sidecars moved leaves Undo knowing them all, and one that was not made leaves the list again too.
+     *
      * @param array<array-key, string> $moves
+     * @param list<SidecarMove> $sidecars the sidecars that follow the first file of `$moves`
      * @return Result<null>
      */
-    protected function writeMovesForUndo(array $moves): Result
+    protected function writeMovesForUndo(array $moves, array $sidecars = []): Result
     {
         $recorder = $this->getResultRecorder();
-        if ($recorder !== null) {
-            $this->writeAskedConnections($recorder);
-            $last = array_key_last($moves);
-            foreach ($moves as $oldPath => $newPath) {
-                // The write that is synced to the disk takes the ones before it along.
-                if (!RenameMoveList::record($recorder, (string) $oldPath, $newPath, isSynced: $oldPath === $last)) {
-                    return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
-                }
-                $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] = [(string) $oldPath, $newPath];
+
+        return $recorder === null
+            ? Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            : $this->writeMovesTo($recorder, $moves, $sidecars);
+    }
+
+    /**
+     * Writes the moves down in the run's Undo list, the last of them synced, which takes the ones before
+     * it along. A move {@see writeMovesAhead()} wrote down already is not written again, and one it wrote
+     * with another new path, as for a file that got another name at its new folder, is taken out first.
+     *
+     * @param array<array-key, string> $moves
+     * @param list<SidecarMove> $sidecars the sidecars that follow the first file of `$moves`, written before it
+     * @return Result<null>
+     */
+    private function writeMovesTo(TaskResultRecorder $recorder, array $moves, array $sidecars = []): Result
+    {
+        $this->writeAskedConnections($recorder);
+        $video = array_key_first($moves);
+        $unwritten = [];
+        foreach ($moves as $oldPath => $newPath) {
+            $written = $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] ?? null;
+            if ($written !== null && $written[1] === $newPath) {
+                continue;
             }
+            if ($written !== null) {
+                RenameMoveList::takeBack($recorder, $written[0], $written[1]);
+            }
+            $unwritten[(string) $oldPath] = $newPath;
+        }
+        if ($video !== null && $sidecars !== []) {
+            $written = $this->writeSidecarsTo($recorder, (string) $video, $moves[$video], $sidecars, $unwritten === []);
+            if ($written->isFailure()) {
+                return $written;
+            }
+        }
+        $last = array_key_last($unwritten);
+        foreach ($unwritten as $oldPath => $newPath) {
+            // The write that is synced to the disk takes the ones before it along.
+            if (!RenameMoveList::record($recorder, (string) $oldPath, $newPath, isSynced: $oldPath === $last)) {
+                return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] = [(string) $oldPath, $newPath];
         }
 
         return Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
+
+    /**
+     * Writes the sidecars of the video at `$videoPath`, which goes to `$newVideoPath`, into the list, the
+     * last of them synced where no move of the video follows them in the same write.
+     *
+     * @param list<SidecarMove> $sidecars
+     * @return Result<null>
+     */
+    private function writeSidecarsTo(TaskResultRecorder $recorder, string $videoPath, string $newVideoPath, array $sidecars, bool $syncLast): Result
+    {
+        $key = PathNormalizer::normalize($videoPath);
+        $last = array_key_last($sidecars);
+        foreach ($sidecars as $index => $sidecar) {
+            if (!RenameMoveList::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $newVideoPath, isSynced: $syncLast && $index === $last)) {
+                return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->writtenSidecars[$key][] = [$sidecar->oldPath, $sidecar->newPath, $newVideoPath];
+        }
+
+        return Result::success('The sidecars are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives the sidecar moves of `$moved` that {@see writeMovesForUndo()} did not write down before the video
+     * at `$videoPath` moved, and takes each one it wrote down that was not made out of the list again.
+     *
+     * @param list<array{string, string}> $moved
+     * @return list<array{string, string}>
+     */
+    private function settleWrittenSidecars(string $videoPath, array $moved): array
+    {
+        $key = PathNormalizer::normalize($videoPath);
+        $written = $this->writtenSidecars[$key] ?? [];
+        unset($this->writtenSidecars[$key]);
+        if ($written === []) {
+            return $moved;
+        }
+        $pair = static fn(string $from, string $to): string => PathNormalizer::normalize($from) . "\0" . PathNormalizer::normalize($to);
+        $writtenPairs = [];
+        foreach ($written as [$from, $to]) {
+            $writtenPairs[$pair($from, $to)] = true;
+        }
+        $movedPairs = [];
+        foreach ($moved as [$from, $to]) {
+            $movedPairs[$pair($from, $to)] = true;
+        }
+        clearstatcache();
+        foreach ($written as [$from, $to, $newVideoPath]) {
+            if (!isset($movedPairs[$pair($from, $to)]) && (file_exists(WindowsLongPath::forPhp($from)) || !file_exists(WindowsLongPath::forPhp($to)))) {
+                RenameMoveList::takeBackSidecar($this->getResultRecorder() ?? $this->aheadRecorder, $from, $to, $newVideoPath);
+            }
+        }
+
+        return array_values(array_filter($moved, static fn(array $move): bool => !isset($writtenPairs[$pair($move[0], $move[1])])));
+    }
+
+    /**
+     * Writes down the moves of a batch of files before the first of them moves, for a task that takes
+     * {@see \App\Tasks\Batch\Contracts\WritesMovesAheadInterface}: the title folders the media servers are
+     * owed for, what Sonarr and Radarr record for each file, and the run's Undo list, each with one sync,
+     * so every file of the batch has all three on the disk before any of them moves. Each file's own step
+     * then writes only what differs, as for a file that got another name at its new folder. A failure
+     * leaves each file to write its own as it moves, as the file of a task that knows nothing ahead does.
+     * The moves of the batch before that its files did not make are taken out first.
+     *
+     * @param list<string> $paths
+     * @return Result<null>
+     */
+    public function writeMovesAhead(array $paths, ?TaskResultRecorder $recorder): Result
+    {
+        $this->settleMovesAhead();
+        $moves = $recorder === null || !$this instanceof RecordsMovesForUndoInterface || $this->runOptions->isDryRun() ? [] : $this->movesAheadOf($paths);
+        if ($recorder === null || $moves === []) {
+            return Result::noOp('No move is known ahead.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $this->aheadRecorder = $recorder;
+        $this->announceMovesAhead(array_map(static fn(string|int $oldPath, string $newPath): array => [(string) $oldPath, $newPath], array_keys($moves), array_values($moves)));
+        $kept = $this->keepRecordsAhead($moves)?->log($this->resultHandler, __METHOD__);
+        if ($kept?->isFailure() === true) {
+            return $kept;
+        }
+
+        return $this->writeMovesTo($recorder, $moves);
+    }
+
+    /**
+     * Takes each move that {@see writeMovesAhead()} wrote down and its file did not make out of the Undo list
+     * again, as for a file the run left out before it reached the task, which the batch processor asks for
+     * before the next batch is written down and at the end of the run.
+     */
+    public function settleMovesAhead(): void
+    {
+        foreach ($this->writtenMoves as [$oldPath]) {
+            $this->settleWrittenMove($oldPath, []);
+        }
+        foreach (array_keys($this->writtenSidecars) as $videoPath) {
+            $this->settleWrittenSidecars((string) $videoPath, []);
+        }
+    }
+
+    /**
+     * Where each of these files goes, by its path, for a task that knows it before it works on the file,
+     * which leaves out a file it does not move or moves in another way. Nothing for a task that does not.
+     *
+     * @param list<string> $paths
+     * @return array<string, string>
+     */
+    protected function movesAheadOf(array $paths): array
+    {
+        return [];
+    }
+
+    /**
+     * Writes down what Sonarr and Radarr record for the files of {@see writeMovesAhead()}, as the task's own
+     * step writes it for each file, or null for a task that writes none.
+     *
+     * @param array<string, string> $moves
+     * @return ?Result<null>
+     */
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        return null;
+    }
+
+    /**
+     * Tells the run of the files of {@see writeMovesAhead()}, so it writes down the title folders the media
+     * servers are owed for, as each file's move tells it.
+     *
+     * @param list<array{string, string}> $moves
+     */
+    protected function announceMovesAhead(array $moves): void {}
 
     /** Writes down once for each run whether it asks connections to rescan, which its Undo then does too. */
     private function writeAskedConnections(TaskResultRecorder $recorder): void
@@ -534,7 +711,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         clearstatcache();
         // A step after the move can fail too, and the file is at its new path then.
         if (file_exists(WindowsLongPath::forPhp($oldPath)) || !file_exists(WindowsLongPath::forPhp($newPath))) {
-            RenameMoveList::takeBack($this->getResultRecorder(), $oldPath, $newPath);
+            RenameMoveList::takeBack($this->getResultRecorder() ?? $this->aheadRecorder, $oldPath, $newPath);
         }
 
         return $moves;
@@ -576,6 +753,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $sidecars[] = [$output->fromPath, $output->path];
             }
         }
+        $sidecars = $this->settleWrittenSidecars($oldPath, $sidecars);
         if ($moves === [] && $sidecars === []) {
             return;
         }

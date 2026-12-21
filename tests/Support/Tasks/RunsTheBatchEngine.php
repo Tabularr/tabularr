@@ -33,6 +33,7 @@ use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
 use DI\Container;
 use DI\ContainerBuilder;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -64,6 +65,7 @@ trait RunsTheBatchEngine
 
     protected function tearDown(): void
     {
+        LiveFileCounts::assertKeptWhereCounted($this->db);
         $this->container = null;
         $this->db?->close();
         $this->db = null;
