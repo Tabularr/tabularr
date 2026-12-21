@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\LibraryList;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\Model\MediaKind;
 use App\Config\SettingsRegistry;
@@ -45,7 +46,7 @@ class LibraryListExporter
     private const string STAGING_PREFIX = '.library-list-partial-';
 
     /** The suffix of the lock file beside a staging folder, held while its export writes. */
-    private const string LOCK_SUFFIX = '.lock';
+    private const string LOCK_SUFFIX = AppDataRoot::LOCK_SUFFIX;
 
     /** The file Radarr's Custom Lists reads, each item's `id` a TMDB id. */
     public const string RADARR_LIST = 'radarr-list.json';

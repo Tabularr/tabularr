@@ -27,7 +27,7 @@ use App\Core\Utils\Json;
  */
 final readonly class UnconfirmedWebhookSaves
 {
-    public const string FILE_NAME = 'webhook-saves-unconfirmed.json';
+    public const string FILE_NAME = AppDataRoot::UNCONFIRMED_WEBHOOK_SAVES;
 
     public function __construct(private string $path) {}
 

@@ -39,7 +39,7 @@ use App\Library\Libraries\FolderGroupCountCacheRepository;
 class PreparedSortFiles
 {
     /** The folder inside the runtime directory. */
-    public const string FOLDER_NAME = 'title-sorts';
+    public const string FOLDER_NAME = AppDataRoot::TITLE_SORTS_FOLDER;
 
     private const string LANE_FILE = 'lane.lock';
 

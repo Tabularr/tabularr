@@ -30,7 +30,7 @@ use Closure;
 final readonly class LibraryDrawTurn
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'library-draw.lock';
+    public const string FILE_NAME = AppDataRoot::LIBRARY_DRAW_LOCK;
 
     /** The file that holds the ID of the drawing that has the turn, beside the lock file. */
     public const string HOLDER_FILE_NAME = 'library-draw.holder';

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaTable\OnlinePresets;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Cache\CachePaths;
@@ -24,7 +25,7 @@ use App\Core\Utils\Json;
  */
 final readonly class OnlinePresetListStore
 {
-    private const string FILE = 'online-presets.json';
+    private const string FILE = AppDataRoot::ONLINE_PRESETS_CACHE;
 
     /** The file of what is kept beside the list for one kind, by the kind. */
     private const string BESIDE = 'online-presets-cards-%s.json';

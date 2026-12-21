@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Json;
 
 /**
@@ -20,7 +21,7 @@ use App\Core\Utils\Json;
 class RefusedShareScans
 {
     /** The folder under the data root's runtime directory that holds the records. */
-    public const string DIRECTORY = 'refused-share-scans';
+    public const string DIRECTORY = AppDataRoot::REFUSED_SHARE_SCANS_FOLDER;
 
     public function __construct(private readonly string $directory) {}
 

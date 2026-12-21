@@ -26,7 +26,7 @@ use App\Core\Utils\PathNormalizer;
 readonly class PageReads
 {
     /** The folder inside the runtime directory. */
-    public const string FOLDER = 'page-reads';
+    public const string FOLDER = AppDataRoot::PAGE_READS_FOLDER;
 
     /** How long a move waits for a read to end, in milliseconds. */
     private const int WAIT_MS = 5000;
@@ -34,7 +34,7 @@ readonly class PageReads
     private const int POLL_MS = 25;
 
     private const string PATH_SUFFIX = '.path';
-    private const string LOCK_SUFFIX = '.lock';
+    private const string LOCK_SUFFIX = AppDataRoot::LOCK_SUFFIX;
     private const string STOP_SUFFIX = '.stop';
 
     /** @param string|null $runtimeDir the runtime directory, or null for the data root's own */

@@ -248,8 +248,9 @@ final class InstallTextsFollowTheCodeTest extends TestCase
 
             return $process->getOutput();
         };
-        $kept = "Tabularr was removed. Your library database, settings, and logs are still\nin {$root}, so a later install picks them up again. Your media\n"
-            . "files were not touched.\nTo delete the database, settings, and logs as well, which cannot be undone:\n    sudo rm -r {$root}\n";
+        $kept = "Tabularr was removed. Your library database, settings, logs, and the tools\nTabularr downloaded are still in {$root}, so a later install picks\n"
+            . "them up again. Your media files were not touched.\nTo delete the database, settings, logs, and the tools Tabularr downloaded as well,\n"
+            . "which cannot be undone:\n    sudo rm -r {$root}\n";
 
         self::assertSame($kept, $said('remove'));
         self::assertSame($kept, $said('purge'));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
+use App\Config\AppDataRoot;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\Json;
 
@@ -20,7 +21,7 @@ use App\Core\Utils\Json;
 class ScanWalkRecord
 {
     /** The folder under the data root's runtime directory that holds the records. */
-    public const string DIRECTORY = 'scan-walks';
+    public const string DIRECTORY = AppDataRoot::SCAN_WALKS_FOLDER;
 
     /** The library path this process last wrote, so a walk of many folders under one writes once. */
     private string $written = '';

@@ -46,7 +46,7 @@ class Tabularr < Formula
       Then open http://localhost:7676 in your browser right away, because the
       first person who opens it sets up its sign-in in Setup.
 
-      Tabularr keeps its databases, settings, and logs in
+      Tabularr keeps its databases, settings, logs, and the tools it downloaded in
         ~/Library/Application Support/Tabularr
       Uninstalling leaves that folder in place.
     EOS

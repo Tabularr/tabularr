@@ -55,7 +55,7 @@ class SpokenLanguageListener
     private const int THREADS = 2;
 
     /** How the names of the stretches in the runtime folder begin. */
-    private const string FILE_PREFIX = 'spoken-language-';
+    private const string FILE_PREFIX = AppDataRoot::SPOKEN_LANGUAGE_PREFIX;
 
     public function __construct(
         private readonly ToolPathResolver $tools,

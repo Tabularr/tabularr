@@ -26,7 +26,7 @@ use App\Config\AppDataRoot;
  */
 final class MigrationLock
 {
-    public const string FILE_NAME = 'migration.lock';
+    public const string FILE_NAME = AppDataRoot::MIGRATION_LOCK;
 
     /**
      * How many times this process has taken each lock path.

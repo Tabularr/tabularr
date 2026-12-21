@@ -18,7 +18,7 @@ use Closure;
 final readonly class OnlinePresetTurn
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'online-presets.lock';
+    public const string FILE_NAME = AppDataRoot::ONLINE_PRESETS_LOCK;
 
     public function __construct(private string $path) {}
 

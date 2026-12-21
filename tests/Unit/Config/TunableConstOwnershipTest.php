@@ -283,6 +283,8 @@ final class TunableConstOwnershipTest extends TestCase
         'Tasks/System/MediaInfoDerivationDuty.php::BUDGET_SECONDS'
             => 'STAY: how long one tick of the background runner works before the runner turns to its '
              . 'other duties, which sets only the pace of a pass every waiting file gets once.',
+        'Config/AppDataRoot.php::HLS_LIMIT_FILE'
+            => 'STAY: the name of the session file that holds a limit, not the limit itself, in the list of the data root names.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
         'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'

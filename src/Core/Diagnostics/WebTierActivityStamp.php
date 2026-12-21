@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Diagnostics;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\MonotonicClock;
 
@@ -26,7 +27,7 @@ use App\Core\Utils\MonotonicClock;
 final class WebTierActivityStamp
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'web-activity.stamp';
+    public const string FILE_NAME = AppDataRoot::WEB_ACTIVITY_STAMP;
 
     /** The monotonic reading of this process's last stamp, or null until it has made one. */
     private ?float $stampedAt = null;

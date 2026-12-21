@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Net;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Json;
 
 /**
@@ -17,7 +18,7 @@ use App\Core\Utils\Json;
  */
 final readonly class ThisMachineNamesFile
 {
-    public const string FILE_NAME = 'this-machine-names.json';
+    public const string FILE_NAME = AppDataRoot::THIS_MACHINE_NAMES;
 
     public function __construct(private string $path) {}
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -37,7 +38,7 @@ use App\Core\Models\Result;
 final class DatabaseEpoch
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'database-epoch';
+    public const string FILE_NAME = AppDataRoot::DATABASE_EPOCH;
 
     public function __construct(
         private readonly string $epochPath,

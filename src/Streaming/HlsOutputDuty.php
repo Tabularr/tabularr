@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Streaming;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
@@ -26,7 +27,7 @@ use App\Core\Utils\MonotonicClock;
 final class HlsOutputDuty implements BackgroundDuty
 {
     /** The session file holding how many bytes its directory may take. */
-    public const string LIMIT_FILE = '.hls.limit';
+    public const string LIMIT_FILE = AppDataRoot::HLS_LIMIT_FILE;
 
     private ?float $lastTick = null;
 

@@ -30,7 +30,7 @@ use App\Core\Utils\StoredJsonProblem;
  */
 final class MigrationState
 {
-    public const string FILE_NAME = 'migration-state.json';
+    public const string FILE_NAME = AppDataRoot::MIGRATION_STATE;
 
     public function __construct(private readonly string $path) {}
 

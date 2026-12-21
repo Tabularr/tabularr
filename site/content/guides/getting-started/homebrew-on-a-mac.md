@@ -178,7 +178,7 @@ $ rm -f /opt/homebrew/var/log/tabularr.out.log
 
 The first line forgets your answers about the Desktop, Documents, and Downloads folders, external disks, and network shares, so Files & Folders in System Settings no longer lists Tabularr. Run it before the second, because macOS finds Tabularr's name through a file in that folder, and once the folder is gone it answers `No such bundle identifier`. If you also use the [Mac app](mac-app.md), skip the first line, because the Mac app's server keeps its answers under the same name, and the line would forget them too.
 
-The second line deletes your settings, databases, logs, and backups, and cannot be undone. The third deletes the log the background service wrote. Homebrew deletes the download it kept in its own periodic cleanup.
+The second line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded, and cannot be undone. The third deletes the log the background service wrote. Homebrew deletes the download it kept in its own periodic cleanup.
 
 <!-- fold What do `rm -rf` and the backslash mean? -->
 

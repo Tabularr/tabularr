@@ -42,10 +42,9 @@ final class GateDeclaredFoldersTest extends TestCase
         self::assertNotContains('tests/Unit/Deployment/RunAppSupervisorTest.php', $chosen);
     }
 
-    public function testAChangedClassThatKeepsAFileInTheDataRootRunsTheDeletionTest(): void
+    public function testAChangedClassThatKeepsAFileInTheDataRootRunsTheTestOfTheList(): void
     {
-        self::assertContains('tests/Unit/Deployment/WindowsDataDeletionTest.php', $this->chosen('src/Config/Deployment/PortChangeNotice.php'), 'PortChangeNotice declares a FILE_NAME.');
-        self::assertNotContains('tests/Unit/Deployment/WindowsDataDeletionTest.php', $this->chosen('src/Core/Database/SqliteBusyRetry.php'), 'SqliteBusyRetry declares none.');
+        self::assertContains('tests/Unit/Config/DataRootNamesTest.php', $this->chosen('src/Config/Deployment/PortChangeNotice.php'), 'PortChangeNotice keeps a file in the data root, so its name must come from the list.');
     }
 
     public function testEveryDeclaredFolderIsAFolderOfTheRepository(): void

@@ -28,7 +28,7 @@ use App\Core\Utils\Json;
 class WaveformReadRequests
 {
     /** The folder of the files inside the runtime directory. */
-    public const string FOLDER = 'waveform-reads';
+    public const string FOLDER = AppDataRoot::WAVEFORM_READS_FOLDER;
 
     /** How long a page that stopped waiting is remembered, which outlasts any request it sent before. */
     public const int RELEASED_SECONDS = 900;
