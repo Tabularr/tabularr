@@ -22,6 +22,11 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * Clean preview, then SubFixer on the cleaned text with the task's options. It never reads
  * or writes a file. `FixPreviewTest` holds the After text equal to the bytes the task writes.
  *
+ * A WebVTT file is read as the task reads it: the clean and the fixer read an SRT copy of its cues,
+ * which {@see WebVttWriteBack} makes, Before and After are the cues of that copy, and the After text
+ * is the fixed cues written back as WebVTT with the header, the notes, and the cue settings the task
+ * keeps, so the preview and the task write the same bytes.
+ *
  * Before is the source as the cue table reads it. Each cue SubFixer parsed is matched to a
  * Before cue by its times and visible text, or by time overlap when the two parsers read its
  * text differently. A Before cue the clean kept with new text, as a text correction leaves
@@ -38,12 +43,16 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * was skipped and the fix still ran. `timeAligned` counts the cues matched by overlap.
  * `thresholdRemovals` holds each cue the clean removed with a score of exactly the Removal Score
  * Threshold, which Wait When Unsure holds a fix for, as it holds a clean, and `purgeThreshold` is
- * that threshold.
+ * that threshold. `srtText` is the fixed cues as SRT, which for a WebVTT file are the cues alone,
+ * before they are written back.
  *
  * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, srtText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int, thresholdRemovals: list<array{at: float, text: string, track: string}>, purgeThreshold: int}
  */
 final readonly class FixPreview
 {
+    /** The refusal of a subtitle in a format the task does not fix. */
+    public const string NOT_SRT_OR_WEBVTT = 'The subtitle must be an SRT or WebVTT file.';
+
     /** The task's refusal to write an empty subtitle, as the preview states it. */
     public const string REFUSED_EMPTY = 'The fix would leave an empty subtitle.';
 
@@ -67,11 +76,17 @@ final readonly class FixPreview
      */
     public function fromText(string $text, string $name, array $taskOptions = [], bool $noOverlaps = false, ?CueHolds $holds = null): Result
     {
-        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'srt') {
-            return Result::invalidFileExtensionFailure('The subtitle must be an SRT file.')->withCategory(LogCategory::forClass(self::class));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if ($extension !== 'srt' && $extension !== 'vtt') {
+            return Result::invalidFileExtensionFailure(self::NOT_SRT_OR_WEBVTT)->withCategory(LogCategory::forClass(self::class));
         }
+        // The clean and the fixer read SRT, so a WebVTT file is read as an SRT copy of its cues, under
+        // its own name with the extension of the copy, which keeps the language the name claims.
+        $webVtt = $extension === 'vtt' ? WebVttWriteBack::of(SubtitleLayout::asUtf8($text), true) : null;
+        $source = $webVtt?->cuesAsSrt() ?? $text;
+        $runName = $webVtt === null ? $name : substr($name, 0, -strlen($extension)) . 'srt';
 
-        $read = $this->cueLoader->fromText($text, 'srt', $name);
+        $read = $this->cueLoader->fromText($source, 'srt', $runName);
         if ($read->isFailure()) {
             return $read;
         }
@@ -80,7 +95,7 @@ final readonly class FixPreview
         // A held cue is left out of the run and put back in its output, so the run reads the
         // other cues alone, and each offset of what it reads names its Before cue.
         $held = HeldCueSplice::held($before, $holds ?? new CueHolds());
-        $runText = $text;
+        $runText = $source;
         $runBefore = $before;
         $offsets = array_keys($before->cues);
         if ($held !== []) {
@@ -95,7 +110,7 @@ final readonly class FixPreview
         $cleanSkipped = '';
         $thresholdRemovals = [];
         if ($this->mapper->cleansFirst($taskOptions)) {
-            $clean = $this->cleanPreview->fromText($runText, $name, $this->mapper->cleaningOptions($taskOptions));
+            $clean = $this->cleanPreview->fromText($runText, $runName, $this->mapper->cleaningOptions($taskOptions));
             if ($clean->isFailure()) {
                 return Result::commandFailure('Subtitle cleaning failed: ' . $clean->getMessage())
                     ->withCategory(LogCategory::forClass(self::class))->withCause($clean)->log($this->resultHandler, __METHOD__);
@@ -118,7 +133,7 @@ final readonly class FixPreview
         $flags = $this->mapper->map($taskOptions);
         $flags->NO_OVERLAPS_ENABLED = $noOverlaps;
         $textBeforeClean = $fixInput === $runText ? null : implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $runBefore->cues));
-        $fixed = $this->runner->fixText($fixInput, $name, $flags, $textBeforeClean);
+        $fixed = $this->runner->fixText($fixInput, $runName, $flags, $textBeforeClean);
         if ($fixed->isFailure()) {
             return $fixed;
         }
@@ -133,7 +148,7 @@ final readonly class FixPreview
         }
         $refusal = CueLossGuard::refusal($before->count(), $outputCount);
         if ($refusal !== null) {
-            return Result::successWithArray(self::data($before, $before, $text, $text, false, $refusal, $cleanSkipped, [], 0));
+            return Result::successWithArray(self::data($before, $before, $text, $source, false, $refusal, $cleanSkipped, [], 0));
         }
 
         $after = new CueList(array_map(
@@ -145,18 +160,19 @@ final readonly class FixPreview
 
         // The task leaves a subtitle whose every cue stays as it was, as it does here.
         $cleanedNothing = $cleaned === [] && $corrected === [] && $fixInput === $runText;
-        // The task writes the fixed text with the original's encoding, byte order mark, and line
-        // endings. The preview shows that text in UTF-8, and it decides whether the task writes
-        // by comparing the bytes the task writes with the original's.
+        // The task writes the fixed text, a WebVTT file's as WebVTT again, with the original's
+        // encoding, byte order mark, and line endings. The preview shows that text in UTF-8, and it
+        // decides whether the task writes by comparing the bytes the task writes with the original's.
+        $written = $webVtt?->withCues($srtText) ?? $srtText;
         $layout = SubtitleLayout::of($text);
-        $afterText = $layout->applyTo($srtText);
+        $afterText = $layout->applyTo($written);
 
         return Result::successWithArray(self::data(
             $before,
             $after,
             $afterText,
             $srtText,
-            $layout->bytesFor($srtText) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
+            $layout->bytesFor($written) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
             '',
             $cleanSkipped,
             $groups,
@@ -309,6 +325,10 @@ final readonly class FixPreview
     /**
      * Join Before and After cues that share a source into groups, in time order.
      *
+     * A node is a cue by its number: the Before cues come first, then the output cues, then the
+     * dropped ones. Every list here is of numbers, and groups that changed alike share their reasons,
+     * because the groups of a long subtitle are built while the run's cues are still in memory.
+     *
      * @param array<int, int> $sourceToBefore
      * @param array<int, true> $cleaned
      * @param array<int, string> $corrected
@@ -316,30 +336,33 @@ final readonly class FixPreview
      */
     private static function groups(CueList $before, FixProvenance $provenance, array $sourceToBefore, array $cleaned, array $corrected): array
     {
-        $parent = [];
-        foreach (array_keys($before->cues) as $offset) {
-            $parent['b' . $offset] = 'b' . $offset;
-        }
-        foreach ([['a', $provenance->outputCues], ['d', $provenance->droppedCues]] as [$prefix, $cues]) {
+        $outputAt = count($before->cues);
+        $droppedAt = $outputAt + count($provenance->outputCues);
+        $nodes = $droppedAt + count($provenance->droppedCues);
+        $parent = $nodes === 0 ? [] : range(0, $nodes - 1);
+        foreach ([[$outputAt, $provenance->outputCues], [$droppedAt, $provenance->droppedCues]] as [$at, $cues]) {
             foreach ($cues as $offset => $cue) {
-                $node = $prefix . $offset;
-                $parent[$node] = $node;
                 foreach ($cue->sourceIndexes as $source) {
                     if (isset($sourceToBefore[$source])) {
-                        self::union($parent, $node, 'b' . $sourceToBefore[$source]);
+                        self::union($parent, $at + $offset, $sourceToBefore[$source]);
                     }
                 }
             }
         }
-
-        $members = [];
-        foreach (array_keys($parent) as $node) {
-            $members[self::find($parent, $node)][] = $node;
+        // Each group's first node, and the node after each one in its group.
+        $first = $next = [];
+        for ($node = $nodes - 1; $node >= 0; $node--) {
+            $root = self::find($parent, $node);
+            $next[$node] = $first[$root] ?? -1;
+            $first[$root] = $node;
         }
 
         $reached = array_flip($sourceToBefore);
-        $sortable = [];
-        foreach ($members as $nodes) {
+        $groups = $shared = $groupStarts = $firstBefore = $firstAfter = [];
+        for ($head = 0; $head < $nodes; $head++) {
+            if ($first[self::find($parent, $head)] !== $head) {
+                continue;
+            }
             $beforeOffsets = [];
             $afterOffsets = [];
             $outputs = [];
@@ -350,9 +373,9 @@ final readonly class FixPreview
             $starts = [];
             $dropped = false;
             $cleanedText = false;
-            foreach ($nodes as $node) {
-                $offset = (int) substr($node, 1);
-                if ($node[0] === 'b') {
+            for ($node = $head; $node !== -1; $node = $next[$node]) {
+                if ($node < $outputAt) {
+                    $offset = $node;
                     $beforeOffsets[] = $offset;
                     $starts[] = $before->cues[$offset]->startMs;
                     if (!isset($reached[$offset])) {
@@ -361,9 +384,9 @@ final readonly class FixPreview
                     $cleanedText = $cleanedText || isset($corrected[$offset]);
                     continue;
                 }
-                $cue = $node[0] === 'a' ? $provenance->outputCues[$offset] : $provenance->droppedCues[$offset];
-                if ($node[0] === 'a') {
-                    $afterOffsets[] = $offset;
+                $cue = $node < $droppedAt ? $provenance->outputCues[$node - $outputAt] : $provenance->droppedCues[$node - $droppedAt];
+                if ($node < $droppedAt) {
+                    $afterOffsets[] = $node - $outputAt;
                     $outputs[] = $cue;
                     $starts[] = $cue->startMs;
                 } else {
@@ -394,23 +417,23 @@ final readonly class FixPreview
                 ]
                 : [];
             $reasons = array_map(static fn(FixStep $step): FixReason => $step->reason, $steps);
-            $sortable[] = [
-                [$starts === [] ? 0 : min($starts), $beforeOffsets[0] ?? PHP_INT_MAX, $afterOffsets[0] ?? PHP_INT_MAX],
-                new FixPreviewGroup(
-                    $beforeOffsets,
-                    $afterOffsets,
-                    $reasons,
-                    self::kinds($steps, count($afterOffsets)),
-                    $changed,
-                    // A rule counts while its reason lasted, as a step does.
-                    array_values(array_filter($rules, static fn(FixRule $rule): bool => in_array($rule->reason(), $reasons, true))),
-                ),
-            ];
+            $kinds = self::kinds($steps, count($afterOffsets));
+            // A rule counts while its reason lasted, as a step does.
+            $lastingRules = array_values(array_filter($rules, static fn(FixRule $rule): bool => in_array($rule->reason(), $reasons, true)));
+            $alike = implode('|', array_map(static fn(array $cases): string => implode(' ', array_column($cases, 'value')), [$reasons, $kinds, $lastingRules]));
+            [$reasons, $kinds, $lastingRules] = $shared[$alike] ??= [$reasons, $kinds, $lastingRules];
+            $groups[] = new FixPreviewGroup($beforeOffsets, $afterOffsets, $reasons, $kinds, $changed, $lastingRules);
+            $groupStarts[] = $starts === [] ? 0 : min($starts);
+            $firstBefore[] = $beforeOffsets[0] ?? PHP_INT_MAX;
+            $firstAfter[] = $afterOffsets[0] ?? PHP_INT_MAX;
         }
+        if ($groups === []) {
+            return [];
+        }
+        $order = array_keys($groups);
+        array_multisort($groupStarts, $firstBefore, $firstAfter, $order);
 
-        usort($sortable, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
-
-        return array_map(static fn(array $entry): FixPreviewGroup => $entry[1], $sortable);
+        return array_map(static fn(int $at): FixPreviewGroup => $groups[$at], $order);
     }
 
     /**
@@ -562,9 +585,10 @@ final readonly class FixPreview
         return $counts;
     }
 
+    /** A short key of a cue's times and text, which takes a fifth of the memory the text does. */
     private static function key(int $startMs, int $endMs, string $visibleText): string
     {
-        return $startMs . '|' . $endMs . '|' . $visibleText;
+        return hash('xxh128', $startMs . '|' . $endMs . '|' . $visibleText, true);
     }
 
     /** Cue text with its line endings made one, since the fixer writes "\n" alone. */
@@ -573,8 +597,8 @@ final readonly class FixPreview
         return trim(str_replace(["\r\n", "\r"], "\n", $text));
     }
 
-    /** @param array<string, string> $parent */
-    private static function find(array &$parent, string $node): string
+    /** @param array<int, int> $parent */
+    private static function find(array &$parent, int $node): int
     {
         while ($parent[$node] !== $node) {
             $parent[$node] = $parent[$parent[$node]];
@@ -584,8 +608,8 @@ final readonly class FixPreview
         return $node;
     }
 
-    /** @param array<string, string> $parent */
-    private static function union(array &$parent, string $a, string $b): void
+    /** @param array<int, int> $parent */
+    private static function union(array &$parent, int $a, int $b): void
     {
         $parent[self::find($parent, $a)] = self::find($parent, $b);
     }

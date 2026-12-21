@@ -96,7 +96,11 @@ class FileRecordPlanner
             }
             $on = $wanted->getValue();
             $titles = self::titlesOf($item, $entries, [...$held, ...$record->on ?? [], ...$on]);
-            $details = $this->detailsOf($context, basename($file->newPath), $titles, $own->details, $read, ($read ?? $own)->audioLanguages, $isLate);
+            // An undo gives back the record the file had before the rename it undoes, while its record is still the
+            // one that rename left, and a record a person or the media manager changed since stays as any other does.
+            $details = $file->undoes !== null && $own->details->isSameAs($file->undoes->after)
+                ? $this->undoneOf($context, basename($file->newPath), $titles, $file->undoes->before, $read, ($read ?? $own)->audioLanguages, $isLate)
+                : $this->detailsOf($context, basename($file->newPath), $titles, $own->details, $read, ($read ?? $own)->audioLanguages, $isLate);
             if ($details->isFailure()) {
                 return $details;
             }
@@ -207,6 +211,29 @@ class FileRecordPlanner
         }
 
         return Result::successWithObject($details, 'The details of the file are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The details a file that an undo renamed is to have: the ones it had before the rename the undo takes back,
+     * whatever its earlier file name states, and what a person changed since the undo where a library scan made
+     * the record anew.
+     *
+     * @param list<string> $titles
+     * @param ManagedFileRecord|null $read The record that a library scan made from the earlier file name, or null.
+     * @return Result<FileRecordDetails>
+     */
+    private function undoneOf(ServarrContext $context, string $name, array $titles, FileRecordDetails $before, ?ManagedFileRecord $read, string $audio, bool $isLate): Result
+    {
+        if ($context->isLidarr() || !$isLate || $read === null) {
+            return Result::successWithObject($before, 'The details the file had before the rename are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $stated = $this->names->details($context, $name, $titles);
+        if ($stated->isFailure()) {
+            return $stated;
+        }
+        $changed = $this->changedSince($context, $name, $stated->getValue(), $read, $audio);
+
+        return $changed->isFailure() ? $changed : Result::successWithObject($before->with($changed->getValue()), 'The details the file had before the rename are known.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

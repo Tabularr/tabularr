@@ -28,6 +28,7 @@ use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
 use App\Tasks\Staging\StagedOutputInstaller;
 use App\Tasks\Staging\WaitingRowsSummary;
+use App\Tasks\Staging\WaitWhenUnsureSentence;
 use App\Tasks\User\Subtitles\AssSrtReport;
 use App\Web\Config\Icon;
 
@@ -325,8 +326,9 @@ final class StagedFilesPresenter
             'subtitlesTrashedWhole' => $parts > 1 ? self::notNamedIn(StagedChangesPresenter::subtitlesTrashedWhole($row), $installing ? null : $row->reviewReason) : [],
             'hasChanges'   => $probed || $reportDetails !== [] || $hasSubtitleText,
             // The reason of a row recorded before its install says the run stopped, which is not
-            // true while the run is still installing.
-            'reviewReason' => $installing ? null : $row->reviewReason,
+            // true while the run is still installing. The page shows that the row waits, so the
+            // reason Wait When Unsure kept it is given alone.
+            'reviewReason' => $installing || $row->reviewReason === null ? null : WaitWhenUnsureSentence::reasonOf($row->reviewReason),
             'notes'        => self::notes($row),
             'accepting'    => $accepting || $installing,
             'installing'   => $installing,
@@ -390,7 +392,8 @@ final class StagedFilesPresenter
     /**
      * The report's sentences, which the task monitor shows below the file, such as why a split's
      * cut is where it is. The reason a look is asked for is left out, because the row's own warning
-     * line gives it.
+     * line gives it, and so is a sentence that states the sizes before and after, because the row
+     * shows them.
      *
      * @return list<string>
      */
@@ -398,7 +401,7 @@ final class StagedFilesPresenter
     {
         $notes = [];
         foreach ($row->report === null ? [] : $row->report->details as $detail) {
-            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && $detail->text !== $row->reviewReason) {
+            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && !$detail->sizes && $detail->text !== $row->reviewReason) {
                 $notes[] = $detail->text;
             }
         }

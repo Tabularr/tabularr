@@ -54,6 +54,8 @@ mod listener;
 mod notice;
 #[cfg(target_os = "macos")]
 mod launch_agent;
+#[cfg(target_os = "macos")]
+mod on_screen;
 #[cfg(target_os = "linux")]
 mod open_with;
 mod paste_witness;
@@ -126,6 +128,10 @@ pub struct Shell {
     /// A navigation that was not made because the Server does not hold its port. Its window was
     /// told at once. The watcher tells the others, and all of them when the Server is back.
     navigation_held: std::sync::atomic::AtomicBool,
+    /// Whether this is the first start after Install Update replaced the Mac app, until a window
+    /// has said that the new Server could not be set up. See `say_the_earlier_server_runs_on`.
+    #[cfg(target_os = "macos")]
+    after_update: std::sync::atomic::AtomicBool,
 }
 
 impl Shell {
@@ -333,8 +339,19 @@ fn main() {
         server_lost: std::sync::atomic::AtomicBool::new(false),
         granted_ports: std::sync::Mutex::new(std::collections::HashSet::new()),
         navigation_held: std::sync::atomic::AtomicBool::new(false),
+        #[cfg(target_os = "macos")]
+        after_update: std::sync::atomic::AtomicBool::new(launch.after_update.is_some()),
     });
-    let tray_start = launch.tray;
+    let tray_start = launch.tray || launch.after_update == Some(args::AfterUpdate::MenuBar);
+
+    // The Mac app was quit when an update replaced it, so its new Server is set up with nothing on
+    // the screen, before anything here asks macOS for a Dock icon.
+    #[cfg(target_os = "macos")]
+    if launch.after_update == Some(args::AfterUpdate::Nothing) {
+        set_up_the_new_server(&shell);
+
+        return;
+    }
 
     // The still-running notification's Don't Show Again button. This process writes the key
     // whether or not the app is running, and the single-instance plugin below then hands the
@@ -569,13 +586,73 @@ const TRAY_HOST_WAIT: Duration = Duration::from_secs(20);
 ///
 /// An app that starts after it was replaced finds the agent still running the old Server, because
 /// quitting the window leaves it serving. Registering again restarts it from the new files.
+///
+/// It returns what to tell the person when that failed, which leaves the old Server running.
 #[cfg(target_os = "macos")]
-fn run_this_apps_server(shell: &Shell) {
-    if shell.settings.manages_this_machine() {
-        if let Err(reason) = launch_agent::ensure_registered() {
-            eprintln!("[shell] the Server could not be registered: {reason}");
-        }
+fn run_this_apps_server(shell: &Shell) -> Result<(), String> {
+    if !shell.settings.manages_this_machine() {
+        return Ok(());
     }
+
+    launch_agent::ensure_registered().inspect_err(|reason| eprintln!("[shell] the Server could not be registered: {reason}"))
+}
+
+/// Set up the Server of an app that was quit when an update replaced it, with nothing on the
+/// screen. The app opens, and its window says why, when that Server does not come up.
+#[cfg(target_os = "macos")]
+fn set_up_the_new_server(shell: &Shell) {
+    if run_this_apps_server(shell).is_ok() && the_server_comes_up(shell) {
+        return;
+    }
+    let Some(app) = launch_agent::this_app() else {
+        return;
+    };
+    let opened = std::process::Command::new("/usr/bin/open").arg(&app).args(["--args", AFTER_UPDATE_IN_A_WINDOW]).status();
+    if let Err(error) = opened {
+        eprintln!("[shell] Tabularr could not be opened: {error}");
+    }
+}
+
+/// How [`set_up_the_new_server`] opens the app, so its window says what went wrong.
+#[cfg(target_os = "macos")]
+const AFTER_UPDATE_IN_A_WINDOW: &str = "--after-update=window";
+
+/// Wait as long as a window waits for a start, and say whether the Server answered.
+#[cfg(target_os = "macos")]
+fn the_server_comes_up(shell: &Shell) -> bool {
+    let asked_at = std::time::Instant::now();
+    while asked_at.elapsed() < START_TIMEOUT {
+        if shell.endpoint.is_answering(ANSWER_PROBE) {
+            return true;
+        }
+        std::thread::sleep(START_POLL);
+    }
+
+    false
+}
+
+/// Say over the window that the new Server could not be set up after an update, once.
+///
+/// The Server that answers then is the earlier version's, so its page looks as it did before the
+/// update, and nothing else would tell the person that the update is not finished.
+#[cfg(target_os = "macos")]
+fn say_the_earlier_server_runs_on(app: &tauri::AppHandle, shell: &Shell, reason: &str) {
+    if shell.after_update.swap(false, std::sync::atomic::Ordering::Relaxed) {
+        tell_in_a_dialog(app, &earlier_server_runs_on(reason));
+    }
+}
+
+/// The words of [`say_the_earlier_server_runs_on`]. Start Server is a button of the splash, which
+/// is not on the screen here, so a full disk asks for Tabularr to be opened again instead.
+#[cfg(target_os = "macos")]
+fn earlier_server_runs_on(reason: &str) -> String {
+    let reason = if reason == launch_agent::NO_ROOM {
+        "There is not enough free space on this Mac. Free up some space, quit Tabularr, and then open it again."
+    } else {
+        reason
+    };
+
+    format!("The Tabularr app was updated, but its server could not be set up, so the server of the earlier version is still running.\n\n{reason}")
 }
 
 /// Start with the tray icon and no window, for sign-in's autostart entry.
@@ -588,7 +665,7 @@ fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
     std::thread::spawn(move || {
         // No window opens to do this, and an app replaced while it was closed may next start here.
         #[cfg(target_os = "macos")]
-        run_this_apps_server(&shell);
+        let set_up = run_this_apps_server(&shell);
 
         let asked_at = std::time::Instant::now();
         let mut shows = tray::indicator::can_show();
@@ -598,8 +675,13 @@ fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
         }
 
         let handle = app.clone();
+        #[cfg(target_os = "macos")]
+        let (after, after_shell) = (app.clone(), shell.clone());
         let _ = app.run_on_main_thread(move || {
             if shows && install_the_tray(&handle) {
+                #[cfg(target_os = "macos")]
+                on_screen::note(!handle.webview_windows().is_empty());
+
                 return;
             }
 
@@ -611,6 +693,19 @@ fn start_in_the_tray(app: tauri::AppHandle, shell: Arc<Shell>) {
                 }
             }
         });
+
+        // After an update the icon alone would leave a Server that does not come up untold.
+        #[cfg(target_os = "macos")]
+        if after_shell.after_update.load(std::sync::atomic::Ordering::Relaxed) {
+            if set_up.is_ok() && the_server_comes_up(&after_shell) {
+                after_shell.after_update.store(false, std::sync::atomic::Ordering::Relaxed);
+            } else {
+                let handle = after.clone();
+                let _ = after.run_on_main_thread(move || {
+                    answer_a_second_launch(&handle, true, Asker::ThisProcess);
+                });
+            }
+        }
     });
 }
 
@@ -957,7 +1052,7 @@ const A_LAUNCH_OPENS_ANOTHER_WINDOW: bool = cfg!(windows);
 fn what_a_later_launch_asks(argv: &[String], opens_another_window: bool) -> LaterLaunch {
     let launch = args::parse(argv.iter().skip(1).cloned()).unwrap_or_default();
 
-    if launch.tray {
+    if launch.tray || matches!(launch.after_update, Some(args::AfterUpdate::MenuBar | args::AfterUpdate::Nothing)) {
         return LaterLaunch::Nothing;
     }
     if launch.server_stopped {
@@ -2119,6 +2214,9 @@ fn build_window(
         let _ = window.run_on_main_thread(move || gtk_window::let_the_title_bar_take_presses(&target));
     }
 
+    #[cfg(target_os = "macos")]
+    on_screen::note(true);
+
     // The window title follows the page, so a task running in a background window is legible
     // from the taskbar, where the app already puts progress.
     //
@@ -2184,12 +2282,16 @@ fn watch_for_the_app(window: WebviewWindow, shell: Arc<Shell>) {
         // The start below then waits for the Server this restarts. A failure is said by that start
         // when the Server is down, and only logged while the old one still answers.
         #[cfg(target_os = "macos")]
-        run_this_apps_server(&shell);
+        let set_up = run_this_apps_server(&shell);
 
         // A port that already serves makes this launch a request to show the app rather than
         // to start it, so a user who left the tray running gets the page rather than a start
         // attempt.
         let answering = endpoint.is_answering(ANSWER_PROBE);
+        #[cfg(target_os = "macos")]
+        if let (true, Err(reason)) = (answering, &set_up) {
+            say_the_earlier_server_runs_on(window.app_handle(), &shell, reason);
+        }
 
         // On Linux systemd owns the Server and this window never starts it.
         #[cfg(target_os = "linux")]
@@ -2733,6 +2835,14 @@ fn on_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
         if let Some(shell) = window.try_state::<Arc<Shell>>() {
             shell.inner().remember_focus(window.label());
         }
+
+        return;
+    }
+
+    #[cfg(target_os = "macos")]
+    if matches!(event, tauri::WindowEvent::Destroyed) {
+        let label = window.label();
+        on_screen::note(window.app_handle().webview_windows().keys().any(|other| other != label));
 
         return;
     }
@@ -3717,6 +3827,7 @@ mod tests {
     fn a_later_launch_that_tells_the_process_something_shows_nothing() {
         for opens_another_window in [true, false] {
             assert_eq!(later_launch(&["--tray"], opens_another_window), LaterLaunch::Nothing);
+            assert_eq!(later_launch(&["--after-update=menu-bar"], opens_another_window), LaterLaunch::Nothing);
             assert_eq!(later_launch(&["--server-stopped"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_STOPPED_EVENT));
             assert_eq!(later_launch(&["--server-restarting"], opens_another_window), LaterLaunch::TellEveryWindow(SERVER_RESTARTING_EVENT));
             assert_eq!(later_launch(&["--start-at-sign-in=off"], opens_another_window), LaterLaunch::SettingsChanged);
@@ -3731,8 +3842,27 @@ mod tests {
         for start in ["fn start_in_the_tray(", "fn watch_for_the_app("] {
             let body = main.split(start).nth(1).expect("the start");
             let body = &body[..body.find("\n}\n").expect("its end")];
-            assert!(body.contains("\n        run_this_apps_server(&shell);\n"), "{start} leaves the old Server running");
+            assert!(body.contains("\n        let set_up = run_this_apps_server(&shell);\n"), "{start} leaves the old Server running");
         }
+    }
+
+    /// After an update a Server that does not come up is told in a window, whatever the app had on
+    /// the screen, because otherwise nobody would learn of it.
+    #[test]
+    fn a_mac_update_whose_server_does_not_come_up_is_told_in_a_window() {
+        let main = include_str!("main.rs");
+        let body_of = |start: &str| {
+            let body = main.split(start).nth(1).expect("the function");
+            body[..body.find("\n}\n").expect("its end")].to_string()
+        };
+
+        let alone = body_of("fn set_up_the_new_server(");
+        assert!(alone.contains("run_this_apps_server(shell).is_ok() && the_server_comes_up(shell)"));
+        assert!(alone.contains("\"/usr/bin/open\"") && alone.contains("AFTER_UPDATE_IN_A_WINDOW"));
+        let tray = body_of("fn start_in_the_tray(");
+        assert!(tray.contains("set_up.is_ok() && the_server_comes_up(&after_shell)") && tray.contains("answer_a_second_launch(&handle, true"));
+        let window = body_of("fn watch_for_the_app(");
+        assert!(window.contains("say_the_earlier_server_runs_on(window.app_handle(), &shell, reason)"));
     }
 
     /// The menu bar's Stop Server question is an alert of Tabularr's own process, asked on the main

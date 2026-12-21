@@ -39,7 +39,7 @@ The task rewrites each such file with FFmpeg as an MP4, puts the index at the st
 6. It reads the new file's duration with MediaInfo and refuses it when the duration drifted further than *Output Duration Tolerance* allows.
 7. Unless *Finished Output* is *Always Wait*, the MP4 takes the source's place under the `.mp4` extension, and the source goes to the trash. At *Always Wait*, the MP4 waits in *Staged Files*. At *Wait When Unsure*, an MP4 that leaves out a subtitle it cannot hold, or keeps the words of an ASS or SSA subtitle without its styling, waits in *Staged Files*, and its row says which subtitle and what it loses.
 
-The task monitor reports each file as "Converted MKV to MP4", with the sizes before and after.
+The task monitor reports each file as "Converted MKV to MP4", with the sizes before and after. A row in *Staged Files* shows both sizes itself, so the report there leaves out that sentence.
 
 ### Undo
 
@@ -89,7 +89,7 @@ An MP4 holds no attachments, so the fonts an MKV carries for its ASS subtitles a
 
 ### Sonarr and Radarr see a new file
 
-The MP4 is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan.
+The MP4 is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan. The MP4 keeps the quality, languages, release group, and edition that Sonarr or Radarr had for the old file, and its episode or movie, at *Install* and when you accept it in *Staged Files*.
 
 ## Examples
 

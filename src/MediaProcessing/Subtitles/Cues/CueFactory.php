@@ -37,7 +37,8 @@ final readonly class CueFactory
             index: $index,
             startMs: $startMs,
             endMs: $endMs,
-            text: $text,
+            // A cue without a tag holds its text once.
+            text: $text === $markup ? $markup : $text,
             markup: $markup,
             italic: $italic,
             soundDescription: $text !== '' && ($this->analyzer->isSdh($text) || $this->analyzer->isParenthesis($text)),

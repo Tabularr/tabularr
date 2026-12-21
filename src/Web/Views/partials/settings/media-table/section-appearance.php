@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\SettingsDropdown;
@@ -87,7 +88,7 @@ use App\Web\Presenters\ViewEscape;
         <div class="settings-row">
             <div class="settings-row-key">
                 <strong id="setting-title-ui-table-row-checkboxes">Row Checkboxes</strong>
-                <span class="settings-row-desc">Each row of the media table shows a checkbox, and the header shows a select-all box. When this is off, you select rows by clicking with Ctrl or Shift held, and <?= OptionName::html('Quick Select Mode') ?> in the <?= OptionName::html('Table Options') ?> menu of the media table shows the checkboxes until you turn it off.</span>
+                <span class="settings-row-desc">Each row of the media table shows a checkbox, and the header shows a select-all box. When this is off, you select rows by clicking with <?= ViewEscape::escape(CommandKey::current()->label()) ?> or Shift held, and <?= OptionName::html('Quick Select Mode') ?> in the <?= OptionName::html('Table Options') ?> menu of the media table shows the checkboxes until you turn it off.</span>
             </div>
             <div class="settings-row-value">
                 <?= $toggle('ui.table_row_checkboxes', $isBool($val('ui.table_row_checkboxes') ?? $def('ui.table_row_checkboxes'))) ?>

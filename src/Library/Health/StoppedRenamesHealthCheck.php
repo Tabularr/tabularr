@@ -17,6 +17,7 @@ use App\Library\Rename\OwedNameTrade;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\OwedSidecarMoveRepository;
 use App\Library\Rename\OwedSidecarMoves;
+use App\MediaManager\UnfinishedManagerRenames;
 use Override;
 
 /**
@@ -37,6 +38,9 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     private const string SIDECAR_TITLE = 'Subtitles and other files do not have the file name of their video yet';
 
     private const string WHAT_TO_DO = 'Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
+
+    /** What to do while the media manager the `%s` names may still make the rename itself. */
+    private const string WHAT_TO_DO_FOR_THE_MANAGER = 'Check that %s is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.';
 
     public function __construct(
         private readonly OwedNameTradeRepository   $trades,
@@ -83,9 +87,13 @@ final class StoppedRenamesHealthCheck implements HealthCheck
     private static function sidecars(OwedSidecarMoves $owed): HealthIssue
     {
         $count = count($owed->moves);
+        // The media manager that has the rename of the video in its queue may not have made it yet.
+        $manager = UnfinishedManagerRenames::managerIn($owed->note->why);
 
         return self::issue('sidecars.' . $owed->id, self::SIDECAR_TITLE, sprintf(
-            'A task was stopped after it renamed %s to %s, and %s beside it in %s still %s the old file name',
+            $manager === null
+                ? 'A task was stopped after it renamed %s to %s, and %s beside it in %s still %s the old file name'
+                : 'A task was stopped while it waited for ' . $manager . ' to rename %s to %s, and %s beside it in %s still %s the old file name',
             basename($owed->videoPath),
             basename($owed->newVideoPath),
             CountFormatter::withNoun($count, 'file', 'files'),
@@ -96,6 +104,9 @@ final class StoppedRenamesHealthCheck implements HealthCheck
 
     private static function issue(string $key, string $title, string $what, string $why): HealthIssue
     {
-        return new HealthIssue(self::KEY . '.' . $key, HealthSeverity::Warning, $title, $what . ', because ' . rtrim($why, '.') . '. ' . self::WHAT_TO_DO);
+        $manager = UnfinishedManagerRenames::managerIn($why);
+        $whatToDo = $manager === null ? self::WHAT_TO_DO : sprintf(self::WHAT_TO_DO_FOR_THE_MANAGER, $manager);
+
+        return new HealthIssue(self::KEY . '.' . $key, HealthSeverity::Warning, $title, $what . ', because ' . rtrim($why, '.') . '. ' . $whatToDo);
     }
 }

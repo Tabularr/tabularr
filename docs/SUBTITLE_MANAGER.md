@@ -110,9 +110,15 @@ is an embedded source of its own key, because it is in another file than the vid
   Keep or Remove choices a task other than Clean Subtitle Files refuses.
 - An embedded track is numbered by its stream order, as mkvmerge and MKVToolNix number it,
   in the tree, the preview, and the task reports.
-- An Apply that remuxes a video gives it a new `media_files` ID. The tree follows
-  `media_file_events` forward from the ID it was opened on, and the router refuses a key
-  whose video no longer lists it with "This subtitle is no longer listed for its video."
+- A run that writes a video again gives it a new `media_files` ID, and so new keys for its
+  subtitles. An open dialog goes on under them, as
+  [A file that is replaced while the dialog is open](#a-file-that-is-replaced-while-the-dialog-is-open)
+  says. The router refuses a key that no subtitle took over with "This subtitle is no longer listed
+  for its video."
+- A fingerprint also names the text a page read, as `SourceFingerprint::ofText()` writes it, so an
+  edit is compared with the text itself where the size and the time of its file changed. The byte order
+  mark and the kind of line endings are left out of it, because a run that copies a track into another
+  container may change both and changes no cue.
 
 ## The inventory
 
@@ -371,7 +377,9 @@ lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block
 before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
 most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
 share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
-without the `WEBVTT` header gets it.
+without the `WEBVTT` header gets it. `FixPreview` reads a WebVTT file the same way, so the Fix step of
+Edit Subtitles shows Before and After as the cues of that SRT copy and the After text as the WebVTT
+the task writes, and `FixPreviewTest` holds the two to the same bytes.
 
 ## Cleaning options
 
@@ -598,7 +606,8 @@ times, and ends a fixed neighbor the run lengthened into a held cue where the he
 but never before the neighbor's own source started or after it ended. The cues of one left out
 change trace to every source cue of that change, so the preview shows the change as one row.
 `FixPreview` writes the result as `srtText`, and Fix Subtitle Files writes those bytes for a plan
-entry that holds a cue, so the file is the preview the person approved. Fix Embedded Subtitles
+entry that holds a cue, a WebVTT file's written back as WebVTT, so the file is the preview the person
+approved. Fix Embedded Subtitles
 runs through `FixPreview` already. Clean takes an edit as a Keep choice for its cue, so the
 cleaner never removes it, and gives the cue the person's text after the ad detection, with the
 reason `CuesEditedByHand`.
@@ -637,6 +646,15 @@ Tracks in Staged Files writes a waiting copy through the same class. It ends a c
 it starts where the cue starts, and gives an SRT cue at least a millisecond, because mkvmerge leaves
 such a cue out without a word and ffmpeg refuses the whole MP4.
 
+An edit belongs to the text the person saw. `SubtitleEditFit` compares that text with the one the
+subtitle holds now, before step 2 is drawn and before an Apply starts its runs. Where the text is the
+same, as in a track that a run of another track copied, the edit is dated by the new file and saves into
+it. Where it is another text, or the subtitle is gone, the edit is taken out of the request, and nothing is
+saved over the new text. `subtitle-step-lost` then shows what the person had written, with the reason, until
+Copy Edits or Discard Edits. An Apply that comes while the tracks of a new video are still being read
+starts nothing and says so. An external file's text is compared every time, because a small file can
+change within a second and keep its size.
+
 Save closes the step before its runs end, so `keepEdits()` of `subtitle-step-table` holds the list of
 each subtitle it sent. `GET /ui/subtitles/changed` answers which of them the runs wrote, and
 `settleEdits()` drops those and keeps the rest for the next time the step opens.
@@ -654,7 +672,13 @@ both, and its checkbox is the same selection, so every button that acts on check
 selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
 listener on the document steps the unit of a time box under the caret, by one or, with Shift, by ten,
-and the stepped time reaches the undo history as one change when the box loses the focus. A guide
+and the stepped time reaches the undo history as one change when the box loses the focus. A
+time or a text a person types is in the list at once, through `takeLetters()`, so Save, its count,
+and the questions before the step is left or the dialog closes know of it while the box keeps the
+focus. The first letter of a visit to a box puts the list as it was on the undo history, the rest
+join it without a redraw or a sort, and `finishTyping()` ends the visit as one change when the box
+loses the focus, Enter is pressed, Undo or Redo runs, or Save runs, which Ctrl+S, Cmd+S on a Mac,
+presses from the box. A guide
 callout above the table, `HelpTip::SubtitlesEditTimes`, says so until a person hides it, and a low
 dialog with a Large or Hidden video leaves it out, because the list is at its least there. Set In and Set Out act on exactly one
 selected cue while the video shows. A double-click on a row, outside its boxes, plays the video from
@@ -670,6 +694,10 @@ and the row a person typed in with its boxes and cursor, because the server draw
 the first edit, while the person may type on.
 `placeStep()` keeps where the cues are scrolled for each subtitle by itself, in every step that shows
 one subtitle at a time, so another subtitle opens at its first cue, or where the person left it.
+The place is the row at the top of the list, not a number of pixels, because an option can hide rows or
+make them higher. `listPlace()` reads it before the step is drawn again, and `keepListAt()` goes back to
+it last, once the chips, the folds, and the size of the video are painted. The list on the left is folded,
+and the options are opened, before the step enters the page, because both change how wide the cues are.
 
 ### A long list of cues
 
@@ -687,11 +715,58 @@ higher or lower once it is drawn, the list is scrolled by the difference, so the
 where they are. The browser's own scroll anchoring is off for such a list, because both would correct the
 same difference.
 
+A list higher than a browser can draw, which is past 17.9 million pixels in Firefox, has its empty rows
+made lower, so its last cue can be reached. Dragging the scroll bar then passes more cues for each pixel,
+and the wheel and the keys move as in any list. Subtitles have at most 100,000 cues here
+(`SettingsRegistry::SUBTITLE_MAX_CUES`).
+
+A redraw waits while a person holds something, through `afterHold()`: a button, a finger, or a pen on the
+list, until it is let go, and letters an input method composes, until they are done. A browser sends a click
+only to a row that stayed in its place from the press to the release, and ends a composition when its box
+moves, so a redraw in between would lose either.
+
 Nothing but the rows is limited to the screen. The waveform, its boxes, the warnings, Find Next, Replace
 All, and the cues the video shows work from the whole list. A cue that did not change is the same object
 before and after an edit, so its warnings, its row, and what the video shows of it are worked out again
 only for the cues that changed, and code that changes a cue makes a new one. A button or a key that goes
 to a cue whose row is not in the page has it drawn first, through `reachRow()`.
+
+### A long comparison
+
+The other lists of the dialog, the preview panel, and the compare of Staged Files and File History draw
+their rows through the same `subtitle-step-rows`, once they are longer than `LongList` allows for their
+place. `_cue-diff.php` and the table of each step then write the rows as text inside a script element, which the
+browser neither lays out nor makes elements of, and `paintListRows()` makes elements of the rows near the
+screen. `LongList` writes each run of tags that the rows repeat once and its number after that, because the
+tags are ten times as long as the words, and it packs the rows in pieces, so the answer is never in memory
+whole twice.
+
+`rowsOf()` gives every row as a `ListRow`, in the page or not: its data, its classes, its words, and whether it
+is hidden. The chips, the folds, Surrounding Cues, Keep and Remove, Undo and Redo, the counts, and what Apply
+sends work on those, so none of them depends on what is drawn. `data-wide` names the row with the longest value
+of each column, which stays in the page, so no column changes its width while the list scrolls. A row in the page
+says its place and the number of rows to a screen reader, with `aria-rowindex` in a table and `aria-posinset` in a
+comparison. The browser's own search finds only the rows in the page of such a list, and every row of a shorter one.
+
+A list that opens and plays without a pause is written whole, so each constant of `LongList` is the longest list
+its place writes as rows. The pauses were measured on 2026-12-20 with the app on a Debian 13 lab guest with 2 cores,
+with every cue changed, in milliseconds as the median of three runs, Chrome then Firefox, while other programs used
+80 percent of the computer the browsers ran on:
+
+| Place | Whole, 100 rows | Whole, 500 rows | Whole, 1,000 rows | Near the screen, any length | Written whole up to |
+|---|---|---|---|---|---|
+| Fix | 75, 163 | 364, 580 | 662, 1,243 | 24, 43 | 100 (`DIFF_ROWS`) |
+| Clean | 43, 138 | 215, 448 | 402, 842 | 16, 34 | 100 |
+| Convert | 30, 120 | 128, 498 | not measured | 21, 28 | 100 |
+| Cover Burned-in Subtitles | 71, 233 | 326, 885 | not measured | 23, 41 | 100 |
+| Basic Sync | 24, 116 | 120, 314 | 220, 544 | 24, 25 | 100 (`SYNC_ROWS`) |
+| Sync to Audio | 23, 60 | 107, 140 | 199, 401 | 9, 20 | 100 |
+| Label | 14, 18 | 42, 45 | 86, 90 | 14, 15 | 1,000 (`CUE_ROWS`) |
+
+A video that plays beside a whole comparison of 100 rows waits 21 ms at most in Firefox, and 79 ms beside one of 500.
+The compare of Staged Files and File History draws the rows of Fix. The preview panel shares the limit of Label,
+because it opens a whole list of 1,000 cues with a pause of 78 ms in Chrome and 62 ms in Firefox, and one of 2,000 with
+151 and 139 ms, while near the screen it opens with 14 to 29 ms at any length.
 
 ### The video of a step and the subtitles of its file
 
@@ -706,7 +781,37 @@ unless the person picked a track. A subtitle that is passed by before it was rea
 A subtitle too large for the player puts its sentence over the video, which waits paused behind it and
 goes on with the next subtitle. A step that has no place for the video, as while a track is read out of
 it, keeps the player in the dialog out of sight, through `parkPlayer()`, until a step shows that video
-again, and lets go of it when the dialog or the step closes or the step is about another video.
+again, and lets go of it when the dialog or the step closes or the step is about another video. The Play
+key of a keyboard or a headset reaches such a video too. It stays paused and plays once it shows again.
+
+### A file that is replaced while the dialog is open
+
+A run writes a video again as a new file, and Sonarr or Radarr may bring a better one under another
+name, while the dialog shows the old one. `LiveFileFinder` finds the file that took the place by what the
+library recorded, never by a name: the events that link a row to the one written in its place, and for an
+upgrade the new file of the same media item that came when the old one left. A file that went to the trash,
+was split, or was joined into another has no file in its place, and the dialog says that its subtitles are gone.
+
+`SubtitleInventoryService` lists the videos of the request as they are now, and `SubtitleInventory::keyNow()`
+gives the new key of each subtitle. A subtitle file keeps its path, and `EmbeddedTrackLineage` pairs the tracks by their
+UID, their content, their name, and their place. The answer names the new keys, and `goOnUnderNewKeys()`
+of `subtitle-manager.js` gives them to the rows, the choices, the edits, the undo history, and the video. The new
+video plays from the moment, at the speed and the volume, and with the sound of the old one, which
+`carryVideo()` of `subtitle-step-player` hands on, and an answer about its conversion holds for it too. Nobody is told
+that the file changed, because nothing changed for the person, unless an edit no longer fits.
+
+Nothing polls. The dialog learns of the new file with the next request it makes, and a track that has to be
+read out of the new video first sends its event when it is ready. A video that plays goes on with the copy in
+the trash until then.
+
+Every other page that names a file by its ID goes on in the same way: `CurrentFile` gives the routes of the
+file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place, and
+so it does for the Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs, their forms included, and for
+a run started on the files of a page. `ReplacedFileRoutesTest` sends each of them the ID of a file a run replaced.
+The pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were
+given, and so does a request about a run's own file, such as a row of the task monitor or of Staged Files. The
+detail panel asks `CurrentFile` only when the file it read is no longer live, because the panel is a request a person
+waits on, so the panel of a live file reads nothing more.
 
 ### The waveform of the Edit step
 
@@ -1467,7 +1572,10 @@ MediaInfo, and with `TaskSubtitleTiming` to say whether the task cut the video. 
 snapshot, which is when MediaInfo History keeps none, the old tracks are unknown.
 
 `EmbeddedTrackLineage` pairs each new track with the old track it holds: by UID, then by the same
-content, then by the same name, then by the same language at the same place. Line counts and
+content in the same language, then by the same name, then by the same content in another language,
+because Edit Tracks may relabel a track, then by the same language at the same place. Two
+translations of one subtitle often have the same number of lines, so the content in another
+language comes after the name. Line counts and
 durations are compared only when both tracks hold a line count, because ffmpeg writes no count
 into a Matroska track and measures a duration from the start of the file, while mkvmerge writes
 the count and measures from the first cue. `EmbeddedTrackCarry` then gives each new track its
@@ -2050,7 +2158,8 @@ what cannot be a partial.
 | `subtitle-step-options.js` | Step 2's options panel, the More Options count of changed options, the preset menu, and Save As |
 | `subtitle-step-layout.js` | Step 2's video size, the Auto Scroll switch of the Edit step, and the list that folds to a rail |
 | `subtitle-step-follow.js` | Whether the Edit step follows its playing video, and the video's time for every frame |
-| `subtitle-step-rows.js` | Which rows of the Edit step's table are in the page, and the height of the ones that are not |
+| `subtitle-step-rows.js` | Which rows of a long list are in the page, the height of the ones that are not, and the redraw that waits while a person holds something |
+| `subtitle-step-lost.js` | The edits that no longer fit a subtitle, with the buttons to copy and to discard them |
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
@@ -2188,6 +2297,48 @@ included.
 | Embedded toggle | 100 ms | 87 ms |
 | Search | 96 ms | 88 ms |
 | A pass that changes no row | 21 ms | 13 ms |
+
+The long lists of Edit Subtitles were measured on 2026-12-20 on a Debian 13 lab guest with 2 cores, against the
+version before them, on one subtitle in which every cue changes. Each figure is the longest pause in milliseconds
+while the step opens, the median of three runs up to 1,000 cues and one run above, with other programs using 80
+percent of the computer the browsers ran on. A step with no answer in 45 seconds had run out of memory on the
+server or never finished drawing.
+
+| Step | Cues | Chrome before | Chrome now | Firefox before | Firefox now |
+|---|---|---|---|---|---|
+| Fix | 30 | 42 | 19 | 46 | 33 |
+| Fix | 1,000 | 742 | 25 | 751 | 32 |
+| Fix | 10,000 | 7,298 | 115 | 8,160 | 129 |
+| Fix | 30,000 | no answer in 45 s | 218 | no answer in 45 s | 178 |
+| Clean | 30 | 17 | 10 | 35 | 33 |
+| Clean | 1,000 | 278 | 20 | 619 | 26 |
+| Clean | 10,000 | 2,991 | 111 | 6,880 | 63 |
+| Clean | 30,000 | no answer in 45 s | 288 | no answer in 45 s | 146 |
+| Cover Burned-in Subtitles | 30 | 47 | 18 | 72 | 35 |
+| Cover Burned-in Subtitles | 1,000 | 937 | 32 | 1,280 | 33 |
+| Cover Burned-in Subtitles | 10,000 | no answer in 45 s | 105 | no answer in 45 s | 94 |
+| Cover Burned-in Subtitles | 30,000 | no answer in 45 s | 219 | no answer in 45 s | 203 |
+| Convert | 30 | 13 | 17 | 32 | 21 |
+| Convert | 1,000 | 274 | 28 | 596 | 27 |
+| Convert | 10,000 | 2,863 | 78 | 6,543 | 61 |
+| Convert | 30,000 | no answer in 45 s | 176 | no answer in 45 s | 131 |
+| Basic Sync | 30 | 13 | 11 | 21 | 29 |
+| Basic Sync | 1,000 | 273 | 22 | 336 | 28 |
+| Basic Sync | 10,000 | 3,526 | 71 | 3,179 | 70 |
+| Basic Sync | 30,000 | 8,906 | 174 | 9,263 | 140 |
+| Sync to Audio | 30 | 22 | 11 | 26 | 20 |
+| Sync to Audio | 1,000 | 361 | 13 | 222 | 16 |
+| Sync to Audio | 10,000 | 3,296 | 27 | 2,388 | 50 |
+| Sync to Audio | 30,000 | 10,279 | 66 | 7,181 | 90 |
+| Label | 30 | 9 | 7 | 4 | 4 |
+| Label | 1,000 | 120 | 64 | 50 | 51 |
+| Label | 10,000 | 1,263 | 35 | 544 | 28 |
+| Label | 30,000 | 6,008 | 63 | 1,657 | 66 |
+
+While a video plays beside the list for 4 seconds, the longest pause is now 15 ms in every step at every length,
+where it was up to 2,253 ms in Fix at 10,000 cues and 1,751 ms in Sync to Audio at 30,000. A warm open of a
+subtitle of 30 cues in the Edit step took a median of 36 ms in Chrome and 47 ms in Firefox over 50 opens, where it
+took 39 and 53 ms before.
 
 ## Limits
 

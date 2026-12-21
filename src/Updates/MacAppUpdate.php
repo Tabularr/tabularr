@@ -42,12 +42,16 @@ final readonly class MacAppUpdate
         private string $volumes = '/.vol',
     ) {}
 
+    /** Whether this is the Mac app's server, rather than Homebrew's or another system's. */
+    public function isMacApp(): bool
+    {
+        return $this->macApp ?? (HostPlatform::current() === HostPlatform::MacOs && getenv(DesktopServer::MACOS_ENV) === '1');
+    }
+
     /** Whether this is the Mac app's server, with an app to replace and the script to replace it. */
     public function isInstalled(): bool
     {
-        $isMacApp = $this->macApp ?? (HostPlatform::current() === HostPlatform::MacOs && getenv(DesktopServer::MACOS_ENV) === '1');
-
-        return $isMacApp && $this->appFolder() !== null && is_file($this->script());
+        return $this->isMacApp() && $this->appFolder() !== null && is_file($this->script());
     }
 
     /**
@@ -58,13 +62,29 @@ final readonly class MacAppUpdate
      */
     public function appFolder(): ?string
     {
-        $text = @file_get_contents($this->root() . '/app-location');
-        [$app, $numbers] = array_map(trim(...), explode("\n", (string) $text, 3)) + ['', ''];
-        if (!PathNormalizer::isAbsolute($app) || !str_ends_with($app, '.app')) {
+        [$app, $numbers] = $this->recorded();
+        if ($app === '') {
             return null;
         }
 
         return is_dir($app . '/Contents') ? $app : $this->movedApp($numbers);
+    }
+
+    /** The folder the app this copy came from lay in when it was recorded, or '' when none was. */
+    public function recordedParent(): string
+    {
+        [$app] = $this->recorded();
+
+        return $app === '' ? '' : dirname($app);
+    }
+
+    /** @return array{0: string, 1: string} The app's folder, '' when the copy names none, and its numbers. */
+    private function recorded(): array
+    {
+        $text = @file_get_contents($this->root() . '/app-location');
+        [$app, $numbers] = array_map(trim(...), explode("\n", (string) $text, 3)) + ['', ''];
+
+        return PathNormalizer::isAbsolute($app) && str_ends_with($app, '.app') ? [$app, $numbers] : ['', ''];
     }
 
     /** The app that carries these device and inode numbers, unless it is in the Trash. */

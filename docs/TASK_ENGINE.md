@@ -1832,7 +1832,11 @@ comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/spli
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
 `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
 `waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
-`holdWhenUnsure()` does with the clause that says why. These tasks have a measure of their own:
+`holdWhenUnsure()` does with the clause that says why. `WaitWhenUnsureSentence` writes the review
+reason around that clause, the whole sentence the task monitor shows, and takes the clause back out
+of it as a sentence of its own for the row of the Staged Files page, which already shows that the
+output waits, so a row stored before the page did so reads the same way. Each task's clause starts
+with a plain word, because that word gets the capital letter. These tasks have a measure of their own:
 
 | Task | Unsure of |
 |---|---|
@@ -1867,7 +1871,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
 | `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails and refuses a file staged beside the original, such as a cover, when a file took its name, the file at its name is gone, or that file changed since staging, saying which: every refusal carries a `StagedInstallRefusal`, so the run's row leads with a sentence of that kind that names no file and the failures box groups by it, and the installer's sentence that names the file is the cause, in the file's details. It writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
-| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. |
+| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. The staging run's row of the file offers Allow Again while that row stands, which the monitor's `skip_stands` column reads, and a later run's row that passed over the file offers it too. Allow Again and Return to Staged Files tell the open monitors of the runs that rejected the file through `StagedOutputNotifier::rejectionLifted()`, so the button leaves those rows without a reload. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
 | `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |
@@ -2019,11 +2023,16 @@ sent as set. A skip because a cut was found nowhere carries the same timeline, w
 where they are and each missing one at its even share.
 
 `SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,
-a nearly black screen, and a scene change during a silence. The last two take a second FFmpeg run over
-the window, `FaintCutDetector`, which only a window with neither of the first two gets, and which is
-left out when the episodes' stored runtimes say the file holds fewer episodes than its name gives. A
-cut found nowhere is in `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When
-No Break Is Found is on.
+a nearly black screen during a silence, and a scene change during a silence. The last two take a
+second FFmpeg run over the window, `FaintCutDetector`, which only a window with neither of the first
+two gets, and which is left out when the episodes' stored runtimes say the file holds fewer episodes
+than its name gives. A nearly black screen that the sound goes on through is no break, because it is
+most often a dark scene inside an episode, but in a file with no audio stream, which FFmpeg's list of
+streams shows, every nearly black screen is one. `FaintCuts::$silentBlacks` holds those that are
+breaks, while `$blacks` holds every one for the timeline. A cut found nowhere is in
+`SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When No Break Is Found is on.
+`SplitCutPlan::$blacksOverSound` keeps the nearly black screen nearest such a cut that the sound went
+on through, which the row of a file left whole names.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and

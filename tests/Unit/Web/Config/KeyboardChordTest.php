@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Config;
 
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardChord;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -59,14 +60,49 @@ final class KeyboardChordTest extends TestCase
 
     public function testKeysAreTheCapsAPersonReads(): void
     {
-        self::assertSame(['Ctrl', 'Shift', 'Page Down'], KeyboardChord::keys('Ctrl+Shift+PageDown'));
-        self::assertSame(['Alt', 'Left'], KeyboardChord::keys('Alt+ArrowLeft'));
-        self::assertSame(['Del'], KeyboardChord::keys('Delete'));
-        self::assertSame(['Ctrl', '+'], KeyboardChord::keys('Ctrl++'));
-        self::assertSame(['+'], KeyboardChord::keys('+'));
-        self::assertSame('+', KeyboardChord::display('+'));
-        self::assertSame(['/'], KeyboardChord::keys('/'));
-        self::assertSame('Ctrl+Page Up', KeyboardChord::display('Ctrl+PageUp'));
+        self::assertSame(['Ctrl', 'Shift', 'Page Down'], KeyboardChord::keys('Ctrl+Shift+PageDown', CommandKey::Ctrl));
+        self::assertSame(['Alt', 'Left'], KeyboardChord::keys('Alt+ArrowLeft', CommandKey::Ctrl));
+        self::assertSame(['Del'], KeyboardChord::keys('Delete', CommandKey::Ctrl));
+        self::assertSame(['Ctrl', '+'], KeyboardChord::keys('Ctrl++', CommandKey::Ctrl));
+        self::assertSame(['+'], KeyboardChord::keys('+', CommandKey::Ctrl));
+        self::assertSame('+', KeyboardChord::display('+', CommandKey::Ctrl));
+        self::assertSame(['/'], KeyboardChord::keys('/', CommandKey::Ctrl));
+        self::assertSame('Ctrl+Page Up', KeyboardChord::display('Ctrl+PageUp', CommandKey::Ctrl));
+    }
+
+    public function testAMacReadsCmdExceptWithAKeyItKeepsForItself(): void
+    {
+        self::assertSame(['Cmd', 'Shift', 'Z'], KeyboardChord::keys('Ctrl+Shift+Z', CommandKey::Cmd));
+        self::assertSame('Cmd++', KeyboardChord::display('Ctrl++', CommandKey::Cmd));
+        self::assertSame('Ctrl+Space', KeyboardChord::display('Ctrl+Space', CommandKey::Cmd));
+        self::assertSame('Alt+Left', KeyboardChord::display('Alt+ArrowLeft', CommandKey::Cmd));
+    }
+
+    public function testAMacNamesItsDeleteKeysAsItsKeyboardDoes(): void
+    {
+        // A Mac's key above Return is Delete and sends Backspace, and the forward delete of a
+        // laptop's keyboard is Fn with Delete.
+        self::assertSame(['Cmd', 'Delete'], KeyboardChord::keys('Ctrl+Backspace', CommandKey::Cmd));
+        self::assertSame('Fn+Delete', KeyboardChord::display('Delete', CommandKey::Cmd));
+        self::assertSame('Ctrl+Backspace', KeyboardChord::display('Ctrl+Backspace', CommandKey::Ctrl));
+        self::assertSame('Del', KeyboardChord::display('Delete', CommandKey::Ctrl));
+    }
+
+    public function testTheBrowserNamesAMacsKeysTheSameWay(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/js/app/key-caps.js');
+        self::assertSame(1, preg_match('/export const MAC_KEY_LABELS = Object\.freeze\((\{.*?\})\);/s', $source, $match));
+        $browser = json_decode((string) preg_replace('/,\s*\}$/', '}', $match[1] ?? ''), true);
+
+        self::assertSame((new ReflectionClassConstant(KeyboardChord::class, 'MAC_KEY_LABELS'))->getValue(), $browser);
+    }
+
+    public function testTheBrowserNamesTheKeysAMacKeepsTheSameWay(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/js/app/key-caps.js');
+        self::assertSame(1, preg_match('/export const KEPT_BY_A_MAC = Object\.freeze\((\[.*?\])\);/s', $source, $match));
+
+        self::assertSame(CommandKey::KEPT_BY_A_MAC, json_decode($match[1] ?? '', true));
     }
 
     public function testTheBrowserLabelsKeysTheSameWay(): void

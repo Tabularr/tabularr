@@ -837,7 +837,8 @@ Its `metric` says how far to trust the total.
 | `metric` | Means |
 |---|---|
 | `pss` | Proportional set size, with shared pages counted once, so the total is sound |
-| `rss` | A process was readable only through `VmRSS`, or the host has no `/proc` and its process table gave resident sizes, CIM's on Windows and `ps`'s on macOS, so the total is slightly high |
+| `footprint` | Physical footprint on macOS, the figure Activity Monitor shows, read through `proc_pid_rusage`. It leaves out the program files that processes share, so the total is sound |
+| `rss` | A process was readable only through `VmRSS`, or the host has no `/proc` and its process table gave resident sizes, CIM's on Windows and `ps`'s for a process of a Mac whose footprint cannot be read, so the total is slightly high |
 | `php_arena` | Neither `/proc` nor the host's process table could be read, so the figure is one process's PHP arena and not the app's |
 
 `memory_get_usage()` is one PHP thread's arena. It excludes OPcache, extension allocations
@@ -1080,9 +1081,12 @@ idle release.
   allocator's free space without the program text it shares with the server, whose share moves a
   few MB whenever a task worker starts or ends. On Windows it is the private memory the process
   has committed, read through `Kernel32ProcessTable::ownPrivateBytes()`, which holds the same
-  allocations. Only where neither can be read, on macOS, it is the PHP heap,
-  `memory_get_usage(true)`, which misses what SQLite and the other libraries allocate outside
-  PHP. The duty names its reason through
+  allocations, and on macOS it is the physical footprint, through
+  `ProcessMemoryReader::readSelf()`. Only where none of these can be read, as on a system that
+  refuses FFI, it is the PHP heap, `memory_get_usage(true)`, which misses what SQLite and the
+  other libraries allocate outside PHP. The runner's memory cap, `BackgroundRunner::recycleAtBytes()`,
+  is another limit and keeps counting PHP's heap on every system, because it stands for PHP's own
+  memory limit. The duty names its reason through
   `DutyThatRecyclesTheRunner`, and `BackgroundRunner` ends the pass in the recycle its memory
   and uptime caps use: every duty shuts down, which ends the folder watcher's child, the
   successor is launched for the same server, and the lease is released for it, which it takes

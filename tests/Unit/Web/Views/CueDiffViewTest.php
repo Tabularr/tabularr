@@ -13,6 +13,7 @@ use App\Web\Presenters\Diff\CueDiffGroup;
 use App\Web\Presenters\Diff\CueDiffNote;
 use App\Web\Presenters\Diff\DiffKind;
 use App\Web\Presenters\Diff\DiffTone;
+use App\Web\Presenters\LongList;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
 
@@ -97,6 +98,31 @@ final class CueDiffViewTest extends TestCase
 
         self::assertStringContainsString('<span class="diff-view__note-text" role="note" tabindex="0" data-tooltip="' . $sentence . '" aria-label="Rewritten. ' . $sentence . '">Rewritten</span>', $html);
         self::assertStringContainsString('<span class="diff-view__note-text">Removed</span>', $this->render(['scope' => 'compare', 'key' => 'k']), 'A row with no tooltip keeps its plain labels.');
+    }
+
+    /** A diff past the length the page draws whole is written as text, with the same rows and folds. */
+    public function testALongDiffIsWrittenAsTextWithEveryRowAndFold(): void
+    {
+        $cues = $groups = [];
+        for ($at = 0; $at <= LongList::DIFF_ROWS; $at++) {
+            $cues[] = new Cue($at + 1, $at * 1000, $at * 1000 + 900, 'Cue ' . $at . "\nmore", 'Cue ' . $at . "\nmore", false, false, false);
+            $groups[] = new CueDiffGroup([$at], [$at], $at % 5 === 0 ? ['rewritten'] : []);
+        }
+        $list = new CueList($cues);
+        $diff = static fn(int $rows): CueDiff => CueDiffBuilder::build($list, $list, array_slice($groups, 0, $rows), [new DiffKind('rewritten', 'Rewritten', DiffTone::Info)]);
+        $view = new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views');
+        $render = static fn(int $rows): string => $view->render('partials/_cue-diff.php', ['diff' => $diff($rows), 'diffView' => ['scope' => 'compare', 'key' => 'k']]);
+
+        $short = $render(LongList::DIFF_ROWS);
+        $long = $render(LongList::DIFF_ROWS + 1);
+
+        self::assertStringNotContainsString('data-long-list', $short);
+        self::assertSame(LongList::DIFF_ROWS, substr_count($short, 'data-pos="'));
+        self::assertSame(intdiv(LongList::DIFF_ROWS, 5), substr_count($short, '<div class="diff-view__fold"'));
+        self::assertStringContainsString('<div data-long-body></div><script nonce="" type="text/plain" data-long-list="' . LongList::DIFF_ROWS . '"', $long);
+        self::assertSame(LongList::DIFF_ROWS + 1, substr_count($long, 'data-pos="'));
+        self::assertSame(intdiv(LongList::DIFF_ROWS, 5), preg_match_all('#data-fold="\d+" hidden>#', $long));
+        self::assertStringContainsString('data-size="5 4|5 4"', $long, 'The page works the height of a row it never drew out from its lines.');
     }
 
     /** @param array<string, string> $diffView */

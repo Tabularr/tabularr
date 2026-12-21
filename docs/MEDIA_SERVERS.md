@@ -1078,7 +1078,7 @@ code after it, so no file that waits has to be renamed at an update.
 
 | What happens to the waiting file | What Plex shows then |
 |---|---|
-| Accept | No entry from `.tmp/` is left when the run ends, because the library scan of the title's folder that Accept sends drops it, with Autoscan running or not. The episode keeps its rating key, watched mark, rating, and added date. |
+| Accept | No entry from `.tmp/` is left when the run ends, with Autoscan running or not, because the library scan that Accept sends drops it, which is a library scan of the title's folder for the first 25 folders of the run and one library scan of the whole library for the rest. An Accept of 60 splits on lab guest 1600 sent Plex 25 library scans of title folders and then one of the whole library, and Plex listed none of the 240 old entries 10 s after the run ended. The episode keeps its rating key, watched mark, rating, and added date. |
 | Reject, or a run that replaces it, while Autoscan runs | The entry goes 36 to 54 s later, because Autoscan asks for a library scan of the folder that a file left too. |
 | Reject after Autoscan was stopped or told to leave `.tmp/` out | The entry stays, with no file behind it, until the next library scan of the title's folder or of the whole library, which drops it within 5 s. |
 | Any of them with Plex's Empty Trash Automatically After Every Scan off | The entry is marked unavailable until a person empties Plex's trash, as Plex keeps every file that went. |

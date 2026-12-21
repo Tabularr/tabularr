@@ -112,6 +112,7 @@ These rules hold for every change.
 - [Spelling — American, identifiers, and prose](#spelling--american-identifiers-and-prose)
 - [Prose — comments, docblocks and docs](#prose--comments-docblocks-and-docs)
 - [Prose — text the user reads](#prose--text-the-user-reads)
+  - [The key a command is held with](#the-key-a-command-is-held-with)
   - [Names and paths a page shows](#names-and-paths-a-page-shows)
   - [Names of the views of Metadata Matches](#names-of-the-views-of-metadata-matches)
   - [A run's counts go under its results bar](#a-runs-counts-go-under-its-results-bar)
@@ -2164,6 +2165,25 @@ that, basically, easily, powerful, seamless.
 
 A guide or manual page also follows site/README.md "Explain for a newcomer", which says what a
 reader new to Linux gets explained, what goes in a fold and what is left out.
+
+### The key a command is held with
+
+A person on a Mac holds Cmd where a person on another computer holds Ctrl, so no text writes
+either word itself. `App\Web\Config\CommandKey` decides the key from the computer the browser
+runs on, whatever computer Tabularr runs on, and the layout writes it on the page's root element.
+
+- A view writes `<?= ViewEscape::escape(CommandKey::current()->label()) ?>` where the key stands,
+  as in "Ctrl-click a row", and a script writes `${commandKey()}` from `app/key-caps`.
+- A chord, such as `Ctrl+A`, is written through `KeyCaps::html()` or `KeyboardChord::display()`, and
+  through `chordText()` in a script. The saved chord keeps `Ctrl` on every computer.
+- `aria-keyshortcuts` takes the key from `CommandKey::current()->aria()`, or from
+  `ariaCommandKey()` in a script, because the attribute spells it Control or Meta.
+- A text names only a key that works on that computer. macOS keeps some keys with Cmd, such as
+  Cmd+Space for Spotlight, so `CommandKey::KEPT_BY_A_MAC` lists the ones that stay Ctrl there.
+- A manual page writes Ctrl, and says once, at the first such key on the page, that it is Cmd on
+  a Mac. A key pressed in a Linux terminal is Ctrl on every computer, so it gets no such sentence.
+
+Enforced: `CommandKeyIsNamedInOnePlaceTest` finds either word in a text of `src/Web` or of a script.
 
 ### Names and paths a page shows
 

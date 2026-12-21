@@ -174,10 +174,11 @@ final class RouteTable
         \App\Web\Setup\NewInstallLanding $newInstallLanding,
         \App\Web\Controllers\NewSubtitlesController $newSubtitlesController,
         \App\Web\Controllers\TopbarController $topbarController,
+        \App\Web\Services\Files\CurrentFile $currentFile,
     ): void {
         PathNavigationRoutes::register($router, $pathNavController, $pathListController);
-        MediaRoutes::register($router, $controller, $mediaDetailController, $mediaTreeController, $presetController, $libraryMaintenanceController, $selectionTrashController, $valueCatalogController, $styleRangeController, $folderEventsController, $titleHistoryController, $onlinePresetController, $presetBrowserController, $presetFlowController, $newInstallLanding);
-        TaskRoutes::register($router, $tasksController, $taskPartialsController, $serveController, $mediainfoController, $stagedFilesController, $stagedFilesPageController, $taskPinsController, $mediaTitleFolderChoicesController, $matcherCalibrationController);
+        MediaRoutes::register($router, $controller, $mediaDetailController, $mediaTreeController, $presetController, $libraryMaintenanceController, $selectionTrashController, $valueCatalogController, $styleRangeController, $folderEventsController, $titleHistoryController, $onlinePresetController, $presetBrowserController, $presetFlowController, $newInstallLanding, $currentFile);
+        TaskRoutes::register($router, $tasksController, $taskPartialsController, $serveController, $mediainfoController, $stagedFilesController, $stagedFilesPageController, $taskPinsController, $mediaTitleFolderChoicesController, $matcherCalibrationController, $currentFile);
         LibraryRoutes::register($router, $libraryController, $connectionsController, $libraryMaintenanceController, $workFolderController, $noticeController, $mediaLocationController, $connectionAutofillController, $connectionDataController, $libraryPathMetadataController);
         SettingsRoutes::register($router, $libraryStatsController, $settingsController, $settingsSaveController, $settingsToolsController, $settingsDirectoryController, $settingsStatusController, $versionTagSettingsController, $settingsBackupController, $pathMappingController, $scheduleController, $taskPresetPageController, $triggerController, $settingsSearchController, $settingsKeyboardController, $titleTagController, $titleTagPageController, $titleTagSyncController, $titleTagEditorController, $metadataSettingsController, $titleTagStarterController, $titleTagSetController);
         ArtworkAndHealthRoutes::register($router, $mediaArtworkController, $personPhotoController, $iconProxyController, $migrationGate);
@@ -188,8 +189,8 @@ final class RouteTable
         AuthRoutes::register($router, $authController, $claimController);
         SystemRoutes::register($router, $systemMemoryController, $systemMemoryApiController, $apiTokenController, $powerController, $desktopOpenController, $trayActivityController, $securityController, $settingsLogsController, $settingsEventsController, $settingsTrashController, $settingsStatusController);
         DashboardPartialRoutes::register($router, $libraryStatsController, $systemMemoryController, $taskPartialsController, $topbarController);
-        FileRoutes::register($router, $actionsController, $serveController, $streamController, $subtitleController, $mediainfoController, $playerPreferencesController, $subtitleApplyController, $compareController);
-        FileActionRoutes::register($router, $importController, $uploadController, $receivedSubtitleController, $mediainfoController, $dialogController, $folderPickerController, $pathActionController, $titleActionController, $trackEditorController, $trackPresetController, $releaseInfoController);
+        FileRoutes::register($router, $actionsController, $serveController, $streamController, $subtitleController, $mediainfoController, $playerPreferencesController, $subtitleApplyController, $compareController, $currentFile);
+        FileActionRoutes::register($router, $importController, $uploadController, $receivedSubtitleController, $mediainfoController, $dialogController, $folderPickerController, $pathActionController, $titleActionController, $trackEditorController, $trackPresetController, $releaseInfoController, $currentFile);
         SettingsPartialRoutes::register($router, $settingsBackupController, $extensionGroupsController, $openingRulesController, $exclusionPreviewController, $watchHistoryController, $newSubtitlesSettingsController);
         SubtitleManagerRoutes::register($router, $subtitleManagerController);
         SubtitlePreviewRoutes::register($router, $subtitlePreviewController, $subtitleWaveformController);

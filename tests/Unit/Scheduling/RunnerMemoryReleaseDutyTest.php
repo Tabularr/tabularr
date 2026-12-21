@@ -61,6 +61,9 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     /** The private memory the process reports where Windows gives it, or null for a host that does not. */
     private ?int $privateBytes = null;
 
+    /** The runner's physical footprint, as a Mac gives it, or null on every other system. */
+    private ?int $footprint = null;
+
     /** What the duty wrote to the log. */
     private SpyLogger $logger;
 
@@ -481,6 +484,44 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
     }
 
     /**
+     * On a Mac the runner measures its physical footprint, which holds what SQLite and the other
+     * libraries allocate beside PHP's heap. Here the heap stays flat while the footprint grows by
+     * the margin, and the runner restarts.
+     */
+    public function testTheRunnerMeasuresItsFootprintOnAMac(): void
+    {
+        $this->footprint = 98 * 1048576;
+        $duty = $this->duty();
+        $this->passAfter($duty, 0);
+        $this->newestJobId++;
+        $this->passAfter($duty, 10);
+
+        $this->footprint += RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+        $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+        self::assertNotNull($duty->recycleReason(), 'The footprint grew by the margin, though the heap did not.');
+    }
+
+    /**
+     * A runner whose footprint grew by less than the margin does not restart, however its heap
+     * grew, and neither does one whose footprint can no longer be read.
+     */
+    public function testAFootprintBelowTheMarginOrNotReadKeepsTheRunner(): void
+    {
+        foreach ([98 * 1048576 + RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES - 4 * 1048576, null] as $later) {
+            $this->footprint = 98 * 1048576;
+            $duty = $this->duty();
+            $this->passAfter($duty, 0);
+            $this->newestJobId++;
+            $this->passAfter($duty, 10);
+
+            $this->heap += 2 * RunnerMemoryReleaseDuty::RESTART_MARGIN_BYTES;
+            $this->footprint = $later;
+            $this->passAfter($duty, self::IDLE_MINUTES * 60 + 10);
+            self::assertNull($duty->recycleReason());
+        }
+    }
+
+    /**
      * The starting figure is read after a release, as the later ones are. A runner whose first
      * passes filled its cache, which every release lets go of, restarts when it grew by the margin
      * beside that cache, and would not if its start were read with the cache in it.
@@ -575,7 +616,7 @@ final class RunnerMemoryReleaseDutyTest extends TestCase
             new ByteFormatter(),
             new ResultHandler(FileTransferFactory::silentLogger()),
             $this->logger,
-            new ProcessMemoryReader($this->procRoot ?? ''),
+            new ProcessMemoryReader($this->procRoot ?? '', fn(int $pid): ?int => $this->footprint),
             new WebTierActivityStamp($this->stampPath, $this->clock),
             fn(): int => $this->heap,
             fn(): ?int => $this->privateBytes,

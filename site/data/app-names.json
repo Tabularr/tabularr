@@ -213,7 +213,7 @@
         "keyboard.builder.save": {
             "label": "Save",
             "page": "Settings.Keyboard",
-            "description": "Saves the preset in the builder in front and keeps the builder open, as its Save does."
+            "description": "Saves the preset in the builder in front and keeps the builder open, as its Save does, and saves the edits of the cues in the Edit step of Edit Subtitles."
         },
         "keyboard.builder.save-close": {
             "label": "Save & Close",
@@ -2259,7 +2259,7 @@
         },
         "c5a94e17": {
             "label": "Finish Stopped Renames",
-            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Tabularr starts it by itself.",
+            "description": "Files that a stopped task left in the middle of a rename get their file names, and so do the subtitles and other files beside them. Sonarr, Radarr, and Lidarr get the details of renamed files back where they could not take them at the time. Tabularr starts it by itself.",
             "icon": "fa-right-left"
         },
         "c68ca265": {
@@ -3621,6 +3621,7 @@
         "Convert to MKV",
         "Copy",
         "Copy Address",
+        "Copy Edits",
         "Copy Formats from Radarr",
         "Copy Formats from Sonarr",
         "Copy Here",

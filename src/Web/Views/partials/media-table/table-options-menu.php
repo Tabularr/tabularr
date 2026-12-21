@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Presenters\AppLink;
@@ -61,7 +62,7 @@ $rowStyleTips = [
                    data-action-change="table-options.toggle-select-mode">
             <span>Quick Select Mode</span>
         </label>
-        <label class="menu-item table-options-row" data-tooltip="Each row shows a checkbox. When this is off, Ctrl+click and Shift+click select rows.">
+        <label class="menu-item table-options-row" data-tooltip="Each row shows a checkbox. When this is off, <?= ViewEscape::escape(CommandKey::current()->label()) ?>+click and Shift+click select rows.">
             <input type="checkbox" data-action-change="table-options.save-flag"
                    data-setting-key="ui.table_row_checkboxes"
                    data-default="<?= $default('ui.table_row_checkboxes') ?>"

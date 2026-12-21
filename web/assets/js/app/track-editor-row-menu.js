@@ -9,6 +9,7 @@
 import {formatCount} from "app/count-formatter";
 import {calloutHtml} from "app/callout";
 import {escapeHtml} from "app/core";
+import {commandKey} from "app/key-caps";
 import {openMenu} from "app/menu-controller";
 import {iconClasses} from "app/icons";
 import {fixedOriginFor, pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor";
@@ -77,7 +78,7 @@ function menuHtml(described) {
     return '<div class="menu-heading">Select Similar Tracks</div>'
         + items
         + '<div class="menu-sep" role="presentation"></div>'
-        + calloutHtml("Replaces the selection. Ctrl+click adds to it.", {tone: "guide", icon: "guide", small: true, extra: "et-like-guide"});
+        + calloutHtml(`Replaces the selection. ${commandKey()}+click adds to it.`, {tone: "guide", icon: "guide", small: true, extra: "et-like-guide"});
 }
 
 /**

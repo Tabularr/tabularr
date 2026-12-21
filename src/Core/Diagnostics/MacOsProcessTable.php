@@ -13,7 +13,9 @@ use App\Core\Process\CommandLine;
  * {@see ProcessMemoryReader} answers from `/proc` on Linux.
  *
  * macOS has no `/proc`, so without this table the memory widget fell back to this PHP
- * thread's own arena and read 16 MB for a server whose FrankenPHP process held 146 MB.
+ * thread's own arena and read 16 MB for a server whose FrankenPHP process held 146 MB. The
+ * resident size it gives stands only for a process whose physical footprint cannot be read, which
+ * {@see AppMemoryProbe} asks {@see ProcessMemoryReader} for.
  * `ps -ax -o pid=,rss=,command=` gives the pid, the resident size in KiB and the command
  * line in one call. Measured on an M2 under macOS 27, from an ad-hoc signed FrankenPHP as the
  * server runs it: 704 rows in 23 ms. The ancestry filter that empties `netstat` there, which

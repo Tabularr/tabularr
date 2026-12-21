@@ -29,6 +29,9 @@ final class SubtitleActionRules
 
     private const array FIX_FORMATS = [SubtitleFormat::Srt, SubtitleFormat::TimedText];
 
+    /** Fix Subtitle Files fixes a WebVTT file too, through an SRT copy of its cues, and a track only as SRT. */
+    private const array FIX_FILE_FORMATS = [...self::FIX_FORMATS, SubtitleFormat::WebVtt];
+
 
 
     private const array CONVERT_EMBEDDED_FORMATS = [SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt];
@@ -42,7 +45,7 @@ final class SubtitleActionRules
 
     public const string CLEAN_FORMAT = 'Clean reads SRT and ASS subtitles only.';
 
-    public const string FIX_FORMAT = 'Fix reads SRT subtitles only.';
+    public const string FIX_FORMAT = 'Fix reads SRT and WebVTT files and SRT tracks only.';
 
     /** The same sentence step 2 gives, from the gates the Apply asks. */
     public const string EDIT_FORMAT = SubtitleApplyGates::EDIT_FORMAT;
@@ -92,7 +95,7 @@ final class SubtitleActionRules
         return match ($action) {
             SubtitleAction::Label, SubtitleAction::Trash => $this->nameAndLanguage($source),
             SubtitleAction::Clean => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canClean()), self::CLEAN_EMBEDDED_FORMATS, self::CLEAN_FORMAT),
-            SubtitleAction::Fix => $this->textAction($source, self::FIX_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
+            SubtitleAction::Fix => $this->textAction($source, self::FIX_FILE_FORMATS, self::FIX_FORMATS, self::FIX_FORMAT),
             SubtitleAction::Edit => $this->edit($source),
             SubtitleAction::Sync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SYNC_FORMAT),
             SubtitleAction::SpeechSync => $this->textAction($source, self::formats(static fn(SubtitleFormat $format): bool => $format->canRetime()), self::FIX_FORMATS, self::SPEECH_SYNC_FORMAT),

@@ -426,9 +426,10 @@ $TabularrDataKinds = @{
     stream = @{ Files = 'playlist\.m3u8|\.ffmpeg_out\.m3u8|\.hls\.(lock|canceled|limit)|\.segment_layout|\.restart_anchor|seg_\d+\.ts|(playlist\.m3u8|\.ffmpeg_out\.m3u8|seg_\d+\.ts)\.tmp' }
     support = @{ Alone = $true; Files = 'support-(export|logs)_[A-Za-z0-9._-]+\.(db|log)(\.gz)?(\.[0-9a-f]{8}\.tmp)?(-(wal|shm|journal))?' }
     tools = @{
-        Own = @{ '.staging' = 'staging' }
+        Own = @{ '.staging' = 'staging'; '.downloads' = 'downloads' }
         Dirs = @(, @('ffmpeg|mediainfo|mkvtoolnix', 'tool'))
     }
+    downloads = @{ Files = '\.lock|(ffmpeg|mediainfo|mkvtoolnix|dovi_tool|speech_language_model|tesseract)-[0-9a-f]{64}\.[a-z0-9.]+' }
     staging = @{ Dirs = @(, @('(ffmpeg|mediainfo|mkvtoolnix)-.+', 'tree')) }
     # A folder Tabularr unpacked a tool into holds its record. Another one is the user's.
     tool = @{ Files = '.+'; Dirs = @(, @('.+', 'tree')); Record = '.installed.json' }

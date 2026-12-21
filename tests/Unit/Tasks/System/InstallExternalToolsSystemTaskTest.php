@@ -398,7 +398,8 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
 
     // The cache bump
 
-    public function testDownloadProgressSuppressesDuplicatesAndRegressionsAndCapsItsBand(): void
+    /** The progress moves back only where the download does, as when a continued file fails its check and starts over. */
+    public function testDownloadProgressSuppressesDuplicatesFollowsAFileThatStartsOverAndCapsItsBand(): void
     {
         $this->cache->expects(self::once())->method('bump')->with(CacheNamespace::CONFIG_GLOBAL)->willReturn(Result::successWithInt(1));
         $events = [];
@@ -415,6 +416,7 @@ final class InstallExternalToolsSystemTaskTest extends TestCase
             ['running', 1, 'Installing MediaInfo 9.9.9-fixture (21 B)...'],
             ['running', 1, 'Downloading MediaInfo: 0 B of 100 B.'],
             ['running', 1, 'Downloading MediaInfo: 1 B of 100 B.'],
+            ['running', 1, 'Downloading MediaInfo: 0 B of 100 B.'],
             ['running', 50, 'Downloading MediaInfo: 50 B of 100 B.'],
             ['running', 99, 'Downloading MediaInfo: 100 B of 100 B.'],
             ['running', 99, 'Downloading MediaInfo: 101 B of 100 B.'],

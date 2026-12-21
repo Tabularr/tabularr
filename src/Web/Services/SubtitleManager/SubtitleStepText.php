@@ -13,7 +13,8 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * `path` is the file the text came from: the external file, the embedded text cache's copy
  * of the track, or the copy that waits in Staged Files that holds the track. `extension` is the
  * format of the text. `fingerprint` dates the source as the
- * preview read it, an external file by its own size and time and a track by its video's.
+ * preview read it, an external file by its own size and time and a track by its video's, with the
+ * text it read.
  */
 final readonly class SubtitleStepText
 {
@@ -28,13 +29,15 @@ final readonly class SubtitleStepText
 
     public static function read(string $text, string $path, ?SourceFingerprint $fingerprint): self
     {
-        return new self(SubtitlePreviewState::Ready, '', $text, $path, strtolower(pathinfo($path, PATHINFO_EXTENSION)), $fingerprint);
+        return self::readFromTrack($text, $path, pathinfo($path, PATHINFO_EXTENSION), $fingerprint);
     }
 
     /** The text of a track read out of the video at `$path`, in the format of `$extension`. */
     public static function readFromTrack(string $text, string $path, string $extension, ?SourceFingerprint $fingerprint): self
     {
-        return new self(SubtitlePreviewState::Ready, '', $text, $path, strtolower($extension), $fingerprint);
+        $extension = strtolower($extension);
+
+        return new self(SubtitlePreviewState::Ready, '', $text, $path, $extension, $fingerprint?->ofText($text, $extension));
     }
 
     public static function pending(): self

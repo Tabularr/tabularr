@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Web\Presenters\Diff\CueDiff;
 use App\Web\Presenters\Diff\CueDiffCue;
 use App\Web\Presenters\Diff\CueDiffRow;
+use App\Web\Presenters\LongList;
 use App\Web\Presenters\OptionName;
 use App\Web\Presenters\ViewEscape;
 
@@ -24,11 +26,11 @@ use App\Web\Presenters\ViewEscape;
  * that. A cue whose row marks words draws the words only its side has as `del` in Before and
  * `ins` in After. A cue the diff marks empty, because it shows nothing, writes Empty in its place.
  * A row whose change labels carry a tooltip, as each rule of Fix says what it did, makes them a
- * note a keyboard reaches and a screen reader reads with the tooltip.
+ * note a keyboard reaches and a screen reader reads with the tooltip. A diff of more than
+ * `LongList::DIFF_ROWS` rows is written as text, from which the page draws the rows near the screen.
  *
  * @var CueDiff $diff
  * @var array{scope: string, key: string, choiceAction?: string, editAction?: string, teachAction?: string, optionAction?: string, pickAction?: string, class?: string} $diffView
- * @var int $index
  * @var CueDiffRow $row
  * @var string $side Which side of a row.
  * @var list<CueDiffCue> $cues One side of a row.
@@ -36,6 +38,7 @@ use App\Web\Presenters\ViewEscape;
  * @var int $lineNumber
  * @var string $line One line of a cue's text.
  * @var string $iconHtml The icon of a row's kind, as `Icon` draws it.
+ * @var string|null $cspNonce
  */
 
 $choiceAction = $diffView['choiceAction'] ?? '';
@@ -56,15 +59,23 @@ $markupHtml = static function (string $line): string {
 
     return $html;
 };
-$rows = $diff->rows;
+$long = $diff->rowCount > LongList::DIFF_ROWS;
+/* The fold over a run of unchanged rows, which stands after its last row. */
+$foldHtml = static fn(int $run): string => '<div class="diff-view__fold" data-fold="' . (int) $run . '" hidden>'
+    . '<button type="button" class="btn btn--icon btn--xs btn--quiet diff-view__fold-btn" data-action="diff-view.reveal" data-fold="' . (int) $run . '" data-edge="first"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>'
+    . '<span class="diff-view__fold-mid" data-fold-count></span>'
+    . '<button type="button" class="btn btn--icon btn--xs btn--quiet diff-view__fold-btn" data-action="diff-view.reveal" data-fold="' . (int) $run . '" data-edge="last"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>'
+    . '</div>' . ($long ? LongList::END : '');
+$openRun = 0;
 ?>
 <div class="diff-view<?= ($diffView['class'] ?? '') !== '' ? ' ' . ViewEscape::escape($diffView['class'] ?? '') : '' ?><?= $pickAction !== '' ? ' diff-view--pick' : '' ?>" data-diff
      data-diff-scope="<?= ViewEscape::escape($diffView['scope']) ?>" data-diff-key="<?= ViewEscape::escape($diffView['key']) ?>" data-fold-noun="<?= ViewEscape::escape($diff->foldNoun) ?>">
-    <div class="list-head list-head--sm diff-view__head">
+    <div class="list-head list-head--sm diff-view__head" data-list-head>
         <span>Before (<?= ViewEscape::escape(CountFormatter::withNoun($diff->beforeCount, 'cue', 'cues')) ?>)</span>
         <span>After (<?= ViewEscape::escape(CountFormatter::withNoun($diff->afterCount, 'cue', 'cues')) ?>)</span>
     </div>
-    <?php foreach ($rows as $index => $row):
+    <?php if ($long): ?><div data-long-body></div><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="text/plain" data-long-list="<?= (int) LongList::DIFF_ROWS ?>" data-text="<?= ViewEscape::escape('.cue-diff__x') ?>"><?php LongList::begin(); ?><?php endif; ?>
+    <?php foreach ($diff->each() as $row):
         $classes = 'diff-view__row diff-view__row--' . $row->tone->value
             . ($row->dashed ? ' diff-view__row--dashed' : '')
             . ($row->isChanged() ? '' : ' is-same')
@@ -72,11 +83,11 @@ $rows = $diff->rows;
             . ($row->choice?->chosen === true ? ' is-chosen' : '')
             . ($row->before === [] ? ' has-gone-before' : '')
             . ($row->after === [] ? ' has-gone-after' : '');
-        $lastOfRun = !$row->isChanged() && ($rows[$index + 1] ?? null)?->run !== $row->run;
         $offer = $choiceAction !== '' ? ($row->choice?->label() ?? '') : '';
         $teach = $teachAction !== '' ? $row->teach : null;
         ?>
-        <div class="<?= ViewEscape::escape($classes) ?>" data-pos="<?= (int) $row->pos ?>" data-kind="<?= ViewEscape::escape($row->kind) ?>" data-kinds="<?= ViewEscape::escape(implode(' ', $row->kinds)) ?>"<?= $row->isChanged() ? '' : ' data-run="' . (int) $row->run . '"' ?> data-start="<?= (int) $row->startMs ?>"<?php if ($pickAction !== ''): ?> data-jump="<?= (int) $row->jumpMs ?>" data-top="<?= $row->top ? '1' : '0' ?>" data-action="<?= ViewEscape::escape($pickAction) ?>"<?php endif; ?>>
+        <?= $openRun !== 0 && $row->run !== $openRun ? $foldHtml($openRun) : '' ?><?php $openRun = $row->run; ?>
+        <div class="<?= ViewEscape::escape($classes) ?>" data-pos="<?= (int) $row->pos ?>" data-kind="<?= ViewEscape::escape($row->kind) ?>" data-kinds="<?= ViewEscape::escape(implode(' ', $row->kinds)) ?>"<?= $row->isChanged() ? '' : ' data-run="' . (int) $row->run . '"' ?> data-start="<?= (int) $row->startMs ?>"<?php if ($pickAction !== ''): ?> data-jump="<?= (int) $row->jumpMs ?>" data-top="<?= $row->top ? '1' : '0' ?>" data-action="<?= ViewEscape::escape($pickAction) ?>"<?php endif; ?><?= $long ? ' data-size="' . ViewEscape::escape(LongList::size(CueDiffCue::linesOf($row->before), CueDiffCue::linesOf($row->after))) . '"' : '' ?>>
             <?php foreach (['before' => $row->before, 'after' => $row->after] as $side => $cues): ?>
                 <?php if ($cues === []): ?>
                     <div class="diff-view__cell is-gone"<?= $side === 'after' ? ' data-edit-cell' : '' ?>><span class="diff-view__gone<?= $side === 'before' ? ' diff-view__gone--added' : '' ?>"><?= $side === 'before' ? 'Added' : 'Removed' ?></span><?= $side === 'after' ? $pencilHtml($row) : '' ?></div>
@@ -105,13 +116,6 @@ $rows = $diff->rows;
                     <?php endif; ?>
                 </div>
             <?php endif; ?>
-        </div>
-        <?php if ($lastOfRun): ?>
-            <div class="diff-view__fold" data-fold="<?= (int) $row->run ?>" hidden>
-                <button type="button" class="btn btn--icon btn--xs btn--quiet diff-view__fold-btn" data-action="diff-view.reveal" data-fold="<?= (int) $row->run ?>" data-edge="first"><i class="fa-solid fa-chevron-up" aria-hidden="true"></i></button>
-                <span class="diff-view__fold-mid" data-fold-count></span>
-                <button type="button" class="btn btn--icon btn--xs btn--quiet diff-view__fold-btn" data-action="diff-view.reveal" data-fold="<?= (int) $row->run ?>" data-edge="last"><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
-            </div>
-        <?php endif; ?>
-    <?php endforeach; ?>
+        </div><?= $long ? LongList::END : '' ?>
+    <?php endforeach; ?><?= $openRun !== 0 ? $foldHtml($openRun) : '' ?><?php if ($long): ?><?php LongList::end(); ?></script><?php endif; ?>
 </div>

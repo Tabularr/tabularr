@@ -81,7 +81,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'icons' => false, 'showEmpty' => false
             <?php if ($diff !== null): ?>
                 <div class="sm-vl-kinds"><?php include __DIR__ . '/_diff-kinds.php'; ?></div>
             <?php endif; ?>
-            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues">
+            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues" data-list-scroll>
                 <?php if (!$ready): ?>
                     <?= EmptyState::open(small: true, error: $panel['reason'] !== '', tag: 'p') ?><?= OptionName::marked($panel['reason'] !== '' ? $panel['reason'] : 'The subtitle could not be read.') ?><?= EmptyState::close('p') ?>
                 <?php elseif ($diff !== null): ?>

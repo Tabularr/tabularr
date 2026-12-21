@@ -43,6 +43,7 @@ use App\MetadataProvider\Support\ShownTitleIdentity;
  *
  * @phpstan-type MediaFileRow = array{
  *     id: int,
+ *     deleted_at?: string|null,
  *     cast_count?: int,
  *     filename: string,
  *     file_path: string,
@@ -719,6 +720,7 @@ class MediaDetailRepository
         $fetchResult = $this->sqliteStatementRunner->fetchOne(
             "SELECT
                 mf.id,
+                mf.deleted_at,
                 mf.filename,
                 mf.file_path,
                 mf.file_extension,
@@ -873,6 +875,7 @@ class MediaDetailRepository
         return Result::successWithArray([
             ...$seriesCounts,
             'id'               => (int) ($row['id'] ?? 0),
+            'deleted_at'       => RowCast::nullableString($row['deleted_at'] ?? null),
             'title'            => (string) ($row['title'] ?? '-'),
             'filename'         => (string) ($row['filename'] ?? '-'),
             'file_path'        => (string) ($row['file_path'] ?? '-'),

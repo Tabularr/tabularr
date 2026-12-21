@@ -12,14 +12,16 @@
  */
 
 import {countText, formatCount} from "app/count-formatter";
+import {commandKey} from "app/key-caps";
 import {registerActions} from "app/actions";
 import {postJson} from "app/csrf";
 import {requestJson} from "app/json-request";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
-import {paintDiffScope, resetDiffState} from "app/diff-view";
+import {diffRows, paintDiffScope, resetDiffState} from "app/diff-view";
 import {hiddenSentence, onReason, paintHiddenLine} from "app/hidden-line";
 import {pushLayer} from "app/escape-layers";
-import {clearChoices, clearPreviewRefusals, focusKey, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest} from "app/subtitle-step-table";
+import {reachListRow} from "app/subtitle-step-rows";
+import {clearChoices, clearPreviewRefusals, focusKey, renameKeysOf, renameSources, requestStepRender, setChoice, setEdit, setFingerprint, setFocus, setPreviewRefused, setUndone, stepAction, stepRequest, whenRenamed} from "app/subtitle-step-table";
 import {toast} from "app/toast";
 
 /** The Mercure subscription key of a pending preview. */
@@ -37,6 +39,7 @@ const view = {onlyChanged: false};
 
 /** @type {Map<string, {html: string, changed: boolean}>} what a preview found for each subtitle */
 const results = new Map();
+whenRenamed((renamed) => renameKeysOf(results, renamed));
 
 /** Clean, Fix and Cover analyze each selected subtitle after the focused preview is drawn. */
 let analysisGeneration = 0;
@@ -50,8 +53,6 @@ const pendingVideos = new Map();
 const bulkTopics = new Set();
 /** @type {(() => void) | null} */
 let stopBulkEvents = null;
-
-let paintedFocus = "";
 
 /**
  * The control the focus goes back to once step 2 is drawn again after a choice, an edit, or a
@@ -72,7 +73,6 @@ export function resetDiff() {
     invalidateAnalysis(true);
     Object.assign(view, {onlyChanged: false});
     resetDiffState(STEP_DIFF_SCOPE);
-    paintedFocus = "";
     stopWaitingForExtraction();
 }
 
@@ -117,13 +117,6 @@ export function paintStep(root) {
     waitForExtraction(root);
     paintStepAnalysis(root);
     restoreFocus(root);
-    if (focus !== paintedFocus) {
-        const scroller = root.querySelector(".sm-diff-scroll");
-        if (scroller) {
-            scroller.scrollTop = 0;
-        }
-        paintedFocus = focus;
-    }
 }
 
 /**
@@ -139,8 +132,7 @@ function rememberResults(root) {
         const slot = row.querySelector("[data-step-result]");
         if (row.dataset.stepFingerprint) {
             try {
-                const fingerprint = JSON.parse(row.dataset.stepFingerprint);
-                setFingerprint(key, {size: Number(fingerprint.size), mtime: Number(fingerprint.mtime)});
+                setFingerprint(key, JSON.parse(row.dataset.stepFingerprint));
             } catch {
                 // A row without a readable fingerprint leaves the Apply to date the file.
             }
@@ -335,6 +327,13 @@ function rememberAnalysis(root, key, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
     const row = /** @type {HTMLElement | null} */ (template.content.querySelector("[data-step-source]"));
+    const renamed = template.content.querySelector("[data-renamed-keys]")?.getAttribute("data-renamed-keys");
+    if (renamed) {
+        // The video was replaced meanwhile. The step drawn next shows the rows under their new keys.
+        renameSources(JSON.parse(renamed));
+        requestStepRender();
+        return;
+    }
     if (!row || row.dataset.stepSource !== key) {
         return;
     }
@@ -356,8 +355,7 @@ function rememberAnalysis(root, key, html) {
     }
     if (row.dataset.stepFingerprint) {
         try {
-            const fingerprint = JSON.parse(row.dataset.stepFingerprint);
-            setFingerprint(key, {size: Number(fingerprint.size), mtime: Number(fingerprint.mtime)});
+            setFingerprint(key, JSON.parse(row.dataset.stepFingerprint));
         } catch {
             // Apply checks the file again when the preview does not provide a fingerprint.
         }
@@ -550,6 +548,15 @@ function restoreFocus(root) {
     }
     focusAfterRender = null;
     const selector = `.diff-view [data-identity="${CSS.escape(wanted.identity)}"]`;
+    const diff = root.querySelector("[data-diff]");
+    if (diff instanceof HTMLElement && root.querySelector(selector) === null) {
+        // The row of a long list is not in the page when the change moved it away from the screen.
+        const named = `data-identity="${wanted.identity}"`;
+        const row = diffRows(diff).find((each) => each.html.includes(named));
+        if (row) {
+            reachListRow(diff, row);
+        }
+    }
     const buttons = /** @type {HTMLElement[]} */ (Array.from(root.querySelectorAll(selector)));
     const target = buttons.find((button) => button.dataset.action === wanted.action) ?? buttons[0];
     target?.focus({preventScroll: true});
@@ -590,7 +597,7 @@ export function cueDirection(text) {
 /**
  * Opens the editor of a cue's text in place of the cue, from its pencil.
  *
- * Ctrl+Enter or Save keeps the text, which the person's word holds from then on, and Esc or
+ * Ctrl+Enter, Cmd+Enter on a Mac, or Save keeps the text, which the person's word holds from then on, and Esc or
  * Cancel puts the cue back as it was with the focus on its pencil.
  *
  * @param {HTMLElement} pencil
@@ -614,7 +621,7 @@ function openCueEditor(pencil) {
     text.setAttribute("aria-label", "Text of the cue");
     const actions = document.createElement("div");
     actions.className = "cue-diff__editor-actions";
-    actions.innerHTML = '<span class="cue-diff__editor-hint">Ctrl+Enter saves the text, and Esc cancels.</span>'
+    actions.innerHTML = `<span class="cue-diff__editor-hint">${commandKey()}+Enter saves the text, and Esc cancels.</span>`
         + '<button type="button" class="btn btn--xs btn--primary" data-action="subtitles.step-edit-save">Save</button>'
         + '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-edit-cancel">Cancel</button>';
     editor.append(text, actions);

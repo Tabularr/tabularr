@@ -358,3 +358,17 @@
     display: block;
     margin: 0;
 }
+
+/* What an update of the Mac app could not delete, and the steps that delete it, in the caption's
+   size, with the lists' own indent for the numbers. */
+.status-old-app > p {
+    margin: 0 0 var(--space-2);
+}
+
+.status-old-app__steps {
+    margin: 0;
+}
+
+.status-old-app__steps > li + li {
+    margin-top: var(--space-2);
+}

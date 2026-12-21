@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Utils\Cast;
 use App\Web\Config\Icon;
 use App\Web\Presenters\Badge;
 use App\Web\Presenters\BadgeTone;
@@ -28,6 +29,10 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
 
 /** @var array{action: string, previewable?: bool, pickable?: bool, status: string, groups: list<array{videoName: string, title: string, rows: list<array{key: string, external: bool, name: string, number: string, included: bool, focused?: bool, chips: list<array{text: string, kind: string}>, changed?: bool|null, fingerprint?: string}>}>, refused: list<array{external: bool, label: string, reason: string}>, footerNote: string, footerWarnings?: list<string>, stagedNoun?: string, stagedReplaces?: bool, applyCount: int, applyLabel: string, panel: array<string, mixed>|null, actionPanel?: array<string, mixed>|null, uploadPlan?: array<string, mixed>} $step */
 /** @var SubtitleAction|null $stepAction */
+/** @var list<array{key: string, reason: string}> $lostEdits The edits that fit their file no longer, from `SubtitleEditFit`. */
+$lostEdits ??= [];
+/** @var array<string, string> $renamedKeys The key each subtitle of a replaced video has now, by the one the page sent. */
+$renamedKeys ??= [];
 // One result of a step on a subtitle. A note is a sentence and reads as text, and every
 // other result is a small badge in its tone.
 $resultChip = static fn(string $text, string $kind): string => $kind === 'note'
@@ -56,7 +61,7 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
     <div class="sm-status" aria-live="polite"><?= ViewEscape::escape($step['status']) ?></div>
 </div>
 <div data-step-part="body">
-    <div class="sm-step" data-step-action="<?= ViewEscape::escape($step['action']) ?>"<?php if ($uploadPlan !== ''): ?> data-upload-plan="<?= $uploadPlan ?>"<?php endif; ?>>
+    <div class="sm-step" data-step-action="<?= ViewEscape::escape($step['action']) ?>"<?php if ($uploadPlan !== ''): ?> data-upload-plan="<?= $uploadPlan ?>"<?php endif; ?><?= $renamedKeys === [] ? '' : ' data-renamed-keys="' . ViewEscape::jsonAttribute($renamedKeys) . '"' ?>>
         <aside class="sm-step-left" aria-label="<?= ViewEscape::escape($leftHeading) ?>">
             <div class="sm-step-rail">
                 <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.step-list" data-fold="0" data-tooltip="Show the list" aria-label="Show the list"><?= Icon::ExpandLeftColumn->html() ?></button>
@@ -131,6 +136,8 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
             </div>
         </aside>
         <section class="sm-act" aria-label="<?= ViewEscape::escape($actionLabel) ?>">
+            <?php // The edits whose file changed under them, which `app/subtitle-step-lost` takes out of the step and shows here to copy.?>
+            <div class="sm-lost-edits" data-step-lost hidden><?php if ($lostEdits !== []): ?><script nonce="<?= ViewEscape::escape(Cast::toString($cspNonce ?? '')) ?>" type="application/json" data-lost-edits><?= ViewEscape::jsonElement($lostEdits) ?></script><?php endif; ?></div>
             <?php if ($step['action'] === 'name') {
                 include __DIR__ . '/_subtitle-step-name.php';
             } elseif ($step['action'] === 'clean' && ($step['actionPanel'] ?? null) !== null) {
@@ -175,6 +182,8 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
     if ($stagedNoun !== ''): ?>
         <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
     <?php endif; ?>
+    <?php // The Edit step's Save is pressed by Ctrl+S, the key of a builder's Save, through app/builder-keys.
+    $savesByKey = $step['action'] === 'edit'; ?>
     <div class="modal-footer__actions">
         <?php $afterOptionsFileUse = $step['action'] !== 'upload';
         // The panel's own options are the action's, and these are the run's.
@@ -185,6 +194,6 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
         // rewrites the video and moves the original there. Either run refuses when the trash
         // cannot take the file.
         ?>
-        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--danger' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
+        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--danger' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $savesByKey ? ' data-builder-command="save" data-tooltip="Saves the edits of the cues."' : '' ?><?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
     </div>
 </div>

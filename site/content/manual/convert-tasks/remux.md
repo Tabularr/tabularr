@@ -30,7 +30,7 @@ The task copies every track of each file into a new file in the same container, 
 3. It compares the durations, read with mkvmerge or, for a file mkvmerge gives none for, with MediaInfo. When they differ by more than *Output Duration Tolerance*, the new file is refused.
 4. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place, and the old one goes to the trash. At *Always Wait*, the new file waits in *Staged Files*.
 
-The task monitor reports each file as "Remuxed MKV", with the sizes before and after.
+The task monitor reports each file as "Remuxed MKV", with the sizes before and after. A row in *Staged Files* shows both sizes itself, so the report there leaves out that sentence.
 
 A dry run checks nothing. It reports "Would remux MKV" and the file's size for every file it would reach.
 
@@ -66,7 +66,7 @@ The task has no reason of its own to leave a file alone. It remuxes every file a
 
 *Skip Processed Files* follows {setting:tasks.default_skip_processed}, which is on unless you turned it off, so a second run over the same folder remuxes only the files the first run did not finish. To remux a file again on purpose, turn *Skip Processed Files* off for that run.
 
-Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the media servers read the new file. With {setting:tasks.version_tag.enabled} on, the remuxed file takes a new name, and Sonarr and Radarr list the old name as missing until that rescan.
+Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the media servers read the new file. With {setting:tasks.version_tag.enabled} on, the remuxed file takes a new name, and Sonarr and Radarr list the old name as missing until that rescan. The file keeps the details Sonarr or Radarr had for it under its old name.
 
 ## Pitfalls and quirks
 

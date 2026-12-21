@@ -151,10 +151,21 @@ async function reconcileWithServer() {
     }
 
     const message = String(job.errorMessage || job.latestLogLine || "");
-    finishInstall(
-        status === "completed",
-        message || (status === "completed" ? "Install complete." : "The install did not finish."),
-    );
+    finishInstall(status === "completed", closingMessage(status, message));
+}
+
+/**
+ * What the banner says at the end. The last line of a canceled run is the download it was in the
+ * middle of, which would read as one that still runs.
+ *
+ * @param {string} status
+ * @param {string} message
+ */
+function closingMessage(status, message) {
+    if (status === "canceled") {
+        return "The install was stopped.";
+    }
+    return message || (status === "completed" ? "Install complete." : "The install did not finish.");
 }
 
 /** @param {boolean} success @param {string} message */
@@ -224,10 +235,7 @@ export function handleToolInstallProgressEvent(event) {
         return;
     }
 
-    finishInstall(
-        status === "completed",
-        message || (status === "completed" ? "Install complete." : "The install did not finish."),
-    );
+    finishInstall(status === "completed", closingMessage(status, message));
 }
 
 /** Adopts the job id the server put on the status banner it swapped in. */

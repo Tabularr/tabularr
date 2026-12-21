@@ -72,9 +72,13 @@ final readonly class SubtitleUploadStepPresenter
         if ($listed->isFailure()) {
             return $listed;
         }
+        $inventory = $listed->getValue();
         $videos = [];
-        foreach ($listed->getValue()->videos as $video) {
-            $videos[$video->videoId] = $video;
+        foreach ($videoIds as $id) {
+            $video = $inventory->video($id);
+            if ($video !== null) {
+                $videos[$id] = $video;
+            }
         }
         $excluded = array_fill_keys(Cast::toNonEmptyStringList($body['excluded'] ?? []), true);
         $selected = array_fill_keys(Cast::toNonEmptyStringList($body['selected'] ?? []), true);
@@ -88,7 +92,7 @@ final readonly class SubtitleUploadStepPresenter
         $undecided = [];
         $skipped = [];
         $noLanguage = [];
-        $listedKeys = $listed->getValue()->listedPathKeys();
+        $listedKeys = $inventory->listedPathKeys();
 
         foreach ($received as $raw) {
             $id = Cast::toString($raw['id'] ?? '');
@@ -175,7 +179,8 @@ final readonly class SubtitleUploadStepPresenter
                 'source_size' => Cast::toInt($raw['size'] ?? 0),
                 'source_sha256' => Cast::toString($raw['sha256'] ?? ''),
                 'video_id' => $video->videoId,
-                'video_path' => Cast::toString($raw['video_path'] ?? ''),
+                // The path the match was made with, or of the video that took the place of the matched one.
+                'video_path' => $video->videoId === Cast::toInt($raw['video_id'] ?? 0) ? Cast::toString($raw['video_path'] ?? '') : $video->path,
                 'target_name' => $targetName,
                 'on_conflict' => $taken ? $conflict : 'keep_both',
                 'convert_to_srt' => $convert,

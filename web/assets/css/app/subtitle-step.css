@@ -325,6 +325,26 @@
     min-height: 0;
 }
 
+/* The edits whose file changed under them, above the panel of the file as it is now */
+
+.sm-lost-edits:not([hidden]) {
+    display: grid;
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-6) 0;
+    max-height: 40%;
+    overflow: auto;
+}
+
+.sm-lost-edit {
+    display: grid;
+    gap: var(--space-4);
+}
+
+.sm-lost-edit-actions {
+    display: flex;
+    gap: var(--space-4);
+}
+
 .sm-act-head {
     display: flex;
     flex-wrap: wrap;
@@ -1062,12 +1082,6 @@ td.sm-ep {
    the longest time of the whole list, whose row need not be in the page. */
 .sm-edit-table .sm-edit-measure {
     min-width: calc(max(7, var(--sm-edit-letters, 7)) * 1ch + 2 * var(--space-5));
-}
-
-/* The row that stands for the cues whose rows are not in the page, as high as those would be. */
-.sm-edit-table .sm-edit-gap > td {
-    padding: 0;
-    border: 0;
 }
 
 /* A measure past its limit is tinted, and its tooltip says which limit. */

@@ -53,6 +53,7 @@ final readonly class CoverPreview
         $fixedText = $text;
         $cleanSkipped = '';
         $fixGroups = [];
+        $before = null;
         if (CoverTaskOptions::fixFirst($options)) {
             $fixed = $this->fixPreview->fromText($text, $name, $options);
             if ($fixed->isFailure()) {
@@ -65,21 +66,31 @@ final readonly class CoverPreview
             $fixedText = $fix['afterText'];
             $cleanSkipped = $fix['cleanSkipped'];
             $fixGroups = $fix['groups'];
+            $before = $fix['before'];
+            // The fixed cues are read again below, so the run's own go before the reader needs their memory.
+            unset($fixed, $fix);
         }
 
-        $before = $this->cueLoader->fromText($text, 'srt', $name);
-        if ($before->isFailure()) {
-            return $before;
+        if ($before === null) {
+            $read = $this->cueLoader->fromText($text, 'srt', $name);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $before = $read->getValue();
         }
-        $cues = $fixedText === $text ? $before : $this->cueLoader->fromText($fixedText, 'srt', $name);
-        if ($cues->isFailure()) {
-            return $cues;
+        $cues = $before;
+        if ($fixedText !== $text) {
+            $read = $this->cueLoader->fromText($fixedText, 'srt', $name);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            $cues = $read->getValue();
         }
 
-        $timed = $this->timing->apply($cues->getValue(), CoverTaskOptions::timing($options));
+        $timed = $this->timing->apply($cues, CoverTaskOptions::timing($options));
         $events = $this->text->events($timed->cues, CoverTaskOptions::text($options));
         if ($events === []) {
-            return Result::successWithArray(self::data($before->getValue(), $cues->getValue(), $timed->cues, [], '', self::NOTHING_TO_COVER, $cleanSkipped, $fixGroups));
+            return Result::successWithArray(self::data($before, $cues, $timed->cues, [], '', self::NOTHING_TO_COVER, $cleanSkipped, $fixGroups));
         }
 
         $script = $this->writer->write($events, CoverTaskOptions::style($options))->log($this->resultHandler, __METHOD__);
@@ -88,8 +99,8 @@ final readonly class CoverPreview
         }
 
         return Result::successWithArray(self::data(
-            $before->getValue(),
-            $cues->getValue(),
+            $before,
+            $cues,
             $timed->cues,
             $timed->bridgedIndexes,
             $script->getValue(),

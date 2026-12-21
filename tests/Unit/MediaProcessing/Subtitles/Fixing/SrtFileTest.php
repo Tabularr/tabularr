@@ -229,7 +229,7 @@ final class SrtFileTest extends TestCase
 
         self::assertSame($expected, array_map(
             static fn(TracedCue $cue): array => [$cue->startMs, $cue->endMs, $cue->text],
-            $srtFile->provenance()->sourceCues,
+            $srtFile->takeProvenance()->sourceCues,
         ));
     }
 

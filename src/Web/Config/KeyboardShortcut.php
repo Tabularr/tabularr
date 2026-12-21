@@ -148,7 +148,7 @@ enum KeyboardShortcut: string
             self::ExtendToLast => 'Checks every row from where the selection started to the last row.',
             self::ToggleRow => 'Checks or unchecks the highlighted row.',
             self::SelectAll => 'Checks every matching row, as the header checkbox does.',
-            self::BuilderSave => 'Saves the preset in the builder in front and keeps the builder open, as its ' . OptionName::html('Save') . ' does.',
+            self::BuilderSave => 'Saves the preset in the builder in front and keeps the builder open, as its ' . OptionName::html('Save') . ' does, and saves the edits of the cues in the ' . OptionName::html('Edit') . ' step of ' . OptionName::html('Edit Subtitles') . '.',
             self::BuilderSaveAndClose => 'Saves the preset in the builder in front and closes the builder, as its ' . OptionName::html('Save & Close') . ' does.',
         };
     }
@@ -187,7 +187,7 @@ enum KeyboardShortcut: string
             self::CutFiles => ['Ctrl+X'],
             self::PasteFiles => ['Ctrl+V'],
             self::Rename => ['F2'],
-            self::MoveToTrash => ['Delete'],
+            self::MoveToTrash => ['Delete', 'Ctrl+Backspace'],
             self::MoveUp => ['ArrowUp'],
             self::MoveDown => ['ArrowDown'],
             self::MoveLeft => ['ArrowLeft'],

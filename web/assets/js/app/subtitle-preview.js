@@ -4,7 +4,7 @@ import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTop
 import {decideVideoPlayback} from "app/playback-consent";
 import {mountVideoPlayer} from "app/player-mount";
 import {audioBar, drawAudioMenu, startingAudio, subtitleLanguage} from "app/subtitle-audio";
-import {activeCueRow, cueEntries, searchCueRows, markPlayingRow, revealRow, sortCueRows} from "app/subtitle-cue-table";
+import {activeCueRow, cueEntries, markPlayingRow, paintCueRows, revealRow, searchCueRows, sortCueRows} from "app/subtitle-cue-table";
 
 /**
  * The preview column of Edit Subtitles: the player for the focused source, its cue table and
@@ -55,7 +55,7 @@ let pressHeld = false;
  * @property {boolean} follow
  * @property {number} autoTop where Follow video last left the cue list's scroll position
  * @property {import("app/subtitle-cue-table").CueEntry[]} entries
- * @property {HTMLTableRowElement | null} playing
+ * @property {import("app/subtitle-cue-table").ListRow | null} playing
  * @property {Array<() => void>} offs
  * @property {PlayerAudio | null} audio the video's audio tracks and the stream the player plays
  */
@@ -97,6 +97,9 @@ export function mountColumn(column) {
     watchRemovals();
 
     const table = /** @type {HTMLTableElement | null} */ (column.querySelector(".sp-cues"));
+    if (table) {
+        paintCueRows(table);
+    }
     state.entries = table ? cueEntries(table) : [];
     const scroller = column.querySelector(".sp-cues-scroll");
     if (scroller instanceof HTMLElement) {
@@ -265,8 +268,8 @@ async function startPlayer(column, state, host, subtitlesPromise, consent) {
     audio.index = startingAudio(state.videoId, tracks, subtitleLanguage(String(column.dataset.source || "")), playback.audioIndex);
     state.audio = audio;
     state.player = mountVideoPlayer(host, {
-        mediaFileId: state.videoId,
-        serveUrl: "/ui/files/" + state.videoId + "/serve",
+        mediaFileId: info?.data?.media_file_id ?? state.videoId,
+        serveUrl: "/ui/files/" + (info?.data?.media_file_id ?? state.videoId) + "/serve",
         canDirectPlay: playback.canDirectPlay,
         videoCodecParam: playback.videoCodecParam,
         audioIndex: audio.index,

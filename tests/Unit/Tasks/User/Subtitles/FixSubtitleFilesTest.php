@@ -733,6 +733,42 @@ final class FixSubtitleFilesTest extends TestCase
     }
 
     /**
+     * A fixed WebVTT file waits as WebVTT when its output waits. The SRT copy of its cues lies in the
+     * same `.tmp` folder as the waiting output, and the provider takes that folder away when the
+     * last path it gave out there is released, so the copy is released only once the output is
+     * written.
+     */
+    public function testAWaitingWebVttFixIsStagedAsWebVtt(): void
+    {
+        $path = $this->tempDir . '/show.en.vtt';
+        file_put_contents($path, "WEBVTT\n\nNOTE Kept.\n\n00:00:01.000 --> 00:00:03.000 align:start\nl'm here.\n");
+        $this->runOptions->setScriptDefaults(['finished_output' => 'always-wait']);
+        $this->givenTaskOptions(['clean_first' => false]);
+        $tmp = $this->tempDir . '/.tmp';
+        $this->outputTempPathProvider = self::createStub(OutputTempPathProvider::class);
+        $this->outputTempPathProvider->method('forSource')->willReturnCallback(static function (string $source, ?string $extension = null) use ($tmp): Result {
+            if (!is_dir($tmp)) {
+                mkdir($tmp);
+            }
+
+            return Result::successWithString($tmp . ($extension === null ? '/staged.vtt' : '/working.' . $extension));
+        });
+        // As the provider does: the folder goes once nothing it holds is left in it.
+        $this->outputTempPathProvider->method('release')->willReturnCallback(static function (string $released): void {
+            @rmdir(dirname($released));
+        });
+
+        $result = $this->newTask()->processItem(new TaskRunFile($path));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $outcome = $result->getValue();
+        self::assertInstanceOf(ProcessOutcome::class, $outcome);
+        self::assertTrue($outcome->isStaged());
+        self::assertSame("WEBVTT\n\nNOTE Kept.\n\n00:00:01.000 --> 00:00:03.000 align:start\nI'm here.\n", file_get_contents($outcome->stagedFiles[0]->tempPath));
+        self::assertFileDoesNotExist($tmp . '/working.srt');
+    }
+
+    /**
      * A subtitle that is neither SRT nor WebVTT, such as an ASS file a person added to the
      * extensions, is left with the sentence that says what Fix works on and which task converts
      * it, rather than the refusal of a fix that would leave an empty subtitle.

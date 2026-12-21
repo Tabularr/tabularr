@@ -212,7 +212,7 @@ foreach ($unique as $package) {
         "install-tool: installing %s %s (%.1f MB)...\n",
         $package->label(),
         $download->version,
-        $download->bytes / 1_048_576,
+        $download->totalBytes() / 1_048_576,
     ));
 
     // Progress on one rewritten line when a terminal is attached; a plain line per decade

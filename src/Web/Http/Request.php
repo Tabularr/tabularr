@@ -366,6 +366,32 @@ class Request
         }
     }
 
+    /**
+     * This request with `$values` as its query's `$key`, a list of IDs or one ID.
+     *
+     * @param list<int>|int $values
+     */
+    public function withQueryIds(string $key, array|int $values): self
+    {
+        $request = clone $this;
+        $request->query[$key] = $values;
+
+        return $request;
+    }
+
+    /**
+     * This request with `$values` as its body's field `$key`, a list of IDs or one ID, and every
+     * other field as it was.
+     *
+     * @param list<int>|int $values
+     */
+    public function withBodyIds(string $key, array|int $values): self
+    {
+        $body = RequestBody::ofFields([$key => $values] + $this->body->fields(), $this->body->bytes());
+
+        return new self($this->method, $this->path, $this->query, $this->headers, $body, $this->routeParams, $this->requestId, $this->repeatedQueryNames);
+    }
+
     /** @return array<string, mixed> */
     public function getQueryParams(): array
     {
