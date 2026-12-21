@@ -75,7 +75,7 @@ final class AddSrtTrackFromAssOrVttTest extends TestCase
 
         $result = $this->task()->processItem(new TaskRunFile('/library/Movie.mkv'));
 
-        self::assertSame([['ass', 'vtt'], ['en', 'enm'], false, false, false, 2], $handed);
+        self::assertSame([['ass', 'ssa', 'vtt'], ['en', 'enm'], false, false, false, 2], $handed);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
