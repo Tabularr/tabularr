@@ -211,7 +211,7 @@ With *Merge Fast Cues* and *Split Long Cues* both on, a cue that reads too fast 
 | `I'am`, `Iam here`, `itis`, `ofthe` | `I'm`, `I am here`, `it is`, `of the` |
 | `Dont`, `Didnt`, `didn . t` | `Don't`, `Didn't`, `didn't` |
 | `lan` | `Ian` |
-| `= \[e}`, `2 \\[o}`, `= \[e} sir`, `\[o]!` | `- No.`, `- No, sir`, `- No!` |
+| `= \[e}`, `2 \\[o}`, `= \[e]`, `= \[e} sir`, `\[o]!` | `- No.`, `- No,`, `- No, sir`, `- No!` |
 
 Words that look like a misreading stay as they are, such as `li'l`, `Hell!`, the name `McOwen`, a season such as `S0 E1`, the name `Iam` before a capital, a Roman numeral such as `VIII` written `Vlll`, and `cant`, `wont`, `Ill`, and `Id`, which are words without their apostrophe.
 

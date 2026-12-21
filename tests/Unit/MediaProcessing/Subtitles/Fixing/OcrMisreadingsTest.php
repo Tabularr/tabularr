@@ -45,6 +45,7 @@ final class OcrMisreadingsTest extends TestCase
         yield 'No read without a dash before it' => ["I said \\'[e}", 'I said No.', FixRule::NoReadAsBackslash];
         yield 'No read as a backslash and a bracket before a word in lower case, which takes a comma' => ['= \\[e} sir, I know.', '- No, sir, I know.', FixRule::NoReadAsBackslash];
         yield 'No read as a backslash and a bracket before a word with a capital, which takes a full stop' => ['= \\[o} I know.', '- No. I know.', FixRule::NoReadAsBackslash];
+        yield 'No read with a closing bracket at the end of the line, which was a comma' => ["= \\[e]\n- Yes, sir.", "- No,\n- Yes, sir.", FixRule::NoReadAsBackslash];
         yield 'No read with its brace before an exclamation or a question mark, which stays' => ["= \\[e}!\n2 \\[o}?", "- No!\n- No?", FixRule::NoReadAsBackslash];
         yield 'a closing bracket read as I before a colon' => ['ROSEANNE [ON TVI: Hello.', 'ROSEANNE [ON TV]: Hello.', FixRule::BracketReadAsLetter];
         yield "'ll read with a third l" => ["I'lll make sure you are held liable.", "I'll make sure you are held liable.", FixRule::DoubleLMisread];

@@ -40,11 +40,13 @@ final class OcrMisreadings
      * 2, a 3, an a, or two letters, as a dash. The brace looks the same for every mark, so the mark is
      * taken from what follows on the line: an exclamation or a question mark that follows is kept, a
      * word in lower case takes a comma, because no sentence goes on in lower case after a full stop,
-     * and the end of the line or a word with a capital takes a full stop. A full stop was the mark of
-     * 15 of the 28 lines that ended with the misread on 2026-12-20. A word with a capital follows a
-     * comma too, as in No, I know, but a full stop there keeps right every line the repair wrote right
-     * before, and a person who checks the subtitle sees it as any other OCR line. No typed subtitle
-     * line holds a backslash before a bracket.
+     * and the end of the line or a word with a capital takes a full stop. Tesseract wrote the misread
+     * only where the word and its mark were the whole line, and there a brace was a full stop in 15 of
+     * 28 English lines, a comma in 11, and an exclamation mark in 2, whether it read an e or an o, while
+     * a closing bracket at the end of the line was a comma in each of the 3 lines that held one, so
+     * it takes a comma. A word with a capital follows a comma too, as in No, I know, but a full stop
+     * there keeps right every line the repair wrote right before, and a person who checks the subtitle
+     * sees it as any other OCR line. No typed subtitle line holds a backslash before a bracket.
      *
      * @var array<non-empty-string, string>
      */
@@ -52,6 +54,7 @@ final class OcrMisreadings
         '/^(?:=|[23a]|S[lHN])\h+(?=\\\\{1,2}\'?\h?\[[eo][}\]])/mu' => '- ',
         '/\\\\{1,2}\'?\[[eo][}\]](?=[!?])/u' => 'No',
         '/\\\\{1,2}\'?\[[eo]\}(?=\h+\p{Ll})/u' => 'No,',
+        '/\\\\{1,2}\'?\[[eo]\](?=\h*$)/mu' => 'No,',
         '/\\\\{1,2}\'?\[[eo]\}/u' => 'No.',
     ];
 

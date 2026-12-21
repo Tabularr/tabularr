@@ -71,6 +71,7 @@ final class OcrRepairsTest extends TestCase
             yield "No with two backslashes in {$language}" => [$language, '2 \\\\[o}', '- No.'];
             yield "No before a word in lower case in {$language}" => [$language, '= \\[e} sir.', '- No, sir.'];
             yield "No before a word with a capital in {$language}" => [$language, '= \\[e} Ja.', '- No. Ja.'];
+            yield "No with a closing bracket at the end of the line in {$language}" => [$language, "a \\[o]\n- Ja.", "- No,\n- Ja."];
             yield "No before an exclamation mark in {$language}" => [$language, '= \\[o}!', '- No!'];
             yield "an equals sign for the dialogue dash in {$language}" => [$language, "= Ja.\n= Nee.", "- Ja.\n- Nee."];
             yield "a lyric between two equals signs in {$language}" => [$language, '= La la la =', '= La la la ='];
