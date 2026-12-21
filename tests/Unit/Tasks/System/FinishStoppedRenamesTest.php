@@ -34,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Library\OwedNameTradesFactory;
+use Tests\Support\Library\OwedRenameRunsFactory;
 use Tests\Support\Library\OwedSidecarMovesFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\OwedFileRecordsFactory;
@@ -68,7 +69,8 @@ final class FinishStoppedRenamesTest extends TestCase
         $jobs->method('countActiveByTaskKey')->willReturnCallback(static function () use (&$active): Result {
             return Result::successWithInt($active);
         });
-        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $records->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
+        $runs = new OwedRenameRunsFactory();
+        $duty = new StoppedRenamesDuty($trades->repository, $sidecars->repository, $records->repository, $runs->repository, $handler, new TaskRegistry(), $jobs, $clock, new ResultHandler(new SpyLogger()), static fn(ProcessIdentity $writer): ProcessPresence => $writer->pid === self::GONE ? ProcessPresence::Gone : ProcessPresence::Running);
         $look = static function () use ($duty, $clock, &$launches): int {
             $launches = [];
             $duty->tick()->log(new ResultHandler(new SpyLogger()), __METHOD__);
@@ -98,6 +100,13 @@ final class FinishStoppedRenamesTest extends TestCase
         self::assertSame(0, $look());
         self::assertTrue($records->repository->write([new OwedFileRecord(0, '/s', '/s/a.mkv', '/s/b.mkv', RenamedFilePlace::Held, 1, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], new ManagedFileRecord(5, [1], new FileRecordDetails()), writer: new ProcessIdentity(self::GONE, ''))])->isSuccess());
         self::assertSame(1, $look(), 'and so are the details of renamed files');
+
+        self::assertTrue($sidecars->db->exec("DELETE FROM scan_owed_work_items"));
+        self::assertTrue($records->db->exec("DELETE FROM scan_owed_work_items"));
+        $run = $runs->repository->write(5, new ProcessIdentity(1, 'live'), 1)->getValue();
+        self::assertSame(0, $look(), 'a run that renames files and still works');
+        self::assertTrue($runs->repository->rows->takeOver($run, new ProcessIdentity(1, 'live'), new ProcessIdentity(self::GONE, ''))->getValue());
+        self::assertSame(1, $look(), 'and a run that renamed files and was stopped, whose library rows may not follow them yet');
     }
 
     /**
@@ -163,6 +172,24 @@ final class FinishStoppedRenamesTest extends TestCase
             NameMark::fromStars('The files of a stopped run still wait for their file names, for the reason the *Status* page shows.'),
             false,
             false,
+        ];
+        yield 'the library has the new file names of files a run renamed' => [
+            [new StoppedRename(0, ['/s/Old.mkv' => '/s/New.mkv', '/s/Old.en.srt' => '/s/New.en.srt'], 0, null, true, false, [], true)],
+            'A task ended before the library had the new file names of 2 files. The library has them now: New.mkv, New.en.srt.',
+            true,
+            false,
+        ];
+        yield 'the library has the new file name of one file' => [
+            [new StoppedRename(0, ['/s/Case Clip (2020).mkv' => '/s/CASE CLIP (2020).mkv'], 0, null, true, false, [], true)],
+            'A task ended before the library had the new file name of one file. The library has it now: CASE CLIP (2020).mkv.',
+            true,
+            false,
+        ];
+        yield 'the library folder of a run\'s files is away' => [
+            [new StoppedRename(0, [], 0, 'the folder /m/TV is not there now', true, false, [], true)],
+            'A task ended before the library had the new file names of its files, and the library still lists them by the old ones, because the folder /m/TV is not there now. Tabularr tries again by itself.',
+            true,
+            true,
         ];
         yield 'the details of renamed files are back' => [
             [],

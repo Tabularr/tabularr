@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Library\Rename;
 
 /**
- * What became of one rename a stopped run left unfinished: a trade of names, or the subtitles and other
- * files of one video.
+ * What became of one rename a stopped run left unfinished: a trade of names, the subtitles and other
+ * files of one video, or the files whose library rows had not followed their new names yet.
  */
 final readonly class StoppedRename
 {
@@ -18,6 +18,7 @@ final readonly class StoppedRename
      * @param bool $isNews Whether nobody was told yet, as a person was when an earlier attempt failed for the same reason.
      * @param bool $isTrade Whether the videos traded names, rather than one whose subtitles and other files follow it.
      * @param list<string> $gone The path before the run of each video that is at neither its name nor in its hidden folder, because something else moved it.
+     * @param bool $isLibraryOnly Whether the files had their new names already and only the library lists them by those now, so `$videos` holds every such file.
      */
     public function __construct(
         public int $jobId,
@@ -27,6 +28,7 @@ final readonly class StoppedRename
         public bool $isNews,
         public bool $isTrade,
         public array $gone = [],
+        public bool $isLibraryOnly = false,
     ) {}
 
     /** Whether each video has the path it had before the run. */
