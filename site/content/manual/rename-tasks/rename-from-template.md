@@ -161,6 +161,8 @@ The task renames the video first and its subtitles, NFO file, and pictures after
 
 Tabularr also changes the names in its library, so the next library scan has nothing to correct. When the stopped run had *Ask Connections to Rescan* on, Sonarr, Radarr, and the media servers are asked for a library scan of the title, as after a finished rename. A run that starts at the same moment leaves those files out of its own files and says so in its log, and a dry run names each rename it would finish first, in its log, and changes nothing. *Undo Rename* of the stopped run puts these files back with the video too, also when you press it before they have their new names.
 
+A run with *Rename Title Folders* on that stops after a title folder has its new name, and before Tabularr's library has it, leaves the library listing the title and its files in the old folder. {task:c5a94e17} has the library list them in the renamed folder within a minute, each file by its new name.
+
 ## Examples
 
 Each example fills in the template with the values the library holds for the file, and shows the name the task gives it.
