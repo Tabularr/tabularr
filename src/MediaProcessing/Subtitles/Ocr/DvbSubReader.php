@@ -726,6 +726,9 @@ final class DvbSubReader
                 $code = self::bits($data, $bit, 8);
                 if ($code !== 0) {
                     [$run, $color] = [1, $code];
+                } elseif (strlen($out) >= $room && self::endsALine($data, $bit)) {
+                    // FFmpeg ends the string of a full line with the zero byte alone, see endsALine().
+                    break;
                 } elseif (self::bits($data, $bit, 1) === 0) {
                     $run = self::bits($data, $bit, 7);
                     if ($run === 0) {
@@ -744,6 +747,19 @@ final class DvbSubReader
         }
 
         return [$out, ($bit + 7) >> 3];
+    }
+
+    /**
+     * Whether the byte at bit `$bit`, after the zero byte of an 8-bit string, is the code that ends a
+     * line. EN 300 743 ends an 8-bit string with that zero byte, a zero switch, and seven zero bits,
+     * but FFmpeg's DVB encoder writes the zero byte alone before the code that ends the line, which by
+     * the standard would be a switch of one and a run of 112 pixels whose color is the next byte. A
+     * line already full has no room for such a run, so the string ends at the zero byte there, and a
+     * line that follows the standard reads as before.
+     */
+    private static function endsALine(string $data, int $bit): bool
+    {
+        return ($bit & 7) === 0 && ($data[$bit >> 3] ?? '') === "\xF0";
     }
 
     /**

@@ -291,6 +291,36 @@ final class DvbSubReaderTest extends TestCase
         self::assertSame("\xFF\xFF", $cues[1]->gray());
     }
 
+    /**
+     * FFmpeg's DVB encoder ends each line of an 8-bit object with one zero byte before the code that
+     * ends the line, where EN 300 743 ends a string with two, a zero byte and a zero switch with seven
+     * zero bits. Read by the standard, the zero byte and that code are a run of 112 pixels whose color
+     * is the next byte, so the line's end would be lost. A string whose line is full ends at such a
+     * zero byte, and every line of the object is drawn, also beside one that follows the standard.
+     */
+    public function testAnEightBitObjectWhoseLinesEndAsFfmpegWritesThemIsDrawnWhole(): void
+    {
+        $ffmpeg = static fn(string $codes): string => "\x12" . $codes . "\x00" . "\xF0";
+        $white = "\xC8\xC8\xC8\xC8";
+        $run = "\x00\x84\xC8";
+        $sets = self::segment(0x10, self::pageComposition(10, [[1, 0, 0], [2, 0, 10]], state: 2))
+            . self::segment(0x11, self::regionComposition(1, 4, 4, depth: 3, objects: [[1, 0, 0]]))
+            . self::segment(0x11, self::regionComposition(2, 4, 2, depth: 3, objects: [[2, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[200, 0x20, self::WHITE]]))
+            . self::segment(0x13, self::object(1, [$ffmpeg($white), $ffmpeg($run)], [$ffmpeg($run), $ffmpeg($white)]))
+            . self::segment(0x13, self::object(2, [self::eightBitLine([200, 200, 200, 200])], [self::eightBitLine([200, 200, 200, 200])]))
+            . self::segment(0x80, '');
+
+        $cues = (new DvbSubReader())->read(self::ts([[90_000, $sets], [180_000, self::clear()]]));
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([4, 12], [$cues[0]->width, $cues[0]->height]);
+        $gray = $cues[0]->gray();
+        self::assertSame(str_repeat("\xFF", 16), substr($gray, 0, 16));
+        self::assertSame(str_repeat("\xFF", 8), substr($gray, 40, 8));
+    }
+
     public function testARunOfOneCodeFillsItsPixels(): void
     {
         // Twelve white pixels as one run of the 2-bit string's long run code.
