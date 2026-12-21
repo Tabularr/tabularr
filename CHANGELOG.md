@@ -1511,6 +1511,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new database keeps every library and connection from the copy.** After *Start New
+  Database*, or when the database was damaged or lost, the first start takes your libraries and
+  connections from `libraries-and-connections.json`. Because the web server and the background
+  runner start together, more than one of them could take the copy at once. And when
+  `config.json` still came from an older version, the start could write the copy again from the
+  empty database before it took it, so the new database held no library and no connection, and the
+  copy was empty too. Now one process takes the copy while the others wait, and a start never writes
+  the copy from a database that holds nothing.
 - **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
   uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
   waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
