@@ -1479,6 +1479,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Media Table — Bulk Rename, Move to Folder, and Move to Trash of thousands of files reach a reverse
+  proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
+  files until a reverse proxy such as nginx refused the answer, so the table never showed the new names or
+  places. The files now come in the answer's body, so its headers stay the same size for any number of
+  files, and Save in the Metadata Choices dialog answers the same way.
+- **Media Table — A refused Bulk Rename keeps its reason in view.** When the server refused to start a Bulk
+  Rename, the dialog's next preview wrote its count over the reason, so the reason stayed only until the
+  preview came back. The reason now stays until you change the rules.
+- **Episode Orders — Reorder Files opens quickly for a long series.** Each file's list held its own copy of
+  every episode of the series, so a series of 1,417 files drew a dialog of 178 MB. The lists now read one
+  shared list of episodes, which made that dialog 2.9 MB and its first open more than twice as fast. Each
+  list still opens on the episode the file is on now.
 - **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
   the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
   first part, so where they listed another part, the joined file got new details read from its file
