@@ -1516,6 +1516,11 @@ Server next starts after a stop between the two. It also deletes the hidden copi
 stopped update left beside it, as the next update does.
 PACKAGING.md "Updates" lists its refusals.
 
+The old Server answers until the new one does, so a second Install Update that was queued while the
+first ran starts in the old Server after the new app is in its place. `MacAppUpdate::appVersion()`
+reads the version from the app's `Info.plist`, and a run whose release the app in its place carries
+already installs nothing, because installing it again would close the window the first run opened.
+
 Open, Open With, and reveal use the commands in the table above. "Drag out", "Drop in", and "The
 clipboard" differ as follows.
 

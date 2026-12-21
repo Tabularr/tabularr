@@ -129,6 +129,16 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $found;
         }
 
+        // A run queued behind the one that put this release in its place runs in the old server
+        // while the new one starts, and installing it again would close the window just opened.
+        $offered = $found->getValue();
+        if ($offered instanceof Release && $this->installer->installedAlready($offered)) {
+            $message = AppVersion::NAME . ' ' . $offered->version . ' is installed already and starts in a moment, so it was not installed again.';
+            $reporter->emit('running', 100, $message, null, 'info');
+
+            return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        }
+
         // Deliberately after the feed re-read rather than before it. Both are refusals, and
         // when the app is already current and a scan is running, "you are already up to
         // date" is the answer the user needs. Telling them to cancel a 50-minute scan

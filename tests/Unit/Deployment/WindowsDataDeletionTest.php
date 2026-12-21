@@ -29,11 +29,17 @@ use App\Core\Lifecycle\StopRecord;
 use App\Core\Logging\LogOrigin;
 use App\ImageCache\PosterFetchLane;
 use App\Library\Libraries\Location\MediaLocationMoveJournal;
+use App\Library\Scanner\ScanWalkRecord;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaTable\OnlinePresets\OnlinePresetTurn;
 use App\Notifications\NotificationSenderLock;
 use App\Streaming\HlsOutputDuty;
 use App\Tasks\Scripts\ScriptTaskProbeRun;
+use App\Tools\Provisioning\ManagedToolPaths;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\ToolPackage;
+use App\Updates\WindowsTrayUpdate;
 use App\Web\PresetBrowser\LibraryDrawTurn;
 use App\Web\Security\ApiTokenFingerprint;
 use App\Web\Security\KnownBrowser;
@@ -81,6 +87,80 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertSame('', $left);
         self::assertSame(0, $code);
         self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * Every folder Tabularr keeps its tools in goes, with what an install left in staging and the
+     * parts of downloads that stopped, for every package and model Tabularr installs and for a
+     * package a later version adds, so a new tool is never left behind.
+     */
+    public function testEveryToolFolderAndKeptDownloadIsDeleted(): void
+    {
+        $root = $this->folder('tools') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $tools = $root . '\\' . basename(ManagedToolPaths::root());
+        $packages = [...array_map(static fn(ToolPackage $package): string => $package->value, ToolPackage::cases()), 'a_later_tool'];
+        foreach ($packages as $package) {
+            $this->file($tools . '\\' . $package . '\\' . ManagedToolPaths::MARKER_FILE, '{}');
+            $this->file($tools . '\\' . $package . '\\bin\\' . $package . '.exe', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . $package . '-0a1b2c3d4e5f\\unpacked\\file.bin', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . $package . '-replaced-0a1b2c3d4e5f\\.installed.json', '{}');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . $package . '-' . str_repeat('c3', 32) . '.part', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . $package . '-' . str_repeat('d4', 32) . '.tar.xz', 'x');
+        }
+        $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\.lock', '');
+        $models = $tools . '\\' . basename(OcrModels::directory());
+        foreach ((new OcrModelCatalog())->all() as $model) {
+            $this->file($models . '\\' . $model->fileName(), 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . basename($model->download()->package->value) . '-' . $model->download()->sha256 . '.part', 'x');
+        }
+        $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . basename(OcrModels::directory()) . '-0a1b2c3d4e5f\\eng.traineddata', 'x');
+
+        self::assertSame([0, ''], $this->delete($root));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * The runtime files whose names no `FILE_NAME` constant holds go too: the folder count locks in
+     * the runtime folder and in its shared sets, the scan walk records, the cache of the task
+     * definitions, and the files the service and the tray icons trade an update through.
+     */
+    public function testTheLocksTheRecordsTheCacheAndTheTrayFilesOfTheRuntimeFolderGo(): void
+    {
+        $root = $this->folder('runtime-names') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $runtime = $root . '\\runtime';
+        $token = str_repeat('ab', 16);
+        $tray = $runtime . '\\updates\\' . WindowsTrayUpdate::FOLDER;
+        foreach ([
+            $runtime . '\\folder-count-71.lock', $runtime . '\\shared-sets\\folder-count-246.lock',
+            $runtime . '\\' . ScanWalkRecord::DIRECTORY . '\\4120.json',
+            $runtime . '\\task-definitions-45808be219ed.ser', $runtime . '\\task-definitions-45808be219ed.ser.0a1b2c3d.tmp',
+            $tray . '\\' . WindowsTrayUpdate::REQUEST, $tray . '\\' . WindowsTrayUpdate::REQUEST . '.new',
+            $tray . '\\claim-' . $token . '.txt', $tray . '\\answer-' . $token . '-1-S-1-5-21-1004336348-1177238915-682003330-1001.txt',
+        ] as $path) {
+            $this->file($path, 'x');
+        }
+
+        self::assertSame([0, ''], $this->delete($root));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /** A folder of the tools folder without a record of Tabularr's install, and a file in the models folder of another kind, stay. */
+    public function testAToolFolderTabularrDidNotInstallStays(): void
+    {
+        $root = $this->folder('tools-foreign') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $this->file($root . '\\tools\\mine\\notes.txt', 'x');
+        $this->file($root . '\\tools\\tessdata\\notes.txt', 'x');
+
+        [$code, $left] = $this->delete($root);
+
+        self::assertSame(3, $code);
+        self::assertFileExists($root . '\\tools\\mine\\notes.txt');
+        self::assertFileExists($root . '\\tools\\tessdata\\notes.txt');
+        self::assertStringContainsString('tools\\mine', $left);
+        self::assertStringContainsString('tools\\tessdata', $left);
     }
 
     public function testADataRootThatDoesNotExistIsNothingLeft(): void

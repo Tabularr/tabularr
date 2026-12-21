@@ -48,6 +48,8 @@ function fakeGrid(rows, held) {
     /** @type {Set<() => void>} */
     const rowHandlers = new Set();
     const rowAt = (/** @type {number} */ index) => heldPages.has(Math.floor(index / size) + 1) ? rows[index] ?? null : null;
+    /** @type {Array<(event: any) => void>} */
+    const clickHandlers = [];
     const grid = {
         store: new GridStore(() => {}),
         shell: document.createElement("div"),
@@ -59,7 +61,31 @@ function fakeGrid(rows, held) {
         pageSize: size,
         signal: new AbortController().signal,
         scrolledTo: /** @type {number[]} */ ([]),
-        on: () => {},
+        on: (/** @type {string} */ type, /** @type {(event: any) => void} */ handler) => {
+            if (type === "click") {
+                clickHandlers.push(handler);
+            }
+        },
+        /**
+         * Clicks a row's file name, or its box with `box`, as the grid's hit test reports it.
+         *
+         * @param {number} index
+         * @param {{ctrl?: boolean, box?: boolean}} [options]
+         */
+        click(index, {ctrl = false, box = false} = {}) {
+            let prevented = false;
+            const event = {
+                type: "click", index, row: rowAt(index), columnKey: box ? "__select" : "file.filename", act: null,
+                event: {shiftKey: false, ctrlKey: ctrl, metaKey: false, detail: 1},
+                get defaultPrevented() {
+                    return prevented;
+                },
+                preventDefault() {
+                    prevented = true;
+                },
+            };
+            clickHandlers.forEach((handler) => handler(event));
+        },
         onRows: (/** @type {() => void} */ handler) => {
             rowHandlers.add(handler);
             return () => rowHandlers.delete(handler);
@@ -252,6 +278,59 @@ describe("acting on the focused row", () => {
         expect(keys.openRowMenu(grid)).toBe(true);
         expect(menu).toHaveBeenCalledTimes(1);
         expect(menu.mock.calls[0][0].clientY).toBe(135);
+    });
+});
+
+describe("the row the keys stand on after a click unchecked one", () => {
+    it("checks the row a Ctrl+click unchecked again with Space, and goes on from it with an arrow", async () => {
+        const grid = fakeGrid(files(30));
+        grid.click(3, {ctrl: true});
+        grid.click(6, {ctrl: true});
+        grid.click(3, {ctrl: true});
+        expect(selected()).toEqual([106]);
+
+        expect(keys.toggleRow(grid)).toBe(true);
+        expect(selected()).toEqual([103, 106]);
+        expect(keys.toggleRow(grid)).toBe(true);
+        expect(keys.toggleRow(grid)).toBe(true);
+        expect(selected()).toEqual([103, 106]);
+
+        grid.click(3, {ctrl: true});
+        keys.moveBy(grid, 1, false);
+        await flush();
+        expect(getFocusedKey()).toBe("104");
+    });
+
+    it("checks the row a click on its box unchecked again with Space, whichever row was focused", () => {
+        const grid = fakeGrid(files(30));
+        grid.click(2, {box: true});
+        grid.click(5, {box: true});
+        grid.click(2, {box: true});
+        expect(selected()).toEqual([105]);
+
+        keys.toggleRow(grid);
+
+        expect(selected()).toEqual([102, 105]);
+    });
+
+    it("acts on a folder a Ctrl+click checked, not on the row focused before it", () => {
+        const rows = [...files(3), {id: "/m/a", kind: /** @type {"folder"} */ ("folder"), attrs: {}, cells: []}];
+        const grid = fakeGrid(rows);
+        grid.click(1, {ctrl: true});
+        grid.click(3, {ctrl: true});
+        expect(getFocusedKey()).toBe("path:/m/a");
+
+        keys.toggleRow(grid);
+
+        expect(selected()).toEqual([101]);
+    });
+
+    it("leaves the keys of a menu item, such as Move to Trash, on no row once the click unchecked it", () => {
+        const grid = fakeGrid(files(10));
+        grid.click(3, {ctrl: true});
+        grid.click(3, {ctrl: true});
+
+        expect(keys.menuRow(grid)).toBeNull();
     });
 });
 

@@ -58,7 +58,7 @@ final class OrphanedOutputTempSweeperTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach ((array) glob($this->tmp . '/*') as $file) {
+        foreach ([...(array) glob($this->tmp . '/*'), $this->tmp . '/.ignore'] as $file) {
             @unlink((string) $file);
         }
     }
@@ -289,6 +289,29 @@ final class OrphanedOutputTempSweeperTest extends TestCase
         self::assertFileExists($outside);
     }
 
+    /** A `.tmp/` that holds nothing but its `.ignore` file is empty to the sweep, so the file and the folder go. */
+    public function testATmpFolderThatHoldsOnlyItsIgnoreFileGoesWithIt(): void
+    {
+        file_put_contents($this->tmp . '/.ignore', '');
+
+        self::assertSame(0, $this->sweeper()->sweep([$this->tmp]));
+        self::assertDirectoryDoesNotExist($this->tmp);
+    }
+
+    /**
+     * A `.tmp/` an older version made, where a file still waits, gets its `.ignore` file from the
+     * scan's sweep, and the file of a person's own in a `.tmp/` keeps the folder and the `.ignore` file.
+     */
+    public function testATmpFolderThatStaysGetsAnIgnoreFileAndKeepsIt(): void
+    {
+        $fresh = $this->aged('Movie.a1b2c3d4.mkv', 60);
+
+        $this->sweeper()->sweep([$this->tmp]);
+
+        self::assertFileExists($fresh);
+        self::assertSame('', file_get_contents($this->tmp . '/.ignore'));
+    }
+
     public function testARecentFileIsLeftAlone(): void
     {
         $fresh = $this->aged('Movie.a1b2c3d4.mkv', 60);
@@ -473,6 +496,7 @@ final class OrphanedOutputTempSweeperTest extends TestCase
             $held ?? $this->held([]),
             $unfinished ?? $this->unfinished([]),
             $writePolicy ?? FixedWritePolicy::readAndWrite(),
+            FileTransferFactory::sameDevice(),
             new ResultHandler(FileTransferFactory::silentLogger()),
             FileTransferFactory::silentLogger(),
         );

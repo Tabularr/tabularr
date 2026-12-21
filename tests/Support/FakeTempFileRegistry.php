@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\Files\TempFileRegistry;
+use App\Core\Files\WaitingFolders;
 use App\Core\Models\Result;
 
 /**
@@ -42,6 +43,8 @@ final class FakeTempFileRegistry extends TempFileRegistry
         $this->sources[$path] = $sourcePath;
         if ($this->losesFolder) {
             $this->losesFolder = false;
+            // The folder goes whole, its `.ignore` file with it, as a share that is gone takes it.
+            @unlink(dirname($path) . '/' . WaitingFolders::IGNORE_FILE);
             rmdir(dirname($path));
             if ($this->losesFolderAbove) {
                 rmdir(dirname($path, 2));

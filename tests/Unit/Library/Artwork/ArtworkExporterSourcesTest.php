@@ -63,6 +63,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         self::assertFileExists($this->title . '/banner.png');
         self::assertStringContainsString('Wrote poster.png from TMDB', $report);
         self::assertStringContainsString('Wrote banner.png from TheTVDB', $report);
+        self::assertDirectoryDoesNotExist($this->title . '/.tmp', 'The work folder outlived the images, its .ignore file with it.');
     }
 
     /**
@@ -530,6 +531,7 @@ final class ArtworkExporterSourcesTest extends ArtworkTest
         $refuses = static fn(string $path): bool => in_array(basename($path), $names, true);
         $transfer->method('move')->willReturnCallback(static fn(string $from, string $to, TransferOptions $options): Result => $refuses($from) ? Result::fileSystemFailure('refused by the test') : $real->move($from, $to, $options));
         $transfer->method('rename')->willReturnCallback(static fn(string $from, string $to): Result => $refuses($from) ? Result::fileSystemFailure('refused by the test') : $real->rename($from, $to));
+        $transfer->method('removeEmptyWaitingFolder')->willReturnCallback(static fn(string $directory): bool => $real->removeEmptyWaitingFolder($directory));
 
         return $transfer;
     }

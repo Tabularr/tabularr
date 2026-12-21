@@ -97,6 +97,49 @@ final class LinuxRootUpdateTest extends TestCase
         self::assertStringContainsString('did not start within', $result->getMessage());
     }
 
+    /**
+     * An updater that said `started` and then nothing more for the quiet time is given up on, while
+     * one that says `started` again, as it does while it downloads, is waited for however long it
+     * takes, because its download has no time limit as a whole.
+     */
+    public function testTheWaitGoesOnWhileTheUpdaterSaysItIsAtWork(): void
+    {
+        $update = $this->update(quietSeconds: 1, startWaitSeconds: 10);
+        $token = (string) $update->request('beta')->getValue();
+        $file = $this->root . '/run-update/outcome-' . preg_replace('/[^A-Za-z0-9._-]/', '_', AppVersion::full()) . '.txt';
+        $started = "started\n%d\n" . $this->token() . "\n";
+        $checked = "checked\n0.3.0.200-beta\n" . $this->token() . "\n";
+        // An updater that says started every half second for three seconds, three times the quiet
+        // time, and then checked.
+        $code = 'for ($i = 0; $i < 6; $i++) { file_put_contents($argv[1] . ".new", sprintf($argv[2], $i)); rename($argv[1] . ".new", $argv[1]); usleep(500000); }'
+            . ' file_put_contents($argv[1] . ".new", $argv[3]); rename($argv[1] . ".new", $argv[1]);';
+        $updater = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code, $file, $started, $checked]);
+        $updater->start();
+        $began = hrtime(true);
+
+        $result = $update->awaitOutcome($token);
+        $updater->wait();
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertGreaterThan(2.5, (hrtime(true) - $began) / 1e9);
+    }
+
+    public function testAnUpdaterThatFallsSilentIsGivenUpOn(): void
+    {
+        $update = $this->update(quietSeconds: 0);
+        $token = (string) $update->request('beta')->getValue();
+        $this->answer("started\n\n" . $this->token() . "\n");
+
+        $result = $update->awaitOutcome($token);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(
+            "Tabularr's updater has said nothing for 0 minutes while it downloaded and checked the update, so Tabularr stopped waiting for it."
+            . ' What it last did is in its log, which journalctl -u tabularr-update shows.',
+            $result->getMessage(),
+        );
+    }
+
     public function testAnUpdaterThatNeverStartsIsAFailureThatSaysWhatToTurnOn(): void
     {
         $update = $this->update();
@@ -155,15 +198,16 @@ final class LinuxRootUpdateTest extends TestCase
         self::assertSame($token . "\n", file_get_contents($this->root . '/run-tabularr/update-stop'));
     }
 
-    private function update(bool $linux = true): LinuxRootUpdate
+    private function update(bool $linux = true, int $quietSeconds = 600, int $startWaitSeconds = 0): LinuxRootUpdate
     {
         return new LinuxRootUpdate(
             $this->root . '/run-tabularr/update-request',
             $this->root . '/run-update',
             $this->root . '/tabularr-update.path',
             $linux,
-            startWaitSeconds: 0,
+            startWaitSeconds: $startWaitSeconds,
             ownRequest: $this->root . '/own-request',
+            quietSeconds: $quietSeconds,
         );
     }
 

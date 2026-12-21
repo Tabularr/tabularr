@@ -146,7 +146,7 @@ class EndedOutputTemps
             $this->tempFiles->forget($path)->log($this->resultHandler, __METHOD__);
             $directory = dirname($path);
             if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-                @rmdir(WindowsLongPath::forPhp($directory));
+                $this->fileTransfer->removeEmptyWaitingFolder($directory);
             }
             $isFolder ? $pictureFolders++ : $files++;
             $this->logger->debug('Removed abandoned output temp file: ' . LogText::path($path), LogCategory::forClass(self::class));

@@ -353,7 +353,7 @@ final readonly class ArtworkExporter
             if (is_file(WindowsLongPath::forPhp($tempImage))) {
                 @unlink(WindowsLongPath::forPhp($tempImage));
             }
-            @rmdir(WindowsLongPath::forPhp($tempDir));
+            $this->transfer->removeEmptyWaitingFolder($tempDir);
         }
     }
 

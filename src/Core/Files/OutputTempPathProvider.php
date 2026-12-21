@@ -200,7 +200,7 @@ class OutputTempPathProvider
             $this->registry->forget($path)->log($this->resultHandler, __METHOD__);
             $directory = dirname($path);
             if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-                @rmdir(WindowsLongPath::forPhp($directory));
+                $this->fileTransfer->removeEmptyWaitingFolder($directory);
             }
             $this->logger->info(
                 'Removed the output an earlier run left unfinished for ' . LogText::path($sourcePath) . ': ' . LogText::path($path),
@@ -253,9 +253,9 @@ class OutputTempPathProvider
      * every media folder a task has touched holds a stray directory, hidden on Samba and
      * plainly visible over NFS and on a local library.
      *
-     * `@rmdir` on a non-empty directory fails, which is the whole concurrency story: a
-     * second job staging into the same folder still has its file there, and the loser of
-     * the race does not remove it. The
+     * Only a directory that holds nothing but its `.ignore` file goes, which is the whole
+     * concurrency story: a second job staging into the same folder still has its file there,
+     * and the loser of the race does not remove it. The
      * {@see TempDirectoryNames::isOutputTempDirectory()} guard keeps this from deleting any
      * folder but a `.tmp/`.
      */
@@ -265,7 +265,7 @@ class OutputTempPathProvider
 
         $directory = dirname($path);
         if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-            @rmdir(WindowsLongPath::forPhp($directory));
+            $this->fileTransfer->removeEmptyWaitingFolder($directory);
         }
     }
 

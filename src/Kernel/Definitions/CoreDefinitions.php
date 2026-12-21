@@ -446,6 +446,7 @@ final class CoreDefinitions
                         self::resolve($container, RefusedLibraryRecheckDuty::class),
                         self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
                         self::resolve($container, \App\Tasks\System\HeldFolderDuty::class),
+                        self::resolve($container, \App\Tasks\System\WaitingFolderIgnoreDuty::class),
                         self::resolve($container, LibraryRootPresenceDuty::class),
                         self::resolve($container, \App\Notifications\HealthNotificationDuty::class),
                         self::resolve($container, WatchDuty::class),
@@ -477,6 +478,7 @@ final class CoreDefinitions
             RefusedLibraryRecheckDuty::class => autowire(),
             \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
             \App\Tasks\System\HeldFolderDuty::class => autowire(),
+            \App\Tasks\System\WaitingFolderIgnoreDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
             // App-wide memory reporting. ProcessMemoryReader's constructor parameters are its
             // /proc root and where a Mac's footprint comes from, which default to the real ones
