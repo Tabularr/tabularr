@@ -1410,6 +1410,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Undo Move brings back the file a canceled move was in the middle of.** When Move Files
+  was canceled just after it moved a file out of your libraries, or into another library, the
+  library still listed the file at its old place, and Undo Move left it where the move had put it,
+  with a warning that Tabularr had no record of it. Undo Move now brings that file back with the
+  others, under its own record.
 - **Processing — A dialogue line that reads "- No." comes out of OCR as "- No.".** Tesseract reads
   the No of a dialogue line in a large picture subtitle as a backslash and a bracket, as in
   `= \[e}` or `= \\[o}`, and its dash as an equals sign. Convert Embedded Image-Based Subtitles to

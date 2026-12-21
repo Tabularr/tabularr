@@ -283,6 +283,21 @@ final readonly class RenameUndoLauncher
                     ->withCause($identity)->withCategory(LogCategory::forClass(self::class));
             }
             $identity = $identity->getValue();
+            if ($identity === null) {
+                // A move that was stopped after it moved the file and before it wrote that down left the
+                // file's row open at its old place. The row follows the file first, as the finished move
+                // would have had it, and the file comes back under that row.
+                $fact = $this->stoppedMoveLibraryRows->follow($move['old_path'], $move['new_path']);
+                if ($fact !== null) {
+                    $followed[] = $fact;
+                    $identity = $this->mediaFileRepository->findMediaFileIdentityByPath($move['new_path']);
+                    if ($identity->isFailure()) {
+                        return Result::databaseFailure('Task #' . $job->id . ' cannot be undone, because the database did not answer about ' . LogText::path($move['new_path']) . '.')
+                            ->withCause($identity)->withCategory(LogCategory::forClass(self::class));
+                    }
+                    $identity = $identity->getValue();
+                }
+            }
             $entry = ['media_file_id' => $identity['id'] ?? 0, 'path' => $move['new_path'], 'new_path' => $move['old_path']];
             if (($identity['deleted_at'] ?? null) !== null || $identity === null) {
                 // The file went to a folder no library holds, so its record is the one the library
