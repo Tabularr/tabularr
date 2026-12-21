@@ -168,7 +168,7 @@ Your settings and databases stay in `~/Library/Application Support/Tabularr`, so
 
 ### Remove everything
 
-To leave nothing behind, choose *Shut Down* and quit Tabularr as above, but leave it in Applications until the end, because the command that deletes your data is inside it. If you moved Tabularr to the Trash already, put it back in Applications first: open the Trash, select Tabularr, and choose *Put Back* from the File menu. It does not open by itself, so the server stays stopped.
+To leave nothing behind, choose *Shut Down* and quit Tabularr as above, but leave it in Applications until the end, because the command that deletes your data is inside it. If you moved Tabularr to the Trash already, put it back in Applications first: open the Trash, select Tabularr, and choose Put Back from the File menu. It does not open by itself, so the server stays stopped.
 
 Run these in Terminal in this order, then drag Tabularr to the Trash and empty the Trash:
 
