@@ -11,13 +11,14 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Files\LiveFileSnapshotRepository;
-use App\Library\Scanner\LiveFileSnapshot;
 use App\Library\Scanner\LibraryScanner;
+use App\Library\Scanner\LiveFileSnapshot;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanStart;
-use Tests\Support\Library\EpisodeLibraryTest;
 
 use function DI\factory;
+
+use Tests\Support\Library\EpisodeLibraryTest;
 
 /**
  * A library scan gives a new version of an episode the line of the file it replaced when the old file
