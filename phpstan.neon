@@ -1905,6 +1905,13 @@ services:
             - phpstan.rules.rule
 
     -
+        # No noun written with its plural in parentheses, such as "file(s)", in a string in src/.
+        # See CODING_STANDARDS.md "Displaying counts".
+        class: Tests\PHPStan\Rules\PluralInParenthesesMustUseFormatterRule
+        tags:
+            - phpstan.rules.rule
+
+    -
         # No span of time a person reads written by hand in src/ outside DurationFormatter, apart
         # from the file formats on the rule's list. See CODING_STANDARDS.md "Displaying spans of time".
         class: Tests\PHPStan\Rules\DurationTextMustUseFormatterRule

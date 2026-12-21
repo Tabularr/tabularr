@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\AddressStandIns;
 use App\Core\Utils\ByteFormatter;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\ListWords;
 
@@ -405,7 +406,7 @@ class SupportExportService
         }
 
         if ($removed > 0) {
-            $this->logger->info('Removed ' . $removed . ' superseded support export(s).', LogCategory::forClass(self::class));
+            $this->logger->info('Removed ' . CountFormatter::withNoun($removed, 'superseded support export', 'superseded support exports') . '.', LogCategory::forClass(self::class));
         }
     }
 

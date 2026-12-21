@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
@@ -117,7 +118,7 @@ SQL;
             $recorded += $write->getValue();
         }
         if ($recorded > 0) {
-            $logger->info(sprintf('%d title(s) whose files are all gone carry the folder name and ID of a title at another folder. Metadata Matches offers each pair on Moved Titles.', $recorded), $category);
+            $logger->info(sprintf('%s whose files are all gone carry the folder name and ID of a title at another folder. Metadata Matches offers each pair on Moved Titles.', CountFormatter::withNoun($recorded, 'title', 'titles')), $category);
         }
 
         return Result::success('Moved title pair table ensured.', LogLevel::Debug)->withCategory($category);

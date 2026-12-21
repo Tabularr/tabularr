@@ -3023,7 +3023,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         $linkLine = 'Cannot open the link ' . $link . ', because what it links to is gone or cannot be read.'
             . ' The files indexed through it are kept until it opens again.';
-        $keptLine = 'Kept 1 indexed file(s) under a folder this scan could not read.'
+        $keptLine = 'Kept 1 indexed file under a folder this scan could not read.'
             . ' Unreadable is not deleted, so nothing beneath it was marked missing.';
         self::assertSame($alreadyReported ? [] : [$linkLine, $keptLine], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
         if ($alreadyReported) {
@@ -3701,7 +3701,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame(1, $state->stats()->getKeptWithLostRoots());
         self::assertSame(1, $state->stats()->getMissing());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . PathNormalizer::normalize($point) . ' has nothing mounted on it,'
+            'Kept 1 indexed file, because ' . PathNormalizer::normalize($point) . ' has nothing mounted on it,'
             . ' though /etc/fstab mounts a share there. Nothing there was marked missing. Scan again once it is back.',
             $warnings->getArrayCopy(),
         );
@@ -3735,7 +3735,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame([$point => \App\Library\ValueObjects\LostRootReason::RecordedUnmounted], $state->stats()->getLostRootReasons());
         self::assertSame(1, $state->stats()->getMissing());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . $point . ' has nothing mounted on it, though an earlier scan saw a share'
+            'Kept 1 indexed file, because ' . $point . ' has nothing mounted on it, though an earlier scan saw a share'
             . ' mounted there. Nothing there was marked missing. Scan again once it is back. If the share at ' . $point
             . ' is gone for good, delete that folder, and the next scan marks its files missing.',
             $warnings->getArrayCopy(),
@@ -3765,7 +3765,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame([$library], $state->stats()->getRootsLostDuringScan());
         self::assertSame(0, $state->stats()->getMissing());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . $library . ' has nothing mounted on it, though an earlier scan saw a share'
+            'Kept 1 indexed file, because ' . $library . ' has nothing mounted on it, though an earlier scan saw a share'
             . ' mounted there. Nothing there was marked missing. Scan again once it is back. If the share at ' . $library
             . ' is gone for good, remove that path from its library in ' . NameMark::of("Settings\u{00A0}→\u{00A0}Libraries")
             . ' rather than delete the folder, because the folder is the library path itself.',
@@ -3802,7 +3802,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame([$point], $state->stats()->getRootsLostDuringScan());
         self::assertSame([$point => \App\Library\ValueObjects\LostRootReason::SilentShare], $state->stats()->getLostRootReasons());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . $point . ' did not answer, so the scan left it unopened.'
+            'Kept 1 indexed file, because ' . $point . ' did not answer, so the scan left it unopened.'
             . ' Nothing there was marked missing. Scan again once it is back.',
             $warnings->getArrayCopy(),
         );
@@ -3836,7 +3836,7 @@ final class ScannedFilePipelineTest extends TestCase
         self::assertSame([$point => \App\Library\ValueObjects\LostRootReason::RecordedUnmounted], $state->stats()->getLostRootReasons());
         self::assertSame(1, $state->stats()->getMissing());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . $point . ' has nothing mounted on it, though an earlier scan saw a share'
+            'Kept 1 indexed file, because ' . $point . ' has nothing mounted on it, though an earlier scan saw a share'
             . ' mounted there. Nothing there was marked missing. Scan again once it is back. If the share at ' . $point
             . ' is gone for good, delete that folder, and the next scan marks its files missing.',
             $warnings->getArrayCopy(),
@@ -3899,7 +3899,7 @@ final class ScannedFilePipelineTest extends TestCase
 
         self::assertSame([$point], $state->stats()->getRootsLostDuringScan());
         self::assertContains(
-            'Kept 1 indexed file(s), because ' . $point . ' has nothing mounted on it, since its systemd automount'
+            'Kept 1 indexed file, because ' . $point . ' has nothing mounted on it, since its systemd automount'
             . ' could not mount its share. Nothing there was marked missing. Scan again once it is back.',
             $warnings->getArrayCopy(),
         );

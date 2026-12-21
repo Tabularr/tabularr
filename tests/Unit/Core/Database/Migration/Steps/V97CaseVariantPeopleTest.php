@@ -261,7 +261,7 @@ final class V97CaseVariantPeopleTest extends TestCase
         $this->person(4, 'EXILE', 'mb-jp');
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('info')->with(
-            'Merged 1 group(s) of people whose names differ only by case, removing 1 row(s) and 0 duplicate credit(s). 1 group(s) with different MusicBrainz IDs stay apart.',
+            'Merged 1 group of people whose names differ only by case, removing 1 row and 0 duplicate credits. 1 group with different MusicBrainz IDs stay apart.',
             'V97CaseVariantPeople',
         );
 

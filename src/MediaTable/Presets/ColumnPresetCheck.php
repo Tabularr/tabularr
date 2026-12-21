@@ -84,7 +84,7 @@ final class ColumnPresetCheck
         }
         $kept = array_values(MediaColumnReferenceCatalog::normalizePresetColumns($kept, fallbackToDefault: false));
 
-        return Result::successWithArray(['columns' => $kept, 'notes' => $notes], 'Checked ' . count($kept) . ' column(s).', LogLevel::Debug)
+        return Result::successWithArray(['columns' => $kept, 'notes' => $notes], 'Checked ' . CountFormatter::withNoun(count($kept), 'column', 'columns') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

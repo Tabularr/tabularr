@@ -1558,6 +1558,11 @@ is chosen by the list's count the same way. A verb or a pronoun that agrees with
 - No ternary in `src/` compares a value with 1 and chooses between a noun's two forms outside
   `CountFormatter`. Enforced: `CountNounMustUseFormatterRule`, and in JavaScript
   `tests/js/display-count-ownership.test.js`, which also refuses browser locale formatting.
+- No string in `src/` writes a noun with its plural in parentheses, such as "file(s)",
+  "match(es)", or "librar(ies)", because a person reads "Added 1 librar(ies)." on the Events page
+  or in a task's log, while `withNoun()` writes "Added 1 library.". A text with no count writes the
+  one form it needs. A regular expression's group, such as `Subtitle(s)?`, is not a plural.
+  Enforced: `PluralInParenthesesMustUseFormatterRule`.
 - Versions, IDs, ports, and measurements keep their own formats.
 
 ---
@@ -3670,7 +3675,7 @@ All custom rules live in `tests/PHPStan/Rules/` (fixtures in `tests/PHPStan/data
 registered in `phpstan.neon`, and each has a matching `*Test`. The full mechanics and
 allowlists are documented on the rule classes. When adding a rule, document it in the relevant
 section above and add a row here. This table is the completeness check, and it lists exactly
-the classes in `tests/PHPStan/Rules/` (86 as of 2026-12; EntryPointScope and SourceTree are helpers, not
+the classes in `tests/PHPStan/Rules/` (87 as of 2026-12; EntryPointScope and SourceTree are helpers, not
 rules). Enforced: `PhpstanRuleInventoryTest`, which checks the class, the `phpstan.neon`
 registration, the `*RuleTest`, this table and a mention in a section above against each
 other in both directions, plus the count above.
@@ -3760,6 +3765,7 @@ other in both directions, plus the count above.
 | `EpisodeCodeMustUseAuthorityRule` | No episode code built by hand in `src/` outside `EpisodeCode`, apart from `EpisodeParser`'s own lines |
 | `DurationTextMustUseFormatterRule` | No clock pattern or unit after time arithmetic in `src/` outside `DurationFormatter`, apart from the file formats on its list |
 | `CountNounMustUseFormatterRule` | No ternary in `src/` chooses a noun's singular or plural by a count of 1 outside `CountFormatter` |
+| `PluralInParenthesesMustUseFormatterRule` | No string in `src/` writes a noun's plural in parentheses, such as "file(s)", outside a regular expression's group |
 | `ConnectionInUseMustUseAuthorityRule` | No SQL in `App\` spells whether a connection is in use or can be asked outside `ConnectionInUseSql`, apart from the migration steps |
 | `ConnectionNeedMustUseAuthorityRule` | No string in `App\` or in a view template says by hand what connection a piece of work needs outside `ConnectionNeed` |
 | `ScriptTaskApiOnlyRule` | A file in a listed folder, starting with `examples/script-tasks`, names only PHP built-ins, classes marked `#[ScriptTaskApi]`, and classes in its own folder |

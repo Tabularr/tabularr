@@ -427,7 +427,7 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
         SystemTaskLines::assertLeavesTheCountToTheBar($executed);
 
         self::assertTrue($executed->isSuccess(), $executed->getMessage());
-        self::assertStringContainsString('Sonarr: 1 created, 1 assignment(s) pulled.', $executed->getMessage());
+        self::assertStringContainsString('Sonarr: 1 created, 1 assignment pulled.', $executed->getMessage());
         self::assertSame(
             [[1, '209', 'kids', 'inbound', 'kids']],
             $this->rows("SELECT m.connection_id, m.remote_key, m.remote_name, m.direction, t.label

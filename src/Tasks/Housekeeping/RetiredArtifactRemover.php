@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DirectoryTools;
 use Closure;
 
@@ -120,8 +121,8 @@ class RetiredArtifactRemover
         }
 
         return Result::successWithInt($removed, sprintf(
-            'Removed %d retired artifact(s).',
-            $removed,
+            'Removed %s.',
+            CountFormatter::withNoun($removed, 'retired artifact', 'retired artifacts'),
         ), $removed > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

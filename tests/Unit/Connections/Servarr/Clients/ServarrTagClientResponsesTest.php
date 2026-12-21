@@ -109,7 +109,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         $result = self::client($fixture)->getAutoTaggingRules(self::context('lidarr'));
 
         self::assertSame(
-            [[true, null, '1 auto tagging rule(s) read.', 'ServarrTagClient', 'debug', [['id' => 1, 'name' => 'NOT X265', 'removeTagsAutomatically' => true, 'tags' => [3]]]],
+            [[true, null, '1 auto tagging rule read.', 'ServarrTagClient', 'debug', [['id' => 1, 'name' => 'NOT X265', 'removeTagsAutomatically' => true, 'tags' => [3]]]],
                 [['get', 'https://fixture.invalid/api/v1/autotagging', ['X-Api-Key: ' . Fixture::SECRET], ['max_bytes' => SettingsRegistry::SERVARR_RESPONSE_MAX_BYTES, 'timeout' => SettingsRegistry::SERVARR_READ_TIMEOUT_SECONDS, 'log_failure' => false]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
@@ -171,7 +171,7 @@ final class ServarrTagClientResponsesTest extends TestCase
         $verb = $operation === 'add' ? 'Added' : 'Removed';
 
         self::assertSame(
-            [[true, null, "$verb tag 9 on 2 item(s).", 'ServarrTagClient', 'debug', [11 => [9, 3], 12 => [4]]],
+            [[true, null, "$verb tag 9 on 2 items.", 'ServarrTagClient', 'debug', [11 => [9, 3], 12 => [4]]],
                 [['put', "https://fixture.invalid/api/$version/$endpoint/editor", ['X-Api-Key: ' . Fixture::SECRET], [$endpoint . 'Ids' => [11, 12], 'tags' => [9], 'applyTags' => $operation], ['log_failure' => false]]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );

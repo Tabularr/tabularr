@@ -516,7 +516,7 @@ final class IdleMemoryReleaserTest extends TestCase
 
         $format = new ByteFormatter();
         self::assertSame(
-            'Idle release: 2 of 2 worker(s) released their caches, and 2 worker(s) restart to give the rest back to the system, in 2 probe(s). '
+            'Idle release: 2 of 2 workers released their caches, and 2 workers restart to give the rest back to the system, in 2 probes. '
             . 'The web server held ' . $format->format(334_000_000) . ' before the release and ' . $format->format(282_000_000) . ' after the restarts.',
             $result->getMessage(),
         );
@@ -591,7 +591,7 @@ final class IdleMemoryReleaserTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(
-            'Idle release: 2 of 2 worker(s) released their caches, in 2 probe(s). The web server\'s memory could not be read, so what the release gave back is not known.',
+            'Idle release: 2 of 2 workers released their caches, in 2 probes. The web server\'s memory could not be read, so what the release gave back is not known.',
             $result->getMessage(),
         );
         self::assertSame([], $this->sleeps);

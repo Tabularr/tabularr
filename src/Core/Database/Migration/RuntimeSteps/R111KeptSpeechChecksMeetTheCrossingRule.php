@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
@@ -75,7 +76,7 @@ final class R111KeptSpeechChecksMeetTheCrossingRule implements RuntimeMigrationS
             return Result::databaseFailure('Could not commit the kept checks in parts that wait to be checked again: ' . $message)->withCategory($category);
         }
 
-        return Result::success($waiting->getValue() . ' kept check(s) in parts wait to be checked again against the audio.', LogLevel::Info)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($waiting->getValue(), 'kept check', 'kept checks') . ' in parts wait to be checked again against the audio.', LogLevel::Info)->withCategory($category);
     }
 
     /**

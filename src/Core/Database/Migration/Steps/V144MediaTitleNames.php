@@ -131,7 +131,7 @@ final class V144MediaTitleNames implements MigrationStep, LeavesRefreshOwed
         }
 
         return Result::success(
-            sprintf('Moved %s title name(s) into media_title_names.', CountFormatter::format($moved->getValue())),
+            sprintf('Moved %s into media_title_names.', CountFormatter::withNoun($moved->getValue(), 'title name', 'title names')),
             LogLevel::Info,
         )->withCategory(LogCategory::forClass(self::CATEGORY));
     }

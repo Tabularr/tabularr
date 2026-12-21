@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaManager;
 
+use App\Core\Utils\CountFormatter;
+
 /**
  * Times one connection's Lidarr pass while it walks artists, so {@see MediaManagerReadPaces}
  * keeps that connection's pace for the next scan's bar.
@@ -83,6 +85,6 @@ class MediaManagerPassTiming
     /** The artists and albums the pass walked, for its log line. */
     public function counts(): string
     {
-        return $this->artists . ' artist(s), ' . $this->albums . ' album(s)' . ($this->readTheList ? ', and the artist list' : '');
+        return CountFormatter::withNoun($this->artists, 'artist', 'artists') . ', ' . CountFormatter::withNoun($this->albums, 'album', 'albums') . ($this->readTheList ? ', and the artist list' : '');
     }
 }

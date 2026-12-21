@@ -124,7 +124,7 @@ SQL;
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $logger->info(sprintf('Moved the tag sync interval onto the schedules; %s own schedule(s) carried.', CountFormatter::format($carried)), LogCategory::forClass(self::CATEGORY));
+        $logger->info(sprintf('Moved the tag sync interval onto the schedules; %s carried.', CountFormatter::withNoun($carried, 'own schedule', 'own schedules')), LogCategory::forClass(self::CATEGORY));
 
         return Result::success('Tag sync interval moved onto the schedules.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }

@@ -59,7 +59,7 @@ final class BatchRunReporterBannerTest extends TestCase
 
         self::assertSame([
             '-------------------------------',
-            'Starting File(s) Scan: 1 file',
+            'Starting File Scan: 1 file',
             '/media/Show/a.mkv',
             'Starting Folder Scan: 1 folder',
             '/media/Show',
@@ -97,7 +97,7 @@ final class BatchRunReporterBannerTest extends TestCase
 
         self::assertSame([
             '-------------------------------',
-            'Starting File(s) Scan: 8 files',
+            'Starting File Scan: 8 files',
             '/media/Show/e1.mkv',
             '/media/Show/e2.mkv',
             '/media/Show/e3.mkv',

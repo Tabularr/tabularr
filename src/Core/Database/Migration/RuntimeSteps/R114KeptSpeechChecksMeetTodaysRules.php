@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 
@@ -80,7 +81,7 @@ final class R114KeptSpeechChecksMeetTodaysRules implements RuntimeMigrationStep
             return Result::databaseFailure('Could not commit the kept checks that wait to be checked again: ' . $message)->withCategory($category);
         }
 
-        return Result::success($waiting->getValue() . ' kept check(s) wait to be checked again against the audio under the current rules.', LogLevel::Info)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($waiting->getValue(), 'kept check', 'kept checks') . ($waiting->getValue() === 1 ? ' waits' : ' wait') . ' to be checked again against the audio under the current rules.', LogLevel::Info)->withCategory($category);
     }
 
     /**

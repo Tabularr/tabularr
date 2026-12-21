@@ -1107,13 +1107,13 @@ class ScanEnrichmentRunner
             return false;
         }
         $this->recordEnrichmentShape(sprintf(
-            'Enrichment runs in %s lane(s) alongside media info (%s). Media managers %s, media servers %s. %s title(s) in lane scope, %s album(s) held for wave 2.',
-            CountFormatter::format(count($plan->lanes)),
+            'Enrichment runs in %s alongside media info (%s). Media managers %s, media servers %s. %s in lane scope, %s held for wave 2.',
+            CountFormatter::withNoun(count($plan->lanes), 'lane', 'lanes'),
             implode(', ', array_map(static fn(EnrichmentLane $lane): string => $lane->label(), $plan->lanes)),
             $plan->servarrForce ? 'force' : 'gap-fill',
             $plan->mediaServerForce ? 'force' : 'gap-fill',
-            CountFormatter::format(count($plan->laneTitlePaths)),
-            CountFormatter::format(count($plan->deferredMusicTitlePaths)),
+            CountFormatter::withNoun(count($plan->laneTitlePaths), 'title', 'titles'),
+            CountFormatter::withNoun(count($plan->deferredMusicTitlePaths), 'album', 'albums'),
         ));
         $limitNote = $started->limitNote();
         if ($limitNote !== '') {
@@ -1618,9 +1618,9 @@ class ScanEnrichmentRunner
         $recovered = $recoveryStats->getUpdated() + $recoveryStats->getUnchanged() + $recoveryStats->getFailed() + $recoveryStats->unlisted()->total();
         if ($recovered > 0) {
             $this->logger->verbose(sprintf(
-                '%s owed reads covered %s title(s) a previous scan left unanswered.',
+                '%s owed reads covered %s a previous scan left unanswered.',
                 LogText::name($phase->shortLabel()),
-                CountFormatter::format($recovered),
+                CountFormatter::withNoun($recovered, 'title', 'titles'),
             ), LogChannel::PARALLEL_ENRICHMENT);
         }
         $this->progress->endLane($phase);
@@ -1949,10 +1949,10 @@ class ScanEnrichmentRunner
             }
             $this->progress->expectProviderFetches($phase, $count['titles'], $count['due'], $count['dueSeries']);
             $this->logger->verbose(sprintf(
-                '%s owes %s of the %s title(s) of its pass, %s of them series.',
+                '%s owes %s of the %s of its pass, %s of them series.',
                 LogText::name($phase->shortLabel()),
                 CountFormatter::format($count['due']),
-                CountFormatter::format($count['titles']),
+                CountFormatter::withNoun($count['titles'], 'title', 'titles'),
                 CountFormatter::format($count['dueSeries']),
             ), LogChannel::LIBRARY_SCAN);
         }
@@ -2052,8 +2052,8 @@ class ScanEnrichmentRunner
         $this->abandonedOwedMerges = $abandoned->isSuccess() ? $abandoned->getValue() : [];
         if ($this->abandonedOwedMerges !== []) {
             $this->logger->verbose(sprintf(
-                '%s earlier scan(s) stopped before their canonical merge; this scan merges the whole library.',
-                CountFormatter::format(count($this->abandonedOwedMerges)),
+                '%s stopped before their canonical merge; this scan merges the whole library.',
+                CountFormatter::withNoun(count($this->abandonedOwedMerges), 'earlier scan', 'earlier scans'),
             ), LogChannel::LIBRARY_SCAN);
         }
 
@@ -2188,7 +2188,7 @@ class ScanEnrichmentRunner
             return $repaid;
         }
 
-        $this->logger->verbose('Final merge over ' . count($titleIds) . ' title(s).', LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Final merge over ' . CountFormatter::withNoun(count($titleIds), 'title', 'titles') . '.', LogChannel::LIBRARY_SCAN);
         $merged = MergeProgress::mergeAsPhase($this->metadataMergeService, $titleIds, $this->progress, $this->changedRows)
             ->log($this->resultHandler, __METHOD__);
         if ($merged->isSuccess()) {
@@ -2249,8 +2249,8 @@ class ScanEnrichmentRunner
             return;
         }
         $this->recordEnrichmentShape(sprintf(
-            'Merged %s title(s) the connection lanes finished in %s, before media info ended. The final merge covers them again.',
-            CountFormatter::format(count($titleIds)),
+            'Merged %s the connection lanes finished in %s, before media info ended. The final merge covers them again.',
+            CountFormatter::withNoun(count($titleIds), 'title', 'titles'),
             DurationFormatter::measuredWords($this->monotonicClock->now() - $startedAt),
         ));
         // Published apart from the run's own set, which holds titles media info owes the final merge.
@@ -2424,7 +2424,7 @@ class ScanEnrichmentRunner
             $cleanupFiles,
         );
         if ($missingMediaInfoIds !== []) {
-            $this->logger->verbose('Gap-fill: ' . count($missingMediaInfoIds) . ' live file(s) missing MediaInfo from a previous run. Adding to population queue.', LogChannel::LIBRARY_SCAN);
+            $this->logger->verbose('Gap-fill: ' . CountFormatter::withNoun(count($missingMediaInfoIds), 'live file', 'live files') . ' missing MediaInfo from a previous run. Adding to population queue.', LogChannel::LIBRARY_SCAN);
         }
         // A Scan & Update also reads once more the files whose reads timed out, which a plain
         // scan skips until they change, because a share that stalled on a file may serve it now.
@@ -2586,7 +2586,7 @@ class ScanEnrichmentRunner
      */
     private function runForceMediaInfoPhase(array $cleanupDirectories, ScanState $state): void
     {
-        $this->logger->verbose('Force-populating MediaInfo for scope: ' . count($cleanupDirectories) . ' director(ies).', LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Force-populating MediaInfo for scope: ' . CountFormatter::withNoun(count($cleanupDirectories), 'directory', 'directories') . '.', LogChannel::LIBRARY_SCAN);
         $shares = $this->mediaInfoShares($state);
         $stats = $this->mediainfoService->populateForLibraryForceRefresh($cleanupDirectories, $this->progress, $shares);
         // A forced read names no file it read, so every owed listing is tried, and the videos
@@ -2776,7 +2776,7 @@ class ScanEnrichmentRunner
             return;
         }
 
-        $this->logger->verbose('Populating MediaInfo for ' . count($pendingIds) . ' file(s) after scan completion.', LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Populating MediaInfo for ' . CountFormatter::withNoun(count($pendingIds), 'file', 'files') . ' after scan completion.', LogChannel::LIBRARY_SCAN);
 
         $rowPublisher = $this->rowUpdatePublisher;
         $scanTitlePathCache = $this->scanTitlePathCache;
@@ -3211,9 +3211,9 @@ class ScanEnrichmentRunner
 
         if ($recovered > 0) {
             $this->logger->verbose(sprintf(
-                '%s owed reads covered %s title(s) a previous scan left unanswered.',
+                '%s owed reads covered %s a previous scan left unanswered.',
                 LogText::name($phase->shortLabel()),
-                CountFormatter::format($recovered),
+                CountFormatter::withNoun($recovered, 'title', 'titles'),
             ), LogChannel::LIBRARY_SCAN);
         }
 
@@ -3327,13 +3327,13 @@ class ScanEnrichmentRunner
         }
         $this->progress->note('');
         $this->logger->verbose(sprintf(
-            'Enrichment changed %s title(s), %s volume(s), %s entry row(s), and %s file row(s), so %s %s live file(s) to open pages.',
-            CountFormatter::format(count(array_diff_key(array_fill_keys($changedRows->titleIds(), true), $heldTitleIds))),
-            CountFormatter::format(count($changedRows->volumeIds())),
-            CountFormatter::format(count($changedRows->entryIds())),
-            CountFormatter::format(count($changedRows->fileIds())),
+            'Enrichment changed %s, %s, %s, and %s, so %s %s to open pages.',
+            CountFormatter::withNoun(count(array_diff_key(array_fill_keys($changedRows->titleIds(), true), $heldTitleIds)), 'title', 'titles'),
+            CountFormatter::withNoun(count($changedRows->volumeIds()), 'volume', 'volumes'),
+            CountFormatter::withNoun(count($changedRows->entryIds()), 'entry row', 'entry rows'),
+            CountFormatter::withNoun(count($changedRows->fileIds()), 'file row', 'file rows'),
             $announced->isSuccess() ? 'Tabularr announced' : 'before a read failed, Tabularr announced',
-            CountFormatter::format($published),
+            CountFormatter::withNoun($published, 'live file', 'live files'),
         ), LogChannel::LIBRARY_SCAN);
     }
 

@@ -1071,8 +1071,8 @@ final class MoveFilesTest extends TestCase
         $task->afterRun();
 
         self::assertSame([
-            'Source folder not fully cleared: ' . $sourceFolder . ' still holds 1 untracked file(s) '
-            . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove them manually.',
+            'Source folder not fully cleared: ' . $sourceFolder . ' still holds 1 untracked file '
+            . '(covers/.nfo/samples are not part of a tracked-file move). Move or remove it manually.',
         ], $logger->messagesAt(LogLevel::Warning));
     }
 

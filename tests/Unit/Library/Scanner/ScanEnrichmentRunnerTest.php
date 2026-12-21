@@ -1778,7 +1778,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
         self::assertContains([1, 110], $published);
         $captured = $this->taskLog->flushJobLogBuffer();
         self::assertNotNull($captured);
-        self::assertStringContainsString('Merged 2 title(s) the connection lanes finished', $captured);
+        self::assertStringContainsString('Merged 2 titles the connection lanes finished', $captured);
     }
 
     /**
@@ -4594,9 +4594,9 @@ final class ScanEnrichmentRunnerTest extends TestCase
 
         $captured = $this->taskLog->flushJobLogBuffer();
         self::assertNotNull($captured);
-        self::assertStringContainsString('1 lane(s) alongside media info', $captured);
+        self::assertStringContainsString('1 lane alongside media info', $captured);
         self::assertStringContainsString('(Radarr). Media managers force', $captured);
-        self::assertStringContainsString('1 album(s) held for wave 2', $captured);
+        self::assertStringContainsString('1 album held for wave 2', $captured);
     }
 
     /**

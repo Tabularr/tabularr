@@ -94,7 +94,7 @@ final class R18JobSettingsToMain implements RuntimeMigrationStep
             return Result::databaseFailure('Could not drop runtime.job_settings: ' . $main->lastErrorMsg())->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $logger->verbose(sprintf('Moved %s run settings record(s) into the main database.', CountFormatter::format($copied)), LogCategory::forClass(self::CATEGORY));
+        $logger->verbose(sprintf('Moved %s into the main database.', CountFormatter::withNoun($copied, 'run settings record', 'run settings records')), LogCategory::forClass(self::CATEGORY));
 
         return Result::success('Run settings copied.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }

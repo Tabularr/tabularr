@@ -10,6 +10,7 @@ use App\Core\Cache\CachePaths;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 use Throwable;
 
 /**
@@ -665,7 +666,7 @@ final class ArtworkCacheStore
         $deleted += $this->enforceLimit();
 
         if ($deleted > 0) {
-            $this->logger->debug('Swept ' . $deleted . ' expired artwork cache file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Swept ' . CountFormatter::withNoun($deleted, 'expired artwork cache file', 'expired artwork cache files') . '.', LogCategory::forClass(self::class));
         }
 
         return $deleted;
@@ -707,7 +708,7 @@ final class ArtworkCacheStore
                 $total -= $image['size'];
             }
         }
-        $this->logger->debug('Trimmed ' . $deleted . ' artwork cache file(s), because the cache passed its limit.', LogCategory::forClass(self::class));
+        $this->logger->debug('Trimmed ' . CountFormatter::withNoun($deleted, 'artwork cache file', 'artwork cache files') . ', because the cache passed its limit.', LogCategory::forClass(self::class));
 
         return $deleted;
     }

@@ -61,7 +61,7 @@ final class V159ApiTokenScopes implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $logger->info(sprintf('Merged the task scopes of %s API token(s) into tasks:run.', CountFormatter::format((int) $rewritten->getValue())), LogCategory::forClass(self::class));
+        $logger->info(sprintf('Merged the task scopes of %s into tasks:run.', CountFormatter::withNoun((int) $rewritten->getValue(), 'API token', 'API tokens')), LogCategory::forClass(self::class));
 
         return Result::success('API tokens hold the v1 scopes.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

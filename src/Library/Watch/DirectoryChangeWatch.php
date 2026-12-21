@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\PathReachability;
 use App\Library\Exclusions\SystemFolderNames;
@@ -129,7 +130,7 @@ final class DirectoryChangeWatch implements WatchBackend
         }
         $this->started = true;
 
-        return Result::success('Opening ' . count($this->paths) . ' folder(s) for monitoring.')->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Opening ' . CountFormatter::withNoun(count($this->paths), 'folder', 'folders') . ' for monitoring.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

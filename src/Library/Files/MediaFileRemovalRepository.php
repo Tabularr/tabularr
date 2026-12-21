@@ -382,8 +382,8 @@ class MediaFileRemovalRepository
 
         $updated = $this->db->changes();
         $this->logger->debug(sprintf(
-            'softDeleteFilesUnderPath: soft-deleted %s file(s) under "%s" (reason=%s).',
-            CountFormatter::format($updated),
+            'softDeleteFilesUnderPath: soft-deleted %s under "%s" (reason=%s).',
+            CountFormatter::withNoun($updated, 'file', 'files'),
             $normalized,
             $reason,
         ), LogCategory::forClass(self::class));
@@ -970,7 +970,7 @@ class MediaFileRemovalRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Hard-deleted ' . $total . ' media_file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Hard-deleted ' . CountFormatter::withNoun($total, 'media_files row', 'media_files rows') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);

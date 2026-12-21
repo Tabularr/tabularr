@@ -211,7 +211,7 @@ final class ServarrSyncServiceTest extends TestCase
         $logger->expects(self::once())
             ->method('warning')
             ->with(
-                'No Servarr data was read: all 2 title(s) in scope sit under a library path that is not '
+                'No Servarr data was read, because the library paths of the 2 titles in scope are not '
                 . 'assigned to a Sonarr, Radarr, or Lidarr connection that is enabled and holds its API key.',
                 'ServarrSyncService',
             );
@@ -3601,7 +3601,7 @@ final class ServarrSyncServiceTest extends TestCase
         self::assertSame([$seriesPath], $queried, 'the Sonarr pass reads only the owed series');
         self::assertSame(['sonarr'], array_values(array_unique($lookedUp)), 'the Radarr title is not the Sonarr pass\'s work');
         self::assertSame([0, 1], [$stats->getFailed(), $stats->unlisted()->total()], 'the unmatched series is the pass\'s only title');
-        self::assertContains('Owed read of 1 title(s) a previous scan changed and the media manager has not answered for.', $verbose);
+        self::assertContains('Owed read of 1 title a previous scan changed and the media manager has not answered for.', $verbose);
     }
 
     /**

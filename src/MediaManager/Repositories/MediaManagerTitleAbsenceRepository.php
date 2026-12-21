@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * The `mediamanager_title_absences` satellite records that a title was offered to a media
@@ -86,7 +87,7 @@ class MediaManagerTitleAbsenceRepository
             }
         }
 
-        $this->logger->debug('Recorded ' . count($ids) . ' unmatched title probe(s).', LogCategory::forClass(self::class));
+        $this->logger->debug('Recorded ' . CountFormatter::withNoun(count($ids), 'unmatched title probe', 'unmatched title probes') . '.', LogCategory::forClass(self::class));
 
         /** @var Result<null> */
         return Result::success('Unmatched probes recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -130,7 +131,7 @@ class MediaManagerTitleAbsenceRepository
             $recorded++;
         }
 
-        $this->logger->debug('Recorded ' . $recorded . ' title(s) held at another title.', LogCategory::forClass(self::class));
+        $this->logger->debug('Recorded ' . CountFormatter::withNoun($recorded, 'title', 'titles') . ' held at another title.', LogCategory::forClass(self::class));
 
         /** @var Result<null> */
         return Result::success('Held-elsewhere probes recorded.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

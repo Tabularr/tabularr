@@ -16,6 +16,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\StoredJsonProblem;
@@ -242,6 +243,6 @@ class MediaServerTagRepository
             $written++;
         }
 
-        return Result::successWithInt($written, sprintf('%d %s row(s) written.', $written, $table), LogLevel::Debug);
+        return Result::successWithInt($written, sprintf('%s written.', CountFormatter::withNoun($written, $table . ' row', $table . ' rows')), LogLevel::Debug);
     }
 }

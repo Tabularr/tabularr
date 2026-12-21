@@ -84,9 +84,9 @@ final class V123TrimmedPathRepair implements MigrationStep
 
         return Result::success(
             sprintf(
-                'Gave back trailing whitespace to %s file path(s) and %s title path(s).',
-                CountFormatter::format($fileCount),
-                CountFormatter::format($titleCount),
+                'Gave back trailing whitespace to %s and %s.',
+                CountFormatter::withNoun($fileCount, 'file path', 'file paths'),
+                CountFormatter::withNoun($titleCount, 'title path', 'title paths'),
             ),
             $fileCount + $titleCount > 0 ? LogLevel::Info : LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::CATEGORY));

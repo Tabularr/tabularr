@@ -324,8 +324,8 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         $this->logger->warning(sprintf(
-            'Incomplete sync for %s title(s) under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
-            CountFormatter::format(count($mediaTitleIds)),
+            'Incomplete sync for %s under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
+            CountFormatter::withNoun(count($mediaTitleIds), 'title', 'titles'),
             LogText::name($scopeLabel),
         ), LogCategory::forClass(self::class));
     }
@@ -512,8 +512,8 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         $this->logger->verbose(sprintf(
-            'Owed read of %s title(s) a previous scan changed and the media manager has not answered for.',
-            CountFormatter::format(count($mine)),
+            'Owed read of %s a previous scan changed and the media manager has not answered for.',
+            CountFormatter::withNoun(count($mine), 'title', 'titles'),
         ), LogCategory::forClass(self::class));
 
         return $this->processTitles(
@@ -679,9 +679,9 @@ class ServarrSyncService implements MediaManagerScanSync
         $titles = $this->mediaManagerSatelliteRepository->findAllTitles($directoryPrefix);
         if ($directoryPrefix !== null) {
             $this->logger->debug(sprintf(
-                'findAllTitles prefix="%s" → %s title(s)',
+                'findAllTitles prefix="%s" → %s',
                 $directoryPrefix,
-                CountFormatter::format(count($titles)),
+                CountFormatter::withNoun(count($titles), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }
         return $this->processTitles(
@@ -736,9 +736,9 @@ class ServarrSyncService implements MediaManagerScanSync
         foreach ($normalizedPrefixes as $prefix) {
             $prefixTitles = $this->mediaManagerSatelliteRepository->findAllTitles($prefix);
             $this->logger->debug(sprintf(
-                'findAllTitles prefix="%s" → %s title(s)',
+                'findAllTitles prefix="%s" → %s',
                 $prefix,
-                CountFormatter::format(count($prefixTitles)),
+                CountFormatter::withNoun(count($prefixTitles), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
             foreach ($prefixTitles as $row) {
                 $rowId = $row['id'];
@@ -875,14 +875,14 @@ class ServarrSyncService implements MediaManagerScanSync
             $this->logger->warning(MediaManagerScanCoverage::unassignedWarning($discounted), LogCategory::forClass(self::class));
         } elseif ($discounted > 0) {
             $this->logger->verbose(sprintf(
-                'Discounted %s title(s) outside a usable Sonarr, Radarr, or Lidarr connection.',
-                CountFormatter::format($discounted),
+                'Discounted %s outside a usable Sonarr, Radarr, or Lidarr connection.',
+                CountFormatter::withNoun($discounted, 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }
         if ($deferred > 0) {
             $this->logger->verbose(sprintf(
-                'Deferred %s title(s) to wave 2 — their media info is still being read this scan.',
-                CountFormatter::format($deferred),
+                'Deferred %s to wave 2 — their media info is still being read this scan.',
+                CountFormatter::withNoun($deferred, 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }
         $this->logger->verbose('Titles to process: ' . $total, LogCategory::forClass(self::class));
@@ -1486,8 +1486,8 @@ class ServarrSyncService implements MediaManagerScanSync
             }
             $this->keepTitlesUnderAnotherPath($heldUnderAnotherPath, $stats);
             $this->logger->verbose(sprintf(
-                'Recorded %s title(s) as probed with no Servarr match.',
-                CountFormatter::format(count($unmatchedTitleIds)),
+                'Recorded %s as probed with no Servarr match.',
+                CountFormatter::withNoun(count($unmatchedTitleIds), 'title', 'titles'),
             ), LogCategory::forClass(self::class));
         }
         // A Lidarr album whose track files sit in two folders is answered for the folder its
@@ -1496,15 +1496,15 @@ class ServarrSyncService implements MediaManagerScanSync
             $this->mediaManagerTitleAbsenceRepository->recordHeldElsewhere($heldElsewhereTitleIds, DbClock::now())
                 ->log($this->resultHandler, __METHOD__);
             $this->logger->verbose(sprintf(
-                'Recorded %s album title(s) whose Lidarr album another folder holds.',
-                CountFormatter::format(count($heldElsewhereTitleIds)),
+                'Recorded %s whose Lidarr album another folder holds.',
+                CountFormatter::withNoun(count($heldElsewhereTitleIds), 'album title', 'album titles'),
             ), LogCategory::forClass(self::class));
         }
         $unplaced = count($stats->getUnplacedTitleIds());
         if ($unplaced > 0) {
             $this->logger->verbose(sprintf(
-                'Left %s album title(s) with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.',
-                CountFormatter::format($unplaced),
+                'Left %s with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.',
+                CountFormatter::withNoun($unplaced, 'album title', 'album titles'),
             ), LogCategory::forClass(self::class));
         }
 
@@ -1761,8 +1761,8 @@ class ServarrSyncService implements MediaManagerScanSync
         $stale = $stats->getFilesStale();
         if ($stale > 0) {
             $this->logger->verbose(sprintf(
-                '%s file record(s) from Sonarr/Radarr/Lidarr name a file that moved, was renamed or was removed here since the media manager last rescanned it.',
-                CountFormatter::format($stale),
+                '%s from Sonarr/Radarr/Lidarr name a file that moved, was renamed or was removed here since the media manager last rescanned it.',
+                CountFormatter::withNoun($stale, 'file record', 'file records'),
             ), LogCategory::forClass(self::class));
         }
 
@@ -1772,12 +1772,12 @@ class ServarrSyncService implements MediaManagerScanSync
         }
 
         $this->logger->warning(sprintf(
-            'None of %d file record(s) from Sonarr/Radarr/Lidarr matches an indexed file. '
+            'None of %s from Sonarr/Radarr/Lidarr matches an indexed file. '
             . 'No quality, custom-format, or release-group data is stored. '
             . 'The usual cause is a missing or wrong path mapping. The connection reports paths '
             . 'from its own machine, which need translation to the paths Tabularr indexes. Check '
             . SettingsPath::Connections->then('Path Mappings') . '. The debug log lists each path checked.',
-            $fetched,
+            CountFormatter::withNoun($fetched, 'file record', 'file records'),
         ), LogCategory::forClass(self::class));
     }
 
@@ -3410,7 +3410,7 @@ class ServarrSyncService implements MediaManagerScanSync
             $timing?->artistListRead($listStarted);
         }
         if ($knownArtists === null) {
-            $this->logger->verbose(sprintf('Artist map loaded: %s artist(s).', CountFormatter::format(count($artistMap))), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('Artist map loaded: %s.', CountFormatter::withNoun(count($artistMap), 'artist', 'artists')), LogCategory::forClass(self::class));
         }
         $artistListWasRead = $this->fetchFailures->count() === $resolveFailuresBefore;
 
@@ -3611,9 +3611,9 @@ class ServarrSyncService implements MediaManagerScanSync
                     );
                     if (count($inScope) !== count($albumToTitleId)) {
                         $this->logger->debug(sprintf(
-                            'First fill scope: %s of %d matched album(s) requested for artist %d.',
+                            'First fill scope: %s of %s requested for artist %d.',
                             CountFormatter::format(count($inScope)),
-                            count($albumToTitleId),
+                            CountFormatter::withNoun(count($albumToTitleId), 'matched album', 'matched albums'),
                             $artistId,
                         ), LogCategory::forClass(self::class));
                     }
@@ -3857,16 +3857,16 @@ class ServarrSyncService implements MediaManagerScanSync
         }
         if ($unanswerable > 0) {
             $this->logger->verbose(sprintf(
-                'Left %s placed album title(s) unrecorded, because an artist with files has not answered within the TTL. The next scan asks again.',
-                CountFormatter::format($unanswerable),
+                'Left %s unrecorded, because an artist with files has not answered within the TTL. The next scan asks again.',
+                CountFormatter::withNoun($unanswerable, 'placed album title', 'placed album titles'),
             ), LogCategory::forClass(self::class));
         }
         if ($skipped > 0) {
             $this->logger->debug(sprintf(
-                '%d of %d album title(s) undecorated this pass '
+                '%d of %s undecorated this pass '
                 . '(%d could not be placed with any Lidarr artist, %d of them unanswered; the rest matched an artist but no track file).',
                 $skipped,
-                count($requestedTitleIds),
+                CountFormatter::withNoun(count($requestedTitleIds), 'album title', 'album titles'),
                 count($resolution['unresolvedTitleIds']),
                 count($unansweredUnplaced),
             ), LogCategory::forClass(self::class));
@@ -3893,9 +3893,9 @@ class ServarrSyncService implements MediaManagerScanSync
         if ($this->bulkTrackFetchWins($artist, $artistId, count($albumIds))
             && $this->lidarrTrackClient->warmArtistCache($context, $artistId, $albumIds)) {
             $this->logger->debug(sprintf(
-                'Bulk track fetch for artist %d: 1 call covering %d album(s).',
+                'Bulk track fetch for artist %d: 1 call covering %s.',
                 $artistId,
-                count($albumIds),
+                CountFormatter::withNoun(count($albumIds), 'album', 'albums'),
             ), LogCategory::forClass(self::class));
             return;
         }
@@ -3907,10 +3907,10 @@ class ServarrSyncService implements MediaManagerScanSync
         $seeded = $this->lidarrTrackClient->warmAlbumCache($context, $albumIds);
         if ($seeded > 0) {
             $this->logger->debug(sprintf(
-                'Concurrent per-album track fetch for artist %d: %d of %d album(s) prefetched.',
+                'Concurrent per-album track fetch for artist %d: %d of %s prefetched.',
                 $artistId,
                 $seeded,
-                count($albumIds),
+                CountFormatter::withNoun(count($albumIds), 'album', 'albums'),
             ), LogCategory::forClass(self::class));
         }
     }
@@ -3934,9 +3934,9 @@ class ServarrSyncService implements MediaManagerScanSync
         $knownTracks = Cast::toInt($statistics['totalTrackCount'] ?? 0);
         if ($knownTracks < 1 || $knownTracks > SettingsRegistry::LIDARR_TRACK_BULK_MAX_KNOWN_TRACKS) {
             $this->logger->debug(sprintf(
-                'Per-album track fetch for artist %d: %s known track(s) over the %d bulk ceiling.',
+                'Per-album track fetch for artist %d: %s over the %d bulk ceiling.',
                 $artistId,
-                CountFormatter::format($knownTracks),
+                CountFormatter::withNoun($knownTracks, 'known track', 'known tracks'),
                 SettingsRegistry::LIDARR_TRACK_BULK_MAX_KNOWN_TRACKS,
             ), LogCategory::forClass(self::class));
             return false;

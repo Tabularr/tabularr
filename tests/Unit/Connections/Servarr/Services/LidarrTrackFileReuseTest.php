@@ -262,7 +262,7 @@ final class LidarrTrackFileReuseTest extends TestCase
         $this->failures = new ServarrFetchFailureTracker();
         $logger = self::createStub(LoggerInterface::class);
         $logger->method('warning')->willReturnCallback(function (string $message): void {
-            if (str_starts_with($message, 'Unknown lidarr file field(s)')) {
+            if (str_starts_with($message, 'Unknown lidarr file field')) {
                 $this->driftWarnings++;
             }
         });

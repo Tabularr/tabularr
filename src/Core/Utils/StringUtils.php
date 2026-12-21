@@ -153,7 +153,7 @@ class StringUtils
         bool $transliterate = true,
         array $extraCharacters = [],
     ): string {
-        $this->logger->debug('stripSpecialCharacters: processing ' . strlen($str) . ' byte(s)', LogCategory::forClass(self::class));
+        $this->logger->debug('stripSpecialCharacters: processing ' . CountFormatter::withNoun(strlen($str), 'byte', 'bytes'), LogCategory::forClass(self::class));
 
         // Remove the BOM if there is one.
         $str = $this->removeBom($str);

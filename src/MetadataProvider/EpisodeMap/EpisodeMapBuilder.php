@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionRole;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderScore;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep;
@@ -80,7 +81,7 @@ class EpisodeMapBuilder
             }
         }
 
-        return Result::successWithInt($changed, sprintf('The episode map changed %d match(es).', $changed), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($changed, sprintf('The episode map changed %s.', CountFormatter::withNoun($changed, 'match', 'matches')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

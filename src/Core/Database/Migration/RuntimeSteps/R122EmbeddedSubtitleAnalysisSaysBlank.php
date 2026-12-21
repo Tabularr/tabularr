@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Renames `placeholder` to `blank` in every embedded subtitle analysis an earlier version saved,
@@ -51,6 +52,6 @@ final class R122EmbeddedSubtitleAnalysisSaysBlank implements RuntimeMigrationSte
             return Result::databaseFailure('Could not name the blank tracks in each saved embedded subtitle analysis: ' . $main->lastErrorMsg())->withCategory($category);
         }
 
-        return Result::success($main->changes() . ' saved embedded subtitle analysis(es) now say whether their track is blank.', LogLevel::Info)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($main->changes(), 'saved embedded subtitle analysis', 'saved embedded subtitle analyses') . ' now say whether their track is blank.', LogLevel::Info)->withCategory($category);
     }
 }

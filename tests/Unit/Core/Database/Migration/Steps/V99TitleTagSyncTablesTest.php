@@ -253,7 +253,7 @@ final class V99TitleTagSyncTablesTest extends TestCase
         $result = $this->apply();
 
         self::assertTrue($result->isFailure());
-        self::assertStringContainsString('1 tag link(s) name no connection', $result->getMessage());
+        self::assertStringContainsString('1 tag link names no connection', $result->getMessage());
         self::assertCount(1, $this->warnings);
         self::assertStringContainsString('remote key "Unknown", tag 1', $this->warnings[0]);
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM pragma_table_info('tag_mappings') WHERE name = 'provider'"));

@@ -1108,8 +1108,8 @@ class TaskLifecycleService
             @posix_kill($member, 9);
         }
         $this->logger->debug(sprintf(
-            'terminateProcess: ended %s process(es) the worker pid=%d started outside its process group, %s of them with SIGKILL.',
-            CountFormatter::format(count($members)),
+            'terminateProcess: ended %s the worker pid=%d started outside its process group, %s of them with SIGKILL.',
+            CountFormatter::withNoun(count($members), 'process', 'processes'),
             $sessionId,
             CountFormatter::format(count($remaining)),
         ), LogCategory::forClass(self::class));

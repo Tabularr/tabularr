@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
 
@@ -79,7 +80,7 @@ class ScanOwedTitleReadRepository
                 $written += $result->getValue();
             }
 
-            return Result::successWithInt($written, 'Owed the next library scan a read of ' . $written . ' title(s).', LogLevel::Debug);
+            return Result::successWithInt($written, 'Owed the next library scan a read of ' . CountFormatter::withNoun($written, 'title', 'titles') . '.', LogLevel::Debug);
         }, 'owe scan title reads');
     }
 
@@ -147,6 +148,6 @@ class ScanOwedTitleReadRepository
             $ended += $result->getValue();
         }
 
-        return Result::successWithInt($ended, 'Settled ' . $ended . ' title read(s) owed to a library scan.', LogLevel::Debug);
+        return Result::successWithInt($ended, 'Settled ' . CountFormatter::withNoun($ended, 'title read', 'title reads') . ' owed to a library scan.', LogLevel::Debug);
     }
 }

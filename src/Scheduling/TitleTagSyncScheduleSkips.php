@@ -59,7 +59,7 @@ final class TitleTagSyncScheduleSkips
             }
         }
 
-        return Result::successWithArray($reasons, sprintf('%s tag sync schedule(s) skipped.', CountFormatter::format(count($reasons))), LogLevel::Debug)
+        return Result::successWithArray($reasons, sprintf('%s skipped.', CountFormatter::withNoun(count($reasons), 'tag sync schedule', 'tag sync schedules')), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

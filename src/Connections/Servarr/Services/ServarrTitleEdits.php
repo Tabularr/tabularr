@@ -696,13 +696,13 @@ final class ServarrTitleEdits implements MediaManagerTitleEditor
         return Result::successWithObject(
             MediaManagerTitleEditOutcome::accepted($context->getConnectionName(), $kept, $refused, $added, $removed, $state, $settled, $values),
             sprintf(
-                'Saved %s %d in %s: %s kept, %s refused, %s tag(s) added and %s removed%s.',
+                'Saved %s %d in %s: %s kept, %s refused, %s added and %s removed%s.',
                 LogText::name($context->getEntityLabel()),
                 $itemId,
                 LogText::name($context->getConnectionName()),
                 CountFormatter::format(count($kept)),
                 CountFormatter::format(count($refused)),
-                CountFormatter::format(count($added)),
+                CountFormatter::withNoun(count($added), 'tag', 'tags'),
                 CountFormatter::format(count($removed)),
                 $settled ? '' : ', with its refresh still running',
             ),

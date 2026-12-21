@@ -8,6 +8,7 @@ use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 
 /**
@@ -92,7 +93,7 @@ class LibraryListArchive
             }
         }
         if ($deleted > 0) {
-            $this->logger->info('Deleted ' . $deleted . ' older library list(s), keeping ' . $keep . '.', LogCategory::forClass(self::class));
+            $this->logger->info('Deleted ' . CountFormatter::withNoun($deleted, 'older library list', 'older library lists') . ', keeping ' . $keep . '.', LogCategory::forClass(self::class));
         }
 
         return $deleted;

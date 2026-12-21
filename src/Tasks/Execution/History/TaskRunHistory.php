@@ -19,6 +19,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
@@ -266,10 +267,10 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         );
 
         if ($committed === false) {
-            return Result::databaseFailure('addResolvedBatch transaction failed: ' . count($entries) . ' resolution(s) not persisted.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('addResolvedBatch transaction failed: ' . CountFormatter::withNoun(count($entries), 'resolution', 'resolutions') . ' not persisted.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($ids, 'addResolvedBatch persisted ' . count($entries) . ' resolution(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($ids, 'addResolvedBatch persisted ' . CountFormatter::withNoun(count($entries), 'resolution', 'resolutions') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -575,7 +576,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
             }
         }
 
-        return Result::successWithArray($rows, 'processed memory of ' . count($rows) . ' listed file(s) read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($rows, 'processed memory of ' . CountFormatter::withNoun(count($rows), 'listed file', 'listed files') . ' read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -732,7 +733,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' task_processed_files row(s) for purged file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'task_processed_files row', 'task_processed_files rows') . ' for purged files.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);
@@ -806,7 +807,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' run file row(s) for purged file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'run file row', 'run file rows') . ' for purged files.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);

@@ -213,8 +213,9 @@ SQL;
             }
 
             return $this->failure(sprintf(
-                '%s tag link(s) name no connection and could not be pinned to one. Each is logged with its tag and remote key. Give each a connection_id or remove it from tag_mappings, then restart.',
-                CountFormatter::format(count($value['unresolved'])),
+                '%s %s no connection and could not be pinned to one. Each is logged with its tag and remote key. Give each a connection_id or remove it from tag_mappings, then restart.',
+                CountFormatter::withNoun(count($value['unresolved']), 'tag link', 'tag links'),
+                count($value['unresolved']) === 1 ? 'names' : 'name',
             ));
         }
 
@@ -237,17 +238,17 @@ SQL;
         }
         $danglingCount = RowCast::int($dangling->getValue()[0]['n'] ?? null);
         if ($danglingCount > 0) {
-            return $this->failure(sprintf('%s queued tag push(es) would point at no tag link.', CountFormatter::format($danglingCount)));
+            return $this->failure(sprintf('%s would point at no tag link.', CountFormatter::withNoun($danglingCount, 'queued tag push', 'queued tag pushes')));
         }
 
         return Result::success(sprintf(
-            'Tag links: %s already named a connection, %s pinned by catalog, %s pinned to the only connection, %s copied to another connection, %s collapsed into an older link; %d pulled assignment(s) moved.',
+            'Tag links: %s already named a connection, %s pinned by catalog, %s pinned to the only connection, %s copied to another connection, %s collapsed into an older link; %s moved.',
             CountFormatter::format($value['counts']['named']),
             CountFormatter::format($value['counts']['catalog']),
             CountFormatter::format($value['counts']['sole']),
             CountFormatter::format($value['counts']['copies']),
             CountFormatter::format($value['counts']['collapsed']),
-            $moved->getValue(),
+            CountFormatter::withNoun($moved->getValue(), 'pulled assignment', 'pulled assignments'),
         ))->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

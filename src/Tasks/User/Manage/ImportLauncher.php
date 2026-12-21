@@ -11,6 +11,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\Probes\MtimeRecencyProbe;
@@ -108,9 +109,11 @@ final class ImportLauncher
         $waitingSince = $plan->waitingSince ?? $now;
         if ($now - $waitingSince >= self::GIVE_UP_AFTER_SECONDS) {
             return Result::fileSystemFailure(sprintf(
-                "Stopped waiting after %d hours for %d file(s) that are still being written. They were not imported:\n%s",
+                "Stopped waiting after %d hours for %s that %s still being written. %s not imported:\n%s",
                 intdiv(self::GIVE_UP_AFTER_SECONDS, 3600),
-                count($deferred),
+                CountFormatter::withNoun(count($deferred), 'file', 'files'),
+                count($deferred) === 1 ? 'is' : 'are',
+                count($deferred) === 1 ? 'It was' : 'They were',
                 implode("\n", array_map(static fn(ImportEntry $e): string => $e->path, $deferred)),
             ), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
@@ -190,7 +193,7 @@ final class ImportLauncher
         $startsAfter = Cast::toString($job['not_before'] ?? '');
         $message = $waiting === 0
             ? 'The import is queued.'
-            : sprintf('%d file(s) are still being written, so the import starts after %s.', $waiting, $startsAfter);
+            : sprintf('%s %s still being written, so the import starts after %s.', CountFormatter::withNoun($waiting, 'file', 'files'), $waiting === 1 ? 'is' : 'are', $startsAfter);
 
         return Result::successWithArray(
             ['job' => $job, 'waiting' => $waiting, 'starts_after' => $startsAfter],

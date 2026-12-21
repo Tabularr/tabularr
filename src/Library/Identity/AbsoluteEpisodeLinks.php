@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\Library\Scanner\AbsoluteEpisodeName;
 
@@ -87,7 +88,7 @@ class AbsoluteEpisodeLinks
             array_push($linked, ...$entries->getValue());
         }
         if ($linked !== []) {
-            $this->logger->debug(sprintf('Joined %d video(s) named in absolute numbers of title %d to their episodes.', count($linked), $titleId), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('Joined %s named in absolute numbers of title %d to their episodes.', CountFormatter::withNoun(count($linked), 'video', 'videos'), $titleId), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($linked, 'Videos named in absolute numbers joined.', LogLevel::Debug);

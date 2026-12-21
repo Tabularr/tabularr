@@ -229,9 +229,9 @@ class LidarrArtistResolver
         }
 
         $this->logger->verbose(sprintf(
-            '%s title(s) → %s artist bucket(s), %d unplaced.',
-            CountFormatter::format(count($titles)),
-            CountFormatter::format(count($byArtist)),
+            '%s → %s, %d unplaced.',
+            CountFormatter::withNoun(count($titles), 'title', 'titles'),
+            CountFormatter::withNoun(count($byArtist), 'artist bucket', 'artist buckets'),
             count($unresolvedTitleIds),
         ), LogCategory::forClass(self::class));
 
@@ -342,17 +342,17 @@ class LidarrArtistResolver
                 }
             }
             $this->logger->debug(sprintf(
-                'Recorded %s folder(s) as unknown to Lidarr.',
-                CountFormatter::format(count($ownerless)),
+                'Recorded %s as unknown to Lidarr.',
+                CountFormatter::withNoun(count($ownerless), 'folder', 'folders'),
             ), LogCategory::forClass(self::class));
 
             $pruneResult = $this->artistFolderRepository->pruneOlderThan($connectionId, $this->pruneCutoff());
             $this->resultHandler->log($pruneResult, __METHOD__);
         } elseif ($ownerless !== []) {
             $this->logger->verbose(sprintf(
-                '%s folder(s) still unplaced, and an artist with files has not answered within the TTL, '
+                '%s still unplaced, and an artist with files has not answered within the TTL, '
                 . 'so no folder is recorded as unknown to Lidarr. The next scan asks again.',
-                CountFormatter::format(count($ownerless)),
+                CountFormatter::withNoun(count($ownerless), 'folder', 'folders'),
             ), LogCategory::forClass(self::class));
         }
 
@@ -580,9 +580,9 @@ class LidarrArtistResolver
             $byArtist[$artistId] = ['artist' => $artistsById[$artistId], 'titles' => $artistTitles];
         }
         $this->logger->verbose(sprintf(
-            '%s placed title(s) no walk reached → %s more artist(s) to walk.',
-            CountFormatter::format(count($titles)),
-            CountFormatter::format(count($byArtist)),
+            '%s no walk reached → %s to walk.',
+            CountFormatter::withNoun(count($titles), 'placed title', 'placed titles'),
+            CountFormatter::withNoun(count($byArtist), 'more artist', 'more artists'),
         ), LogCategory::forClass(self::class));
 
         return $byArtist;
@@ -743,8 +743,8 @@ class LidarrArtistResolver
         }
         if ($added > 0) {
             $this->logger->verbose(sprintf(
-                'The artist folder cache added %s artist candidate(s) to placed titles.',
-                CountFormatter::format($added),
+                'The artist folder cache added %s to placed titles.',
+                CountFormatter::withNoun($added, 'artist candidate', 'artist candidates'),
             ), LogCategory::forClass(self::class));
         }
     }
@@ -809,8 +809,8 @@ class LidarrArtistResolver
 
             if ($stillUnknown === []) {
                 $this->logger->debug(sprintf(
-                    'All %s unplaced folder(s) answered from cache.',
-                    CountFormatter::format(count($folders)),
+                    'All %s answered from cache.',
+                    CountFormatter::withNoun(count($folders), 'unplaced folder', 'unplaced folders'),
                 ), LogCategory::forClass(self::class));
                 return ['resolved' => $resolved, 'ownedByNoArtist' => $ownedByNoArtist, 'byTitle' => []];
             }
@@ -909,9 +909,9 @@ class LidarrArtistResolver
 
         if (!$bypassCache) {
             $this->logger->verbose(sprintf(
-                'Probing %s Lidarr artist(s) without a probe within the TTL for %s folder(s).',
-                CountFormatter::format(count($candidates)),
-                CountFormatter::format(count($stillUnknown)),
+                'Probing %s without a probe within the TTL for %s.',
+                CountFormatter::withNoun(count($candidates), 'Lidarr artist', 'Lidarr artists'),
+                CountFormatter::withNoun(count($stillUnknown), 'folder', 'folders'),
             ), LogCategory::forClass(self::class));
         }
 
@@ -1012,10 +1012,10 @@ class LidarrArtistResolver
         }
 
         $this->logger->verbose(sprintf(
-            'Looked up %s release group(s) in Lidarr, which placed %s of %s unplaced title(s).',
-            CountFormatter::format(count($releaseGroupIds)),
+            'Looked up %s in Lidarr, which placed %s of %s.',
+            CountFormatter::withNoun(count($releaseGroupIds), 'release group', 'release groups'),
             CountFormatter::format(count($byTitle)),
-            CountFormatter::format(count($releaseGroupByTitle)),
+            CountFormatter::withNoun(count($releaseGroupByTitle), 'unplaced title', 'unplaced titles'),
         ), LogCategory::forClass(self::class));
 
         return $byTitle;
@@ -1136,10 +1136,10 @@ class LidarrArtistResolver
         }
 
         $this->logger->debug(sprintf(
-            'Probing %d Lidarr artist(s) for their real file locations '
-            . '(%d candidate(s); %d probed this TTL, %s).',
-            count($toProbe),
-            count($candidates),
+            'Probing %s for their real file locations '
+            . '(%s; %d probed this TTL, %s).',
+            CountFormatter::withNoun(count($toProbe), 'Lidarr artist', 'Lidarr artists'),
+            CountFormatter::withNoun(count($candidates), 'candidate', 'candidates'),
             $recentlyProbedCount,
             $bypassCache ? 'queued last' : 'skipped',
         ), LogCategory::forClass(self::class));

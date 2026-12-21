@@ -856,8 +856,8 @@ final class PlexSyncServiceTest extends TestCase
         ]));
         $result = $this->service($api)->listLibraries($this->listingRun());
         $libraries = $result->isSuccess() ? $result->getValue() : [];
-        self::assertSame([LogLevel::Debug, 'Listed 2 Plex section(s).'], [$result->getLogLevel(), $result->getMessage()]);
-        self::assertSame([true, 'Listed 2 Plex section(s).', [
+        self::assertSame([LogLevel::Debug, 'Listed 2 Plex sections.'], [$result->getLogLevel(), $result->getMessage()]);
+        self::assertSame([true, 'Listed 2 Plex sections.', [
             ['', 'Photos', 'Plex/Photos', null, 'photo', ['/photos']],
             ['', 'Missing type', 'Plex/Missing type', null, '', []],
         ]], [$result->isSuccess(), $result->getMessage(), array_map(static fn($library): array => [

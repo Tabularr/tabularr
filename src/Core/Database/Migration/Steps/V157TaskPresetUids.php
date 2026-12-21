@@ -57,7 +57,7 @@ final class V157TaskPresetUids implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $logger->info(sprintf('Added task_presets.uid and filled %s preset id(s).', CountFormatter::format($filled)), LogCategory::forClass(self::class));
+        $logger->info(sprintf('Added task_presets.uid and filled %s.', CountFormatter::withNoun($filled, 'preset id', 'preset ids')), LogCategory::forClass(self::class));
 
         return Result::success('Task presets have portable IDs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

@@ -73,7 +73,7 @@ final class V101TagArchiveReason implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        $logger->info(sprintf('Added the tag archive columns; %s archived tag(s) read as archived by the user.', CountFormatter::format($archived)), LogCategory::forClass(self::CATEGORY));
+        $logger->info(sprintf('Added the tag archive columns; %s read as archived by the user.', CountFormatter::withNoun($archived, 'archived tag', 'archived tags')), LogCategory::forClass(self::CATEGORY));
 
         return Result::success('Tag archive columns added.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));
     }

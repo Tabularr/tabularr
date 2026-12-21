@@ -17,6 +17,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\JsonEquality;
 use App\Core\Utils\ResultHandler;
@@ -541,7 +542,7 @@ class TaskPresetRepository
             }
         }
 
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' preset(s).')->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'preset', 'presets') . '.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

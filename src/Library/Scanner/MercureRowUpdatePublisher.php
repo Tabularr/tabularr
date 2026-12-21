@@ -243,15 +243,15 @@ class MercureRowUpdatePublisher implements RowUpdatePublisher
     {
         if ($this->suppressedRowMutations > 0) {
             $this->logger->debug(sprintf(
-                NameMark::fromStars('Suppressed %d row mutation(s) (no *Media Table*).'),
-                $this->suppressedRowMutations,
+                NameMark::fromStars('Suppressed %s (no *Media Table*).'),
+                CountFormatter::withNoun($this->suppressedRowMutations, 'row mutation', 'row mutations'),
             ), LogCategory::forClass(self::class));
             $this->suppressedRowMutations = 0;
         }
         if ($this->suppressedScanningBadges > 0) {
             $this->logger->debug(sprintf(
-                NameMark::fromStars('Suppressed %d scanning badge(s) (no *Media Table*).'),
-                $this->suppressedScanningBadges,
+                NameMark::fromStars('Suppressed %s (no *Media Table*).'),
+                CountFormatter::withNoun($this->suppressedScanningBadges, 'scanning badge', 'scanning badges'),
             ), LogCategory::forClass(self::class));
             $this->suppressedScanningBadges = 0;
         }

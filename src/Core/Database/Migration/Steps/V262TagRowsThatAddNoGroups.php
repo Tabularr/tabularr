@@ -101,13 +101,13 @@ final class V262TagRowsThatAddNoGroups implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory($category);
         }
         if (Cast::toInt($turnedOff['off']) > 0) {
-            $logger->notice(sprintf('%s schedule(s) and trigger(s) of Add Release Group Tags ran with that switch off before the update, so they are off now, and each row says why.', CountFormatter::format(Cast::toInt($turnedOff['off']))), $category);
+            $logger->notice(sprintf('%s of Add Release Group Tags ran with that switch off before the update, so they are off now, and each row says why.', CountFormatter::withNoun(Cast::toInt($turnedOff['off']), 'schedule or trigger', 'schedules and triggers')), $category);
         }
         if (Cast::toInt($turnedOff['unknown']) > 0) {
-            $logger->info(sprintf('%s schedule(s) and trigger(s) of Add Release Group Tags have no run from before the update that says whether that switch was off, so they are left as they are.', CountFormatter::format(Cast::toInt($turnedOff['unknown']))), $category);
+            $logger->info(sprintf('%s of Add Release Group Tags have no run from before the update that says whether that switch was off, so they are left as they are.', CountFormatter::withNoun(Cast::toInt($turnedOff['unknown']), 'schedule or trigger', 'schedules and triggers')), $category);
         }
         if ($relinked > 0) {
-            $logger->info(sprintf('%s schedule(s) and trigger(s) of the two tag tasks were linked to a preset of the other task, and each is linked only to presets of its own task now.', CountFormatter::format($relinked)), $category);
+            $logger->info(sprintf('%s of the two tag tasks were linked to a preset of the other task, and each is linked only to presets of its own task now.', CountFormatter::withNoun($relinked, 'schedule or trigger', 'schedules and triggers')), $category);
         }
 
         return Result::success('The split of Add Locking Tags is finished.', LogLevel::Debug)->withCategory($category);

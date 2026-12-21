@@ -185,9 +185,9 @@ final class TitleAppTagEditService
         return Result::successWithObject(
             $outcome,
             sprintf(
-                'Saved the tags of title %d with %s connection tag write(s), %s not as chosen.',
+                'Saved the tags of title %d with %s, %s not as chosen.',
                 $mediaTitleId,
-                CountFormatter::format(count($outcome->writes)),
+                CountFormatter::withNoun(count($outcome->writes), 'connection tag write', 'connection tag writes'),
                 CountFormatter::format(count(array_filter(
                     $outcome->writes,
                     static fn(AppTagWrite $write): bool => $write->status !== AppTagWriteStatus::Kept,

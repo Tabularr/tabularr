@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -106,6 +107,6 @@ class SpeechProfiles
         }
         $dropped = $profiles->getValue() + $asks->getValue();
 
-        return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' old speech profile(s) and ask(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($dropped, 'Dropped ' . CountFormatter::withNoun($dropped, 'old speech profile or ask', 'old speech profiles and asks') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

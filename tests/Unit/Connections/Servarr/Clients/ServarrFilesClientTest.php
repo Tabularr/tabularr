@@ -30,7 +30,7 @@ final class ServarrFilesClientTest extends TestCase
                 'ok' => true, 'status' => 200, 'body' => json_encode($payload, JSON_THROW_ON_ERROR), 'error' => null,
             ]);
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('warning')->with(self::stringContains('Unknown lidarr file field(s)'), 'ServarrFilesClient');
+        $logger->expects(self::once())->method('warning')->with(self::stringContains('Unknown lidarr file field'), 'ServarrFilesClient');
         $failures = new ServarrFetchFailureTracker();
         $client = new ServarrFilesClient($logger, $http, $failures);
         $context = $this->createContext('lidarr', 'http://lidarr');
@@ -152,7 +152,7 @@ final class ServarrFilesClientTest extends TestCase
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())
             ->method('warning')
-            ->with($this->stringContains('Unknown radarr file field(s)'));
+            ->with($this->stringContains('Unknown radarr file field'));
 
         $client = new ServarrFilesClient($logger, $httpClient, new ServarrFetchFailureTracker());
 

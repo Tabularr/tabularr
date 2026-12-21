@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Checks;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaProcessing\Subtitles\Inventory\EmbeddedSidecar;
@@ -103,7 +104,7 @@ class EmbeddedTrackChecks
             $listed += self::lists($found->getValue()) ? 1 : 0;
         }
 
-        return Result::successWithInt($listed, sprintf('Listed %d subtitle track(s) of a video.', $listed), LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($listed, sprintf('Listed %s of a video.', CountFormatter::withNoun($listed, 'subtitle track', 'subtitle tracks')), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**
@@ -185,7 +186,7 @@ class EmbeddedTrackChecks
             $listed += $kind === SubtitleArrivalKind::Ignored || $kind === SubtitleArrivalKind::Earlier || $kind === SubtitleArrivalKind::LeftOut ? 0 : 1;
         }
 
-        return Result::successWithInt($listed, sprintf('Carried the rows of %d subtitle track(s) to a new video.', $listed), LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithInt($listed, sprintf('Carried the rows of %s to a new video.', CountFormatter::withNoun($listed, 'subtitle track', 'subtitle tracks')), LogLevel::Debug)->withCategory(self::category());
     }
 
     /**

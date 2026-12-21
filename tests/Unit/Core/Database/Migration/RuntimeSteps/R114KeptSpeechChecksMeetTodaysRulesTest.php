@@ -41,7 +41,7 @@ final class R114KeptSpeechChecksMeetTodaysRulesTest extends TestCase
         self::assertSame(114, $step->targetVersion());
         $applied = $step->apply($main, new RuntimeDdlOperations(), $logger);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
-        self::assertStringStartsWith('7 kept check(s)', $applied->getMessage());
+        self::assertStringStartsWith('7 kept checks', $applied->getMessage());
         self::assertTrue($step->apply($main, new RuntimeDdlOperations(), $logger)->isSuccess(), 'A second run finds nothing kept and changes nothing.');
 
         self::assertSame(

@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
@@ -175,8 +176,8 @@ class SonarrFilePlacer
             }
         }
         $this->logger->info(sprintf(
-            'Put %d file(s) of %s on the episode Sonarr has each on.',
-            count($moves),
+            'Put %s of %s on the episode Sonarr has each on.',
+            CountFormatter::withNoun(count($moves), 'file', 'files'),
             LogText::name(basename($titlePath)),
         ), LogCategory::forClass(self::class));
 

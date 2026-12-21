@@ -159,7 +159,7 @@ final class V254TaskCatalogNames implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory($category);
         }
         if ($twins > 0) {
-            $logger->info(sprintf('%s schedule(s) and trigger(s) of Add Locking Tags tagged streaming services too, and each has a twin under Add Streaming Service Tags. A twin trigger starts off, with a new URL.', CountFormatter::format($twins)), $category);
+            $logger->info(sprintf('%s of Add Locking Tags tagged streaming services too, and each has a twin under Add Streaming Service Tags. A twin trigger starts off, with a new URL.', CountFormatter::withNoun($twins, 'schedule or trigger', 'schedules and triggers')), $category);
         }
 
         return Result::success('Stored names follow the renamed tasks.', LogLevel::Debug)->withCategory($category);

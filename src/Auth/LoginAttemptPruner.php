@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -44,8 +45,8 @@ class LoginAttemptPruner
         $deleted = $result->getValue();
         if ($deleted > 0) {
             $this->logger->debug(sprintf(
-                'Pruned %d login attempt(s) older than %d days.',
-                $deleted,
+                'Pruned %s older than %d days.',
+                CountFormatter::withNoun($deleted, 'login attempt', 'login attempts'),
                 SettingsRegistry::LOGIN_ATTEMPT_RETENTION_DAYS,
             ), LogCategory::forClass(self::class));
         }

@@ -302,7 +302,7 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
             (6, 'scan', 'running', NULL, '', '2000-01-01 00:00:00', CURRENT_TIMESTAMP)");
         $result = $this->repo->reconcileOrphanedActiveJobs(true);
         self::assertSame([['success', 1],
-            'Reconciled 1 orphaned job(s) whose worker PID is gone (alive=1 aliveWithCancelRequest=1).',
+            'Reconciled 1 orphaned job whose worker PID is gone (alive=1 aliveWithCancelRequest=1).',
             'running,queued,running,starting,starting,canceled'], [
                 $this->outcome($result), $result->getMessage(),
                 $this->db->querySingle('SELECT group_concat(status) FROM (SELECT status FROM jobs ORDER BY id)'),
