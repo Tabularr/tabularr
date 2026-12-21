@@ -52,6 +52,6 @@ final class R122EmbeddedSubtitleAnalysisSaysBlank implements RuntimeMigrationSte
             return Result::databaseFailure('Could not name the blank tracks in each saved embedded subtitle analysis: ' . $main->lastErrorMsg())->withCategory($category);
         }
 
-        return Result::success(CountFormatter::withNoun($main->changes(), 'saved embedded subtitle analysis', 'saved embedded subtitle analyses') . ' now say whether their track is blank.', LogLevel::Info)->withCategory($category);
+        return Result::success('Each saved embedded subtitle analysis now says whether its tracks are blank, in ' . CountFormatter::withNoun($main->changes(), 'changed row', 'changed rows') . '.', LogLevel::Info)->withCategory($category);
     }
 }

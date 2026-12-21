@@ -1766,7 +1766,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
             LogText::name($library->label),
             CountFormatter::withNoun(count($expected), 'album', 'albums'),
             CountFormatter::withNoun(count($scoped['folders']), 'artist folder', 'artist folders'),
-            CountFormatter::withNoun(count($artistIds), 'server artist id', 'server artist ids'),
+            CountFormatter::withNoun(count($artistIds), 'server artist ID', 'server artist IDs'),
             $waiting === [] ? '' : sprintf(
                 ' %s newer than the server\'s last scan %s not required to come back, and a file of %s the server did not list waits for its next scan.',
                 CountFormatter::withNoun(count($waiting), 'album', 'albums'),
@@ -2541,7 +2541,7 @@ final class JellyfinFamilySyncService implements MediaServerSyncAdapter
                     'library "%s": targeted %s fetch returned none of its %s.',
                     LogText::name($ctx->libraryName),
                     $unit,
-                    CountFormatter::withNoun(count($batch), 'requested id', 'requested ids'),
+                    CountFormatter::withNoun(count($batch), 'requested ID', 'requested IDs'),
                 ), LogCategory::forClass(self::class));
                 continue;
             }

@@ -138,7 +138,7 @@ class LibraryRepository
 
         $ids = array_values(array_map(RowCast::int(...), $fetchResult->getValue()));
 
-        return Result::successWithArray($ids, 'Listed ' . CountFormatter::withNoun(count($ids), 'hidden library id', 'hidden library ids') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($ids, 'Listed ' . CountFormatter::withNoun(count($ids), 'hidden library ID', 'hidden library IDs') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

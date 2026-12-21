@@ -2586,7 +2586,7 @@ class ScanEnrichmentRunner
      */
     private function runForceMediaInfoPhase(array $cleanupDirectories, ScanState $state): void
     {
-        $this->logger->verbose('Force-populating MediaInfo for scope: ' . CountFormatter::withNoun(count($cleanupDirectories), 'directory', 'directories') . '.', LogChannel::LIBRARY_SCAN);
+        $this->logger->verbose('Force-populating MediaInfo for scope: ' . CountFormatter::withNoun(count($cleanupDirectories), 'folder', 'folders') . '.', LogChannel::LIBRARY_SCAN);
         $shares = $this->mediaInfoShares($state);
         $stats = $this->mediainfoService->populateForLibraryForceRefresh($cleanupDirectories, $this->progress, $shares);
         // A forced read names no file it read, so every owed listing is tried, and the videos
