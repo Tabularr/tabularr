@@ -4,6 +4,7 @@ declare(strict_types=1);
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Tasks\Execution\History\BlockedFileCounts;
 use App\Tasks\Execution\History\TaskMonitorTab;
 use App\Tasks\Execution\Models\JobLifecycle;
@@ -32,6 +33,7 @@ use App\Web\Presenters\RenameUndoButton;
 use App\Web\Presenters\RowMenu;
 use App\Web\Presenters\ScriptTaskBadge;
 use App\Web\Presenters\SearchField;
+use App\Web\Presenters\StagedCopyNames;
 use App\Web\Presenters\StateDot;
 use App\Web\Presenters\StateDotTone;
 use App\Web\Presenters\StatusTone;
@@ -77,6 +79,8 @@ use App\Web\Presenters\ViewEscape;
  * @param array<int, int> $stagedCounts Files each listed run still has waiting in Staged Files, by job id.
  * @param \App\Web\Models\TaskRunLinks $runLinks Each listed run's retries and an error run's later clean run.
  * @param \App\Web\Models\TaskFailureReasons $failureReasons Why each error run whose message only repeats its counts failed.
+ * @param \App\Web\Presenters\StagedCopyNames $stagedCopyNames The video of each copy a listed run takes that waits in
+ *        Staged Files, which a path line names in the copy's place.
  * @param list<string> $selfRetryingTasks The tasks that queue their deferred files again by
  *        themselves, whose rows offer no Retry Deferred Files, because Tabularr already does it.
  */
@@ -148,6 +152,7 @@ $jobActions = ($jobActions ?? null) instanceof TaskJobActions
     ? $jobActions
     : TaskJobActions::none();
 $runLinks = ($runLinks ?? null) instanceof TaskRunLinks ? $runLinks : TaskRunLinks::none();
+$stagedCopyNames = ($stagedCopyNames ?? null) instanceof StagedCopyNames ? $stagedCopyNames : StagedCopyNames::none();
 $failureReasons = ($failureReasons ?? null) instanceof TaskFailureReasons ? $failureReasons : TaskFailureReasons::none();
 
 /** @var array<string, TaskResultSnapshot> $resultSnapshots */
@@ -355,8 +360,8 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                             <div class="td-detail-row">
                                 <span class="td-detail-label">Path</span>
                                 <div class="td-path-stack">
-                                    <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::shownPath($showPath($p)) ?></span>
+                                    <?php foreach ($pathPreview as $p): $copyLabel = $stagedCopyNames->label($job->id, $p); ?>
+                                        <span class="td-path-line<?= $copyLabel !== null ? ' is-staged-copy' : '' ?>"<?= ValueTitle::attribute($copyLabel !== null ? NameMark::plain($copyLabel) : $showPath($p)) ?>><?= $copyLabel !== null ? OptionName::marked($copyLabel) : ViewEscape::shownPath($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     // Collapsed state of the disclosure, rendered by the same
@@ -752,8 +757,8 @@ $matchingUnfinished = $activeTotal > 0 && ($status === '' || $status === 'active
                                     <div class="td-row-log"<?= ValueTitle::attribute($closingLine) ?>><?= ViewEscape::escape($closingLine) ?></div>
                                 <?php endif; ?>
                                 <div class="td-path-stack">
-                                    <?php foreach ($pathPreview as $p): ?>
-                                        <span class="td-path-line"<?= ValueTitle::attribute($showPath($p)) ?>><?= ViewEscape::shownPath($showPath($p)) ?></span>
+                                    <?php foreach ($pathPreview as $p): $copyLabel = $stagedCopyNames->label($job->id, $p); ?>
+                                        <span class="td-path-line<?= $copyLabel !== null ? ' is-staged-copy' : '' ?>"<?= ValueTitle::attribute($copyLabel !== null ? NameMark::plain($copyLabel) : $showPath($p)) ?>><?= $copyLabel !== null ? OptionName::marked($copyLabel) : ViewEscape::shownPath($showPath($p)) ?></span>
                                     <?php endforeach; ?>
                                     <?php
                                     $pathsJobId = $job->id;

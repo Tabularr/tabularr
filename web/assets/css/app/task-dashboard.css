@@ -324,6 +324,12 @@
     margin-right: 25px;
 }
 
+/* A copy of a video that waits in Staged Files reads as the video's file name and the page's name,
+   which are words rather than a path, so the line takes the text's own font. */
+.td-path-line.is-staged-copy {
+    font-family: inherit;
+}
+
 /* The swap target for the show-all / show-fewer disclosure. It is a flex column
    in its own right so the expanded paths keep the stack's spacing, and its
    children stay laid out identically in both states. */

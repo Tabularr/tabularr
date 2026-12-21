@@ -105,7 +105,9 @@ Beside the IDs, `data` carries the names a message shows, read at the flush: a f
 `taskName`, `title`, `entries`, and `library`, a title's `library`, and a scan's `libraries`. A task's
 `targetPathsAfterRun` maps each target path to the path of the version the run wrote, read from
 `runtime.job_files` for the target paths alone, so the read grows with the paths the event names
-rather than with every file the run wrote.
+rather than with every file the run wrote. A run that takes copies of videos that wait in Staged
+Files, which Edit Subtitle Tracks in Staged Files does, also carries `stagedCopyVideos`, the video in
+the library of each copy by its target path, which `StagedCopyVideos` reads from the run's plan.
 
 `NotificationPayloads` is the port, and `App\Web\Api\V1\Notifications\V1NotificationPayloads`
 implements it with the v1 resource classes, so no resource shape has a second producer. The
@@ -190,7 +192,9 @@ Read Detailed MediaInfo and Run Again, Command Line, Schedule, API, Trigger for 
 Started By out.
 
 Target and Folder name the first path's last segment and "and N more". Target reads
-`targetPathsAfterRun`, so a file the run renamed shows its new name. A `file.changed` sentence,
+`targetPathsAfterRun`, so a file the run renamed shows its new name, and names a copy that waits in
+Staged Files by its video's file name and "in Staged Files", from `stagedCopyVideos`, because the copy
+waits under a name Tabularr gave it. A `file.changed` sentence,
 and its `fileName`, name the file as it is after the run: the first version the change produced,
 or the version a trash or a removal ended. A rename names the file before it too, as in
 "renamed a.mkv to b.mkv", and an added sidecar names itself.

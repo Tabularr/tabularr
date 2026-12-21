@@ -31,6 +31,8 @@ It corrects a track before you accept it, such as a line Tesseract read wrong fr
 
 The task monitor's line says "Wrote 6 cues as they were edited into 1 subtitle track of the copy that waits in Staged Files", and in an MP4 also how many cues it shortened and joined.
 
+The [Task Dashboard](/manual/tasks/task-dashboard), the task monitor, and a chat notification name the copy by the file name of the video it is a copy of and where it waits, as in "Show - S01E08.mkv in Staged Files", because the copy waits in a hidden folder under a name Tabularr gave it.
+
 ### Undo
 
 The video in your library is not touched, so there is nothing to undo there, and the task sends nothing to [the trash](/manual/tasks/trash) and records no version in [File History](/manual/tasks/file-history). *Accept* in *Staged Files* places the edited copy as it would have placed the copy the run made, and *Reject* deletes it and leaves your video as it was.

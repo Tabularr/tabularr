@@ -159,7 +159,7 @@ final class SiteApiTest extends TestCase
         self::assertSame(['task-failed', 'Task Failed'], [$failed['slug'], $failed['summary']]);
         self::assertSame(['string', true], [$failed['fields'][1]['type'], $failed['fields'][1]['required']]);
         self::assertContains('task.failed', $failed['fields'][1]['values']);
-        self::assertSame([['job', 'Job'], ['targetPathsAfterRun', 'array of string']], array_map(static fn(array $f): array => [$f['name'], $f['type']], $failed['dataFields']));
+        self::assertSame([['job', 'Job'], ['targetPathsAfterRun', 'array of string'], ['stagedCopyVideos', 'object']], array_map(static fn(array $f): array => [$f['name'], $f['type']], $failed['dataFields']));
     }
 
     /** The Notifications group's page prints the envelope once and every type with its example. */

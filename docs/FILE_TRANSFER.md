@@ -385,7 +385,9 @@ needs anyway.
   names, and so do the sweeps.
 - The real extension stays last, because ffmpeg reads the container off the name. The eight
   random hex characters mark a file nobody meant to keep. At least one is a letter, so a date of
-  eight digits is never read as one.
+  eight digits is never read as one. `OutputTempPathProvider` draws the eight again while a file or
+  folder of the drawn name is in the folder, because two outputs of one file that drew the same eight
+  would otherwise share a path, and the later one would replace the earlier one that waits in Staged Files.
 - Files that wait while files trade names have a waiting name too, in a hidden folder beside their video, whose name
   `TempDirectoryNames::tradingNamesFolder()` gives and `isInTradingNamesFolder()` knows, and which no
   scan enters. No sweep touches it, because each file in it is the only copy. Finish Stopped Renames
