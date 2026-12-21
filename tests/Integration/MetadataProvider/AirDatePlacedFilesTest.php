@@ -112,6 +112,19 @@ final class AirDatePlacedFilesTest extends EpisodeLibraryTest
         self::assertSame(['S01E01'], $this->episodesOf('Goedam - S01E01 - 2020-12-02.mkv'));
     }
 
+    /** In an absolute order the episode takes its absolute number too, which that order matches by. */
+    public function testAnAbsoluteOrderGivesTheEpisodeItsAbsoluteNumber(): void
+    {
+        $this->add(self::LONE);
+        $this->scan();
+
+        $this->provide('themoviedb', 1, order: 'absolute');
+
+        self::assertSame(['S01E02'], $this->episodesOf(self::LONE));
+        self::assertSame(2, $this->number("SELECT absolute_number FROM media_entries"));
+        self::assertSame(['sure', 'Copper Kettle', '2020-12-02'], $this->matchOf(self::LONE, 'themoviedb'));
+    }
+
     /** A series Sonarr manages has its files placed by Sonarr's read alone, see SonarrPlacedFilesTest. */
     public function testASeriesSonarrManagesIsLeftToSonarr(): void
     {
@@ -176,17 +189,17 @@ final class AirDatePlacedFilesTest extends EpisodeLibraryTest
      * Stores the provider's episodes of the series as a fetch does, and merges the series, as the fetch's
      * own merge does.
      */
-    private function provide(string $service, int $season, string $source = 'default', bool $merge = true): void
+    private function provide(string $service, int $season, string $source = 'default', bool $merge = true, string $order = 'aired'): void
     {
         $title = $this->titleId();
         $connection = $service === 'themoviedb' ? 5 : 6;
         $id = $service === 'themoviedb' ? 'tmdb_id' : 'tvdb_id';
         $now = '2026-12-21 00:00:00';
         self::assertTrue($this->db()->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, {$id}, match_kind, title, fetched_at, episodes_fetched_at, episode_order, episode_order_source, created_at, updated_at)
-            VALUES ({$title}, {$connection}, '{$service}', '700', 700, 'search', 'Goedam', '{$now}', '{$now}', 'aired', '{$source}', '{$now}', '{$now}')"));
+            VALUES ({$title}, {$connection}, '{$service}', '700', 700, 'search', 'Goedam', '{$now}', '{$now}', '{$order}', '{$source}', '{$now}', '{$now}')"));
         foreach ([1 => ['Harbor Lights', '2020-12-01'], 2 => ['Copper Kettle', '2020-12-02'], 3 => ['Studio Tour', '2020-12-03'], 4 => ['Night Market', '2020-12-03']] as $number => [$name, $date]) {
-            self::assertTrue($this->db()->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
-                VALUES ({$title}, {$connection}, '{$service}', {$season}, {$number}, '{$service}-{$number}', '{$name}', '{$date}', '{$now}', '{$now}', '{$now}')"));
+            self::assertTrue($this->db()->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, absolute_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
+                VALUES ({$title}, {$connection}, '{$service}', {$season}, {$number}, {$number}, '{$service}-{$number}', '{$name}', '{$date}', '{$now}', '{$now}', '{$now}')"));
         }
         if ($merge) {
             $this->merge();
