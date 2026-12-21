@@ -691,6 +691,13 @@ All notable changes to this project are documented here. The format follows
   which deleted the whole folder. The command deletes your library database, settings, logs, backups,
   and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
   `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+  It also lists each folder where your settings had Tabularr keep its database, backups, logs, or other
+  data outside `/var/lib/tabularr`, and deletes nothing in it.
+- **Deploy — Removing Tabularr from a Mac deletes only what Tabularr made.** The Mac guide's and the
+  Homebrew guide's steps to remove everything ran `rm -rf` on `~/Library/Application Support/Tabularr`,
+  which deleted the files you put there yourself too. They now run the command the Linux packages name,
+  from the app or from Homebrew's server before either is removed, which keeps and lists your own files.
+  Homebrew's message after the install names the backups and that command.
 - **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
   removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
   backups too, as it always did.
