@@ -411,6 +411,29 @@ final class TaskLaunchPathScopeTest extends TestCase
         yield 'another task with the same plan' => [ConvertToMkv::class, $plan(3, true, $back), false];
     }
 
+    /**
+     * A work folder counts as inside, so the Undo of a move out of one brings the files back into it
+     * and makes no work folder of the folder they come back from, whatever Tasks Outside Libraries says.
+     */
+    public function testAnUndoThatBringsFilesBackIntoAWorkFolderMakesNoWorkFolder(): void
+    {
+        $this->registry->method('get')->willReturn($this->definition(class: MoveFiles::class, planClass: MovePlan::class));
+        $workFolders = $this->createMock(WorkFolderService::class);
+        $workFolders->expects(self::never())->method('foldersToCreate');
+        $workFolders->expects(self::never())->method('create');
+        $back = '/work/Shows/Show/Show.S01E01.mkv';
+        $plan = [
+            'version' => 1, 'destination_dir' => dirname($back), 'undo_of' => 3,
+            'entries' => [['media_file_id' => 7, 'path' => self::IN_WORK_FOLDER, 'new_path' => $back, 'returning' => true]],
+        ];
+
+        $result = $this->handler(outsideAllowed: true, workFolders: $workFolders, guard: LibraryPathGuardFactory::withRoots(self::LIBRARY_ROOTS, ['/work/Shows']))
+            ->launch(['task_key' => TaskKeys::of(MoveFiles::class), 'plan' => $plan]);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertNotNull($this->createdJob);
+    }
+
     public function testAnOutsideTargetIsRefusedWhileTasksOutsideLibrariesAreRefused(): void
     {
         $this->registry->method('get')->willReturn($this->definition());

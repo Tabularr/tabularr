@@ -17,7 +17,10 @@ use App\MediaProcessing\Subtitles\Fixing\OcrMisreadings;
  * the repairs of Il read as two bars and of a speaker's star read as x, and Greek text is made
  * monotonic, because Tesseract writes polytonic marks modern Greek does not use. Text of every
  * language takes the repairs of the music note, because Tesseract has no music note in any model
- * and reads one as another sign whatever the language. Each repair was kept only where it changed
+ * and reads one as another sign whatever the language, and of the dialogue dash read as an equals
+ * sign, and text of a language with no list of {@see OcrMisreadings} takes that class's repair of
+ * No read as a backslash and a bracket, which no typed line of the other eight languages was
+ * measured for, because no such lines are kept. Each repair was kept only where it changed
  * no cue that was already right on the cues it was tuned on. The repairs of the music note, of
  * French, and of a DVB dash also change no line of 400,000 typed subtitle lines of each of the
  * twelve languages Tabularr installs a model for, whole or wrapped into two lines.
@@ -109,12 +112,32 @@ final class OcrRepairs
     ];
 
     /**
+     * The repair of the dialogue dash read as an equals sign, which opens a line before a space and
+     * a word, in every language. An equals sign that pairs with another in the cue, as a lyric
+     * written between two of them, or a line wrapped inside one, stays. It changes no line of
+     * 400,000 typed subtitle lines of English, French, and Spanish, whole or wrapped into two lines,
+     * and two of Swedish, which are themselves a dash that OCR read as an equals sign. Fix
+     * Subtitles writes such a sign as a dash by its own rule, {@see \App\MediaProcessing\Subtitles\Fixing\FixRule::EqualsToDash}.
+     *
+     * @var array<non-empty-string, string>
+     */
+    public const array DIALOGUE_DASH = [
+        '/^=(?=\h+\p{L}[^=\n]*(?:\n(?:=(?=\h))?[^=\n]*)*\z)/mu' => '-',
+    ];
+
+    /**
      * The text with the repairs of its language and format made, `$language` being the code of the
      * Tesseract model that read it, such as eng, and `$dvb` saying whether it was read from a DVB
      * track.
      */
     public static function repair(string $text, string $language, bool $dvb = false): string
     {
+        // No read as a backslash and a bracket is repaired from the list of a language that has
+        // one, and here for every other language, before the dash that opens its line is read.
+        if (OcrMisreadings::listLanguage($language) === '') {
+            $text = self::apply($text, OcrMisreadings::NO_READ_AS_BACKSLASH);
+        }
+        $text = self::apply($text, self::DIALOGUE_DASH);
         if ($language === 'eng') {
             $text = self::apply($text, self::ENGLISH_MUSIC_NOTE);
         }
