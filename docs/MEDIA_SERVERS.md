@@ -1085,8 +1085,11 @@ code after it, so no file that waits has to be renamed at an update.
 
 A run that split 60 double episodes, whose 240 outputs waited, made Autoscan ask each server for 84 to
 118 library scans of `.tmp/` folders in three runs, with its `minimum-age` at 10 s, and Plex listed none
-of the outputs once their names had the dot. With `'/\.(tmp|trash)(/|$)'` under `exclude` of its inotify trigger it asked for none. The
-manual's Staged Files page shows those lines.
+of the outputs once their names had the dot. With a line under `exclude` of its inotify trigger that left
+out `.tmp` and `.trash` it asked for none. The manual's Staged Files page gives the line,
+`'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`, which also leaves out the `.<8 hex>.trading-names`
+folder that files wait in for a moment while they trade names, and `AutoscanExcludeLineTest` holds what
+it matches and what it keeps.
 
 Reject sends Plex no library scan of its own for this, because it changes no library file, and only an
 output made before the dot can have an entry.
