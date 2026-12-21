@@ -21,6 +21,7 @@ use App\Library\TitleTags\TitleTagTaskScope;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\ComparesPlannedFilesInterface;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
+use App\Tasks\Batch\Contracts\ReadsItsPlanAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Processors\BatchProcessorFactory;
 use App\Tasks\Cli\BatchTaskFinalizer;
@@ -245,6 +246,16 @@ final class BatchTaskAdapter implements ExecutableTask
             if (is_array($plan)) {
                 $rawPlan = $plan;
             }
+        }
+        // A launch that left the entries of its plan to the start of the run, as the Undo of Move
+        // Files does, has them read now, and a refusal only they find stops the run with its reason.
+        if ($rawPlan !== [] && $processorInterface instanceof ReadsItsPlanAtRunStartInterface && $processorInterface->readsPlanAtRunStart($rawPlan)) {
+            $read = $processorInterface->readPlanAtRunStart($rawPlan, (int) trim((string) getenv('TASK_JOB_ID')))->log($this->resultHandler, __METHOD__);
+            if ($read->isFailure()) {
+                $reporter->emit('failed', 0, $read->getMessage(), null, 'error');
+                return $read;
+            }
+            $rawPlan = Cast::toStringKeyedArray($read->getValue());
         }
         $planClass = $definition->getPlanClass();
         $planSeeded = false;

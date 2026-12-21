@@ -33,6 +33,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchCarry;
 use App\MediaServer\Plexmatch\PlexmatchFolderMove;
+use App\Tasks\Batch\Contracts\ReadsItsPlanAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
@@ -62,6 +63,7 @@ use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\System\StoppedMoveTitles;
+use App\Tasks\User\Rename\MoveBackPlan;
 use App\Tasks\User\Rename\RenameMoveList;
 
 /**
@@ -115,7 +117,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     acceptedSharedOptions: ['check_file_use'],
     movesFiles: true,
 )]
-class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface, ReadsItsPlanAtRunStartInterface
 {
     #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -195,10 +197,30 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly ReturningFiles $returningFiles,
         private readonly KeptFileRecords $fileRecords,
         private readonly StoppedMoveTitles $stoppedMoves,
+        /** Optional for the tests that build the task without it, and the container names it. */
+        private readonly ?MoveBackPlan $moveBack = null,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
         $this->moveGroupPartners = new MoveGroupPartners();
+    }
+
+    /** Whether the plan is an undo plan whose entries this run reads from the undone run's moves. */
+    #[\Override]
+    public function readsPlanAtRunStart(array $plan): bool
+    {
+        return MovePlan::readsMovesAtStart($plan);
+    }
+
+    /** The undo plan with an entry for each file the undone run moved, read a page of moves at a time. */
+    #[\Override]
+    public function readPlanAtRunStart(array $plan, int $jobId): Result
+    {
+        if ($this->moveBack === null) {
+            return Result::dependencyFailure('The undo cannot read the moves of the run it undoes.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->moveBack->plan($plan, $jobId);
     }
 
     /** Whether the file is one the undone run moved out of every library, which this run brings back. */
