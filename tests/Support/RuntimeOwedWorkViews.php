@@ -30,7 +30,13 @@ final class RuntimeOwedWorkViews
      */
     public static function createWithLedger(SqliteConnection $db): void
     {
-        foreach ([...CurrentSchema::owedWorkStatements(), ...CurrentSchema::runtimeOwedWorkStatements()] as $sql) {
+        // The indexes the ledger was given when other tables moved into it, such as the one a read of one
+        // path seeks by name, come with it. Their triggers name tables this connection does not hold.
+        $ledgerIndexes = array_filter(
+            CurrentSchema::movedOwedWorkStatements(),
+            static fn(string $sql): bool => str_starts_with($sql, 'CREATE INDEX') && str_contains($sql, ' ON scan_owed_work_items('),
+        );
+        foreach ([...CurrentSchema::owedWorkStatements(), ...CurrentSchema::runtimeOwedWorkStatements(), ...$ledgerIndexes] as $sql) {
             Assert::assertTrue($db->exec($sql), $db->lastErrorMsg());
         }
         self::create($db);
