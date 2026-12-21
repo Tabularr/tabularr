@@ -530,6 +530,10 @@ function showStep(root, on) {
         /** @type {HTMLElement} */ (slot).hidden = !on;
     });
     root.classList.toggle("is-step-2", on);
+    // The Edit step saves with Ctrl+S, the key of a builder's Save, which app/builder-keys sends to the
+    // step's Save. The mark is on the dialog, because the box a person types in is the top layer then,
+    // so Escape leaves the box, and the key looks for the mark from there.
+    root.toggleAttribute("data-builder-keys", on && stepAction() === "edit");
 }
 
 /**
@@ -858,6 +862,8 @@ async function applyStep(button) {
         return;
     }
     button.disabled = true;
+    // What was typed in a cue's boxes, which Ctrl+S saves without leaving the box, is taken first.
+    editModule?.takeTypedBeforeSave(root);
     /** @type {any} */
     let payload = null;
     let ok = false;

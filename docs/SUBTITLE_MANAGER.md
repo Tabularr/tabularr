@@ -669,7 +669,13 @@ both, and its checkbox is the same selection, so every button that acts on check
 selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
 listener on the document steps the unit of a time box under the caret, by one or, with Shift, by ten,
-and the stepped time reaches the undo history as one change when the box loses the focus. A guide
+and the stepped time reaches the undo history as one change when the box loses the focus. A
+time or a text a person types is in the list at once, through `takeLetters()`, so Save, its count,
+and the questions before the step is left or the dialog closes know of it while the box keeps the
+focus. The first letter of a visit to a box puts the list as it was on the undo history, the rest
+join it without a redraw or a sort, and `finishTyping()` ends the visit as one change when the box
+loses the focus, Enter is pressed, Undo or Redo runs, or Save runs, which Ctrl+S, Cmd+S on a Mac,
+presses from the box. A guide
 callout above the table, `HelpTip::SubtitlesEditTimes`, says so until a person hides it, and a low
 dialog with a Large or Hidden video leaves it out, because the list is at its least there. Set In and Set Out act on exactly one
 selected cue while the video shows. A double-click on a row, outside its boxes, plays the video from

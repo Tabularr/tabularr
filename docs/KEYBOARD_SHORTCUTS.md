@@ -85,7 +85,11 @@ search opens that row. docs/SETTINGS_UI.md "The global search" covers the rest.
 Save, `builder.save`, and Save & Close, `builder.save-close`, run the buttons of the same names
 in the column, filter, style, and tracks preset builders. `app/builder-keys` registers both with
 `whileEditing` and `overSurfaces`, because a builder is itself a surface and its name field
-holds the caret.
+holds the caret. Save also clicks Save in the Edit step of Edit Subtitles, because a person saves
+the cues there from the box they type in. The dialog carries `data-builder-keys` while it shows
+that step, because the box with the caret is the top layer then, and the step's Save carries
+`data-builder-command="save"`. The step takes what is typed as it comes, so Save is
+ready before the box is left.
 
 - The builder in front is the one that holds the topmost open surface, found through
   `topSurfaceElement()` in `app/escape-layers`. A confirm dialog over a builder takes it out

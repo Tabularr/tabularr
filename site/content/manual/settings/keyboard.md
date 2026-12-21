@@ -37,7 +37,7 @@ On a Mac, hold Cmd where this page says Ctrl, and the page in Tabularr shows Cmd
 | *Toggle Row*, *Select All* | Space or Ctrl+Space, and Ctrl+A |
 | *Copy Files*, *Cut Files*, *Paste Files* | Ctrl+C, Ctrl+X, Ctrl+V |
 | *Rename*, *Move to Trash* | F2, and Delete or Ctrl+Backspace |
-| *Save*, *Save & Close* | Ctrl+S, Ctrl+Enter, in the column, filter, style, and tracks preset builders |
+| *Save*, *Save & Close* | Ctrl+S, Ctrl+Enter, in the column, filter, style, and tracks preset builders, and Ctrl+S for *Save* in the Edit step of [Edit Subtitles](/manual/media-table/edit-subtitles) |
 | *New Window* | Ctrl+N, in the desktop app |
 | *Copy Rows as Text* | None. It copies the selected rows, or the highlighted row, as text with a tab between cells and a first line that names the columns, for pasting into a spreadsheet. Give it a key with *Change*. |
 

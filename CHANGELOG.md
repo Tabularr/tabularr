@@ -683,7 +683,8 @@ All notable changes to this project are documented here. The format follows
   the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
   a person on a Mac about the keys of the browsers there. Move to Trash also has Ctrl+Backspace,
   which is Cmd+Delete on a Mac, as in the Finder, and a menu on a Mac names the key held with Cmd,
-  such as Cmd+R for Reload.
+  such as Cmd+R for Reload. Redo in the Edit step of Edit Subtitles is Cmd+Shift+Z on a Mac, as in
+  the Mac's own apps, and Ctrl+Y elsewhere.
 - **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
   stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
   goes on with what is already here, and the tool's line says how much that is. Before, it started
@@ -1466,6 +1467,11 @@ All notable changes to this project are documented here. The format follows
   on another computer, did nothing on a Mac, where Option types another character, and could not be
   recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
   Subtitles, where only Ctrl did, which macOS uses to move between its desktops.
+- **UI — Save in the Edit step of Edit Subtitles works at the first click.** A cue you typed in and
+  did not leave was not saved by a click on Save, which stayed dimmed and then moved, so it took a
+  second click. The step now counts what you type at once, so Save is ready where it stands, Ctrl+S
+  saves from the box you type in, and leaving the step or closing the dialog asks about it. Undo
+  still takes back everything typed in a box at once, not one letter.
 - **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
   another account on the Mac installed Tabularr, the update works, but this account cannot delete
   the old version, which stays in a hidden folder. Last Update on Settings → Status now says where

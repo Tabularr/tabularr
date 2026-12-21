@@ -26,17 +26,23 @@ import {
     WARN_EMPTY,
     WARN_ENDED,
     WARN_OVERLAP,
+    takeTypedBeforeSave,
 } from 'app/subtitle-step-edit';
 import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
-import {applySources, beginStep, setCues, setFocus} from 'app/subtitle-step-table';
+import {STEP_RENDER_EVENT, applySources, beginStep, hasUnsavedEdits, leaveTextBoxesOnEscape, setCues, setFocus} from 'app/subtitle-step-table';
+import {pushLayer, resetEscapeLayersForTests} from 'app/escape-layers';
 import {installActionDelegation} from 'app/actions';
+import {installShortcuts} from 'app/shortcuts';
+import 'app/builder-keys';
 
 installActionDelegation();
+installShortcuts({'builder.save': ['Ctrl+S']});
 
 const cue = (start, end, text, from = '') => ({start, end, text, from});
 
 afterEach(() => {
+    resetEscapeLayersForTests();
     document.body.replaceChildren();
     resetEdit();
     beginStep('', []);
@@ -205,6 +211,145 @@ describe('the panel', () => {
         root.querySelector('[data-action="subtitles.edit-undo"]').click();
 
         expect(applySources()[0].cues).toBeUndefined();
+    });
+
+    it("takes a cue's text as it is typed, so Save sends it before the box is left", () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        const root = panel([{key: '1000:a', start: 1000, end: 2000, text: 'Hello'}]);
+        paintEdit(root);
+        let drawn = 0;
+        const count = () => { drawn += 1; };
+        document.addEventListener(STEP_RENDER_EVENT, count);
+
+        const text = root.querySelector('[data-edit-row="0"] textarea');
+        text.focus();
+        text.value = 'Hello t';
+        text.dispatchEvent(new Event('input', {bubbles: true}));
+
+        expect(applySources()[0].cues).toEqual([{start: 1000, end: 2000, text: 'Hello t', from: '1000:a'}]);
+        expect(hasUnsavedEdits()).toBe(true);
+        // The server draws Save with its count now, while the box keeps the focus and its row stays.
+        expect(drawn).toBe(1);
+        expect(document.activeElement).toBe(text);
+        expect(root.querySelector('[data-edit-row="0"] textarea')).toBe(text);
+
+        text.value = 'Hello there';
+        text.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(applySources()[0].cues[0].text).toBe('Hello there');
+        expect(drawn).toBe(1);
+        document.removeEventListener(STEP_RENDER_EVENT, count);
+    });
+
+    it('readies Save at the first letter, and Ctrl+S saves what the box holds without leaving it', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        const root = panel([{key: '1000:a', start: 1000, end: 2000, text: 'Hello'}]);
+        // The dialog carries the mark while it shows the Edit step, and the box a person types in is the
+        // top layer, as in the page.
+        root.dataset.builderKeys = '';
+        leaveTextBoxesOnEscape(root);
+        pushLayer({element: root, dismiss: () => {}});
+        const foot = document.createElement('div');
+        foot.innerHTML = '<button type="button" data-action="subtitles.apply" data-builder-command="save" disabled>Save</button>';
+        root.append(foot);
+        const save = foot.querySelector('button');
+        let saved = null;
+        save.addEventListener('click', () => { saved = applySources()[0].cues; });
+        paintEdit(root);
+
+        const text = root.querySelector('[data-edit-row="0"] textarea');
+        text.focus();
+        text.value = 'Hello!';
+        text.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(save.disabled).toBe(false);
+
+        const key = new KeyboardEvent('keydown', {key: 's', ctrlKey: true, bubbles: true, cancelable: true});
+        text.dispatchEvent(key);
+
+        expect(key.defaultPrevented).toBe(true);
+        expect(saved).toEqual([{start: 1000, end: 2000, text: 'Hello!', from: '1000:a'}]);
+        expect(document.activeElement).toBe(text);
+    });
+
+    it("keeps one change on the undo list for one cue's typing, however many letters it took", async () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        const root = panel([{key: '1000:a', start: 1000, end: 2000, text: 'Hello'}]);
+        paintEdit(root);
+
+        const text = root.querySelector('[data-edit-row="0"] textarea');
+        text.focus();
+        for (const typed of ['Hello t', 'Hello th', 'Hello the']) {
+            text.value = typed;
+            text.dispatchEvent(new Event('input', {bubbles: true}));
+        }
+        text.dispatchEvent(new Event('change', {bubbles: true}));
+        text.blur();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        paintEdit(root);
+
+        expect(applySources()[0].cues[0].text).toBe('Hello the');
+        root.querySelector('[data-action="subtitles.edit-undo"]').click();
+        expect(applySources()[0].cues).toBeUndefined();
+        expect(root.querySelector('[data-action="subtitles.edit-undo"]').disabled).toBe(true);
+        root.querySelector('[data-action="subtitles.edit-redo"]').click();
+        expect(applySources()[0].cues[0].text).toBe('Hello the');
+    });
+
+    it('takes a typed time when its box is left, or by Ctrl+S, and never moves its cue while it is typed', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        const root = panel([{key: '1000:a', start: 1000, end: 2000, text: 'Hello'}, {key: '3000:b', start: 3000, end: 4000, text: 'Bye'}]);
+        root.dataset.builderKeys = '';
+        leaveTextBoxesOnEscape(root);
+        pushLayer({element: root, dismiss: () => {}});
+        const foot = document.createElement('div');
+        foot.innerHTML = '<button type="button" data-action="subtitles.apply" data-builder-command="save" disabled>Save</button>';
+        root.append(foot);
+        const save = foot.querySelector('button');
+        let saved = null;
+        save.addEventListener('click', () => {
+            takeTypedBeforeSave(root);
+            saved = applySources()[0].cues;
+        });
+        paintEdit(root);
+
+        const start = root.querySelector('[data-edit-row="0"] [data-edit-field="start"]');
+        start.focus();
+        // A time half typed reads as one already, and the cue stays where it is.
+        start.value = '0';
+        start.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(applySources()[0].cues).toBeUndefined();
+        start.value = '0:00:05.000';
+        start.dispatchEvent(new Event('input', {bubbles: true}));
+        expect(applySources()[0].cues).toBeUndefined();
+        expect(save.disabled).toBe(false);
+        expect(root.querySelector('[data-edit-row="0"] [data-edit-field="start"]')).toBe(start);
+
+        start.dispatchEvent(new KeyboardEvent('keydown', {key: 's', ctrlKey: true, bubbles: true, cancelable: true}));
+
+        expect(saved).toEqual([
+            {start: 3000, end: 4000, text: 'Bye', from: '3000:b'},
+            {start: 5000, end: 2000, text: 'Hello', from: '1000:a'},
+        ]);
+    });
+
+    it('readies Save as a time box is left, so the click that left it saves', () => {
+        beginStep('edit', ['external:1']);
+        setFocus('external:1');
+        const root = panel([{key: '1000:a', start: 1000, end: 2000, text: 'Hello'}]);
+        const foot = document.createElement('div');
+        foot.innerHTML = '<button type="button" data-action="subtitles.apply" disabled>Save</button>';
+        root.append(foot);
+        paintEdit(root);
+
+        const end = root.querySelector('[data-edit-row="0"] [data-edit-field="end"]');
+        end.value = '0:00:02.500';
+        end.dispatchEvent(new Event('change', {bubbles: true}));
+
+        expect(foot.querySelector('button').disabled).toBe(false);
+        expect(applySources()[0].cues).toEqual([{start: 1000, end: 2500, text: 'Hello', from: '1000:a'}]);
     });
 
     it('tells what a person changed, moved, added, and deleted as text to copy', () => {

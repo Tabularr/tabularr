@@ -213,7 +213,7 @@
         "keyboard.builder.save": {
             "label": "Save",
             "page": "Settings.Keyboard",
-            "description": "Saves the preset in the builder in front and keeps the builder open, as its Save does."
+            "description": "Saves the preset in the builder in front and keeps the builder open, as its Save does, and saves the edits of the cues in the Edit step of Edit Subtitles."
         },
         "keyboard.builder.save-close": {
             "label": "Save & Close",
