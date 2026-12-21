@@ -33,7 +33,7 @@ The task reads each file again and compares its checksum with the recorded one. 
 <!-- task:summary 874df7b5 -->
 
 1. A file with no recorded checksum is left with "No checksum is recorded for the file". With *Check Again After* above 0, a file a check found intact within that many days is left too.
-2. A file whose size or modified time is not what was recorded, because a task of Tabularr rewrote it and nothing else changed it since, is left with "Rewritten by", the task, and the date, such as "Rewritten by Remux on 2026-12-20 09:00, after its checksum was recorded". The run counts it apart from the three results, with the files it skipped.
+2. A file whose size or modified time is not what was recorded, because a task of Tabularr rewrote it and nothing else changed it since, is left with "Rewritten by", the task, and the date, such as "Rewritten by *Remux* on 2026-12-20 09:00, after its checksum was recorded". The run counts it apart from the three results, with the files it skipped.
 3. Any other file whose size or modified time is not what was recorded is listed as *Changed*, with "Changed since its checksum was recorded on" and the date, and below it the size and the modified time it had then and has now.
 4. Every other file is read from its first byte to its last, no faster than *Read Speed Limit* allows, and its checksum is compared with the recorded one.
 5. A file whose checksum matches is *Intact*, with "The bytes match the checksum recorded on" and the date. A file whose checksum differs is *Damaged*, with "The bytes changed while the size and modified time stayed the same", and below it both checksums.
@@ -98,5 +98,5 @@ A library checked a month after its checksums were recorded.
 |---|---|---|
 | An episode on a disk with a bad sector | *Damaged* | The bytes changed while the size and modified time stayed the same |
 | A movie Radarr upgraded | *Changed* | Changed since its checksum was recorded on 2026-11-17 22:10 |
-| An episode *Remux* rewrote | Left, and counted apart | Rewritten by Remux on 2026-12-02 03:00, after its checksum was recorded |
+| An episode *Remux* rewrote | Left, and counted apart | Rewritten by *Remux* on 2026-12-02 03:00, after its checksum was recorded |
 | Every other file | *Intact* | The bytes match the checksum recorded on 2026-11-17 22:10 |
