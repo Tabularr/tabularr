@@ -185,6 +185,7 @@ final class TasksDefinitions
                 ->constructorParameter('fileRecords', get(\App\MediaManager\FileRecords\KeptFileRecords::class)),
             DiscoveredFilesRecorder::class                    => autowire(),
             BatchProgressBridge::class                        => autowire(),
+            \App\Tasks\Batch\Progress\RunStopWrites::class   => autowire(),
             WorkerBatchProgressListenerFactory::class         => autowire(),
             BatchTaskFinalizer::class                         => autowire(),
             SystemTaskCliExecutor::class                      => autowire(),

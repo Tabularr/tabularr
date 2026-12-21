@@ -63,7 +63,7 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
         }
         $files = self::createStub(TaskJobRepository::class);
         $files->method('getMediaFileRowsByPaths')->willReturn(Result::successWithArray(['/m/a.mkv' => ['id' => 101]]));
-        $this->bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $repo, $publisher, $logger, $handler, new DiscoveredFilesRecorder($files, $repo, $publisher, $logger, $handler));
+        $this->bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $repo, $publisher, $logger, $handler, new DiscoveredFilesRecorder($files, $repo, $publisher, $logger, $handler), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)));
     }
 
     /** Releases every output buffer the registered bridge owns. */

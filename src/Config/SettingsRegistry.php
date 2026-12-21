@@ -5580,9 +5580,9 @@ final class SettingsRegistry
     public const float TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS = 1.0;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} sends the live status messages
-     * of skipped and unchanged files together once this many are waiting, rather than one by
-     * one. Each file's result is written as the file ends, whatever this holds.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} writes the results of skipped
+     * and unchanged files, and sends their live status messages, together once this many are
+     * waiting, rather than one by one, because one write for each file cost a fast run about 40%.
      */
     public const int TASK_DEFERRED_FLUSH_MAX_ITEMS = 100;
 
@@ -5697,10 +5697,11 @@ final class SettingsRegistry
     public const int TASK_GC_EVERY_N_BATCHES = 25;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also sends its waiting status
-     * messages once the oldest is this many seconds old, so an open monitor stays current.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also writes the group that waits,
+     * and sends its status messages, once its first file has waited this many seconds, so an open
+     * monitor stays current and a worker that is killed outright loses at most this much work.
      */
-    public const float TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS = 2.0;
+    public const float TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS = 1.0;
 
     /**
      * How often, in microseconds, a task checks again for a file another task has locked
@@ -5716,6 +5717,17 @@ final class SettingsRegistry
 
     /** How much of the start of that output is kept when it is cut, in bytes. */
     public const int TASK_CLI_OUTPUT_CAPTURE_KEEP_BYTES = 524288;
+
+    /**
+     * How long Cancel waits, in microseconds, for a task worker it asked to stop with
+     * {@see \App\Tasks\Execution\RunStopSignal} to write the results its run holds and end,
+     * before it ends the worker with SIGTERM. A worker writes a group of a hundred files in a few
+     * hundredths of a second, so this is a ceiling a worker under load still meets.
+     */
+    public const int TASK_TERMINATE_STOP_WRITE_GRACE_MICROS = 2000000;
+
+    /** How often, in microseconds, Cancel looks whether a worker it asked to stop has ended. */
+    public const int TASK_TERMINATE_STOP_WRITE_POLL_MICROS = 10000;
 
     /**
      * How long {@see \App\Tasks\Execution\TaskLifecycleService} waits after asking a task

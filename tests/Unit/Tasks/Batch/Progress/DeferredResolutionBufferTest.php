@@ -14,14 +14,14 @@ use App\Core\Utils\ResultHandler;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Progress\DeferredResolution;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Logging\FileLogMarker;
 use App\Tasks\Logging\TaskLogRepository;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Tests for the deferred-resolution buffer, which writes each file's result as the file ends and
- * gathers only the live status messages. A real {@see
+ * Flush-trigger and flush-mechanics tests for the deferred-resolution buffer. A real {@see
  * TaskLogCapture} (final) stands in for the job-log sink so the marker-vs-fold branch is asserted
  * against the actual buffered text.
  */
@@ -29,47 +29,31 @@ final class DeferredResolutionBufferTest extends TestCase
 {
     private float $now = 0.0;
 
-    // Writes and messages
+    // Triggers
 
-    /** A run stopped before the buffer flushes still keeps the result of every file that ended. */
-    public function testEachResultIsWrittenAsItsFileEndsBeforeAnyFlush(): void
+    public function testNoFlushBeforeMaxItems(): void
     {
-        $written = [];
         $history = $this->createMock(TaskRunHistory::class);
-        $history->expects($this->exactly(3))->method('addResolvedBatch')
-            ->willReturnCallback(static function (array $entries) use (&$written): Result {
-                $written[] = array_column($entries, 'mediaFileId');
-                return Result::successWithArray([]);
-            });
+        $history->expects($this->never())->method('addResolvedBatch');
+
         $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100);
-
-        $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
-        $buffer->add(new DeferredResolution(2, 'evaluated', false, ''));
-        $buffer->add(new DeferredResolution(3, 'skipped', false, ''));
-
-        self::assertSame([[1], [2], [3]], $written);
-    }
-
-    public function testNoMessageBeforeMaxItems(): void
-    {
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->never())->method('onFileStatusBatch');
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100);
 
         for ($i = 1; $i <= 99; $i++) {
             $buffer->add(new DeferredResolution($i, 'skipped', false, ''));
         }
     }
 
-    public function testMessageOnMaxItems(): void
+    public function testFlushOnMaxItems(): void
     {
         $seen = 0;
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->once())->method('onFileStatusBatch')
-            ->willReturnCallback(static function (string $status, array $ids) use (&$seen): void {
-                $seen = count($ids);
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturnCallback(function (array $entries) use (&$seen): Result {
+                $seen = count($entries);
+                return Result::successWithArray([]);
             });
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100);
+
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100);
 
         for ($i = 1; $i <= 100; $i++) {
             $buffer->add(new DeferredResolution($i, 'skipped', false, ''));
@@ -78,40 +62,121 @@ final class DeferredResolutionBufferTest extends TestCase
         self::assertSame(100, $seen);
     }
 
-    public function testAgeTriggerSendsWithoutReachingCount(): void
+    public function testAgeTriggerFlushesWithoutReachingCount(): void
     {
         $seen = 0;
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->once())->method('onFileStatusBatch')
-            ->willReturnCallback(static function (string $status, array $ids) use (&$seen): void {
-                $seen = count($ids);
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturnCallback(function (array $entries) use (&$seen): Result {
+                $seen = count($entries);
+                return Result::successWithArray([]);
             });
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100, maxAge: 2.0);
+
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100, maxAge: 2.0);
 
         $this->now = 0.0;
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
-        $this->now = 3.0; // past the 2.0 s window
+        $this->now = 3.0; // exceeds the 2.0s age window
         $buffer->add(new DeferredResolution(2, 'skipped', false, ''));
 
         self::assertSame(2, $seen);
     }
 
-    public function testExplicitFlushSendsTheWaitingMessages(): void
+    /**
+     * A group that waits is held for a stop, which writes it and its status messages before the
+     * process ends, so a stopped run keeps the files it finished; once written it is let go, and
+     * the next stop writes nothing twice.
+     */
+    public function testAStopWritesTheGroupThatWaitsOnce(): void
     {
-        $ids = [];
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->exactly(2))->method('onFileStatusBatch')
-            ->willReturnCallback(static function (string $status, array $group) use (&$ids): void {
-                $ids = [...$ids, ...$group];
+        $seen = [];
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturnCallback(function (array $entries) use (&$seen): Result {
+                $seen = array_column($entries, 'mediaFileId');
+                return Result::successWithArray([]);
             });
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100);
+        $emitted = [];
+        $listener = self::createStub(BatchProgressListener::class);
+        $listener->method('onFileStatusBatch')->willReturnCallback(static function (string $status, array $ids) use (&$emitted): void {
+            $emitted[] = [$status, $ids];
+        });
+        $stop = new RunStopWrites(self::createStub(LoggerInterface::class));
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, stopWrites: $stop);
+
+        self::assertFalse($stop->holdsAny(), 'nothing is held before a file waits');
+        $buffer->add(new DeferredResolution(7, 'skipped', false, ''));
+        $buffer->add(new DeferredResolution(8, 'skipped', false, ''));
+        self::assertTrue($stop->holdsAny(), 'a group that waits is held for a stop');
+
+        $stop->writeNow();
+        $stop->writeNow();
+        $buffer->flush();
+
+        self::assertSame([7, 8], $seen);
+        self::assertSame([['skipped', [7, 8]]], $emitted);
+        self::assertFalse($stop->holdsAny());
+    }
+
+    /** A group written at its count is let go by the stop, which then has nothing to write. */
+    public function testAGroupWrittenAtItsCountIsLetGo(): void
+    {
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')->willReturn(Result::successWithArray([]));
+        $stop = new RunStopWrites(self::createStub(LoggerInterface::class));
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 2, stopWrites: $stop);
+
+        $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
+        $buffer->add(new DeferredResolution(2, 'skipped', false, ''));
+
+        self::assertFalse($stop->holdsAny());
+        $stop->writeNow();
+    }
+
+    /**
+     * The run asks as each file starts, so a group whose first file waited its time is written
+     * then, and not held through the files after it.
+     */
+    public function testAGroupDueIsWrittenWhenTheNextFileStarts(): void
+    {
+        $writes = 0;
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturnCallback(function () use (&$writes): Result {
+                $writes++;
+                return Result::successWithArray([]);
+            });
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxAge: 1.0);
+
+        $this->now = 10.0;
+        $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
+        $this->now = 10.9;
+        $buffer->flushIfDue();
+        self::assertSame(0, $writes, 'a group younger than its time waits');
+        $this->now = 11.0;
+        $buffer->flushIfDue();
+        self::assertSame(1, $writes);
+        $buffer->flushIfDue();
+    }
+
+    public function testExplicitFlushWritesBufferedEntries(): void
+    {
+        $seen = 0;
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturnCallback(function (array $entries) use (&$seen): Result {
+                $seen = count($entries);
+                return Result::successWithArray([]);
+            });
+
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100);
 
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
         $buffer->add(new DeferredResolution(2, 'evaluated', false, ''));
         $buffer->add(new DeferredResolution(3, 'skipped', false, ''));
         $buffer->flush();
 
-        self::assertSame([1, 3, 2], $ids);
+        self::assertSame(3, $seen);
     }
 
     public function testFlushPreservesEvaluatedFalseMatchEffect(): void
@@ -141,10 +206,11 @@ final class DeferredResolutionBufferTest extends TestCase
 
     public function testFlushIsIdempotent(): void
     {
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->once())->method('onFileStatusBatch');
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->once())->method('addResolvedBatch')
+            ->willReturn(Result::successWithArray([]));
 
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100);
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100);
 
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
         $buffer->add(new DeferredResolution(2, 'skipped', false, ''));
@@ -155,13 +221,14 @@ final class DeferredResolutionBufferTest extends TestCase
     public function testBufferEmptyAfterFlushSoNextFlushIsSeparate(): void
     {
         $counts = [];
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->exactly(2))->method('onFileStatusBatch')
-            ->willReturnCallback(static function (string $status, array $ids) use (&$counts): void {
-                $counts[] = count($ids);
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->exactly(2))->method('addResolvedBatch')
+            ->willReturnCallback(function (array $entries) use (&$counts): Result {
+                $counts[] = count($entries);
+                return Result::successWithArray([]);
             });
 
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, maxItems: 100);
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 100);
 
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
         $buffer->add(new DeferredResolution(2, 'skipped', false, ''));
@@ -232,7 +299,7 @@ final class DeferredResolutionBufferTest extends TestCase
             $main->method('getDb')->willReturn($db);
             $repo = new TaskLogRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
             $history = self::createStub(TaskRunHistory::class);
-            $history->method('addResolvedBatch')->willReturn(Result::successWithArray([1]), Result::successWithArray([999]));
+            $history->method('addResolvedBatch')->willReturn(Result::successWithArray([1, 999]));
             $capture = new TaskLogCapture();
             $buffer = $this->makeBuffer($history, $repo, $capture, self::createStub(BatchProgressListener::class));
 
@@ -338,7 +405,7 @@ final class DeferredResolutionBufferTest extends TestCase
             'one batched emit per status group, ids in buffer order — never a per-entry publish',
         );
         self::assertSame('db', $order[0], 'the DB write happens before any emit');
-        self::assertSame(['db', 'db', 'db', 'emit', 'emit'], $order);
+        self::assertSame(['db', 'emit', 'emit'], $order);
     }
 
     // Helpers
@@ -346,12 +413,14 @@ final class DeferredResolutionBufferTest extends TestCase
     public function testAgeStartsWithTheFirstEntryAndIncludesTheDeadline(): void
     {
         $batches = [];
-        $listener = $this->createMock(BatchProgressListener::class);
-        $listener->expects($this->exactly(2))->method('onFileStatusBatch')
-            ->willReturnCallback(static function (string $status, array $ids) use (&$batches): void {
-                $batches[] = $ids;
+        $history = $this->createMock(TaskRunHistory::class);
+        $history->expects($this->exactly(2))->method('addResolvedBatch')
+            ->willReturnCallback(static function (array $entries) use (&$batches): Result {
+                $batches[] = array_column($entries, 'mediaFileId');
+
+                return Result::successWithArray([]);
             });
-        $buffer = $this->makeBuffer($this->writingHistory(), self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener);
+        $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class));
         $this->now = 100.0;
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));
         $this->now = 101.5;
@@ -371,7 +440,7 @@ final class DeferredResolutionBufferTest extends TestCase
     public function testBlankLogsDoNotPreventLaterEntriesFromPersisting(): void
     {
         $history = self::createStub(TaskRunHistory::class);
-        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([7]), Result::successWithArray([8]));
+        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([0 => 7, 1 => 8]));
         $logs = $this->createMock(TaskLogRepository::class);
         $logs->expects($this->once())->method('writeFileLogBatch')
             ->with([['jobFileId' => 8, 'rawOutput' => 'real output']])
@@ -386,7 +455,7 @@ final class DeferredResolutionBufferTest extends TestCase
     public function testZeroHistoryIdsAndMissingLogResultsKeepOutputInline(): void
     {
         $history = self::createStub(TaskRunHistory::class);
-        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([0]), Result::successWithArray([8]));
+        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([0 => 0, 1 => 8]));
         $logs = $this->createMock(TaskLogRepository::class);
         $logs->expects($this->once())->method('writeFileLogBatch')
             ->with([['jobFileId' => 8, 'rawOutput' => 'second output']])
@@ -433,6 +502,7 @@ final class DeferredResolutionBufferTest extends TestCase
         BatchProgressListener $listener,
         int $maxItems = 100,
         float $maxAge = 2.0,
+        ?RunStopWrites $stopWrites = null,
     ): DeferredResolutionBuffer {
         return new DeferredResolutionBuffer(
             $history,
@@ -444,17 +514,16 @@ final class DeferredResolutionBufferTest extends TestCase
             $maxItems,
             $maxAge,
             fn(): float => $this->now,
+            $stopWrites,
         );
     }
 
     public function testFlushGroupsByStatusAndLaneWithEachFilesReasonAndPersistsDeferredEffect(): void
     {
-        $effects = [];
         $history = $this->createMock(TaskRunHistory::class);
-        $history->expects($this->exactly(5))->method('addResolvedBatch')->willReturnCallback(static function (array $entries) use (&$effects): Result {
-            self::assertIsArray($entries[0]);
-            self::assertIsInt($entries[0]['mediaFileId']);
-            $effects[$entries[0]['mediaFileId']] = $entries[0]['effect'];
+        $history->expects($this->once())->method('addResolvedBatch')->willReturnCallback(static function (array $entries): Result {
+            self::assertIsArray($entries[1]);
+            self::assertSame('deferred', $entries[1]['effect']);
             return Result::successWithArray([]);
         });
         $emits = [];
@@ -475,14 +544,6 @@ final class DeferredResolutionBufferTest extends TestCase
             ['skipped', [2, 3, 5], 'deferred', [2 => 'busy', 3 => 'modified', 5 => 'busy']],
             ['evaluated', [4], 'unchanged', []],
         ], $emits);
-        self::assertSame('deferred', $effects[2]);
     }
 
-    private function writingHistory(): TaskRunHistory
-    {
-        $history = self::createStub(TaskRunHistory::class);
-        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([]));
-
-        return $history;
-    }
 }

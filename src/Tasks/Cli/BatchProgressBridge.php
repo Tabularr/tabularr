@@ -19,6 +19,7 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\ConnectionUpdateLines;
@@ -144,6 +145,7 @@ final class BatchProgressBridge implements BatchProgressListener
         private readonly LoggerInterface           $logger,
         private readonly ResultHandler             $resultHandler,
         private readonly DiscoveredFilesRecorder   $discoveredFilesRecorder,
+        private readonly RunStopWrites             $runStopWrites,
     ) {}
 
     // Lifecycle.
@@ -665,8 +667,10 @@ final class BatchProgressBridge implements BatchProgressListener
         $mercurePublisher = $this->mercurePublisher;
         $resultHandler = $this->resultHandler;
         $logger = $this->logger;
+        $runStopWrites = $this->runStopWrites;
 
         $this->signalHandler = $handler = function (int $signo) use (
+            $runStopWrites,
             $taskJobId,
             $taskKey,
             $targetPaths,
@@ -684,6 +688,10 @@ final class BatchProgressBridge implements BatchProgressListener
             $this->closeOutputCapture();
             $this->rawOutput = '';
             $this->rawOutputCapped = false;
+
+            // The results of the files the run finished and holds are written before the files it
+            // did not reach are marked, so a finished file never reads as not reached.
+            $runStopWrites->writeNow();
 
             // Mark the job as canceled in the database, its unreached files first.
             $taskJobLifecycleRepository->finalizeUnresolvedJobFiles($taskJobId, 'canceled')

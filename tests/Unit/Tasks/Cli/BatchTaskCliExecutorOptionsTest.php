@@ -148,6 +148,7 @@ final class BatchTaskCliExecutorOptionsTest extends TestCase
                 $logger,
                 $resultHandler,
                 self::createStub(DiscoveredFilesRecorder::class),
+                new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)),
             ),
             self::createStub(BatchTaskFinalizer::class),
             new TaskOptionApplier($runOptions, $taskRunOptions, self::createStub(\App\Library\Extensions\ExtensionGroupService::class)),

@@ -27,7 +27,7 @@ final class BatchProgressBridgeSignalTest extends TestCase
     {
         require dirname(__DIR__, 3) . '/Support/Tasks/CliSignalFunctions.php';
         $logger = new \Tests\Support\Logging\SpyLogger();
-        $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), self::createStub(TaskJobLifecycleRepository::class), self::createStub(MercurePublisher::class), $logger, new ResultHandler($logger), self::createStub(DiscoveredFilesRecorder::class));
+        $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), self::createStub(TaskJobLifecycleRepository::class), self::createStub(MercurePublisher::class), $logger, new ResultHandler($logger), self::createStub(DiscoveredFilesRecorder::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)));
         $level = ob_get_level();
         $bridge->register(42, 'test-task', ['/m']);
         try {
@@ -42,7 +42,10 @@ final class BatchProgressBridgeSignalTest extends TestCase
             [[SIGINT, $handler], [SIGTERM, $handler], [SIGINT, SIG_DFL], [SIGTERM, SIG_DFL]], null, $level,
         ], [CliSignalFunctions::$async, is_callable($handler), $installed, CliSignalFunctions::$handlers, (new ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge), ob_get_level()], 'signal-hooks');
     }
-    /** The signal handler exits its child process after recording an informational cancellation. */
+    /**
+     * The signal handler writes the results the run holds, then marks the files it did not reach,
+     * and exits its child process after recording an informational cancellation.
+     */
     public function testSignalCancellationProducesNoHealthEvent(): void
     {
         $root = dirname(__DIR__, 4);
@@ -55,7 +58,11 @@ final class BatchProgressBridgeSignalTest extends TestCase
                     $logger = new \Tests\Support\Logging\SpyLogger();
                     $jobs = self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class);
                     $jobs->method('markFinished')->willReturn(\App\Core\Models\Result::success());
-                    $jobs->method('finalizeUnresolvedJobFiles')->willReturn(\App\Core\Models\Result::successWithInt(0));
+                    $jobs->method('finalizeUnresolvedJobFiles')->willReturnCallback(static function () use ($logger): \App\Core\Models\Result {
+                        $logger->info('The files not reached are marked.');
+
+                        return \App\Core\Models\Result::successWithInt(0);
+                    });
                     $jobs->method('updateProgress')->willReturn(\App\Core\Models\Result::success());
                     $mercure = self::createStub(\App\Realtime\Mercure\MercurePublisher::class);
                     $mercure->method('publishTaskEvent')->willReturn(\App\Core\Models\Result::success());
@@ -63,7 +70,11 @@ final class BatchProgressBridgeSignalTest extends TestCase
                         new \App\Core\Utils\SystemMonotonicClock(), $jobs, $mercure, $logger,
                         new \App\Core\Utils\ResultHandler($logger),
                         self::createStub(\App\Tasks\Batch\Progress\DiscoveredFilesRecorder::class),
+                        $writes = new \App\Tasks\Batch\Progress\RunStopWrites($logger),
                     );
+                    $writes->hold(static function () use ($logger): void {
+                        $logger->info('The results the run held are written.');
+                    });
                     $bridge->register(42, 'test-task', ['/m']);
                     register_shutdown_function(static function () use ($logger): void {
                         fwrite(STDOUT, json_encode($logger->entries, JSON_THROW_ON_ERROR));
@@ -88,6 +99,8 @@ final class BatchProgressBridgeSignalTest extends TestCase
             $logger->log(\App\Core\Models\LogLevel::from($entry['level']), $entry['message']);
         }
         $this->assertNormalLog($logger, 'The task is being canceled after a stop signal.');
+        $info = $logger->messagesAt(\App\Core\Models\LogLevel::Info);
+        self::assertSame(['The results the run held are written.', 'The files not reached are marked.'], array_values(array_filter($info, static fn(string $line): bool => str_starts_with($line, 'The results') || str_starts_with($line, 'The files'))), 'the results the run held are written before its unreached files are marked');
         self::assertContains('Stop signal: SIGINT (Ctrl+C). Task run: 42.', $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
     }
 

@@ -54,6 +54,7 @@ final class BatchProgressBridgeTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             $this->recorder,
+            new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)),
         );
     }
 
@@ -78,6 +79,7 @@ final class BatchProgressBridgeTest extends TestCase
             self::createStub(LoggerInterface::class),
             self::createStub(ResultHandler::class),
             $this->recorder,
+            new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)),
         );
         $this->repo->expects(self::exactly(2))->method('updateProgress')->willReturn(Result::success());
         $this->publisher->method('publishTaskEvent')->willReturn(Result::success());
