@@ -29,6 +29,20 @@ use Tests\Support\Tasks\TaskKeys;
 
 /**
  * @phpstan-import-type StagedPageView from StagedFilesPresenter
+ * @phpstan-import-type StagedRowView from StagedFilesPresenter
+ * @phpstan-import-type StagedStandInView from StagedFilesPresenter
+ * @phpstan-type WholePageView array{
+ *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
+ *     installing: int,
+ *     pills: list<array{taskKey: string, label: string, icon: string, count: int}>,
+ *     needsLook: int,
+ *     runs: list<array{jobId: int, label: string, icon: string, trigger: string, startedAt: string, count: int}>,
+ *     filter: array{task: string, job: int, search: string, runLabel: string},
+ *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
+ *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
+ *     rows: list<StagedRowView>,
+ *     installingRows: list<StagedRowView>,
+ * }
  *
  * The Staged files page's view model: totals across every row, a pill per task and an entry
  * per run, the page of rows a filter matches, and each row's size change, parts and timeline.
@@ -340,13 +354,13 @@ final class StagedFilesPresenterTest extends TestCase
         $summary = self::assertSucceeded($table->waitingSummary([]));
         $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, []));
 
-        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0]['notes']);
-        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.'], $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: false)['rows'][0]['notes']);
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.'], self::whole($this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true))['rows'][0]['notes']);
+        self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, MLP FBA came first.'], self::whole($this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: false))['rows'][0]['notes']);
 
         // The same sentence as the reason a look is asked for stands once, named the same way.
         $table = self::tableHolding([new StagedOutput(1, 12, TaskKeys::of(ConvertToMp4::class), 41, '/movies/Film.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report, $report->details[0]->text)]);
         $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, []));
-        $row = $this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true)['rows'][0];
+        $row = self::whole($this->presenter()->present($summary, $page, [], [], $query, [], friendlyLabels: true))['rows'][0];
         self::assertSame(['Tabularr is unsure of the main track, because English, Audio 1, TrueHD came first.', []], [$row['reviewReason'], $row['notes']]);
     }
 
@@ -591,7 +605,7 @@ final class StagedFilesPresenterTest extends TestCase
      * @param array<int, TaskJob> $jobs
      * @param array<int, true> $accepted
      * @param array<int, true> $installing
-     * @return StagedPageView
+     * @return WholePageView
      */
     private function present(StagedFilesPresenter $presenter, array $rows, array $jobs = [], array $accepted = [], StagedFilesQuery $query = new StagedFilesQuery(), array $installing = []): array
     {
@@ -599,7 +613,36 @@ final class StagedFilesPresenterTest extends TestCase
         $summary = self::assertSucceeded($table->waitingSummary($installing));
         $page = self::assertSucceeded($table->waitingPage($query->filter(), $query->sort->order(), $query->descending, $query->page, $query->pageSize, $installing));
 
-        return $presenter->present($summary, $page, $jobs, $accepted, $query, $installing);
+        return self::whole($presenter->present($summary, $page, $jobs, $accepted, $query, $installing));
+    }
+
+    /**
+     * The page as the presenter drew it from whole rows, which a page read without the rows it
+     * already shows always is, so no row of it stands in for one the page keeps.
+     *
+     * @param StagedPageView $view
+     * @return WholePageView
+     */
+    private static function whole(array $view): array
+    {
+        return [...$view, 'rows' => self::wholeRows($view['rows']), 'installingRows' => self::wholeRows($view['installingRows'])];
+    }
+
+    /**
+     * @param list<StagedRowView|StagedStandInView> $rows
+     * @return list<StagedRowView>
+     */
+    private static function wholeRows(array $rows): array
+    {
+        $kept = [];
+        foreach ($rows as $row) {
+            if (isset($row['standIn'])) {
+                self::fail('A page read without the rows it shows holds no stand-in, but row ' . $row['id'] . ' is one.');
+            }
+            $kept[] = $row;
+        }
+
+        return $kept;
     }
 
     private function presenter(): StagedFilesPresenter
