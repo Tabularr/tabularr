@@ -9,6 +9,7 @@ use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainConnection;
 use App\Core\Database\SharedStrings;
 use App\Core\Database\SqliteConnection;
+use App\Core\Files\FileTypeService;
 
 /**
  * The current shape of the main library database: every table, column, index and idempotent
@@ -3776,19 +3777,6 @@ SQL;
         'media_files_first_mtime_inserted', 'media_files_first_mtime_updated', 'media_files_first_mtime_deleted',
     ];
 
-    /**
-     * The extensions of the files a line's live count counts, the video and audio extensions of
-     * {@see \App\Core\Files\FileTypeService::primaryMediaExtensions()} as they were when V372 shipped,
-     * so a later change to that map changes the triggers by a step of its own. A file with no
-     * extension counts too, as {@see \App\Library\Identity\MediaIdentityRepository::lineOf()} reads it.
-     */
-    public const array LIVE_FILE_COUNT_EXTENSIONS = [
-        'mkv', 'mp4', 'm4v', 'mov', 'avi', 'webm', 'wmv', 'wmx', 'asf', 'flv', 'f4v', 'ts', 'mts', 'm2ts', 'vob', 'mpg',
-        'mpeg', 'm2v', 'divx', 'xvid', 'rm', 'rmvb', '3gp', '3g2', 'ogv', 'dv',
-        'mp3', 'flac', 'aac', 'ogg', 'opus', 'wav', 'aiff', 'aif', 'alac', 'm4a', 'wma', 'mka', 'oga', 'ra', 'dts', 'ac3',
-        'eac3', 'truehd', 'wv', 'ape', 'mp2', 'mpc', 'spx', 'tak', 'ofr', 'm4b', 'aifc', 'dsf',
-    ];
-
     /** The names of the triggers {@see liveFileCountStatements()} creates. */
     public const array LIVE_FILE_COUNT_TRIGGERS = [
         'media_files_live_count_inserted', 'media_files_live_count_updated', 'media_files_live_count_deleted',
@@ -3807,11 +3795,17 @@ SQL;
      * to another line, or changes its extension between counted and not counted pays more than the
      * WHEN test.
      *
+     * A file counts while its row is live, on a line, and of one of `$extensions` or of none, as
+     * {@see \App\Library\Identity\MediaIdentityRepository::lineOf()} reads it. A new database counts
+     * the video and audio extensions of {@see FileTypeService::primaryMediaExtensions()}, and a step
+     * passes the list it shipped with.
+     *
+     * @param list<string>|null $extensions
      * @return list<string>
      */
-    public static function liveFileCountStatements(): array
+    public static function liveFileCountStatements(?array $extensions = null): array
     {
-        $live = self::liveMediaFileCondition(...);
+        $live = static fn(string $row): string => self::liveMediaFileCondition($row, $extensions);
 
         return [
             'CREATE TABLE IF NOT EXISTS media_item_live_files (
@@ -3851,15 +3845,16 @@ SQL;
      * Fills `media_item_live_files` for every line a database holds, as its triggers keep it, see
      * {@see liveFileCountStatements()}.
      *
+     * @param list<string>|null $extensions
      * @return list<string>
      */
-    public static function liveFileCountFillStatements(): array
+    public static function liveFileCountFillStatements(?array $extensions = null): array
     {
         return [
             'DELETE FROM media_item_live_files',
             'INSERT INTO media_item_live_files (media_item_id, live_files)
              SELECT /* bulk-read-allow: the step counts every live file once */ f.media_item_id, COUNT(*) FROM media_files f
-              WHERE ' . self::liveMediaFileCondition('f') . '
+              WHERE ' . self::liveMediaFileCondition('f', $extensions) . '
               GROUP BY f.media_item_id',
         ];
     }
@@ -3867,13 +3862,15 @@ SQL;
     /**
      * Whether the `media_files` row `$row` counts as a live video or audio file of its line, as 1 or
      * 0 and never null, so two rows compare with IS NOT.
+     *
+     * @param list<string>|null $extensions The extensions that count, the video and audio extensions Tabularr knows for null.
      */
-    public static function liveMediaFileCondition(string $row): string
+    public static function liveMediaFileCondition(string $row, ?array $extensions = null): string
     {
-        $extensions = "'" . implode("', '", self::LIVE_FILE_COUNT_EXTENSIONS) . "'";
+        $listed = "'" . implode("', '", $extensions ?? FileTypeService::primaryMediaExtensions()) . "'";
 
         return "(COALESCE({$row}.media_item_id IS NOT NULL AND {$row}.deleted_at IS NULL
-            AND ({$row}.file_extension = '' OR lower({$row}.file_extension) IN ({$extensions})), 0))";
+            AND ({$row}.file_extension = '' OR lower({$row}.file_extension) IN ({$listed})), 0))";
     }
 
     /**

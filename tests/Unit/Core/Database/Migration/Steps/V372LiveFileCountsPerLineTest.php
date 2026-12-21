@@ -110,7 +110,7 @@ final class V372LiveFileCountsPerLineTest extends TestCase
 
     public function testTheCountedExtensionsAreTheVideoAndAudioExtensionsTabularrKnows(): void
     {
-        self::assertSame(FileTypeService::primaryMediaExtensions(), CurrentSchema::LIVE_FILE_COUNT_EXTENSIONS, 'A change to the video and audio extensions needs a step that makes the triggers of the count again.');
+        self::assertSame(FileTypeService::primaryMediaExtensions(), V372LiveFileCountsPerLine::EXTENSIONS, 'A change to the video and audio extensions needs a step that makes the triggers of the count again.');
     }
 
     private function assertCountsAreTheLiveFiles(string $after): void
