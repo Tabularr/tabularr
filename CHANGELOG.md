@@ -1509,6 +1509,29 @@ All notable changes to this project are documented here. The format follows
   run was canceled", and now says "Canceled while the run was working on it", for a file, a season,
   or a title in every task. The Task Monitor counts it apart, in a line such as "1 file was canceled
   while the run was working on it", and the files the run never reached keep their own line.
+- **Tasks — Undo Move brings back the file a canceled move was in the middle of.** When Move Files
+  was canceled just after it moved a file out of your libraries, or into another library, the
+  library still listed the file at its old place, and Undo Move left it where the move had put it,
+  with a warning that Tabularr had no record of it. Undo Move now brings that file back with the
+  others, under its own record.
+- **Tasks — Undo Move of files moved out of a work folder makes no work folders.** While Tasks
+  Outside Libraries was on, Undo Move of a move out of a work folder added a work folder for each
+  folder it brought files back from. Undo Move now brings the files back into the work folder they
+  came from and adds no other work folder.
+- **Processing — A dialogue line that reads "- No." comes out of OCR as "- No.".** Tesseract reads
+  the No of a dialogue line in a large picture subtitle as a backslash and a bracket, as in
+  `= \[e}` or `= \\[o}`, and its dash as an equals sign. Convert Embedded Image-Based Subtitles to
+  SRT Files now writes such a line as `- No.`, in every language it reads, and an equals sign that
+  opens a line before a word as the dialogue dash. Fix Subtitle Files' Repair Text Errors repairs
+  the same misreading of No in English, French, Swedish, and Spanish subtitles, and New Subtitles'
+  Text errors counts it after the update. The full stop is a guess where the picture held a comma,
+  which a person who checks the subtitle sees.
+- **UI — A move, a rename, or the trash counts as a change in File History.** File History
+  listed a run that moved a file, renamed it, moved it to the trash, or brought it back as
+  *No Change*, hidden behind *Skipped*, while the task monitor's row of the same run said
+  *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
+  the API gives its state as `changed`. A run that read the file and changed nothing stays
+  *No Change*.
 - **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
   on another computer, did nothing on a Mac, where Option types another character, and could not be
   recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit

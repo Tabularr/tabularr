@@ -463,6 +463,88 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertSame('The files that task #9 moved are already back where they were.', $undone->getMessage());
     }
 
+    /**
+     * A move that was stopped after it took a file out of every library and before it closed the file's
+     * row left the row open at the old place. The undo has the row follow the file first, which closes
+     * it as a finished move does, and then brings the file back under it with the files still listed.
+     */
+    public function testAFileThatAStoppedMoveTookOutOfEveryLibraryComesBack(): void
+    {
+        // Whether the row has followed the file, which the library reads after it.
+        $library = new \ArrayObject(['followed' => false]);
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnMap(FileRowLookup::map([
+            ['/archive/Show/E01.mkv', null],
+            ['/tv2/Show/E02.mkv', ['id' => 42, 'media_item_id' => 8, 'deleted_at' => null]],
+        ]));
+        $files->method('findIdOfMovedFile')->willReturnCallback(static function (string $path) use ($library): Result {
+            return $library['followed'] === true && $path === '/tv/Show/E01.mkv' ? Result::successWithInt(41) : Result::success();
+        });
+        $rows = $this->createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::once())->method('follow')->with('/tv/Show/E01.mkv', '/archive/Show/E01.mkv')
+            ->willReturnCallback(static function () use ($library): MediaMutationFact {
+                $library['followed'] = true;
+
+                return MediaMutationFact::movedOutOfEveryLibrary(41, '/tv/Show/E01.mkv');
+            });
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/Show/E02.mkv', 'new_path' => '/tv2/Show/E02.mkv'],
+            ['old_path' => '/tv/Show/E01.mkv', 'new_path' => '/archive/Show/E01.mkv'],
+        ]];
+        // An open Media Table takes the row away from the old place until the file is back.
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects(self::once())->method('publishFileRemoved')->with(9, 41)->willReturn(Result::success());
+
+        $result = $this->launcher($job, $moves, $files, $handler, [], $rows, $publisher)->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([
+            ['media_file_id' => 41, 'returning' => true, 'path' => '/archive/Show/E01.mkv', 'new_path' => '/tv/Show/E01.mkv'],
+            ['media_file_id' => 42, 'path' => '/tv2/Show/E02.mkv', 'new_path' => '/tv/Show/E02.mkv'],
+        ], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
+    }
+
+    /**
+     * A move into another library that was stopped before it wrote the file's row down left the row at the
+     * old place. The row follows the file to its new place, and the undo takes the file back under it.
+     */
+    public function testAFileThatAStoppedMoveTookToAnotherLibraryComesBack(): void
+    {
+        // Whether the row has followed the file, which the library reads after it.
+        $library = new \ArrayObject(['followed' => false]);
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturnCallback(FileRowLookup::answering(
+            static function (string $path) use ($library): ?array {
+                return $library['followed'] === true && $path === '/tv2/Show/E01.mkv' ? ['id' => 43, 'media_item_id' => 8, 'deleted_at' => null] : null;
+            },
+        ));
+        $files->method('findIdOfMovedFile')->willReturn(Result::success());
+        $rows = $this->createMock(StoppedMoveLibraryRows::class);
+        $rows->expects(self::once())->method('follow')->with('/tv/Show/E01.mkv', '/tv2/Show/E01.mkv')
+            ->willReturnCallback(static function () use ($library): MediaMutationFact {
+                $library['followed'] = true;
+
+                return MediaMutationFact::independentAdded(43);
+            });
+        $handler = $this->createMock(TaskHandler::class);
+        $handler->expects(self::once())->method('launch')->with(self::callback(static fn(array $launch): bool => Cast::toStringKeyedArray($launch['plan'] ?? null)['entries'] === [['media_file_id' => 43, 'path' => '/tv2/Show/E01.mkv', 'new_path' => '/tv/Show/E01.mkv']]))
+            ->willReturn(Result::successWithArray([]));
+        $job = $this->job(['task_key' => TaskKeys::of(MoveFiles::class)]);
+
+        $publisher = $this->createMock(MercurePublisher::class);
+        $publisher->expects(self::once())->method('publishFileInserted')->with(9, 43)->willReturn(Result::success());
+
+        self::assertTrue($this->launcher($job, [RenameMoveList::LIST_KEY => [['old_path' => '/tv/Show/E01.mkv', 'new_path' => '/tv2/Show/E01.mkv']]], $files, $handler, [], $rows, $publisher)->launch(9)->isSuccess());
+    }
+
     public function testAnUndoOfMoveFilesWithoutAnyRecordSaysWhyItCannot(): void
     {
         $files = self::createStub(MediaFileRepository::class);
