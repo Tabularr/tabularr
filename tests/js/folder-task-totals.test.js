@@ -17,7 +17,7 @@ vi.mock('app/json-request', () => ({requestJson: vi.fn()}));
 vi.mock('app/media-grid', () => ({getMediaGrid: () => grid, onMediaGrid: () => () => {}}));
 
 const {requestJson} = await import('app/json-request');
-const {noteFolderTaskJobProgress, renderFolderTaskTotals, runShowsFolderTotals, runsWithoutFiles, trackFolderTaskJob, trackedJobs} = await import('app/folder-task-totals');
+const {initFolderTaskTotals, noteFolderTaskJobProgress, renderFolderTaskTotals, runShowsFolderTotals, runsWithoutFiles, trackFolderTaskJob, trackedJobs} = await import('app/folder-task-totals');
 
 /** A grid holding two folder rows of the folder view, or tree rows when the view is "tree". */
 function table(view = 'folder', paths = ['/media/Show/Season 01', '/media/Show/Season 02']) {
@@ -208,6 +208,26 @@ describe('folder task totals', () => {
         trackFolderTaskJob('47');
         await settle();
         expect(runShowsFolderTotals(47)).toBe(false);
+    });
+
+    /** The hub replays nothing a tab missed while its connection was down, the run's end included. */
+    it('asks each followed run again when live updates open, and learns of an end it missed', async () => {
+        table();
+        initFolderTaskTotals();
+        requestJson.mockResolvedValue(answer({'/media/Show/Season 01': {total: 3, finished: 1, failed: 0}}));
+        trackFolderTaskJob('48');
+        await settle();
+        expect(runShowsFolderTotals(48)).toBe(true);
+
+        requestJson.mockReset();
+        requestJson.mockResolvedValue(answer({'/media/Show/Season 01': {total: 3, finished: 3, failed: 0}}, {active: false}));
+        await vi.advanceTimersByTimeAsync(2000);
+        expect(requestJson).not.toHaveBeenCalled();
+        document.body.dispatchEvent(new CustomEvent('live-updates-opened', {bubbles: true}));
+        await settle();
+        expect(requestJson).toHaveBeenCalledTimes(1);
+        expect(runShowsFolderTotals(48)).toBe(false);
+        expect(badge('/media/Show/Season 01')).not.toBeNull();
     });
 
     it('stops asking for a run too large to total', async () => {

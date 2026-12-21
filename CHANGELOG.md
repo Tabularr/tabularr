@@ -1478,6 +1478,12 @@ All notable changes to this project are documented here. The format follows
 - **UI — The selection bar of Title Tags works on a full page of 500 links.** A connection's Imported list
   sent two values for each checked link, so with every link of a 500 row page checked, Set Group,
   Set Appearance, Archive, and Direction were refused. Each action now sends only the values it reads.
+- **UI — A tab whose live updates were down shows the new file names.** A tab that lost its
+  live connection while a rename, a move, or a task ran kept the files' old names, the task's queued and
+  running marks on its rows, and the folder totals as they were, until the page was loaded again, because
+  nothing replays what a tab missed. When the connection comes back, the table now reads its rows again,
+  the rows of a task that ended meanwhile show how it ended, and the folders ask for their totals again.
+  A page loaded while a task works also reads its rows once more as soon as its live updates open.
 - **Performance — A rename asks Sonarr and Radarr for each title twice.** A run that renamed files read
   the series or the movie of each title four times, to keep the files' details, for the library scan,
   to give the details back, and to read the title into the library. It now reads it once before the files

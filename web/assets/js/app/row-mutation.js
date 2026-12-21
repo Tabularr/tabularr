@@ -95,6 +95,8 @@ const gridPending = {
     gone: new Set(),
     /** Whether a row came that no held row names, which a list grid finds only by a reload. */
     inserted: false,
+    /** Whether every row on screen is read again, as after live updates open, on a list grid too. */
+    reread: false,
     /** Every file the burst names, which the media panel reads to tell whether its row changed. @type {Set<number>} */
     named: new Set(),
     /** The file that replaced each file, by the file it replaced. @type {Map<number, number>} */
@@ -119,6 +121,10 @@ const gridPending = {
  * @param {import("app/media-grid").MediaGrid} grid
  */
 function bindGridFlashes(grid) {
+    if (rereadNextGrid) {
+        rereadNextGrid = false;
+        scheduleGridMutation({reread: true});
+    }
     grid.onRows((rows) => {
         // Rows drawn under the empty state stay hidden behind it, so the table is fetched.
         if (fetchTableIfRowsArrivedUnderEmptyOverlay(rows.length)) {
@@ -146,15 +152,39 @@ function bindGridFlashes(grid) {
     });
 }
 
-/** Flashes the grid's rows, and starts its executor on every grid the page builds. */
+/** Whether the table reads its rows again each time live updates open. */
+let rereadsOnOpen = false;
+
+/** Whether live updates opened before the grid was built, so the next grid reads its rows again. */
+let rereadNextGrid = false;
+
+/**
+ * Flashes the grid's rows, and starts its executor on every grid the page builds. Each time live
+ * updates open, the first time included, the rows on screen are read again, because the hub
+ * replays nothing a tab missed while its connection was down or before its topics reached the
+ * hub, so a rename that ended then left the table with the files' old names. A page's first block
+ * comes in its own HTML, which the server read before the page's live updates opened, and they
+ * usually open before the grid is built from it, so then the grid reads its rows again once it is
+ * built. A grid built later comes from a request sent while live updates are open.
+ */
 export function initGridRowMutations() {
     onMediaGrid(bindGridFlashes);
+    if (!rereadsOnOpen) {
+        rereadsOnOpen = true;
+        document.addEventListener("live-updates-opened", () => {
+            if (getMediaGrid()) {
+                scheduleGridMutation({reread: true});
+            } else {
+                rereadNextGrid = true;
+            }
+        });
+    }
 }
 
 /**
  * Gathers a change for the grid's next pass, which runs once a burst goes quiet.
  *
- * @param {{replace?: number[], gone?: number[], move?: {id: number, run: number, left: string, arrived: string}, inserted?: boolean, reload?: boolean, flash?: number[]}} change
+ * @param {{replace?: number[], gone?: number[], move?: {id: number, run: number, left: string, arrived: string}, inserted?: boolean, reload?: boolean, reread?: boolean, flash?: number[]}} change
  */
 function scheduleGridMutation(change) {
     const now = performance.now();
@@ -177,6 +207,7 @@ function scheduleGridMutation(change) {
         gridPending.flash.set(id, now);
     }
     gridPending.reload = gridPending.reload || Boolean(change.reload);
+    gridPending.reread = gridPending.reread || Boolean(change.reread);
     window.clearTimeout(gridPending.timer);
     gridPending.timer = window.setTimeout(runGridMutations, GRID_MUTATION_DEBOUNCE_MS);
 }
@@ -193,7 +224,8 @@ function runGridMutations() {
     const replace = [...gridPending.replace];
     const gone = [...gridPending.gone];
     const inserted = gridPending.inserted;
-    let reload = gridPending.reload;
+    const reread = gridPending.reread;
+    let reload = gridPending.reload || reread;
     const moves = gridPending.moves;
     const leftFolders = foldersAndAbove(moves.map((move) => move.left).filter((folder) => folder !== ""));
     const redrawn = {ids: new Set(gridPending.named), replacedBy: new Map(gridPending.replacedBy), leftFolders};
@@ -202,6 +234,7 @@ function runGridMutations() {
     gridPending.named.clear();
     gridPending.replacedBy.clear();
     gridPending.inserted = false;
+    gridPending.reread = false;
     gridPending.moves = [];
     gridPending.reload = false;
     if (!grid) {
@@ -217,7 +250,7 @@ function runGridMutations() {
     const heldIds = new Set([...taken].map((move) => move.id));
     const went = gone.filter((id) => !heldIds.has(id));
     if (grid.listMode) {
-        runListGridMutations(grid, held, replace, went, left, inserted);
+        runListGridMutations(grid, held, replace, went, left, inserted || reread);
         return;
     }
     reload = reload || went.length > 0 || left.length > 0;
@@ -300,7 +333,7 @@ function foldersOfMoves(moves) {
  * @param {number[]} replace
  * @param {number[]} gone
  * @param {{id: number, left: string, arrived: string}[]} moves
- * @param {boolean} inserted
+ * @param {boolean} inserted whether a row came, or every row is read again, which a reload finds
  */
 function runListGridMutations(grid, held, replace, gone, moves, inserted) {
     const changed = replace.filter((id) => held.has(String(id)));
