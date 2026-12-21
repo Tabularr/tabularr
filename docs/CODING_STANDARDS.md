@@ -956,6 +956,16 @@ step. `MediaPageRequestBudgetTest` holds the files a page fetches before it runs
   which sends its fields as JSON in the shape PHP parses a form into, because PHP keeps only the
   first 1,000 fields of a form post. `loadCtxDialog()` posts a dialog's selection to the dialog's
   `/open` route this way, and its server side is `Router::getWithPostedQuery()`.
+- An answer that names the files, folders, or titles a selection acted on carries them in its
+  body and never in a header, because a proxy in front of Tabularr refuses an answer whose
+  headers pass its buffer, from about 50 files behind nginx with its default buffer, and a
+  browser refuses one past 256 KB. `JsonResponseHeader::withRowsInBody()` writes such an answer:
+  its `HX-Trigger-After-Swap` names the event with only what does not grow with the rows, such
+  as the job ID and a count, its body holds the lists as JSON keyed by event, and its
+  `X-Trigger-Body` header names those events. `app/htmx-trigger-body` adds the rows to each
+  event's detail before any listener reads it and swaps nothing from the body, and a caller
+  that posts with `fetch` reads them with `detailWithRows()`. Bulk Rename, Move to Folder, Move
+  to Trash, and the save of Metadata Choices answer this way.
 - A JSON request goes through `requestJson()` from `app/json-request`, which never throws. It
   answers `{ok, data, message, status}`, with the endpoint's payload on success. A non-2xx, a
   body that is not JSON, `{ok: false}` and a network failure all answer `ok: false`, the message
