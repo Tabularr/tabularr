@@ -88,6 +88,7 @@ final class Mp4TrackLanguagesTest extends TestCase
 
         $prepared = (new Mp4TrackLanguages(new LanguageUtils(), $probe))->prepare($command, '/media/a.mov', 'mov');
 
+        self::assertTrue($prepared->isSuccess());
         self::assertSame(
             ['ffmpeg', '-i', '/media/a.mov', '-metadata:s:1', 'language=ger', '-metadata:s:3', 'language=chi', '-map', '0', 'out.mov'],
             $prepared->getValue()->argv(),
