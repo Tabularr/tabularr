@@ -1487,7 +1487,7 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
   file showed two lines in the file's File History, the change, such as "Checksum recorded", and
-  "No Change" beside it, both with the run's sentence, and its database kept a row for each. It now
+  "Changed" below it, both with the run's sentence, and its database kept a row for each. It now
   keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
