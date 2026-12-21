@@ -124,7 +124,7 @@ final class PinnedRuntimeDownloadTest extends TestCase
         }
         // The downloaders are replaced, so both addresses are named and neither is asked.
         $mac = $this->runMac(['curl() { return 6; }', 'export -f curl']);
-        // A pin that waits for GitHub's macOS build names no file, and the fetch says why and asks nobody.
+        // A pin that waits for a Mac's build names no file, and the fetch says why and asks nobody.
         if (isset($pin['macos']['pending'])) {
             self::assertIsString($pin['macos']['pending']);
             self::assertStringContainsString('deploy/frankenphp.json pins no macOS runtime for FrankenPHP ' . $pin['version'] . ' yet. ' . $pin['macos']['pending'], $mac['text']);

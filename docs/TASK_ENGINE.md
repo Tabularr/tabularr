@@ -1068,9 +1068,9 @@ process tree, and the job is finalized `canceled` when no live worker remains. O
 it first sends the worker `RunStopSignal::number()`, SIGUSR1, and waits up to
 `TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end, because the worker's handler,
 `RunStopSignal`, writes the results the run holds through `RunStopWrites::writeNow()` and then ends
-the worker as SIGTERM would. FrankenPHP keeps SIGUSR1 off its own threads, so a PHP handler of it
-runs, where a handler of SIGINT or SIGTERM crashes the bundled runtime's `php-cli` when one of
-FrankenPHP's threads takes the signal. `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
+the worker as SIGTERM would. The same handler takes SIGTERM, which a stop of Tabularr's service
+sends the worker, so a service stop also keeps every file the run finished. FrankenPHP's own threads take SIGINT and SIGTERM, and the bundled runtime's pcntl patch passes them
+to the PHP thread, where the handler runs (docs/PACKAGING.md "The Linux build"). `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
 the process never commits because it ends, so the results and the run's end are written on their
 own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
 `writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run

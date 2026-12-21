@@ -482,6 +482,10 @@ services:
                 # The connection probes are built over every module's real port services, so
                 # a probe test reaches each type's own request rather than a double of it.
                 - Tests\Support\Connections\ConnectionPorts
+                # ServarrSyncGraph builds the media manager sync with its real reconcile and adapters
+                # over the clients and repositories a test hands it, so each double reaches the part
+                # that uses it, as the container wires them.
+                - Tests\Support\Connections\ServarrSyncGraph
                 # LineageSplits runs the real FileLineageSplit over a database file in a child process,
                 # because the heap a schema step's split takes under a memory_limit is what its test measures.
                 - Tests\Support\Migration\LineageSplits
