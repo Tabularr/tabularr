@@ -10,6 +10,7 @@ use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\BeforeEpisodeOrderGroups;
 use Tests\Support\BeforeTitleHistory;
 use Tests\Support\Database\ChangeCountsBeforeV279;
+use Tests\Support\Database\EpisodeMapBeforeV372;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\NamesBeforeTableFamilies;
 
@@ -30,6 +31,8 @@ final class V210EpisodeOrdersTest extends LibraryMutationDatabaseTest
         // The index V285 widened holds columns this step adds, so it goes back to its shape of V92.
         $this->exec('DROP INDEX idx_mediaserver_entries_media_entry');
         $this->exec('CREATE INDEX idx_mediaserver_entries_media_entry ON mediaserver_entries(media_entry_id)');
+        // The step was written against the provider row that held the episode map's counts until V372.
+        EpisodeMapBeforeV372::main($this->db);
         foreach (CurrentSchema::EPISODE_ORDER_COLUMNS as $table => $columns) {
             foreach (array_keys($columns) as $column) {
                 $this->exec('ALTER TABLE ' . $table . ' DROP COLUMN ' . $column);

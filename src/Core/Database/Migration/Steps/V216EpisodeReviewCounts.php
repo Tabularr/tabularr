@@ -22,22 +22,6 @@ use App\Core\Models\Result;
  */
 final class V216EpisodeReviewCounts implements MigrationStep
 {
-    /**
-     * The columns this step adds, copied from {@see CurrentSchema::EPISODE_REVIEW_COLUMNS} when
-     * V372EpisodeMapTitles moved `episodes_to_review` to a table of its own, so this step still adds
-     * it to the provider row, where this step and the ones after it read it.
-     *
-     * @var array<string, array<string, string>>
-     */
-    private const array COLUMNS = [
-        'metadataprovider_titles' => [
-            'episodes_to_review' => 'INTEGER',
-        ],
-        'mediaserver_entries' => [
-            'shown_episode_event_id' => 'TEXT',
-        ],
-    ];
-
     public function targetVersion(): int
     {
         return 216;
@@ -51,7 +35,7 @@ final class V216EpisodeReviewCounts implements MigrationStep
     /** @return Result<null> */
     public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
     {
-        foreach (self::COLUMNS as $table => $columns) {
+        foreach (CurrentSchema::EPISODE_REVIEW_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
                 $ddl->addColumnIfMissing($table, $column, $definition);
             }

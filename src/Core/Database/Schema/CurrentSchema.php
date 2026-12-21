@@ -1423,7 +1423,7 @@ final class CurrentSchema
             }
         }
         foreach ([self::METADATA_PROVIDER_EPISODE_MAP_COLUMNS, self::METADATA_PROVIDER_PLOT_COLUMNS, self::METADATA_PROVIDER_FACT_COLUMNS] as $tables) {
-            foreach ($tables as $table => $columns) {
+            foreach (self::withoutMovedColumns($tables) as $table => $columns) {
                 foreach ($columns as $column => $definition) {
                     $this->ddl->addColumnIfMissing($table, $column, $definition);
                 }
@@ -1459,7 +1459,7 @@ final class CurrentSchema
         // Whether a media server item matched another work. See MediaServerAnotherWork.
         $this->ddl->addColumnIfMissing('mediaserver_titles', 'matched_another_work', self::MEDIASERVER_MATCHED_ANOTHER_WORK);
         foreach ([self::MEDIA_SERVER_EPISODE_COLUMNS, self::EPISODE_ORDER_COLUMNS, self::EPISODE_REVIEW_COLUMNS, self::NEXT_EPISODE_COLUMNS] as $tables) {
-            foreach ($tables as $table => $columns) {
+            foreach (self::withoutMovedColumns($tables) as $table => $columns) {
                 foreach ($columns as $column => $definition) {
                     $this->ddl->addColumnIfMissing($table, $column, $definition);
                 }
@@ -1593,7 +1593,9 @@ final class CurrentSchema
         $this->ddl->addColumnIfMissing('mediaserver_titles', 'episode_order_read_at', self::MEDIASERVER_TITLE_EPISODE_ORDER_READ_AT);
         // How many of the files at another number are specials in each order. See V311EpisodeTitleMatches.
         foreach (self::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
-            $this->ddl->addColumnIfMissing($table, $column, 'INTEGER');
+            if (!self::moved($table, $column)) {
+                $this->ddl->addColumnIfMissing($table, $column, 'INTEGER');
+            }
         }
         // The answer a person gave for a file Sonarr manages, set aside. See V322SetAsideEpisodeAnswers.
         $this->ddl->addColumnIfMissing('metadataprovider_entry_matches', 'set_aside_answer_json', self::SET_ASIDE_ANSWER);
@@ -1822,6 +1824,30 @@ final class CurrentSchema
             ),
             $trigger('connection_deleted', 'DELETE', 'connections', '', $markAll),
         ];
+    }
+
+    /**
+     * The columns of `$tables`, a constant that steps add their columns from, without the episode
+     * map's columns that V372EpisodeMapTitles moved from `metadataprovider_titles` into
+     * {@see EPISODE_MAP_TITLES}. The steps that shipped add them still, because the steps after them
+     * read them there, and a fresh database and the sweep after an update leave them out.
+     *
+     * @param array<string, array<string, string>> $tables
+     * @return array<string, array<string, string>>
+     */
+    private static function withoutMovedColumns(array $tables): array
+    {
+        foreach ($tables as $table => $columns) {
+            $tables[$table] = array_filter($columns, static fn(string $column): bool => !self::moved($table, $column), ARRAY_FILTER_USE_KEY);
+        }
+
+        return $tables;
+    }
+
+    /** Whether `$column` of `$table` is one V372EpisodeMapTitles moved into {@see EPISODE_MAP_TITLES}. */
+    private static function moved(string $table, string $column): bool
+    {
+        return $table === 'metadataprovider_titles' && in_array($column, self::EPISODE_MAP_TITLE_COLUMNS, true);
     }
 
     /**
@@ -4455,12 +4481,12 @@ SQL;
 
     /**
      * The column of each table that keeps how many of an order's files at another number are
-     * episodes the order lists only among its specials, null while the order is not counted. The
-     * order a provider row's episodes were fetched in keeps it in {@see EPISODE_MAP_TITLES}.
+     * episodes the order lists only among its specials, null while the order is not counted.
      *
      * @var array<string, string>
      */
     public const array EPISODE_ORDER_SPECIALS_COLUMNS = [
+        'metadataprovider_titles'         => 'episodes_at_special',
         'metadataprovider_episode_orders' => 'at_special',
     ];
 
@@ -4502,13 +4528,20 @@ SQL;
     ];
 
     /**
-     * What the episode map keeps beside a provider's seasons, by table: whether the files of a
-     * season's number are its episodes. What it counts for a provider row is in
-     * {@see EPISODE_MAP_TITLES}. See docs/METADATA_PROVIDERS.md "The episode map".
+     * What the episode map counts and keeps beside its rows, by table. A title row counts the
+     * files that stand at their own number in its order, at another, and on no episode, and holds
+     * the key of what the map was last built from. A season row says whether the files of its
+     * number are its episodes. See docs/METADATA_PROVIDERS.md "The episode map".
      *
      * @var array<string, array<string, string>>
      */
     public const array METADATA_PROVIDER_EPISODE_MAP_COLUMNS = [
+        'metadataprovider_titles' => [
+            'episodes_at_number'    => 'INTEGER',
+            'episodes_at_another'   => 'INTEGER',
+            'episodes_without_match' => 'INTEGER',
+            'episode_map_key'       => 'TEXT',
+        ],
         'metadataprovider_volumes' => [
             'joined' => 'INTEGER NOT NULL DEFAULT 0 CHECK (joined IN (0, 1))',
         ],
@@ -4545,7 +4578,8 @@ SQL;
 
     /**
      * What the Episode Matching and Media Server Episodes areas of Metadata Matches read, by table.
-     * `episode_lists_fetched_at` is when a title's other orders were fetched.
+     * `episode_lists_fetched_at` is when a title's other orders were fetched, and
+     * `newest_episode_fits` says whether its newest file stands at its own number.
      * `remote_episode_orders_json` holds the orders a media server offers for a show, Plex, Jellyfin, or
      * Emby alike, in the shape `ShowOrder::listJson()` writes. `shown_episode` says that a media server
      * shows another episode than the file holds, or none.
@@ -4555,6 +4589,7 @@ SQL;
     public const array EPISODE_ORDER_COLUMNS = [
         'metadataprovider_titles' => [
             'episode_lists_fetched_at' => 'TEXT',
+            'newest_episode_fits'      => 'INTEGER CHECK (newest_episode_fits IN (0, 1))',
         ],
         'metadataprovider_title_choices' => [
             'episode_orders_hidden_at' => 'TEXT',
@@ -4571,12 +4606,16 @@ SQL;
     ];
 
     /**
-     * `shown_episode_event_id` is the event that names a file a media server shows wrong, from
-     * before the event is kept until it is.
+     * `episodes_to_review` counts a series' files whose episode a person has to judge, null until
+     * they are counted. `shown_episode_event_id` is the event that names a file a media server shows
+     * wrong, from before the event is kept until it is.
      *
      * @var array<string, array<string, string>>
      */
     public const array EPISODE_REVIEW_COLUMNS = [
+        'metadataprovider_titles' => [
+            'episodes_to_review' => 'INTEGER',
+        ],
         'mediaserver_entries' => [
             'shown_episode_event_id' => 'TEXT',
         ],
@@ -4970,7 +5009,15 @@ END',
      * whose episode a person has to judge, `newest_episode_fits` says whether the newest file stands
      * at its own number, and `episode_map_key` is the key of what the map was last built from. A
      * provider row the map has not counted has no row. See docs/METADATA_PROVIDERS.md "The episode map".
+     *
+     * @var list<string>
      */
+    public const array EPISODE_MAP_TITLE_COLUMNS = [
+        'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special',
+        'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key',
+    ];
+
+    /** The table of {@see EPISODE_MAP_TITLE_COLUMNS}, one row per counted provider row. */
     public const string EPISODE_MAP_TITLES = 'CREATE TABLE IF NOT EXISTS metadataprovider_episode_map_titles (
         provider_title_id INTEGER PRIMARY KEY REFERENCES metadataprovider_titles(id) ON DELETE CASCADE,
         episodes_fit INTEGER CHECK (episodes_fit IN (0, 1)),

@@ -24,25 +24,6 @@ use App\Core\Models\Result;
  */
 final class V203EpisodeMap implements MigrationStep
 {
-    /**
-     * The columns this step adds, copied from {@see CurrentSchema::METADATA_PROVIDER_EPISODE_MAP_COLUMNS}
-     * when the step shipped, so the provider row's columns that V372EpisodeMapTitles later moved to a
-     * table of their own are still added here, where the steps after this one read them.
-     *
-     * @var array<string, array<string, string>>
-     */
-    private const array COLUMNS = [
-        'metadataprovider_titles' => [
-            'episodes_at_number'     => 'INTEGER',
-            'episodes_at_another'    => 'INTEGER',
-            'episodes_without_match' => 'INTEGER',
-            'episode_map_key'        => 'TEXT',
-        ],
-        'metadataprovider_volumes' => [
-            'joined' => 'INTEGER NOT NULL DEFAULT 0 CHECK (joined IN (0, 1))',
-        ],
-    ];
-
     public function targetVersion(): int
     {
         return 203;
@@ -56,7 +37,7 @@ final class V203EpisodeMap implements MigrationStep
     /** @return Result<null> */
     public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
     {
-        foreach (self::COLUMNS as $table => $columns) {
+        foreach (CurrentSchema::METADATA_PROVIDER_EPISODE_MAP_COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
                 $ddl->addColumnIfMissing($table, $column, $definition);
             }
