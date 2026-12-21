@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
-use App\Core\Files\FolderListing;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
@@ -229,27 +228,18 @@ class StoppedRunLists
         $moved = [];
         $followed = [];
         foreach ($titleFolders as $folder) {
-            $isThere = $this->isFolderListed($folder['new_path']);
-            $hasLeft = !$this->isFolderListed($folder['old_path']);
-            if ($isThere && $hasLeft) {
+            $made = RenameMoveList::folderMoveOnDisk($folder);
+            if ($made === true) {
                 $moved[] = $folder;
                 if ($this->titleFolders->follow($folder['old_path'], $folder['new_path'])) {
                     $followed[$folder['old_path']] = $folder['new_path'];
                 }
-            } elseif (!$isThere && !$hasLeft) {
+            } elseif ($made === false) {
                 $this->runRecord->takeBackFolder($jobId, $folder['old_path'], $folder['new_path']);
             }
         }
 
         return [$moved, $followed];
-    }
-
-    /** Whether the folder above `$folder` lists a folder by exactly its name, so a name another letter case of it answers for does not count. */
-    private function isFolderListed(string $folder): bool
-    {
-        $entries = is_dir(WindowsLongPath::forPhp($folder)) ? @FolderListing::scan(WindowsLongPath::forPhp(dirname($folder))) : false;
-
-        return $entries !== false && in_array(basename($folder), $entries, true);
     }
 
     /**

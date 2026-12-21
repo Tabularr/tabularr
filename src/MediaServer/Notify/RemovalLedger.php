@@ -18,6 +18,9 @@ namespace App\MediaServer\Notify;
  * title folder the file leaves and the one it goes to, until {@see movesTold()} names either folder.
  * {@see planned()} writes the moves of a batch of files before the first of them moves, each with the
  * files that go with it, so a move none of whose files left its old path is owed nothing.
+ * A title folder whose files the run changed in place is owed from {@see changedInPlace()}, written once the
+ * first of its files changed, until {@see movesTold()} names it, so a run stopped before it finished the title
+ * still has the title asked about.
  * A request is written down as sent once it left. What a run was stopped in the middle of is
  * therefore asked for again, because a library scan asked for twice changes nothing and one never
  * asked for leaves what was removed or moved listed where it was.
@@ -35,6 +38,7 @@ final class RemovalLedger
     private const string RECORDS_KEPT = 'F';
     private const string PLANNED = 'P';
     private const string PLANNED_FILE = 'W';
+    private const string CHANGED = 'C';
     private const string YES = '1';
 
     /** @param resource $handle open for reading and writing, and locked by this process */
@@ -94,6 +98,16 @@ final class RemovalLedger
     }
 
     /**
+     * The run changed files of this title folder in place, as a conversion or a subtitle fix does, and asks
+     * about the title once it is done with all its files. `$asksMediaManagers` says the finished run would ask
+     * Sonarr or Radarr to rescan it.
+     */
+    public function changedInPlace(string $titleFolder, bool $asksMediaManagers): void
+    {
+        $this->append(self::CHANGED, [$titleFolder, $asksMediaManagers ? self::YES : '0']);
+    }
+
+    /**
      * The run asked about these title folders, so the moves out of or into each of them are told.
      *
      * @param list<string> $titleFolders
@@ -148,6 +162,8 @@ final class RemovalLedger
         $rescannedElsewhere = [];
         /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $moves */
         $moves = [];
+        /** @var array<string, bool> $changes The title folders changed in place and not told, with whether Sonarr and Radarr are owed a rescan. */
+        $changes = [];
         /** @var array<string, list<array{string, string}>> $plannedFiles The files of each move only {@see planned()} wrote down. */
         $plannedFiles = [];
         $planned = null;
@@ -192,6 +208,9 @@ final class RemovalLedger
                     $moves[$key] = $move;
                 }
             }
+            if ($kind === self::CHANGED && count($fields) === 2) {
+                $changes[$fields[0]] = ($changes[$fields[0]] ?? false) || $fields[1] === self::YES;
+            }
             if ($kind === self::RECORDS_KEPT) {
                 $rescannedElsewhere += array_fill_keys($fields, true);
             }
@@ -202,10 +221,14 @@ final class RemovalLedger
                         $moves[$key]['asksMediaManagers'] = false;
                     }
                 }
+                foreach (array_keys(array_intersect_key($changes, $toldFolders)) as $folder) {
+                    $changes[$folder] = false;
+                }
             }
             if ($kind === self::MOVES_TOLD) {
                 $toldFolders = array_flip($fields);
                 $moves = array_filter($moves, static fn(array $move): bool => !isset($toldFolders[$move['from']]) && !isset($toldFolders[$move['to']]));
+                $changes = array_diff_key($changes, $toldFolders);
             }
             if ($kind === self::TOLD) {
                 $untold = array_diff_key($untold, array_flip($fields));
@@ -223,7 +246,12 @@ final class RemovalLedger
             }
         }
 
-        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves), $rescannedElsewhere, $plannedFiles);
+        $untoldChanges = [];
+        foreach ($changes as $folder => $asksMediaManagers) {
+            $untoldChanges[] = ['folder' => (string) $folder, 'asksMediaManagers' => $asksMediaManagers];
+        }
+
+        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves), $rescannedElsewhere, $plannedFiles, $untoldChanges);
     }
 
     /** Nothing is owed any more. The file goes, and one that cannot is empty. */

@@ -453,6 +453,44 @@ final class GroupCompletionTrackerTest extends TestCase
         $tracker->markGroupFileDone($b, false, []);
     }
 
+    /**
+     * A run stopped between two seasons of a series asks about the series at its end with the files of the
+     * first season it changed, as the series' completion would have, and asks about nothing for a title it
+     * changed nothing in. The first changed file of each title writes the title down once for a run that is
+     * ended with its process before its end, see MediaServerNotifier::changingInPlace().
+     */
+    public function testARunStoppedBetweenTwoSeasonsAsksAboutTheSeriesItChangedAtItsEnd(): void
+    {
+        $asked = [];
+        $written = [];
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('afterInPlaceChange')->willReturnCallback(static function (array $paths, bool $managers, bool $servers, array $files) use (&$asked): void {
+            $asked[] = [$paths, $managers, $servers, $files];
+        });
+        $broadcaster->method('changingInPlace')->willReturnCallback(static function (string $path) use (&$written): void {
+            $written[] = $path;
+        });
+        $tracker = $this->tracker($broadcaster);
+        $files = ['/lib/ShowA/S01/e01.mkv', '/lib/ShowA/S01/e02.mkv', '/lib/ShowA/S02/e01.mkv', '/lib/ShowA/S02/e02.mkv', '/lib/ShowB/S01/e01.mkv', '/lib/ShowB/S01/e02.mkv'];
+        $tracker->buildGroupIndex($files);
+        $items = [];
+        foreach ($files as $file) {
+            $items[$file] = $this->item($file);
+            $tracker->stampGroupIds($items[$file], $file);
+        }
+        // The first season of ShowA is changed, the run stops in its second, and ShowB is checked and left as it was.
+        $tracker->markGroupFileDone($items[$files[0]], true, []);
+        $tracker->markGroupFileDone($items[$files[1]], true, []);
+        $tracker->markGroupFileDone($items[$files[4]], false, []);
+        self::assertSame([], $asked, 'nothing is asked before the run ends');
+        self::assertSame(['/lib/ShowA/S01/e01.mkv'], $written, 'the series is written down once, with its first changed file');
+
+        $tracker->askAboutUnfinishedTitles();
+        $tracker->askAboutUnfinishedTitles();
+
+        self::assertSame([[['/lib/ShowA'], true, true, ['/lib/ShowA/S01/e01.mkv', '/lib/ShowA/S01/e02.mkv']]], $asked);
+    }
+
     public function testRescanDoesNotFireBeforeTheGroupIsComplete(): void
     {
         $servarr = $this->createMock(LibraryChangeBroadcaster::class);

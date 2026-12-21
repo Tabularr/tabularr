@@ -23,10 +23,14 @@ use App\Library\Files\MediaFileScopeRepository;
  * or its folder with it when it was removed.
  *
  * A missing work folder is gone rather than away when no file is indexed under it and the
- * nearest folder above it that is there opens, because then a person or an undo took the folder
- * away from a disk that answers, and nothing under it is lost by reading it as gone. A move into it
- * then makes its folders, as a move outside every work folder does. A missing work folder that files
- * are indexed under stays away, because the disk it was on may have been removed with it.
+ * nearest folder above it that is there opens and lists something, because then a person or an
+ * undo took the folder away from a disk that answers, and nothing under it is lost by reading it as
+ * gone. A move into it then makes its folders, as a move outside every work folder does. A missing
+ * work folder that files are indexed under stays away, because the disk it was on may have been
+ * removed with it. So does one whose nearest folder that is there lists nothing, because that is
+ * what a share leaves when it is not mounted, its mount point as an empty folder on the computer's
+ * own disk, and a mount that no scan saw and no mount configuration names is known by nothing
+ * else, so a move into it would make its folders and copy its files on the computer's own disk.
  */
 final class AwayStorage implements AwayShares
 {
@@ -83,7 +87,10 @@ final class AwayStorage implements AwayShares
         return $this->holdsIndexedFiles($root);
     }
 
-    /** Whether a missing work folder has no file indexed under it and the nearest folder above it that is there opens. */
+    /**
+     * Whether a missing work folder has no file indexed under it and the nearest folder above it that is
+     * there opens and lists something, as against the empty mount point a share that is not mounted leaves.
+     */
     private function isGoneWorkFolder(string $root): bool
     {
         if ($this->holdsIndexedFiles($root)) {
@@ -94,7 +101,7 @@ final class AwayStorage implements AwayShares
             $folder = $parent;
             $php = WindowsLongPath::forPhp($folder);
             if (is_dir($php)) {
-                return self::opens($php);
+                return self::opens($php) && !self::isEmptyFolder($php);
             }
         }
 

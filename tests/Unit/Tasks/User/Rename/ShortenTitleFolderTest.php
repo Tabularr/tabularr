@@ -127,7 +127,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|'killed after it moved'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|'killed after it moved'|'killed before it moved'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -231,7 +231,7 @@ final class ShortenTitleFolderTest extends TestCase
      * holds the title at another folder. `moves unconfirmed` moves it and then cannot be asked
      * whether the move finished, and `unconfirmed` accepts the request, moves nothing, and cannot
      * be asked either. `killed after it moved` moves it, and the worker is killed while it waits
-     * for the media manager to finish.
+     * for the media manager to finish, and `killed before it moved` while it asks, before the folder moved.
      */
     private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
     {
@@ -239,6 +239,10 @@ final class ShortenTitleFolderTest extends TestCase
         $renamer->method('moveTitleFolder')->willReturnCallback(function (string $titlePath, string $name) use ($does, $dryRun): Result {
             $this->asked[] = 'move ' . $name;
             $this->heldAtMove = $this->claimed;
+            if ($does === 'killed before it moved') {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed while it asks)
+                throw new \RuntimeException('The worker is killed before the media manager moved the folder.');
+            }
             if ($does === 'refuses') {
                 return Result::commandFailure('The media manager did not accept the title path update');
             }
@@ -505,6 +509,31 @@ final class ShortenTitleFolderTest extends TestCase
             [['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]],
             $this->undoListItems(\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY, \App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY),
         );
+    }
+
+    /**
+     * A worker killed while it asked the media manager to move the title folder, after the run wrote the move
+     * down and before the folder moved, leaves the move in the list until Finish Stopped Renames takes it back.
+     * Undo Rename reads only the folder moves the disk shows made, so it follows none of them.
+     */
+    public function testAWorkerKilledBeforeTheMediaManagerMovedTheFolderLeavesUndoNoFolderToFollow(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->records = true;
+
+        try {
+            $this->runTask($batch, false, ['shorten_title_folder' => true], 'killed before it moved');
+            self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
+        } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
+        }
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertDirectoryDoesNotExist($this->root . '/' . self::SHORTER);
+        $folders = $this->undoListItems(\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY, \App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY);
+        self::assertSame([['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]], $folders, 'the move is in the list');
+        self::assertSame([], \App\Tasks\User\Rename\RenameMoveList::foldersMadeFromGroupValues([\App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY => $folders]), 'Undo follows no folder move the disk does not show made');
     }
 
     /** A title folder the media manager did not move is taken back out of the list, so Undo looks for the files where they are. */

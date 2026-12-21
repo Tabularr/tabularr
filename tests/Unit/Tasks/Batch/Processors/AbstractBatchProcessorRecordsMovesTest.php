@@ -12,6 +12,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
@@ -135,20 +136,50 @@ final class AbstractBatchProcessorRecordsMovesTest extends TestCase
         $outcome = (new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile('/tv/Show/Season 01/a.mkv', OutputKind::Move))->report(FileReport::summary('Moved'))->build();
 
         $this->runWith(PlainMovingFixtureTask::class, '/tv/Show/a.mkv', $outcome);
-        $this->runWith(RecordingFixtureTask::class, '/tv/Show/a.mkv', (new ProcessOutcomeBuilder())->markWouldChange()->withOutput(new OutputFile('/tv/Show/Season 01/a.mkv', OutputKind::Move))->report(FileReport::summary('Would move'))->build());
+        $this->runWith(RecordingFixtureTask::class, '/tv/Show/a.mkv', (new ProcessOutcomeBuilder())->markWouldChange()->withOutput(new OutputFile('/tv/Show/Season 01/a.mkv', OutputKind::Move))->report(FileReport::summary('Would move'))->build(), dryRun: true);
+        $this->runWith(KeepingItsOwnListFixtureTask::class, '/tv/Show/a.mkv', null, dryRun: true);
 
         self::assertSame([], $this->appended);
     }
 
     /**
-     * @param class-string<RecordingFixtureTask|PlainMovingFixtureTask|WritingFirstFixtureTask> $class
+     * A task that writes its list for Undo itself, as Rename from Template does through Rename Files,
+     * has the batch write down whether the run asks connections to rescan before its first file, so its
+     * Undo asks the servers as the run did when the run took the choice from its option tiers.
+     */
+    public function testARunThatKeepsItsOwnListWritesDownWhetherItAskedConnections(): void
+    {
+        $this->runWith(KeepingItsOwnListFixtureTask::class, '/movies/Film.mkv', (new ProcessOutcomeBuilder())->markChanged()->report(FileReport::summary('Renamed'))->build(), asks: true);
+
+        self::assertSame([
+            [RenameMoveList::GROUP_KEY, RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => true]],
+            [RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY, ['old_path' => '/movies/Film.mkv', 'new_path' => '/movies/Film (2001).mkv']],
+        ], $this->appended);
+    }
+
+    /** Every task whose runs Undo puts back writes down whether the run asked connections, through one of the two contracts. */
+    public function testEveryTaskUndoReadsWritesDownWhetherItAskedConnections(): void
+    {
+        foreach (RenameMoveList::TASK_CLASSES as $class) {
+            self::assertTrue(
+                is_subclass_of($class, RecordsMovesForUndoInterface::class) || is_subclass_of($class, KeepsItsOwnUndoListInterface::class),
+                $class . ' writes down whether its run asked connections to rescan.',
+            );
+        }
+    }
+
+    /**
+     * @param class-string<RecordingFixtureTask|PlainMovingFixtureTask|WritingFirstFixtureTask|KeepingItsOwnListFixtureTask> $class
      * @param ?\Closure(): mixed $moves What a {@see WritingFirstFixtureTask} does once the move is written down.
      */
-    private function runWith(string $class, string $path, ?ProcessOutcome $outcome, ?\Closure $moves = null): void
+    private function runWith(string $class, string $path, ?ProcessOutcome $outcome, ?\Closure $moves = null, bool $asks = false, bool $dryRun = false): void
     {
         $logger = new SpyLogger();
         $config = self::createStub(Config::class);
-        $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
+        $runOptions = self::createStub(RunOptions::class);
+        $runOptions->method('isAskConnectionsToRescan')->willReturn($asks);
+        $runOptions->method('isDryRun')->willReturn($dryRun);
+        $config->method('runOptions')->willReturn($runOptions);
         $task = new $class($config, $logger, new ResultHandler($logger));
         $task->result = $outcome === null ? Result::fileSystemFailure('Could not rename the file') : Result::successWithObject($outcome);
         if ($task instanceof WritingFirstFixtureTask) {
@@ -237,6 +268,22 @@ final class PlainMovingFixtureTask extends AbstractBatchProcessor
 
     public function processItem(TaskRunFile $taskRunFile): Result
     {
+        return $this->result ?? Result::noOp();
+    }
+}
+
+#[Task(key: 'fixture-keeps-its-own-list', label: 'Keeping Its Own List', writesFiles: false, mutatesFiles: false)]
+final class KeepingItsOwnListFixtureTask extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface
+{
+    /** @var Result<ProcessOutcome>|null */
+    public ?Result $result = null;
+
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        if (!$this->runOptions->isDryRun()) {
+            RenameMoveList::record($this->getResultRecorder(), $taskRunFile->getRealPath(), '/movies/Film (2001).mkv');
+        }
+
         return $this->result ?? Result::noOp();
     }
 }
