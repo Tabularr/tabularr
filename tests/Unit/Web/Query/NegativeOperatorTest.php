@@ -748,6 +748,9 @@ final class NegativeOperatorTest extends TestCase
         foreach ([6 => 'themoviedb', 7 => 'thetvdb'] as $connection => $type) {
             $row = ['connection_id' => $connection, 'service' => $type];
             self::fill('metadataprovider_titles', $word, $row + $title + ['match_kind' => 'id', 'match_method' => $word, 'episode_order' => 'aired', 'episodes_fetched_at' => self::NOW]);
+            // What the episode map works out for the provider row lives in a table of its own.
+            $providerRow = Cast::toInt(self::$db->querySingle("SELECT id FROM metadataprovider_titles WHERE media_title_id = {$id} AND connection_id = {$connection}"));
+            self::fill('metadataprovider_episode_map_titles', $word, ['provider_title_id' => $providerRow]);
             self::fill('metadataprovider_volumes', $word, $row + $title + ['season_number' => $id, 'joined' => 1]);
             self::fill('metadataprovider_entries', $word, $row + $title + ['season_number' => $id, 'episode_number' => 1]);
             self::fill('metadataprovider_entry_matches', $word, ['media_entry_id' => $id * 10, 'service' => $type, 'state' => $word === 'Alpha' ? 'sure' : 'review', 'joined' => 1]);
