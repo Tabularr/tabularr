@@ -256,7 +256,7 @@ final class CliTaskRunnerExecutionTest extends TestCase
             $options,
             $logger,
             $handler,
-            new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $jobs, $publisher, $logger, $handler, self::createStub(DiscoveredFilesRecorder::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class))),
+            new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), $jobs, $publisher, $logger, $handler, self::createStub(DiscoveredFilesRecorder::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class))),
             $finalizer,
             new TaskOptionApplier($options, new TaskRunOptions(), self::createStub(ExtensionGroupService::class)),
             $sanitizer,

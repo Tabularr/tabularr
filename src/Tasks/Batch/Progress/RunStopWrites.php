@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Progress;
 
+use App\Core\Database\MainConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use Closure;
@@ -21,7 +22,10 @@ use Closure;
  * finished.
  *
  * {@see quietly()} keeps the stop signals waiting while a group is written, so the handler never
- * runs in the middle of a write and never writes a group twice. A platform without pcntl, which
+ * runs in the middle of a write and never writes a group twice. A stop can still come while the
+ * run writes something else in a transaction, which the process never commits because the handler
+ * ends it, so {@see writeNow()} rolls that transaction back first, and what the handler writes is
+ * committed on its own. A platform without pcntl, which
  * Windows is, has no signal handlers, so there a stop ends the process at once and the group that
  * waits is not written.
  */
@@ -32,7 +36,10 @@ final class RunStopWrites
 
     private int $nextHold = 1;
 
-    public function __construct(private readonly LoggerInterface $logger) {}
+    public function __construct(
+        private readonly LoggerInterface $logger,
+        private readonly MainConnection $mainConnection,
+    ) {}
 
     /**
      * Holds `$write`, which writes what its run holds, until {@see release()} is called with the
@@ -62,10 +69,15 @@ final class RunStopWrites
 
     /**
      * Writes everything every held writer holds, as a stop does before the process ends. A writer
-     * that fails is logged and the others still write.
+     * that fails is logged and the others still write. It is called only by a handler that ends
+     * the process after it, because it first rolls back the transaction the stop came in.
      */
     public function writeNow(): void
     {
+        $db = $this->mainConnection->getDb();
+        if ($db->inTransaction() && $db->exec('ROLLBACK') === false) {
+            $this->logger->warning('The write a stop of the run came in could not be rolled back: ' . $db->lastErrorMsg(), LogCategory::forClass(self::class));
+        }
         foreach ($this->writers as $hold => $write) {
             unset($this->writers[$hold]);
             try {

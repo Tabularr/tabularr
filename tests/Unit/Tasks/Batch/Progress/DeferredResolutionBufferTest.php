@@ -101,7 +101,7 @@ final class DeferredResolutionBufferTest extends TestCase
         $listener->method('onFileStatusBatch')->willReturnCallback(static function (string $status, array $ids) use (&$emitted): void {
             $emitted[] = [$status, $ids];
         });
-        $stop = new RunStopWrites(self::createStub(LoggerInterface::class));
+        $stop = new RunStopWrites(self::createStub(LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class));
         $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), $listener, stopWrites: $stop);
 
         self::assertFalse($stop->holdsAny(), 'nothing is held before a file waits');
@@ -123,7 +123,7 @@ final class DeferredResolutionBufferTest extends TestCase
     {
         $history = $this->createMock(TaskRunHistory::class);
         $history->expects($this->once())->method('addResolvedBatch')->willReturn(Result::successWithArray([]));
-        $stop = new RunStopWrites(self::createStub(LoggerInterface::class));
+        $stop = new RunStopWrites(self::createStub(LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class));
         $buffer = $this->makeBuffer($history, self::createStub(TaskLogRepository::class), new TaskLogCapture(), self::createStub(BatchProgressListener::class), maxItems: 2, stopWrites: $stop);
 
         $buffer->add(new DeferredResolution(1, 'skipped', false, ''));

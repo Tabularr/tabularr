@@ -27,7 +27,7 @@ final class BatchProgressBridgeSignalTest extends TestCase
     {
         require dirname(__DIR__, 3) . '/Support/Tasks/CliSignalFunctions.php';
         $logger = new \Tests\Support\Logging\SpyLogger();
-        $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), self::createStub(TaskJobLifecycleRepository::class), self::createStub(MercurePublisher::class), $logger, new ResultHandler($logger), self::createStub(DiscoveredFilesRecorder::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class)));
+        $bridge = new BatchProgressBridge(new \App\Core\Utils\SystemMonotonicClock(), self::createStub(TaskJobLifecycleRepository::class), self::createStub(MercurePublisher::class), $logger, new ResultHandler($logger), self::createStub(DiscoveredFilesRecorder::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)));
         $level = ob_get_level();
         $bridge->register(42, 'test-task', ['/m']);
         try {
@@ -70,7 +70,7 @@ final class BatchProgressBridgeSignalTest extends TestCase
                         new \App\Core\Utils\SystemMonotonicClock(), $jobs, $mercure, $logger,
                         new \App\Core\Utils\ResultHandler($logger),
                         self::createStub(\App\Tasks\Batch\Progress\DiscoveredFilesRecorder::class),
-                        $writes = new \App\Tasks\Batch\Progress\RunStopWrites($logger),
+                        $writes = new \App\Tasks\Batch\Progress\RunStopWrites($logger, self::createStub(\App\Core\Database\MainConnection::class)),
                     );
                     $writes->hold(static function () use ($logger): void {
                         $logger->info('The results the run held are written.');

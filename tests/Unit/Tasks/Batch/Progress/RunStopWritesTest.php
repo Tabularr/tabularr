@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch\Progress;
 
+use App\Core\Database\MainConnection;
+use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
 use App\Tasks\Batch\Progress\RunStopWrites;
 use PHPUnit\Framework\TestCase;
@@ -19,7 +21,7 @@ final class RunStopWritesTest extends TestCase
     {
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects(self::once())->method('warning')->with(self::stringContains('could not be written'));
-        $writes = new RunStopWrites($logger);
+        $writes = new RunStopWrites($logger, self::createStub(\App\Core\Database\MainConnection::class));
         $called = [];
         $writes->hold(static function () use (&$called): void {
             $called[] = 'first';
@@ -40,6 +42,34 @@ final class RunStopWritesTest extends TestCase
 
         self::assertSame(['first', 'last'], $called);
         self::assertFalse($writes->holdsAny());
+    }
+
+    /**
+     * A stop that comes while the run writes in a transaction leaves that transaction, which the
+     * process never commits because it ends, so the results the stop writes are written. A Ctrl+C
+     * on a run of every file at once on lab guest 1634 came in a transaction, and the results it
+     * held and the run's end went into it and were lost with it.
+     */
+    public function testAStopWritesOutsideTheTransactionItCameIn(): void
+    {
+        $db = new SqliteConnection(':memory:');
+        $db->exec('CREATE TABLE written (what TEXT NOT NULL)');
+        $main = self::createStub(MainConnection::class);
+        $main->method('getDb')->willReturn($db);
+        $writes = new RunStopWrites(self::createStub(LoggerInterface::class), $main);
+        $writes->hold(static function () use ($db): void {
+            $db->exec("INSERT INTO written (what) VALUES ('the results the run held')");
+        });
+        $db->exec('BEGIN');
+        $db->exec("INSERT INTO written (what) VALUES ('the write the stop came in')");
+
+        $writes->writeNow();
+
+        self::assertFalse($db->inTransaction(), 'The results the stop wrote are in a transaction that is never committed.');
+        $rows = $db->query('SELECT what FROM written');
+        self::assertNotFalse($rows);
+        self::assertSame(['what' => 'the results the run held'], $rows->fetchArray(SQLITE3_ASSOC));
+        self::assertFalse($rows->fetchArray(SQLITE3_ASSOC));
     }
 
     /** The work runs with the stop signals waiting, and they are let through again after it. */

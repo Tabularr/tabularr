@@ -308,7 +308,7 @@ final class TaskWorkerRunnerTest extends TestCase
             \Tests\Support\Tasks\StoppedRunLogs::inDirectory(),
             $stoppedRunEvent ?? self::createStub(\App\Tasks\Execution\Support\StoppedRunEvent::class),
             $runOptions ?? new RunOptions([]),
-            new \App\Tasks\Execution\RunStopSignal(new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class)),
+            new \App\Tasks\Execution\RunStopSignal(new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class)), self::createStub(LoggerInterface::class)),
         );
     }
 }
