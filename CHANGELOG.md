@@ -84,12 +84,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Matching — A file named by its air date finds its episode in a series Sonarr doesn't manage.** A
+- **Library — A file named by its air date finds its episode in a series Sonarr doesn't manage.** A
   daily series' file such as `Show - 2024-03-06 - Title.mkv` goes on the episode that TVDB or TMDB lists
   on that date, in the episode order Tabularr numbers the series by, so it gets that episode's title and
   air date and Rename from Template names it like any other file. When two or more episodes aired on that
-  date and the episode title after the date doesn't tell which, the file waits under Needs Review until
-  you choose its episode in Choose Episodes. Files already in your library go on their episodes in the
+  date and the episode title after the date doesn't tell which, Tabularr is not sure which episode the
+  file holds, so its match is marked Review, and you choose its episode in Choose Episodes. Files already in your library go on their episodes in the
   background after the update, while Rebuild Episode Matches runs.
 - **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
   and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
