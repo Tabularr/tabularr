@@ -1440,6 +1440,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Edit Subtitles offers Fix for a WebVTT file, and the Fix step previews it.** Fix Subtitle Files
+  fixes WebVTT files, but Edit Subtitles turned Fix off for one, saying "Fix reads SRT subtitles only.", and
+  the Fix step said "The subtitle must be an SRT file." when an address opened it on one. The step now
+  shows the fix as the task writes it, in WebVTT with the file's header, notes, and cue settings, and Fix
+  writes what it shows.
+- **Tasks — Fix Subtitle Files can leave the fix of a WebVTT file to wait in Staged Files.** With Finished
+  Output set to Always Wait, the run failed on a WebVTT file with "Could not write the staged subtitle".
+- **UI — The Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs act on the file that took
+  the place of a replaced one.** When a task replaced a file while one of these dialogs was open, Rename
+  said "The file is no longer in the library.", Release Info said "None of the selected files is in the
+  library.", Move and Copy said "The library holds no file of this selection.", Bulk Rename found no files
+  to rename, and Delete said "There is nothing to delete." They now change the new file, and a task you
+  start from such a dialog names the new file too.
 - **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
   the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
   the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
