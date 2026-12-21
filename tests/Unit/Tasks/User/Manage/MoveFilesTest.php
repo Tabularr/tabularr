@@ -1037,7 +1037,7 @@ final class MoveFilesTest extends TestCase
                 if ($list !== \App\Tasks\User\Rename\RenameMoveList::LIST_KEY) {
                     continue;
                 }
-                $pending[] = [(string) $item['old_path'], (string) $item['new_path']];
+                $pending[] = [\App\Core\Utils\Cast::toString($item['old_path'] ?? ''), \App\Core\Utils\Cast::toString($item['new_path'] ?? '')];
                 if ($isSynced) {
                     array_push($onDisk, ...$pending);
                     $pending = [];
