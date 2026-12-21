@@ -94,13 +94,13 @@ function fakeGrid(rows, {view = "flat", held, hidden = 0} = {}) {
          * earlier, such as the status lane's chip, has already taken the click.
          *
          * @param {number} index
-         * @param {{column?: string, shift?: boolean, ctrl?: boolean, act?: object, detail?: number, taken?: boolean}} [options]
+         * @param {{column?: string, shift?: boolean, ctrl?: boolean, meta?: boolean, act?: object, detail?: number, taken?: boolean}} [options]
          */
-        click(index, {column = "file.filename", shift = false, ctrl = false, act = null, detail = 1, taken = false} = {}) {
+        click(index, {column = "file.filename", shift = false, ctrl = false, meta = false, act = null, detail = 1, taken = false} = {}) {
             let prevented = taken;
             const event = {
                 type: "click", index, row: rowAt(index), columnKey: column, act,
-                event: {shiftKey: shift, ctrlKey: ctrl, metaKey: false, detail},
+                event: {shiftKey: shift, ctrlKey: ctrl, metaKey: meta, detail},
                 get defaultPrevented() {
                     return prevented;
                 },
@@ -217,6 +217,39 @@ describe("clicks on a row", () => {
         expect(selected()).toEqual([103, 106]);
         grid.click(6, {ctrl: true});
         expect(selected()).toEqual([103]);
+    });
+
+    describe("on a Mac", () => {
+        beforeEach(() => {
+            document.documentElement.dataset.commandKey = "Cmd";
+        });
+        afterEach(() => {
+            delete document.documentElement.dataset.commandKey;
+        });
+
+        it("toggles with Cmd and checks the focused row first, as Ctrl does elsewhere", () => {
+            const grid = fakeGrid(fileRows(10));
+            focusRowKey("103");
+            grid.click(6, {meta: true});
+            expect(selected()).toEqual([103, 106]);
+            grid.click(6, {meta: true});
+            expect(selected()).toEqual([103]);
+        });
+
+        it("leaves a Ctrl+click to the row's menu, as a right-click, so it checks and opens nothing", () => {
+            const grid = fakeGrid(fileRows(10));
+            focusRowKey("103");
+            grid.click(2, {meta: true});
+            expect(grid.click(6, {ctrl: true})).toBe(true);
+            expect(grid.click(4, {ctrl: true, column: "__select"})).toBe(true);
+            expect(selected()).toEqual([102, 103]);
+        });
+    });
+
+    it("toggles with the Windows key too, as it always has, where the command key is Ctrl", () => {
+        const grid = fakeGrid(fileRows(10));
+        grid.click(6, {meta: true});
+        expect(selected()).toEqual([106]);
     });
 
     it("selects a range with Shift, and its first Shift click only sets the anchor", () => {
