@@ -1483,7 +1483,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Media Table — Bulk Rename, Move to Folder, and Move to Trash of thousands of files reach a reverse
+- **Media Table — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
   browser's own limit. The run still started, but the dialog stayed open and the table never showed the new
