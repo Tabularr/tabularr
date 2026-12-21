@@ -64,7 +64,7 @@ The new dry run gets its own row on the {page:Tasks} and its own *Run for Real*.
 
 A task that its own dialog starts opens that dialog instead of *Run Task*, on the dry run's choices, and nothing runs until you press the dialog's own button:
 
-- {task:79e7bc1a} opens its dialog on the dry run's media server and series, each in the order it was to follow, with *Preserve Watch History* as the dry run had it.
+- {task:79e7bc1a} opens its dialog on the dry run's media server and series, each in the order it was to follow, with *Preserve Watch History for This Series* or *Preserve Watch History for These Series* as the dry run had it.
 - {task:56b77da5} opens the *Restore Watch History* dialog of the dry run's save on any page, with its accounts, titles, and *Clear Marks Not in the Save*.
 - {task:cb0081ea} and {task:b03d51b3} open the *Delete* dialog on the dry run's files or titles, with its choices and *Dry Run* on.
 
