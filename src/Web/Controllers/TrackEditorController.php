@@ -19,6 +19,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -400,7 +401,8 @@ final class TrackEditorController
                 }
             }
             $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
-            $refusal = $converts ? null : Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
+            $refusal = $converts ? null : (Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record))
+                ?? MovTrackLimits::refusalReason($container, TrackEditDefaultProjection::written($entry)));
             if ($refusal !== null) {
                 return Result::invalidArgumentFailure($refusal)->withCategory(LogCategory::forClass(self::class));
             }

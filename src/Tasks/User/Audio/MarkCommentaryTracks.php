@@ -26,6 +26,7 @@ use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -41,10 +42,13 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackFlagState;
@@ -107,6 +111,12 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
+    // Required Extensions was mkv, mp4, and m4v before version 3, when the task took MOV. A preset or
+    // schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes MOV too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
 )]
 class MarkCommentaryTracks extends AbstractBatchProcessor
 {
@@ -124,8 +134,11 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     /** Words before a commentary word that say the track has none, as in "No Commentary". */
     private const string NEGATION = '/\b(no|without|sans|ohne|sin|senza|zonder|bez|non)\s*[-:]?\s*$/iu';
 
-    #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write.', blocked: true)]
+    #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write. A MOV holds none.', blocked: true)]
     private const string OTHER_CONTAINER = 'Commentary flags are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
+
+    #[SkipReason(when: 'The file is a MOV, and the change needs a language that QuickTime\'s own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds.', blocked: true)]
+    private const string MOV_CANNOT_HOLD = 'A MOV file cannot hold {what}. Convert this video to MKV first';
 
     #[SkipReason(when: 'No track the run looks at has a title that holds a word of *Words That Name a Commentary*.')]
     private const string NO_COMMENTARY_TITLE = 'No track title names a commentary';
@@ -283,7 +296,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
             // The file itself already holds every flag, which a MediaInfo too old to report
             // Matroska flags could not say.
             TrackEditDisposition::Completed => ItemResult::unchanged(TaskSkip::of(self::ALREADY_MARKED)),
-            TrackEditDisposition::Skipped => ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER)),
+            TrackEditDisposition::Skipped => ItemResult::skipped(self::skipped($taskRunFile, $edit->entry())),
             TrackEditDisposition::Changed => Result::successWithObject(
                 ($dryRun ? (new ProcessOutcomeBuilder())->markWouldChange() : (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate())
                     ->report($this->markedReport($toMark, $left, $dryRun))
@@ -292,6 +305,17 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
                 LogLevel::Verbose,
             )->withCategory(LogCategory::forClass(self::class)),
         };
+    }
+
+    /**
+     * Why the applier left the file: a MOV with a flag or a language it cannot hold, which it names,
+     * or another container that holds no commentary flag Tabularr writes.
+     */
+    private static function skipped(TaskRunFile $taskRunFile, TrackEditEntry $entry): TaskSkip
+    {
+        $unheld = MovTrackLimits::unheld($taskRunFile->getExtension(), TrackEditDefaultProjection::written($entry));
+
+        return $unheld === null ? TaskSkip::of(self::OTHER_CONTAINER) : TaskSkip::of(self::MOV_CANNOT_HOLD, what: $unheld);
     }
 
     #[\Override]

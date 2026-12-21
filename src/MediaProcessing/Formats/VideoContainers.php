@@ -22,14 +22,24 @@ final class VideoContainers
 {
     /**
      * Edit Tracks sets a track's language, name, and flags: mkvpropedit for MKV, and an ffmpeg
-     * stream copy that writes the name as `handler_name` for MP4 and M4V. ffmpeg's MOV muxer keeps a
-     * track's name and Default flag too, but it keeps only the languages of QuickTime's own table,
-     * written by that table's codes, and no Commentary flag, so Edit Tracks does not offer MOV. AVI
-     * keeps no language or default flag.
+     * stream copy that writes the name as `handler_name` for MP4, M4V, and MOV. A MOV keeps fewer
+     * languages and flags than an MP4, as {@see QUICKTIME_LANGUAGES} says, so an edit that needs one
+     * it cannot hold is made in an MKV, as
+     * {@see \App\MediaProcessing\Pipeline\Services\MovTrackLimits} says. AVI keeps no language or
+     * default flag.
      *
      * @var list<string>
      */
-    public const array EDIT_TRACKS = ['mkv', 'mp4', 'm4v'];
+    public const array EDIT_TRACKS = ['mkv', 'mp4', 'm4v', 'mov'];
+
+    /**
+     * The containers whose ffmpeg muxer keeps a track language only as a code of QuickTime's own
+     * table of languages, as {@see QuickTimeLanguages} lists them, and writes no Forced, Hearing
+     * Impaired, Visually Impaired, or Commentary flag.
+     *
+     * @var list<string>
+     */
+    public const array QUICKTIME_LANGUAGES = ['mov'];
 
     /**
      * A task that removes, cleans, fixes, or converts a track rewrites the file: mkvmerge for MKV,
@@ -61,7 +71,7 @@ final class VideoContainers
      * a track's language is kept as three letters, a stream copy keeps a Default track of each
      * kind, and a track's name is its `handler_name`. A MOV is written by the `mov` muxer and an MP4
      * or an M4V by the `mp4` one, as {@see \App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat::ffmpegMuxer()} says,
-     * and the `mov` muxer keeps fewer languages and flags, as {@see EDIT_TRACKS} says.
+     * and the `mov` muxer keeps fewer languages and flags, as {@see QUICKTIME_LANGUAGES} says.
      *
      * @var list<string>
      */

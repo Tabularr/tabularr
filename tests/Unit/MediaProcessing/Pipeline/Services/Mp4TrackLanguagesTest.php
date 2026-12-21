@@ -57,7 +57,6 @@ final class Mp4TrackLanguagesTest extends TestCase
     #[TestWith(['/media/a.mp4', 'mp4'])]
     #[TestWith(['/media/a.mov', 'mp4'])]
     #[TestWith(['/media/a.mkv', 'mkv'])]
-    #[TestWith(['/media/a.mkv', 'mov'])]
     public function testACopyThatNeedsNothingIsNotProbed(string $source, string $container): void
     {
         $probe = $this->createMock(FfprobeClient::class);
@@ -65,6 +64,35 @@ final class Mp4TrackLanguagesTest extends TestCase
         $command = self::command('0');
 
         self::assertSame($command, (new Mp4TrackLanguages(new LanguageUtils(), $probe))->prepare($command, $source, $container)->getValue());
+    }
+
+    /**
+     * A copy into a MOV sets each language by the code of QuickTime's own table, because FFmpeg's
+     * MOV muxer writes any other code as no language. A MOV that another program wrote can hold
+     * `deu`, which FFmpeg reads as it is, so a track the copy leaves as it is keeps German as `ger`.
+     * A code the table already holds needs nothing, and a language the table does not hold has no
+     * code to set.
+     */
+    public function testACopyIntoAMovSetsEachLanguageByTheCodeOfQuickTimesTable(): void
+    {
+        $probe = self::createStub(FfprobeClient::class);
+        $probe->method('streamData')->willReturn(Result::successWithArray([
+            ['index' => 0, 'codec_type' => 'video', 'tags' => ['language' => 'und']],
+            ['index' => 1, 'codec_type' => 'audio', 'tags' => ['language' => 'deu']],
+            ['index' => 2, 'codec_type' => 'audio', 'tags' => ['language' => 'ger']],
+            ['index' => 3, 'codec_type' => 'audio', 'tags' => ['language' => 'zho']],
+            ['index' => 4, 'codec_type' => 'audio', 'tags' => ['language' => 'fil']],
+            ['index' => 5, 'codec_type' => 'subtitle', 'tags' => ['language' => 'eng']],
+        ]));
+        $command = CommandLine::create('ffmpeg')->with('-i', '/media/a.mov', '-map', '0', 'out.mov');
+
+        $prepared = (new Mp4TrackLanguages(new LanguageUtils(), $probe))->prepare($command, '/media/a.mov', 'mov');
+
+        self::assertTrue($prepared->isSuccess());
+        self::assertSame(
+            ['ffmpeg', '-i', '/media/a.mov', '-metadata:s:1', 'language=ger', '-metadata:s:3', 'language=chi', '-map', '0', 'out.mov'],
+            $prepared->getValue()->argv(),
+        );
     }
 
     public function testAProbeThatFailsStopsTheCopy(): void

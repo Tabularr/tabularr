@@ -325,8 +325,8 @@ final class TrackEditLaunchPlanner
     private static function presetSkip(TrackCompilationPreview $preview): ?TrackEditPresetSkip
     {
         foreach ($preview->notes as $note) {
-            if (in_array($note->code, [TrackCompilationNoteCode::FileSkipped, TrackCompilationNoteCode::Mp4WithoutDefault], true) && $note->kind !== null) {
-                return new TrackEditPresetSkip($note->code, $note->kind);
+            if ($note->code->skipsTheFile() && $note->kind !== null) {
+                return new TrackEditPresetSkip($note->code, $note->kind, $note->unheld);
             }
         }
 
