@@ -390,8 +390,9 @@ fi
 # Linux install needs: run-app.sh, which is the supervisor the unit executes, the
 # php.posix.ini it names in PHPRC, check-runtime-extensions.php, notify-status.php, which
 # run-app.sh runs to set the unit's status line on a systemd older than 246,
-# tabularr-update.php, the root updater that tabularr-update.service runs, and
-# put-back-settings.php, which the package scripts run when an older version replaces this one. The Windows
+# tabularr-update.php, the root updater that tabularr-update.service runs,
+# put-back-settings.php, which the package scripts run when an older version replaces this one, and
+# delete-data-root.sh, which a removal copies out for the command its message names. The Windows
 # installer tree and the packages' own build scripts are build-time or other-platform
 # material. Shipping them bloats the package, puts a second copy of the maintainer scripts somewhere nobody will remember to update, and
 # makes lintian and rpmlint complain about non-executable scripts that have no business
@@ -408,7 +409,7 @@ fi
 #
 # The inverse of this list is the contract, and Tests\Unit\Deployment\DebianPayloadTest
 # reads this list to enforce it: a Debian or RPM install needs run-app.sh, php.posix.ini,
-# check-runtime-extensions.php, notify-status.php, tabularr-update.php, and put-back-settings.php and nothing else. Anything else under
+# check-runtime-extensions.php, notify-status.php, tabularr-update.php, put-back-settings.php, and delete-data-root.sh and nothing else. Anything else under
 # deploy/ in `dpkg -c` or `rpm -qlp` is a leak.
 rm -rf \
     "$APP_STAGE/deploy/windows" \

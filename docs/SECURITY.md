@@ -3364,6 +3364,23 @@ the uninstaller, elevated, once the app is gone.
   the settings place outside the data root is named and not deleted. The message says that
   everything is gone only when the script says so and the data root no longer exists.
 
+### Deleting all data on Linux
+
+`deploy/delete-data-root.sh` deletes what Tabularr stored in `/var/lib/tabularr` when a person
+runs the command a removal of the `.deb`, the `.rpm`, or the Arch package names. The removal copies it
+to `/var/lib/tabularr-removed`, which only root can write, before the program files go.
+
+- It deletes a file whose folder and name are Tabularr's, from the same table as the Windows script,
+  which `php tools/data-root-names.php` writes into it, and a folder only once it is empty. Anything
+  else stays and is named, and more than five such things in one folder are named by the folder.
+- Root runs it, and it runs its deletions as the tabularr account through `runuser`, because the
+  account owns everything in the data root and could replace any folder there with a link, so root
+  deletes nothing below the data root. Root then deletes the data root once it is empty, with `rmdir`,
+  which deletes no link, and the copy of the script.
+- It follows no link. A link in the data root stays and is named, and a data root that is a link is
+  left whole. A folder the settings place outside the data root is not touched, and unlike the Windows
+  script it is not named.
+
 `WindowsDataDeletionTest` runs it on data roots it makes.
 
 ## The Linux service runs inside a systemd sandbox

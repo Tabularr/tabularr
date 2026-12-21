@@ -93,6 +93,13 @@ All notable changes to this project are documented here. The format follows
   dialog's button. The Delete dialog's new Dry Run switch, off by default, lists what would go to
   the trash and moves nothing, and opens the dry run's Task Monitor.
 
+- **Library — A file named by its air date finds its episode in a series Sonarr doesn't manage.** A
+  daily series' file such as `Show - 2024-03-06 - Title.mkv` goes on the episode that TVDB or TMDB lists
+  on that date, in the episode order Tabularr numbers the series by, so it gets that episode's title and
+  air date and Rename from Template names it like any other file. When two or more episodes aired on that
+  date and the episode title after the date doesn't tell which, Tabularr is not sure which episode the
+  file holds, so its match is marked Review, and you choose its episode in Choose Episodes. Files already in your library go on their episodes in the
+  background after the update, while Rebuild Episode Matches runs.
 - **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
   and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
   tracks one file holds, so Episodes in File > 1 finds every file that holds more than one episode,
@@ -700,6 +707,17 @@ All notable changes to this project are documented here. The format follows
 - **UI — An advanced option a run changed shows with the other options in the Task Monitor.** The
   Settings panel keeps an advanced option under More Options only while it holds its default, so a
   Rename from Template run that renamed title folders shows Rename Title Folders: On at once.
+- **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** After
+  `apt remove`, `dnf remove`, `zypper remove`, or `pacman -R`, the message names
+  `sudo bash /var/lib/tabularr-removed/delete-data-root.sh` in place of `sudo rm -r /var/lib/tabularr`,
+  which deleted the whole folder. The command deletes your library database, settings, logs, backups,
+  and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
+  `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+- **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
+  removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
+  backups too, as it always did.
+- **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
+  docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
   five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
@@ -1514,6 +1532,14 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
+  uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
+  waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
+- **Deploy — The Windows uninstaller's last message says what happened to your data.** It said that
+  your data was still in `C:\ProgramData\Tabularr` "unless you chose to delete them", also after you
+  deleted it. Now its message says only that Tabularr was removed, and the message right after it says
+  that your data was deleted, lists what it kept, or says where the data you kept is.
 
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task

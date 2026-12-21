@@ -301,6 +301,10 @@ final class AppDataRoot
                 self::CACHE_FOLDER => 'cache', self::TEMP_FOLDER => 'temp', self::TRANSCODE_FOLDER => 'transcode',
                 self::RUNTIME_FOLDER => 'runtime', self::SUPPORT_FOLDER => 'support', self::TOOLS_FOLDER => 'tools',
                 self::TASKS_FOLDER => 'empty', self::SCRIPTS_FOLDER => 'empty',
+                // The account's own folders on Linux, where the data root is its home and the Caddy
+                // inside the server keeps its settings and its data, and in the container, whose
+                // XDG_CONFIG_HOME and XDG_DATA_HOME name them.
+                '.config' => 'homeconfig', '.local' => 'homelocal',
             ],
         ],
         // The folders the user fills by hand, where the app makes the folder and writes nothing.
@@ -430,7 +434,9 @@ final class AppDataRoot
         'startup' => ['files' => ['(' . self::STARTUP_ISSUE . '|' . self::SERVED_MARK . ')[.{number}.tmp]']],
         'received' => ['folders' => ['{hex:32}' => 'receivedfiles']],
         'receivedfiles' => ['files' => ['{hex:32}.json'], 'folders' => ['.tmp' => 'uploads']],
-        'uploads' => ['files' => ['upload-{hex:32}-{number}.upload[.complete]']],
+        // An upload and the empty .ignore file FileTransfer marks every folder a file waits in with,
+        // which App\Core\Files\WaitingFolders names.
+        'uploads' => ['files' => ['upload-{hex:32}-{number}.upload[.complete]', '.ignore']],
         'texts' => ['files' => [self::EMBEDDED_TEXT_QUEUE_LOCK, self::EMBEDDED_TEXT_WORKER_LOCK, self::EMBEDDED_TEXT_WORKER_RESERVED], 'folders' => ['{number}-{number}-{number}' => 'text']],
         'text' => ['files' => [self::LOCK_SUFFIX, '{name}.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)[.styling][.{hex}.tmp]']],
         'updates' => [
@@ -442,6 +448,10 @@ final class AppDataRoot
         ],
         // The request the service leaves for the tray icons, the claim of the tray that asks, and each tray's answer.
         'tray' => ['files' => [self::TRAY_UPDATE_REQUEST . '[.new]', 'claim-{hex:32}.txt', 'answer-{hex:32}-{number}-S-{numbers}.txt']],
+        // The account's own folders, of which only Caddy's are Tabularr's.
+        'homeconfig' => ['folders' => ['caddy' => 'caddy']],
+        'homelocal' => ['folders' => ['share' => 'homeshare']],
+        'homeshare' => ['folders' => ['caddy' => 'caddy']],
         // Caddy names these.
         'caddy' => ['files' => ['autosave.json', 'instance.uuid', 'last_clean.json', 'mercure.db[' . self::LOCK_SUFFIX . ']'], 'folders' => ['locks' => 'caddylocks']],
         'caddylocks' => ['files' => ['{name}' . self::LOCK_SUFFIX]],
