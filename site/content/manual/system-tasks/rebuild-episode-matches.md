@@ -53,7 +53,7 @@ It needs nothing. It works from what Tabularr already stores, so a series whose 
 
 <!-- task:options 2546dd68 -->
 
-Its one option is the time limit. A run that stops at its time limit keeps every series it matched, and the next run matches the rest.
+Its one option is the time limit. A run that stops at its time limit keeps every series it matched, and the next run matches the rest. It ends as *Canceled*, and its line says how many series it matched again.
 
 ## What it skips
 

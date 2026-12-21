@@ -84,6 +84,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Edit Options reopens the dialog that starts a dry run's task, and the Delete dialog has a
+  Dry Run switch.** A dry run of Set Episode Order in Media Servers, Restore Watch History, Move to
+  Trash, or Delete Title offers Edit Options in its Task Monitor, which opens the task's own dialog
+  on the dry run's choices: the media server, the series and the order each was to follow, and
+  Preserve Watch History; the save, its accounts, titles, and Clear Marks Not in the Save, on any
+  page; or the files or titles with the Delete dialog's choices. Nothing runs until you press the
+  dialog's button. The Delete dialog's new Dry Run switch, off by default, lists what would go to
+  the trash and moves nothing, and opens the dry run's Task Monitor.
+
 - **UI — Four columns say what a file holds, and find files by it.** They are in Calc: File,
   and each is a filter, a sort, and a column of a style too. Episodes in File counts the episodes or
   tracks one file holds, so Episodes in File > 1 finds every file that holds more than one episode,
@@ -676,6 +685,20 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
+  files beside what it found, such as the Changed files of Check Files Against Checksums or the
+  Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
+  rather than under Intact or Normal, as the results grid already shows them.
+- **Tasks — A task that goes on from its place ends a run its time limit stopped as Canceled.** Rebuild
+  File Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves,
+  Mark New Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash
+  Files when it records or deletes say what the run did and that the next run goes on from there,
+  such as "Rebuild File Added Dates stopped at its time limit of 30 minutes after the File Added
+  date of 153,110 files changed, and the next run goes on from there.", rather than failing.
+- **UI — An advanced option a run changed shows with the other options in the Task Monitor.** The
+  Settings panel keeps an advanced option under More Options only while it holds its default, so a
+  Rename from Template run that renamed title folders shows Rename Title Folders: On at once.
 
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
