@@ -7,6 +7,7 @@ namespace App\Tasks\Execution;
 use App\Core\Files\DiskOps;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
+use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\CountFormatter;
@@ -150,7 +151,7 @@ class EditDryRunOptions
         [$job, $definition] = $edited->getValue();
         // A task its own dialog starts runs again from that dialog, through the dialog's own button.
         if (DryRunEditDialog::of($definition->getClassName(), $definition->isTaskPickerEligible()) !== DryRunEditDialog::RunTask) {
-            return Result::invalidArgumentFailure(NameMark::fromStars('*Run Task* does not start ') . $definition->getLabel() . ', so its dialog starts the new run.', LogLevel::Notice)
+            return Result::invalidArgumentFailure(NameMark::fromStars('*Run Task* does not start ') . LogText::name($definition->getLabel()) . ', so its dialog starts the new run.', LogLevel::Notice)
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $targets = $this->targetsOf($job)->log($this->resultHandler, __METHOD__);
