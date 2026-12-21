@@ -47,7 +47,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MediaManager\SonarrFilePlacer;
 use PHPUnit\Framework\TestCase;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -100,8 +100,9 @@ final class LidarrSyncAdapterTest extends TestCase
     private array $written = [];
 
     private int $titleLookups = 0;
-    private ?MediaManagerReadPaces $paces = null;
-    private ?ServarrTagClient $tagClient = null;
+    /** @var list<int> the connections whose pace a walk recorded */
+    private array $pacesRecorded = [];
+    private bool $tagsMustNotBeRead = false;
     private ?ServarrOwedPathSender $owedPaths = null;
 
     protected function setUp(): void
@@ -137,8 +138,7 @@ final class LidarrSyncAdapterTest extends TestCase
     {
         $this->connectionId = null;
         $this->albumTitles(10, 20);
-        $this->tagClient = $this->createMock(ServarrTagClient::class);
-        $this->tagClient->expects(self::never())->method('getAllTags');
+        $this->tagsMustNotBeRead = true;
 
         $stats = $this->service()->syncForce();
 
@@ -301,11 +301,10 @@ final class LidarrSyncAdapterTest extends TestCase
     {
         $this->albumTitles(10);
         $this->trackFiles[1] = [];
-        $this->paces = $this->createMock(MediaManagerReadPaces::class);
-        $this->paces->method('startPass')->willReturn(new MediaManagerPassTiming(static fn(): float => 0.0));
-        $this->paces->expects(self::once())->method('record')->with(1);
 
         $this->service()->syncForce();
+
+        self::assertSame([1], $this->pacesRecorded);
     }
 
     /** A walk with a failed fetch keeps no pace, because the failure's wait is not the connection's pace. */
@@ -313,11 +312,10 @@ final class LidarrSyncAdapterTest extends TestCase
     {
         $this->albumTitles(10);
         $this->trackFileReadFails = true;
-        $this->paces = $this->createMock(MediaManagerReadPaces::class);
-        $this->paces->method('startPass')->willReturn(new MediaManagerPassTiming(static fn(): float => 0.0));
-        $this->paces->expects(self::never())->method('record');
 
         $this->service()->syncForce();
+
+        self::assertSame([], $this->pacesRecorded);
     }
 
     /** Lidarr writes no title folder, so a pass sends it no owed folder, and its albums take no lookup route of their own. */
@@ -394,9 +392,16 @@ final class LidarrSyncAdapterTest extends TestCase
         });
 
         $bulk = self::createStub(ServarrBulkClient::class);
-        $bulk->method('getAllItemsByPath')->willReturnCallback(fn(): ServarrCatalog => ServarrCatalog::fromItems(array_column($this->artists, null, 'path')));
+        $bulk->method('getAllItemsByPath')->willReturnCallback(function (): ServarrCatalog {
+            $byPath = [];
+            foreach ($this->artists as $artist) {
+                $byPath[PathNormalizer::servicePathKey(Cast::toString($artist['path'] ?? ''))] = $artist;
+            }
+
+            return ServarrCatalog::fromItems($byPath);
+        });
         $items = self::createStub(ServarrItemClient::class);
-        $items->method('findItem')->willReturnCallback(fn(ServarrContext $context, int $id): Result => isset($this->artists[$id]) ? Result::successWithArray($this->artists[$id], '', LogLevel::Debug) : Result::notFound('no artist'));
+        $items->method('findItem')->willReturnCallback(fn(ServarrContext $context, int $id): Result => isset($this->artists[$id]) ? Result::successWithArray($this->artists[$id], '', LogLevel::Debug) : Result::invalidArgumentFailure('no artist'));
         $trackFiles = self::createStub(LidarrTrackFileClient::class);
         $trackFiles->method('getTrackFiles')->willReturnCallback(function (ServarrContext $context, int $artistId): array {
             if ($this->trackFileReadFails) {
@@ -407,13 +412,24 @@ final class LidarrSyncAdapterTest extends TestCase
             return $this->trackFiles[$artistId] ?? [];
         });
         $albums = self::createStub(LidarrAlbumClient::class);
-        $albums->method('getAlbumsByIds')->willReturnCallback(static fn(ServarrContext $context, array $ids): array => array_combine($ids, array_map(static fn(int $id): array => ['id' => $id, 'title' => 'Album ' . $id], $ids)));
+        $albums->method('getAlbumsByIds')->willReturnCallback(static function (ServarrContext $context, array $ids): array {
+            $found = [];
+            foreach ($ids as $id) {
+                $found[Cast::toInt($id)] = ['id' => Cast::toInt($id), 'title' => 'Album ' . Cast::toInt($id)];
+            }
+
+            return $found;
+        });
         $tracks = self::createStub(LidarrTrackClient::class);
         $tracks->method('getTracks')->willReturn([]);
-        $tags = $this->tagClient ?? self::createStub(ServarrTagClient::class);
-        if (!$tags instanceof \PHPUnit\Framework\MockObject\MockObject) {
-            $tags->method('getAllTags')->willReturnCallback(fn(): array => $this->tags);
-        }
+        $tags = self::createStub(ServarrTagClient::class);
+        $tags->method('getAllTags')->willReturnCallback(function (): array {
+            if ($this->tagsMustNotBeRead) {
+                self::fail('The tag list was read.');
+            }
+
+            return $this->tags;
+        });
         $files = self::createStub(ServarrFilesClient::class);
         $files->method('hydrateFiles')->willReturn([]);
 
@@ -431,7 +447,9 @@ final class LidarrSyncAdapterTest extends TestCase
         $absences = self::createStub(MediaManagerTitleAbsenceRepository::class);
         $absences->method('forget')->willReturn(Result::success());
         $absences->method('recordUnmatched')->willReturnCallback(function (array $titleIds): Result {
-            array_push($this->recordedUnmatched, ...$titleIds);
+            foreach ($titleIds as $titleId) {
+                $this->recordedUnmatched[] = Cast::toInt($titleId);
+            }
             return Result::success();
         });
 
@@ -449,10 +467,11 @@ final class LidarrSyncAdapterTest extends TestCase
         $resolver->method('settleAlbumsOfDeletedArtists')->willReturn(['letGo' => [], 'kept' => []]);
 
         $owedReads = self::createStub(MediaManagerOwedReads::class);
-        $paces = $this->paces ?? self::createStub(MediaManagerReadPaces::class);
-        if (!$paces instanceof \PHPUnit\Framework\MockObject\MockObject) {
-            $paces->method('startPass')->willReturn(new MediaManagerPassTiming(static fn(): float => 0.0));
-        }
+        $paces = self::createStub(MediaManagerReadPaces::class);
+        $paces->method('startPass')->willReturn(new MediaManagerPassTiming(static fn(): float => 0.0));
+        $paces->method('record')->willReturnCallback(function (int $connectionId): void {
+            $this->pacesRecorded[] = $connectionId;
+        });
         $owedReads->method('paces')->willReturn($paces);
 
         $history = self::createStub(ServarrHistoryLookup::class);

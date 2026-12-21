@@ -45,7 +45,7 @@ use App\MediaManager\MediaManagerOwedReads;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 

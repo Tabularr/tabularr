@@ -39,7 +39,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 
 /** Pins scan scope and retry behavior through recorded Servarr responses. */

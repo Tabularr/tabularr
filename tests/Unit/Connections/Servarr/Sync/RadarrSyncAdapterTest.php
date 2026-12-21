@@ -67,7 +67,7 @@ final class RadarrSyncAdapterTest extends TestCase
     public function testItsOperationsAskRadarrForTheMovieAndItsFiles(): void
     {
         $context = self::context();
-        $catalog = ServarrCatalog::fromItems([['id' => 7, 'path' => '/movies/Zulu (1964)']]);
+        $catalog = ServarrCatalog::fromItems(['/movies/zulu (1964)' => ['id' => 7, 'path' => '/movies/Zulu (1964)']]);
         $file = ServarrApiFile::fromApiData(['id' => 3, 'movieId' => 7, 'path' => '/movies/Zulu (1964)/Zulu.mkv'], 'movieId');
         $this->bulk = $this->createMock(ServarrBulkClient::class);
         $this->bulk->expects(self::once())->method('getAllItemsByPath')->with($context)->willReturn($catalog);
@@ -89,7 +89,7 @@ final class RadarrSyncAdapterTest extends TestCase
 
         self::assertSame([7, 'Zulu', 14433], [$mapped['remote_id'], $mapped['title'], $mapped['tmdb_id']]);
         self::assertNotNull($row);
-        self::assertSame(7.4, $row['rating_community']);
+        self::assertSame(7.4, $row['rating_community'] ?? null);
     }
 
     /** Radarr holds nothing below a movie, so its entries, its file writes, and its listed files change nothing. */

@@ -42,7 +42,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MediaManager\SonarrFilePlacer;
 use PHPUnit\Framework\TestCase;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 
 /**
  * The owed reads a scan prices before its media manager passes, and the path checks a pass

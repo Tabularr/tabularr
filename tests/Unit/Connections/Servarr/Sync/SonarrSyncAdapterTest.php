@@ -76,7 +76,7 @@ final class SonarrSyncAdapterTest extends TestCase
     public function testItsOperationsAskSonarrForTheSeriesAndItsFiles(): void
     {
         $context = self::context();
-        $catalog = ServarrCatalog::fromItems([['id' => 7, 'path' => '/tv/Ippo']]);
+        $catalog = ServarrCatalog::fromItems(['/tv/ippo' => ['id' => 7, 'path' => '/tv/Ippo']]);
         $file = ServarrApiFile::fromApiData(['id' => 3, 'seriesId' => 7, 'path' => '/tv/Ippo/Ippo - 001.mkv'], 'seriesId');
         $this->bulk = $this->createMock(ServarrBulkClient::class);
         $this->bulk->expects(self::once())->method('getAllItemsByPath')->with($context)->willReturn($catalog);
@@ -98,7 +98,7 @@ final class SonarrSyncAdapterTest extends TestCase
 
         self::assertSame([7, 'Ippo', 12], [$mapped['remote_id'], $mapped['title'], $mapped['tvmaze_id']]);
         self::assertNotNull($row);
-        self::assertSame(8.6, $row['rating_community']);
+        self::assertSame(8.6, $row['rating_community'] ?? null);
     }
 
     /** A context with no connection gets no row, and its quality profile is not asked for. */

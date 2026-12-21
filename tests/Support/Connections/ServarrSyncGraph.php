@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\Fixtures\Servarr;
+namespace Tests\Support\Connections;
 
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
@@ -146,12 +146,7 @@ final class ServarrSyncGraph
      */
     public static function partOf(object $whole, string $class): object
     {
-        $found = self::find($whole, $class, []);
-        if ($found === null) {
-            throw new \LogicException('The sync holds no ' . $class . '.');
-        }
-
-        return $found;
+        return self::find($whole, $class, []) ?? \PHPUnit\Framework\Assert::fail('The sync holds no ' . $class . '.');
     }
 
     /**

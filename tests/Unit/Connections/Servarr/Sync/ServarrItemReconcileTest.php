@@ -30,6 +30,7 @@ use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ScanExclusionPolicy;
@@ -44,7 +45,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use App\MediaManager\SonarrFilePlacer;
 use PHPUnit\Framework\TestCase;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Logging\SpyLogger;
 
 /**
@@ -59,7 +60,7 @@ final class ServarrItemReconcileTest extends TestCase
     private SpyLogger $log;
     private ServarrFetchFailureTracker $failures;
     private string $type = 'sonarr';
-    private ?int $connectionId = 1;
+    private int $connectionId = 1;
 
     /** @var list<array<string, mixed>> the title rows the database answers */
     private array $titles = [];
@@ -71,6 +72,7 @@ final class ServarrItemReconcileTest extends TestCase
     private array $uncovered = [];
 
     private bool $episodesFail = false;
+    /** @var Result<bool>|null */
     private ?Result $holdsAmongPaths = null;
     private int $spellingChecks = 0;
 
@@ -315,14 +317,14 @@ final class ServarrItemReconcileTest extends TestCase
             $this->asked[] = 'catalog';
             $byPath = [];
             foreach ($this->items as $item) {
-                $byPath[PathNormalizer::servicePathKey((string) $item['path'])] = $item;
+                $byPath[PathNormalizer::servicePathKey(Cast::toString($item['path'] ?? ''))] = $item;
             }
             return ServarrCatalog::fromItems($byPath);
         });
         $items = self::createStub(ServarrItemClient::class);
         $items->method('findItem')->willReturnCallback(function (ServarrContext $context, int $id): Result {
             $this->asked[] = 'item ' . $id;
-            return isset($this->items[$id]) ? Result::successWithArray($this->items[$id], '', LogLevel::Debug) : Result::notFound('no item');
+            return isset($this->items[$id]) ? Result::successWithArray($this->items[$id], '', LogLevel::Debug) : Result::invalidArgumentFailure('no item');
         });
         $files = self::createStub(ServarrFilesClient::class);
         $files->method('getFiles')->willReturnCallback(function (ServarrContext $context, int $id): array {

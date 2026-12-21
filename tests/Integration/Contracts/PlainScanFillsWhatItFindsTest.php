@@ -66,7 +66,7 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\FakeMediaServerSyncAdapter;
 
