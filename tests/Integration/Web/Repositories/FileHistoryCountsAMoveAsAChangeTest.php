@@ -58,6 +58,7 @@ final class FileHistoryCountsAMoveAsAChangeTest extends TestCase
         $history = new FileHistoryRepository(new SystemMonotonicClock(), $main, $logger, new SqliteRunnerFactory(), new FileHistoryIdentities($main, $logger, new SqliteRunnerFactory()));
         $rows = [];
         foreach (self::assertSucceeded($history->fetchFileHistoryByMediaFileId(1))['task_rows'] as $row) {
+            self::assertNotNull($row['task_job_id'], 'Each row here is of a run.');
             $rows[$row['task_job_id']] = [$row['result_status'], $row['effect'], FileHistoryResource::state($row['result_status'], $row['effect'])];
         }
         ksort($rows);

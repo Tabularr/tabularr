@@ -24,7 +24,7 @@ final class FileHistoryResource
      *     selected_media_file_id: int,
      *     media_item_id: int,
      *     files: list<array{id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, line?: string}>,
-     *     task_rows: list<array{media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, report_summary: string}>
+     *     task_rows: list<array{media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, report_summary: string, effect: string|null}>
      * } $history As `FileHistoryRepository::fetchFileHistoryByMediaFileId()` answers it.
      * @param \Closure(string): string $path Translates a server path into the caller's view.
      * @return array<string, mixed>
