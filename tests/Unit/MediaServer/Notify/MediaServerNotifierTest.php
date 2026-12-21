@@ -1511,6 +1511,35 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A run stopped while it sends the requests for a move it made has not told the servers of
+     * it, so the move is sent from outside the run as the finished run sends it.
+     */
+    public function testAMoveARunIsStoppedInTheRequestsOfIsSentAgain(): void
+    {
+        $changes = [['kind' => 'file', 'oldPath' => 'C:/media/A/One/e1.mkv', 'newPath' => 'C:/media/B/One/e1.mkv']];
+        $finished = [];
+        $run = $this->plexNotifier([], $finished);
+        $run->beginRun();
+        $run->runAsksConnections(true);
+        $run->movingFiles($changes[0]['oldPath'], $changes[0]['newPath'], false, false);
+        $run->afterMoveOrRename($changes, true);
+        $run->endRun();
+
+        $sent = [];
+        $stopped = $this->plexNotifier([], $sent, true);
+        $stopped->beginRun();
+        $stopped->runAsksConnections(true);
+        $stopped->movingFiles($changes[0]['oldPath'], $changes[0]['newPath'], false, false);
+        $stopped->afterMoveOrRename($changes, true);
+        unset($stopped);
+        self::assertSame([], $sent);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+
+        self::assertSame($finished, $sent);
+    }
+
+    /**
      * A title the stopped run asked about before the stop is not asked about again, and a title it
      * moved into afterwards is.
      */

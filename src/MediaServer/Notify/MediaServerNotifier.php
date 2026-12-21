@@ -91,6 +91,12 @@ class MediaServerNotifier
     private array $movesWritten = [];
 
     /**
+     * How many batches of requests failed in this process, so a change whose requests did not all
+     * leave keeps its moves untold, and a run stopped while it sends them owes them still.
+     */
+    private int $batchesFailed = 0;
+
+    /**
      * The folders this run removed, by the folder of each copy that stayed. A server lists the
      * removed files until it has scanned, so they count as copies when that folder goes too.
      *
@@ -210,6 +216,23 @@ class MediaServerNotifier
         $arrived = !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to);
         $this->ledger->moving($from, $to, $arrived, !$byMediaManager);
         $this->movesWritten[$key] = ['from' => $from, 'to' => $to];
+    }
+
+    /**
+     * Sends the requests for a change, and only once each of them left writes the moves out of or
+     * into its title folders down as told, because a run stopped while the pacing holds a request
+     * back has not told the servers yet, and what it owes is sent from outside it.
+     *
+     * @param list<MediaServerEvent> $events
+     * @param list<string> $folders
+     */
+    private function dispatchThenTell(array $events, MediaServerSender $sender, array $folders): void
+    {
+        $failed = $this->batchesFailed;
+        $this->dispatch($events, $sender);
+        if ($this->batchesFailed === $failed) {
+            $this->movesTold($folders);
+        }
     }
 
     /** Whether a folder is there and lists anything. */
@@ -544,8 +567,8 @@ class MediaServerNotifier
             $folders[] = $isFolder ? $change['oldPath'] : dirname($change['oldPath']);
             $folders[] = $isFolder ? $change['newPath'] : dirname($change['newPath']);
         }
-        $this->movesTold($folders);
         if (!$notify) {
+            $this->movesTold($folders);
             return;
         }
 
@@ -584,7 +607,7 @@ class MediaServerNotifier
             $events[] = $created;
         }
 
-        $this->dispatch($events, MediaServerSender::MoveOrRename);
+        $this->dispatchThenTell($events, MediaServerSender::MoveOrRename, $folders);
         foreach ($pathChanges as $change) {
             if ($change['kind'] === 'folder') {
                 $this->rememberLeftFolder(PathNormalizer::normalize($change['oldPath']), PathNormalizer::normalize($change['newPath']));
@@ -745,12 +768,11 @@ class MediaServerNotifier
      */
     public function afterRenumber(array $titlePaths): void
     {
-        $this->movesTold($titlePaths);
-        $this->dispatch(array_map(static fn(string $path): array => [
+        $this->dispatchThenTell(array_map(static fn(string $path): array => [
             'sourcePath' => PathNormalizer::normalize($path),
             'directory' => PathNormalizer::normalize($path),
             'type' => MediaServerUpdateType::Modified,
-        ], $titlePaths), MediaServerSender::Renumber);
+        ], $titlePaths), MediaServerSender::Renumber, $titlePaths);
     }
 
     /** Whether any media server takes this app's changes to the path. */
@@ -774,11 +796,10 @@ class MediaServerNotifier
      */
     public function afterInPlaceChange(array $paths): void
     {
-        $this->movesTold(array_map(static fn(string $path): string => is_dir(WindowsLongPath::forPhp($path)) ? $path : dirname($path), $paths));
-        $this->dispatch(array_map(
+        $this->dispatchThenTell(array_map(
             static fn(array $event): array => $event + ['inPlace' => true],
             $this->eventsForPaths($paths, MediaServerUpdateType::Modified),
-        ), MediaServerSender::ChangeInPlace);
+        ), MediaServerSender::ChangeInPlace, array_map(static fn(string $path): string => is_dir(WindowsLongPath::forPhp($path)) ? $path : dirname($path), $paths));
     }
 
     /**
@@ -1362,6 +1383,7 @@ class MediaServerNotifier
                     $this->owedPath ??= $events[0]['sourcePath'];
                 }
             } catch (Throwable $e) {
+                $this->batchesFailed++;
                 $this->logger->error(
                     'Notification failed for ' . LogText::name($batch['connection']->name) . ': ' . $e->getMessage(),
                     LogCategory::forClass(self::class),
