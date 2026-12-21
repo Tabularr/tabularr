@@ -34,12 +34,27 @@ final class EpisodeMapBeforeV372
     ];
 
     /** The columns `metadataprovider_titles` counted before V372, which named seven of the eight. */
-    private const array COUNTED = ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'episodes_fit', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episode_map_key', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'newest_episode_fits', 'collection', 'episodes_to_review', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'];
+    public const array COUNTED = ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'episodes_fit', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episode_map_key', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'newest_episode_fits', 'collection', 'episodes_to_review', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'];
 
     public static function main(SqliteConnection $db): void
     {
         foreach (self::COLUMNS as $column => $definition) {
             Assert::assertTrue($db->exec('ALTER TABLE metadataprovider_titles ADD COLUMN ' . $column . ' ' . $definition), $db->lastErrorMsg());
+        }
+    }
+
+    /**
+     * Gives `app_settings` the count triggers it had before V372, which counted the rows of the main
+     * order of Metadata Priority alone.
+     */
+    public static function settingsCounts(SqliteConnection $db): void
+    {
+        foreach (['inserted', 'updated', 'deleted'] as $event) {
+            Assert::assertTrue($db->exec('DROP TRIGGER app_table_changes_app_settings_' . $event), $db->lastErrorMsg());
+        }
+        $statements = TableChangeCounts::statements(['app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence']]]);
+        foreach (array_slice($statements, 1) as $sql) {
+            Assert::assertTrue($db->exec($sql), $db->lastErrorMsg() . ': ' . $sql);
         }
     }
 
@@ -64,6 +79,7 @@ final class EpisodeMapBeforeV372
             Assert::assertTrue($db->exec($sql), $db->lastErrorMsg() . ': ' . $sql);
         }
         self::main($db);
+        self::settingsCounts($db);
         $statements = [
             "UPDATE app_table_changes SET columns = '" . implode(',', self::COUNTED) . "' WHERE name = 'metadataprovider_titles'",
             ...array_slice(TableChangeCounts::statements(['metadataprovider_titles' => ['columns' => self::COUNTED, 'inserts' => false, 'changed' => true]]), 1),

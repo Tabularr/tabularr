@@ -234,8 +234,7 @@ final class ConnectionInUseSql
      * place in the catalog after it. It is read with `instr()` rather than `json_each()`, so the
      * statement reads no virtual table. `$stored` is the stored list, or an empty string when the
      * setting is absent, which {@see rankedConnections()} reads once. A field's own order in
-     * Metadata Priority ranks the providers by the same rule, so the year a person sees reads it too,
-     * see {@see \App\MetadataProvider\Support\ShownTitleIdentity}.
+     * Metadata Priority ranks the providers by the same rule.
      */
     public static function providerTypeRank(string $typeExpr, string $stored): string
     {

@@ -26,7 +26,9 @@ use App\Core\Models\Result;
  * that name one first: the change count of `metadataprovider_titles`, which it counts again without
  * the eight columns and counts the new table beside it, and the trigger that marks a series owed a new
  * Episode Matching group, which it creates again without `episodes_fit` and gives the new table its
- * own. No index names a moved column, so none is dropped.
+ * own. No index names a moved column, so none is dropped. The year a title without one of its own
+ * shows follows the Year field's own order in Metadata Priority, so the step counts the writes to that
+ * setting beside the main order, which the change count of `app_settings` counted alone.
  *
  * One transaction covers the step, so a failure changes nothing, and a second run finds the columns
  * gone and only makes the table, the counts, and the triggers that exist already.
@@ -53,15 +55,22 @@ final class V372EpisodeMapTitles implements MigrationStep
      * The tables this step counts, copied from {@see TableChangeCounts} when the step shipped, so a
      * later change to that list is made by a step of its own and never changes this one.
      *
-     * @var array<string, array{columns: list<string>, inserts: bool, changed: bool}>
+     * @var array<string, array{columns: list<string>, inserts: bool, changed: bool, only?: non-empty-list<string>}>
      */
     private const array TABLES = [
+        'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence', 'metadata.field_precedence']],
         'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'collection', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
         'metadataprovider_episode_map_titles' => ['columns' => ['provider_title_id', 'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special', 'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key'], 'inserts' => true, 'changed' => true],
     ];
 
-    /** The triggers that name a moved column, which the step drops and creates again. */
-    private const array TRIGGERS = ['app_table_changes_metadataprovider_titles_updated', 'cache_episode_order_groups_provider_changed'];
+    /**
+     * The triggers that name a moved column, and the count triggers of `app_settings`, which count the
+     * Year field's own order as well, which the step drops and creates again.
+     */
+    private const array TRIGGERS = [
+        'app_table_changes_metadataprovider_titles_updated', 'cache_episode_order_groups_provider_changed',
+        'app_table_changes_app_settings_updated', 'app_table_changes_app_settings_deleted', 'app_table_changes_app_settings_inserted',
+    ];
 
     public function targetVersion(): int
     {

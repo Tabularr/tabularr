@@ -802,7 +802,9 @@ columns of `metadataprovider_titles` into `metadataprovider_episode_map_titles`,
 provider row, so the provider row keeps only what the provider answered and how it was asked. Every
 value moves as it is, and the columns are dropped. The change count of `metadataprovider_titles` and
 the trigger that marks a series owed a new Episode Matching group named one of the columns, so the step
-makes both again and gives the new table its own, and it drops no index. On a copy of a library of
+makes both again and gives the new table its own, and it drops no index. The year a title without one
+of its own shows follows the Year field's own order in Metadata Priority, so the change count of
+`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a library of
 90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
 episode map" has the rules of the table.
 
