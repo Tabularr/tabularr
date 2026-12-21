@@ -334,6 +334,28 @@ final class TaskJob
         return $read->isSuccess() ? self::decodeOptions($read->getValue(), $problem) : [];
     }
 
+    /**
+     * Hands each path of the run's list to `$onPath`, in order, and says how many it handed over. A run
+     * read from its row that has not read its list reads it from the database a path at a time, so the
+     * list is never held whole, which a reader that needs only what the list names, such as the
+     * folders it lives in, asks for. A read that fails hands over none.
+     *
+     * @param \Closure(string): void $onPath
+     */
+    public function eachTargetPath(\Closure $onPath): int
+    {
+        if ($this->listedPaths !== null || $this->inputs === null || $this->targetCount === 0) {
+            foreach ($this->targetPaths as $path) {
+                $onPath($path);
+            }
+
+            return count($this->targetPaths);
+        }
+        $read = $this->inputs->eachTargetPath($this->id, $onPath);
+
+        return $read->isSuccess() ? $read->getValue() : 0;
+    }
+
     /** @return list<string> */
     private function storedTargetPaths(): array
     {

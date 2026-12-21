@@ -37,8 +37,11 @@ use App\Tasks\Execution\Support\TaskOptionApplier;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\Support\TaskTargetExpander;
 use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
+use App\Tasks\Jobs\PlanEntriesInRows;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\PlanReadInPagesInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Scripts\ScriptTaskLoader;
 
@@ -73,6 +76,8 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
         private readonly ?TaskNeeds                         $taskNeeds = null,
         private readonly ?TaskFileHistoryRepository         $taskFileHistory = null,
+        /** Where a run whose plan is read in pages reads its entries. */
+        private readonly ?TaskJobRepository                 $jobs = null,
     ) {}
 
     /**
@@ -123,6 +128,53 @@ final class BatchTaskAdapter implements ExecutableTask
                     return;
                 }
                 $cursor = $next;
+            }
+        });
+    }
+
+    /**
+     * The paths of a plan read in pages, as the run's named files, a page of entries at a time in the
+     * order of their path. Each page takes the steps a whole plan's paths take: a file no longer at its
+     * path is traded for the live file of the same identity, which the registry then finds the entry of,
+     * the run's extensions and sidecars apply, and the run's title tags, when `$tags` names them, keep
+     * the files of the titles they pick. A page the database does not give stops the run with the reason.
+     *
+     * @param array{0: array<int|string, mixed>, 1: array<int|string, mixed>, 2: string}|null $tags
+     */
+    private function planPages(\App\Tasks\Plans\PlanEntryIndex $index, object $processor, \App\Tasks\Execution\Models\TaskDefinition $definition, string $taskKey, int $jobId, ?array $tags = null): NamedFilePages
+    {
+        return new NamedFilePages(function (NamedFilePages $pages) use ($index, $processor, $definition, $taskKey, $jobId, $tags): \Generator {
+            foreach ($index->pages() as $entries) {
+                $paths = [];
+                foreach ($entries as $entry) {
+                    $path = $entry->targetPath();
+                    $resolved = $definition->resolvesStaleTargets() && !($processor instanceof RelocatesSourcesInterface && $processor->relocatedSource($path) !== null)
+                        ? ($this->staleTargetResolver->resolve([$path], $taskKey, $jobId, $definition->removesFiles())[0] ?? $path)
+                        : $path;
+                    if ($resolved !== $path) {
+                        $this->taskPlanRegistry->alias($resolved, $entry);
+                    }
+                    $paths[] = $resolved;
+                }
+                if ($processor instanceof ComparesPlannedFilesInterface) {
+                    $this->writerHandoverRegistry->admitPlannedFiles($paths);
+                }
+                $paths = $this->targetPathResolver->resolve($paths, $definition->resolvesSidecars(), $this->runOptions->getIncludeExtensions());
+                if ($tags !== null && $paths !== [] && $this->titleTagTaskScope !== null) {
+                    $tagged = $this->titleTagTaskScope->resolve(array_values($paths), $tags[0], $tags[1], $tags[2])->log($this->resultHandler, __METHOD__);
+                    if ($tagged->isFailure()) {
+                        $pages->fail($tagged);
+
+                        return;
+                    }
+                    $paths = $tagged->getValue()['paths'];
+                }
+                if ($paths !== []) {
+                    yield array_values($paths);
+                }
+            }
+            if ($index->failed()) {
+                $pages->fail(Result::databaseFailure('The plan of task #' . $jobId . ' could not be read, so the run stopped.')->withCategory(LogCategory::forClass(self::class)));
             }
         });
     }
@@ -259,7 +311,33 @@ final class BatchTaskAdapter implements ExecutableTask
         }
         $planClass = $definition->getPlanClass();
         $planSeeded = false;
-        if ($rawPlan !== [] && $planClass !== null) {
+        $pages = null;
+        // A plan whose entries are rows is read a page at a time, so the run holds a page of a move of
+        // 200,000 files. The plan's paths are the run's named files, each page traded for the live files
+        // as a whole plan's paths are below, and the registry looks each entry up in the rows.
+        $planJobId = (int) trim((string) getenv('TASK_JOB_ID'));
+        $planRows = $rawPlan !== [] && !array_key_exists('entries', $rawPlan) && $planJobId > 0 && $this->jobs !== null
+            && $planClass !== null && is_a($planClass, PlanReadInPagesInterface::class, true)
+            ? $this->jobs->planEntries()->count($planJobId)->log($this->resultHandler, __METHOD__)
+            : null;
+        if ($planRows?->isFailure() === true) {
+            return $planRows;
+        }
+        if ($planRows !== null && $planRows->getValue() > 0 && $planClass !== null && is_a($planClass, PlanReadInPagesInterface::class, true) && $this->jobs !== null) {
+            $planResult = $planClass::withoutEntriesFromArray($rawPlan)->log($this->resultHandler, __METHOD__);
+            if ($planResult->isFailure()) {
+                return $planResult;
+            }
+            $planDto = $planResult->getValue();
+            $index = new PlanEntriesInRows($this->jobs->planEntries(), $planJobId, $planClass, $this->resultHandler);
+            $this->taskPlanRegistry->initializeInPages($planDto, $index);
+            if ($processorInterface instanceof \App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface) {
+                $processorInterface->restorePlannedSources($planDto);
+            }
+            $pages = $this->planPages($index, $processorInterface, $definition, $taskKey, $planJobId);
+            $planSeeded = true;
+            $targetPaths = [];
+        } elseif ($rawPlan !== [] && $planClass !== null) {
             if (!is_a($planClass, PlanInterface::class, true)) {
                 return Result::logicFailure(
                     'planClass ' . $planClass . ' for task ' . $taskKey . ' does not implement PlanInterface.',
@@ -307,11 +385,16 @@ final class BatchTaskAdapter implements ExecutableTask
             ? [$requiredTitleTags, $excludedTitleTags, Cast::toString($runOptions['required_title_tag_mode'] ?? 'any')]
             : null;
 
+        // The title tags of a plan read in pages keep the files of each page whose titles they pick.
+        if ($pages !== null && $tags !== null) {
+            $pages = $this->planPages($this->taskPlanRegistry->index(), $processorInterface, $definition, $taskKey, $planJobId, $tags);
+            $tags = null;
+        }
+
         // A real run on the files a dry run found reads them from the dry run's rows a page at a
         // time, and takes each page through the steps a run of named paths takes over its list
         // below. Its targets are the dry run's scope, which only its path locks read.
         $foundByDryRun = $planSeeded ? 0 : TaskJob::foundByDryRunOf($runOptions);
-        $pages = null;
         if ($foundByDryRun > 0) {
             // Its targets name the dry run's whole scope, so a run that cannot read the found files
             // fails here rather than walk that scope.

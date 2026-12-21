@@ -33,8 +33,11 @@ use App\Core\Utils\PathNormalizer;
  * An undo plan that says {@see READS_MOVES_AT_START} has no entries yet: the run reads them from the
  * undone run's list of moves when it starts, see {@see \App\Tasks\User\Rename\MoveBackPlan}, so
  * the request that starts the undo does not hold one entry for each file.
+ *
+ * A run of Move Files reads the entries a page at a time from the rows of `job_plan_entries`, see
+ * {@see PlanReadInPagesInterface}, and the plan it holds has none.
  */
-final readonly class MovePlan implements PlanInterface, WritesIntoFolder
+final readonly class MovePlan implements PlanReadInPagesInterface, WritesIntoFolder
 {
     /** The key of an undo plan whose run reads its entries from the undone run's moves when it starts. */
     public const string READS_MOVES_AT_START = 'reads_moves_at_start';
@@ -70,13 +73,58 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
     #[\Override]
     public static function fromArray(array $raw): Result
     {
+        return self::build($raw, withEntries: true);
+    }
+
+    #[\Override]
+    public static function withoutEntriesFromArray(array $raw): Result
+    {
+        return self::build($raw, withEntries: false);
+    }
+
+    #[\Override]
+    public static function entriesFromArray(array $rawEntries): Result
+    {
+        return PlanValidation::parseFileOpEntries(['version' => 1, 'entries' => $rawEntries]);
+    }
+
+    #[\Override]
+    public static function folderOfEntry(array $raw, array $rawEntry): ?string
+    {
+        $newPath = Cast::toString($rawEntry['new_path'] ?? '');
+        if (!PathNormalizer::isBlank($newPath)) {
+            return dirname($newPath);
+        }
+        $destination = trim(Cast::toString($raw['destination_dir'] ?? ''));
+
+        return $destination === '' ? null : $destination;
+    }
+
+    #[\Override]
+    public function folderOf(PlanEntryInterface $entry): ?string
+    {
+        return $entry instanceof FileOpEntry ? dirname($this->newPathOf($entry)) : null;
+    }
+
+    /** The path this plan gives the file of `$entry`, before a name that is too long is fitted. */
+    public function newPathOf(FileOpEntry $entry): string
+    {
+        return $entry->newPath ?? PathNormalizer::join($this->destinationDir, basename($entry->path));
+    }
+
+    /**
+     * @param array<string, mixed> $raw
+     * @return Result<self>
+     */
+    private static function build(array $raw, bool $withEntries): Result
+    {
         $destinationDir = trim(Cast::toString($raw['destination_dir'] ?? ''));
         if ($destinationDir === '') {
             return Result::invalidArgumentFailure('Choose a destination folder.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
         $readsMovesAtStart = self::readsMovesAtStart($raw);
-        $entriesResult = $readsMovesAtStart ? Result::successWithArray([]) : PlanValidation::parseFileOpEntries($raw);
+        $entriesResult = $readsMovesAtStart || !$withEntries ? PlanValidation::requireVersion($raw) : PlanValidation::parseFileOpEntries($raw);
         if ($entriesResult->isFailure()) {
             return Result::invalidArgumentFailure($entriesResult->getMessage(), LogLevel::Notice);
         }
@@ -99,7 +147,7 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
                 Cast::toBool($raw['ask_connections_to_rescan'] ?? false),
                 Cast::toBool($raw['take_sidecars'] ?? true),
                 $pruneRoots,
-                $entriesResult->getValue(),
+                $readsMovesAtStart || !$withEntries ? [] : $entriesResult->getValue(),
                 $undoOf,
                 $undoOf > 0
                     ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), is_array($raw['made_folders'] ?? null) ? $raw['made_folders'] : []), static fn(string $folder): bool => !PathNormalizer::isBlank($folder)))

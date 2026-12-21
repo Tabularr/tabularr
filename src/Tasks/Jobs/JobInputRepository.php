@@ -14,7 +14,8 @@ use App\Core\Utils\RowCast;
 
 /**
  * The table `job_inputs`, which holds what a run was given to work on: its list of files or
- * folders, the files a folder watcher's events named, and its plan.
+ * folders, the files a folder watcher's events named, and its plan, whose entries are rows of
+ * `job_plan_entries`, see {@see JobPlanEntryRepository}.
  *
  * They are not in the run's row of `jobs`, because SQLite writes a row whole each time one of its
  * columns changes, and a run's progress changes its row several times a second. A move of 50,000
@@ -54,14 +55,34 @@ final readonly class JobInputRepository
 
     /**
      * Writes what a new run was given, inside the transaction that inserts the run. Each document is
-     * stored JSON, or null for a run without it, and a run without all three gets no row.
+     * stored JSON, or null for a run without it, and a run without all three gets no row. The plan is
+     * written without its entries, which become rows of `job_plan_entries`: the entries `$plan` holds,
+     * or those of the draft of this connection when `$fromDraft` says so, see {@see PlanEntryDraft}.
      *
+     * @param array<string, mixed>|null $plan
+     * @param (\Closure(array<string, mixed>): ?string)|null $folderOf the folder an entry's file goes into, for a plan whose entries go to folders
      * @return Result<int>
      */
-    public function insert(int $jobId, ?string $targetPathsJson, ?string $watchedFilesJson, ?string $planJson): Result
+    public function insert(int $jobId, ?string $targetPathsJson, ?string $watchedFilesJson, ?array $plan, bool $fromDraft = false, ?\Closure $folderOf = null): Result
     {
+        $entries = self::entriesOf($plan);
+        $planJson = null;
+        if ($plan !== null) {
+            if ($entries !== [] || $fromDraft) {
+                unset($plan['entries']);
+            }
+            $planJson = Json::encodeStored($plan);
+            if ($planJson === null) {
+                return Result::invalidJsonFailure('Could not encode job_inputs.plan_json as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
+            }
+        }
         if ($targetPathsJson === null && $watchedFilesJson === null && $planJson === null) {
             return Result::successWithInt(0, 'The run was given no list and no plan.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $rows = JobPlanEntryRepository::on($this->runner);
+        $written = $fromDraft ? $rows->adoptDraft($jobId) : $rows->insertEntries($jobId, $entries, 0, $folderOf);
+        if ($written->isFailure()) {
+            return $written;
         }
 
         return $this->runner->execute(
@@ -101,14 +122,51 @@ final readonly class JobInputRepository
     }
 
     /**
+     * The entries of a plan as a list, or none when it holds no list of entries.
+     *
+     * @param array<string, mixed>|null $plan
+     * @return list<array<string, mixed>>
+     */
+    private static function entriesOf(?array $plan): array
+    {
+        $entries = $plan['entries'] ?? null;
+        if (!is_array($entries) || !array_is_list($entries)) {
+            return [];
+        }
+        $list = [];
+        foreach ($entries as $entry) {
+            if (!is_array($entry)) {
+                return [];
+            }
+            /** @var array<string, mixed> $entry */
+            $list[] = $entry;
+        }
+
+        return $list;
+    }
+
+    /**
      * Gives a run the plan it made when it started, in place of the one it was launched with, so what
-     * reads the run's plan later, such as what a stopped run still owes, reads every entry.
+     * reads the run's plan later, such as what a stopped run still owes, reads every entry. Its entries
+     * take the place of the run's rows. A plan that holds no entries keeps the rows the run wrote, as an
+     * undo that writes its entries a page at a time does, see {@see JobPlanEntryRepository::insertEntries()}.
      *
      * @param array<string, mixed> $plan
+     * @param (\Closure(array<string, mixed>): ?string)|null $folderOf
      * @return Result<int>
      */
-    public function replacePlan(int $jobId, array $plan): Result
+    public function replacePlan(int $jobId, array $plan, ?\Closure $folderOf = null): Result
     {
+        $entries = self::entriesOf($plan);
+        if ($entries !== []) {
+            $rows = JobPlanEntryRepository::on($this->runner);
+            $deleted = $rows->deleteEntries($jobId);
+            $written = $deleted->isFailure() ? $deleted : $rows->insertEntries($jobId, $entries, 0, $folderOf);
+            if ($written->isFailure()) {
+                return $written;
+            }
+        }
+        unset($plan['entries']);
         $json = Json::encodeStored($plan);
         if ($json === null) {
             return Result::invalidJsonFailure('Could not encode job_inputs.plan_json as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
@@ -201,14 +259,48 @@ final readonly class JobInputRepository
     }
 
     /**
-     * The stored plan of one run as the JSON text of the column, or an empty text when it has none.
+     * Hands each path of one run's list to `$onPath`, in the order of the list, one row at a time, so
+     * the list never passes whole through PHP. A waiting scan's folders are read from
+     * `scan_owed_folders` as {@see targetPaths()} reads them. A list that is no JSON hands over none.
+     *
+     * @param \Closure(string): void $onPath
+     * @return Result<int> how many paths it handed over
+     */
+    public function eachTargetPath(int $jobId, \Closure $onPath): Result
+    {
+        return $this->runner->fetchUntil(
+            "SELECT t.value AS path FROM json_each(COALESCE(
+                    (SELECT CASE WHEN json_valid(i.target_paths_json) THEN i.target_paths_json END FROM job_inputs i WHERE i.job_id = :id),
+                    (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = :id ORDER BY o.id)),
+                    '[]')) AS t
+              WHERE t.type = 'text' ORDER BY t.key",
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'read job target paths one at a time',
+            static function (array $row) use ($onPath): bool {
+                $path = RowCast::string($row['path'] ?? null);
+                if ($path !== '') {
+                    $onPath($path);
+                }
+
+                return true;
+            },
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
+     * The stored plan of one run as JSON text with its entries in their order, or an empty text when it
+     * has none. It holds the whole plan, so a run whose task reads its plan in pages never asks for it.
      *
      * @return Result<string>
      */
     public function plan(int $jobId): Result
     {
         $row = $this->runner->fetchOne(
-            'SELECT plan_json FROM job_inputs WHERE job_id = :id',
+            "SELECT CASE WHEN i.plan_json IS NOT NULL AND json_valid(i.plan_json) AND EXISTS (SELECT 1 FROM job_plan_entries e WHERE e.job_id = i.job_id)
+                         THEN json_set(i.plan_json, '$.entries', (SELECT json_group_array(json(entry_json)) FROM (SELECT entry_json FROM job_plan_entries e WHERE e.job_id = i.job_id ORDER BY e.seq)))
+                         ELSE i.plan_json END AS plan_json
+               FROM job_inputs i WHERE i.job_id = :id",
             [':id' => [$jobId, SQLITE3_INTEGER]],
             'read job plan',
             LogCategory::forClass(self::class),

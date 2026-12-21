@@ -179,7 +179,7 @@ final class JobInputRepositoryTest extends TestCase
     {
         $entries = array_map(static fn(int $i): array => ['path' => '/media/Series/Show ' . $i . '/Season 01/Show ' . $i . ' - S01E01 - A Title.mkv'], range(1, 20_000));
         $id = $this->launch(array_column($entries, 'path'), ['entries' => $entries]);
-        self::assertGreaterThan(2_500_000, $this->db->querySingle('SELECT octet_length(plan_json) + octet_length(target_paths_json) FROM job_inputs'));
+        self::assertGreaterThan(2_500_000, $this->db->querySingle('SELECT (SELECT SUM(octet_length(entry_json)) FROM job_plan_entries) + octet_length(target_paths_json) FROM job_inputs'));
         $this->db->querySingle('PRAGMA wal_checkpoint(TRUNCATE)');
 
         for ($percent = 1; $percent <= 10; $percent++) {
