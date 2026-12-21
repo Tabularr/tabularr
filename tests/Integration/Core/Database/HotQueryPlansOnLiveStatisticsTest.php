@@ -21,6 +21,7 @@ use App\Library\TitleTags\State\TitleTagChanges;
 use App\Library\TitleTags\State\TitleTagSends;
 use App\Library\TitleTags\State\TitleTagSendStatus;
 use App\Library\TitleTags\State\TitleTagSource;
+use App\MediaManager\FileRecords\OwedFileRecordRepository;
 use App\MediaProcessing\Subtitles\Speech\SpeechCheckStore;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileAsks;
 use App\MediaProcessing\Subtitles\Speech\SpeechProfileStore;
@@ -164,6 +165,38 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         $ledger = $this->naming($plans, 'scan_owed_work_items');
         self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
         self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
+    }
+
+    /**
+     * A run that renames a file reads the record of the file at its earlier path, once for each file,
+     * and seeks that path, so a move of 51,791 files does not read every record it wrote before for
+     * each file. The ledger is a queue that is empty most of the time, so the statistics SQLite keeps
+     * for it are often those of a table of one row, as on a copy of a production database, and on them
+     * SQLite would read every record of the reason in the order of their ids to save sorting one row.
+     */
+    public function testTheRecordOfARenamedFileSeeksItsPathOnTheStatisticsOfANearlyEmptyLedger(): void
+    {
+        $db = $this->appDb();
+        self::assertTrue($db->exec("DELETE FROM sqlite_stat1 WHERE tbl = 'scan_owed_work_items'"), $db->lastErrorMsg());
+        $indexes = $db->query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'scan_owed_work_items'");
+        self::assertNotFalse($indexes, $db->lastErrorMsg());
+        $names = [];
+        while (is_array($row = $indexes->fetchArray(SQLITE3_ASSOC))) {
+            $names[] = RowCast::string($row['name']);
+        }
+        self::assertContains('idx_scan_owed_work_items_subject', $names);
+        foreach ($names as $name) {
+            $columns = $db->query('SELECT count(*) AS n FROM pragma_index_info(' . "'" . $name . "'" . ')');
+            self::assertNotFalse($columns, $db->lastErrorMsg());
+            $count = RowCast::int($columns->fetchArray(SQLITE3_ASSOC)['n'] ?? 0);
+            self::assertTrue($db->exec("INSERT INTO sqlite_stat1 (tbl, idx, stat) VALUES ('scan_owed_work_items', '" . $name . "', '" . trim(str_repeat('1 ', max(1, $count) + 1)) . "')"), $db->lastErrorMsg());
+        }
+        self::assertTrue($db->exec('ANALYZE sqlite_schema'), $db->lastErrorMsg());
+
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(OwedFileRecordRepository::class)->at('/media/TV/Harbor (2001)/Season 01/Harbor - S01E01.mkv')->isSuccess());
+
+        $ledger = $this->naming($plans, 'scan_owed_work_items');
+        self::assertStringContainsString('USING INDEX idx_scan_owed_work_items_path (reason=? AND subject_path=?)', $ledger);
     }
 
     /**

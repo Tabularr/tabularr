@@ -96,7 +96,10 @@ satellite rows it had before it went missing. Each finds the deleted rows of a c
 through the paths of those folders, `PathScopeCondition::DELETED_SCOPE_INDEX_HINT`, because the
 purges run in the transaction that marks the files deleted, and through the index of the deleted
 rows each chunk read every deleted row of the library: on a copy of 346,046 deleted rows each of
-a chunk's eight statements took 4.8 s that way and 6.5 ms through the paths.
+a chunk's eight statements took 4.8 s that way and 6.5 ms through the paths. A library scan marks
+and purges a chunk at a time through `MissingFilesMarkedInTurns`, as LIBRARY_SCAN_CONTRACT.md
+[A scan marks its gone files a chunk of folders at a time](LIBRARY_SCAN_CONTRACT.md#a-scan-marks-its-gone-files-a-chunk-of-folders-at-a-time)
+says, so a folder's files are marked and their data purged in one transaction.
 
 Two kinds of release rows stay with a removed file:
 

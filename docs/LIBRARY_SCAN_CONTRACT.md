@@ -17,6 +17,7 @@ covers:
   - src/Library/Scanner/ScanChangeAbsorber.php
   - src/Library/Scanner/ScanSlicePlanner.php
   - src/Library/Scanner/ScannedFilePipeline.php
+  - src/Library/Cleanup/MissingFilesMarkedInTurns.php
   - src/Library/Scanner/EdgeHashFiller.php
   - src/Library/Scanner/EdgeHashFillPass.php
   - src/Library/Scanner/FileSearch.php
@@ -2640,6 +2641,34 @@ second, each title in a savepoint of its own, and other writers write between tw
 [A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
 says. On a private data root, 2,000 titles merged into one folder in 12 s and 20,000 in 4 minutes,
 and another writer that wrote every quarter of a second never waited a second meanwhile.
+
+## A scan marks its gone files a chunk of folders at a time
+
+At its end a library scan marks the files it found gone as deleted and purges their regenerable data,
+the MediaInfo, the media manager's and the media servers' files, and the release facts nobody edited,
+as FILE_RESTORATION.md
+[Satellite data of a revived row](FILE_RESTORATION.md#satellite-data-of-a-revived-row) says.
+`MissingFilesMarkedInTurns` cuts the gone folders and files into chunks of 200, the chunks
+`PathScopeCondition` reads by, and gives each gone file to the chunk of the deepest gone folder that
+holds it. A chunk's files are marked and their data purged in one transaction, so a folder is marked
+and purged whole or not at all. A transaction takes chunks until it held the write lock a quarter of a
+second, through `WriteLockTurns`, and other writers write between two transactions, as the merges of
+the section above do.
+
+The first transaction judges the gone files again through `MissingFilesGuard` and picks the time it
+marks them with, so a person's purge or another scan that marked them meanwhile is seen, and a scan
+the bulk deletion guard holds back marks nothing. A scan that stops or ends between two transactions
+leaves the files of the chunks it did not reach live, and the next library scan finds them gone and
+marks them. A failed transaction after the first leaves what the ones before it marked, logs how many
+it marked of how many, and the next scan marks the rest. Nothing here deletes a title, an item, or an
+entry, because only a confirmed purge does.
+
+It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it marks and purges the same rows
+as before, in the same statements, only in more transactions. On a private data root with every file
+read by MediaInfo and half of the folders gone, another writer that wrote every quarter of a second
+waited at most 0.27 seconds while 20,000 gone folders were purged, where it waited 8.5 to 10.5 seconds
+when the purge ran in one transaction, and the purge took 7.6 to 9.9 seconds in 200 chunks against
+8.5 to 10.6 seconds in one, in four runs of each.
 
 ## A scan leaves a running move alone
 

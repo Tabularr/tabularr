@@ -608,7 +608,12 @@ that do not:
   `Tests\Support\Database\LiveLibraryStatistics` and plans the real statement: one a builder
   makes, or every statement a repository runs, recorded with `SqliteConnection::recordingStatements()`.
   A plan test on a table of a few rows says less, because SQLite seeks almost anything in a small
-  table, and an index copied into the test passes while the schema lacks it.
+  table, and an index copied into the test passes while the schema lacks it. A table that is a queue,
+  such as the owed work ledger `scan_owed_work_items`, is also planned on the statistics of a table of
+  one row, because a queue is often analyzed while it is nearly empty, and on them SQLite reads a
+  whole reason in the order of its ids to save sorting the one row it expects. A read that a run
+  makes once for each file seeks its index by name with `INDEXED BY`, as
+  `OwedFileRecordRepository::at()` does.
 - A statement count. `HotRequestStatementsTest` serves each request a person waits on, steady and
   on a second worker, and holds it to the statements it runs now, counted with every repeat through
   `SqliteConnection::countingStatements()`. A change that needs a statement more raises the request's
