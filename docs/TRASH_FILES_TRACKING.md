@@ -240,6 +240,9 @@ the old one's name calls `addTrashFile()` itself, as Write Artwork Files does. A
 another, such as a video's NFO file, takes the role `trashed_with` in its row, and the batch records
 it once it recorded its own files, through `TrashedWithMoves::recordMovedHere()`, which settles each
 such row of its own process that no title holds, as `OwedTrashRecordSettler` settles a stopped run's.
+`OwedTrashRecords::movedWithHere()` reads those rows only after its process wrote or released one
+since its last read found none, because the batch asks as each of its files ends, and a read for
+each file of a run that moves none made a run of 50,000 files make 50,000 reads more.
 
 `getTrashVariantFileReusing()` hands out the destination of a backup copy and says whether the
 trash already holds the same file there, the same size and modified time and the same xxh128
