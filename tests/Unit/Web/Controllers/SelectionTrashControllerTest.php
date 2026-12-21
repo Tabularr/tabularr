@@ -49,6 +49,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TrashLocationsFactory;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /**
  * The Delete dialog previews without launching, and a post launches only the previewed scope.
@@ -58,6 +59,8 @@ use Tests\Support\TrashLocationsFactory;
  */
 final class SelectionTrashControllerTest extends TestCase
 {
+    use ReadsTriggerRows;
+
     use CreatesTemporaryDirectories;
     /** How many of the dialog's files Bazarr downloaded, by the files it is asked about. */
     private int $fromBazarr = 0;
@@ -535,13 +538,7 @@ final class SelectionTrashControllerTest extends TestCase
     /** @return array<mixed> */
     private function trigger(Response $response): array
     {
-        $header = $response->getHeaders()['HX-Trigger-After-Swap'] ?? '';
-        $decoded = json_decode(is_string($header) ? $header : '', true);
-        self::assertIsArray($decoded, 'The response fired no trigger.');
-        $trigger = $decoded['ctx:selectionTrashed'] ?? null;
-        self::assertIsArray($trigger);
-
-        return $trigger;
+        return self::triggerDetail($response, 'ctx:selectionTrashed', ['fileIds', 'folderPaths', 'selectedFolders']);
     }
 
     private function controller(): SelectionTrashController

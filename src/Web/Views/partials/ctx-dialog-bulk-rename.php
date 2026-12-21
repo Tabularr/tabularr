@@ -575,7 +575,7 @@ foreach ($renamePresets as $preset) {
 
             <div class="modal-footer">
                 <div class="modal-statusbar<?= $errorMessage !== '' ? ' is-error' : '' ?>"
-                     id="br-status"><?= OptionName::marked($errorMessage) ?></div>
+                     id="br-status"<?= $errorMessage !== '' ? ' data-br-refusal' : '' ?>><?= OptionName::marked($errorMessage) ?></div>
                 <?php $afterOptionsFileUse = false;
                 include __DIR__ . '/ctx-dialog-after-options.php'; ?>
                 <button type="button" class="btn btn--ghost" data-action="ctx.dismiss">Cancel</button>

@@ -596,6 +596,36 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             JOIN media_entries me ON me.id = m.media_entry_id JOIN media_entry_items mei ON mei.media_entry_id = me.id ORDER BY me.number')));
     }
 
+    /**
+     * Two files that get each other's file names trade them in one step, each with its subtitle, so
+     * each video ends at the other's old name with its own bytes and its own subtitle beside it, and
+     * the job's Undo list names every move.
+     */
+    public function testFilesThatTradeNamesEndAtEachOthersNamesWithTheirSubtitles(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        file_put_contents($this->show . '/Season 01/Show S01E01.en.srt', 'subtitle of one');
+        file_put_contents($this->show . '/Season 01/Show S01E02.en.srt', 'subtitle of two');
+        $this->order = [[1, 2, 'a'], [1, 1, 'b']];
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame([
+            'Season 01/Show S01E01.en.srt' => 'subtitle of two',
+            'Season 01/Show S01E01.mkv'    => 'bytes of Season 01/Show S01E02.mkv',
+            'Season 01/Show S01E02.en.srt' => 'subtitle of one',
+            'Season 01/Show S01E02.mkv'    => 'bytes of Season 01/Show S01E01.mkv',
+        ], $this->onDisk());
+        self::assertTrue($outcomes['Show S01E01.mkv']->changed);
+        self::assertTrue($outcomes['Show S01E02.mkv']->changed);
+        self::assertEqualsCanonicalizing(
+            ['Show S01E01.mkv', 'Show S01E01.en.srt', 'Show S01E02.mkv', 'Show S01E02.en.srt'],
+            array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves),
+        );
+        self::assertSame([[1, 'b'], [2, 'a']], array_map(array_values(...), $this->rows('SELECT me.number, m.provider_id FROM metadataprovider_entry_matches m JOIN media_entries me ON me.id = m.media_entry_id ORDER BY me.number')));
+    }
+
     /** A file that takes the number of one renamed before it does not keep that one's match. */
     public function testANumberThatIsPassedOnPassesItsMatchOnToo(): void
     {

@@ -1092,6 +1092,28 @@ describe('our own rows dropped back into our own window', () => {
         expect(seen).toHaveLength(2);
     });
 
+    /**
+     * The server sends the moved files in the body and the run in the header, so the event a
+     * launch raises carries both, as the dialog's own event does.
+     */
+    it('gives the event the files the answer carries in its body', async () => {
+        postJson.mockImplementation(() => Promise.resolve({
+            ok: true,
+            status: 200,
+            headers: {get: (name) => ({
+                'HX-Trigger-After-Swap': JSON.stringify({'ctx:pathMoved': {succeeded: 1, jobId: 31}}),
+                'X-Trigger-Body': 'ctx:pathMoved',
+            })[name] ?? null},
+            text: () => Promise.resolve(JSON.stringify({'ctx:pathMoved': {fileIds: [7], folderPaths: []}})),
+        }));
+        const seen = [];
+        document.body.addEventListener('ctx:pathMoved', (event) => seen.push(event.detail));
+
+        await dropOurOwn({fileIds: [7], folderPaths: []});
+
+        expect(seen).toEqual([{succeeded: 1, jobId: 31, fileIds: [7], folderPaths: []}]);
+    });
+
     /** Folders and files are counted separately, because they are moved differently. */
     it('says how many folders and how many files, not how many items', async () => {
         await dropOurOwn({fileIds: [7, 9], folderPaths: ['F:/Media/Shows/Season 01']});

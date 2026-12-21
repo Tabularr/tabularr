@@ -85,6 +85,8 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                     }
                 }
                 ?>
+                <?php // Every file's list offers every episode of the series, so the episodes are drawn here once and each list reads them, which keeps the dialog growing with the files rather than with their square.?>
+                <div id="reorder-files-episodes" hidden data-combo-options="<?= ViewEscape::jsonAttribute(array_map(static fn(array $episode): array => ['value' => $episode['key'], 'label' => $episode['label']], $dialog->episodes)) ?>"></div>
                 <div class="eo-rename__list eo-reorder__list" role="list" aria-label="Files">
                     <?php foreach ($dialog->files as $file): ?>
                         <?php /** @var ReorderFilesFile $file */ ?>
@@ -127,7 +129,7 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
                                         'ariaLabel' => 'The episode ' . $file->fileName . ' is set to',
                                         'searchable' => true,
                                         'searchAbove' => 10,
-                                        'options' => array_map(static fn(array $episode): array => ['value' => $episode['key'], 'label' => $episode['label']], $dialog->episodes),
+                                        'optionsFrom' => 'reorder-files-episodes',
                                     ]) ?>" hx-trigger="change" <?= $redraw ?>></div>
                                 <?php endif; ?>
                             </div>
