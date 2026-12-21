@@ -370,7 +370,7 @@ final class AppDataRoot
         'runtime' => [
             'files' => [
                 // Written by the Windows service and the scripts that start the server.
-                'shutdown-intent', 'refused-start', 'supervisor.lock', 'provision-preflight.(out|err)',
+                'shutdown-intent', 'refused-start', 'supervisor.lock', 'provision-preflight.(out|err)', 'port-check.{number}.out',
                 // Written by an earlier version, and deleted at a start.
                 'admin-port.json',
                 self::ADMIN_SOCKET, self::CADDYFILE, self::POWER_INTENT, self::STOP_RECORD, self::BOOT_BANNER_PID, self::BOOT_ERROR_LOG,
@@ -396,6 +396,8 @@ final class AppDataRoot
                 self::BACKGROUND_LOGS_FOLDER => 'runtimelog', self::RETIRED_SCHEDULER_FOLDER => 'runtimelog', self::RETIRED_WATCHER_FOLDER => 'runtimelog',
                 self::TASK_WORKER_LOGS_FOLDER => 'runtimelog', self::LIVE_LOGS_FOLDER => 'live', self::LAUNCH_LATCHES_FOLDER => 'hashes',
                 self::PACING_FOLDER => 'hashes', self::SILENT_SHARES_FOLDER => 'hashes', self::REFUSED_SHARE_SCANS_FOLDER => 'hashes',
+                // The bundle a Mac's server runs from, which deploy/run-app.sh builds and never changes.
+                'frankenphp' => 'tree',
                 self::PHP_FOLDER => 'php', self::SESSIONS_FOLDER => 'sessions', self::STARTUP_FOLDER => 'startup',
                 self::RECEIVED_SUBTITLES_FOLDER => 'received', self::EMBEDDED_TEXT_FOLDER => 'texts', self::UPDATES_FOLDER => 'updates',
                 self::HLS_FOLDER => 'hls', self::CADDY_FOLDER => 'caddy', self::TITLE_SORTS_FOLDER => 'sorts',
