@@ -807,6 +807,13 @@ extension of `FileTypeService` or of none. The step keeps the extensions it ship
 reads the count rather than asking the disk about each live file of a place, see
 docs/MEDIA_IDENTITY.md "A line per file".
 
+`V373PlanEntriesAsRows` adds `job_plan_entries` and moves the entries of every stored plan out of
+`job_inputs.plan_json` into it, one row each, as TASK_ENGINE.md "Targets" describes. The runs
+move one at a time, each in a transaction of its own, and a plan's entries are read one row at a time,
+so a plan of 200,000 entries never passes whole through PHP. A step that is stopped partway leaves each
+run whole in one of the two places. A plan whose entries are no list keeps them, so its run says that it
+is damaged, and an empty list stays in the plan.
+
 ## A replaced file
 
 `MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a
