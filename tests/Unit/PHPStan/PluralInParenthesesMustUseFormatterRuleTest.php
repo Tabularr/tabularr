@@ -52,7 +52,9 @@ final class PluralInParenthesesMustUseFormatterRuleTest extends RuleTestCase
         $rule = new PluralInParenthesesMustUseFormatterRule();
         $released = new \ReflectionProperty($rule, 'releasedSteps');
 
-        self::assertArrayHasKey('Steps/V99TitleTagSyncTables', $released->getValue($rule));
+        $steps = $released->getValue($rule);
+        self::assertIsArray($steps);
+        self::assertArrayHasKey('Steps/V99TitleTagSyncTables', $steps);
     }
 
     private static function message(string $word): string
