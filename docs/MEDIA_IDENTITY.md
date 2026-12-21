@@ -510,10 +510,18 @@ had and never which line its new episode has.
   another under a new name, as a Sonarr upgrade does, finds the old file's row still live. A live row
   whose path is gone from the disk counts as gone there, so the upgrade still continues the old
   file's line, and the run of a task that listed the old file finds its new version.
-- `lineOf()` reads the lines of a place oldest first and stops at the first line that fits, so a new
-  version asks the disk only about the live files of the lines before it and of that line. A place
-  that holds many copies of one episode, each on a line of its own, costs a new file there one read of
-  each copy only when no line fits.
+- While a library scan runs, `lineOf()` asks the disk about no file. A line whose file is gone is one
+  that holds no live video or audio file as `media_item_live_files` counts them, or whose every live
+  file is at a path the scan found gone, because a scan reads each piece of its folders before it
+  writes their new files and records in `PathsGoneFromTheDisk` the live rows its walk did not find.
+  Every other line holds a live file the scan read or has not reached yet, so a new file of a place
+  whose every line holds a live file, such as one more copy of an episode with thousands of copies,
+  gets a line of its own after one read of the place's lines. A live file of the place that a later
+  piece of the same scan, or no piece of a narrowed scan, finds gone is taken as still there, so a new
+  file found before it starts a line of its own.
+- Outside a scan, as when a task adds a file, `lineOf()` reads the lines of the place oldest first and
+  stops at the first line that fits, so a new version asks the disk only about the live files of the
+  lines before it and of that line.
 - A song keeps its line and its track through a rename until its tags say otherwise, because its place
   names only its title.
 - A video or audio file a task adds beside its source, as the audio track Extract Audio writes

@@ -91,11 +91,56 @@ class MediaIdentityRepository
               WHERE e.media_title_id = :title_id AND e.extra_key = :extra_key
               ORDER BY mi.id';
 
+    /**
+     * The oldest video or audio line of one episode place that holds no live media file, as
+     * `media_item_live_files` counts them, or no row. A line fits the place when it links exactly the
+     * episodes of `:entry_ids` in their order. The count is asked before the links, so a place whose
+     * every line holds a live file reads each line's count and nothing more.
+     */
+    public const string EMPTY_EPISODE_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that holds no live file */ first.media_item_id AS line
+               FROM media_entry_items first
+               CROSS JOIN media_items mi ON mi.id = first.media_item_id
+              WHERE first.media_entry_id = :first_entry_id
+                AND NOT EXISTS (SELECT 1 FROM media_item_live_files c WHERE c.media_item_id = first.media_item_id)
+                AND mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+                AND (SELECT json_group_array(l.media_entry_id) FROM (SELECT media_entry_id FROM media_entry_items WHERE media_item_id = mi.id ORDER BY position) l) = :entry_ids
+              ORDER BY first.media_item_id';
+
+    /** The oldest video line of one film part that links no episode and holds no live media file, as {@see EMPTY_EPISODE_LINE_SQL} reads it. */
+    public const string EMPTY_TITLE_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that holds no live file */ mi.id AS line
+               FROM media_items mi
+              WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+                AND NOT EXISTS (SELECT 1 FROM media_item_live_files c WHERE c.media_item_id = mi.id)
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
+              ORDER BY mi.id';
+
+    /** The oldest line of one extra that holds no live media file, as {@see EMPTY_EPISODE_LINE_SQL} reads it. */
+    public const string EMPTY_EXTRA_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that holds no live file */ mi.id AS line
+               FROM media_title_extras e
+               CROSS JOIN media_items mi ON mi.media_title_extra_id = e.id
+              WHERE e.media_title_id = :title_id AND e.extra_key = :extra_key
+                AND NOT EXISTS (SELECT 1 FROM media_item_live_files c WHERE c.media_item_id = mi.id)
+              ORDER BY mi.id';
+
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
+    private readonly PathsGoneFromTheDisk $goneFromTheDisk;
 
-    public function __construct(MainDatabase $mainDatabase, private readonly LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory)
+    /** @var array<int, array<int, true>> The lines that hold a path {@see $goneFromTheDisk} holds, by title, of the paths read so far. */
+    private array $goneLines = [];
+
+    /** The record {@see $goneLines} was read from, and how many of its paths it has read. */
+    private int $goneLinesGeneration = -1;
+
+    private int $goneLinesRead = 0;
+
+    /**
+     * @param PathsGoneFromTheDisk|null $goneFromTheDisk The paths a running library scan found gone,
+     *        shared with the scan, or null for a record of its own, which no scan fills.
+     */
+    public function __construct(MainDatabase $mainDatabase, private readonly LoggerInterface $logger, SqliteRunnerFactory $sqliteRunnerFactory, ?PathsGoneFromTheDisk $goneFromTheDisk = null)
     {
+        $this->goneFromTheDisk = $goneFromTheDisk ?? new PathsGoneFromTheDisk();
         $this->db = $mainDatabase->getDb();
         $policy = SqliteRetryPolicy::defaultWrite();
         $this->sqliteStatementRunner = $sqliteRunnerFactory->createStatementRunner($this->db, $this->logger, $policy);
@@ -1923,6 +1968,9 @@ class MediaIdentityRepository
      */
     private function firstFreeLineAt(FilePlace $place): Result
     {
+        if ($this->goneFromTheDisk->isKept()) {
+            return $this->firstFreeLineByCount($place);
+        }
         $bindings = [':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]];
         if ($place->entryIds !== []) {
             if ($place->part < 1) {
@@ -1982,6 +2030,118 @@ class MediaIdentityRepository
         }
 
         return Result::successWithNullableInt($free ?? ($line !== null && !$taken ? $line : null));
+    }
+
+    /**
+     * The oldest line at `$place` whose file is gone while a library scan runs, or null: a line that
+     * holds no live media file as `media_item_live_files` counts them, or whose every live media file
+     * is at a path the scan found gone from the disk, see {@see PathsGoneFromTheDisk}. Every other line
+     * holds a live file the scan read on the disk or did not reach, so no file is asked about and a
+     * place whose every line holds a live file reads only the count of each.
+     *
+     * @return Result<int|null>
+     */
+    private function firstFreeLineByCount(FilePlace $place): Result
+    {
+        if ($place->extraKey === null && $place->part < 1) {
+            return Result::successWithNullableInt(null);
+        }
+        if ($place->entryIds !== []) {
+            $sql = self::EMPTY_EPISODE_LINE_SQL;
+            $bindings = [
+                ':first_entry_id' => [$place->entryIds[0], SQLITE3_INTEGER],
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':part_number' => [$place->part, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':entry_ids' => [(string) Json::encodeValue($place->entryIds), SQLITE3_TEXT],
+            ];
+        } elseif ($place->extraKey === null) {
+            $sql = self::EMPTY_TITLE_LINE_SQL;
+            $bindings = [
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':part_number' => [$place->part, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+            ];
+        } else {
+            $sql = self::EMPTY_EXTRA_LINE_SQL;
+            $bindings = [
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':extra_key' => [$place->extraKey, SQLITE3_TEXT],
+            ];
+        }
+        $empty = $this->sqliteStatementRunner->fetchOne($sql, $bindings, 'firstFreeLineByCount', LogCategory::forClass(self::class));
+        if ($empty->isFailure()) {
+            return Result::databaseFailure($empty->getMessage());
+        }
+        $emptyLine = $empty->getValue() === null ? null : RowCast::int($empty->getValue()['line'] ?? null);
+        $gone = $this->goneLinesOf($place->titleId);
+        if ($gone->isFailure()) {
+            return Result::databaseFailure($gone->getMessage());
+        }
+        $older = array_values(array_filter($gone->getValue(), static fn(int $line): bool => $emptyLine === null || $line < $emptyLine));
+        $atPlace = $older === [] ? Result::successWithArray([]) : $this->linesAmong($place, $older);
+        if ($atPlace->isFailure()) {
+            return Result::databaseFailure($atPlace->getMessage());
+        }
+        foreach ($older as $line) {
+            if (!in_array($line, $atPlace->getValue(), true)) {
+                continue;
+            }
+            $paths = $this->sqliteStatementRunner->fetchAll(
+                'SELECT file_path FROM media_files WHERE media_item_id = :line AND deleted_at IS NULL
+                    AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))',
+                [':line' => [$line, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
+                'firstFreeLineByCount gone',
+                LogCategory::forClass(self::class),
+            );
+            if ($paths->isFailure()) {
+                return Result::databaseFailure($paths->getMessage());
+            }
+            if (array_filter($paths->getValue(), fn(array $row): bool => !$this->goneFromTheDisk->holds(RowCast::string($row['file_path'] ?? null))) === []) {
+                return Result::successWithNullableInt($line);
+            }
+        }
+
+        return Result::successWithNullableInt($emptyLine);
+    }
+
+    /**
+     * The lines of title `$titleId` that hold a live media file at a path the running scan found gone,
+     * oldest first. Only the paths the scan added since the last read are read, for every title at
+     * once, so a scan that finds many files gone reads each of their lines once.
+     *
+     * @return Result<list<int>>
+     */
+    private function goneLinesOf(int $titleId): Result
+    {
+        if ($this->goneLinesGeneration !== $this->goneFromTheDisk->generation()) {
+            $this->goneLines = [];
+            $this->goneLinesRead = 0;
+            $this->goneLinesGeneration = $this->goneFromTheDisk->generation();
+        }
+        $added = $this->goneFromTheDisk->pathsFrom($this->goneLinesRead);
+        foreach (array_chunk($added, 500) as $chunk) {
+            $rows = $this->sqliteStatementRunner->fetchAll(
+                'SELECT /* bulk-read-allow: the lines of the files a scan found gone, a piece at a time */ DISTINCT mi.media_title_id, mi.id
+                   FROM json_each(:paths) p
+                   CROSS JOIN media_files f ON f.file_path = p.value AND f.deleted_at IS NULL
+                   CROSS JOIN media_items mi ON mi.id = f.media_item_id',
+                [':paths' => [(string) Json::encodeValue($chunk), SQLITE3_TEXT]],
+                'goneLinesOf',
+                LogCategory::forClass(self::class),
+            );
+            if ($rows->isFailure()) {
+                return Result::databaseFailure($rows->getMessage());
+            }
+            foreach ($rows->getValue() as $row) {
+                $this->goneLines[RowCast::int($row['media_title_id'] ?? null)][RowCast::int($row['id'] ?? null)] = true;
+            }
+            $this->goneLinesRead += count($chunk);
+        }
+        $lines = array_keys($this->goneLines[$titleId] ?? []);
+        sort($lines);
+
+        return Result::successWithArray($lines);
     }
 
     /**

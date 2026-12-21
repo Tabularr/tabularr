@@ -1491,7 +1491,7 @@ user sees. `MediaServerWatchHistory` is the port, and Plex and the Jellyfin fami
 |---|---|
 | `WatchHistorySaver` | Reads each account's marks and writes a save. |
 | `WatchHistoryStore` | Lists, finds, prunes, and deletes the saves under `AppDataRoot::watchHistoryDir()`, and keeps the preview and the write log. |
-| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. The marks of an account that differ are read once more at the account's end, 2 seconds after its last write, before the report says that the server did not take them. |
+| `WatchHistoryRestorer` | Finds the item of each mark, decides through `WatchRestoreDecision`, writes, and reads back. The marks that differ are read again once the run wrote every account, after 2 seconds and then at waits twice as long, until every mark holds or 62 seconds passed in all, and only then does the report say that the server did not take them, because a server can take a mark seconds after it answered the write. |
 | `WatchWriteLog` | Notes each write of the app before and after it, per connection, so a later run knows its own plays and ratings. |
 | `WatchHistoryServers` | Names the connections that can be saved. |
 

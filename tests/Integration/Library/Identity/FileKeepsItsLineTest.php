@@ -33,6 +33,7 @@ use DI\ContainerBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -82,6 +83,7 @@ final class FileKeepsItsLineTest extends TestCase
     {
         $this->container = null;
         if ($this->db !== null) {
+            LiveFileCounts::assertKeptWhereCounted($this->db);
             $this->db->close();
             $this->db = null;
         }
