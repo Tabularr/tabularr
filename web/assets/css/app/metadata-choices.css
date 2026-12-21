@@ -9,8 +9,11 @@
     font-size: var(--text-sm);
 }
 
-/* A preview that asks a provider keeps the last one shown, dimmed, until it answers. */
-.metadata-choices-changes__list:where(.htmx-request *) {
+/* A preview that asks a provider keeps the last one shown, dimmed, until it answers. The request
+   class stands before the list rather than inside a `:where()` of it, because Chrome cannot narrow
+   a class inside `:where()` and restyles every element below an element that gains or loses it,
+   which on a long list such as Staged Files is 25,000 elements in every read. */
+.htmx-request .metadata-choices-changes__list {
     opacity: 0.6;
 }
 
