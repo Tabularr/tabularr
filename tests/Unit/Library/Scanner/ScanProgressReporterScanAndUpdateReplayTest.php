@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\MergeStep;
+use App\Library\Scanner\Progress\MetadataProviderStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -136,12 +140,12 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         $series = $update['scope']['series'];
         foreach (self::PROVIDERS as $provider) {
             $due = $everySeriesDue ? $series : $newTitles;
-            $reporter->expectProviderFetches(ScanPhases::of($provider), $series, $due, $due);
+            MetadataProviderStep::in($reporter, ScanPhases::of($provider))?->expectFetches($series, $due, $due);
         }
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeServerLanes($newTitles);
+        MediaInfoStep::in($reporter)?->sizeServerLanes($newTitles);
         [$mediaInfoSeconds, $mediaInfoFiles] = $update['steps']['mediainfo'];
-        $reporter->sizeMediaInfo(0, $mediaInfoFiles);
+        MediaInfoStep::in($reporter)?->size(0, $mediaInfoFiles);
         $this->replayLanes($update['lanes'], $mediaInfoSeconds, $mediaInfoFiles);
         $reporter->endConcurrentGroup();
 
@@ -252,7 +256,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         $this->start(ScanGates::deepScanAndUpdate(), self::PROVIDERS);
         $reporter = $this->reporter;
         $providers = array_map(static fn(string $type): ScanPhase => ScanPhases::of($type), self::PROVIDERS);
-        $reporter->laneProviders($providers);
+        MetadataProviderStep::runAsLanes($reporter, $providers);
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
         $reporter->expectTitles([$kind => $titles]);
@@ -266,13 +270,13 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
             }
         }
         foreach ($providers as $provider) {
-            $reporter->expectProviderFetches($provider, $titles, $titles, $kind === 'series' ? $titles : 0);
+            MetadataProviderStep::in($reporter, $provider)?->expectFetches($titles, $titles, $kind === 'series' ? $titles : 0);
         }
 
         // The lanes start with the group, which has no file to read, and run on into their stages.
         $lanesStart = $this->clock->now;
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeMediaInfo(0, 0);
+        MediaInfoStep::in($reporter)?->size(0, 0);
         $this->moveTo($lanesStart + 1.0);
         $reporter->endConcurrentGroup();
         $lanesDone = static fn(ScanPhase $phase, float $now): int => (int) round(min(1.0, ($now - $lanesStart) / $laneSeconds[$phase->value]) * $titles);
@@ -288,7 +292,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
                     if ($provider === $stage) {
                         $reporter->advance($lanesDone($provider, $this->clock->now), $titles);
                     } else {
-                        $reporter->advanceProviderLane($provider, $lanesDone($provider, $this->clock->now), $titles);
+                        MetadataProviderStep::in($reporter, $provider)?->advanceLane($lanesDone($provider, $this->clock->now), $titles);
                     }
                 }
             }
@@ -320,26 +324,26 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         $this->start(ScanGates::deepScanAndUpdate(), ['sonarr', 'plex', 'jellyfin', 'emby', ...self::PROVIDERS]);
         $reporter = $this->reporter;
         $providers = array_map(static fn(string $type): ScanPhase => ScanPhases::of($type), self::PROVIDERS);
-        $reporter->laneProviders($providers);
+        MetadataProviderStep::runAsLanes($reporter, $providers);
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
         $reporter->expectTitles(['series' => $titles]);
         $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: 34_923));
         $this->walk(22.4, static fn(float $share) => $reporter->advance((int) round($share * 34_923), 34_923));
         $reporter->endPhase();
-        $reporter->expectOwedMerges($owed);
+        MergeStep::in($reporter)?->expectOwed($owed);
         foreach ([ScanPhase::companions(), ScanPhase::nfo()] as $phase) {
             if ($reporter->plan()->includes($phase)) {
                 $this->step($phase, $phase === ScanPhase::nfo() ? 2.5 : 0.001, $titles);
             }
         }
         foreach ($providers as $provider) {
-            $reporter->expectProviderFetches($provider, $titles, $titles, $titles);
+            MetadataProviderStep::in($reporter, $provider)?->expectFetches($titles, $titles, $titles);
         }
 
         $lanesStart = $this->clock->now;
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeMediaInfo(0, 0);
+        MediaInfoStep::in($reporter)?->size(0, 0);
         $this->moveTo($lanesStart + 1.0);
         $reporter->endConcurrentGroup();
         $this->step(ScanPhase::unlisted(), 2.3, 0);
@@ -356,20 +360,20 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
                     if ($provider === $stage) {
                         $reporter->advance($done, $titles);
                     } else {
-                        $reporter->advanceProviderLane($provider, $done, $titles);
+                        MetadataProviderStep::in($reporter, $provider)?->advanceLane($done, $titles);
                     }
                     // Each series a provider checked, it corrected.
-                    $reporter->countProviderChanges($provider, $done, $done);
+                    MetadataProviderStep::in($reporter, $provider)?->countChanges($done, $done);
                 }
             }
             $reporter->endPhase();
         }
 
-        $reporter->expectMerge($titles);
-        $reporter->expectOwedMerges($owed);
+        MergeStep::in($reporter)?->expectChanged($titles);
+        MergeStep::in($reporter)?->expectOwed($owed);
         $reporter->beginPhase(ScanPhase::merge(), 0, 'finding the titles to merge');
         $this->walk(5.5, static fn(float $share) => $reporter->advance((int) round($share * $titles), $titles));
-        $this->walk(83.9, static fn(float $share) => $reporter->advanceOwedMerges((int) round($share * $owed)));
+        $this->walk(83.9, static fn(float $share) => MergeStep::in($reporter)?->advanceOwed((int) round($share * $owed)));
         $reporter->endPhase();
         $this->samples[] = [$this->clock->now - $this->startedAt, $this->listener->last()[1]];
 
@@ -404,7 +408,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
                 $this->walk(1_790.0, static function (float $share) use ($reporter, $phase, $changedShare): void {
                     $done = (int) round($share * 35_790);
                     $reporter->advance($done, 35_790);
-                    $reporter->countProviderChanges($phase, $done * $changedShare, $done);
+                    MetadataProviderStep::in($reporter, $phase)?->countChanges($done * $changedShare, $done);
                 });
                 $reporter->endPhase();
             }
@@ -433,7 +437,7 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel(8),
+            new ScanStepCatalog(new MediaInfoReadCosts(8)),
         );
         self::assertTrue($this->reporter->plan()->spendsByTime);
     }
@@ -533,10 +537,10 @@ final class ScanProgressReporterScanAndUpdateReplayTest extends TestCase
         foreach (self::SERVARR_AND_SERVERS as $type) {
             $reporter->holdLaneAt(ScanPhases::of($type), self::OTHER_TITLES / (self::OTHER_TITLES + self::HELD_ALBUMS), self::HELD_ALBUMS);
         }
-        $reporter->sizeServerLanes(self::OTHER_TITLES);
+        MediaInfoStep::in($reporter)?->sizeServerLanes(self::OTHER_TITLES);
         $audio = array_sum(array_column($mediaInfo, 0));
         $other = array_sum(array_column($mediaInfo, 1));
-        $reporter->sizeMediaInfo($audio, $other);
+        MediaInfoStep::in($reporter)?->size($audio, $other);
 
         $read = 0;
         $groupStart = $this->clock->now;

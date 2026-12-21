@@ -1469,21 +1469,17 @@ class BatchItemProcessor
                 $outcome->isEvaluated() ? $outcome->matched : null,
                 $reportJson,
                 $this->outputIsProcessed,
+                // One durable media_file_events row per metadata fact, the non-file evidence for
+                // accepted changes, including those before a failure. A fact is per change rather
+                // than per file, so two tags on one title are two rows, and File History shows
+                // both long after the job row is pruned.
+                $outcome->metadataChanges,
             );
             if ($historyResult->isFailure()) {
                 $this->logger->warning('Failed to persist run history: ' . $historyResult->getMessage(), LogCategory::forClass(self::class));
             }
             $historyId = $historyResult->isSuccess() ? $historyResult->getValue() : false;
             $this->persistFileLog($taskRunFile, $historyId);
-
-            // One durable media_file_events row per metadata fact, the non-file evidence for
-            // accepted changes, including those before a failure. It is written here rather
-            // than inside add() because a fact is per change rather than per file: two tags on
-            // one title are two rows, and the file-history modal shows both long after the job
-            // row is pruned.
-            if ($originalMediaFileId !== null && $originalMediaFileId >= 1) {
-                $this->taskRunHistory->recordMetadataChanges($originalMediaFileId, $outcome->metadataChanges);
-            }
         }
 
         // Keep the monitor's job_files.status current and emit the resolution, so an open

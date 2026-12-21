@@ -166,7 +166,6 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         self::assertSame([], $this->bufferedEntries($buffer));
         self::assertSame([
             ['runHistoryAdd', 'evaluated'],
-            ['recordMetadataChanges', 5],
             ['emit', 5, 'evaluated'],
         ], $this->calls);
     }
@@ -313,7 +312,6 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
 
         self::assertSame([
             ['runHistoryAdd', 'evaluated'],
-            ['recordMetadataChanges', 5],
             ['emit', 5, 'evaluated'],
         ], $this->calls);
     }
@@ -329,7 +327,6 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
 
         self::assertSame([
             ['runHistoryAdd', 'evaluated'],
-            ['recordMetadataChanges', 5],
             ['updateJobFileStatus', 5, 'evaluated'],
             ['emit', 5, 'evaluated'],
         ], $this->calls);
@@ -553,30 +550,21 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
     // The metadata-fact and status-update id boundaries
 
     /**
- * The durable `media_file_events` rows key on the ORIGINAL media_file_id and are
- * written only for a real one. A row keyed on 0 points at nothing and the
- * file-history modal shows it forever.
- *
- * @return iterable<string, array{int|null, list<array{0: string, 1: int|string|null, 2?: string}>}>
- */
-    public static function idsOnTheImmediateWritePath(): iterable
+     * The changes a task made to the file's records go to the run's history write with the file's
+     * disposition, which decides whether they stand for the run's change, so File History lists
+     * the run once.
+     */
+    public function testTheOutcomesMetadataChangesGoWithTheHistoryWrite(): void
     {
-        yield 'no identity' => [null, [['runHistoryAdd', 'evaluated']]];
-        yield 'zero' => [0, [['runHistoryAdd', 'evaluated'], ['emit', 0, 'evaluated']]];
-        yield 'the first real id' => [1, [
+        $fact = MetadataChangeFact::checksumRecorded('xxh128', 'ab12');
+
+        $this->record((new ProcessOutcomeBuilder())->recordMetadataChange($fact)->build(), mediaFileId: 5, historyId: 77, dryRun: false);
+
+        self::assertSame([
             ['runHistoryAdd', 'evaluated'],
-            ['recordMetadataChanges', 1],
-            ['emit', 1, 'evaluated'],
-        ]];
-    }
-
-    /** @param list<array{0: string, 1: int|string|null, 2?: string}> $expected */
-    #[DataProvider('idsOnTheImmediateWritePath')]
-    public function testTheMetadataFactWritesOnlyForARealMediaFileId(?int $mediaFileId, array $expected): void
-    {
-        $this->record(ProcessOutcome::changed(), mediaFileId: $mediaFileId, dryRun: false);
-
-        self::assertSame($expected, $this->calls);
+            ['metadataChanges', 'checksum_recorded xxh128 ab12'],
+            ['emit', 5, 'evaluated'],
+        ], $this->calls);
     }
 
     /**
@@ -1062,17 +1050,16 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         $history = self::createStub(TaskRunHistory::class);
         $history->method('currentTaskKey')->willReturn($taskKey);
         $history->method('add')->willReturnCallback(
-            function (TaskRunFile $item, string $status) use ($historyId): Result {
+            function (TaskRunFile $item, string $status, mixed ...$rest) use ($historyId): Result {
                 $this->calls[] = ['runHistoryAdd', $status];
+                $facts = $rest[6] ?? [];
+                if (is_array($facts) && $facts !== []) {
+                    $this->calls[] = ['metadataChanges', implode(', ', array_map(static fn(mixed $fact): string => $fact instanceof MetadataChangeFact ? $fact->kind->value . ' ' . $fact->detail : '?', $facts))];
+                }
 
                 return $historyId === false
                     ? Result::databaseFailure('history write refused')
                     : Result::successWithInt($historyId);
-            },
-        );
-        $history->method('recordMetadataChanges')->willReturnCallback(
-            function (int $mediaFileId): void {
-                $this->calls[] = ['recordMetadataChanges', $mediaFileId];
             },
         );
 

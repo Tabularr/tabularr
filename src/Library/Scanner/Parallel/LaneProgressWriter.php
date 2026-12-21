@@ -97,7 +97,7 @@ final class LaneProgressWriter implements WorkProgressListener, ChangeCountListe
     /**
      * Tells the parent how many of the titles the pass checked so far it found changed, with the
      * checked count mapped as {@see advance()} maps its count, so the scan's bar prices the merge
-     * by them. See {@see \App\Library\Scanner\ScanProgressReporter::countProviderChanges()}.
+     * by them. See {@see \App\Library\Scanner\Progress\MetadataProviderStep::countChanges()}.
      */
     #[Override]
     public function countChanged(int $changed, int $checked): void
