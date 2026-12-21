@@ -116,7 +116,7 @@ final readonly class MarkNewSubtitlesCheckedSystemTask implements ExecutableTask
             return Result::noOp(self::outcomeSentence($count) . ' The run was canceled, and the other subtitles still wait.', LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         if ($stoppedBy === 'limit') {
-            $stopped = $this->deadline->runLimitFailure();
+            $stopped = $this->deadline->runLimitStop('Mark New Subtitles as Checked', $count > 0 ? 'it marked ' . CountFormatter::withNoun($count, 'subtitle', 'subtitles') . ' as checked' : '');
             if ($stopped !== null) {
                 return $stopped;
             }

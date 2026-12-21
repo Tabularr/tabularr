@@ -113,6 +113,41 @@ final class RecordTrashMovesTest extends TestCase
     }
 
     /**
+     * A run that reaches its Time Limit Per Run ends as Canceled, says what it recorded, and leaves
+     * the records it did not reach for the next run.
+     */
+    public function testATimeLimitEndsTheRunAsCanceledAndSaysWhatItRecorded(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(1800);
+        $settler = self::createStub(OwedTrashRecordSettler::class);
+        $settler->method('settle')->willReturnCallback(static function () use ($clock): Result {
+            $clock->advance(900);
+
+            return Result::successWithObject(OwedTrashSettlement::RecordedFile);
+        });
+        $task = new RecordTrashMovesSystemTask(
+            $this->records([self::record(1, jobId: 5, status: 'canceled', task: 'cb0081ea'), self::record(2, jobId: 5, status: 'canceled', task: 'cb0081ea')]),
+            new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
+            $settler,
+            new TaskRegistry(),
+            $deadline,
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            self::noStagedRows(),
+        );
+
+        $outcome = $task->execute(new TaskExecutionContext(9, TaskKeys::of(RecordTrashMovesSystemTask::class), [], [], null), self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(
+            NameMark::fromStars('*Record Trash Moves* stopped at its time limit of 30 minutes, and the next run goes on from there. Move to Trash #5 ended before it recorded 2 files it had moved to the trash. They are recorded now, so *Trash* lists them and *Restore* can put them back.'),
+            $outcome->terminalMessage(),
+        );
+    }
+
+    /**
      * A Join Video Parts run that stopped while it installed left part 1 in the trash and a Staged
      * Files row that names the trash path, which Accept finishes from and Reject puts back from. The
      * task leaves that record to the row, and the duty queues no task for it, so it does not ask

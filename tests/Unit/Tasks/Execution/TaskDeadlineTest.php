@@ -8,6 +8,9 @@ use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\NameMark;
+use App\Tasks\Execution\Models\JobLifecycle;
+use App\Tasks\Execution\Models\SystemTaskOutcome;
 use App\Tasks\Execution\Models\TimeLimit;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -272,5 +275,31 @@ final class TaskDeadlineTest extends TestCase
         self::assertNull($deadline->reachedLimit());
         self::assertSame(0, $deadline->fileLimitSeconds());
         self::assertSame(0, $deadline->runLimitSeconds());
+    }
+
+    /**
+     * A task that goes on from its place ends a run its time limit stopped as Canceled, with a line
+     * that says what it did and that the next run goes on, and only once the limit has passed.
+     */
+    public function testARunLimitStopIsCanceledWithALineThatSaysWhatTheRunDid(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(1800);
+        self::assertNull($deadline->runLimitStop('Save Posters', 'it saved 12 posters'));
+
+        $clock->advance(1800);
+        $stop = $deadline->runLimitStop('Save Posters', 'it saved 12 posters', 'The rest wait.');
+
+        self::assertNotNull($stop);
+        self::assertTrue($stop->isSuccess());
+        $outcome = $stop->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame(JobLifecycle::Canceled->value, $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Save Posters* stopped at its time limit of 30 minutes after it saved 12 posters, and the next run goes on from there. The rest wait.'), $outcome->terminalMessage());
+        self::assertSame(
+            NameMark::fromStars('*Record Trash Moves* stopped at its time limit of 2 seconds, and the next run goes on from there.'),
+            TaskDeadline::runLimitLine('Record Trash Moves', 2),
+        );
     }
 }

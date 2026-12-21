@@ -64,6 +64,45 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
         self::assertSame($message, $outcome->message);
     }
 
+    /**
+     * A run that records reaches its time limit as Canceled and says how many files it recorded,
+     * because the next run goes on with the rest, while a listing starts again and keeps the
+     * Failed line of the time limit.
+     */
+    public function testATimeLimitCancelsARecordingRunAndFailsAListing(): void
+    {
+        $run = static function (array $config): Result {
+            $clock = new SettableMonotonicClock();
+            $deadline = new TaskDeadline($clock);
+            $deadline->beginSystemRun(60);
+            $finder = self::createStub(UnrecordedTrashFinder::class);
+            $finder->method('roots')->willReturn(['roots' => ['/tv/.trash'], 'silent' => []]);
+            $finder->method('unrecordedUnder')->willReturn(Result::successWithArray(['/tv/.trash/a.mkv.trashed', '/tv/.trash/b.mkv.trashed']));
+            $finder->method('record')->willReturnCallback(static function () use ($clock): Result {
+                $clock->advance(60);
+
+                return Result::successWithBool(false);
+            });
+            $logger = self::createStub(LoggerInterface::class);
+            $logger->method('info')->willReturnCallback(static function () use ($clock): void {
+                $clock->advance(60);
+            });
+            $task = new FindUnrecordedTrashSystemTask($finder, $deadline, new ResultHandler(self::createStub(LoggerInterface::class)), $logger);
+
+            return $task->execute(new TaskExecutionContext(9, TaskKeys::of(FindUnrecordedTrashSystemTask::class), $config, [], null), self::createStub(TaskProgressReporter::class));
+        };
+
+        $recorded = $run(['found_files' => 'record']);
+        $outcome = $recorded->getValue();
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Find Unrecorded Trash Files* stopped at its time limit of 1 minute after it recorded 1 file, and the next run goes on from there.'), $outcome->terminalMessage());
+
+        $listed = $run([]);
+        self::assertTrue($listed->isFailure());
+        self::assertSame('Stopped after 1 minute, the time limit per run.', $listed->getMessage());
+    }
+
     public function testAnUnknownChoiceIsRefusedBeforeAnythingIsLookedAt(): void
     {
         $task = new FindUnrecordedTrashSystemTask(self::createStub(UnrecordedTrashFinder::class), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));

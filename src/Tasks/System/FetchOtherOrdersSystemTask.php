@@ -140,7 +140,8 @@ final readonly class FetchOtherOrdersSystemTask implements ExecutableTask
                 }
             }
         }
-        $stopped = $this->deadline->runLimitFailure();
+        // The series it did not reach have no orders yet, so the next run asks only for those.
+        $stopped = $this->deadline->runLimitStop('Fetch Other Orders', $fetched !== [] ? 'it fetched the orders of ' . CountFormatter::withNoun(count($fetched), 'series', 'series') : '');
         if ($stopped !== null) {
             return $stopped;
         }

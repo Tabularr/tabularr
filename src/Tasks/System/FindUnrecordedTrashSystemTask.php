@@ -115,7 +115,13 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
                 $deleted += $done->getValue() === true ? 1 : 0;
             }
         }
-        $stopped = $this->deadline->runLimitFailure();
+        // A file it recorded or deleted has a record or is gone, so the next run that records or
+        // deletes goes on with the rest, while a listing starts again from the first file.
+        $stopped = match ($choice) {
+            self::RECORD => $this->deadline->runLimitStop('Find Unrecorded Trash Files', $recorded > 0 ? 'it recorded ' . CountFormatter::withNoun($recorded, 'file', 'files') : ''),
+            self::DELETE => $this->deadline->runLimitStop('Find Unrecorded Trash Files', $deleted > 0 ? 'it deleted ' . CountFormatter::withNoun($deleted, 'file', 'files') : ''),
+            default      => $this->deadline->runLimitFailure(),
+        };
         if ($stopped !== null) {
             return $stopped;
         }

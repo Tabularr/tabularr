@@ -1536,6 +1536,17 @@ clock that passes during the last file's install or the teardown stops nothing, 
 completes. A system task that fails after its limit passed reports the limit, and one that
 succeeds keeps its outcome.
 
+A system task whose next run goes on from the place this one reached ends a run its limit stopped
+as `JobLifecycle::Canceled` rather than `Failed`, through `TaskDeadline::runLimitStop()`, because
+nothing it did is lost and nothing is wrong. Its line says what the run did and that the next run
+goes on, such as "Rebuild File Added Dates stopped at its time limit of 30 minutes after the File
+Added date of 153,110 files changed, and the next run goes on from there." These are Rebuild File
+Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves, Mark New
+Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash Files when it
+records or deletes. Each keeps what it did not reach owed or waiting, so its next run takes only
+that. Every other system task starts over at its next run, so `TaskDeadline::runLimitFailure()`
+ends its run as Failed with "Stopped after 30 minutes, the time limit per run."
+
 `AwakeClock` is the time this machine has been awake, the same reading in every process. A
 clock set forward or back does not move it, and neither does the machine's sleep. `hrtime()` leaves
 sleep out on Linux and macOS and counts it on Windows, 121 s over a hibernation of 120 s, so Windows
