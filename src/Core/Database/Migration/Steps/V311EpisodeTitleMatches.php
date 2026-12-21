@@ -19,8 +19,7 @@ use App\Core\Models\Result;
  * how many of its files at another number are specials.
  *
  * The step adds `metadataprovider_titles.episodes_at_special` and
- * `metadataprovider_episode_orders.at_special`, which {@see CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS}
- * names and which start empty, and owes a merge, in `media_title_owed_merges`, to each series with a
+ * `metadataprovider_episode_orders.at_special`, which start empty, and owes a merge, in `media_title_owed_merges`, to each series with a
  * provider row that holds its episodes. The episode map's version is part of its key, so that merge
  * builds the map again from the rows the providers already wrote, with no request to any of them,
  * counts every order again, and judges again what each media server shows. The daily Prune History
@@ -32,6 +31,18 @@ use App\Core\Models\Result;
  */
 final class V311EpisodeTitleMatches implements MigrationStep
 {
+    /**
+     * The columns this step adds, copied from {@see CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS} when
+     * the step shipped, so the provider row's column that V372EpisodeMapTitles later moved to a table
+     * of its own is still added here.
+     *
+     * @var array<string, string>
+     */
+    private const array COLUMNS = [
+        'metadataprovider_titles'         => 'episodes_at_special',
+        'metadataprovider_episode_orders' => 'at_special',
+    ];
+
     public function targetVersion(): int
     {
         return 311;
@@ -49,7 +60,7 @@ final class V311EpisodeTitleMatches implements MigrationStep
             return self::failure('Could not begin transaction: ' . $db->lastErrorMsg());
         }
         $failed = null;
-        foreach (CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
+        foreach (self::COLUMNS as $table => $column) {
             if ($failed === null && !$ddl->addColumnIfMissing($table, $column, 'INTEGER')) {
                 $failed = 'Could not add ' . $column . ' to ' . $table . ': ' . $db->lastErrorMsg();
             }

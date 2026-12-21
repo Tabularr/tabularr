@@ -32,6 +32,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -69,8 +70,9 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
             }
         }
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, library_type, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', 'series', '900', '" . self::NOW . "', '" . self::NOW . "')");
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at)
-            VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . self::NOW . "', 'aired', 0, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fetched_at, created_at, updated_at)
+            VALUES (1, 3, 'themoviedb', '10', 'source_id', '" . self::NOW . "', 'aired', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0], 'media_title_id = 1 AND connection_id = 3'));
         $this->order('aired', '', [[1, 1, '41'], [1, 2, '42'], [1, 3, '43'], [1, 4, '44']], 2, 2);
         $this->exec("ATTACH DATABASE ':memory:' AS runtime");
         foreach (RuntimeSchema::plexmatchNoLineStatements() as $sql) {

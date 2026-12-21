@@ -107,6 +107,7 @@ use Tests\Support\Clock\UnbrokenTimes;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Contracts\ContractFixtureLibrary;
 use Tests\Support\Contracts\ReplayHttpClient;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MainDatabaseWrites;
@@ -2866,7 +2867,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, poster_path, backdrop_path, artwork_flags, fetched_at, created_at, updated_at) VALUES (1, 3, 'themoviedb', '10', 'source_id', 'Expired', '/p.jpg', '/b.jpg', 5, '{$expired}', '" . self::NOW . "', '" . self::NOW . "'), (2, 3, 'themoviedb', '20', 'source_id', 'Kept', '/p.jpg', '/b.jpg', 5, '{$kept}', '" . self::NOW . "', '" . self::NOW . "')");
         $this->sonarr(1, ['tmdb_id' => 10]);
         $this->sonarr(2, ['tmdb_id' => 20]);
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 1, episodes_at_number = 5, episodes_at_another = 0, episodes_without_match = 0, episodes_to_review = 0, newest_episode_fits = 1, episode_map_key = 'key'");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 1, 'episodes_at_number' => 5, 'episodes_at_another' => 0, 'episodes_without_match' => 0, 'episodes_to_review' => 0, 'newest_episode_fits' => 1, 'episode_map_key' => 'key']));
         $this->provider->failures['series:10'] = MetadataProviderFailure::NotFound;
         $this->provider->failures['series:20'] = MetadataProviderFailure::NotFound;
         foreach ([1, 2] as $titleId) {
@@ -4442,7 +4443,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     /** @return array<string, mixed> */
     private function row(int $titleId): array
     {
-        $rows = $this->rows('SELECT * FROM metadataprovider_titles WHERE media_title_id = ' . $titleId);
+        $rows = $this->rows('SELECT metadataprovider_titles.*, episodes_fit, episodes_at_number, episodes_at_another, episodes_at_special, episodes_without_match, episodes_to_review, newest_episode_fits, episode_map_key FROM ' . EpisodeMapRows::FROM . ' WHERE media_title_id = ' . $titleId);
         self::assertCount(1, $rows);
 
         return $rows[0];

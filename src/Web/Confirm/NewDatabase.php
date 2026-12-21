@@ -44,7 +44,7 @@ enum NewDatabase implements Consequence
                 'mediamanager_auto_tag_rules', 'mediamanager_empty_tag_catalogs', 'mediamanager_entries', 'mediamanager_file_custom_formats', 'mediamanager_files',
                 'mediamanager_released_titles', 'mediamanager_tags', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_collections', 'mediaserver_entries', 'mediaserver_files', 'mediaserver_labels', 'mediaserver_libraries',
-                'mediaserver_titles', 'mediaserver_volumes', 'scan_owed_work_items', 'metadataprovider_entries', 'metadataprovider_episode_orders',
+                'mediaserver_titles', 'mediaserver_volumes', 'scan_owed_work_items', 'metadataprovider_entries', 'metadataprovider_episode_map_titles', 'metadataprovider_episode_orders',
                 'metadataprovider_titles', 'metadataprovider_volumes', 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links', 'nfo_entries', 'nfo_files', 'nfo_people', 'nfo_titles', 'nfo_volumes', 'people', 'plexmatch_files', 'mediamanager_custom_formats', 'shared_strings',
                 'metadataprovider_keywords', 'metadataprovider_title_keywords', 'metadataprovider_companies', 'metadataprovider_title_companies',
                 'metadataprovider_ratings', 'metadataprovider_title_ratings', 'metadataprovider_lists', 'metadataprovider_title_lists',

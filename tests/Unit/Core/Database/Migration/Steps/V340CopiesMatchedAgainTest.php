@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\EpisodeMapBeforeV372;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -43,6 +44,8 @@ final class V340CopiesMatchedAgainTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
+        // The step was written against the provider row that held the episode map's key until V372.
+        EpisodeMapBeforeV372::main($this->db);
     }
 
     protected function tearDown(): void

@@ -25,7 +25,6 @@ use App\MediaTable\Presets\ColumnShowsFor;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
-use App\MetadataProvider\Support\MetadataProviderWinningRow;
 use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Nfo\Source\NfoColumnGroups;
 
@@ -434,6 +433,7 @@ class MediaColumnReferenceCatalog
     public static function fieldTable(string $group, string $field): string
     {
         return TitleDetailFields::tableFor($group, $field)
+            ?? ProviderEpisodeMapFields::tableFor($group, $field)
             ?? (self::groupTables()[$group] ?? '');
     }
 
@@ -1545,10 +1545,11 @@ class MediaColumnReferenceCatalog
 
         if ($group === 'title' && ($field === 'tvdb_id' || $field === 'tmdb_id')) {
             // The column shows the id the provider's data stands on once the manager's ids
-            // confirm it. Filters and sorting read the stored id, the manager's.
+            // confirm it, else the stored id, else the id of a provider match a search found.
+            // Filters and sorting read the stored id, the manager's. See ShownTitleIdentity.
             $scheme = $field === 'tvdb_id' ? ExternalIdScheme::Tvdb : ExternalIdScheme::Tmdb;
 
-            return MetadataProviderWinningRow::shownIdSql($scheme, $alias . '.id', self::qualifiedColumn($alias, $group, $field)) . ' AS ' . $rowKey;
+            return ShownTitleIdentity::idSql($scheme, $alias . '.id', self::qualifiedColumn($alias, $group, $field)) . ' AS ' . $rowKey;
         }
 
         if ($group === 'title' && $field === 'title_tags') {
@@ -1629,10 +1630,15 @@ class MediaColumnReferenceCatalog
     /**
      * The value of `$group.$field` from `$alias."<column>"`, its physical column quoted, and
      * read through {@see fieldValueSql()}. A title field in `media_title_details` takes that
-     * table's alias beside `$alias`.
+     * table's alias beside `$alias`, and a provider field in the episode map's row reads that row
+     * through {@see ProviderEpisodeMapFields}.
      */
     private static function qualifiedColumn(string $alias, string $group, string $field): string
     {
+        if (ProviderEpisodeMapFields::holds($group, $field)) {
+            return self::fieldValueSql($group, $field, ProviderEpisodeMapFields::columnSql($alias, self::physicalColumn($group, $field)));
+        }
+
         return self::fieldValueSql(
             $group,
             $field,

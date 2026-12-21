@@ -13,7 +13,9 @@ use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 
 /**
  * The reads and writes that hand an emptied title's matches to the new titles that took its
@@ -207,15 +209,45 @@ class TitleHandoverRepository
                     title, original_title, year, release_date, original_language, original_language_code, origin_countries_json,
                     spoken_languages_json, status, duration, certification, genres_json, studio, rating_tmdb, tvdb_id, tmdb_id, imdb_id,
                     fetched_at, failed_at, failure, created_at, episode_order, episode_order_name, episode_order_request,
-                    episode_order_source, episode_order_fell_back, episode_orders_json, episodes_fetched_at, episodes_failure, episodes_fit';
-
-        return $this->runner->execute(
+                    episode_order_source, episode_order_fell_back, episode_orders_json, episodes_fetched_at, episodes_failure';
+        $bindings = [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER]];
+        // The connections the new title already holds a record of keep that record and what the
+        // episode map worked out for it, so only a copied record takes the emptied title's.
+        $held = $this->runner->fetchColumnList(
+            'SELECT connection_id FROM metadataprovider_titles WHERE media_title_id = :to',
+            [':to' => [$toTitleId, SQLITE3_INTEGER]],
+            'carryProviderRecords held',
+            LogCategory::forClass(self::class),
+        );
+        if ($held->isFailure()) {
+            return $held;
+        }
+        $copied = $this->runner->execute(
             "INSERT OR IGNORE INTO metadataprovider_titles (media_title_id, updated_at, $columns)
              SELECT :to, :now, $columns FROM metadataprovider_titles WHERE media_title_id = :from",
-            [':from' => [$fromTitleId, SQLITE3_INTEGER], ':to' => [$toTitleId, SQLITE3_INTEGER], ':now' => [$now, SQLITE3_TEXT]],
+            $bindings + [':now' => [$now, SQLITE3_TEXT]],
             'carryProviderRecords',
             LogCategory::forClass(self::class),
         );
+        if ($copied->isFailure()) {
+            return $copied;
+        }
+        // Whether the files fit the record's order goes with the copy, and the episode map counts the
+        // rest again for the new title, because it holds other files.
+        /* sql-identifier: the map's table is a literal of EpisodeMapTitles, and every value is bound */
+        $fit = $this->runner->execute(
+            'INSERT OR IGNORE INTO ' . EpisodeMapTitles::TABLE . ' (provider_title_id, episodes_fit)
+             SELECT t.id, m.episodes_fit
+               FROM metadataprovider_titles f
+               JOIN ' . EpisodeMapTitles::TABLE . ' m ON m.provider_title_id = f.id AND m.episodes_fit IS NOT NULL
+               JOIN metadataprovider_titles t ON t.media_title_id = :to AND t.connection_id = f.connection_id
+              WHERE f.media_title_id = :from AND f.connection_id NOT IN (SELECT value FROM json_each(:held))',
+            $bindings + [':held' => [Json::encodeValue(array_map(RowCast::int(...), $held->getValue())) ?? '[]', SQLITE3_TEXT]],
+            'carryProviderRecords episode fit',
+            LogCategory::forClass(self::class),
+        );
+
+        return $fit->isFailure() ? $fit : $copied;
     }
 
     /**

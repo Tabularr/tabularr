@@ -21,6 +21,7 @@ use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\ChangedRows;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderNumberingRow;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
@@ -102,11 +103,11 @@ class NextEpisodeRepository
     public function listed(array $titleIds, string $service, string $today): Result
     {
         $in = SqlFragment::inList('p.media_title_id', $titleIds, new SqlPlaceholderAllocator());
-        /* sql-identifier: episodesRowIdSql() is literal SQL over literal columns */
+        /* sql-identifier: episodesRowIdSql() and joinSql() are literal SQL over literal columns */
         $rows = $this->runner->fetchAll(
-            'SELECT p.media_title_id, p.episodes_fit, p.newest_episode_fits, p.episode_order, p.episode_order_name,
+            'SELECT p.media_title_id, m.episodes_fit, m.newest_episode_fits, p.episode_order, p.episode_order_name,
                     e.season_number, e.episode_number, e.absolute_number, e.provider_id, e.air_date
-               FROM metadataprovider_titles p
+               FROM metadataprovider_titles p' . EpisodeMapTitles::joinSql('p', 'm') . '
                LEFT JOIN metadataprovider_entries e ON e.media_title_id = p.media_title_id AND e.connection_id = p.connection_id
                     AND e.season_number > 0 AND e.air_date >= :today
               WHERE ' . $in->sql . ' AND p.service = :service AND p.episodes_fetched_at IS NOT NULL

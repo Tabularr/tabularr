@@ -12,6 +12,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\MetadataSourcePrecedence;
 use App\Library\Scanner\TitleMetadataParser;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -104,7 +105,8 @@ final class MetadataMergeTextsTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_titles SET kind = 'series'");
         $this->seasonAndEpisode();
         $this->provider(4, 'themoviedb', 'NULL, NULL');
-        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . self::NOW . "', episodes_fetched_at = '" . self::NOW . "', episode_order = 'aired', episode_map_key = NULL");
+        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . self::NOW . "', episodes_fetched_at = '" . self::NOW . "', episode_order = 'aired'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => null]));
         $this->exec("INSERT INTO metadataprovider_volumes (media_title_id, connection_id, service, season_number, summary_id, fetched_at, created_at, updated_at) VALUES (1, 4, 'themoviedb', 1, 4, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         foreach ([1 => 5, 2 => 4] as $number => $summary) {
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, summary_id, fetched_at, created_at, updated_at) VALUES (1, 4, 'themoviedb', 1, {$number}, 'e{$number}', 'Episode {$number}', {$summary}, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
@@ -128,7 +130,8 @@ final class MetadataMergeTextsTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_titles SET kind = 'series'");
         $this->seasonAndEpisode();
         $this->provider(4, 'themoviedb', 'NULL, NULL');
-        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . self::NOW . "', episodes_fetched_at = '" . self::NOW . "', episode_order = 'aired', episode_map_key = NULL");
+        $this->exec("UPDATE metadataprovider_titles SET fetched_at = '" . self::NOW . "', episodes_fetched_at = '" . self::NOW . "', episode_order = 'aired'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => null]));
         $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, summary_id, fetched_at, created_at, updated_at) VALUES (1, 4, 'themoviedb', 0, 3, 'e1', 'Panic at Malibu Pier', 4, '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, provider_ids_json, proofs_json, joined, created_at, updated_at) VALUES (20, 'themoviedb', 'person', 'e1', '[\"e1\"]', '[\"Sonarr Differs\"]', 1, '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_id, title, summary_id, created_at, updated_at) VALUES (20, 2, 'plex', 'e', 'In Deep', 2, '" . self::NOW . "', '" . self::NOW . "')");

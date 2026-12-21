@@ -21,6 +21,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisodeOrder;
@@ -71,8 +72,9 @@ class EpisodeOrderRepository
     private const string ANSWERED = "o.seasons_json <> '{}'";
 
     /** A title row whose files do not all stand at their own numbers in the Aired order. */
-    public const string NOT_FITTING = "p.episodes_fetched_at IS NOT NULL AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1)
-                AND p.episodes_at_number + p.episodes_at_another + p.episodes_without_match + COALESCE(p.episodes_to_review, 0) > 0";
+    public const string NOT_FITTING = 'p.episodes_fetched_at IS NOT NULL AND EXISTS (SELECT 1 FROM ' . EpisodeMapTitles::TABLE . " _nfm WHERE _nfm.provider_title_id = p.id
+                AND _nfm.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND _nfm.episodes_fit = 1)
+                AND _nfm.episodes_at_number + _nfm.episodes_at_another + _nfm.episodes_without_match + COALESCE(_nfm.episodes_to_review, 0) > 0)";
 
     /** A title row with an order whose wait after a failure is over. */
     private const string ORDER_DUE = "EXISTS (SELECT 1 FROM metadataprovider_episode_orders o WHERE o.media_title_id = p.media_title_id AND o.connection_id = p.connection_id
@@ -570,10 +572,11 @@ class EpisodeOrderRepository
         $in = SqlFragment::inList('o.media_title_id', $titleIds, new SqlPlaceholderAllocator());
 
         return $this->read(
-            'SELECT ' . self::COLUMNS . ', o.members_json, p.episode_map_key
+            'SELECT ' . self::COLUMNS . ', o.members_json, m.episode_map_key
                FROM metadataprovider_episode_orders o
-               JOIN metadataprovider_titles p ON p.media_title_id = o.media_title_id AND p.connection_id = o.connection_id AND p.episode_map_key IS NOT NULL
-              WHERE ' . $in->sql . ' AND o.score_key IS NOT p.episode_map_key AND ' . self::ANSWERED . '
+               JOIN metadataprovider_titles p ON p.media_title_id = o.media_title_id AND p.connection_id = o.connection_id
+               JOIN ' . EpisodeMapTitles::TABLE . ' m ON m.provider_title_id = p.id AND m.episode_map_key IS NOT NULL
+              WHERE ' . $in->sql . ' AND o.score_key IS NOT m.episode_map_key AND ' . self::ANSWERED . '
               ORDER BY o.media_title_id, o.connection_id, o.id',
             $in->bindings,
         );

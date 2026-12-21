@@ -677,6 +677,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Library — The Year a title shows follows the Year field's order in Metadata Priority.** A title with
+  no year of its own, from an app, a media server, an NFO file, or its folder name, shows the year of the
+  provider the Year field puts first, TheTVDB or TMDB, and the release date beside it comes from the
+  same provider. Until now it always took TheTVDB's year first. A provider the Year field does not use
+  gives no year. Nothing changes until you put TMDB before TheTVDB, for the Year field or in the main order.
+- **Library — The TVDB ID and TMDB ID columns show the ID of a match a search found.** A title that TheTVDB
+  or TMDB found by its name, and that has no ID of its own, now shows that provider's ID in the column and
+  in the detail panel, as the Year column shows that provider's year. Filters and sorts on the two columns
+  still read the title's own ID, and nothing a person did not confirm reaches a rename or an app.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's

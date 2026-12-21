@@ -276,6 +276,8 @@ final class CurrentSchema
             /* sql-identifier: both lists hold only application-owned literal DDL */
             $this->db->exec($metadataProviderSql);
         }
+        // What the episode map works out for each provider row. See V372EpisodeMapTitles.
+        $this->db->exec(self::EPISODE_MAP_TITLES);
 
         // The Detailed rows of a TMDB or TheTVDB title. See docs/METADATA_PROVIDERS.md "Detailed rows".
         foreach (ProviderDetailSchema::ddl() as $providerDetailSql) {
@@ -1540,8 +1542,8 @@ final class CurrentSchema
             $this->db->exec($sql);
         }
         // Each series' group of Metadata Matches' Episode Matching area. See V282EpisodeOrderGroups and V310EpisodeOrderGroupRules.
-        foreach (self::episodeOrderGroupStatements() as $sql) {
-            /* sql-identifier: episodeOrderGroupStatements() returns only literal DDL */
+        foreach ([...self::episodeOrderGroupStatements(), ...self::episodeMapGroupStatements()] as $sql) {
+            /* sql-identifier: both lists hold only literal DDL */
             $this->db->exec($sql);
         }
         // What each media server shows of an episode, after the columns it holds. See V285ShownEpisodeIndexes.
@@ -1759,9 +1761,9 @@ final class CurrentSchema
             $trigger('provider_inserted', 'INSERT', 'metadataprovider_titles', '', $mark('NEW.media_title_id')),
             $trigger(
                 'provider_changed',
-                'UPDATE OF media_title_id, connection_id, service, episodes_fetched_at, episode_order, episode_order_source, episodes_fit',
+                'UPDATE OF media_title_id, connection_id, service, episodes_fetched_at, episode_order, episode_order_source',
                 'metadataprovider_titles',
-                $differs('media_title_id', 'connection_id', 'service', 'episode_order', 'episode_order_source', 'episodes_fit') . ' OR ' . $set('episodes_fetched_at'),
+                $differs('media_title_id', 'connection_id', 'service', 'episode_order', 'episode_order_source') . ' OR ' . $set('episodes_fetched_at'),
                 $both('OLD.media_title_id', 'NEW.media_title_id'),
             ),
             $trigger('provider_deleted', 'DELETE', 'metadataprovider_titles', '', $mark('OLD.media_title_id')),
@@ -1819,6 +1821,34 @@ final class CurrentSchema
                 $markAll,
             ),
             $trigger('connection_deleted', 'DELETE', 'connections', '', $markAll),
+        ];
+    }
+
+    /**
+     * The triggers that mark a series as owed a new grouping when the episode map changes whether
+     * its files fit a provider row's order, which {@see EPISODE_MAP_TITLES} holds. A provider row the
+     * map has not counted has no row, which reads as NULL, so a new row or a deleted one marks the
+     * series only when it held a value. A row deleted with its provider row finds no title, because
+     * the provider row's own trigger marked the series already.
+     *
+     * They are apart from {@see episodeOrderGroupStatements()}, because the steps that made those
+     * triggers ran before the table existed.
+     *
+     * @return list<string>
+     */
+    public static function episodeMapGroupStatements(): array
+    {
+        $mark = static fn(string $rowId): string => "INSERT INTO cache_episode_order_groups (media_title_id, review_group, sort_title, owed)
+        SELECT id, NULL, COALESCE(title, ''), 1 FROM media_titles WHERE id = (SELECT media_title_id FROM metadataprovider_titles WHERE id = {$rowId}) AND kind = 'series'
+        ON CONFLICT(media_title_id) DO UPDATE SET owed = 1 WHERE owed = 0;";
+        $trigger = static fn(string $name, string $event, string $when, string $rowId): string => 'CREATE TRIGGER IF NOT EXISTS cache_episode_order_groups_' . $name
+            . "\n    AFTER " . $event . ' ON metadataprovider_episode_map_titles'
+            . "\n    WHEN " . $when . "\n    BEGIN\n        " . $mark($rowId) . "\n    END";
+
+        return [
+            $trigger('map_inserted', 'INSERT', 'NEW.episodes_fit IS NOT NULL', 'NEW.provider_title_id'),
+            $trigger('map_changed', 'UPDATE OF provider_title_id, episodes_fit', 'OLD.provider_title_id IS NOT NEW.provider_title_id OR OLD.episodes_fit IS NOT NEW.episodes_fit', 'NEW.provider_title_id'),
+            $trigger('map_deleted', 'DELETE', 'OLD.episodes_fit IS NOT NULL', 'OLD.provider_title_id'),
         ];
     }
 
@@ -4425,12 +4455,12 @@ SQL;
 
     /**
      * The column of each table that keeps how many of an order's files at another number are
-     * episodes the order lists only among its specials, null while the order is not counted.
+     * episodes the order lists only among its specials, null while the order is not counted. The
+     * order a provider row's episodes were fetched in keeps it in {@see EPISODE_MAP_TITLES}.
      *
      * @var array<string, string>
      */
     public const array EPISODE_ORDER_SPECIALS_COLUMNS = [
-        'metadataprovider_titles'         => 'episodes_at_special',
         'metadataprovider_episode_orders' => 'at_special',
     ];
 
@@ -4472,20 +4502,13 @@ SQL;
     ];
 
     /**
-     * What the episode map counts and keeps beside its rows, by table. A title row counts the
-     * files that stand at their own number in its order, at another, and on no episode, and holds
-     * the key of what the map was last built from. A season row says whether the files of its
-     * number are its episodes. See docs/METADATA_PROVIDERS.md "The episode map".
+     * What the episode map keeps beside a provider's seasons, by table: whether the files of a
+     * season's number are its episodes. What it counts for a provider row is in
+     * {@see EPISODE_MAP_TITLES}. See docs/METADATA_PROVIDERS.md "The episode map".
      *
      * @var array<string, array<string, string>>
      */
     public const array METADATA_PROVIDER_EPISODE_MAP_COLUMNS = [
-        'metadataprovider_titles' => [
-            'episodes_at_number'    => 'INTEGER',
-            'episodes_at_another'   => 'INTEGER',
-            'episodes_without_match' => 'INTEGER',
-            'episode_map_key'       => 'TEXT',
-        ],
         'metadataprovider_volumes' => [
             'joined' => 'INTEGER NOT NULL DEFAULT 0 CHECK (joined IN (0, 1))',
         ],
@@ -4522,8 +4545,7 @@ SQL;
 
     /**
      * What the Episode Matching and Media Server Episodes areas of Metadata Matches read, by table.
-     * `episode_lists_fetched_at` is when a title's other orders were fetched, and
-     * `newest_episode_fits` says whether its newest file stands at its own number.
+     * `episode_lists_fetched_at` is when a title's other orders were fetched.
      * `remote_episode_orders_json` holds the orders a media server offers for a show, Plex, Jellyfin, or
      * Emby alike, in the shape `ShowOrder::listJson()` writes. `shown_episode` says that a media server
      * shows another episode than the file holds, or none.
@@ -4533,7 +4555,6 @@ SQL;
     public const array EPISODE_ORDER_COLUMNS = [
         'metadataprovider_titles' => [
             'episode_lists_fetched_at' => 'TEXT',
-            'newest_episode_fits'      => 'INTEGER CHECK (newest_episode_fits IN (0, 1))',
         ],
         'metadataprovider_title_choices' => [
             'episode_orders_hidden_at' => 'TEXT',
@@ -4550,16 +4571,12 @@ SQL;
     ];
 
     /**
-     * `episodes_to_review` counts a series' files whose episode a person has to judge, null until
-     * they are counted. `shown_episode_event_id` is the event that names a file a media server shows
-     * wrong, from before the event is kept until it is.
+     * `shown_episode_event_id` is the event that names a file a media server shows wrong, from
+     * before the event is kept until it is.
      *
      * @var array<string, array<string, string>>
      */
     public const array EPISODE_REVIEW_COLUMNS = [
-        'metadataprovider_titles' => [
-            'episodes_to_review' => 'INTEGER',
-        ],
         'mediaserver_entries' => [
             'shown_episode_event_id' => 'TEXT',
         ],
@@ -4944,6 +4961,29 @@ END',
         ON media_title_people(provider_connection_id, updated_at) WHERE provider_connection_id IS NOT NULL';
 
     /**
+     * What the episode map works out for each provider row of a series, keyed by that row, which
+     * keeps only what the provider answered and how it was asked. `episodes_fit` says whether every
+     * file stands at its own number in the order the row's episodes were fetched in, and
+     * `episodes_at_number`, `episodes_at_another`, `episodes_at_special`, and
+     * `episodes_without_match` count the files at their own number, at another, at another that the
+     * order lists only among its specials, and on no episode. `episodes_to_review` counts the files
+     * whose episode a person has to judge, `newest_episode_fits` says whether the newest file stands
+     * at its own number, and `episode_map_key` is the key of what the map was last built from. A
+     * provider row the map has not counted has no row. See docs/METADATA_PROVIDERS.md "The episode map".
+     */
+    public const string EPISODE_MAP_TITLES = 'CREATE TABLE IF NOT EXISTS metadataprovider_episode_map_titles (
+        provider_title_id INTEGER PRIMARY KEY REFERENCES metadataprovider_titles(id) ON DELETE CASCADE,
+        episodes_fit INTEGER CHECK (episodes_fit IN (0, 1)),
+        episodes_at_number INTEGER,
+        episodes_at_another INTEGER,
+        episodes_at_special INTEGER,
+        episodes_without_match INTEGER,
+        episodes_to_review INTEGER,
+        newest_episode_fits INTEGER CHECK (newest_episode_fits IN (0, 1)),
+        episode_map_key TEXT
+    )';
+
+    /**
      * The metadata provider tables, tables first and then indexes. Public so the migration step
      * and a repository test build the real tables.
      *
@@ -4998,7 +5038,6 @@ END',
                 episode_orders_json TEXT,
                 episodes_fetched_at TEXT,
                 episodes_failure TEXT,
-                episodes_fit INTEGER CHECK (episodes_fit IN (0, 1)),
                 UNIQUE (media_title_id, connection_id),
                 FOREIGN KEY (media_title_id) REFERENCES media_titles(id),
                 FOREIGN KEY (connection_id) REFERENCES connections(id)

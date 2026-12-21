@@ -16,6 +16,7 @@ use App\MetadataProvider\NextEpisode\NextEpisodeUpkeep;
 use App\Web\Services\NextEpisodeWarning;
 use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\CoversClass;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /** A series' next episode, held against the order Tabularr numbers the series by, and the warning of it. */
@@ -160,7 +161,7 @@ final class NextEpisodeTest extends LibraryMutationDatabaseTest
         $this->refresh();
         self::assertSame([null, null, null, null], $this->stored());
 
-        $this->exec('UPDATE metadataprovider_titles SET newest_episode_fits = 1');
+        $this->exec(EpisodeMapRows::set(['newest_episode_fits' => 1]));
         $this->refresh();
         self::assertSame(['S01E25 on 2026-12-05', 'same', 'S01E25', 'TMDB Aired'], $this->stored());
     }
@@ -232,8 +233,9 @@ final class NextEpisodeTest extends LibraryMutationDatabaseTest
     /** @param list<array{0: int, 1: int, 2: string}> $episodes Season, number, and date. The id is 100 and the number. */
     private function list(int $connectionId, string $service, array $episodes, string $order = 'aired', int $fits = 0, string $source = 'default'): void
     {
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, episodes_fetched_at, episode_order, episode_order_source, episodes_fit, created_at, updated_at)
-            VALUES (1, {$connectionId}, '{$service}', '9', 'search', '" . self::NOW . "', '{$order}', '{$source}', {$fits}, '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, episodes_fetched_at, episode_order, episode_order_source, created_at, updated_at)
+            VALUES (1, {$connectionId}, '{$service}', '9', 'search', '" . self::NOW . "', '{$order}', '{$source}', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => $fits], "media_title_id = 1 AND connection_id = {$connectionId}"));
         foreach ($episodes as [$season, $number, $date]) {
             $id = 100 + $number;
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, air_date, fetched_at, created_at, updated_at)

@@ -70,6 +70,8 @@ use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Services\EpisodeOrderPick;
 use App\Web\Services\EpisodeOrderReview;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
 use Tests\Support\MetadataProvider\FakeMetadataProviderTitles;
@@ -373,7 +375,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $writes = [
             'a series hidden (metadataprovider_title_choices)' => [[1], fn(): bool => $this->review()->setHidden(1, true)->isSuccess()],
             'a series shown again' => [[1], fn(): bool => $this->review()->setHidden(1, false)->isSuccess()],
-            'a count that fits (metadataprovider_titles)' => [[2], fn(): bool => $this->db->exec("UPDATE metadataprovider_titles SET episodes_fit = 1, episodes_at_number = 2, episodes_at_another = 0 WHERE media_title_id = 2 AND service = 'themoviedb'")],
+            'a count that fits (metadataprovider_episode_map_titles)' => [[2], fn(): bool => $this->db->exec(EpisodeMapRows::set(['episodes_fit' => 1, 'episodes_at_number' => 2, 'episodes_at_another' => 0], "media_title_id = 2 AND service = 'themoviedb'"))],
             'another order that fits (metadataprovider_episode_orders)' => [[1], fn(): bool => $this->exists(fn() => $this->order(1, 'g1', same: 2))],
             'the order counted again with a file it lacks' => [[1], fn(): bool => $this->db->exec('UPDATE metadataprovider_episode_orders SET without_match = 1 WHERE media_title_id = 1')],
             "TMDB's episodes gone (metadataprovider_entries)" => [[1], fn(): bool => $this->db->exec('DELETE FROM metadataprovider_entries WHERE media_title_id = 1')],
@@ -506,8 +508,17 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (9, 'Series 9', '/tv/Series 9', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec('DROP TABLE cache_episode_order_groups');
         $this->exec('DROP TABLE cache_episode_order_group_marks');
+        // V282 reads the episode map's counts on the provider row, where they were before V372 moved
+        // them to their own table, so the step meets them there and they leave the row once it ran.
+        EpisodeMapBeforeV372::main($this->db);
+        foreach (array_keys(EpisodeMapBeforeV372::COLUMNS) as $column) {
+            $this->exec("UPDATE metadataprovider_titles SET {$column} = (SELECT m.{$column} FROM metadataprovider_episode_map_titles m WHERE m.provider_title_id = metadataprovider_titles.id)");
+        }
 
         $applied = (new V282EpisodeOrderGroups())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
+        foreach (array_keys(EpisodeMapBeforeV372::COLUMNS) as $column) {
+            $this->exec("ALTER TABLE metadataprovider_titles DROP COLUMN {$column}");
+        }
 
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
         self::assertSame([1 => 'needs', 2 => 'fits', 3 => 'ended', 4 => 'unmatched'], $this->storedGroups(), 'The step groups by the rules it shipped with.');
@@ -544,7 +555,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             'a status changed' => ["UPDATE media_title_details SET status = 'continuing' WHERE media_title_id = 1", [1]],
             'a status removed' => ['DELETE FROM media_title_details WHERE media_title_id = 2', [2]],
             'a provider row added' => ["INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, created_at, updated_at) VALUES (3, 3, 'themoviedb', '30', 'user', '{$now}', '{$now}')", [3]],
-            'a provider row counted again' => ["UPDATE metadataprovider_titles SET episodes_fit = 1 WHERE media_title_id = 2 AND service = 'themoviedb'", [2]],
+            'a provider row counted again' => [EpisodeMapRows::set(['episodes_fit' => 1], "media_title_id = 2 AND service = 'themoviedb'"), [2]],
             "a provider row's order set by a person" => ["UPDATE metadataprovider_titles SET episode_order_source = 'user' WHERE media_title_id = 2 AND service = 'themoviedb'", [2]],
             'a provider row removed' => ["DELETE FROM metadataprovider_titles WHERE media_title_id = 2 AND service = 'themoviedb'", [2]],
             'an episode added' => ["INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at) VALUES (2, 3, 'themoviedb', 1, 3, '43', 'Landfall', '{$now}', '{$now}', '{$now}')", [2]],
@@ -708,7 +719,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->plex(2, order: 'tmdbAiring');
         $this->series(4, fits: 0, status: 'ended');
         $this->plex(4);
-        $this->exec('UPDATE metadataprovider_titles SET episodes_fit = 0 WHERE media_title_id = 4 AND connection_id = 4');
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0], 'media_title_id = 4 AND connection_id = 4'));
         $this->series(5, fits: 0, status: 'ended');
         $this->plex(5);
         $this->exec('DELETE FROM mediaserver_entries WHERE media_entry_id = 5101');
@@ -874,7 +885,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"}]');
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1, episodes_at_special = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0, 'episodes_at_number' => 1, 'episodes_at_another' => 1, 'episodes_at_special' => 1], "media_title_id = 1 AND service = 'thetvdb'"));
 
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
         self::assertInstanceOf(EpisodeOrderReviewRow::class, $row);
@@ -908,7 +919,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->order(1, 'g1', same: 2);
         $this->order(1, '', same: 1, other: 1);
         $this->plex(1, offers: '[{"id":"tmdbAiring","name":"The Movie Database (Aired)","tmdb":"aired"},{"id":"tvdbAiring","name":"TheTVDB (Aired)","tmdb":"","stopped":true}]');
-        $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 1, episodes_at_another = 1 WHERE media_title_id = 1 AND service = 'thetvdb'");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 0, 'episodes_at_number' => 1, 'episodes_at_another' => 1], "media_title_id = 1 AND service = 'thetvdb'"));
 
         $tvdb = static fn(EpisodeOrderReviewRow $row): ?EpisodeOrderLine => array_find($row->lines, static fn(EpisodeOrderLine $line): bool => $line->service === 'thetvdb');
         $row = $this->review()->page(EpisodeOrderGroup::Switch, 20, 0)->getValue()[0];
@@ -1521,7 +1532,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     public function testTheOrderOfTheStoredEpisodesCountsTheRowsToo(): void
     {
         $this->mapped();
-        $this->exec('UPDATE metadataprovider_titles SET episodes_at_number = 3, episodes_at_another = 0, episodes_without_match = 0, episodes_to_review = 0');
+        $this->exec(EpisodeMapRows::set(['episodes_at_number' => 3, 'episodes_at_another' => 0, 'episodes_without_match' => 0, 'episodes_to_review' => 0]));
 
         $compared = $this->review()->compare(1, self::TMDB, 'aired:')->getValue();
 
@@ -1537,7 +1548,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->series(2, fits: 1);
         $this->order(2, '', same: 2);
         $this->exec("UPDATE metadataprovider_episode_orders SET score_key = 'read'");
-        $this->exec('UPDATE metadataprovider_titles SET episodes_fetched_at = NULL, episodes_fit = NULL, episodes_at_number = NULL, episode_map_key = NULL WHERE media_title_id = 1');
+        $this->exec('UPDATE metadataprovider_titles SET episodes_fetched_at = NULL WHERE media_title_id = 1');
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => null, 'episodes_at_number' => null, 'episode_map_key' => null], 'media_title_id = 1'));
         self::assertTrue($this->builder()->rebuild([1])->isSuccess());
 
         self::assertSame([], $this->rows('SELECT id FROM metadataprovider_entry_matches WHERE media_entry_id < 2000'));
@@ -1721,7 +1733,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     public function testFilesToReviewAreNoFilesWithADifferentNumber(): void
     {
         $this->series(1, fits: 0);
-        $this->exec('UPDATE metadataprovider_titles SET episodes_at_another = 0, episodes_to_review = 1, episode_lists_fetched_at = NULL');
+        $this->exec('UPDATE metadataprovider_titles SET episode_lists_fetched_at = NULL');
+        $this->exec(EpisodeMapRows::set(['episodes_at_another' => 0, 'episodes_to_review' => 1]));
 
         foreach ([[1101, 'sure', '41'], [1201, 'review', '42']] as [$entry, $state, $episode]) {
             $this->exec("INSERT INTO metadataprovider_entry_matches (media_entry_id, service, state, provider_id, proofs_json, created_at, updated_at) VALUES ({$entry}, 'themoviedb', '{$state}', '{$episode}', '[]', '" . self::NOW . "', '" . self::NOW . "')");
@@ -1730,7 +1743,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame(['1 same', '1 to review'], array_column($line->parts(), 'text'));
         self::assertSame(1, $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->best()?->score?->toReview(), 'The row counts one file to review.');
 
-        $this->exec('UPDATE metadataprovider_titles SET episodes_to_review = NULL, episode_lists_fetched_at = NULL');
+        $this->exec('UPDATE metadataprovider_titles SET episode_lists_fetched_at = NULL');
+        $this->exec(EpisodeMapRows::set(['episodes_to_review' => null]));
         self::assertSame('Not counted yet', $this->review()->page(EpisodeOrderGroup::Needs, 20, 0)->getValue()[0]->detail(), 'An update left it to the next merge.');
         self::assertSame('1 of 2 at the same episode number', $this->review()->linesFor(1)->getValue()[0]->sentence(), 'The list of one series is counted now.');
     }
@@ -1874,7 +1888,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $matches = fn(): array => $this->rows('SELECT media_entry_id, state, provider_id, provider_ids_json, proofs_json, joined FROM metadataprovider_entry_matches ORDER BY media_entry_id');
         $this->exec('DELETE FROM metadataprovider_entry_matches WHERE media_entry_id = 1202');
         $before = $matches();
-        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_episode_map_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->exec("CREATE TRIGGER refuse_insert BEFORE INSERT ON metadataprovider_episode_map_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
 
         self::assertTrue($this->review()->answer(1, 1101, self::TMDB, ['43'])->isFailure());
         self::assertSame($before, $matches(), 'A sure match stands.');
@@ -1882,9 +1897,11 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         self::assertSame($before, $matches(), 'An entry with no match has none.');
 
         $this->exec('DROP TRIGGER refuse');
+        $this->exec('DROP TRIGGER refuse_insert');
         self::assertTrue($this->review()->answer(1, 1101, self::TMDB, ['43'])->isSuccess());
         $answered = $matches();
-        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->exec("CREATE TRIGGER refuse BEFORE UPDATE OF episode_map_key ON metadataprovider_episode_map_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->exec("CREATE TRIGGER refuse_insert BEFORE INSERT ON metadataprovider_episode_map_titles BEGIN SELECT RAISE(ABORT, 'refused'); END");
         self::assertTrue($this->review()->clearAnswers(1, self::TMDB)->isFailure());
         self::assertSame($answered, $matches(), 'The answers stand.');
     }
@@ -1918,7 +1935,7 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     public function testASeriesOfSpecialsAloneSaysSo(): void
     {
         $this->series(1, fits: 1);
-        $this->exec('UPDATE metadataprovider_titles SET episodes_at_number = 0');
+        $this->exec(EpisodeMapRows::set(['episodes_at_number' => 0]));
         $this->exec('UPDATE media_volumes SET number = 0 WHERE number = 1');
         $this->exec("UPDATE media_files SET deleted_at = '" . self::NOW . "' WHERE id = 1201");
 
@@ -2019,7 +2036,8 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     {
         $this->series(1, fits: 0);
         $this->plex(1);
-        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1, episodes_at_number = 0, episodes_to_review = 2, episodes_fit = 0 WHERE connection_id = 4');
+        $this->exec('UPDATE metadataprovider_titles SET order_randomized = 1 WHERE connection_id = 4');
+        $this->exec(EpisodeMapRows::set(['episodes_at_number' => 0, 'episodes_to_review' => 2, 'episodes_fit' => 0], 'connection_id = 4'));
         $this->tvdbMatch(1101, 'review', '["Number"]');
         $this->tvdbMatch(1201, 'review', '["Server ID","Number"]');
         // The two files wait for a person and no media manager lists them, so the line names the card's Choose Episodes button, which opens them.
@@ -2110,10 +2128,9 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         if (!$matched) {
             return;
         }
-        $values = $fits === null ? 'NULL, NULL, NULL, NULL, NULL' : ($fits === 1 ? '2, 0, 0, 0, 1' : '1, 1, 0, 0, 0');
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, episode_lists_fetched_at,
-                episodes_at_number, episodes_at_another, episodes_without_match, episodes_to_review, episodes_fit, created_at, updated_at)
-            VALUES ({$id}, 3, 'themoviedb', '{$id}0', 'source_id', '{$now}', 'aired', 'aired', '{$now}', '{$now}', {$values}, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, episode_lists_fetched_at, created_at, updated_at)
+            VALUES ({$id}, 3, 'themoviedb', '{$id}0', 'source_id', '{$now}', 'aired', 'aired', '{$now}', '{$now}', '{$now}', '{$now}')");
+        $this->exec(EpisodeMapRows::set(self::mapCounts($fits), "media_title_id = {$id} AND connection_id = 3"));
         foreach ([[1, '41', 'The Amber Gate', '2024-01-01'], [2, '42', 'Salt and Copper', '2024-02-01']] as [$number, $episodeId, $name, $date]) {
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at)
                 VALUES ({$id}, 3, 'themoviedb', 1, {$number}, '{$episodeId}', '{$name}', '{$date}', '{$now}', '{$now}', '{$now}')");
@@ -2165,11 +2182,10 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
     private function tvdb(int $title, ?int $fits, bool $episodes = true, bool $fetched = true, string $source = 'default'): void
     {
         $now = self::NOW;
-        $values = $fits === null ? 'NULL, NULL, NULL, NULL, NULL' : ($fits === 1 ? '2, 0, 0, 0, 1' : '1, 1, 0, 0, 0');
         $fetchedAt = $fetched ? "'{$now}'" : 'NULL';
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episode_order_source, episodes_fetched_at,
-                episodes_at_number, episodes_at_another, episodes_without_match, episodes_to_review, episodes_fit, created_at, updated_at)
-            VALUES ({$title}, 4, 'thetvdb', '{$title}1', 'source_id', '{$now}', 'aired', 'aired', '{$source}', {$fetchedAt}, {$values}, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episode_order_source, episodes_fetched_at, created_at, updated_at)
+            VALUES ({$title}, 4, 'thetvdb', '{$title}1', 'source_id', '{$now}', 'aired', 'aired', '{$source}', {$fetchedAt}, '{$now}', '{$now}')");
+        $this->exec(EpisodeMapRows::set(self::mapCounts($fits), "media_title_id = {$title} AND connection_id = 4"));
         if (!$episodes || !$fetched) {
             return;
         }
@@ -2177,6 +2193,19 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
             $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, fetched_at, created_at, updated_at)
                 VALUES ({$title}, 4, 'thetvdb', {$season}, {$number}, '{$episodeId}', 'Episode {$episodeId}', '{$now}', '{$now}', '{$now}')");
         }
+    }
+
+    /**
+     * The episode map's counts of a provider row as {@see series()} takes `$fits`: all of them NULL
+     * when it is null, both files at their number when it is 1, and one at another number when it is 0.
+     *
+     * @return array<string, int|null>
+     */
+    private static function mapCounts(?int $fits): array
+    {
+        $values = $fits === null ? [null, null, null, null, null] : ($fits === 1 ? [2, 0, 0, 0, 1] : [1, 1, 0, 0, 0]);
+
+        return array_combine(['episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episodes_to_review', 'episodes_fit'], $values);
     }
 
     /** One of TheTVDB's orders of a series besides the one its row is in, as the orders TMDB offers are stored. */
@@ -2212,9 +2241,9 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $now = self::NOW;
         $groupSql = $group === '' ? 'NULL' : "'{$group}'";
         $orderSql = $order === '' ? 'NULL' : "'{$order}'";
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at,
-                episodes_at_number, episodes_at_another, episodes_without_match, episodes_to_review, episodes_fit, created_at, updated_at)
-            VALUES ({$title}, 4, 'thetvdb', '{$title}1', 'source_id', '{$now}', 'aired', 'aired', '{$now}', 2, 0, 0, 0, 1, '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episode_order_request, episodes_fetched_at, created_at, updated_at)
+            VALUES ({$title}, 4, 'thetvdb', '{$title}1', 'source_id', '{$now}', 'aired', 'aired', '{$now}', '{$now}', '{$now}')");
+        $this->exec(EpisodeMapRows::set(self::mapCounts(1), "media_title_id = {$title} AND connection_id = 4"));
         $entry = $title * 1000 + 101;
         $this->exec("INSERT INTO mediaserver_entries (media_entry_id, connection_id, service, remote_library_id, remote_id, tvdb_id, created_at, updated_at) VALUES ({$entry}, 2, 'plex', '7', 'e{$title}', 7, '{$now}', '{$now}')");
         $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, remote_id, episode_order_group, remote_episode_order, remote_episode_orders_json, created_at, updated_at)

@@ -1285,8 +1285,8 @@ count of what a run reads.
 
 `EpisodeMapBuilder` runs inside the merge, over the titles the merge covers, so every scan and sync
 step that changes a title's files, names, or provider list rebuilds its map, and a scan that merges
-nothing builds nothing. It sends no request. `metadataprovider_titles.episode_map_key` is a hash of
-everything the map of the title compared, so a title whose inputs are the same is left as it is. The
+nothing builds nothing. It sends no request. `episode_map_key` of the provider row's row in
+`metadataprovider_episode_map_titles` is a hash of everything the map of the title compared, so a title whose inputs are the same is left as it is. The
 key starts with `EpisodeMapBuilder::keyMark()`, such as `v9:`, which names `EpisodeMapBuilder::VERSION`,
 the version of the matcher that built the map, so a map an earlier matcher built is found by its key
 alone. A key with no mark is older than the marks and counts as built by an earlier matcher too.
@@ -1330,14 +1330,21 @@ series needed 312,460 of them, about nine refreshes. The scan merges each series
 because the map matches the files by the link only once it is built again. A new series gets its links
 at its first fill.
 
-The map also counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
+What the map works out for a provider row is in a table of its own, `metadataprovider_episode_map_titles`,
+one row per provider row by `provider_title_id`, because the provider row keeps only what the provider
+answered and how it was asked. A provider row the map has not counted has no row there, and every
+reader reads its columns as empty, as the media table's Files to Review and the other fields of the
+map do through `ProviderEpisodeMapFields`. Deleting a provider row deletes its row by the foreign key.
+The map counts the files outside the specials, in `episodes_at_number`, `episodes_at_another`,
 `episodes_to_review`, and `episodes_without_match`, and `episodes_fit` is 1 when all are at their own
 number. `episodes_at_special` counts the files of `episodes_at_another` whose episode is a special. A file whose match a person has to judge is in `episodes_to_review` alone, unless its number
 joins it. A count an update added is null until the title's next merge, and the views say it is not
 counted yet. A season row
 is `joined` where most of the files of its number are its episodes, which is what a season's name
-and poster join by. Writing or clearing a title's episode list resets the counts and the key until
-the next merge.
+and poster join by. Writing or clearing a title's episode list deletes the map's row of the provider
+row, so the counts and the key are empty until the next merge. A title that takes a copy of an emptied
+title's provider record, as Split Apart's handover does, takes its `episodes_fit` with it, and the
+next merge counts the rest for the files the title holds.
 
 A provider whose episodes went, with its connection or at the age limit, loses its automatic rows at
 the title's next merge, and a person's answers stay. The map holds IDs alone, so the 180 days do not
@@ -1626,7 +1633,7 @@ because a Jellyfin or Emby server that shows that order names the episode by it.
   from, because its display order names only a kind of order. The season table marks Closest, and
   the comparison picker's Closest TMDB Order stays on TMDB's closest order.
 - A title matched to another record loses its orders with the record.
-- `newest_episode_fits` on the title row says whether the file of the highest season and number
+- `newest_episode_fits` in the map's row says whether the file of the highest season and number
   stands at its own number. A continuing series whose newest file does not will not match the next
   episode either.
 - Plex lists the orders it offers for a show in its preferences, which a Plex sync keeps in
@@ -3053,20 +3060,27 @@ classifying it, and for a call of the page's provider image methods outside the 
 
 A title whose only match is a search match has no year, no release date, and no IDs of its own,
 but what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
-title's own year, else the year of its winning TheTVDB row, else of its winning TMDB row, and the
-media table's Year column with its filters, sorts, and comparisons, the Posters view, the title
-page, the statistics, the New Subtitles page, the tag editor, the watch history, and both searches
-read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
+title's own year, else the year of the winning row of each provider in the order the Year field has
+in Metadata Priority: the field's own order, else the main order, each completed as the merge
+completes an order that leaves a provider out, so TheTVDB comes before TMDB until a person puts TMDB
+first. A provider the Year field does not use gives no year. The statement reads the order from
+`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows on
+the next page. The media table's Year column with its filters, sorts, and comparisons, the Posters
+view, the title page, the statistics, the New Subtitles page, the tag editor, the watch history, and
+both searches read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
 its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
-`providerTitleIdsSql()`. A year from a confirmed match, an app, a media server, an NFO file, or
+`providerTitleIdsSql()`. The TVDB ID and TMDB ID columns and the detail panel show the ID a confirmed
+provider row stands on, else the title's own, else, through `ShownTitleIdentity::idSql()`, the ID of
+the fetched provider row a search found that stands on an ID of that kind, while their filters and
+sorts read the title's own. A year from a confirmed match, an app, a media server, an NFO file, or
 the folder name is the title's own and wins over the provider's.
 
 `ShownTitleIdentity::titleDateSql()` reads the title's own release date, else the date of the
 provider whose year the title shows: for a title with no year of its own, the provider whose year
 it shows answers alone, and a title with a year of its own takes the date of the first provider
 whose year is that year. So the date and the year a person sees never come from two providers, and
-a title whose providers disagree, such as TheTVDB's 2017 and TMDB's 2018, shows TheTVDB's year
-beside TheTVDB's date. The media table's Release Date column with its filters, sorts, comparisons,
+a title whose providers disagree, such as TheTVDB's 2017 and TMDB's 2018, shows the year of the one the
+Year field puts first beside that provider's date. The media table's Release Date column with its filters, sorts, comparisons,
 and styles, the Posters, Tree, and Folder views, and the title page with the detail panel's title
 section read it.
 

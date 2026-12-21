@@ -25,6 +25,32 @@ use App\Core\Models\Result;
 final class V210EpisodeOrders implements MigrationStep
 {
     /**
+     * The columns this step adds, copied from {@see CurrentSchema::EPISODE_ORDER_COLUMNS} when
+     * V372EpisodeMapTitles moved `newest_episode_fits` to a table of its own, so this step still adds
+     * it to the provider row, where the steps after this one read it.
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const array COLUMNS = [
+        'metadataprovider_titles' => [
+            'episode_lists_fetched_at' => 'TEXT',
+            'newest_episode_fits'      => 'INTEGER CHECK (newest_episode_fits IN (0, 1))',
+        ],
+        'metadataprovider_title_choices' => [
+            'episode_orders_hidden_at' => 'TEXT',
+        ],
+        'mediaserver_titles' => [
+            'remote_episode_orders_json' => 'TEXT',
+        ],
+        'mediaserver_entries' => [
+            'shown_episode'             => 'TEXT',
+            'shown_episode_since'       => 'TEXT',
+            'shown_episode_notified_at' => 'TEXT',
+            'shown_episode_hidden_at'   => 'TEXT',
+        ],
+    ];
+
+    /**
      * The index of the entries a media server shows wrong as this step made it. V285 replaces it
      * with one that holds the columns Metadata Matches sorts by, so this step keeps its own copy.
      */
@@ -44,7 +70,7 @@ final class V210EpisodeOrders implements MigrationStep
     /** @return Result<null> */
     public function apply(SqliteConnection $db, SchemaDdlOperations $ddl, LoggerInterface $logger): Result
     {
-        foreach (CurrentSchema::EPISODE_ORDER_COLUMNS as $table => $columns) {
+        foreach (self::COLUMNS as $table => $columns) {
             foreach ($columns as $column => $definition) {
                 $ddl->addColumnIfMissing($table, $column, $definition);
             }

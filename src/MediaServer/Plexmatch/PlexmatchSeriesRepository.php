@@ -24,6 +24,7 @@ use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
 
 /** Reads what a `.plexmatch` is planned from: the series, its videos, and its items on the media servers. */
@@ -196,7 +197,7 @@ class PlexmatchSeriesRepository
                    JOIN connections c ON c.id = s.connection_id AND " . ConnectionInUseSql::row('c') . "
                   WHERE " . $in->sql . " AND mt.kind = :kind
                     AND (EXISTS (SELECT 1 FROM plexmatch_files f WHERE f.folder_path = mt.title_path OR f.media_title_id = mt.id)
-                         OR EXISTS (SELECT 1 FROM metadataprovider_titles p WHERE p.media_title_id = mt.id AND p.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND p.episodes_fit = 1))
+                         OR EXISTS (SELECT 1 FROM metadataprovider_titles p JOIN " . EpisodeMapTitles::TABLE . " m ON m.provider_title_id = p.id WHERE p.media_title_id = mt.id AND m.episodes_fit IS NOT NULL AND NOT (p.episode_order = 'aired' AND m.episodes_fit = 1))
                          OR EXISTS (SELECT 1 FROM media_entries me CROSS JOIN mediaserver_entries se ON se.media_entry_id = me.id WHERE me.media_title_id = mt.id AND se.shown_episode IS NOT NULL AND +se.connection_id IN " . ConnectionInUseSql::IN_USE_IDS . "))",
                 $in->bindings + [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT]],
                 'plexmatch run titles',
@@ -300,11 +301,12 @@ class PlexmatchSeriesRepository
     {
         /* sql-identifier: $where is one of two literals of this class, and the winning rows are MetadataProviderWinningRow's literals */
         $row = $this->runner->fetchOne(
-            'SELECT mt.id, mt.title, mt.title_path, d.status, p.episode_order AS tmdb_order, p.episodes_fit AS tmdb_fit, v.episode_order AS tvdb_order, v.episodes_fit AS tvdb_fit
+            'SELECT mt.id, mt.title, mt.title_path, d.status, p.episode_order AS tmdb_order, pm.episodes_fit AS tmdb_fit, v.episode_order AS tvdb_order, vm.episodes_fit AS tvdb_fit
                FROM media_titles mt
                LEFT JOIN media_title_details d ON d.media_title_id = mt.id
                LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':tmdb') . '
-               LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':tvdb') . '
+               LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':tvdb')
+               . EpisodeMapTitles::joinSql('p', 'pm') . EpisodeMapTitles::joinSql('v', 'vm') . '
               WHERE mt.kind = :kind AND ' . $where,
             [':kind' => [MediaKind::Series->titleKind(), SQLITE3_TEXT], ':value' => $value, ':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
             'plexmatch series',
