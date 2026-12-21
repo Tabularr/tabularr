@@ -403,7 +403,12 @@ final class ServarrFileRecordsTest extends TestCase
         $contexts = self::createStub(ServarrContextProcessor::class);
         $contexts->method('create')->willReturn(new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr'));
         $titles = self::createStub(ServarrTitleResolver::class);
-        $titles->method('resolve')->willReturnCallback(function () use ($resolves, $reads, &$asked): Result {
+        $titles->method('resolve')->willReturnCallback(function (ServarrContext $context, string $titlePath) use ($resolves, $reads, &$asked): Result {
+            // The resolver gives back what the run already read of the title, as ServarrTitleResolver does.
+            $kept = $reads?->recall($context, $titlePath);
+            if ($kept !== null) {
+                return Result::successWithArray($kept);
+            }
             $asked++;
 
             return match (true) {

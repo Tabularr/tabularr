@@ -133,6 +133,65 @@ const fitStateByForm = new WeakMap();
 const fitNoteByRow = new WeakMap();
 
 /**
+ * The values of a form when the server refused its launch, keyed by the form, which the status
+ * line keeps the refusal for.
+ * @type {WeakMap<HTMLElement, string>}
+ */
+const refusedValuesByForm = new WeakMap();
+
+/**
+ * The values a form posts, but its CSRF token, as one string to compare.
+ * @param {HTMLElement} form
+ * @returns {string}
+ */
+function postedValues(form) {
+    if (!(form instanceof HTMLFormElement)) {
+        return "";
+    }
+    const values = new URLSearchParams();
+    new FormData(form).forEach((value, name) => {
+        if (name !== "_csrf" && typeof value === "string") {
+            values.append(name, value);
+        }
+    });
+    return values.toString();
+}
+
+/**
+ * The status line the preview may write, or null while it holds the reason the server refused
+ * the last launch.
+ *
+ * The server draws the dialog again with its reason in the status line, marked
+ * `data-br-refusal`, and the preview runs again as the dialog opens. The reason stays until the
+ * person changes what the dialog would post, the rules, the names, or the files chosen, because a
+ * count of the files that would be renamed says nothing of why they were not.
+ * @param {HTMLElement} root
+ * @returns {HTMLElement|null}
+ */
+function previewStatus(root) {
+    const status = root.querySelector("#br-status");
+    if (!(status instanceof HTMLElement)) {
+        return null;
+    }
+    if (status.dataset.brRefusal === undefined) {
+        return status;
+    }
+    const form = getForm(root);
+    const values = postedValues(form);
+    const refused = refusedValuesByForm.get(form);
+    if (refused === undefined) {
+        refusedValuesByForm.set(form, values);
+        return null;
+    }
+    if (refused === values) {
+        return null;
+    }
+    delete status.dataset.brRefusal;
+    refusedValuesByForm.delete(form);
+    return status;
+}
+
+/**
  * @param {HTMLElement} root
  * @returns {HTMLElement}
  */
@@ -839,7 +898,7 @@ function refreshPreview(root) {
         closeEditorIfDetached(getForm(root));
         syncEditPanel(getForm(root), readEditList(root), mode);
         updateMasterSelection(root, 0, 0);
-        const status = root.querySelector("#br-status");
+        const status = previewStatus(root);
         if (status) {
             status.textContent = fileFilter === "" ? "No files to rename." : "No files match the filter.";
             status.classList.remove("is-error", "is-ok");
@@ -1031,7 +1090,7 @@ function refreshPreview(root) {
     syncEditPanel(getForm(root), edits, mode);
     refreshSelectionPreview(getForm(root));
 
-    const status = root.querySelector("#br-status");
+    const status = previewStatus(root);
     const meta = root.querySelector("#br-preview-meta");
     const apply = /** @type {HTMLButtonElement|null} */ (root.querySelector("#br-apply"));
     // The server refuses a writing task while library access is read only, so Apply says why here.
@@ -1676,7 +1735,8 @@ async function postPreset(root, url, body, buttonId) {
  */
 function showPresetError(root, message) {
     const status = root.querySelector("#br-status");
-    if (status) {
+    if (status instanceof HTMLElement) {
+        delete status.dataset.brRefusal;
         status.textContent = message;
         status.classList.add("is-error");
         status.classList.remove("is-ok");
