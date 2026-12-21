@@ -887,10 +887,10 @@ final class BatchItemProcessorTest extends TestCase
             ->with('the-task', [$p1, $p2])
             ->willReturn(Result::successWithArray([$p1 => [41, true], $p2 => [42, true]]));
         $history->expects($this->never())->method('wasProcessedBefore');
-        $seen = [];
-        $history->expects($this->exactly(2))->method('addResolvedBatch')
+        $seen = null;
+        $history->expects($this->once())->method('addResolvedBatch')
             ->willReturnCallback(static function (array $entries) use (&$seen): Result {
-                $seen = [...$seen, ...$entries];
+                $seen = $entries;
                 return Result::successWithArray([]);
             });
 
@@ -925,7 +925,7 @@ final class BatchItemProcessorTest extends TestCase
                 ['mediaFileId' => 42, 'status' => 'skipped', 'writeHistory' => false, 'matched' => null, 'report' => $reason, 'effect' => null, 'keepDetail' => false],
             ],
             $seen,
-            'each file is written as skipped through the buffer as it ends',
+            'both files converge as skipped dispositions through the buffer',
         );
         self::assertSame(2, $state->getTotalSkipped());
         self::assertSame([$p1, $p2], $groupPaths, 'group totals stay accurate via the path variant');
@@ -1442,8 +1442,8 @@ final class BatchItemProcessorTest extends TestCase
         $clock->advance(5);
         $history = $this->createMock(TaskRunHistory::class);
         $seen = [];
-        $history->expects($this->exactly(2))->method('addResolvedBatch')->willReturnCallback(static function (array $entries) use (&$seen): Result {
-            $seen = [...$seen, ...$entries];
+        $history->expects($this->once())->method('addResolvedBatch')->willReturnCallback(static function (array $entries) use (&$seen): Result {
+            $seen = $entries;
             return Result::successWithArray([]);
         });
         $factory = $this->createMock(TaskRunFileFactory::class);

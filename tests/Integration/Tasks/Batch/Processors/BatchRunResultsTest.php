@@ -10,6 +10,7 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationLock;
@@ -517,14 +518,17 @@ final class BatchRunResultsTest extends TestCase
 
     /**
      * A run in a batch of many files hands each file's result to the run before the next file
-     * starts, whatever its batch mode, so its rows are written as it goes, a run that is stopped
-     * keeps the result of every file it finished, and the batch holds the result of no file it
-     * handed off. It gives the rows and the job row a run in batches of one file gives.
+     * starts, whatever its batch mode, so the batch holds the result of no file it handed off. The
+     * rows of quick files are written in groups of
+     * {@see SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_ITEMS} as the run goes, and a group that
+     * waits is held for a stop to write, so a run that is stopped keeps the result of every file
+     * it finished. It gives the rows and the job row a run in batches of one file gives.
      */
     #[DataProvider('batchesOfManyFiles')]
     public function testARunHandsEachFilesResultToTheRunAsItEnds(string $mode): void
     {
-        $count = 23;
+        $group = SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_ITEMS;
+        $count = 2 * $group + 7;
         for ($episode = 1; $episode <= $count; $episode++) {
             $file = sprintf('%s/Many (2020)/Season 01/Many - S01E%04d.mkv', $this->shows, $episode);
             if (!is_dir(dirname($file))) {
@@ -548,8 +552,12 @@ final class BatchRunResultsTest extends TestCase
         $single = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SINGLE] + $options, false);
 
         self::assertGreaterThan($count, count($written), 'Each file was worked on.');
+        // A group is written once it holds its count of files, or sooner once its first file has
+        // waited its time, which a slow machine reaches and which starts the next group there, so
+        // no more than a group's count less one of the files before this one wait unwritten.
         foreach ($written as $index => $rows) {
-            self::assertSame($index, $rows, 'Every file before this one has its row written when this one starts.');
+            self::assertGreaterThanOrEqual($index - $group + 1, $rows, 'The files before this one are written a group at a time as the run goes.');
+            self::assertLessThanOrEqual($index, $rows);
         }
         self::assertLessThanOrEqual(1, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
         self::assertSame($single['rows'], $many['rows']);

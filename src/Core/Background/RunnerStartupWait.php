@@ -84,10 +84,19 @@ final class RunnerStartupWait
         return ($this->wallClock)() + SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS;
     }
 
+    /**
+     * The runner's first start in this launch on the monotonic clock, as this process recorded or
+     * read it, or null while the file holds none of this launch.
+     */
+    public function firstStart(): ?float
+    {
+        return $this->firstStart ??= $this->recorded();
+    }
+
     /** How many seconds of the startup wait are left, 0 once it has ended, and never more than the wait. */
     public function secondsLeft(): int
     {
-        $this->firstStart ??= $this->recorded();
+        $this->firstStart();
         $now = $this->clock->now();
         $elapsed = $this->firstStart === null ? 0.0 : max(0.0, $now - $this->firstStart);
 

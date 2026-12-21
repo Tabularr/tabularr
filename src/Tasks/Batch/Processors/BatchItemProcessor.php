@@ -273,9 +273,10 @@ class BatchItemProcessor
     }
 
     /**
-     * Flush any buffered inconsequential resolutions to their final job_files status. It is
-     * called from {@see BatchProcessor::run()} in a `finally` around the batch loop, never
-     * per batch, because SINGLE mode's batches of one would recreate the per-file writes.
+     * Writes the group of inconsequential resolutions that waits to their final job_files
+     * status. It is called from {@see BatchProcessor::run()} in a `finally` around the batch
+     * loop, never per batch, because SINGLE mode's batches of one would recreate the per-file
+     * writes.
      */
     public function flushDeferredResolutions(): void
     {
@@ -369,6 +370,9 @@ class BatchItemProcessor
         $moved = [];
 
         foreach ($paths as $file) {
+            // A group of quick files' results that has waited its time is written before another
+            // file starts, so it is not held through a file that takes long.
+            $this->deferredResolutionBuffer->flushIfDue();
             // A Stop leaves this path and those after it without a row, which the worker
             // records as not reached before the run was canceled.
             if ($this->deadline->stopAsked()) {
@@ -685,6 +689,9 @@ class BatchItemProcessor
                 foreach ($finished as $taskRunFile) {
                     $this->handedOff[spl_object_id($taskRunFile)] = true;
                 }
+                // The next file of the batch starts now, so a group that has waited its time is
+                // written first.
+                $this->deferredResolutionBuffer->flushIfDue();
             });
         }
 
