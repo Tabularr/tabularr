@@ -448,3 +448,50 @@ describe('patchLiveRegion() and HTMX', () => {
         expect(processed.every((element) => element.isConnected)).toBe(true);
     });
 });
+
+describe('patchLiveRegion() with an answer that draws only the rows that changed', () => {
+    /** A stand-in for a row the answer leaves as it is, with the lead class it decides. */
+    const same = (id, lead = false) => `<div id="row-${id}" class="row${lead ? ' row--lead' : ''}" data-morph-same="row--lead"></div>`;
+    const full = (id, lead = false) => `<div id="row-${id}" class="row${lead ? ' row--lead' : ''}"><span>${id}</span><button hx-get="/compare/${id}">Compare</button></div>`;
+
+    afterEach(() => {
+        delete window.htmx;
+    });
+
+    it('puts the new row first and leaves every other row as it was, with only the lead class moved', async () => {
+        /** @type {Element[]} */
+        const processed = [];
+        window.htmx = {process: (element) => processed.push(element)};
+        document.body.innerHTML = `<div id="staged" data-live-morph><div class="list">${full(3, true)}${full(2)}${full(1)}</div></div>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('staged'));
+        const before = Array.from(region.querySelectorAll('.row'));
+        const changes = watch(region);
+        let incomplete = 0;
+        region.addEventListener('live-morph-incomplete', () => incomplete++);
+
+        expect(patchLiveRegion(region, `<div class="list">${full(4, true)}${same(3)}${same(2)}</div>`)).toBe(true);
+        await Promise.resolve();
+        changes.done();
+
+        expect(Array.from(region.querySelectorAll('.row')).map((row) => row.id)).toEqual(['row-4', 'row-3', 'row-2']);
+        expect(region.querySelector('#row-3')).toBe(before[0]);
+        expect(region.querySelector('#row-3')?.className).toBe('row');
+        expect(region.querySelector('#row-3 span')?.textContent).toBe('3');
+        // Row 4 came in whole, and row 1 left whole; no other element came or went.
+        expect(changes.counts).toEqual({removed: 3, added: 3, texts: 0});
+        expect(processed.map((element) => element.id)).toEqual(['row-4']);
+        expect(incomplete).toBe(0);
+    });
+
+    it('asks the region to read all of itself when the answer stands in for a row it does not hold', () => {
+        document.body.innerHTML = `<div id="staged" data-live-morph><div class="list">${full(3, true)}</div></div>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('staged'));
+        let incomplete = 0;
+        region.addEventListener('live-morph-incomplete', () => incomplete++);
+
+        patchLiveRegion(region, `<div class="list">${same(3, true)}${same(2)}</div>`);
+
+        expect(incomplete).toBe(1);
+        expect(region.querySelectorAll('[data-morph-same]').length).toBe(0);
+    });
+});

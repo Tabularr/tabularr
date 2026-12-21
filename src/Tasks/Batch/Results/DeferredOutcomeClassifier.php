@@ -6,9 +6,10 @@ namespace App\Tasks\Batch\Results;
 
 /**
  * The single predicate deciding whether a processed item's outcome is inconsequential, and
- * so may be deferred to the batched
- * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer}, or consequential, and must be
- * written and emitted immediately.
+ * so may go through the lighter
+ * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer}, which writes it as the file
+ * ends and sends its status message with others, or consequential, and must be written and
+ * emitted through the full path immediately.
  *
  * Stateless and pure, so it is exhaustively table-testable. The sole caller is
  * {@see \App\Tasks\Batch\Processors\BatchItemProcessor::countAndPersistOutcome()}, which

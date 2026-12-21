@@ -388,7 +388,10 @@ needs anyway.
   folder that holds anything else, a person's file included, stays with its file.
   `WaitingFolderIgnoreDuty` gives the folders of the files that wait in Staged Files and of the unfinished
   trades of names their file once each time the background runner starts, and the scan's sweep of a
-  `.tmp/` it walks does the same, so a folder an older version made gets one after an update.
+  `.tmp/` it walks does the same, so a folder an older version made gets one after an update. Each title
+  whose folder got its first file from the duty is sent one library scan of its folder ten minutes later,
+  to Emby on Windows alone, so Emby drops a copy it listed before the update, as
+  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-scans-and-metadata-refreshes) lists.
 - An output that was waiting before an update keeps the name it had, which every row and ledger names
   in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` knows both
   names, and so do the sweeps.

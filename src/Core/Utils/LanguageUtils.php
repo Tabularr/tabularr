@@ -186,8 +186,11 @@ class LanguageUtils
      * @var array<string, string>
      */
     private const array UNMAPPED_LANGUAGES = [
-        'enm' => 'Middle English',
+        self::ENGLISH_BESIDE => 'Middle English',
     ];
+
+    /** The code of Middle English, which every default that keeps English lists beside `en`. */
+    private const string ENGLISH_BESIDE = 'enm';
 
     /**
      * The metadata providers' original-language codes that the map would read otherwise, with
@@ -493,6 +496,25 @@ class LanguageUtils
             array_map(strval(...), array_keys(self::OWN_TAGS, $regionalTag, true)),
             static fn(string $tag): bool => $tag !== $regionalTag,
         ));
+    }
+
+    /**
+     * The codes of a run's language list as a sentence names them, which is the list without
+     * `enm` when an English code stands in it too. The English default lists `enm` beside `en`
+     * for the English tracks some release writers tag with the code of Middle English, so a
+     * sentence names that list English, as in "the run works on English tracks", while a list
+     * with Middle English and no English keeps it, as in "the run works on Middle English tracks".
+     *
+     * @param list<string> $codes
+     * @return list<string>
+     */
+    public function listedLanguages(array $codes): array
+    {
+        $english = array_any($codes, fn(string $code): bool => strcasecmp($this->normalizeToIso2($code) ?? '', 'en') === 0);
+
+        return $english
+            ? array_values(array_filter($codes, static fn(string $code): bool => strtolower(trim($code)) !== self::ENGLISH_BESIDE))
+            : $codes;
     }
 
     /**

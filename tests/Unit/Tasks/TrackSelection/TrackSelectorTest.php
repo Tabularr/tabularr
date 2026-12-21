@@ -68,6 +68,28 @@ final class TrackSelectorTest extends TestCase
         self::assertFalse($this->selector()->match($this->track($forced, position: 2), 4, $rule, formats: ['ass'])->selected);
     }
 
+    /**
+     * The English default lists enm beside en, because some release writers tag English tracks
+     * with it, so a note names that pair English, while a list a person wrote with Middle English
+     * and no English names it.
+     */
+    public function testTheEnglishDefaultIsNamedEnglishAndMiddleEnglishAloneKeepsItsName(): void
+    {
+        $picked = $this->selector()->match($this->track(), 4, new TrackSelectionRule(), ['en', 'enm'], ['srt']);
+        self::assertTrue($picked->selected);
+        self::assertSame('the run works on English tracks in SRT', $picked->because);
+        self::assertSame(
+            'Tabularr picked subtitle 1 (English, SRT), because the run works on English tracks in SRT.',
+            TrackSelector::note('subtitle 1 (English, SRT)', true, $picked->because),
+        );
+        $left = $this->selector()->match($this->track(language: 'fr'), 4, new TrackSelectionRule(), ['en', 'enm']);
+        self::assertSame('the run works only on English tracks', $left->because);
+        self::assertSame('the run works on English or Japanese tracks', $this->selector()->match($this->track(), 4, new TrackSelectionRule(), ['en', 'enm', 'ja'])->because);
+        self::assertSame('the run works on English or Multiple languages tracks', $this->selector()->match($this->track(), 4, new TrackSelectionRule(), ['en', 'enm', 'mul'])->because);
+        self::assertSame('the run works on Middle English tracks', $this->selector()->match($this->track(language: 'enm'), 4, new TrackSelectionRule(), ['enm'])->because);
+        self::assertSame('the run works on Middle English or French tracks', $this->selector()->match($this->track(language: 'enm'), 4, new TrackSelectionRule(), ['enm', 'fr'])->because);
+    }
+
     public function testPositionsUseKindOrderAndLastAndMissingPositionsMatchNothing(): void
     {
         self::assertTrue($this->selector()->match($this->track(position: 2), 4, new TrackSelectionRule(positions: ['2']))->selected);

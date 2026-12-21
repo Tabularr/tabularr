@@ -30,7 +30,10 @@ use App\Web\Presenters\ViewEscape;
  * the hidden `data-staged-param` inputs carry them into the next fetch. The selection and open
  * panels live in `staged-files.js`. The Changes panel is fetched when it is first opened, and
  * a live refresh keeps what that fetch filled in. Each row's id pairs it with its own markup
- * when a live refresh patches the list.
+ * when a live refresh patches the list. A refresh for a message that named its rows draws only
+ * those and the rows the page does not hold, and an empty stand-in for each other row, which the
+ * patch keeps as the page shows it, in the place the stand-in takes, with only its first-row and
+ * being-accepted classes set again, because those depend on the row's place and on other runs.
  *
  * @param array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
@@ -42,7 +45,7 @@ use App\Web\Presenters\ViewEscape;
  *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
  *     rows: list<array<string, mixed>>,
  *     installingRows: list<array<string, mixed>>,
- * } $staged
+ * } $staged A row with `standIn` is one the page already shows, drawn as an empty stand-in.
  * @param DateFormatter|null $dateFormatter The per-request template global.
  */
 
@@ -185,6 +188,10 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
             <div class="sf-group" id="staged-group-waiting" role="row"><span role="cell" aria-colspan="5">Waiting for approval</span></div>
         <?php endif;
         $lead = $at === 0 || ($installingCount > 0 && $at === $installingCount);
+        if (isset($row['standIn'])): ?>
+            <div class="sf-item<?= $lead ? ' sf-item--lead' : '' ?><?= $row['accepting'] ? ' is-accepting' : '' ?>" id="staged-row-<?= ViewEscape::escape(Cast::toInt($row['id'])) ?>" data-morph-same="sf-item--lead is-accepting"></div>
+            <?php continue;
+        endif;
         /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];

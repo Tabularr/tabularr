@@ -30,7 +30,6 @@ use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
-use App\Tasks\Batch\Progress\DeferredResolution;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
 use App\Tasks\Batch\Progress\NullBatchProgressListener;
 use App\Tasks\Batch\Results\FileReport;
@@ -95,22 +94,30 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
     /** @var list<list<int|string>> */
     private array $progress = [];
 
+    /** @var list<mixed> What the test's buffer wrote through addResolvedBatch(), one entry for each file. */
+    private array $lightWrites = [];
+
+    /** The job log of the test's buffer, which a written entry's log text folds into. */
+    private TaskLogCapture $lightLog;
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->calls = [];
         $this->ticks = [];
         $this->progress = [];
+        $this->lightWrites = [];
+        $this->lightLog = new TaskLogCapture();
     }
 
     // The deferral gate
 
     /**
- * An inconsequential outcome on a real media file is buffered and nothing else:
- * no run-history row, no job_files UPDATE, no emit. That batching is one
- * transaction per about 100 files instead of one fsync per file.
+ * An inconsequential outcome on a real media file goes through the buffer, which writes it in
+ * its light write as the file ends, and nothing else: no full write of the file and no emit of
+ * its own, because its status message waits with those of about 100 files.
  */
-    public function testAnInconsequentialOutcomeOnALiveFileIsBufferedAndNotWrittenImmediately(): void
+    public function testAnInconsequentialOutcomeOnALiveFileTakesTheLightWriteAndNotTheFullOne(): void
     {
         $buffer = $this->buffer();
 
@@ -120,7 +127,7 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
             [['mediaFileId' => 5, 'status' => 'skipped', 'writeHistory' => false, 'fileLog' => '']],
             $this->bufferedEntries($buffer),
         );
-        self::assertSame([], $this->calls, 'Nothing may be written per file on the deferred path.');
+        self::assertSame([], $this->calls, 'Nothing goes through the full write on the deferred path.');
     }
 
     /**
@@ -509,7 +516,7 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
             $buffer = $this->buffer();
             $this->record($outcome, mediaFileId: 5, buffer: $buffer);
             $entry = $this->bufferedEntry($buffer);
-            self::assertSame([$lane, $reason], [$entry->lane, $entry->reason]);
+            self::assertSame([$lane, $reason], [$entry['lane'], $entry['reason']]);
         }
     }
 
@@ -525,18 +532,27 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
             $item->setDbIdentityResolver(static fn(): array => ['media_file_id' => 5]);
             $this->recordItem($item, $outcome, $buffer, processor: $processor);
 
-            self::assertSame('Show', FileReport::fromJson($this->bufferedEntry($buffer)->reportJson, $problem)?->subject);
+            self::assertSame('Show', FileReport::fromJson($this->bufferedEntry($buffer)['report'], $problem)?->subject);
         }
     }
 
-    private function bufferedEntry(DeferredResolutionBuffer $buffer): DeferredResolution
+    /** @return array{report: ?string, lane: string, reason: string} The first file's written report, and the lane and reason its waiting status message carries. */
+    private function bufferedEntry(DeferredResolutionBuffer $buffer): array
     {
-        $entries = (new ReflectionProperty(DeferredResolutionBuffer::class, 'entries'))->getValue($buffer);
-        self::assertIsArray($entries);
-        $entry = $entries[0] ?? null;
-        self::assertInstanceOf(DeferredResolution::class, $entry);
+        $waiting = (new ReflectionProperty(DeferredResolutionBuffer::class, 'entries'))->getValue($buffer);
+        self::assertIsArray($waiting);
+        $message = $waiting[0] ?? null;
+        self::assertIsArray($message);
+        $written = $this->lightWrites[0] ?? null;
+        self::assertIsArray($written);
+        $report = $written['report'] ?? null;
 
-        return $entry;
+        $lane = $message[2] ?? null;
+        $reason = $message[3] ?? null;
+        self::assertIsString($lane);
+        self::assertIsString($reason);
+
+        return ['report' => is_string($report) ? $report : null, 'lane' => $lane, 'reason' => $reason];
     }
 
     public function testOnlyUnreachedSkipsIncrementTheTimeLimitSubset(): void
@@ -1025,15 +1041,25 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
     }
 
     /**
- * A real buffer, wired so that nothing can trigger a flush. The entries stay
- * readable and no write reaches a repository.
+ * A real buffer, wired so that nothing sends its status messages. Each light write it makes is
+ * kept in $lightWrites, and a written entry's log text folds into $lightLog, because the write
+ * keeps no row for it.
  */
     private function buffer(): DeferredResolutionBuffer
     {
+        $history = self::createStub(TaskRunHistory::class);
+        $history->method('addResolvedBatch')->willReturnCallback(function (array $entries): Result {
+            foreach ($entries as $entry) {
+                $this->lightWrites[] = $entry;
+            }
+
+            return Result::successWithArray(array_fill(0, count($entries), 0));
+        });
+
         return new DeferredResolutionBuffer(
-            self::createStub(TaskRunHistory::class),
+            $history,
             self::createStub(TaskLogRepository::class),
-            new TaskLogCapture(),
+            $this->lightLog,
             new NullBatchProgressListener(),
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
@@ -1043,18 +1069,27 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         );
     }
 
-    /** @return list<array{mediaFileId: int, status: string, writeHistory: bool, fileLog: string}> */
+    /**
+     * The files the test's buffer wrote, each with the log text that came with it.
+     *
+     * @return list<array{mediaFileId: mixed, status: mixed, writeHistory: mixed, fileLog: string}>
+     */
     private function bufferedEntries(DeferredResolutionBuffer $buffer): array
     {
-        /** @var list<DeferredResolution> $entries */
-        $entries = (new ReflectionProperty(DeferredResolutionBuffer::class, 'entries'))->getValue($buffer);
+        $log = (string) $this->lightLog->flushJobLogBuffer();
 
-        return array_map(static fn(DeferredResolution $entry): array => [
-            'mediaFileId' => $entry->mediaFileId,
-            'status' => $entry->status,
-            'writeHistory' => $entry->writeHistory,
-            'fileLog' => $entry->fileLog,
-        ], $entries);
+        $entries = [];
+        foreach ($this->lightWrites as $entry) {
+            self::assertIsArray($entry);
+            $entries[] = [
+                'mediaFileId' => $entry['mediaFileId'] ?? null,
+                'status' => $entry['status'] ?? null,
+                'writeHistory' => $entry['writeHistory'] ?? null,
+                'fileLog' => ($entry['keepDetail'] ?? false) === true ? $log : '',
+            ];
+        }
+
+        return $entries;
     }
 
     private function recordingRunHistory(int|false $historyId, string $taskKey = 'the-task'): TaskRunHistory

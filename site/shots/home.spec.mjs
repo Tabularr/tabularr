@@ -332,9 +332,9 @@ shot("ctx-runtask", {}, async (page) => {
     return {clip: {x: Math.max(0, left), y: Math.max(0, top), width: 1000, height: Math.max(540, bottom - Math.max(0, top))}};
 });
 
-// Staged Files with the outputs of four finished runs waiting on it, each over another title and
-// by another task: Convert to MKV, Remove Subtitles in Other Languages, Remove Audio in Other Languages, and
-// Convert Embedded ASS to SRT.
+// Staged Files with the outputs of the showcase's finished runs waiting on it, by five tasks: Convert to
+// MKV, Remove Subtitles in Other Languages, Remove Audio in Other Languages, Convert Embedded ASS to SRT,
+// and Split Multi-Episode Files, whose run split four double episodes.
 shot("staged", {viewport: {width: 1440, height: 760}}, async (page) => {
     await open(page, "/staged");
 
