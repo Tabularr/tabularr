@@ -1223,7 +1223,7 @@ final class UploadRun
         $found = $set->locate();
         if (is_array($found)) {
             foreach ($found as $word => $path) {
-                $this->say('  The runtime ' . basename($word) . ' is ' . $path . '.');
+                $this->say('  The runtime ' . basename($word) . ' is on this PC at ' . $path . '.');
             }
         }
 

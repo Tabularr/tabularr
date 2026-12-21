@@ -86,7 +86,7 @@ final class ThirdPartyNoticesTest extends TestCase
         foreach (['mercure' => 'Mercure', 'vulcain' => 'Vulcain'] as $project => $name) {
             // The file is the one of the version FrankenPHP links, so a new pin reads it again.
             self::assertSame(1, preg_match('~^github\.com/dunglas/' . $project . '@v(\S+)$~m', $modules, $linked));
-            self::assertListed($name . ' ' . $linked[1], "The notices print {$name}'s COPYRIGHT file of another version than FrankenPHP links. Read it again from proxy.golang.org into deploy/notices/texts/{$project}.COPYRIGHT and set the version in components.json.");
+            self::assertListed($name . ' ' . ($linked[1] ?? ''), "The notices print {$name}'s COPYRIGHT file of another version than FrankenPHP links. Read it again from proxy.golang.org into deploy/notices/texts/{$project}.COPYRIGHT and set the version in components.json.");
             $file = self::read('deploy/notices/texts/' . $project . '.COPYRIGHT');
             self::assertStringContainsString('must accordingly be preserved in any redistribution of the Program', $file);
             self::assertStringContainsString(rtrim($file, "\n"), self::notices(), "The notices leave out {$project}'s COPYRIGHT file." . self::REBUILD);

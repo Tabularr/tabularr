@@ -165,7 +165,7 @@ final class VerifyInstallWaitsForTheAppTest extends TestCase
             // Without an update, the row ends at its own time limit, as before.
             self::assertLessThanOrEqual($deadline + 2, $last, 'A start that never answered was waited for past the row\'s limit: ' . $run['text']);
         } else {
-            self::assertLessThanOrEqual(max(array_keys($answers)) + 2, $last, $run['text']);
+            self::assertLessThanOrEqual(max([0, ...array_keys($answers)]) + 2, $last, $run['text']);
         }
     }
 
