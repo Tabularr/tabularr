@@ -114,6 +114,7 @@ export function parseBootstrap() {
     }
     appState.columnSortKeys = window.mediaUiBootstrap.columnSortKeys || {};
     appState.previewFormats = {...appState.previewFormats, ...(window.mediaUiBootstrap.previewFormats || {})};
+    appState.mp4Family = Array.isArray(window.mediaUiBootstrap.mp4Family) ? window.mediaUiBootstrap.mp4Family.map(String) : [];
     appState.availableProviders = Array.isArray(window.mediaUiBootstrap.enabledProviders)
         ? window.mediaUiBootstrap.enabledProviders.map(String)
         : [];

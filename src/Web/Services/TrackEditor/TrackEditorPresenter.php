@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
@@ -138,7 +139,7 @@ final class TrackEditorPresenter
     {
         return TrackEditConversion::isUnreadableVideo($path)
             ? str_replace('{container}', strtoupper($container), TrackEditConversion::CANNOT_CONVERT) . '.'
-            : NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.');
+            : SubtitleApplyGates::TRACK_EDIT_CONTAINER;
     }
 
     /**

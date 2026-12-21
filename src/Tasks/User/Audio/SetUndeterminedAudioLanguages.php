@@ -91,7 +91,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' hears it, in MKV, MP4, and M4V files. Every other undetermined track is listed with why it was left.',
+    description  : 'An audio track tagged undetermined takes the title\'s original language when a media manager confirms it, or the language it speaks when the speech language model from ' . NameMark::OPEN . SettingsPath::Tools->value . NameMark::CLOSE . ' hears it, in MKV, MP4, M4V, and MOV files. Every other undetermined track is listed with why it was left.',
     icon         : 'fa-earth-europe',
     category     : 'audio',
     changeVerb   : 'tagged',
@@ -113,7 +113,7 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
     leavesDiscTreesWhole: true,
     toolsFor: [
         'An MKV' => [ExternalTool::MkvPropEdit],
-        'An MP4 or M4V' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
+        'An MP4, M4V, or MOV' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
@@ -145,7 +145,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     private const string UNCONFIRMED = "Nothing confirms that the undetermined audio is in the title's original language";
 
     #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write.', blocked: true)]
-    private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
+    private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, M4V, and MOV files only. Convert this video to MKV first';
 
     public function __construct(
         Config $config,

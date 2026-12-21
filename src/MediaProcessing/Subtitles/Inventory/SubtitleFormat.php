@@ -205,6 +205,22 @@ enum SubtitleFormat: string
     }
 
     /**
+     * The extension whose parsing rule reads a file of this format, and whose writer writes it back:
+     * SSA is read and written by the ASS rules, because its events and override tags are those of
+     * ASS, and the writer keeps the file's own header and event format. Empty for a format no rule
+     * reads.
+     */
+    public function parsedAs(): string
+    {
+        return match ($this) {
+            self::Srt => 'srt',
+            self::Ass, self::Ssa => 'ass',
+            self::WebVtt => 'vtt',
+            default => '',
+        };
+    }
+
+    /**
      * Whether Basic Sync and Sync to Audio retime a file of this format, which the retimer reads as
      * cues or as ASS events. Every text file format is one.
      */
@@ -217,8 +233,8 @@ enum SubtitleFormat: string
     }
 
     /**
-     * The formats Convert Subtitle Files writes a file of this format to: SRT to ASS, and ASS and
-     * WebVTT to SRT. ffmpeg converts SSA to SRT too, which only an upload does.
+     * The formats Convert Subtitle Files writes a file of this format to: SRT to ASS, and ASS, SSA,
+     * and WebVTT to SRT, with an SSA read by the ASS rules as {@see parsedAs()} says.
      *
      * @return list<self>
      */
@@ -226,7 +242,7 @@ enum SubtitleFormat: string
     {
         return match ($this) {
             self::Srt => [self::Ass],
-            self::Ass, self::WebVtt => [self::Srt],
+            self::Ass, self::Ssa, self::WebVtt => [self::Srt],
             default => [],
         };
     }
@@ -258,10 +274,10 @@ enum SubtitleFormat: string
         };
     }
 
-    /** Allows the cleaner to process a sidecar in this format. */
+    /** Allows the cleaner to process a sidecar in this format: SRT, ASS, and the SSA it reads by the ASS rules. */
     public function canClean(): bool
     {
-        return $this === self::Srt || $this === self::Ass;
+        return $this === self::Srt || $this === self::Ass || $this === self::Ssa;
     }
 
     /**
@@ -339,7 +355,7 @@ enum SubtitleFormat: string
         return self::extensionsWhere(static fn(self $format): bool => $format->isText());
     }
 
-    /** @return list<string> Lists the extensions of the text formats a conversion to SRT reads: ASS and WebVTT. */
+    /** @return list<string> Lists the extensions of the text formats a conversion to SRT reads: ASS, SSA, and WebVTT. */
     public static function convertsToSrtExtensions(): array
     {
         return self::extensionsWhere(static fn(self $format): bool => in_array(self::Srt, $format->convertsTo(), true));

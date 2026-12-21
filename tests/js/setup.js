@@ -9,6 +9,7 @@
 
 import {clearUnmarkedTitles, unmarkedTitles} from "./support/native-titles.js";
 import previewFormats from "../Fixtures/preview-formats.json";
+import mp4Family from "../Fixtures/mp4-family.json";
 
 // jsdom has no top layer or viewport hit testing.
 HTMLElement.prototype.showPopover = function () {};
@@ -21,6 +22,9 @@ window.mediaUiBootstrap = {
     // The lists the layout writes from PreviewableMedia::forBrowser(), which
     // PreviewableMediaTest holds equal to the server's.
     previewFormats,
+    // The list the layout writes from VideoContainers::MP4_FAMILY, which VideoContainersTest holds
+    // equal to the server's.
+    mp4Family,
     controlRegistry: [],
     controlGates: {},
     visibleColumnConfigs: [],
@@ -56,6 +60,7 @@ window.mediaUiBootstrap = {
 // Minimal appState. Individual test files can override as needed.
 window.appState = {
     previewFormats,
+    mp4Family,
     templateSearch: {column: '', filter: '', style: '', tag_set: ''},
     templateImportIds: {column: [], filter: [], style: [], tag_set: []},
     templateMultiSelect: {column: false, filter: false, style: false, tag_set: false},

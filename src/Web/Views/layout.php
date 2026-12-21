@@ -36,6 +36,7 @@ use App\Web\Presenters\MediaServerTypes;
 use App\Web\Presenters\MetadataProviderTypes;
 use App\Web\Presenters\PathDisplay;
 use App\Web\Presenters\PreviewableMedia;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\Web\Presenters\QuitDetail;
 use App\Web\Presenters\RestartEffect;
 use App\Web\Presenters\SearchField;
@@ -1125,6 +1126,7 @@ foreach ($mods as $m) {
     window.mediaUiBootstrap.illustrations = <?= ViewEscape::jsonScript(($showIllustrations ?? true) ? $assetStamp->urlPools(SettingsRegistry::illustrationUrls()) : new stdClass()); ?>;
     window.mediaUiBootstrap.mediaServers = <?= ViewEscape::jsonScript(MediaServerTypes::forBrowser()); ?>;
     window.mediaUiBootstrap.previewFormats = <?= ViewEscape::jsonScript(PreviewableMedia::forBrowser()); ?>;
+    window.mediaUiBootstrap.mp4Family = <?= ViewEscape::jsonScript(VideoContainers::MP4_FAMILY); ?>;
     window.mediaUiBootstrap.metadataProviders = <?= ViewEscape::jsonScript(MetadataProviderTypes::forBrowser()); ?>;
     window.mediaUiBootstrap.keyboardShortcuts = <?= ViewEscape::jsonScript(($keyboardShortcutBindings ?? null) instanceof KeyboardShortcutBindings ? $keyboardShortcutBindings->effective() : KeyboardShortcutBindings::defaults()); ?>;
     window.mediaUiBootstrap.presetMenuDescriptions = <?= ViewEscape::jsonScript(Cast::toString($presetMenuDescriptions ?? 'automatic')); ?>;

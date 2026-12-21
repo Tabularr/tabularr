@@ -112,11 +112,31 @@ final class SubtitleFormatTest extends TestCase
         self::assertSame([SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa, SubtitleFormat::WebVtt, SubtitleFormat::TimedText], $text);
     }
 
-    public function testCleaningAcceptsSrtAndAssSidecarsOnly(): void
+    /** The cleaner reads and writes an SSA by the ASS rules, so Clean takes it with SRT and ASS. */
+    public function testCleaningAcceptsSrtAssAndSsaSidecarsOnly(): void
     {
         $clean = array_values(array_filter(SubtitleFormat::cases(), static fn(SubtitleFormat $format): bool => $format->canClean()));
 
-        self::assertSame([SubtitleFormat::Srt, SubtitleFormat::Ass], $clean);
+        self::assertSame([SubtitleFormat::Srt, SubtitleFormat::Ass, SubtitleFormat::Ssa], $clean);
+        self::assertSame(['srt', 'ass', 'ssa'], SubtitleFormat::cleanableExtensions());
+    }
+
+    /** Convert Subtitle Files writes SRT to ASS, and ASS, SSA, and WebVTT to SRT, as an upload converts SSA. */
+    public function testConversionTakesSsaToSrt(): void
+    {
+        self::assertSame([SubtitleFormat::Srt], SubtitleFormat::Ssa->convertsTo());
+        self::assertSame(['ass', 'ssa', 'vtt'], SubtitleFormat::convertsToSrtExtensions());
+        self::assertTrue(SubtitleFormat::Ssa->convertsToSrtOnUpload());
+    }
+
+    /** SSA is read and written by the ASS rules, because its events and override tags are those of ASS. */
+    public function testEachTextFormatIsParsedByItsRule(): void
+    {
+        self::assertSame('ass', SubtitleFormat::Ssa->parsedAs());
+        self::assertSame('ass', SubtitleFormat::Ass->parsedAs());
+        self::assertSame('srt', SubtitleFormat::Srt->parsedAs());
+        self::assertSame('vtt', SubtitleFormat::WebVtt->parsedAs());
+        self::assertSame('', SubtitleFormat::Pgs->parsedAs());
     }
 
     public function testTrimmingAcceptsSrtAndAssSidecarsOnly(): void

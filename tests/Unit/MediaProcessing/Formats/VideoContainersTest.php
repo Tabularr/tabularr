@@ -29,8 +29,8 @@ final class VideoContainersTest extends TestCase
     {
         self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, '.MKV'));
         self::assertTrue(VideoContainers::has(VideoContainers::REWRITE_TRACKS, 'mov'));
-        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
-        self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'm4v'));
+        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'avi'));
+        self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
         self::assertFalse(VideoContainers::has(VideoContainers::PREVIEW, ''));
     }
 
@@ -73,10 +73,38 @@ final class VideoContainersTest extends TestCase
         self::assertStringContainsString(VideoContainers::named($containers) . ' files', $description);
     }
 
+    /**
+     * Embed Subtitles takes an M4V and Edit Tracks a MOV, each checked with FFmpeg and read back with
+     * MediaInfo on a lab guest. A MOV stays out of Embed Subtitles, because FFmpeg warns that
+     * QuickTime may not play a MOV with an embedded subtitle.
+     */
+    public function testEmbedTakesAnM4vAndEditTracksAMov(): void
+    {
+        self::assertTrue(VideoContainers::has(VideoContainers::EMBED_INTO, 'm4v'));
+        self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
+        self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
+        self::assertSame([], array_diff(VideoContainers::EDIT_TRACKS, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Edit Tracks writes a container mkvpropedit or the MP4 family muxers write.');
+        self::assertSame([], array_diff(VideoContainers::EMBED_INTO, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Embed Subtitles writes a container mkvmerge or the MP4 family muxers write.');
+    }
+
+    /** The browser's Edit Tracks reads the MP4 family the page writes, and the JavaScript tests run on it. */
+    public function testTheBrowserReadsTheMp4FamilyFromThePage(): void
+    {
+        $root = dirname(__DIR__, 4);
+        $fixture = (string) file_get_contents($root . '/tests/Fixtures/mp4-family.json');
+        self::assertSame(VideoContainers::MP4_FAMILY, json_decode($fixture, true));
+        self::assertStringContainsString('VideoContainers::MP4_FAMILY', (string) file_get_contents($root . '/src/Web/Views/layout.php'));
+        foreach (['track-editor.js', 'track-editor-modified.js'] as $module) {
+            $source = (string) file_get_contents($root . '/web/assets/js/app/' . $module);
+            self::assertStringContainsString('appState.mp4Family', $source, $module);
+            self::assertSame(0, preg_match('/\["mp4", "m4v"/', $source), $module . ' lists the MP4 family itself.');
+        }
+    }
+
     /** Each list holds only what a feature checked on the tools does, and never two of one container. */
     public function testEachListIsDistinctAndLowercase(): void
     {
-        foreach ([VideoContainers::EDIT_TRACKS, VideoContainers::REWRITE_TRACKS, VideoContainers::EMBED_INTO, VideoContainers::BLANK_FORCED_INTO, VideoContainers::EXTRACT_FROM, VideoContainers::PREVIEW] as $list) {
+        foreach ([VideoContainers::EDIT_TRACKS, VideoContainers::REWRITE_TRACKS, VideoContainers::EMBED_INTO, VideoContainers::BLANK_FORCED_INTO, VideoContainers::EXTRACT_FROM, VideoContainers::PREVIEW, VideoContainers::MP4_FAMILY] as $list) {
             self::assertSame(array_values(array_unique($list)), $list);
             self::assertSame(array_map(strtolower(...), $list), $list);
         }

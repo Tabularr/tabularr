@@ -364,7 +364,7 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertSame(SubtitleApplyGates::EMBED_MP4_IMAGE, $this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, [], $mp4));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, ['convert_to_mkv' => true], $mp4), 'Convert to MKV takes an image file.');
         self::assertSame(
-            NameMark::fromStars('Only MKV and MP4 keep their container. Turn on *Convert Video to MKV* to embed into this video.'),
+            NameMark::fromStars('Only MKV, MP4, and M4V keep their container. Turn on *Convert Video to MKV* to embed into this video.'),
             $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.srt'), $embed, [], '/tv/Show/Show - S01E04.avi'),
         );
         self::assertNull(

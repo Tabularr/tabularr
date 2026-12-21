@@ -6,6 +6,7 @@
  * reorders enables Apply. It reads and writes the records of app/track-editor-model, so it
  * covers every file, drawn or not, and the drawn rows are painted from what it writes.
  */
+import {appState} from "app/state";
 import {trackLabel, trackLabelTooltip} from "app/track-editor-ordering";
 import {FLAG_FIELDS, modelFiles} from "app/track-editor-model";
 import {titleFormatSummary} from "app/track-editor-title-format";
@@ -189,8 +190,8 @@ export function isReordered(file) {
 }
 
 /**
- * Whether the edits of the shown files write a new video. An MP4 is rewritten by any edit, so is a
- * video that is converted to MKV, and an MKV is by a removed or moved track. Every other MKV edit is made in place. It reads the marks
+ * Whether the edits of the shown files write a new video. A video of the MP4 family, as the page
+ * states it, is rewritten by any edit, so is a video that is converted to MKV, and an MKV is by a removed or moved track. Every other MKV edit is made in place. It reads the marks
  * of `syncModifiedTracks()`.
  *
  * @returns {boolean}
@@ -200,7 +201,7 @@ export function writesNewVideo() {
         if (!file.supported || file.hidden || !file.tracks.some((track) => track.view.modifiedFields.length > 0)) {
             return false;
         }
-        if (file.converts || ["mp4", "m4v"].includes(file.container)) {
+        if (file.converts || appState.mp4Family.includes(file.container)) {
             return true;
         }
         return isReordered(file) || file.tracks.some((track) => !track.keep);

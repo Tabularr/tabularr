@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -74,7 +75,7 @@ class SubtitleRegexCleaner
         }
         $matches = [];
         foreach ($rows as $row) {
-            $content = $extension === 'ass' ? (string) preg_replace('/\{.+?}/m', '', $row) : $row;
+            $content = SubtitleFormat::fromExtension($extension)->parsedAs() === 'ass' ? (string) preg_replace('/\{.+?}/m', '', $row) : $row;
             $matched = false;
             foreach ($patterns as $pattern) {
                 if (preg_match($pattern, $content) === 1) {
@@ -108,7 +109,7 @@ class SubtitleRegexCleaner
         $joined = str_replace("-\n", "-", $subtitleLine->getText());
         $cleanContent = implode(" ", explode("\n", $joined));
 
-        if ($extension === 'ass') {
+        if (SubtitleFormat::fromExtension($extension)->parsedAs() === 'ass') {
             $cleanContent = preg_replace('/\{.+?}/m', '', $cleanContent);
         }
 

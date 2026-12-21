@@ -11,6 +11,7 @@
  * The plan's shape mirrors App\Tasks\Plans\TrackEditPlan, where a track absent from a file's
  * kept list is dropped by the task.
  */
+import {appState} from "app/state";
 import {queueAffectedRowsForTask} from "app/row-status";
 import {setCalloutText} from "app/callout";
 import {taskKey as roleKey} from "app/dom";
@@ -226,7 +227,7 @@ function clientIssuesForFile(file) {
     }
     const missing = missingMp4Default(file);
     if (missing !== "" && !convertsUnsupported()) {
-        issues.push({...localSafetyIssue(id, "mp4_defaults_cleared", `An MP4 cannot hold this edit, because it needs a Default ${missing} track. Turn on ${CONVERT_LABEL} to edit it.`),
+        issues.push({...localSafetyIssue(id, "mp4_defaults_cleared", `An MP4, M4V, or MOV video cannot hold this edit, because it needs a Default ${missing} track. Turn on ${CONVERT_LABEL} to edit it.`),
             severity: "warning", blocking: "none"});
     }
     return issues;
@@ -239,7 +240,7 @@ function clientIssuesForFile(file) {
  * @returns {string}
  */
 function missingMp4Default(file) {
-    if (!["mp4", "m4v"].includes(file.container)) {
+    if (!appState.mp4Family.includes(file.container)) {
         return "";
     }
     const kinds = new Map();

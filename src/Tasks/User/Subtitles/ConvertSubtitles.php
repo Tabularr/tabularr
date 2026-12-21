@@ -59,7 +59,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     icon: 'fa-right-left',
     category: 'subtitles',
     defaults: [
-        'include_extensions' => ['srt', 'ass', 'vtt'],
+        'include_extensions' => ['srt', 'ass', 'ssa', 'vtt'],
         // A file is skipped as not convertible when the run's target is its own format, and a
         // processed-file memory would then skip it again in a later run with another target.
         'skip_processed' => false,
@@ -108,7 +108,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
     public const float DEFAULT_SHADOW = 1.0;
     public const int DEFAULT_BOTTOM_MARGIN = 40;
 
-    #[SkipReason(when: 'The file and *Output Subtitle Format* are not one of the three pairs the task converts, ASS to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one.')]
+    #[SkipReason(when: 'The file and *Output Subtitle Format* are not one of the four pairs the task converts, ASS to SRT, SSA to SRT, VTT to SRT, and SRT to ASS. A file already in the target format is one.')]
     private const string NOT_CONVERTIBLE = '{from} cannot be converted to {to}';
 
     #[SkipReason(when: 'A file with the converted file\'s name, the subtitle\'s name with the target extension, is already beside it.', blocked: true)]
@@ -143,7 +143,7 @@ class ConvertSubtitles extends AbstractBatchProcessor
         }
         $extension = strtolower(pathinfo($source, PATHINFO_EXTENSION));
         $target = strtolower(Cast::toString($this->taskOptions->get('target_format', self::DEFAULT_TARGET_FORMAT)));
-        if (!in_array($extension . ':' . $target, ['ass:srt', 'vtt:srt', 'srt:ass'], true)) {
+        if (!ConvertPreview::converts($extension, $target)) {
             return ItemResult::unchanged(TaskSkip::of(self::NOT_CONVERTIBLE, from: strtoupper($extension), to: strtoupper($target)));
         }
         $destination = preg_replace('/\.[^.]+$/', '.' . $target, $source) ?? $source;

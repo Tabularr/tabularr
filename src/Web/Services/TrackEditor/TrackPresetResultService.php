@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
-use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
@@ -86,7 +86,7 @@ final class TrackPresetResultService
         }
         $container = strtolower(pathinfo($file->filePath, PATHINFO_EXTENSION));
         if (!in_array($container, self::CONTAINERS, true) && !TrackEditConversion::isUnsupportedVideo($file->filePath)) {
-            return Result::invalidFileExtensionFailure(NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.'), LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::invalidFileExtensionFailure(SubtitleApplyGates::TRACK_EDIT_CONTAINER, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
         $record = $this->mediainfoRepository->findRecordByMediaFileId($mediaFileId)->log($this->resultHandler, __METHOD__);
         $mediainfo = $record->isSuccess() ? $record->getValue() : null;

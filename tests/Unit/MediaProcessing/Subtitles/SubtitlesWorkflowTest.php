@@ -365,7 +365,7 @@ final class SubtitlesWorkflowTest extends TestCase
         $result = $this->workflow->cleanSubtitle($item, $file);
 
         $this->assertTrue($result->isFailure());
-        $this->assertStringContainsString('not an SRT or ASS file', $result->getMessage());
+        $this->assertStringContainsString('not an SRT, ASS, or SSA file', $result->getMessage());
     }
 
     /**

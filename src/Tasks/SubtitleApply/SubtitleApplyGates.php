@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
+use App\MediaProcessing\Formats\VideoContainers;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
@@ -37,7 +38,7 @@ final readonly class SubtitleApplyGates
 {
     public const string IMAGE_BASED = 'Image-based subtitles have no text.';
 
-    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, and M4V files only.';
+    public const string TRACK_EDIT_CONTAINER = NameMark::OPEN . 'Edit Tracks' . NameMark::CLOSE . ' changes MKV, MP4, M4V, and MOV files only.';
 
     public const string EXTRACT_EXTERNAL = 'Only embedded tracks can be extracted.';
 
@@ -47,9 +48,9 @@ final readonly class SubtitleApplyGates
 
     public const string EMBED_EMBEDDED = 'This track is already in its video.';
 
-    public const string EMBED_MP4_IMAGE = 'MP4 takes text subtitles only. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed this file.';
+    public const string EMBED_MP4_IMAGE = 'An MP4 or M4V video takes text subtitles only. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed this file.';
 
-    public const string EMBED_CONTAINER = 'Only MKV and MP4 keep their container. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed into this video.';
+    public const string EMBED_CONTAINER = 'Only MKV, MP4, and M4V keep their container. Turn on ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' to embed into this video.';
 
     public const string EDIT_FORMAT = 'Edit reads SRT, ASS, SSA, and WebVTT subtitles only.';
 
@@ -246,7 +247,7 @@ final readonly class SubtitleApplyGates
 
     /**
      * Embed Subtitles muxes the formats mkvmerge reads into the videos its `include_extensions`
-     * names, and an MP4 that stays MP4 takes text formats only.
+     * names, and an MP4 or an M4V that keeps its container takes text formats only.
      *
      * @param array<string, mixed> $options
      */
@@ -271,8 +272,8 @@ final readonly class SubtitleApplyGates
         }
 
         return match (true) {
-            $container === 'mp4' && !$convertToMkv && !SubtitleFormat::fromExtension($extension)->canEmbedInMp4() => self::EMBED_MP4_IMAGE,
-            $container !== 'mkv' && $container !== 'mp4' && !$convertToMkv => self::EMBED_CONTAINER,
+            VideoContainers::has(VideoContainers::MP4_FAMILY, $container) && !$convertToMkv && !SubtitleFormat::fromExtension($extension)->canEmbedInMp4() => self::EMBED_MP4_IMAGE,
+            !VideoContainers::has(VideoContainers::EMBED_INTO, $container) && !$convertToMkv => self::EMBED_CONTAINER,
             default => null,
         };
     }

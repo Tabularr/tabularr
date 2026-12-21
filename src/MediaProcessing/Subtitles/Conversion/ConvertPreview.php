@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Conversion;
 
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -42,11 +43,12 @@ final readonly class ConvertPreview
      */
     public function fromText(string $text, string $name, string $target, array $styleOptions = []): Result
     {
-        $source = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $target = strtolower($target);
-        if (!in_array($source . ':' . $target, ['ass:srt', 'vtt:srt', 'srt:ass'], true)) {
+        if (!self::converts(pathinfo($name, PATHINFO_EXTENSION), $target)) {
             return Result::invalidArgumentFailure('This subtitle format conversion is not supported.');
         }
+        // An SSA is read, converted, and described by the ASS rules.
+        $source = SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->parsedAs();
         if (strlen($text) <= 4) {
             return Result::parsingFailure('The subtitle is empty.');
         }
@@ -113,6 +115,15 @@ final readonly class ConvertPreview
                 default => ['Cue positioning', 'Regions'],
             },
         ]);
+    }
+
+    /**
+     * Whether Convert Subtitle Files writes a file with the extension `$from` to the format `$to`, as
+     * {@see SubtitleFormat::convertsTo()} lists it.
+     */
+    public static function converts(string $from, string $to): bool
+    {
+        return in_array(SubtitleFormat::fromExtension($to), SubtitleFormat::fromExtension($from)->convertsTo(), true);
     }
 
     /**
