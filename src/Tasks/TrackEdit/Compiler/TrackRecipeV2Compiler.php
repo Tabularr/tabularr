@@ -594,7 +594,8 @@ final class TrackRecipeV2Compiler
                 default => sprintf('Every %s from number %d on is forced, so no %s is the default.', $noun, $position, $noun),
             },
             DefaultMode::OriginalLanguage => sprintf('No %s%s is in the original language, so no %s is the default.', $noun, $unforced, $noun),
-            default => sprintf('No %s%s is in %s, so no %s is the default.', $noun, $unforced, $languageNames[strtoupper($language)] ?? $language, $noun),
+            // A language with no ISO 639-1 code, such as Middle English, is not in the name map.
+            default => sprintf('No %s%s is in %s, so no %s is the default.', $noun, $unforced, $languageNames[strtoupper($language)] ?? $this->languageNormalizer->listedName($language), $noun),
         };
 
         return new TrackCompilationNote(TrackCompilationNoteCode::NoDefaultMatch, $settings->kind, $message);

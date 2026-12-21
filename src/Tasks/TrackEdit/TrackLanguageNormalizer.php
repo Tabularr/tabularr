@@ -55,6 +55,12 @@ final class TrackLanguageNormalizer
         return preg_match('/^[a-z]{2,3}(?:-[a-z0-9]{1,8})+$/', $tag) === 1 ? $this->wholeTag($tag) : null;
     }
 
+    /** A language's name as a sentence writes it, as {@see LanguageUtils::listedName()} gives it, so `und` is "undetermined". */
+    public function listedName(string $code): string
+    {
+        return $this->languageUtils->listedName($code);
+    }
+
     /**
      * The lowercase ISO 639-1 code of a value, the ISO 639-2 code of a language that has none such
      * as `enm`, or null when it names no known language.

@@ -1540,6 +1540,17 @@ class BatchItemProcessor
                 unset($taskRunFiles[$key]);
             }
         }
+        // An item the run was stopped before it reached gets no result and no row, so the sweep at
+        // the run's end records it as not reached before the run was canceled. It still counts as
+        // done in its title and season, so a title the batch changed is told about as it would be
+        // had the run reached the item and found nothing to do.
+        $notReached = [];
+        foreach ($taskRunFiles as $key => $taskRunFile) {
+            if ($batchContext->isNotReached($taskRunFile)) {
+                $notReached[] = $taskRunFile;
+                unset($taskRunFiles[$key]);
+            }
+        }
 
         // An output FileInstaller held for Staged Files becomes a staged outcome before the
         // reconciler reads it, so nothing treats a held output as installed.
@@ -1618,6 +1629,9 @@ class BatchItemProcessor
                 $this->itemNeedsRescan($taskRunFile),
                 array_values($this->currentBatchContext?->getOutcome($taskRunFile)->outputs ?? []),
             );
+        }
+        foreach ($notReached as $taskRunFile) {
+            $this->groupTracker->markGroupFileDone($taskRunFile, false, []);
         }
         PerfTrace::add('group_done', $perfMark);
     }

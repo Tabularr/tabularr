@@ -1079,7 +1079,21 @@ final class EmbedSubtitlesTest extends TestCase
     {
         $run = $this->embedRun(['convert_to_mkv' => false, 'subtitle_extensions' => ['srt'], 'languages' => ['en']], ['Movie.fr.srt'], 'mp4');
 
-        self::assertSame('No subtitle file beside the video is named for en. The language goes in the name, such as Movie.en.srt', self::outcome($run['result'])->report?->summary);
+        self::assertSame('No subtitle file beside the video is named for English. The language goes in the name, such as Movie.en.srt', self::outcome($run['result'])->report?->summary);
+    }
+
+    /**
+     * The reason names the languages of Subtitle Languages to Embed, and the code `und` as undetermined.
+     *
+     * @param array<string, mixed> $options
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([[], 'Movie.fr.srt', 'No subtitle file beside the video is named for English or undetermined. The language goes in the name, such as Movie.en.srt'])]
+    #[\PHPUnit\Framework\Attributes\TestWith([['unnamed_subtitles' => 'set', 'unnamed_subtitle_language' => ['fr']], 'Movie.srt', 'No subtitle file beside the video has a language matching English or undetermined'])]
+    public function testTheReasonNamesTheLanguagesItLookedFor(array $options, string $sidecar, string $summary): void
+    {
+        $run = $this->embedRun($options + ['subtitle_extensions' => ['srt'], 'languages' => ['en', 'und']], [$sidecar]);
+
+        self::assertSame($summary, self::outcome($run['result'])->report?->summary);
     }
 
     /** Files left for different causes count the files and the causes, with a line for each file. */
@@ -1442,7 +1456,7 @@ final class EmbedSubtitlesTest extends TestCase
         $run = $this->embedRun(['languages' => 'es'], ['Movie.srt', 'Movie.en.srt']);
 
         self::assertTrue(self::outcome($run['result'])->isSkipped());
-        self::assertStringContainsString('named for es', $run['result']->getMessage());
+        self::assertStringContainsString('named for Spanish', $run['result']->getMessage());
         self::assertStringContainsString('Movie.en.srt', $run['result']->getMessage());
     }
 

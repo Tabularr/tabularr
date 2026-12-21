@@ -1518,6 +1518,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
+  canceled a run that works a season or a title at a time while it worked on one, the files of that
+  season after the one in work read as checked with nothing to change and counted as checked, and a
+  later run with Skip Processed Files on left them out. Now they read "Not reached before the run was
+  canceled", as the files of the seasons the run never started do, and a later run checks them.
+- **Tasks — Embed Subtitles and Edit Tracks name the languages they looked for.** A video with no
+  subtitle file in the languages asked for read "No subtitle file beside the video is named for en,
+  und", and now reads "... is named for English or undetermined", and a Default Track language with
+  no two-letter code, such as Middle English, is named in the note that says no track is in it.
 - **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
   uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
   waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
