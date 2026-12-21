@@ -400,10 +400,8 @@
     background: var(--task-result-unchanged);
 }
 
-/* A finder's file it recorded as context, such as a season peer, sits between what it found
-   and what it passed, so its color is the two mixed. */
 .tm-outcome--related {
-    background: color-mix(in oklab, var(--task-result-changed) 40%, var(--task-result-unchanged));
+    background: var(--task-result-related);
 }
 
 .tm-outcome--staged {
