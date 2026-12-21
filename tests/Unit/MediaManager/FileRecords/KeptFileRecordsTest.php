@@ -21,6 +21,7 @@ use App\MediaManager\MediaManagerPathContext;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\Models\MediaManagerFileRecord;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\MediaManager\FakeFileRecords;
@@ -94,6 +95,41 @@ final class KeptFileRecordsTest extends TestCase
         self::assertSame([[1, $old, $new, RenamedFilePlace::Held]], $this->given(0));
         self::assertFalse($this->manager->putBack[0][1][0]->isChanged, 'the converted file is the one written down, not a file that came after it');
         self::assertSame(0, $this->owed->count());
+    }
+
+    /**
+     * Join Video Parts replaces every part with the joined file, and Sonarr and Radarr list at most one of them, so
+     * the joined file gets the record of whichever part they list, the first, a middle, or the last one, also when
+     * the joined file takes the first part's own path.
+     */
+    #[DataProvider('listedParts')]
+    public function testAJoinedFileGetsTheRecordOfThePartTheMediaManagerLists(int $listed, bool $atTheFirstPartsPath): void
+    {
+        $parts = [];
+        foreach ([1, 2, 3] as $part) {
+            $parts[] = $this->file('E01 - part' . $part . '.mkv', $part === $listed ? 7 : 0);
+        }
+        $joined = $atTheFirstPartsPath ? $parts[0] : $this->title . '/E01.mkv';
+        $records = $this->records();
+        $records->beginRun();
+        array_map(unlink(...), $parts);
+        file_put_contents($joined, 'the joined file');
+
+        self::assertTrue($records->keepReplaced($parts[0], $joined, [$parts[1], $parts[2]])->isSuccess());
+
+        self::assertNull($records->settle($this->title));
+        self::assertSame([[7, $parts[$listed - 1], $joined, RenamedFilePlace::Held]], $this->given(0));
+    }
+
+    /** @return iterable<string, array{int, bool}> */
+    public static function listedParts(): iterable
+    {
+        foreach (['the first' => 1, 'a middle' => 2, 'the last' => 3] as $name => $part) {
+            yield $name . ' part, joined at a new path' => [$part, false];
+            if ($part > 1) {
+                yield $name . ' part, joined at the first part\'s path' => [$part, true];
+            }
+        }
     }
 
     /** A file a task replaced at its own path keeps its record there, so nothing is written down. */

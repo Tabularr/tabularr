@@ -1440,6 +1440,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
+  the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
+  first part, so where they listed another part, the joined file got new details read from its file
+  name. The joined file now keeps the details of whichever part they listed.
+- **UI — Reorder Files works for a series of more than about 500 files.** The dialog sent two values for
+  every file of the series, and a form keeps at most 1,000 values, so for a long series every button of
+  the dialog was refused. It now sends them in one request body that has no such limit.
+- **UI — The selection bar of Title Tags works on a full page of 500 links.** A connection's Imported list
+  sent two values for each checked link, so with every link of a 500 row page checked, Set Group,
+  Set Appearance, Archive, and Direction were refused. Each action now sends only the values it reads.
+- **Performance — A rename asks Sonarr and Radarr for each title twice.** A run that renamed files read
+  the series or the movie of each title four times, to keep the files' details, for the library scan,
+  to give the details back, and to read the title into the library. It now reads it once before the files
+  move and once after the library scan.
 - **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
   file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
   Sonarr and Radarr made the new file a record of their own at their next library scan, and its
