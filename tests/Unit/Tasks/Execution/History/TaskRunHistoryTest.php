@@ -1054,6 +1054,76 @@ final class TaskRunHistoryTest extends TestCase
     }
 
 
+    /**
+     * A change the task made to the file's records, such as a recorded checksum, is the run's
+     * change, so its row carries the run's sentence and trash copies and the run writes no row of
+     * its own beside it, which File History listed as a second line of the same run.
+     */
+    public function testAMetadataChangeIsTheRunsOnlyEventAndCarriesItsSentence(): void
+    {
+        putenv('TASK_JOB_ID=14');
+        $this->insertJob(14, 'record-checksums');
+        $item = $this->createTaskRunFileWithItemData(mediaFileId: 140, itemData: ['__trash_files' => [['filename' => 'a.srt']]]);
+
+        $result = $this->createHistory()->add($item, 'evaluated', null, null, true, null, '{"v":1,"summary":"Recorded the checksum","details":[]}', false, [
+            \App\Tasks\Batch\Results\MetadataChangeFact::checksumRecorded('xxh128', 'ab12'),
+            \App\Tasks\Batch\Results\MetadataChangeFact::sidecarWritten('mediainfo'),
+        ]);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([
+            ['kind' => 'checksum_recorded', 'job_id' => 14, 'details_json' => '{"detail":"xxh128 ab12","summary":"Recorded the checksum","trash_files":[{"filename":"a.srt"}]}'],
+            ['kind' => 'sidecar_written', 'job_id' => 14, 'details_json' => '{"detail":"mediainfo","summary":"Recorded the checksum"}'],
+        ], $this->eventsOf(140));
+    }
+
+    /**
+     * A run that made a new file keeps its own row beside its metadata changes, because that row is
+     * the step from the old file to the new one that File History and a checksum walk back along.
+     */
+    public function testARunThatMadeANewFileKeepsItsOwnRowBesideItsMetadataChanges(): void
+    {
+        putenv('TASK_JOB_ID=15');
+        $this->insertJob(15, 'rename-folders');
+
+        $result = $this->createHistory()->add($this->createTaskRunFile(mediaFileId: 150), 'evaluated', 151, null, true, null, '{"v":1,"summary":"Renamed the folder","details":[]}', false, [
+            \App\Tasks\Batch\Results\MetadataChangeFact::titleFolderRenamed('Show (2020)'),
+        ]);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame([
+            ['kind' => 'title_folder_renamed', 'job_id' => 15, 'details_json' => '{"detail":"Show (2020)"}'],
+            ['kind' => 'evaluated', 'job_id' => 15, 'details_json' => '{"summary":"Renamed the folder"}'],
+        ], $this->eventsOf(150));
+    }
+
+    /** A metadata change is written only for a real file, because a row keyed on 0 points at nothing and File History would show it for good. */
+    public function testAMetadataChangeOfNoRealFileWritesNoEvent(): void
+    {
+        putenv('TASK_JOB_ID=16');
+        $this->insertJob(16, 'record-checksums');
+
+        $result = $this->createHistory()->add($this->createTaskRunFile(mediaFileId: 0), 'evaluated', null, null, true, null, null, false, [
+            \App\Tasks\Batch\Results\MetadataChangeFact::checksumRecorded('xxh128', 'ab12'),
+        ]);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_file_events'));
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function eventsOf(int $mediaFileId): array
+    {
+        $events = $this->db->query('SELECT kind, job_id, details_json FROM media_file_events WHERE media_file_id = ' . $mediaFileId . ' ORDER BY id');
+        self::assertNotFalse($events);
+        $rows = [];
+        while (is_array($row = $events->fetchArray(SQLITE3_ASSOC))) {
+            $rows[] = $row;
+        }
+
+        return $rows;
+    }
+
     public function testBufferedDeferralStoresItsEffectWithoutRememberingTheFileAsProcessed(): void
     {
         putenv('TASK_JOB_ID=81');
