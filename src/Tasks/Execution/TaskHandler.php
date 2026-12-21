@@ -46,6 +46,7 @@ use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\Jobs\TaskRunScope;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\PlanInterface;
+use App\Tasks\Plans\PlanReadInPagesInterface;
 use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\Plans\WritesIntoFolder;
 use App\Tasks\TrackEdit\TrackEditLaunchPlanner;
@@ -385,15 +386,22 @@ class TaskHandler
             return Result::invalidArgumentFailure(LogText::name($definition->getLabel()) . ' does not accept a plan.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
+        // A caller that wrote the plan's entries a page at a time into the draft of this connection, as
+        // the dialog of Move Files does, gives the plan without them, see PlanEntryDraft, and names the
+        // folders it works on, because a launch never derives a list from entries it does not hold.
+        $planFromDraft = $rawPlan !== [] && ($input['plan_from_draft'] ?? false) === true;
         $planTargetPaths = [];
         $validatedPlan = [];
         $destinationFolder = null;
         if ($rawPlan !== [] && $planClass !== null) {
-            if (!is_a($planClass, PlanInterface::class, true)) {
-                $this->logger->error('planClass ' . $planClass . ' declared by ' . LogText::name($definition->getLabel()) . ' does not implement PlanInterface.', LogCategory::forClass(self::class));
+            if (!is_a($planClass, PlanInterface::class, true) || ($planFromDraft && !is_a($planClass, PlanReadInPagesInterface::class, true))) {
+                $this->logger->error('planClass ' . $planClass . ' declared by ' . LogText::name($definition->getLabel()) . ' does not implement PlanInterface, or is given a plan whose entries it does not read in pages.', LogCategory::forClass(self::class));
                 return Result::invalidArgumentFailure(LogText::name($definition->getLabel()) . ' has a misconfigured plan class.', LogLevel::Error)->withCategory(LogCategory::forClass(self::class));
             }
-            $planResult = $planClass::fromArray($rawPlan);
+            if ($planFromDraft && (!isset($input['target_paths']) || $input['target_paths'] === [])) {
+                return Result::logicFailure(LogText::name($definition->getLabel()) . ' was given a plan in pages without the folders it works on.')->withCategory(LogCategory::forClass(self::class));
+            }
+            $planResult = $planFromDraft && is_a($planClass, PlanReadInPagesInterface::class, true) ? $planClass::withoutEntriesFromArray($rawPlan) : $planClass::fromArray($rawPlan);
             if ($planResult->isFailure()) {
                 return $this->refusedLaunch($planResult);
             }
@@ -983,6 +991,10 @@ class TaskHandler
             'real_run_of_job_id' => $realRunOfJobId,
             'options' => $jobOptions,
             'plan' => $validatedPlan,
+            'plan_from_draft' => $planFromDraft,
+            'plan_entry_folder' => $planClass !== null && is_a($planClass, PlanReadInPagesInterface::class, true)
+                ? static fn(array $entry): ?string => $planClass::folderOfEntry($validatedPlan, Cast::toStringKeyedArray($entry))
+                : null,
             'result_snapshot' => $definition->getResultSnapshot(),
             'result_columns' => $definition->getResultColumns(),
         ])->log($this->resultHandler, __METHOD__);

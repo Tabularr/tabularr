@@ -276,16 +276,20 @@ final class TaskJob
     /**
      * Reads what the run was launched on, and fails when its row says that it has a list or a plan that
      * the database does not give or that is missing or damaged. Whoever runs, repeats, or undoes a run asks this first,
-     * because a run without its list would work on its task's whole scope.
+     * because a run without its list would work on its task's whole scope. A run whose task reads its
+     * plan in pages, `$planInPages`, asks for the plan without its entries, so the question reads no
+     * entry, see {@see \App\Tasks\Plans\PlanReadInPagesInterface}.
      *
      * @return Result<null>
      */
-    public function readInputs(): Result
+    public function readInputs(bool $planInPages = false): Result
     {
         $missing = null;
+        $planMissing = $this->hasPlan && ($planInPages ? $this->planChoices() === [] : $this->plan() === []);
         $unread = match (true) {
             $this->targetPathsUnread()                => $this->inputs?->targetPaths($this->id),
-            $this->hasPlan && $this->plan() === []    => $this->inputs?->plan($this->id),
+            $planMissing && $planInPages              => $this->inputs?->planChoices($this->id),
+            $planMissing                              => $this->inputs?->plan($this->id),
             default                                   => null,
         };
         if ($unread !== null && $unread->isFailure()) {
@@ -293,7 +297,7 @@ final class TaskJob
         }
         if ($this->targetCount > 0 && $this->targetPaths === []) {
             $missing = 'The list of files of task #' . $this->id . ' is missing or damaged, so no file was changed. Start the task again on the same files or folders.';
-        } elseif ($this->hasPlan && $this->plan() === []) {
+        } elseif ($planMissing) {
             $missing = 'The plan of task #' . $this->id . ' is missing or damaged, so no file was changed. Select the files and start the task again.';
         }
 

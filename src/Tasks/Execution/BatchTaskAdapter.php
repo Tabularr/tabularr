@@ -329,7 +329,7 @@ final class BatchTaskAdapter implements ExecutableTask
                 return $planResult;
             }
             $planDto = $planResult->getValue();
-            $index = new PlanEntriesInRows($this->jobs->planEntries(), $planJobId, $planClass, $this->resultHandler);
+            $index = PlanEntriesInRows::of($this->jobs->planEntries(), $planJobId, $planClass, $this->resultHandler);
             $this->taskPlanRegistry->initializeInPages($planDto, $index);
             if ($processorInterface instanceof \App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface) {
                 $processorInterface->restorePlannedSources($planDto);

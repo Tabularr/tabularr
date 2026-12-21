@@ -143,6 +143,7 @@ final class StoppedMoveTitlesTest extends TestCase
         $jobs->method('getById')->willReturn(Result::successWithObject(
             TaskJob::fromRow(['id' => self::JOB, 'task_key' => '61183c70', 'status' => 'canceled', 'plan_json' => Json::encodeValue($plan)])->getValue(),
         ));
+        $jobs->method('planEntries')->willReturn(\App\Tasks\Jobs\JobPlanEntryRepository::on((new SqliteRunnerFactory())->createStatementRunner($this->db, $logger)));
         $managers = self::createStub(MediaManagerChangeSink::class);
         $managers->method('afterMoveOrRename')->willReturnCallback(function (array $changes, bool $update): void {
             $this->told[] = [$changes, $update];

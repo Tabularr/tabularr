@@ -120,7 +120,7 @@ final class MoveFilesTest extends TestCase
         self::assertSame('cover', file_get_contents($target . '/cover.jpg'));
         self::assertSame('two', file_get_contents($renamed . '/Season 01/e2.mkv'));
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));
-        self::assertSame(PathNormalizer::normalize($renamed . '/Season 01/e2.mkv'), PathNormalizer::normalize($this->registry->destinationFor($title . '/Season 01/e2.mkv', '')));
+        self::assertFileExists($renamed . '/Season 01/e2.mkv', 'The file of the renamed link is at the place its plan gives it, which the run writes no name down for.');
     }
 
     /**
@@ -154,7 +154,7 @@ final class MoveFilesTest extends TestCase
         self::assertContains('SHOW name', (array) scandir($root));
         self::assertNotContains('Show Name', (array) scandir($root));
         self::assertFileExists($root . '/SHOW name/cover.jpg');
-        self::assertSame($root . '/SHOW name/Season 01/e2.mkv', PathNormalizer::normalize($this->registry->destinationFor($second, '')));
+        self::assertContains('e2.mkv', (array) scandir($root . '/SHOW name/Season 01'), 'The file of the renamed folder is at the place its plan gives it, which the run writes no name down for.');
         self::assertSame([], $logger->messagesAt(LogLevel::Warning));
 
         $this->seedLinkRename($root . '/SHOW name', $root . '/Show Name', ['Season 01/e1.mkv', 'Season 01/e2.mkv']);
@@ -752,8 +752,8 @@ final class MoveFilesTest extends TestCase
         $notified = [];
         $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
         $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(
-            static function (array $changes, bool $ask, array $paths) use (&$notified): void {
-                $notified = ['changes' => $changes, 'paths' => $paths];
+            static function (array $changes, bool $ask, \Closure $paths) use (&$notified): void {
+                $notified = ['changes' => $changes, 'paths' => self::changedFiles($paths)];
             },
         );
         $task = $this->task(policy: $policy, broadcaster: $broadcaster);
@@ -811,6 +811,85 @@ final class MoveFilesTest extends TestCase
         if (PHP_OS_FAMILY === 'Windows') {
             self::markTestSkipped('Creating a symbolic link needs a privilege the Windows development host does not hold.');
         }
+    }
+
+    /**
+     * A run whose plan is read in pages, a few entries at a time, moves every file, tells the folder it
+     * moved whole as one change, gives the changed files a page at a time, and removes the emptied
+     * source folder, as a run that holds its plan whole does.
+     */
+    public function testARunWhosePlanIsReadInPagesMovesEveryFileAndTellsTheFolderMovedWhole(): void
+    {
+        $files = [];
+        foreach (['Season 01', 'Season 02'] as $season) {
+            foreach (['ep1.mkv', 'ep2.mkv', 'ep3.mkv', 'ep4.mkv'] as $name) {
+                $files[] = $this->makeFile('show/' . $season . '/' . $name);
+            }
+        }
+        $source = PathNormalizer::normalize($this->tmp . '/show');
+        $destination = PathNormalizer::normalize($this->tmp . '/moved/show');
+        $entries = array_map(static fn(string $path, int $i): array => ['media_file_id' => $i + 1, 'path' => $path, 'new_path' => $destination . substr(PathNormalizer::normalize($path), strlen($source))], $files, array_keys($files));
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $this->tmp . '/moved', 'ask_connections_to_rescan' => true, 'entries' => $entries, 'prune_roots' => [$source]], 3);
+        $told = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, \Closure $paths) use (&$told): void {
+            $told = ['changes' => $changes, 'files' => count(self::changedFiles($paths))];
+        });
+        $task = $this->task(broadcaster: $broadcaster);
+
+        foreach ($files as $file) {
+            self::assertTrue($task->processItem($this->taskRunFile($file))->isSuccess());
+        }
+        $task->afterRun();
+        $db->close();
+
+        self::assertSame(['changes' => [['kind' => 'folder', 'oldPath' => $source, 'newPath' => $destination]], 'files' => 8], $told);
+        self::assertFileExists($destination . '/Season 02/ep4.mkv');
+        self::assertDirectoryDoesNotExist($source);
+    }
+
+    /**
+     * A run whose plan is read in pages holds a page of it, whatever its size: the lookups of every
+     * file in the order the run works them and the end of the run take the same memory for a plan of
+     * 60,000 entries as for one of 10,000.
+     */
+    public function testARunWhosePlanIsReadInPagesHoldsAPageOfIt(): void
+    {
+        $small = $this->memoryOfARunInPages(10_000);
+        $large = $this->memoryOfARunInPages(60_000);
+
+        self::assertLessThan(1024 * 1024, $large - $small, sprintf('The run held %d KB for 10,000 entries and %d KB for 60,000, which grows with its plan.', intdiv($small, 1024), intdiv($large, 1024)));
+    }
+
+    /** The largest memory a run in pages adds while it looks up every file of a plan of `$count` entries and ends. */
+    private function memoryOfARunInPages(int $count): int
+    {
+        $source = PathNormalizer::normalize($this->tmp . '/library');
+        $entries = [];
+        for ($i = 0; $i < $count; $i++) {
+            $path = sprintf('%s/Series %03d (2001)/Season %02d/Series %03d (2001) - S%02dE%02d - An Episode Title Here.mkv', $source, intdiv($i, 250), intdiv($i % 250, 25) + 1, intdiv($i, 250), intdiv($i % 250, 25) + 1, $i % 25 + 1);
+            $entries[] = ['media_file_id' => $i + 1, 'path' => $path, 'new_path' => str_replace('/library/', '/moved/', $path)];
+        }
+        $this->registry = new TaskPlanRegistry();
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $this->tmp . '/moved', 'entries' => $entries, 'prune_roots' => [$source]], 2_000);
+        $paths = array_column($entries, 'path');
+        sort($paths, SORT_STRING);
+        unset($entries);
+        $task = $this->task();
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        foreach ($paths as $path) {
+            self::assertNotNull($this->registry->entryForPath($path));
+        }
+        $task->afterRun();
+
+        $grew = memory_get_peak_usage() - $before;
+        $db->close();
+
+        return $grew;
     }
 
     public function testCompletedFolderMoveUpdatesServarrAsOneTitlePathChange(): void
@@ -1011,7 +1090,8 @@ final class MoveFilesTest extends TestCase
         $order = [];
         $move = new PlexmatchFolderMove($old, $new, false);
         $carry = $this->createMock(PlexmatchCarry::class);
-        $carry->expects(self::once())->method('plan')->willReturnCallback(static function (array $moves, array $links) use (&$order, $move, $old): array {
+        $carry->method('recordFolders')->willReturn([$old]);
+        $carry->expects(self::once())->method('planWithin')->willReturnCallback(static function (array $moves, array $links) use (&$order, $move, $old): array {
             $order[] = [count($moves), $links];
 
             return [$old => $move];
@@ -1045,7 +1125,8 @@ final class MoveFilesTest extends TestCase
         $this->seedLinkRename($this->tmp . '/show', $this->tmp . '/moved/show', ['ep1.mkv']);
         $old = PathNormalizer::normalize($this->tmp . '/show');
         $carry = self::createStub(PlexmatchCarry::class);
-        $carry->method('plan')->willReturn([$old => new PlexmatchFolderMove($old, $old . ' 2', false)]);
+        $carry->method('recordFolders')->willReturn([$old]);
+        $carry->method('planWithin')->willReturn([$old => new PlexmatchFolderMove($old, $old . ' 2', false)]);
         $carry->method('begin')->willReturn(Result::fileSystemFailure('read only'));
 
         $result = $this->task(carry: $carry)->processItem($this->taskRunFile($this->tmp . '/show/ep1.mkv'));
@@ -1535,7 +1616,7 @@ final class MoveFilesTest extends TestCase
         $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
             ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($first), 'newPath' => PathNormalizer::normalize($dest . '/a.mkv')],
             ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($second), 'newPath' => PathNormalizer::normalize($dest . '/b.mkv')],
-        ], true, [PathNormalizer::normalize($dest . '/a.mkv'), PathNormalizer::normalize($dest . '/b.mkv')]);
+        ], true, self::callback(static fn(\Closure $files): bool => self::changedFiles($files) === [PathNormalizer::normalize($dest . '/a.mkv'), PathNormalizer::normalize($dest . '/b.mkv')]));
         $task = $this->task(broadcaster: $broadcaster);
         self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
         self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
@@ -1624,7 +1705,7 @@ final class MoveFilesTest extends TestCase
         });
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, array $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, \Closure $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
             $order[] = 'media managers told';
             self::assertNotNull($told);
             $told();
@@ -1812,6 +1893,50 @@ final class MoveFilesTest extends TestCase
     }
 
     /** @param list<\App\Config\Model\Library> $configuredLibraries */
+    /**
+     * The changed files a run gives the broadcaster a page at a time, as one list.
+     *
+     * @param \Closure(): iterable<list<string>> $pages
+     * @return list<string>
+     */
+    private static function changedFiles(\Closure $pages): array
+    {
+        $files = [];
+        foreach ($pages() as $page) {
+            array_push($files, ...$page);
+        }
+
+        return $files;
+    }
+
+    /**
+     * Seeds the registry with a plan whose entries are rows of an in-memory database, read `$pageSize`
+     * at a time, as a run of Move Files reads them. Gives the database, which the test closes.
+     *
+     * @param array<string, mixed> $raw
+     */
+    private function seedInPages(array $raw, int $pageSize): \App\Core\Database\SqliteConnection
+    {
+        $db = new \App\Core\Database\SqliteConnection(':memory:');
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $logger = self::createStub(LoggerInterface::class);
+        self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        (new \App\Core\Database\Schema\CurrentSchema($main, new \App\Core\Database\Schema\SchemaDdlOperations($main, $logger)))->create();
+        self::assertTrue($db->exec("INSERT INTO jobs (id, task_key) VALUES (1, '61183c70')"));
+        $rows = \App\Tasks\Jobs\JobPlanEntryRepository::on((new \App\Core\Database\SqliteRunnerFactory())->createStatementRunner($db, $logger));
+        $entries = $raw['entries'] ?? [];
+        self::assertIsArray($entries);
+        unset($raw['entries']);
+        /** @var list<array<string, mixed>> $entries */
+        self::assertTrue($rows->insertEntries(1, $entries, 0, static fn(array $entry): ?string => MovePlan::folderOfEntry($raw, $entry))->isSuccess());
+        $plan = MovePlan::withoutEntriesFromArray($raw)->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initializeInPages($plan, \App\Tasks\Jobs\PlanEntriesInRows::of($rows, 1, MovePlan::class, new ResultHandler($logger), $pageSize));
+
+        return $db;
+    }
+
     private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null, ?\App\Tasks\System\StoppedMoveTitles $stoppedMoves = null): MoveFiles
     {
         if ($followedLinkRecord === null) {

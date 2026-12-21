@@ -23,6 +23,7 @@ use App\Library\Rename\RenamedNameFitter;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Jobs\PlanEntryDraft;
 use App\Tasks\Plans\FileOperationNamePlanner;
 use App\Tasks\Plans\PlanDestinations;
 use App\Tasks\Plans\RenamePlan;
@@ -80,6 +81,8 @@ final class PathActionController
         private readonly TitleModalArt $titleArt,
         private readonly SelectionFolderCoverage $folderCoverage,
         private readonly MediaTableService $tableService,
+        /** Where a move of whole folders writes its plan a page at a time, see {@see PathActionPlanBuilder::draftFolderEntries()}. */
+        private readonly ?PlanEntryDraft $planDraft = null,
     ) {}
 
     /**
@@ -299,53 +302,73 @@ final class PathActionController
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
 
-        $built = $this->planBuilder->buildOperationEntries(
-            $fileIds,
-            $operationFolders,
-            $destinationPath,
-            $operationMode,
-        )->log($this->resultHandler, __METHOD__);
-        if ($built->isFailure()) {
-            return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+        $plan = [
+            'version'         => 1,
+            'destination_dir' => $destinationPath,
+            'ask_connections_to_rescan' => $askConnections,
+            'prune_roots'     => $operationFolders,
+        ];
+        // A move of whole folders writes its entries a page at a time into the draft of this request,
+        // and its run reads them a page at a time, so a move of 200,000 files never holds them all.
+        // Its folders are what it works on, so they are the run's list.
+        $inPages = $operationMode !== 'files' && $this->planDraft !== null;
+        if ($inPages) {
+            $drafted = $this->planBuilder->draftFolderEntries($operationFolders, $destinationPath, $this->planDraft)->log($this->resultHandler, __METHOD__);
+            if ($drafted->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($drafted)));
+            }
+            $entryCount = $this->planDraft->count();
+            $collisionMessage = $drafted->getValue();
+            $launchInput = ['plan' => $plan, 'plan_from_draft' => true, 'target_paths' => $operationFolders];
+        } else {
+            $built = $this->planBuilder->buildOperationEntries(
+                $fileIds,
+                $operationFolders,
+                $destinationPath,
+                $operationMode,
+            )->log($this->resultHandler, __METHOD__);
+            if ($built->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+            }
+            $entries = $built->getValue();
+            $entryCount = count($entries);
+            $collisionMessage = $entries === [] ? '' : $this->planBuilder->destinationCollisionMessage($entries);
+            $launchInput = ['plan' => $plan + ['entries' => $entries]];
         }
-        $entries = $built->getValue();
 
-        if ($entries === []) {
+        if ($entryCount === 0) {
             $this->logger->notice('moveDialogPost: nothing resolved to move.', LogCategory::forClass(self::class));
             return $again('The library holds no file of this selection.', $operationMode);
         }
 
-        $collisionMessage = $this->planBuilder->destinationCollisionMessage($entries);
         if ($collisionMessage !== '') {
+            $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
             return $again($collisionMessage, $operationMode);
         }
 
         $launch = $this->taskHandler->launch([
             'task_key'        => $this->taskRegistry->keyFor(MoveFiles::class),
-            'plan'           => [
-                'version'         => 1,
-                'destination_dir' => $destinationPath,
-                'ask_connections_to_rescan' => $askConnections,
-                'entries'         => $entries,
-                'prune_roots'     => $operationFolders,
-            ],
+            ...$launchInput,
             ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
+            if ($inPages) {
+                $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
+            }
             return $again(ReaderMessage::of($launch), $operationMode);
         }
 
         $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
 
-        $this->logger->info('Queued moving of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+        $this->logger->info('Queued moving of ' . $entryCount . ' file(s).', LogCategory::forClass(self::class));
 
         // This counts entries rather than the selection, because an id that no longer
         // resolves is not moving and a folder is one selection but however many files it
         // expands into. fileIds and folderPaths still carry the selection, because the front
         // end removes those rows and a row whose record did not resolve should not be on
         // screen either way.
-        return $this->successResponse('ctx:pathMoved', count($entries), [
+        return $this->successResponse('ctx:pathMoved', $entryCount, [
             'jobId'       => Cast::toInt(((array) $launch->getValue())['job_id'] ?? 0),
             'destinationPath' => $destinationPath,
         ], [

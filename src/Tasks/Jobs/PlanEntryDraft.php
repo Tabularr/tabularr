@@ -62,6 +62,33 @@ class PlanEntryDraft
     }
 
     /**
+     * Makes the draft a copy of the entries of run `$jobId`'s plan, as a retry of the run takes them,
+     * without reading them into PHP.
+     *
+     * @return Result<int> how many entries the draft holds
+     */
+    public function fromRun(int $jobId): Result
+    {
+        $started = $this->start();
+        if ($started->isFailure()) {
+            return $started;
+        }
+        $copied = $this->runner->execute(
+            'INSERT INTO ' . self::TABLE . ' (seq, path_key, to_folder_key, to_key, entry_json)
+             SELECT seq, path_key, to_folder_key, NULL, entry_json FROM job_plan_entries WHERE job_id = :job ORDER BY seq',
+            [':job' => [$jobId, SQLITE3_INTEGER]],
+            'copy run entries into the plan entry draft',
+            LogCategory::forClass(self::class),
+        );
+        if ($copied->isFailure()) {
+            return $copied;
+        }
+        $this->count = $copied->getValue();
+
+        return Result::successWithInt($this->count, 'Copied the entries of the run into the draft of the plan.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Adds entries after those the draft holds. `$destinationOf` names the path an entry's file is
      * written to, or null for an entry that goes nowhere.
      *
@@ -138,6 +165,21 @@ class PlanEntryDraft
             },
             $rows->getValue(),
         ), 'Read the shared destinations of the draft.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * How many paths two entries of different files would both be written to.
+     *
+     * @return Result<int>
+     */
+    public function sharedDestinationCount(): Result
+    {
+        return $this->runner->fetchScalarInt(
+            'SELECT COUNT(*) FROM (SELECT to_key FROM ' . self::TABLE . ' WHERE to_key IS NOT NULL GROUP BY to_key HAVING COUNT(DISTINCT path_key) > 1)',
+            [],
+            'count shared destinations of the plan entry draft',
+            LogCategory::forClass(self::class),
+        );
     }
 
     /**

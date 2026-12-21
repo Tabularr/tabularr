@@ -17,11 +17,13 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Owed\OwedWorkLedger;
 use App\MediaManager\MediaManagerChangeSink;
+use App\Tasks\Jobs\PlanEntriesInRows;
 use App\Tasks\Jobs\TaskJobRepository;
 use App\Tasks\Plans\FileOpEntry;
-use App\Tasks\Plans\FoldersHoldingPath;
 use App\Tasks\Plans\MovedWholeFolders;
 use App\Tasks\Plans\MovePlan;
+use App\Tasks\Plans\PlanEntriesInMemory;
+use App\Tasks\Plans\PlanEntryIndex;
 
 /**
  * Tells Sonarr and Radarr the new folder of each title that a run of Move Files moved whole before it
@@ -103,9 +105,22 @@ class StoppedMoveTitles
         if ($job->isFailure()) {
             return;
         }
-        $read = MovePlan::fromArray($job->getValue()->plan())->log($this->resultHandler, __METHOD__);
+        // The plan's entries are read a page at a time, because this runs in the background runner,
+        // whose memory is far less than the plan of a move of 200,000 files.
+        $rows = $this->jobs->planEntries()->count($jobId)->log($this->resultHandler, __METHOD__);
+        if ($rows->isFailure()) {
+            return;
+        }
+        $inPages = $rows->getValue() > 0;
+        $read = ($inPages ? MovePlan::withoutEntriesFromArray($job->getValue()->planChoices()) : MovePlan::fromArray($job->getValue()->plan()))
+            ->log($this->resultHandler, __METHOD__);
         $plan = $read->isSuccess() ? $read->getValue() : null;
-        $folders = $plan instanceof MovePlan ? $this->movedWhole($plan) : [];
+        $entries = !$plan instanceof MovePlan ? null
+            : ($inPages ? PlanEntriesInRows::of($this->jobs->planEntries(), $jobId, MovePlan::class, $this->resultHandler) : new PlanEntriesInMemory($plan->entries(), $plan->folderOf(...)));
+        $folders = $plan instanceof MovePlan && $entries !== null ? $this->movedWhole($plan, $entries) : [];
+        if ($entries?->failed() === true) {
+            return;
+        }
         if ($plan instanceof MovePlan && $folders !== []) {
             $this->mediaManagers->beginRun();
             try {
@@ -129,28 +144,15 @@ class StoppedMoveTitles
      *
      * @return list<array{kind: string, oldPath: string, newPath: string}>
      */
-    private function movedWhole(MovePlan $plan): array
+    private function movedWhole(MovePlan $plan, PlanEntryIndex $entries): array
     {
-        $completed = [];
-        foreach ($plan->entries() as $entry) {
+        $completed = static function (FileOpEntry $entry) use ($plan): ?array {
             $oldPath = PathNormalizer::normalize($entry->path);
-            $newPath = PathNormalizer::normalize($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
-            if (!file_exists(WindowsLongPath::forPhp($oldPath)) && is_file(WindowsLongPath::forPhp($newPath))) {
-                $completed[PathNormalizer::onDiskKey($oldPath)] = ['oldPath' => $oldPath, 'newPath' => $newPath];
-            }
-        }
-        $folders = FoldersHoldingPath::of($plan->pruneRoots);
-        /** @var array<string, list<FileOpEntry>> $below */
-        $below = [];
-        foreach ($plan->entries() as $entry) {
-            foreach ($folders->holding($entry->path) as $folder) {
-                $below[PathNormalizer::onDiskKey($folder)][] = $entry;
-            }
-        }
+            $newPath = PathNormalizer::normalize($plan->newPathOf($entry));
 
-        return array_column(
-            MovedWholeFolders::of($plan, $completed, static fn(string $root): array => $below[PathNormalizer::onDiskKey($root)] ?? []),
-            'change',
-        );
+            return !file_exists(WindowsLongPath::forPhp($oldPath)) && is_file(WindowsLongPath::forPhp($newPath)) ? ['oldPath' => $oldPath, 'newPath' => $newPath] : null;
+        };
+
+        return array_column(MovedWholeFolders::of($plan, $entries, $completed), 'change');
     }
 }

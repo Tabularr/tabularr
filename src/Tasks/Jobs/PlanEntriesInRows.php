@@ -37,14 +37,25 @@ final class PlanEntriesInRows implements PlanEntryIndex
 
     /**
      * @param class-string<PlanReadInPagesInterface> $planClass
+     * @param \Closure(Result<mixed>, string): Result<mixed> $log logs a read with the method that made it
      */
-    public function __construct(
+    private function __construct(
         private readonly JobPlanEntryRepository $rows,
         private readonly int $jobId,
         private readonly string $planClass,
-        private readonly ResultHandler $resultHandler,
-        private readonly int $pageSize = self::PAGE,
+        private readonly \Closure $log,
+        private readonly int $pageSize,
     ) {}
+
+    /**
+     * The entries of run `$jobId`'s plan, typed by `$planClass`, read `$pageSize` at a time.
+     *
+     * @param class-string<PlanReadInPagesInterface> $planClass
+     */
+    public static function of(JobPlanEntryRepository $rows, int $jobId, string $planClass, ResultHandler $resultHandler, int $pageSize = self::PAGE): self
+    {
+        return new self($rows, $jobId, $planClass, static fn(Result $read, string $method): Result => $read->log($resultHandler, $method), $pageSize);
+    }
 
     #[\Override]
     public function at(string $path): array
@@ -52,8 +63,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
         $key = PathNormalizer::onDiskKey($path);
         $onPage = $this->pageFrom !== null && strcmp($key, $this->pageFrom) >= 0 && ($this->pageTo === null || strcmp($key, $this->pageTo) <= 0);
         if (!$onPage) {
-            $read = $this->rows->pageByPath($this->jobId, [$key, -1], $this->pageSize)->log($this->resultHandler, __METHOD__);
-            $rows = $this->rowsOf($read);
+            $rows = $this->rowsOf(__METHOD__, $this->rows->pageByPath($this->jobId, [$key, -1], $this->pageSize));
             $this->page = [];
             foreach ($this->typed($rows) as $i => $entry) {
                 $this->page[$rows[$i]['path_key']][] = $entry;
@@ -70,7 +80,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
     {
         $after = null;
         do {
-            $rows = $this->rowsOf($this->rows->pageByPath($this->jobId, $after, $this->pageSize)->log($this->resultHandler, __METHOD__));
+            $rows = $this->rowsOf(__METHOD__, $this->rows->pageByPath($this->jobId, $after, $this->pageSize));
             if ($rows === []) {
                 return;
             }
@@ -85,7 +95,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
         $key = PathNormalizer::onDiskKey($folder);
         $after = null;
         do {
-            $rows = $this->rowsOf($this->rows->pageBelow($this->jobId, $key, $after, $this->pageSize)->log($this->resultHandler, __METHOD__));
+            $rows = $this->rowsOf(__METHOD__, $this->rows->pageBelow($this->jobId, $key, $after, $this->pageSize));
             if ($rows === []) {
                 return;
             }
@@ -113,7 +123,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
     #[\Override]
     public function into(string $folder): array
     {
-        return $this->typed($this->rowsOf($this->rows->into($this->jobId, PathNormalizer::onDiskKey($folder))->log($this->resultHandler, __METHOD__)));
+        return $this->typed($this->rowsOf(__METHOD__, $this->rows->into($this->jobId, PathNormalizer::onDiskKey($folder))));
     }
 
     #[\Override]
@@ -125,7 +135,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
         }
         $found = [];
         foreach (array_chunk(array_keys($keys), 500) as $chunk) {
-            foreach ($this->rowsOf($this->rows->atPaths($this->jobId, array_map('strval', $chunk))->log($this->resultHandler, __METHOD__)) as $row) {
+            foreach ($this->rowsOf(__METHOD__, $this->rows->atPaths($this->jobId, array_map('strval', $chunk))) as $row) {
                 $found[$row['path_key']] = true;
             }
         }
@@ -143,8 +153,9 @@ final class PlanEntriesInRows implements PlanEntryIndex
      * @param Result<mixed> $read
      * @return list<array{seq: int, path_key: string, entry: array<string, mixed>}>
      */
-    private function rowsOf(Result $read): array
+    private function rowsOf(string $method, Result $read): array
     {
+        $read = ($this->log)($read, $method);
         if ($read->isFailure()) {
             $this->failed = true;
 
@@ -168,7 +179,7 @@ final class PlanEntriesInRows implements PlanEntryIndex
         if ($rows === []) {
             return [];
         }
-        $typed = ($this->planClass)::entriesFromArray(array_column($rows, 'entry'))->log($this->resultHandler, __METHOD__);
+        $typed = ($this->log)(($this->planClass)::entriesFromArray(array_column($rows, 'entry')), __METHOD__);
         if ($typed->isFailure()) {
             $this->failed = true;
 

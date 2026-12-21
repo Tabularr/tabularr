@@ -87,6 +87,62 @@ final class JobInputRepositoryTest extends TestCase
         self::assertSucceeded($job->readInputs());
     }
 
+    /**
+     * A plan's entries are rows of their own, so a run reads them a page at a time, and a reader of the
+     * whole plan gets them back in their order inside the plan.
+     */
+    public function testThePlanEntriesAreRowsAndTheWholePlanHoldsThemInOrder(): void
+    {
+        $entries = [['path' => '/m/b/b.mkv', 'new_path' => '/n/b/b.mkv'], ['path' => '/m/a/a.mkv', 'new_path' => '/n/a/a.mkv'], ['path' => '/m/c/c.mkv']];
+        $id = self::assertSucceeded($this->lifecycle->createJob([
+            'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_paths' => ['/m'],
+            'plan' => ['version' => 1, 'destination_dir' => '/d', 'entries' => $entries],
+            'plan_entry_folder' => static fn(array $entry): ?string => \App\Tasks\Plans\MovePlan::folderOfEntry(['destination_dir' => '/d'], $entry),
+        ]));
+
+        self::assertSame('{"version":1,"destination_dir":"/d"}', $this->db->querySingle('SELECT plan_json FROM job_inputs'));
+        self::assertSame([[0, '/m/b/b.mkv', '/n/b'], [1, '/m/a/a.mkv', '/n/a'], [2, '/m/c/c.mkv', '/d']], self::rowsOf($this->db, $id, 'path_key, to_folder_key', true));
+        self::assertSame(['version' => 1, 'destination_dir' => '/d', 'entries' => $entries], $this->job($id)->plan());
+        $page = self::assertSucceeded($this->runs->planEntries()->pageByPath($id, null, 2));
+        self::assertSame(['/m/a/a.mkv', '/m/b/b.mkv'], array_column(array_column($page, 'entry'), 'path'), 'A page holds the entries in the order of their path.');
+    }
+
+    /** A launch that wrote its entries into the draft of its connection gives them to the run it inserts, and empties the draft. */
+    public function testARunTakesTheEntriesOfTheDraft(): void
+    {
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $draft = new \App\Tasks\Jobs\PlanEntryDraft($main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
+        self::assertSucceeded($draft->start());
+        self::assertSame(2, self::assertSucceeded($draft->add([['path' => '/m/a.mkv', 'new_path' => '/n/a.mkv'], ['path' => '/m/b.mkv', 'new_path' => '/n/a.mkv']], static fn(array $entry): ?string => is_string($entry['new_path'] ?? null) ? $entry['new_path'] : null)));
+        self::assertSame(['/n/a.mkv'], self::assertSucceeded($draft->sharedDestinations(3)), 'Two files would be written to one path.');
+
+        $id = self::assertSucceeded($this->lifecycle->createJob([
+            'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_paths' => ['/m'],
+            'plan' => ['version' => 1, 'destination_dir' => '/n'], 'plan_from_draft' => true,
+        ]));
+
+        self::assertSame(2, self::assertSucceeded($this->runs->planEntries()->count($id)));
+        self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM temp.job_plan_entry_draft'));
+        self::assertSame([['path' => '/m/a.mkv', 'new_path' => '/n/a.mkv'], ['path' => '/m/b.mkv', 'new_path' => '/n/a.mkv']], $this->job($id)->plan()['entries'] ?? null);
+        self::assertSame(['version' => 1, 'destination_dir' => '/n'], $this->job($id)->planChoices());
+    }
+
+    /**
+     * @return list<list<int|string|null>>
+     */
+    private static function rowsOf(SqliteConnection $db, int $id, string $columns, bool $withSeq): array
+    {
+        $rows = [];
+        $read = $db->query('SELECT ' . ($withSeq ? 'seq, ' : '') . $columns . ' FROM job_plan_entries WHERE job_id = ' . $id . ' ORDER BY seq');
+        self::assertNotFalse($read);
+        while (($row = $read->fetchArray(SQLITE3_NUM)) !== false) {
+            $rows[] = array_values($row);
+        }
+
+        return $rows;
+    }
+
     public function testARunWithoutAListAndAPlanHasNoRow(): void
     {
         $job = $this->job($this->launch([], []));

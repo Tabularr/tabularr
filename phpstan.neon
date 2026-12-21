@@ -415,6 +415,10 @@ services:
                 # takes the runner, and JobInputs::from() makes what the runs of one read share.
                 - App\Tasks\Jobs\JobInputRepository
                 - App\Tasks\Jobs\JobInputs
+                # The entries of a plan read in pages are read on the plan entry repository of the
+                # repository that asks for them, for the one run and the plan class it names, so
+                # PlanEntriesInRows::of() makes the index of each.
+                - App\Tasks\Jobs\PlanEntriesInRows
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See
