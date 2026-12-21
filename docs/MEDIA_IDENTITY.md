@@ -916,6 +916,27 @@ the titles, and each file's successors cost one seek of `idx_media_files_edge_li
 file on a copy of the live library. The media manager proof asks the network outside every write
 transaction, and only for a title the files did not settle.
 
+The scan decides every merge first, outside the write lock, and then `TitleMerge::mergeAll()`
+merges them many to a transaction: a transaction takes the next titles until it has held the
+lock for a quarter of a second, and between two transactions `WriteLockTurns` leaves the lock
+free for 120 ms, longer than a writer that waits sleeps between two tries, so a page, a task, or
+the background runner writes between two batches rather than after the last merge. Each title is
+a savepoint of its batch, so a title that cannot merge rolls back alone. A process that ends
+during a batch leaves each title of that batch as it was and the titles of the batches before it
+merged, and the next scan finds the titles still emptied and merges them, each as a merge of
+that title alone would. A title that merges is never the title another one merges into, because
+only a title that holds a live file is kept, so deciding them all first decides each as it would
+be decided one at a time.
+
+A merge costs the same whatever the size of the kept title, which a scan that finds thousands of
+folders copied into one folder grows with each merge. The lines of an episode are found from that
+episode's links rather than from every line of its series, a moved file's copy is found by its
+bytes before its line is asked about, the rows a merge made are read from the marks it took, and a
+file that arrives at a title earlier than the title's date gives the title its own time rather
+than the title's files being read again, as DATABASE.md says of `V371TitleDatesFromArrivingFiles`. Before
+these, each merge read the whole kept title several times, so 2,000 folders merged into one took
+0.65 to 0.77 s a title by the end and held the lock nearly all the time.
+
 Each case comes out one scan at a time:
 
 | Case | What happens |

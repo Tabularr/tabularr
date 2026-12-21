@@ -1489,6 +1489,13 @@ All notable changes to this project are documented here. The format follows
   handed a file that was renamed or moved after the last library scan took it as a new file, so the
   library listed it twice, once without its history, until the next library scan. The task now finds
   the file the library knew, by its size and contents, as a library scan does.
+- **Library — A library scan that merges many titles no longer keeps everything else from writing.** A
+  scan that found thousands of folders copied into one folder merged their titles one after another,
+  each slower than the one before, and held the database the whole time, so tasks, pages, and the
+  background runner failed with "database is locked" and the Media table did not answer. Each merge
+  now takes about the same time however large the title it joins, the merges go in batches, and other
+  writers write between two batches. A scan stopped between two batches leaves each title merged or
+  as it was, and the next scan merges the rest.
 - **Settings — Change Media Location no longer refuses a location for a library path you removed.** A
   library path that was removed, and the files of it that are gone, no longer hold a file name at the
   new location.
