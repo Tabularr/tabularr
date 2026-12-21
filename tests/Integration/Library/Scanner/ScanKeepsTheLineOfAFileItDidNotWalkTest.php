@@ -5,10 +5,11 @@ declare(strict_types=1);
 namespace Tests\Integration\Library\Scanner;
 
 use App\Library\Scanner\FileSearch;
-use Tests\Support\Library\EpisodeLibraryTest;
 
 use function DI\autowire;
 use function DI\get;
+
+use Tests\Support\Library\EpisodeLibraryTest;
 
 /**
  * A live file that a library scan's walk does not list is not gone when it is still on the disk, as a
@@ -82,14 +83,14 @@ class UnopenedFolderSearch extends FileSearch
 {
     public static string $unopened = '';
 
-    /** @return list<string> */
+    /** @return string[] */
     #[\Override]
     public function getFiles(): array
     {
         return self::$unopened === '' ? parent::getFiles() : array_values(array_filter(parent::getFiles(), static fn(string $path): bool => !str_starts_with($path, self::$unopened . '/')));
     }
 
-    /** @return list<string> */
+    /** @return string[] */
     #[\Override]
     public function getUnreadableDirectories(): array
     {

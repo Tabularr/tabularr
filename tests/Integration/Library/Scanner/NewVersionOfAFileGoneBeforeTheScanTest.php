@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Library\Scanner;
 
+use App\Core\Utils\RowCast;
 use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\PathsGoneFromTheDisk;
@@ -58,8 +59,10 @@ final class NewVersionOfAFileGoneBeforeTheScanTest extends EpisodeLibraryTest
         $this->scan();
         $line = $this->item('Goedam - S01E01 - 720p.mkv');
         $title = $this->number('SELECT media_title_id FROM media_items WHERE id = ' . $line);
-        $entries = array_map(intval(...), array_column($this->rows('SELECT media_entry_id FROM media_entry_items WHERE media_item_id = ' . $line . ' ORDER BY position'), 'media_entry_id'));
-        self::assertNotSame([], $entries);
+        $entries = array_map(static fn(array $row): int => RowCast::int($row['media_entry_id'] ?? null), $this->rows('SELECT media_entry_id FROM media_entry_items WHERE media_item_id = ' . $line . ' ORDER BY position'));
+        if ($entries === []) {
+            self::fail('The file has an episode.');
+        }
         self::assertTrue(unlink($old));
         clearstatcache();
 
