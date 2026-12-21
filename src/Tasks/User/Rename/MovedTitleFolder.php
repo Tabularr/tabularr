@@ -126,13 +126,16 @@ class MovedTitleFolder
      * the new one, so the rows stay where they are until then, as they do when another title already
      * had that folder: two titles cannot share one. A title merged into this one that still has the
      * new folder is no other title, and it gets the old folder.
+     *
+     * It says whether it moved stored paths, so false means the library held nothing at the old
+     * folder, followed it before, or keeps the old folder for one of the reasons above.
      */
-    public function follow(string $oldPath, string $newPath): void
+    public function follow(string $oldPath, string $newPath): bool
     {
         $category = LogCategory::forClass(self::class);
         $move = MediaLocationMove::fromInput($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($move->isFailure()) {
-            return;
+            return false;
         }
 
         $location = $move->getValue();
@@ -150,22 +153,26 @@ class MovedTitleFolder
         });
         if (!$rewritten instanceof Result) {
             $this->logger->error(sprintf('The stored paths under "%s" were not moved to "%s", because the write did not commit.', LogText::path($oldPath), LogText::path($newPath)), $category);
-            return;
+            return false;
         }
         if ($rewritten->getStatus() !== ResultStatus::NoOp) {
             $rewritten->log($this->resultHandler, __METHOD__);
-            return;
+            $counts = $rewritten->isSuccess() ? $rewritten->getValue() : [];
+
+            return is_array($counts) && array_any($counts, static fn(mixed $count): bool => is_int($count) && $count > 0);
         }
 
         $left = $this->storedPaths->conflictsUnder($oldPath, $newPath)->log($this->resultHandler, __METHOD__);
         if ($left->isSuccess() && $left->getValue()['titles'] === 0) {
             $this->logger->verbose('The title was moved to ' . LogText::path($newPath) . ' already.', $category);
-            return;
+            return false;
         }
         $this->logger->warning(sprintf(
             'The library already holds a title at "%s", so the title at "%s" keeps its stored paths until the next library scan. If both are still in the library after that scan, merge the two titles to bring their files and history together.',
             LogText::path($newPath),
             LogText::path($oldPath),
         ), $category);
+
+        return false;
     }
 }

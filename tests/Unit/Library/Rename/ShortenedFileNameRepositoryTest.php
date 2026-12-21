@@ -92,4 +92,26 @@ final class ShortenedFileNameRepositoryTest extends TestCase
         self::assertSucceeded($this->repository->putBack('/media/Film (2025)/Never Shortened.mkv', '/media/Film (2025)/Anything.mkv'));
         self::assertSame(0, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
     }
+
+    /**
+     * An undo that makes two shortened files trade names hands each record on to the path its own file takes, though
+     * that path is the other file's now, and a file that gets its long name back has no record any more.
+     */
+    public function testAnUndoThatTradesNamesHandsEachRecordToItsOwnFile(): void
+    {
+        $one = '/media/Show (2024)/S01/Show - S01E01 - A....mkv';
+        $two = '/media/Show (2024)/S01/Show - S01E01 - B....mkv';
+        self::assertSucceeded($this->repository->record($one, '/media/Show (2024)/S01/Show - S01E01 - A Long Title.mkv', '2026-12-05 10:00:00'));
+        self::assertSucceeded($this->repository->record($two, '/media/Show (2024)/S01/Show - S01E01 - B Long Title.mkv', '2026-12-05 10:00:00'));
+
+        self::assertSame(2, self::assertSucceeded($this->repository->putBackTogether([$one => $two, $two => $one])));
+        self::assertSame(
+            [$one => 'Show - S01E01 - B Long Title.mkv', $two => 'Show - S01E01 - A Long Title.mkv'],
+            self::assertSucceeded($this->repository->shortenedAmong([$one, $two])),
+        );
+
+        self::assertSucceeded($this->repository->putBackTogether([$two => '/media/Show (2024)/S01/Show - S01E01 - A Long Title.mkv', $one => $two]));
+        self::assertSame([$two => 'Show - S01E01 - B Long Title.mkv'], self::assertSucceeded($this->repository->shortenedAmong([$one, $two, '/media/Show (2024)/S01/Show - S01E01 - A Long Title.mkv'])));
+        self::assertSame(1, $this->db->querySingle('SELECT COUNT(*) FROM media_file_shortened_names'));
+    }
 }

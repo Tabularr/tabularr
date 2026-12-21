@@ -597,4 +597,44 @@ final class KeptFileRecordsTest extends TestCase
         self::assertTrue($this->records()->keepFolder($this->title, $this->library . '/New Show')->isSuccess());
         self::assertSame([], $this->manager->reads);
     }
+
+    /**
+     * A season folder renamed while the media manager does not answer has the files below it found on the disk, and
+     * each whose record Tabularr read before is written down with what it read, so the record follows the file.
+     */
+    public function testEveryFileOfASeasonFolderIsWrittenDownFromTheDiskWhenTheMediaManagerDoesNotAnswer(): void
+    {
+        mkdir($this->title . '/Season 1/Disc 1', 0o777, true);
+        $one = $this->file('Season 1/Disc 1/E01.mkv', 1);
+        $extra = $this->file('Season 1/Behind the Scenes.mkv');
+        $this->manager->silent = 'Lab Sonarr did not answer';
+        $this->satellites = self::createStub(MediaManagerSatelliteRepository::class);
+        $this->satellites->method('findMediaFileIdByPath')->willReturnCallback(static fn(string $path): Result => Result::successWithInt($path === $one ? 31 : 0));
+        $this->satellites->method('findFileByMediaFileId')->willReturn(self::listed());
+        $records = $this->records();
+        $records->beginRun();
+
+        self::assertTrue($records->keepFolder($this->title . '/Season 1', $this->title . '/Season 01')->isSuccess());
+
+        $written = array_map(static fn(OwedFileRecord $row): array => [$row->oldPath, $row->newPath], $this->owed->repository->all()->getValue());
+        usort($written, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        self::assertSame([[$one, $this->title . '/Season 01/Disc 1/E01.mkv']], $written, 'a file in a folder below is found, and one whose record nobody read either is left out');
+        self::assertFileExists($extra);
+    }
+
+    /** What the database cannot write down renames no file, and a title whose rows cannot be read says why. */
+    public function testADatabaseThatDoesNotAnswerSaysSo(): void
+    {
+        $old = $this->file('E01.mkv', 1);
+        $records = $this->records();
+        $records->beginRun();
+        $this->owed->db->exec("CREATE TEMP TRIGGER refuse_records BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'file-record' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+
+        $kept = $records->keep([$old => $this->title . '/One.mkv'], RenamedFilePlace::Named);
+
+        self::assertTrue($kept->isFailure());
+        self::assertSame('What the media manager records for the files could not be written down, so no file was renamed', $kept->getMessage());
+        $this->owed->db->exec("DROP TABLE scan_owed_work_items");
+        self::assertSame('the database did not answer', $records->settle($this->title));
+    }
 }

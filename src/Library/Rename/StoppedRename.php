@@ -19,6 +19,7 @@ final readonly class StoppedRename
      * @param bool $isTrade Whether the videos traded names, rather than one whose subtitles and other files follow it.
      * @param list<string> $gone The path before the run of each video that is at neither its name nor in its hidden folder, because something else moved it.
      * @param bool $isLibraryOnly Whether the files had their new names already and only the library lists them by those now, so `$videos` holds every such file.
+     * @param array<string, string> $folders The path each title folder the run renamed has now, by the path it had before, for one whose title and files the library lists there only now.
      */
     public function __construct(
         public int $jobId,
@@ -29,6 +30,7 @@ final readonly class StoppedRename
         public bool $isTrade,
         public array $gone = [],
         public bool $isLibraryOnly = false,
+        public array $folders = [],
     ) {}
 
     /** Whether each video has the path it had before the run. */

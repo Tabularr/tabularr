@@ -57,6 +57,30 @@ final class MovedTitleFolderTest extends TestCase
     }
 
     /**
+     * The title folder Sonarr or Radarr renames for the run reaches the run's move notice as theirs, so a
+     * stopped run writes it down as told to them and asks them to rescan nothing they moved themselves.
+     */
+    public function testTheFolderTheMediaManagerMovesIsAnnouncedAsItsOwn(): void
+    {
+        $notice = new class implements \App\Core\Files\MoveNotice {
+            /** @var list<array{string, string, bool}> */
+            public array $folders = [];
+
+            public function beforeFileMove(?string $source, string $destination, bool $byMediaManager = false): void {}
+
+            public function beforeFolderMove(string $source, string $destination, bool $byMediaManager = false): void
+            {
+                $this->folders[] = [$source, $destination, $byMediaManager];
+            }
+
+            public function beforeFileMovesAhead(array $moves): void {}
+        };
+
+        self::assertTrue($this->settle(Result::success(), true, notice: $notice)->isSuccess());
+        self::assertSame([[self::OLD, self::NEW, true]], $notice->folders);
+    }
+
+    /**
      * A scan that has moved the title already leaves nothing to do, and no warning about two titles.
      * A file row it has not marked as gone yet can still be at the old folder, which the scan of that
      * folder settles.
@@ -112,7 +136,7 @@ final class MovedTitleFolderTest extends TestCase
      * @param Result<null> $await
      * @return Result<null>
      */
-    private function settle(Result $await, bool $askMediaServers, bool $seen = true): Result
+    private function settle(Result $await, bool $askMediaServers, bool $seen = true, ?\App\Core\Files\MoveNotice $notice = null): Result
     {
         $locations = self::createStub(MediaLocationMoveRepository::class);
         $locations->method('conflictsUnder')->willReturnCallback(fn(string $path): Result => Result::successWithArray(['live_files' => $this->filesAt[$path] ?? 0, 'titles' => $this->titlesAt[$path] ?? 0, 'library_paths' => 0]));
@@ -140,7 +164,7 @@ final class MovedTitleFolderTest extends TestCase
         $renamer = self::createStub(MediaManagerFolderRenamer::class);
         $renamer->method('awaitTitleFolderMove')->willReturn($await);
 
-        return new MovedTitleFolder($locations, $writes, $wait, $broadcaster, new ResultHandler($this->logger), $this->logger)
+        return new MovedTitleFolder($locations, $writes, $wait, $broadcaster, new ResultHandler($this->logger), $this->logger, $notice)
             ->settle($renamer, new MediaManagerFolderRename(basename(self::NEW), MediaManagerFolderRenameState::Requested, newTitlePath: self::NEW, itemId: 5), self::OLD, self::NEW, $askMediaServers);
     }
 }
