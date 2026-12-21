@@ -42,6 +42,15 @@ final class FakeSonarrRecords extends HttpClient
     /** Whether it answers at all. */
     public bool $isUp = true;
 
+    /** @var list<string> The requests it does not answer, such as "GET /history/series", while it answers the rest. */
+    public array $refused = [];
+
+    /** Whether a Manual Import puts a file on the episodes the command names, or leaves it on none. */
+    public bool $takesEpisodes = true;
+
+    /** Whether it stops answering once a Manual Import is done. */
+    public bool $goesAwayAfterImport = false;
+
     /** @var array<int, array<string, mixed>> By the episode's ID. */
     private array $episodes = [];
 
@@ -163,8 +172,9 @@ final class FakeSonarrRecords extends HttpClient
         foreach ($names as $name) {
             $this->forget($this->idOf($name));
         }
+        $this->isUp = !$this->goesAwayAfterImport;
         foreach ($files as $index => $file) {
-            $on = is_array($file['episodeIds']) ? array_values(array_map(Cast::toInt(...), $file['episodeIds'])) : [];
+            $on = is_array($file['episodeIds']) && $this->takesEpisodes ? array_values(array_map(Cast::toInt(...), $file['episodeIds'])) : [];
             $this->has($names[$index], $on, array_intersect_key($file, ['quality' => 1, 'languages' => 1, 'releaseGroup' => 1, 'indexerFlags' => 1]));
         }
     }
@@ -174,7 +184,7 @@ final class FakeSonarrRecords extends HttpClient
     {
         $path = str_replace('/api/v3', '', (string) parse_url($url, PHP_URL_PATH));
         $this->asked[] = $method . ' ' . $path;
-        if (!$this->isUp) {
+        if (!$this->isUp || in_array($method . ' ' . $path, $this->refused, true)) {
             return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => ''];
         }
         if ($method === 'PUT') {

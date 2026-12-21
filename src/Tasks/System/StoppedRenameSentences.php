@@ -30,12 +30,14 @@ final class StoppedRenameSentences
         $followed = [];
         $sentences = [];
         $listed = [];
+        $listedFolders = [];
         foreach ($renames as $rename) {
             if ($rename->why !== null) {
                 $sentences[] = self::waiting($run, $rename);
                 continue;
             }
             if ($rename->isLibraryOnly) {
+                array_push($listedFolders, ...array_map(basename(...), array_values($rename->folders)));
                 array_push($listed, ...array_map(basename(...), array_values($rename->videos)));
                 continue;
             }
@@ -92,6 +94,11 @@ final class StoppedRenameSentences
             );
         }
 
+        if ($listedFolders !== []) {
+            $sentences[] = count($listedFolders) === 1
+                ? sprintf('%s ended before the library had the new name of a title folder. The library has it now: %s.', $run, $listedFolders[0])
+                : sprintf('%s ended before the library had the new names of %s. The library has them now: %s.', $run, CountFormatter::withNoun(count($listedFolders), 'title folder', 'title folders'), self::some($listedFolders));
+        }
         if ($listed !== []) {
             $sentences[] = count($listed) === 1
                 ? sprintf('%s ended before the library had the new file name of one file. The library has it now: %s.', $run, $listed[0])

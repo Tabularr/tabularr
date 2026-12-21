@@ -163,6 +163,15 @@ class ScannedFilePipeline
      */
     private array $pendingNewFiles = [];
 
+    /**
+     * The new files of titles whose folder the walk had not read whole when it met them, in the
+     * order it met them, which {@see writeHeldNewFiles()} writes after the walk's last piece, see
+     * {@see PathsGoneFromTheDisk}.
+     *
+     * @var list<ScannedFile>
+     */
+    private array $heldNewFiles = [];
+
     private readonly VolumeSettleWait $volumeSettleWait;
 
     public function __construct(
@@ -285,6 +294,7 @@ class ScannedFilePipeline
             return $this->walkAndReconcile($rowUpdatePublisher, $progress, $scope, $reparseAbsoluteNumbers, $start, $scanStartedAt);
         } finally {
             $this->goneFromTheDisk?->end();
+            $this->heldNewFiles = [];
             if ($this->fileNameIndexPause?->isSetAside() === true) {
                 $progress->note('building the index of the file names');
             }
@@ -385,6 +395,13 @@ class ScannedFilePipeline
             ...$scope->vanishedDirectories,
         ])), $scope->givenNoPaths);
         $normalizedFiles = ScanScopeNormalizer::normalizeFiles($libraries, $files);
+        // What the scan covers and the pieces it reads, so a new file of a title whose folder the walk
+        // has not read whole waits for the last piece, see insertNewFile().
+        $this->heldNewFiles = [];
+        $this->goneFromTheDisk?->cover($normalizedDirectories, $normalizedFiles);
+        foreach ($slices as $slice) {
+            $this->goneFromTheDisk?->willWalk([...$slice->directories, ...$slice->files]);
+        }
         // With no configured scope the cleanup scope is derived from what the walk found, so it
         // is accumulated across slices rather than read off one file list.
         $deriveCleanupFromWalk = $normalizedDirectories === [] && $normalizedFiles === [];
@@ -513,6 +530,7 @@ class ScannedFilePipeline
                 ...$scope->unopenedFolders(),
                 ...$this->fileSearch->givenUpRoots(),
             ]);
+            $this->goneFromTheDisk?->walked([...$slice->directories, ...$slice->files]);
             $this->claimMovedTitles($scannedFiles, $snapshot, $state);
 
             $progressTotal = $this->progressTotal($estimatedTotal + ($laterSlices === [] ? 0 : $expectedNewFiles), $walkedTotal, $state);
@@ -559,6 +577,7 @@ class ScannedFilePipeline
             $nfoWalk?->noteSlice($slice->directories, $slice->files, $nfoFiles, $scannedFiles, $files);
             unset($scannedFiles, $snapshot, $nfoFiles);
         }
+        $this->writeHeldNewFiles($state);
         $edgeHashFills->finish($this->logger);
         $this->carryRenumberedAnswers($state);
 
@@ -2149,8 +2168,43 @@ class ScannedFilePipeline
 
             return;
         }
+        // A file of a title whose folder the walk has not read whole is written after the last piece,
+        // because a live file of its episode that a later piece, or no piece of a narrowed scan,
+        // finds gone would otherwise count as there, and the new version would start a line of its
+        // own. Nothing shows the file before then, so nothing shows it on a line it leaves.
+        if ($this->goneFromTheDisk?->isKept() === true && !$this->goneFromTheDisk->hasWalkedAllOf($scanned->titlePath)) {
+            $this->heldNewFiles[] = $scanned;
+
+            return;
+        }
+        $this->queueNewFile($scanned, $state);
+    }
+
+    private function queueNewFile(ScannedFile $scanned, ScanState $state): void
+    {
         $this->pendingNewFiles[] = $scanned;
         if (count($this->pendingNewFiles) >= SettingsRegistry::SCAN_NEW_FILES_PER_WRITE) {
+            $this->writeNewFiles($state);
+        }
+    }
+
+    /**
+     * Writes the new files {@see insertNewFile()} held for the end of the walk, the videos and songs
+     * first and then their side files, as each piece writes its own, so a subtitle finds its video.
+     * The walk has read every piece by now, so a live file of a held file's title that is not in the
+     * scan's record of gone files is on the disk wherever the scan covers it, and lineOf asks the
+     * disk only about the live files outside what the scan covers.
+     */
+    private function writeHeldNewFiles(ScanState $state): void
+    {
+        $held = $this->heldNewFiles;
+        $this->heldNewFiles = [];
+        foreach ([true, false] as $mediaPass) {
+            foreach ($held as $scanned) {
+                if (self::carriesMedia($scanned->filePath) === $mediaPass) {
+                    $this->queueNewFile($scanned, $state);
+                }
+            }
             $this->writeNewFiles($state);
         }
     }

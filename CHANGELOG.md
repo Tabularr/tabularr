@@ -1558,6 +1558,15 @@ All notable changes to this project are documented here. The format follows
   two files that both exist shared one history. A copy outside every library or in a work folder was
   read the same way during the scan. The scan now keeps the history of a copy it could not reach with
   that copy, and gives the new copy a history of its own.
+- **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
+  canceled a run that works a season or a title at a time while it worked on one, the files of that
+  season after the one in work read as checked with nothing to change and counted as checked, and a
+  later run with Skip Processed Files on left them out. Now they read "Not reached before the run was
+  canceled", as the files of the seasons the run never started do, and a later run checks them.
+- **Tasks — Embed Subtitles and Edit Tracks name the languages they looked for.** A video with no
+  subtitle file in the languages asked for read "No subtitle file beside the video is named for en,
+  und", and now reads "... is named for English or undetermined", and a Default Track language with
+  no two-letter code, such as Middle English, is named in the note that says no track is in it.
 - **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
   a move wrote each subtitle that followed a video into its list for Undo only after the video's step
   ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
@@ -1571,12 +1580,20 @@ All notable changes to this project are documented here. The format follows
   run ends it sends the same library scans of those folders that the finished run would have sent,
   and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
   to rescan sends nothing.
+- **Connections — A canceled run tells the apps about a series it changed but did not finish.** A run
+  that changes files in place, such as a conversion or Fix Subtitle Files, asks Sonarr, Radarr, and the
+  media servers to rescan a series only once it is done with all of its files, so a run canceled or
+  stopped between two seasons of a series asked nothing about the season it had changed. Tabularr now
+  sends each app the library scan of that series' folder that the finished run would have sent, under
+  each connection's Scan Requests, and asks nothing about a series the run changed nothing in.
 - **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
-  that was deleted while the folder it was in still opened counted as a drive that stopped
-  answering, so a move into it was refused with "Cannot continue: the drive that holds these
-  destinations is not answering". It now counts as gone, and the move makes its folders again. A
-  work folder that still holds files Tabularr lists, or whose drive truly stops answering, is still
-  treated as a drive that does not answer.
+  that was deleted while the folder it was in still opened and held other folders or files counted
+  as a drive that stopped answering, so a move into it was refused with "Cannot continue: the drive
+  that holds these destinations is not answering". It now counts as gone, and the move makes its
+  folders again. A work folder that still holds files Tabularr lists, one whose nearest folder that
+  is there is empty, as the mount point of a network share that is not mounted is, or one whose
+  drive truly stops answering, is still treated as a drive that does not answer, so a move never
+  copies its files onto the computer's own disk under the mount point of a share.
 - **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
   Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
   had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a
@@ -1650,6 +1667,16 @@ All notable changes to this project are documented here. The format follows
   with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
   Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
   did not write down before it stopped.
+
+- **Library — A rename task stopped after it renamed a title folder, or while the share of a library was not
+  connected, has the library follow its files.** When Rename from Template or Shorten Long Paths for
+  Windows was stopped after a title folder had its new name and before the library had it, the library kept
+  the title and its files in the old folder, which was gone, until the next library scan. Finish Stopped
+  Renames now has the library list the title and its files in the renamed folder, each file by its new
+  name. When the share that holds a library was not connected while Finish Stopped Renames ran, it took the
+  empty folder the share leaves behind for the library folder, found none of the renamed files, and left
+  them to the next library scan. It now waits until the share is connected again, and Settings, Status
+  says why the files wait.
 
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a

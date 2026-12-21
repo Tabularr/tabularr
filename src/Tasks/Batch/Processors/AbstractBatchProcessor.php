@@ -189,15 +189,19 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         // A file is finished once the loop moves past it, by every path through the loop, and the
         // last one with the batch.
         $previous = null;
-        foreach ($batch->getTaskRunFiles() as $taskRunFile) {
+        $taskRunFiles = array_values($batch->getTaskRunFiles());
+        foreach ($taskRunFiles as $index => $taskRunFile) {
             if ($previous !== null) {
                 $batch->itemFinished($previous);
             }
             $previous = $taskRunFile;
             // Stop is asked between two files, so the file in work is finished and no other is
-            // started. The files left get no outcome here, and the worker records them as not
-            // reached before the run was canceled.
+            // started. The files left get no outcome and no row, and the sweep at the run's end
+            // records them as not reached before the run was canceled.
             if ($deadline?->stopAsked()) {
+                foreach (array_slice($taskRunFiles, $index) as $left) {
+                    $batch->leaveNotReached($left);
+                }
                 break;
             }
             if ($deadline?->runLimitReached()) {
