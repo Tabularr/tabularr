@@ -109,11 +109,13 @@ final class DurationFormatter
 
     /**
      * A position in a media file as a player shows it: "0:00", "22:31", "1:02:03". Seconds are
-     * floored, because a cut at 22:31.9 is still inside 22:31 on a player's scrubber.
+     * floored, because a cut at 22:31.9 is still inside 22:31 on a player's scrubber. The time is
+     * rounded to the hundredth first, as the Adjust Cuts dialog shows it, so a cut set to 5:10.00
+     * that arrives as 309.999 s reads 5:10.
      */
     public static function position(float $seconds): string
     {
-        $total = max(0, (int) floor($seconds));
+        $total = max(0, (int) floor(round($seconds, 2)));
         $hours = intdiv($total, 3600);
         $minutes = intdiv($total % 3600, 60);
         $seconds = self::twoDigits($total % 60);
@@ -123,12 +125,13 @@ final class DurationFormatter
 
     /**
      * {@see position()} to the tenth of a second, "1:09.4", for two times a whole-second clock would
-     * show a misleading distance apart. The tenth is floored, with a hair of slack, so a stored
-     * 69.4 that reads as 69.39999 still shows 1:09.4.
+     * show a misleading distance apart. The time is rounded to the hundredth, as the Adjust Cuts
+     * dialog shows it, and the tenth is then floored with a hair of slack, so a stored 69.4 that
+     * reads as 69.39999 shows 1:09.4 and a cut set to 5:10.00 that arrives as 309.999 s shows 5:10.0.
      */
     public static function positionTenths(float $seconds): string
     {
-        $tenths = max(0, (int) floor($seconds * 10 + 1e-6));
+        $tenths = max(0, (int) floor(round($seconds, 2) * 10 + 1e-6));
 
         return self::position(intdiv($tenths, 10)) . '.' . ($tenths % 10);
     }
