@@ -94,7 +94,7 @@ final class MacosRuntimeTest extends TestCase
         $kept = [];
         foreach ($named as $name) {
             if (($name[2] ?? '') === '') {
-                $kept[] = $name[1];
+                $kept[] = $name[1] ?? '';
                 continue;
             }
             self::assertSame(1, preg_match("/^const {$name[2]} = '([^']+)';/m", $driver, $constant), "The driver has no constant {$name[2]}.");
