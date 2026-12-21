@@ -631,7 +631,7 @@ A sync can move a file while a task works. Nothing a task writes speaks of the e
 
 A file whose name holds no number and that no Sonarr lists stays on no episode, except a file named by its
 air date in a series no media manager manages, which stands on the episode of that date in the order Tabularr
-numbers the series by, as METADATA_PROVIDERS.md "[A file named by its air date](METADATA_PROVIDERS.md#a-file-named-by-its-air-date)" says.
+numbers the series by, as METADATA_PROVIDERS "A file named by its air date" says.
 
 ### A file replaced under its own name keeps its line
 

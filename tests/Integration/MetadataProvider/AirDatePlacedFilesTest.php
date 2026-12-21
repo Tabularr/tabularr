@@ -151,6 +151,22 @@ final class AirDatePlacedFilesTest extends EpisodeLibraryTest
         self::assertSame(['S01E02'], $this->episodesOf('Goedam - 2020-12-02 - [WEBDL-1080p].en.srt'));
     }
 
+    /** What the NFO file beside the video says goes to the episode the video now stands on. */
+    public function testTheNfoFileBesideTheVideoSpeaksOfItsEpisode(): void
+    {
+        $this->add(self::LONE);
+        $this->scan();
+        $nfo = $this->season . '/Goedam - 2020-12-02 - [WEBDL-1080p].nfo';
+        $title = $this->titleId();
+        $this->db()->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, read_owed, created_at, updated_at) VALUES (1, '{$nfo}', 'episode', {$title}, 1, 1, 'read', 0, 'n', 'n')");
+        $this->db()->exec("INSERT INTO nfo_entries (nfo_file_id, position, media_title_id, numbers_fit, volume_number, entry_number, title, created_at, updated_at) VALUES (1, 1, {$title}, 0, 1, 2, 'Copper Kettle', 'n', 'n')");
+
+        $this->provide('themoviedb', 1);
+
+        $entry = $this->number("SELECT e.id FROM media_entries e JOIN media_volumes v ON v.id = e.media_volume_id WHERE v.number = 1 AND e.number = 2");
+        self::assertSame([['media_entry_id' => $entry, 'numbers_fit' => 1]], $this->rows('SELECT media_entry_id, numbers_fit FROM nfo_entries'));
+    }
+
     private function add(string $name, string $bytes = 'video'): void
     {
         $this->write($this->season . '/' . $name, $bytes . str_repeat('.', 64));
