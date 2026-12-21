@@ -159,7 +159,7 @@ final class DvbSubReader
         $pesPid = null;
         $pesTime = 0;
         $lastPts = null;
-        $wraps = 0;
+        $clock = 0;
         while ($at + self::PACKET <= $length) {
             if ($ts[$at] !== 'G') {
                 $next = self::sync($ts, $at + 1);
@@ -213,11 +213,9 @@ final class DvbSubReader
                 $headerLength = ord($payload[8]);
                 if ((ord($payload[7]) & 0x80) !== 0 && $headerLength >= 5 && strlen($payload) >= 14) {
                     $pts = self::pts(substr($payload, 9, 5));
-                    if ($lastPts !== null && $pts + (1 << 32) < $lastPts) {
-                        $wraps++;
-                    }
+                    $clock = $lastPts === null ? $pts : $clock + self::step($lastPts, $pts);
                     $lastPts = $pts;
-                    $pesTime = intdiv($pts + $wraps * (1 << 33), 90);
+                    $pesTime = intdiv(max(0, $clock), 90);
                 }
                 $pes = substr($payload, 9 + $headerLength);
             } elseif ($pes !== null && $pid === $pesPid && strlen($pes) < self::LARGEST_PES) {
@@ -301,6 +299,19 @@ final class DvbSubReader
         }
 
         return [$candidate, null];
+    }
+
+    /**
+     * The ticks from one presentation time to the next on a clock of 33 bits, which wraps after
+     * about 26.5 hours: forward across the wrap, and back where the time steps back, as across
+     * zero when a copy that keeps a track's times writes one just before the start as the clock's
+     * last ticks. A step of more than half the clock is the other way round.
+     */
+    private static function step(int $from, int $to): int
+    {
+        $ticks = ($to - $from) & ((1 << 33) - 1);
+
+        return $ticks >= 1 << 32 ? $ticks - (1 << 33) : $ticks;
     }
 
     /** A PES presentation time, 33 bits in five bytes, in 90 kHz ticks. */

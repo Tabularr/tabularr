@@ -266,6 +266,26 @@ final class DvbSubReaderTest extends TestCase
         self::assertSame([[$start, $start + 2000], [$start + 3000, $start + 4000]], self::times($cues));
     }
 
+    /**
+     * A copy that keeps a track's own times writes a time just before the start as the clock's last
+     * ticks, as FFmpeg's DVB encoder gives a page cleared a moment before the first, so a time that
+     * steps back across zero is a step back, and the cues after it keep their times.
+     */
+    public function testATimeThatStepsBackAcrossZeroIsNoWrapOfTheClock(): void
+    {
+        $stream = self::ts([
+            [0, self::picture(self::ROWS, 0, 0)],
+            [(1 << 33) - 90, self::clear()],
+            [270_000, self::picture([[1, 1]], 0, 0)],
+            [360_000, self::clear()],
+        ]);
+
+        $cues = (new DvbSubReader())->read($stream);
+
+        self::assertIsArray($cues);
+        self::assertSame([3000, 4000], self::times($cues)[count($cues) - 1]);
+    }
+
     public function testFourAndEightBitPixelsAndTheMapOfTwoBitCodesAreDrawn(): void
     {
         // A 4-bit region: the 2-bit string's codes take the default map 0, 7, 8, 15, and the color
