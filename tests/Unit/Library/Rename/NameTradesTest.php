@@ -509,6 +509,91 @@ final class NameTradesTest extends TestCase
         $this->assertTraded(2, true);
     }
 
+    /**
+     * A trade the database cannot write down renames no file, because a process that stops in the middle of a trade
+     * needs the row to finish it, and what waits beside the videos goes back beside them.
+     *
+     * @param list<int> $held The videos whose files beside them wait already.
+     */
+    #[DataProvider('unwritten')]
+    public function testATradeTheDatabaseCannotWriteDownRenamesNothing(string $when, array $held): void
+    {
+        $members = $this->ring(2);
+        $waiting = $held === [] ? null : $this->held($held);
+        $this->owed->db->exec("CREATE TEMP TRIGGER refuse_trade BEFORE {$when} ON scan_owed_work_items WHEN NEW.reason = 'name-trade' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+
+        $end = $this->owed->trades()->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]), $waiting);
+
+        self::assertTrue($end->isFailure());
+        self::assertSame('The trade of names could not be written down, so no file was renamed', $end->getMessage());
+        self::assertSame([], $this->renamed);
+        self::assertCount($held === [] ? 0 : 1, $this->waiting(), 'only what waited before the trade stays written down');
+        if ($waiting !== null) {
+            $this->owed->trades()->releaseRest($waiting);
+        }
+        self::assertSame([], $this->waiting());
+        $this->assertTraded(2, false);
+    }
+
+    /** @return iterable<string, array{string, list<int>}> */
+    public static function unwritten(): iterable
+    {
+        yield 'the trade itself' => ['INSERT', []];
+        yield 'what waits beside the videos, taken into the trade' => ['UPDATE', [1, 2]];
+    }
+
+    /** Files beside the videos that the database cannot write down stay where they are, and nothing waits. */
+    public function testFilesBesideTheVideosThatCannotBeWrittenDownStayWhereTheyAre(): void
+    {
+        $this->ring(2);
+        $this->owed->db->exec("CREATE TEMP TRIGGER refuse_sidecars BEFORE INSERT ON scan_owed_work_items BEGIN SELECT RAISE(ABORT, 'the disk is full'); END");
+
+        $held = $this->owed->trades()->hold([$this->path(1), $this->path(2)]);
+
+        self::assertTrue($held->isFailure());
+        self::assertSame('The files beside the videos could not be written down, so nothing was changed', $held->getMessage());
+        $this->assertTraded(2, false);
+    }
+
+    /** @return iterable<string, array{int, int, bool}> */
+    public static function failedMoves(): iterable
+    {
+        // Each move of Tabularr's own fails in its turn, up to the 14th, which is past the last of a trade of two or
+        // three files, and of three files every other one.
+        foreach ([2 => 1, 3 => 2] as $count => $every) {
+            for ($moves = 0; $moves <= 13; $moves += $every) {
+                yield "{$count} files, a move of Tabularr's fails after {$moves}" => [$count, $moves, false];
+                yield "{$count} files, the share goes away after {$moves} moves of Tabularr's" => [$count, $moves, true];
+            }
+        }
+    }
+
+    /**
+     * A move of Tabularr's own that fails at any step of a trade leaves every file at a right name with what is beside
+     * it, the old one or the new one, and nothing at a name that is no file's. A share that went away keeps the trade
+     * written down with the reason, and once it is back the next run finishes it.
+     */
+    #[DataProvider('failedMoves')]
+    public function testAMoveThatFailsAtAnyStepLeavesEveryFileARightName(int $count, int $moves, bool $staysAway): void
+    {
+        $members = $this->ring($count);
+
+        $carried = $this->owed->trades(FileTransferFactory::failingAfterMoves($moves, $staysAway))->carryOut($members, fn(int $place): Result => $this->managerRenames($members[$place]));
+
+        self::assertTrue($carried->isSuccess(), $carried->getMessage());
+        $end = $carried->getValue();
+        if ($end->finished) {
+            self::assertSame(0, $this->owed->count(), 'a trade that ended is struck off');
+        } else {
+            self::assertTrue($staysAway, 'only a share that stays away leaves the trade to a later run');
+            self::assertStringContainsString('another program has it open', (string) $end->why);
+            foreach ($this->waiting() as $trade) {
+                self::assertTrue($this->owed->trades()->finish($trade)->finished);
+            }
+        }
+        $this->assertTraded($count, @file_get_contents($this->path(1)) !== 'video 1');
+    }
+
     /** @return array<string, string> */
     private function contents(): array
     {
