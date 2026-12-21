@@ -677,9 +677,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Docs — The Staged Files page says that Emby on Windows lists a file that waits.** The page said that
-  Plex, Jellyfin, and Emby list no file that waits in Staged Files. Emby running on Windows lists such a file
-  after a library scan of its folder, while Emby on Linux, Plex, and Jellyfin list none.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1475,6 +1472,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Emby on Windows lists no file that waits in Staged Files.** Emby running on Windows reads a
+  file whose name starts with a dot like any other, so after a library scan of a title's folder it listed a
+  file that waited in Staged Files, or one that waited while files traded names, as an episode or a movie
+  of its own. Tabularr now puts an empty file named `.ignore` into each folder it makes for a file that
+  waits, before the file goes in, which keeps Emby out of the folder, and takes it away with the folder.
+  It does so on every system, because the computer Emby runs on counts, not the one Tabularr runs on. A
+  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update.
 - **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
   the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
   `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook

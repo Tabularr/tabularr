@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\Batch\Processors;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\WaitingFolders;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
@@ -725,6 +726,7 @@ final class StoppedSidecarMovesTest extends TestCase
         self::assertNotSame('', $hidden);
         $waiting = $hidden . '/' . TempDirectoryNames::waitingNameOf('Show - S01E01.mkv');
         $name === null ? unlink($waiting) : rename($waiting, $this->folder . '/' . $name);
+        unlink($hidden . '/' . WaitingFolders::IGNORE_FILE);
         rmdir($hidden);
         $before = $this->names();
 
@@ -736,6 +738,23 @@ final class StoppedSidecarMovesTest extends TestCase
         self::assertSame($gone === '' ? [] : ['Show - ' . $gone . '.mkv'], array_map(basename(...), $renames[0]->gone ?? ['no rename']));
         self::assertCount($gone === '' ? 2 : 1, $renames[0]->videos ?? []);
         self::assertSame([], $this->logger->messagesAt(LogLevel::Error));
+    }
+
+    /**
+     * A person who takes the file out of the hidden folder and leaves the folder ends the trade too, and
+     * the folder, which holds only its `.ignore` file then, goes.
+     */
+    public function testAHiddenFolderAPersonLeftWithOnlyItsIgnoreFileGoes(): void
+    {
+        $this->stoppedTrade([1 => 2, 2 => 1], 2);
+        $hidden = (glob($this->folder . '/.*trading-names', GLOB_ONLYDIR) ?: [])[0] ?? '';
+        self::assertFileExists($hidden . '/' . WaitingFolders::IGNORE_FILE);
+        rename($hidden . '/' . TempDirectoryNames::waitingNameOf('Show - S01E01.mkv'), $this->folder . '/By Hand.mkv');
+
+        $this->recovery()->finish();
+
+        self::assertDirectoryDoesNotExist($hidden);
+        self::assertSame(0, $this->trades?->count());
     }
 
     /**

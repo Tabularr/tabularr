@@ -28,6 +28,7 @@ use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Manage\RemoveReleaseLeftoverFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Files\FixedDirectoryWriteAccess;
@@ -154,6 +155,31 @@ final class RemoveReleaseLeftoverFilesTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame('Players and media managers read this kind of file', $outcome->report?->summary);
         self::assertFileExists($nfo);
+    }
+
+    /**
+     * The `.ignore` file that keeps a folder a file waits in out of Emby is never a leftover. A
+     * library scan lists no file in such a folder, so a run never meets it, and were it handed one,
+     * its kind is one Jellyfin and Emby read.
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function waitingFolderIgnoreFiles(): iterable
+    {
+        yield 'the .tmp folder' => ['/movies/Heat (1995)/.tmp/.ignore'];
+        yield 'a folder files trade names in' => ['/movies/Heat (1995)/.0123abcd.trading-names/.ignore'];
+    }
+
+    #[DataProvider('waitingFolderIgnoreFiles')]
+    public function testTheIgnoreFileOfAFolderAFileWaitsInStays(string $below): void
+    {
+        $ignore = $this->file($below);
+
+        $outcome = $this->runOn($ignore);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('Players and media managers read this kind of file', $outcome->report?->summary);
+        self::assertFileExists($ignore);
     }
 
     public function testAShortSampleNoAppListsGoesToTheTrash(): void

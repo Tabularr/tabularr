@@ -115,7 +115,7 @@ Check rows to accept or reject many files at once, with the bar at the bottom.
 
 ## Media servers while a file waits
 
-A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex and Jellyfin list no file with such a name, so nobody starts a new file you have not looked at yet. Emby lists no such file when it runs on Linux, but when it runs on Windows it lists the file like any other, after a library scan of its folder. {page:Staged} always shows the name the file will get.
+A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. Emby on Windows reads such a name too, so Tabularr also puts an empty file named `.ignore` into the folder the file waits in, which keeps Emby out of that folder, and takes it away with the folder. {page:Staged} always shows the name the file will get.
 
 You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
 
