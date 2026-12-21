@@ -32,7 +32,7 @@ The task does all three, in an order that never leaves a title half deleted. Its
 7. Once the title's files stay in the trash, it moves the title's NFO files, which Kodi, Jellyfin, and Emby read, to the trash too: every NFO file of a folder in which no video, disc image, or audio file stays, such as the series' `tvshow.nfo`, a season's `season.nfo`, the episodes' NFO files, a film's `movie.nfo`, and an album's `album.nfo`. A folder that holds the files of another title, such as a folder of several films, keeps the NFO files of that title and its own `movie.nfo`, and gives up only the NFO files named for a file the run deleted, and so does the library's own folder for a film whose file lies directly in it. Each NFO file goes to the trash with a video of the title, whether or not the library lists NFO files as files of their own, so restoring that video puts it back. This happens with *Allow Tabularr to Write NFO Files* off too, because a move does not change what an NFO file says. An NFO file that the run deferred, because it changed moments before and may still be open for writing, stays where it is, and *Retry Deferred* moves it later.
 8. It removes the folders the title left empty, such as `Show (2020)/Season 01/`. A folder that still holds a file Tabularr does not track, such as `poster.jpg`, stays.
 
-A dry run reports which titles it would remove from which connection, and changes nothing.
+A dry run reports which titles it would remove from which connection, and changes nothing. *Dry Run* in the *Delete* dialog starts one, as [Move to Trash](move-to-trash.md#the-delete-dialog) says.
 
 ### Undo
 

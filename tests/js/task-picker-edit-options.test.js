@@ -10,6 +10,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {closeTaskPicker, launchPickerTaskMonitor, launchPickerTask, openDryRunOptions} from 'app/task-picker';
 import 'app/task-monitor';
+import {DRY_RUN_EDIT_EVENT} from 'app/dry-run-edit';
 
 /** The Run Task dialog, as task-picker-modal.php draws the parts the options step uses. */
 const MODAL_HTML = `
@@ -154,6 +155,22 @@ function field(key) {
 }
 
 describe('Edit Options', () => {
+    it('hands a dry run of a task its own dialog starts to that dialog and opens no Run Task', async () => {
+        answer = edit({task_key: 'set-order', dialog: 'set-episode-order', options: {series: ['12=order:tvdbDvd'], dry_run: true}, targets: [], notices: []});
+        const before = vi.fn();
+        const heard = vi.fn();
+        document.addEventListener(DRY_RUN_EDIT_EVENT, heard);
+
+        expect(await openDryRunOptions('7', before)).toBe(true);
+
+        document.removeEventListener(DRY_RUN_EDIT_EVENT, heard);
+        expect(before).toHaveBeenCalledOnce();
+        expect(heard).toHaveBeenCalledOnce();
+        expect(heard.mock.calls[0][0].detail).toMatchObject({job_id: 7, dialog: 'set-episode-order', options: {series: ['12=order:tvdbDvd']}});
+        expect(calls('/partials/task-picker-modal')).toHaveLength(0);
+        expect(document.getElementById('task-picker-modal')).toBeNull();
+    });
+
     it('adds Run Task to a page that has none and opens it on the dry run\'s task', async () => {
         const before = vi.fn();
 

@@ -5,6 +5,10 @@
  * History are tasks, followed by their job. The Restore dialog starts a dry run as it opens, and
  * Restore stays off until a dry run of the options as they stand has ended. Its account boxes are
  * held while a dry run runs, because its answer brings the boxes as that run had them.
+ *
+ * Edit Options on a dry run of Restore Watch History opens the Restore dialog on any page, which
+ * the layout gives the two dialogs' hosts, with the dry run's accounts, titles, and Clear Marks
+ * Not in the Save, and the dry run that the dialog starts as it opens takes them.
  */
 
 import {registerActions} from "app/actions";
@@ -18,6 +22,7 @@ import {followJob} from "app/restore-job";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createTokenField, getTokenField} from "app/token-field";
 import {toast} from "app/toast";
+import {DRY_RUN_EDIT_EVENT} from "app/dry-run-edit";
 
 const SAVE_MODAL = "watch-history-save-modal";
 const RESTORE_MODAL = "watch-history-restore-modal";
@@ -26,6 +31,14 @@ const TERMINAL_STATUSES = new Set(["completed", "completed_with_errors", "failed
 
 /** The dry run the open Restore dialog waits for, and whether its options changed since. */
 let dryRun = {jobId: "", stale: false};
+
+/**
+ * The choices of the dry run that Edit Options opens the Restore dialog on, which the dialog takes
+ * once it is drawn, or null for a dialog opened from its table.
+ *
+ * @type {{accounts: string[], titles: string[], clear: boolean}|null}
+ */
+let pendingEdit = null;
 
 /** Whether the page listens for coming back into view, which it does once however often it opens. */
 let watchingReturn = false;
@@ -51,6 +64,11 @@ function openDialog(id, url) {
         return;
     }
     content.replaceChildren();
+    // The dialogs open on any page through Edit Options, so a backdrop is wired as it first opens.
+    if (!("watchWired" in modal.dataset)) {
+        modal.dataset.watchWired = "";
+        wireModalBackdropClose(modal, closeDialogs);
+    }
     openModal(modal);
     window.htmx.ajax("GET", url, {target: content, swap: "innerHTML"});
 }
@@ -58,6 +76,7 @@ function openDialog(id, url) {
 /** Closes both dialogs. A dry run that still runs ends by itself and changes nothing. */
 function closeDialogs() {
     dryRun = {jobId: "", stale: false};
+    pendingEdit = null;
     [SAVE_MODAL, RESTORE_MODAL].forEach((id) => {
         const modal = document.getElementById(id);
         if (modal && !modal.hidden) {
@@ -400,6 +419,63 @@ async function restore() {
     reportJob(jobId, "Restore Watch History failed.");
 }
 
+/**
+ * Sets the Restore dialog to the choices of the dry run Edit Options opened it on: the accounts it
+ * restored, its chosen titles, and Clear Marks Not in the Save. An account or a title the save no
+ * longer has stays out.
+ */
+function applyPendingEdit() {
+    const edit = pendingEdit;
+    pendingEdit = null;
+    const body = restoreBody();
+    if (!edit || !body) {
+        return;
+    }
+    if (edit.accounts.length > 0) {
+        body.querySelectorAll("[data-watch-account]").forEach((element) => {
+            const box = /** @type {HTMLInputElement} */ (element);
+            if (!box.disabled) {
+                box.checked = edit.accounts.includes(String(box.dataset.watchAccount));
+            }
+        });
+        syncAll(body);
+    }
+    const chosen = /** @type {HTMLInputElement|null} */ (document.getElementById("watch-history-chosen-titles"));
+    if (edit.titles.length > 0 && chosen && !chosen.disabled) {
+        chosen.checked = true;
+        titlesChanged();
+        getTokenField(TITLE_FIELD)?.setValues(edit.titles);
+    }
+    const clear = /** @type {HTMLInputElement|null} */ (document.getElementById("watch-history-clear"));
+    if (clear) {
+        clear.checked = edit.clear;
+    }
+}
+
+/**
+ * Edit Options on a dry run of Restore Watch History: the Restore dialog of the dry run's save
+ * opens on its choices, and the dry run it starts as it opens takes them.
+ *
+ * @param {import("app/dry-run-edit").DialogEdit} edit
+ */
+function openForDryRun(edit) {
+    const save = String(edit.options.save ?? "");
+    if (save === "") {
+        toast.error("The watch history the dry run restored is not named, so its dialog cannot open.");
+        return;
+    }
+    const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value.map(String) : []);
+    pendingEdit = {accounts: list(edit.options.accounts), titles: list(edit.options.title_ids), clear: edit.options.clear === true};
+    openDialog(RESTORE_MODAL, "/partials/settings/watch-history/" + encodeURIComponent(save) + "/restore");
+}
+
+document.addEventListener(DRY_RUN_EDIT_EVENT, (event) => {
+    const edit = /** @type {CustomEvent} */ (event).detail;
+    if (edit?.dialog === "watch-history-restore") {
+        openForDryRun(edit);
+    }
+});
+
 /** @param {HTMLElement} button */
 function showGroup(button) {
     const group = String(button.dataset.watchGroup);
@@ -421,6 +497,7 @@ registerActions({
     "watch-history.save": (button) => void save(button),
     "watch-history.restore-opened": () => {
         dryRun = {jobId: "", stale: false};
+        applyPendingEdit();
         syncButtons();
         void startDryRun();
     },
@@ -461,12 +538,6 @@ function watchReturn() {
 }
 
 registerPageInit("backups", () => {
-    [SAVE_MODAL, RESTORE_MODAL].forEach((id) => {
-        const modal = document.getElementById(id);
-        if (modal) {
-            wireModalBackdropClose(modal, closeDialogs);
-        }
-    });
     watchSaves();
     watchReturn();
 });

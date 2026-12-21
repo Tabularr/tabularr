@@ -136,4 +136,3 @@ include __DIR__ . '/../../partials/settings/schedules/schedule-modal.php';
 include __DIR__ . '/../../partials/settings-bundle-modals.php';
 include __DIR__ . '/../../partials/settings/backups/library-list-export-modal.php';
 include __DIR__ . '/../../partials/settings/backups/backup-download-modal.php';
-include __DIR__ . '/../../partials/settings/backups/watch-history-modals.php';

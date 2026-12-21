@@ -293,6 +293,7 @@ final class SavePostersSystemTaskTest extends ArtworkTest
 
         $stopped = $this->execute();
 
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
         $outcome = $stopped->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('canceled', $outcome->terminalStatus());

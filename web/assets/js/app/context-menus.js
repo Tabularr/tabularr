@@ -36,6 +36,8 @@ import {importFromPicker} from "app/drop-import";
 import {openUploadDialog} from "app/file-upload";
 import {ASK_CONNECTIONS_ACTION, askConnectionsToRescan, confirmScanAction, quickScanOptions} from "app/media-table-scan";
 import {dismissToastsWithin, toast} from "app/toast";
+import {taskKey} from "app/dom";
+import {DRY_RUN_EDIT_EVENT} from "app/dry-run-edit";
 import {closeFilterBuilder} from "app/filter-builder";
 import {destroyDestinationFields, toggleDestinationBrowse} from "app/destination-field";
 import {iconClasses, iconGlyph, iconHtml} from "app/icons";
@@ -3382,6 +3384,52 @@ function loadCopyDialog(fileIds, folderPaths, operationMode) {
 }
 
 /**
+ * Opens the Task Monitor of the dry run the Delete dialog started.
+ *
+ * @param {number} jobId
+ */
+function openDryRunMonitor(jobId) {
+    if (jobId < 1 || !window.htmx) {
+        return;
+    }
+    window.htmx.ajax("GET", "/partials/task-monitor/" + jobId, {target: "#task-log-modal-anchor", swap: "innerHTML"});
+}
+
+/**
+ * Edit Options on a dry run of Move to Trash or Delete Title: the Delete dialog opens on the dry
+ * run's files that are still there, with its choices and Dry Run on, Files for Move to Trash and
+ * Titles for Delete Title. Nothing runs until the person presses the dialog's button.
+ *
+ * @param {{task_key?: string, options?: Record<string, unknown>, targets?: Array<{type: string, path: string, id?: number}>}} edit
+ */
+function openTrashDialogForDryRun(edit) {
+    const fileIds = (edit.targets ?? []).map((target) => Number(target.id || 0)).filter((id) => id > 0);
+    if (fileIds.length === 0) {
+        toast.error("None of the files of the dry run is in the library any more.");
+        return;
+    }
+    const titles = edit.task_key === taskKey("deleteTitle");
+    dismissCtxDialog();
+    const params = new URLSearchParams();
+    fileIds.forEach((id) => params.append("files[]", String(id)));
+    params.set(titles ? "title_locked" : "files_locked", "1");
+    params.set("edit", "1");
+    ["ask_connections_to_rescan", "unmonitor_in_media_manager", "remove_from_media_manager", "add_list_exclusion"].forEach((name) => {
+        if (edit.options?.[name] === true) {
+            params.set(name, "1");
+        }
+    });
+    loadCtxDialog("/partials/ctx-dialog/trash", params);
+}
+
+document.addEventListener(DRY_RUN_EDIT_EVENT, (event) => {
+    const edit = /** @type {CustomEvent} */ (event).detail;
+    if (edit?.dialog === "delete") {
+        openTrashDialogForDryRun(edit);
+    }
+});
+
+/**
  * Opens the Delete dialog for a selection, with the table's filters, so it can tell the
  * selected files from the ones the filters hide.
  *
@@ -4105,6 +4153,12 @@ function wireCtxDialogHtmxEvents() {
     document.body.addEventListener("ctx:selectionTrashed", (e) => {
         const detail = /** @type {*} */ (e).detail || {};
         const jobId = Number(detail.jobId || 0);
+        // A dry run moves nothing, so every row and the selection stay, and its Task Monitor opens.
+        if (detail.dryRun === true) {
+            dismissCtxDialog();
+            openDryRunMonitor(jobId);
+            return;
+        }
         const fileIds = (Array.isArray(detail.fileIds) ? detail.fileIds : []).map(Number);
         const folderPaths = (Array.isArray(detail.folderPaths) ? detail.folderPaths : []).map(String);
         const fileCount = Number(detail.fileCount || 0);

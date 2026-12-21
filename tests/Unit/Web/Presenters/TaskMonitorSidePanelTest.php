@@ -224,11 +224,9 @@ final class TaskMonitorSidePanelTest extends TestCase
     {
         $definition = ['options_schema' => [['key' => 'rename_title_folders', 'type' => 'checkbox', 'label' => 'Rename Title Folders', 'folded' => true]]];
         $recorded = ['rename_title_folders' => ['value' => false, 'source' => RunSettingSource::Task]];
-        $folded = static fn(array $panel): bool => $panel['groups'][0]['rows'][0]['folded'];
-
-        self::assertTrue($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => false]), $definition, $recorded)));
-        self::assertFalse($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded)));
-        self::assertFalse($folded(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded, ['rename_title_folders' => true])));
+        self::assertTrue(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => false]), $definition, $recorded)['groups'][0]['rows'][0]['folded']);
+        self::assertFalse(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded)['groups'][0]['rows'][0]['folded']);
+        self::assertFalse(TaskMonitorSidePanel::build(self::job(['rename_title_folders' => true]), $definition, $recorded, ['rename_title_folders' => true])['groups'][0]['rows'][0]['folded']);
     }
 
     /** An empty list, and the field that qualifies it, are left out unless the run changed them. */

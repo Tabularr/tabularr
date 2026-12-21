@@ -187,6 +187,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
         $stopped = $this->execute(new EpisodeMapBuilder($this->repository()), 1);
 
+        self::assertTrue($stopped->isSuccess(), $stopped->getMessage());
         $outcome = $stopped->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('canceled', $outcome->terminalStatus());

@@ -1038,6 +1038,8 @@ $__pageLayout = match (true) {
 <?php include __DIR__ . '/partials/task-monitor-stack-anchor.php'; ?>
 <?php /* ctx-dialog anchor – rename / move / copy overlays rendered by HTMX */ ?>
 <div id="ctx-dialog-anchor"></div>
+<?php /* The Watch History dialogs, which Settings → Backups opens and Edit Options on a dry run of Restore Watch History opens on any page */ ?>
+<?php include __DIR__ . '/partials/settings/backups/watch-history-modals.php'; ?>
 <?php include __DIR__ . '/partials/shortcut-help-modal.php'; ?>
 <?php include __DIR__ . '/partials/help/panel-frame.php'; ?>
 <?php
