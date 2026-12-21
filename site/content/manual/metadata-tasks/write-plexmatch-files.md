@@ -93,7 +93,7 @@ Plex keeps the episode a file's line gave it after the series' order changes in 
 
 <!-- task:needs 1708a5da -->
 
-A Plex connection, and TMDB's episodes of the series. A series that Plex does not list yet needs a Plex server set for its library in Tabularr, with a library whose folder holds the series folder. *Keep Watch History* needs *Allow Writing Watch History* turned on under Plex Permissions on the connection, in {page:Settings.Connections}.
+A Plex connection that has been read since the series was added, and TMDB's episodes of the series. A series that Plex does not list yet needs a Plex server set for its library in Tabularr, with a library whose folder holds the series folder. *Keep Watch History* needs *Allow Writing Watch History* turned on under Plex Permissions on the connection, in {page:Settings.Connections}.
 
 ## Options
 

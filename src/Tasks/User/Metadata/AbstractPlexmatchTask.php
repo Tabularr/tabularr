@@ -66,7 +66,7 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'The file belongs to no series of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series';
 
-    #[SkipReason(when: 'No enabled Plex connection holds the series as of its last sync, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder.', blocked: true)]
+    #[SkipReason(when: 'As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder.', blocked: true)]
     private const string NOT_IN_PLEX = 'No Plex library holds the series or its folder';
 
     #[SkipReason(when: 'A Plex library that holds the series uses an agent that reads NFO files. Plex does not read the NFO file of a video a line names.', blocked: true)]

@@ -2135,8 +2135,10 @@ things that write one, and a scan never does. `PlexmatchReader` is the port, and
   whose own folder holds the series folder, on the media servers its library path names, in the
   library's `showOrdering`, because Plex adds a series in that order at its first library scan of the
   folder and reads the `.plexmatch` in the same scan (`PlexmatchPlaces::covering()`). Every rule above
-  applies to those libraries. A server whose last sync found the series matched to another work is
-  left out, because it lists the series there. Such a library has no watch history of the series, so
+  applies to those libraries. Only a library a sync has read in full counts, because only then does a
+  series it does not store mean one Plex does not list, and a series Plex lists has a watch history to
+  keep. A server whose last sync found the series matched to another work is left out, because it lists
+  the series there. Such a library has no watch history of the series, so
   nothing is saved for it. Its library scan is sent and not waited for, because Plex answers before it
   has added the series, so the record keeps `read_owed` and the next run that asks Plex sees it read.
 - A run that finds a file the episode map has not judged merges the series first, because a trigger

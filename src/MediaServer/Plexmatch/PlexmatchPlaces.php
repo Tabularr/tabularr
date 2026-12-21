@@ -83,8 +83,10 @@ final class PlexmatchPlaces
      * each with the order it gives a series it adds, because Plex adds the series in that order at
      * its first library scan of the folder and reads the series' `.plexmatch` in the same scan. Only
      * the media servers the series' library path names are asked, and none whose last sync found the
-     * series matched to another work, because Plex lists it there already. A server that does not
-     * answer is a failure, as in {@see of()}.
+     * series matched to another work, because Plex lists it there already. Only a library a sync has
+     * read in full counts, because the series is not stored as one of its items only when the
+     * library did not list it then, and a series Plex lists has a watch history to keep. A server
+     * that does not answer is a failure, as in {@see of()}.
      *
      * @return Result<list<PlexmatchPlace>>
      */
@@ -104,6 +106,13 @@ final class PlexmatchPlaces
             if ($paused !== '') {
                 return Result::dependencyFailure($paused, LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
             }
+            $read = $this->series->readLibraries($connection->id);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            if ($read->getValue() === []) {
+                continue;
+            }
             $baseUrl = $this->connections->buildConnectionBaseUrl($connection);
             $libraries = $this->librariesOf($connection, $baseUrl, $reader);
             if ($libraries->isFailure()) {
@@ -111,7 +120,7 @@ final class PlexmatchPlaces
             }
             $folders = (new PathMapper($connection->pathMappings))->toRemoteCandidates($titlePath);
             foreach ($libraries->getValue() as $library) {
-                if ($library->holdsFolder($folders) !== null) {
+                if (in_array((string) $library->key, $read->getValue(), true) && $library->holdsFolder($folders) !== null) {
                     $places[] = $this->factory->create($connection, $baseUrl, $reader, $library, PlexmatchShow::notListed($library->key));
                 }
             }

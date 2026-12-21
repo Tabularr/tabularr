@@ -2234,7 +2234,7 @@
                 },
                 {
                     "reason": "No Plex library holds the series or its folder",
-                    "when": "No enabled Plex connection holds the series as of its last sync, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
+                    "when": "As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",
@@ -12994,7 +12994,7 @@
                 },
                 {
                     "reason": "No Plex library holds the series or its folder",
-                    "when": "No enabled Plex connection holds the series as of its last sync, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
+                    "when": "As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",

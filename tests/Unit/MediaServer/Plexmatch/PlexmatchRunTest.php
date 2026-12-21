@@ -668,6 +668,7 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
     public function testASeriesPlexDoesNotListYetGetsItsFileFromTheLibraryWhoseFolderHoldsIt(): void
     {
         $this->exec('DELETE FROM mediaserver_titles');
+        $this->walked('7');
         $this->allowed = [];
 
         $result = $this->plexmatchRun()->write($this->folder);
@@ -694,15 +695,20 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
 
     /**
      * Every rule a series Plex lists has holds for one it does not list yet, by the libraries whose
-     * folder holds the series folder, and a series no such library takes is still not in Plex.
+     * folder holds the series folder, and a series no such library takes is still not in Plex. A
+     * library no sync has read in full may list the series, as one a sync never stored, so it takes
+     * none.
      */
     #[DataProvider('seriesPlexDoesNotListYet')]
     public function testASeriesPlexDoesNotListYetKeepsEveryRule(string $case, PlexmatchRefusal $refusal): void
     {
         $this->exec($case === 'another' ? 'UPDATE mediaserver_titles SET matched_another_work = 1' : 'DELETE FROM mediaserver_titles');
+        if ($case !== 'unread-library') {
+            $this->walked('7');
+        }
         match ($case) {
             'tvdb'      => $this->plex->defaultOrder = 'tvdbAiring',
-            'two'       => $this->plex->moreLibraries = [['8', 'tmdbGroup-g1']],
+            'two'       => [$this->plex->moreLibraries = [['8', 'tmdbGroup-g1']], $this->walked('8')],
             'nfo'       => $this->plex->readsNfo = true,
             'unread'    => $this->exec('DELETE FROM metadataprovider_episode_orders'),
             'fits'      => $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0'),
@@ -731,6 +737,13 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         yield 'the library\'s own folder is the series folder' => ['own', PlexmatchRefusal::NotInPlex];
         yield 'the library of the series names no Plex server' => ['unnamed', PlexmatchRefusal::NotInPlex];
         yield 'Plex lists the series as another work' => ['another', PlexmatchRefusal::NotInPlex];
+        yield 'no sync has read the library, which may list the series' => ['unread-library', PlexmatchRefusal::NotInPlex];
+    }
+
+    /** A library of the Plex connection that a sync has read in full. */
+    private function walked(string $library): void
+    {
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, created_at, updated_at) VALUES (2, 'plex', '{$library}', 'TV', 'show', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     public function testAFolderOfNoSeriesIsRefused(): void
