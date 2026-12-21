@@ -9,12 +9,14 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Notifications\NotificationEvent;
 use App\Notifications\NotificationEventType;
 use App\Notifications\NotificationPathDialect;
 use App\Notifications\NotificationPayloads;
 use App\Notifications\NotificationScanCounts;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Staging\StagedCopyVideos;
 use App\Web\Api\CallerPathTranslator;
 use App\Web\Api\V1\Queries\FileQuery;
 use App\Web\Api\V1\Queries\FileRecord;
@@ -47,6 +49,7 @@ final class V1NotificationPayloads implements NotificationPayloads
         private readonly VolumeQuery $volumes,
         private readonly JobFileQuery $jobFiles,
         private readonly CallerPathTranslator $paths,
+        private readonly StagedCopyVideos $stagedCopyVideos,
     ) {}
 
     public function render(NotificationEvent $event, NotificationPathDialect $dialect): Result
@@ -85,7 +88,9 @@ final class V1NotificationPayloads implements NotificationPayloads
 
     /**
      * The job, and its target paths as they are after the run: a file the run wrote under a new
-     * name reads with that name. They stay in the server's view, as `job.targetPaths` does.
+     * name reads with that name. They stay in the server's view, as `job.targetPaths` does. A run
+     * that takes copies of videos that wait in Staged Files also names the video of each copy, so a
+     * message names the video rather than the name the copy waits under.
      *
      * @return Result<array<string, mixed>>
      */
@@ -102,9 +107,19 @@ final class V1NotificationPayloads implements NotificationPayloads
         }
         $outputPaths = $outputs->getValue();
 
+        $videos = $this->stagedCopyVideos->ofJob($job);
+        $copyVideos = [];
+        foreach ($job->targetPaths as $path) {
+            $video = $videos[PathNormalizer::onDiskKey($path)] ?? null;
+            if ($video !== null) {
+                $copyVideos[$path] = $video;
+            }
+        }
+
         return $this->rendered([
             'job'                 => $this->jobResource->toArray($job),
             'targetPathsAfterRun' => array_map(static fn(string $path): string => $outputPaths[$path] ?? $path, $job->targetPaths),
+            ...($copyVideos === [] ? [] : ['stagedCopyVideos' => $copyVideos]),
         ]);
     }
 

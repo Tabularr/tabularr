@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Manage;
 
+use App\Config\Cli\RunEnvironment;
 use App\Config\Config;
 use App\Config\Registry\LibraryRegistry;
 use App\Connections\Registry\ConnectionRunWatch;
@@ -54,11 +55,13 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\FileOpEntry;
 use App\Tasks\Plans\FileOperationNamePlanner;
 use App\Tasks\Plans\FoldersHoldingPath;
+use App\Tasks\Plans\MovedWholeFolders;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\PlanDestinationsOfRun;
 use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
+use App\Tasks\System\StoppedMoveTitles;
 use App\Tasks\User\Rename\RenameMoveList;
 
 /**
@@ -191,6 +194,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly PlexmatchCarry $plexmatchCarry,
         private readonly ReturningFiles $returningFiles,
         private readonly KeptFileRecords $fileRecords,
+        private readonly StoppedMoveTitles $stoppedMoves,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
@@ -236,6 +240,10 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return;
         }
         $this->watchedPlan = $plan;
+        // A run that is stopped before its end still has its titles that moved whole told, see StoppedMoveTitles.
+        if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
+            $this->stoppedMoves->open(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+        }
         $this->titleMoveWatch = $this->libraryChangeBroadcaster->beforeTitleFolderMove(
             array_values($plan->pruneRoots),
             $plan->askConnections,
@@ -918,16 +926,18 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $this->watchedPlan = null;
         $this->titleMoveWatch = TitleMoveWatch::none();
 
-        if ($changes === []) {
-            return;
+        if ($changes !== []) {
+            $this->libraryChangeBroadcaster->afterMoveOrRename(
+                $changes,
+                $plan->askConnections,
+                $changedFiles,
+                $watch,
+            );
         }
-
-        $this->libraryChangeBroadcaster->afterMoveOrRename(
-            $changes,
-            $plan->askConnections,
-            $changedFiles,
-            $watch,
-        );
+        // The run told its titles itself, so a stop of it has nothing left to tell.
+        if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
+            $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+        }
     }
 
     /**
@@ -1003,12 +1013,7 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         /** @var list<array{kind: string, oldPath: string, newPath: string}> $changes */
         $changes = [];
 
-        foreach ($plan->pruneRoots as $root) {
-            $folderChange = $this->completedFolderChange($root, $plan, $completed);
-            if ($folderChange === null) {
-                continue;
-            }
-
+        foreach (MovedWholeFolders::of($plan, $completed, fn(string $root): array => $this->entriesBelow($root, $plan)) as $folderChange) {
             $changes[] = $folderChange['change'];
             foreach ($folderChange['coveredKeys'] as $key) {
                 $coveredFiles[$key] = true;
@@ -1027,56 +1032,6 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
 
         return [$changes, array_column(array_values($completed), 'newPath'), array_values($completed)];
-    }
-
-    /**
-     * @param array<string, array{oldPath: string, newPath: string}> $completed
-     * @return array{
-     *     change: array{kind: string, oldPath: string, newPath: string},
-     *     coveredKeys: list<string>
-     * }|null
-     */
-    private function completedFolderChange(string $root, MovePlan $plan, array $completed): ?array
-    {
-        $normalizedRoot = PathNormalizer::normalize($root);
-        $destinationRoot = null;
-        $coveredKeys = [];
-
-        foreach ($this->entriesBelow($root, $plan) as $entry) {
-            $oldPath = PathNormalizer::normalize($entry->path);
-            $key = PathNormalizer::onDiskKey($oldPath);
-            if (!isset($completed[$key])) {
-                return null;
-            }
-
-            $relativePath = ltrim(substr($oldPath, strlen($normalizedRoot)), '/');
-            $suffix = '/' . $relativePath;
-            $newPath = PathNormalizer::normalize($entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($entry->path)));
-            if ($relativePath === '' || !str_ends_with($newPath, $suffix)) {
-                return null;
-            }
-
-            $candidateRoot = substr($newPath, 0, -strlen($suffix));
-            if ($destinationRoot !== null && !PathNormalizer::equalsOnDisk($destinationRoot, $candidateRoot)) {
-                return null;
-            }
-
-            $destinationRoot = $candidateRoot;
-            $coveredKeys[] = $key;
-        }
-
-        if ($destinationRoot === null) {
-            return null;
-        }
-
-        return [
-            'change' => [
-                'kind'    => 'folder',
-                'oldPath' => $normalizedRoot,
-                'newPath' => $destinationRoot,
-            ],
-            'coveredKeys' => $coveredKeys,
-        ];
     }
 
     /**

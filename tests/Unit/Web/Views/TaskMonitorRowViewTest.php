@@ -760,6 +760,35 @@ final class TaskMonitorRowViewTest extends TestCase
         self::assertStringContainsString('tmr-allow-again-btn', $this->render(['skip_stands' => 0] + $later, $definition));
     }
 
+    /**
+     * The staging run's rejected row says the task skips the file on later runs only while the
+     * skip stands, which the row reads from the skip as it reads Allow Again, so a lifted skip
+     * leaves "Rejected in Staged Files" and a file rejected again says it is skipped again.
+     */
+    public function testARejectedRowSaysTheFileIsSkippedOnlyWhileTheSkipStands(): void
+    {
+        $row = [
+            'id' => 909, 'media_file_id' => 909, 'status' => 'evaluated', 'effect' => 'rejected',
+            'report_json' => \App\Tasks\Staging\StagedDecisionReport::rejected(FileReport::summary('Split into 2 parts' . \App\Tasks\Staging\StagedDecisionReport::WAITING))->toJson(),
+            'file_path' => '/media/s.mkv', 'filename' => 's.mkv', 'file_extension' => 'mkv',
+        ];
+        $definition = ['category' => 'files', 'result_profile' => 'mutation'];
+        $line = static function (string $html): string {
+            preg_match('~>Rejected: (.*?)</div>~s', $html, $found);
+
+            return trim((string) preg_replace('~\s+~', ' ', strip_tags($found[1] ?? '')));
+        };
+
+        $standing = $this->render(['skip_stands' => 1] + $row, $definition);
+        self::assertSame('Rejected in Staged Files, and skipped on later runs', $line($standing));
+        self::assertStringContainsString('Staged change: Split into 2 parts<', $standing);
+        self::assertStringNotContainsString('waiting in', $standing);
+
+        $lifted = $this->render(['skip_stands' => 0] + $row, $definition);
+        self::assertSame('Rejected in Staged Files', $line($lifted));
+        self::assertStringNotContainsString('skipped on later runs', $lifted);
+    }
+
     /** A file the task could not work on reads apart from one that needed nothing. */
     public function testASkipThatCouldNotBeDoneLooksDifferentFromOneThatNeededNothing(): void
     {

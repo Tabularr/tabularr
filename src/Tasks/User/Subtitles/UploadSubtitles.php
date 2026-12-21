@@ -440,7 +440,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
                     @unlink(WindowsLongPath::forPhp($path));
                 }
             }
-            @rmdir(WindowsLongPath::forPhp($tempDir));
+            $this->fileTransfer->removeEmptyWaitingFolder($tempDir);
         }
     }
 

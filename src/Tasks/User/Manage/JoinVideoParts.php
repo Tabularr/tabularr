@@ -730,7 +730,7 @@ class JoinVideoParts extends AbstractBatchProcessor
     /** The report of a join that waits for Accept. */
     private static function waiting(FileReport $report): FileReport
     {
-        return (new FileReport($report->summary . NameMark::fromStars(', waiting in *Staged Files*'), $report->details))->withAdjustment($report->adjustment);
+        return (new FileReport($report->summary . StagedDecisionReport::WAITING, $report->details))->withAdjustment($report->adjustment);
     }
 
     /**

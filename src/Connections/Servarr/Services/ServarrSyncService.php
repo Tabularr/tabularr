@@ -29,6 +29,7 @@ use App\Connections\Servarr\Models\ServarrHistoryImports;
 use App\Connections\Servarr\Models\ServarrTitleNames;
 use App\Connections\Servarr\Models\SonarrSeriesFields;
 use App\Connections\Servarr\Resolution\LidarrArtistResolver;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Resolution\ServarrTitlePath;
 use App\Connections\Servarr\Resolution\ServarrTitlesElsewhere;
 use App\Connections\Servarr\ServarrModule;
@@ -213,6 +214,11 @@ class ServarrSyncService implements MediaManagerScanSync
          * names it, because PHP-DI skips an optional parameter.
          */
         private readonly ?ConnectionRunWatch $runWatch = null,
+        /**
+         * The series or the movie that a run renaming the title's files read after its library scan, which the
+         * read of the title takes rather than asking again. Optional for the tests, and the container names it.
+         */
+        private readonly ?ServarrRunTitleReads $runReads = null,
     ) {
         $this->hostPlatform = $hostPlatform ?? HostPlatform::current();
     }
@@ -1020,7 +1026,10 @@ class ServarrSyncService implements MediaManagerScanSync
             // folder.
             $storedId = $allowTargetedLookup ? self::storedRemoteId($titleRow, $context) : 0;
             if ($storedId > 0) {
-                $read = $this->servarrItemClient->findItem($context, $storedId)->log($this->resultHandler, __METHOD__);
+                $kept = $this->runReads?->recall($context, $titlePath);
+                $read = $kept !== null && Cast::toInt($kept['id'] ?? 0) === $storedId
+                    ? Result::successWithArray($kept, 'The run read the item after its library scan.', LogLevel::Debug)
+                    : $this->servarrItemClient->findItem($context, $storedId)->log($this->resultHandler, __METHOD__);
                 if ($read->isSuccess()) {
                     $apiItem = $read->getValue();
                     $servicePath = Cast::toString($apiItem['path'] ?? '');

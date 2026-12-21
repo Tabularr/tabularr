@@ -16,6 +16,7 @@ use App\Connections\Servarr\FileRecords\ServarrNameReader;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrLanguageMapper;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Resolution\ServarrTitleResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrFileRecords;
@@ -362,7 +363,37 @@ final class ServarrFileRecordsTest extends TestCase
         return new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $old, Sonarr::FOLDER . '/' . $new, $place, $known === null ? 5 : 0, $known === null ? 7 : 0, ['size' => 1, 'mtime' => 1, 'inode' => 1], $own, $known, $former, ProcessIdentity::current(), new OwedRenameNote(tries: $isLate ? 1 : 0));
     }
 
-    private function records(bool $resolves = true, ?NameTrades $trades = null): ServarrFileRecords
+    /**
+     * Keeping the records leaves the series for the library scan, and giving them back reads it again, because it
+     * comes after that scan, and leaves the new answer for the read of the title into the library.
+     */
+    public function testGivingTheRecordsBackReadsTheSeriesAgainAndLeavesItForTheReadAfter(): void
+    {
+        $this->library();
+        $reads = new ServarrRunTitleReads();
+        $reads->open();
+        $asked = 0;
+        $records = $this->records(reads: $reads, asked: $asked);
+        $context = $this->context();
+
+        $owed = [$this->owed(self::ONE, 'Show - S01E01 v2.mkv', RenamedFilePlace::Named, $records->read(Sonarr::FOLDER)->getValue()->at(Sonarr::FOLDER . '/' . self::ONE))];
+        self::assertSame(['id' => 7, 'title' => 'Show', 'read' => 1], $reads->recall($context, Sonarr::FOLDER), 'the library scan takes the read of the records');
+        $this->sonarr->scan(['Show - S01E01 v2.mkv', self::TWO, self::THREE]);
+        self::assertTrue($records->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        self::assertSame(['id' => 7, 'title' => 'Show', 'read' => 2], $reads->recall($context, Sonarr::FOLDER), 'the read after the scan takes the read of the put back');
+        self::assertSame(2, $asked);
+    }
+
+    private function context(): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+
+        return new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr');
+    }
+
+    private function records(bool $resolves = true, ?NameTrades $trades = null, ?ServarrRunTitleReads $reads = null, int &$asked = 0): ServarrFileRecords
     {
         $logger = new SpyLogger();
         $handler = new ResultHandler($logger);
@@ -372,10 +403,14 @@ final class ServarrFileRecordsTest extends TestCase
         $contexts = self::createStub(ServarrContextProcessor::class);
         $contexts->method('create')->willReturn(new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr'));
         $titles = self::createStub(ServarrTitleResolver::class);
-        $titles->method('resolve')->willReturnCallback(fn(): Result => match (true) {
-            !$resolves           => Result::noOp('no series there'),
-            !$this->sonarr->isUp => Result::dependencyFailure('away'),
-            default              => Result::successWithArray(['id' => 7, 'title' => 'Show']),
+        $titles->method('resolve')->willReturnCallback(function () use ($resolves, $reads, &$asked): Result {
+            $asked++;
+
+            return match (true) {
+                !$resolves           => Result::noOp('no series there'),
+                !$this->sonarr->isUp => Result::dependencyFailure('away'),
+                default              => Result::successWithArray(['id' => 7, 'title' => 'Show'] + ($reads === null ? [] : ['read' => $asked])),
+            };
         });
         $commands = self::createStub(ServarrCommandProcessor::class);
         $commands->method('manualImportAndWait')->willReturnCallback(function (ServarrContext $context, int $id, array $files): Result {
@@ -407,6 +442,7 @@ final class ServarrFileRecordsTest extends TestCase
             $trades,
             $handler,
             $logger,
+            runReads: $reads,
         );
     }
 }

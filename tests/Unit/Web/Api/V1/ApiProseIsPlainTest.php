@@ -70,7 +70,7 @@ final class ApiProseIsPlainTest extends TestCase
         $history = FileHistoryResource::toArray([
             'selected_media_file_id' => 3, 'media_item_id' => 0,
             'files' => [['id' => 3, 'file_path' => self::ODD_PATH, 'filename' => "a\u{2061}b\u{2062}.mkv", 'file_extension' => 'mkv', 'file_size' => 1, 'file_mtime' => 0, 'created_at' => '2026-12-19 10:00:00', 'deleted_at' => null, 'deleted_reason' => null]],
-            'task_rows' => [['task_job_id' => 9, 'task_key' => '007417ad', 'result_status' => 'success', 'media_file_id' => 3, 'new_media_file_id' => 0, 'report_summary' => self::MARKED, 'created_at' => '2026-12-19 10:00:00']],
+            'task_rows' => [['task_job_id' => 9, 'task_key' => '007417ad', 'result_status' => 'success', 'media_file_id' => 3, 'new_media_file_id' => 0, 'report_summary' => self::MARKED, 'created_at' => '2026-12-19 10:00:00', 'effect' => null]],
         ], static fn(string $path): string => $path);
 
         self::assertSame(self::PLAIN, self::at($history, 'taskRuns', 0, 'summary'));

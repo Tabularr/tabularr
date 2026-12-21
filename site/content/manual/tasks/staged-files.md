@@ -115,7 +115,7 @@ Check rows to accept or reject many files at once, with the bar at the bottom.
 
 ## Media servers while a file waits
 
-A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. {page:Staged} always shows the name the file will get.
+A file that waits here has a dot in front of its name on the disk, such as `.Firefly - S01E01.3f9a1c2e.mkv`, and gets its real name when you accept it. Plex, Jellyfin, and Emby list no file with such a name, so nobody starts a new file you have not looked at yet. Emby on Windows reads such a name too, so Tabularr also puts an empty file named `.ignore` into the folder the file waits in, which keeps Emby out of that folder, and takes it away with the folder. {page:Staged} always shows the name the file will get.
 
 You can still open the file in another program, such as a text editor or a player. Copy its path with the copy button after its name, and paste it where that program opens a file.
 
@@ -125,14 +125,14 @@ A name that starts with a dot is hidden on Linux and on a Mac, and on a network 
 
 ### Autoscan
 
-A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. In tests that split 60 files, Autoscan asked Plex for 84 to 118 of these scans while the parts were made, and for none with the lines below. You can have Autoscan leave out the folders `.tmp` and `.trash` with these lines under `inotify` in its `config.yml`, and then start it again:
+A program such as [Autoscan](https://github.com/Cloudbox/autoscan) watches your library and asks Plex to scan the folder of every file that appears, so it also asks for a scan of the `.tmp` folder each time a task writes a file there. The scan finds nothing, but it keeps Autoscan and Plex busy. In tests that split 60 files, Autoscan asked Plex for 84 to 118 of these scans while the parts were made, and for none with the lines below. You can have Autoscan leave out the folders `.tmp` and `.trash`, and the hidden folder whose name ends with `.trading-names`, which files wait in for a moment while they trade names, with these lines under `inotify` in its `config.yml`, and then start it again:
 
 ```yaml
 triggers:
   inotify:
     - priority: 0
       exclude:
-        - '/\.(tmp|trash)(/|$)'
+        - '/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'
       paths:
         - path: /mnt/media
 ```
@@ -179,10 +179,10 @@ Otherwise the new file takes the original's place and the original goes to [the 
 With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
 
 1. Open the run that staged the file on the {page:Tasks}.
-2. Find the file's row, which says the file was rejected in *Staged Files*.
+2. Find the file's row, which says "Rejected in Staged Files, and skipped on later runs".
 3. Choose *Allow Again* on the row.
 
-*Allow Again* stays on that row for as long as the task passes over the file, and a later run that passed over the file offers it on its *Skipped* tab too. Once you choose it in either place, or bring the file back with *Return to Staged Files*, the button leaves the row of the run that staged the file.
+*Allow Again* stays on that row for as long as the task passes over the file, and a later run that passed over the file offers it on its *Skipped* tab too. Once you choose it in either place, or bring the file back with *Return to Staged Files*, the button leaves the row of the run that staged the file, and the row says only "Rejected in Staged Files", on every open page. When you reject the file again with *Skip on Later Runs*, the row says again that the task skips it. Under that line, the row names the change the task had staged, such as "Staged change: Split into 2 parts", without saying that it waits here, because it no longer does.
 
 ## Return to Staged Files
 

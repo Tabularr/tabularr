@@ -56,8 +56,8 @@ final class SplitCutFinder
      * The cuts of the file, with what doubts each one and what the Adjust Cuts dialog draws.
      *
      * A chapter mark, a nearly black screen, a scene change during a silence, a black screen far
-     * from where the cut was expected, and the exact share of the runtime are doubts, which the
-     * file's row names while the parts follow Finished Output. A cut at the exact share of the
+     * before or after the cut that was expected, and the exact share of the runtime are doubts,
+     * which the file's row names while the parts follow Finished Output. A cut at the exact share of the
      * runtime is missing too, and Split Evenly When No Break Is Found decides whether it is made.
      */
     public function find(string $filePath, float $durationSeconds, int $episodeCount, SplitCutSearch $search, SplitOptions $options): SplitCutPlan
@@ -130,8 +130,8 @@ final class SplitCutFinder
             if ($best !== null) {
                 $selected[$index] = (float) $best;
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $doubts[$index] = 'a black screen ' . self::farFromExpected($bestDist);
-                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position((float) $best), DurationFormatter::position($bestDist));
+                    $doubts[$index] = 'a black screen ' . self::fromExpected((float) $best, $target);
+                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut((float) $best), self::fromExpected((float) $best, $target));
                 }
                 continue;
             }
@@ -150,8 +150,8 @@ final class SplitCutFinder
                 $doubts[$index] = 'a chapter mark';
                 $distance = abs($chapter - $target);
                 if ($distance > $window * self::UNSURE_CUT_WINDOW_SHARE) {
-                    $doubts[$index] .= ' ' . self::farFromExpected($distance);
-                    $unsure[$index] = sprintf('the cut at %s lies %s from where it was expected', DurationFormatter::position($chapter), DurationFormatter::position($distance));
+                    $doubts[$index] .= ' ' . self::fromExpected($chapter, $target);
+                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut($chapter), self::fromExpected($chapter, $target));
                 }
                 continue;
             }
@@ -195,7 +195,7 @@ final class SplitCutFinder
             $selected[$index] = $fractions[$index];
             $missing[$index] = $fractions[$index];
             $doubts[$index] = ($episodeCount === 2 ? 'half' : 'an even share') . ' of the file\'s length';
-            $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::position($fractions[$index]), $doubts[$index]);
+            $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::cut($fractions[$index]), $doubts[$index]);
             $this->logger->verbose(sprintf(
                 'No break found near %.3f s, so the cut would be at the exact share of the runtime, %.3f s.',
                 $target,
@@ -282,10 +282,19 @@ final class SplitCutFinder
         return $notes;
     }
 
-    /** That a black screen or a chapter mark is far, which is why its cut needs a look. */
-    private static function farFromExpected(float $seconds): string
+    /**
+     * How far a black screen or a chapter mark is from the cut that was expected, and that time,
+     * such as "0:39 before the expected 5:29", which is why its cut needs a look. The time is named
+     * because it is the even share moved by the intro, which the row gives nowhere else.
+     */
+    private static function fromExpected(float $cut, float $target): string
     {
-        return DurationFormatter::position($seconds) . ' from where the cut was expected';
+        return sprintf(
+            '%s %s the expected %s',
+            DurationFormatter::position(abs($cut - $target)),
+            $cut < $target ? 'before' : 'after',
+            DurationFormatter::position($target),
+        );
     }
 
     /**

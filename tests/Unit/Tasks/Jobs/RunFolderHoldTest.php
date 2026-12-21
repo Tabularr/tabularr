@@ -96,6 +96,21 @@ final class RunFolderHoldTest extends TestCase
         self::assertSame([], self::assertSucceeded($this->folders->runsToSettle()));
     }
 
+    /**
+     * A move stopped before it held a folder, or after its folders were released, still owes Sonarr and
+     * Radarr the titles it moved whole, so the duty settles it once it is over, and not while it runs.
+     */
+    public function testAStoppedMoveThatHoldsNoFolderIsStillSettled(): void
+    {
+        $this->begin(41);
+        self::assertTrue($this->db->exec("INSERT INTO scan_owed_work_items (reason, source, subject_id, subject_path, written_at, written_seq) VALUES ('stopped-move', '', 41, '', '2026-12-20 10:00:00', 1)"));
+        self::assertSame([], self::assertSucceeded($this->folders->runsToSettle()));
+
+        self::assertTrue($this->db->exec("UPDATE jobs SET status = 'canceled' WHERE id = 41"));
+
+        self::assertSame([41], self::assertSucceeded($this->folders->runsToSettle()));
+    }
+
     /** A folder no scan met is owed no scan. */
     public function testAFolderNoScanMetIsOwedNoScan(): void
     {

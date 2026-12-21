@@ -52,7 +52,7 @@ final class RenamedFileRecordsHealthCheck implements HealthCheck
                 HealthSeverity::Warning,
                 $manager . ' does not have the details of renamed files yet',
                 sprintf(
-                    'Tabularr renamed %s of %s and has not given %s their quality, languages, and release group yet, because %s. Check that %s is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+                    'Tabularr renamed %s of %s and has not given their quality, languages, and release group back to %s yet, because %s. Check that %s is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
                     CountFormatter::withNoun($count, 'file', 'files'),
                     basename((string) $titlePath),
                     $manager,
@@ -67,7 +67,7 @@ final class RenamedFileRecordsHealthCheck implements HealthCheck
             self::KEY . '.more',
             HealthSeverity::Warning,
             'More renamed files wait for their media manager',
-            sprintf('The renamed files of %s wait for the same.', CountFormatter::withNoun($more, 'more title', 'more titles')),
+            sprintf('The renamed files of %s wait for their details too.', CountFormatter::withNoun($more, 'more title', 'more titles')),
         )];
     }
 }

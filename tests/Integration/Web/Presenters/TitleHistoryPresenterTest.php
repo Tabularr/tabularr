@@ -12,6 +12,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
 use App\Library\TitleHistory\TitleChangeCause;
+use App\Library\TitleHistory\TitleEventAction;
 use App\Library\TitleHistory\TitleHistory;
 use App\Library\TitleHistory\TitleHistoryRepository;
 use App\MediaManager\TitleFolders\MediaTitleFolderChoice;
@@ -130,6 +131,28 @@ final class TitleHistoryPresenterTest extends LibraryMutationDatabaseTest
                 ['Merged with the title that was at “/music/10cc/A (1973)”, because every file it still had moved here. Found by Tabularr', 0],
             ],
             $lines(),
+        );
+    }
+
+    /**
+     * A title without a file that a change of media location had join the title moved to its folder
+     * says so on the kept title, and names the run that moved the location.
+     */
+    public function testATitleThatJoinedAtAChangedLocationSaysWhy(): void
+    {
+        $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES
+            (1, 'Show', '/srv/old/Show', 'series', 'now', 'now'), (2, 'Show', '/srv/new/Show', 'series', 'now', 'now')");
+        $this->exec("INSERT INTO jobs (id, task_key, status, created_at) VALUES (14, 'media_location', 'completed', 'now')");
+        $history = new TitleHistory($this->main, $this->logger, new SqliteRunnerFactory());
+        $runner = (new SqliteRunnerFactory())->createStatementRunner($this->main->getDb(), $this->logger);
+        self::assertTrue($history->record(TitleChangeCause::task(14), static fn(): Result => $runner->execute('UPDATE media_titles SET merged_into_id = 1 WHERE id = 2', [], 'merge'))->isSuccess());
+        $this->exec("UPDATE media_title_events SET value = '{\"evidence\":\"location\"}' WHERE media_title_id = 1 AND action = " . TitleEventAction::Merged->value);
+        $registry = self::createStub(TaskRegistry::class);
+        $registry->method('labelFor')->willReturn('Change Media Location');
+
+        self::assertSame(
+            ['Merged with the title that was at “/srv/new/Show”, because the media location of its library moved there, and that title held no files. By Change Media Location'],
+            array_map(static fn(array $line): string => $line['sentence'] . ' ' . $line['who'], $this->presenter($registry)->model(1)->getValue()['lines']),
         );
     }
 

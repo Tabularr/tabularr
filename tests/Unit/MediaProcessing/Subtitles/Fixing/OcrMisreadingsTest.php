@@ -38,6 +38,11 @@ final class OcrMisreadingsTest extends TestCase
      */
     public static function misreadings(): iterable
     {
+        yield 'No read as a backslash and a bracket, its full stop as a brace, and the dialogue dash as an equals sign' => ["= \\[e}\n- Yes, sir.", "- No.\n- Yes, sir.", FixRule::NoReadAsBackslash];
+        yield 'No read with two backslashes and its o as an o' => ['= \\\\[o}', '- No.', FixRule::NoReadAsBackslash];
+        yield 'No read with the dialogue dash as a 2 or an a' => ["2 \\[e}\na \\[o}", "- No.\n- No.", FixRule::NoReadAsBackslash];
+        yield 'No read with its closing bracket before an exclamation mark' => ['Sl \\[o]!', '- No!', FixRule::NoReadAsBackslash];
+        yield 'No read without a dash before it' => ["I said \\'[e}", 'I said No.', FixRule::NoReadAsBackslash];
         yield 'a closing bracket read as I before a colon' => ['ROSEANNE [ON TVI: Hello.', 'ROSEANNE [ON TV]: Hello.', FixRule::BracketReadAsLetter];
         yield "'ll read with a third l" => ["I'lll make sure you are held liable.", "I'll make sure you are held liable.", FixRule::DoubleLMisread];
         yield "'ll read with one l" => ["I'l tell you.", "I'll tell you.", FixRule::DoubleLMisread];
@@ -175,6 +180,9 @@ final class OcrMisreadingsTest extends TestCase
      */
     public static function otherLanguages(): iterable
     {
+        yield 'French No read as a backslash and a bracket' => ['fra', "= \\[e}\n- Oui, monsieur.", "- No.\n- Oui, monsieur.", FixRule::NoReadAsBackslash];
+        yield 'Swedish No read as a backslash and a bracket' => ['swe', '= \\\\[e}', '- No.', FixRule::NoReadAsBackslash];
+        yield 'Spanish No read as a backslash and a bracket' => ['spa', "a \\[o}\n- Lo sé.", "- No.\n- Lo sé.", FixRule::NoReadAsBackslash];
         yield 'French Il read as two small L' => ['fra', 'll est là.', 'Il est là.', FixRule::FrenchIlMisread];
         yield 'French Il read as a capital I and a one' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Il read as a pipe and an exclamation mark' => ['fra', '|! fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];

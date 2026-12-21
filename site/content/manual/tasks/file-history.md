@@ -95,7 +95,7 @@ Events come from Tabularr's own records, so they don't name an indexer, a releas
 
 ## Read the timeline
 
-The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one. A file that was only moved or renamed is the same version at its new path, so both rows show the same number, and a version that a restore brought back keeps the number it had. The number of versions at the top is the one *File Versions* shows in the [Media Table](../media-table/columns.md#what-a-file-holds).
+The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one. A file that was only moved or renamed is the same version at its new path, so both rows show the same number, and a version that a restore brought back keeps the number it had. That holds for a file renamed or moved outside Tabularr too, whether a library scan or a task finds it first at its new path, because both know it by its size and contents. The number of versions at the top is the one *File Versions* shows in the [Media Table](../media-table/columns.md#what-a-file-holds).
 
 Between two versions is the task that made the newer one, with its result and its one-line note about the file, such as {task:3bb18fdb}, *Changed*, and "Removed 1 audio track".
 
@@ -119,7 +119,7 @@ Each version's badge says what became of it.
 
 An episode, a song, a film, or an extra is one thing however many files hold it, and the timeline lists only the versions of the file you opened. Below them, each other file of the same episode, film, or extra has a section of its own, headed Other Files of and the episode, such as Other Files of Episode S01E02, or Other Files of This Movie for a film. A copy of the episode at another quality is one such file. The episode's subtitle and NFO file are others, with versions of their own, and so is the double episode that this file was cut from. These files have no version number, because they are not versions of this file, and the top line counts them apart from the versions. A section with the note "An earlier version of this file was on this episode." is about an episode the file left when it was renamed to another one.
 
-Runs that skipped the file or changed nothing are hidden until you choose *Skipped*, and a line above the timeline says how many there are. *Details* adds the IDs, the run numbers, each task's description, the release tags in each name, and why each version ended.
+Runs that skipped the file or changed nothing are hidden until you choose *Skipped*, and a line above the timeline says how many there are. A run that moved the file, renamed it, moved it to the trash, or brought it back changed it, so it shows as *Changed* with the other changes, as it does in the task monitor. *Details* adds the IDs, the run numbers, each task's description, the release tags in each name, and why each version ended.
 
 ## Compare two versions
 

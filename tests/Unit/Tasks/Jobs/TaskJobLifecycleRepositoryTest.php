@@ -348,6 +348,27 @@ final class TaskJobLifecycleRepositoryTest extends TestCase
         self::assertNull(self::assertSucceeded($this->readRepo->getById($canceled))->currentMediaFileId);
     }
 
+    /**
+     * A cancel of a worker that is gone clears the file in flight as it ends the job, so it reads
+     * that file first, and the sweep says of it that the run was canceled while it worked on it,
+     * and of the file after it that the run never reached it.
+     */
+    public function testAForcedCancelSaysWhichFileTheRunWasWorkingOn(): void
+    {
+        $id = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));
+        $this->db->exec("UPDATE jobs SET status = 'running' WHERE id = " . $id);
+        self::assertSucceeded($this->repo->seedJobFiles($id, [['mediaFileId' => 41, 'path' => ''], ['mediaFileId' => 42, 'path' => '']]));
+        self::assertSucceeded($this->repo->updateProgress($id, 'running', 10, 'File 1', currentMediaFileId: 41));
+
+        self::assertSucceeded($this->repo->forceCancelFinalize($id));
+
+        self::assertSame(
+            \App\Tasks\Execution\History\JobListedFileRepository::CANCELED_WHILE_WORKING_REASON . ' | ' . \App\Tasks\Execution\History\JobListedFileRepository::CANCELED_REASON,
+            $this->db->querySingle("SELECT group_concat(r.summary, ' | ') FROM (SELECT reason_id FROM runtime.job_listed_files WHERE job_id = " . $id . ' ORDER BY media_file_id) l JOIN runtime.job_file_reasons r ON r.job_id = ' . $id . ' AND r.reason_id = l.reason_id'),
+            'file 41, in flight, was being worked on, and file 42 was never reached',
+        );
+    }
+
     public function testARunningJobTakesItsTallyAndAFinishedJobKeepsItsSummary(): void
     {
         $id = self::assertSucceeded($this->repo->createJob(['result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task']));

@@ -18,6 +18,8 @@ use App\Core\Process\ProcessPresence;
 use App\Core\Progress\StageSnapshot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Libraries\LibraryRepository;
@@ -55,6 +57,7 @@ use App\Tasks\Jobs\WholeLibraryFolders;
 use App\Tasks\Logging\TaskLogRepository;
 use App\Tasks\Logging\TaskLogStitcher;
 use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\Staging\StagedCopyVideos;
 use App\Tasks\Staging\StagedOutputRepository;
 use App\Tasks\TrackEdit\TrackPropertyReverter;
 use App\Tasks\User\Convert\EditTracks;
@@ -77,6 +80,7 @@ use App\Web\Presenters\FoundFilesChoice;
 use App\Web\Presenters\QueuedRunWaits;
 use App\Web\Presenters\RenumberedNote;
 use App\Web\Presenters\ScanSources;
+use App\Web\Presenters\StagedCopyNames;
 use App\Web\Presenters\TaskDashboardRowPresenter;
 use App\Web\Presenters\TaskFileCard;
 use App\Web\Presenters\TaskPresetMenuOption;
@@ -133,6 +137,7 @@ class TaskPartialsController
         private readonly TaskTargetNotices         $targetNotices,
         private readonly ?JobReportUnitRepository  $reportUnits = null,
         private readonly ?DryRunFoundFiles         $dryRunFoundFiles = null,
+        private readonly ?StagedCopyVideos         $stagedCopyVideos = null,
     ) {}
 
     /** Renders each task's newest result run with its earlier runs folded underneath. */
@@ -315,6 +320,7 @@ class TaskPartialsController
         }
 
         $html = $this->viewRenderer->render('partials/task-dashboard-content.php', [
+            'stagedCopyNames' => $this->stagedCopyNames([...array_values($pageJobs), ...array_values($activeJobs), ...array_values($endedJobs)]),
             'jobs'            => $pageJobs,
             'activeJobs'      => $activeJobs,
             'endedJobs'       => $endedJobs,
@@ -350,6 +356,16 @@ class TaskPartialsController
         ]);
 
         return Response::html($html);
+    }
+
+    /**
+     * The video of each copy the runs take that waits in Staged Files, which a page names in the copy's place.
+     *
+     * @param list<TaskJob> $jobs
+     */
+    private function stagedCopyNames(array $jobs): StagedCopyNames
+    {
+        return $this->stagedCopyVideos === null ? StagedCopyNames::none() : StagedCopyNames::of($this->stagedCopyVideos->ofJobs($jobs));
     }
 
     /**
@@ -418,6 +434,7 @@ class TaskPartialsController
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
+            $copies = $this->stagedCopyNames(array_merge(...$activeByStatus));
             // A run that waits for its start time has no chip until that time, which the answer
             // names so the chips are read again then.
             $now = time();
@@ -434,6 +451,10 @@ class TaskPartialsController
                     $status = $job->status;
                     $percent = max(0, min(100, $job->percent));
                     $path = $job->targetPaths !== [] ? $job->targetPaths[0] : '';
+                    // A copy of a video that waits in Staged Files reads as the video's name, as the
+                    // dashboard names it, because the card's path is only ever shown.
+                    $copyLabel = $copies->label($jobId, $path);
+                    $path = $copyLabel === null ? $path : NameMark::plain($copyLabel);
                     $logLine = $queuedWaits->lineFor($job, $job->latestLogLine ?? '');
 
                     $title = $definition ? $definition->getLabel() : $this->taskRegistry->nameOf($taskKey);
@@ -533,6 +554,7 @@ class TaskPartialsController
             $scanIntake = $this->runningScanIntake->read(array_merge(...$activeByStatus));
             $queuedWaits = $this->waitsOf(array_merge(...$activeByStatus));
             $titles = $this->activeTitles($activeByStatus);
+            $copies = $this->stagedCopyNames(array_merge(...$activeByStatus));
             // A run that waits for its start time has no card until that time, which the widget
             // names so it is read again then.
             $now = time();
@@ -549,6 +571,10 @@ class TaskPartialsController
                     $status = $job->status;
                     $percent = max(0, min(100, $job->percent));
                     $path = $job->targetPaths !== [] ? $job->targetPaths[0] : '';
+                    // A copy of a video that waits in Staged Files reads as the video's name, as the
+                    // dashboard names it, because the card's path is only ever shown.
+                    $copyLabel = $copies->label($jobId, $path);
+                    $path = $copyLabel === null ? $path : NameMark::plain($copyLabel);
                     $logLine = $queuedWaits->lineFor($job, $job->latestLogLine ?? '');
 
                     $title = $definition ? $definition->getLabel() : $this->taskRegistry->nameOf($taskKey);
@@ -1099,6 +1125,7 @@ class TaskPartialsController
             'retriesDeferredItself' => $job !== null && in_array($job->taskKey, $this->taskRegistry->keysThatRetryDeferredFiles(), true),
             'scanSources'      => $job !== null ? ($this->scanSourcesOf([$job])[$job->id] ?? '') : '',
             'exportDownloadUrl' => $this->exportedViewFiles->downloadUrl($id),
+            'stagedCopyNames'  => $this->stagedCopyNames($job !== null ? [$job] : []),
         ];
 
         if ($mode === TaskMonitorMode::Stages) {
@@ -1120,6 +1147,7 @@ class TaskPartialsController
             $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
         }
         $data['notReached'] = $this->notReachedOf($job);
+        $data['canceledWhileWorking'] = $this->canceledWhileWorkingOf($job);
 
         return Response::html($this->viewRenderer->render('partials/task-monitor-modal.php', $data));
     }
@@ -1218,7 +1246,7 @@ class TaskPartialsController
             $failureGroups = $groupsResult->isSuccess() ? $groupsResult->getValue() : [];
         }
 
-        $this->decorateRows($files);
+        $this->decorateRows($files, $job);
         // Only a rename can offer Undo, so the other tasks' pulls skip the lookups.
         $jobActions = in_array($this->taskRegistry->get($job->taskKey)?->getClassName(), RenameMoveList::TASK_CLASSES, true)
             ? $this->taskJobActionResolver->forJobs([$job])
@@ -1264,6 +1292,7 @@ class TaskPartialsController
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
             'notReached'    => $this->notReachedOf($job),
+            'canceledWhileWorking' => $this->canceledWhileWorkingOf($job),
             'findingFiles'  => $findingFiles,
         ]);
 
@@ -1379,7 +1408,7 @@ class TaskPartialsController
                     ->log($this->resultHandler, __METHOD__);
                 $fileRows = $files->isSuccess() ? $files->getValue()['rows'] : [];
                 /** @var array<int, array<string, mixed>> $fileRows */
-                $this->decorateRows($fileRows);
+                $this->decorateRows($fileRows, $job);
                 $row['files'] = $fileRows;
                 $row['file_total'] = $files->isSuccess() ? Cast::toInt($files->getValue()['total'] ?? 0) : 0;
             }
@@ -1421,6 +1450,26 @@ class TaskPartialsController
         $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
             ? $this->reportUnits->notReachedCount($job->id)->log($this->resultHandler, __METHOD__)
             : $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
+
+        return $count->isSuccess() ? $count->getValue() : 0;
+    }
+
+    /**
+     * How many files a canceled run was working on when it was canceled, or seasons or titles in a
+     * run that reports by them, which the progress band leaves out of what it counts as done and
+     * names apart from those the run never reached. Any other run, and a failed read, count none.
+     */
+    private function canceledWhileWorkingOf(?TaskJob $job): int
+    {
+        if ($job === null || $job->status !== JobLifecycle::Canceled->value) {
+            return 0;
+        }
+        if ($job->reportUnit->groupsFiles() && $this->reportUnits === null) {
+            return 0;
+        }
+        $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
+            ? $this->reportUnits->canceledWhileWorkingCount($job->id)->log($this->resultHandler, __METHOD__)
+            : $this->taskFileHistoryRepository->canceledWhileWorkingCountForJob($job->id)->log($this->resultHandler, __METHOD__);
 
         return $count->isSuccess() ? $count->getValue() : 0;
     }
@@ -1534,8 +1583,9 @@ class TaskPartialsController
      *
      * @param array<int, array<string, mixed>> $files
      */
-    private function decorateRows(array &$files): void
+    private function decorateRows(array &$files, ?TaskJob $job = null): void
     {
+        $copies = $job === null ? StagedCopyNames::none() : $this->stagedCopyNames([$job]);
         $fileIds = array_values(array_filter(
             array_map(static fn(array $f): int => Cast::toInt($f['id'] ?? 0), $files),
             static fn(int $fid): bool => $fid > 0,
@@ -1565,6 +1615,14 @@ class TaskPartialsController
             if (Cast::toInt($file['has_track_revert'] ?? 0) === 1) {
                 $file['track_revert_refusal'] = $this->trackPropertyReverter
                     ->check(Cast::toInt($file['media_file_id'] ?? 0))->blocker() ?? '';
+            }
+
+            // A copy of a video that waits in Staged Files is named by the video, and its path line
+            // says where the copy waits, because the copy's own name is one Tabularr gave it.
+            $copyVideo = $job === null ? null : $copies->videoOf($job->id, Cast::toString($file['file_path'] ?? ''));
+            if ($copyVideo !== null && Cast::toInt($file['media_file_id'] ?? 0) < 1) {
+                $file['filename'] = basename(PathNormalizer::toUnix($copyVideo));
+                $file['staged_copy_label'] = StagedCopyNames::labelFor($copyVideo);
             }
 
             $fileExt = strtolower(trim(Cast::toString($file['file_extension'] ?? '')));
@@ -1637,15 +1695,15 @@ class TaskPartialsController
             return Response::html('');
         }
 
-        // The same decoration the page's rows get, so a live row matches a pulled one.
-        /** @var array<string, mixed> $row */
-        $rows = [$row];
-        $this->decorateRows($rows);
-        $row = $rows[0];
-
         // Load task definition so the row knows whether to show Diff / Rollback.
         $jobResult = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
         $job = $jobResult->isSuccess() ? $jobResult->getValue() : null;
+
+        // The same decoration the page's rows get, so a live row matches a pulled one.
+        /** @var array<string, mixed> $row */
+        $rows = [$row];
+        $this->decorateRows($rows, $job);
+        $row = $rows[0];
         $inFlightMediaFileId = $job !== null && JobLifecycle::isUnfinishedStatus($job->status) ? $job->currentMediaFileId ?? 0 : 0;
         $definition = $this->taskRegistry->get($job->taskKey ?? '');
         $definitionArray = $definition?->toArray() ?? [];
@@ -1689,6 +1747,7 @@ class TaskPartialsController
             'pathsJobId'    => $id,
             'pathsExpanded' => $request->getStringInput('expanded') === '1',
             'paths'         => array_slice($jobResult->getValue()->targetPaths, 3),
+            'stagedCopyNames' => $this->stagedCopyNames([$jobResult->getValue()]),
         ]);
 
         return Response::html($html);

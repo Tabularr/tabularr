@@ -118,18 +118,23 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
         $titles = 'media_titles';
         $titlesIndex = 'idx_media_titles_title_path';
 
+        // The purges of the data of gone files name the paths index, because the planner with
+        // statistics takes the index of the deleted rows and reads every one of them. See
+        // PathScopeCondition::DELETED_SCOPE_INDEX_HINT.
+        $deletedHint = PathScopeCondition::DELETED_SCOPE_INDEX_HINT;
+
         // MediaInfoRepository::cleanupDeletedRowsInScope. Five identical statements,
         // one per mediainfo_* table; the scoped subquery is what matters.
         yield 'mediainfo cleanupDeletedRowsInScope subquery' => [
             $root . 'MediaInfo/Database/MediaInfoRepository.php',
             'DELETE FROM mediainfo_video_tracks
                  WHERE media_file_id IN (
-                     SELECT id FROM media_files
+                     SELECT id FROM media_files' . $deletedHint . '
                      WHERE deleted_at IS NOT NULL
                        AND deleted_reason != :restored_reason
                        AND (' . $scope->sql . ')
                  )',
-            'AND deleted_reason != :restored_reason AND (\' . $scope->sql . \')',
+            'SELECT id FROM media_files\' . PathScopeCondition::DELETED_SCOPE_INDEX_HINT . \' WHERE deleted_at IS NOT NULL AND deleted_reason != :restored_reason AND (\' . $scope->sql . \')',
             $files,
             $filesIndex,
         ];
@@ -138,12 +143,12 @@ final class MediaFilesScopeQueryPlanTest extends TestCase
             $root . 'MediaManager/Repositories/MediaManagerSatelliteRepository.php',
             'DELETE FROM mediamanager_files
              WHERE media_file_id IN (
-                 SELECT id FROM media_files
+                 SELECT id FROM media_files' . $deletedHint . '
                  WHERE deleted_at IS NOT NULL
                    AND deleted_reason != :restored_reason
                    AND (' . $scope->sql . ')
              )',
-            'AND deleted_reason != :restored_reason AND (\' . $scope->sql . \')',
+            'SELECT id FROM media_files\' . PathScopeCondition::DELETED_SCOPE_INDEX_HINT . \' WHERE deleted_at IS NOT NULL AND deleted_reason != :restored_reason AND (\' . $scope->sql . \')',
             $files,
             $filesIndex,
         ];

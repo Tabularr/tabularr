@@ -49,7 +49,8 @@ if ($off) {
 $redraw = 'hx-post="/partials/title/' . (int) $titleId . '/reorder-files" hx-include="#reorder-files-form" hx-target="#reorder-files-modal" hx-swap="outerHTML"';
 $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#reorder-files-form" hx-target="#reorder-files-modal" hx-swap="outerHTML"';
 ?>
-<div class="modal-backdrop" id="reorder-files-modal" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
+<?php // Each request sends two fields for every file of the series, past the 1,000 a form keeps for a long one, so it goes as a JSON body.?>
+<div class="modal-backdrop" id="reorder-files-modal" hx-ext="json-body" data-modal-dismiss="removeModal" data-on-mount="modal.escape">
     <div class="modal-content <?= $listed ? 'modal-size--elastic' : 'modal-size--md' ?>" role="dialog" aria-modal="true" aria-labelledby="reorder-files-title">
         <div class="modal-header">
             <?= ModalChrome::title(HelpDialog::ReorderFiles->title(), Icon::EpisodeFilesOnDisk, 'reorder-files-title') ?>

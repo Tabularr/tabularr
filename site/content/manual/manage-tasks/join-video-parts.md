@@ -54,7 +54,7 @@ The joined file keeps the tracks' titles, languages, and flags, the file's title
 
 Two parts can differ in a track's name or flags and still be joined. The joined file keeps part 1's, and the task monitor lists each difference under "Kept as in part 1".
 
-*Ask Connections to Rescan* starts on for this task, because the file your other apps had listed is gone after a join. Radarr, Sonarr, Plex, Jellyfin, and Emby are told about the joined file when the run ends, or after *Accept*. Turn it off in *Run Task* if you do not want a run to ask. Where Radarr or Sonarr listed the first part, the joined file keeps the quality, languages, release group, and edition they had for it.
+*Ask Connections to Rescan* starts on for this task, because the file your other apps had listed is gone after a join. Radarr, Sonarr, Plex, Jellyfin, and Emby are told about the joined file when the run ends, or after *Accept*. Turn it off in *Run Task* if you do not want a run to ask. Where Radarr or Sonarr listed one of the parts, the joined file keeps the quality, languages, release group, and edition they had for that part.
 
 A dry run reads the parts, makes every check, and reports "Would join 2 parts into Movie (1999).mkv". It joins nothing.
 
@@ -160,7 +160,7 @@ A film in two AVI parts with subtitles:
 | `Film A (1999) - pt1.en.srt` and `Film A (1999) - pt2.en.srt` | `Film A (1999).en.srt`, where the line at 0:01 of part 2 is at 0:11 |
 | `Film A (1999) - pt1.nfo` | `Film A (1999).nfo` |
 
-The task monitor shows "Joined 2 parts into Film A (1999).mkv", and the *Parts* row names each part with where it starts and how long it runs.
+The task monitor shows "Joined 2 parts into Film A (1999).mkv", with ", waiting in *Staged Files*" after it while the joined file waits there, and the *Parts* row names each part with where it starts and how long it runs.
 
 A film in three Matroska parts, where part 1 has the chapters "Opening" and "Middle", part 2 has one chapter three seconds in, and part 3 has none, ends with these chapters:
 

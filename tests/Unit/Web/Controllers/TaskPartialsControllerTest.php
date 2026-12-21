@@ -1489,6 +1489,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
         $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
         $this->taskFileHistoryRepository->expects(self::atLeastOnce())->method('notReachedCountForJob')->with(5)->willReturn(Result::successWithInt(4));
+        $this->taskFileHistoryRepository->method('canceledWhileWorkingCountForJob')->willReturn(Result::successWithInt(0));
 
         $shell = $this->renderOf(fn() => $this->controller->taskMonitorPartial(
             new Request('GET', '/partials/task-monitor/5', routeParams: ['id' => '5']),
@@ -1610,6 +1611,7 @@ final class TaskPartialsControllerTest extends TestCase
         $finding = StageSnapshot::fromJson('{"stages":[{"key":"find","label":"Find files","state":"stopped"}],"tail":""}', $jsonProblem);
         $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject($finding));
         $this->taskFileHistoryRepository->method('notReachedCountForJob')->willReturn(Result::successWithInt(0));
+        $this->taskFileHistoryRepository->method('canceledWhileWorkingCountForJob')->willReturn(Result::successWithInt(0));
 
         $data = $this->renderOf(fn() => $this->controller->taskMonitorFilesPartial(
             new Request('GET', '/partials/task-monitor/5/files', routeParams: ['id' => '5']),

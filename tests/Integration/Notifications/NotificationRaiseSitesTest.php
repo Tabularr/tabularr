@@ -142,6 +142,21 @@ final class NotificationRaiseSitesTest extends ControllerDatabaseTest
     }
 
     /**
+     * A split names the file that was split, which its parts replace, rather than its first part,
+     * and still lists every part it made, so the message and a run's summary say what was split.
+     */
+    public function testASplitNamesTheFileThatWasSplit(): void
+    {
+        $this->service(TaskFileChangeNotifier::class)->notify(7, [MediaMutationFact::splitIntoIndependent(2, [1, 3])]);
+
+        $deliveries = $this->deliveries();
+        self::assertCount(1, $deliveries);
+        self::assertSame("'Remux' split old.mkv.", $this->field($deliveries[0], 'message'));
+        self::assertSame('old.mkv', $this->field($deliveries[0], 'data', 'fileName'));
+        self::assertSame(2, $this->field($deliveries[0], 'data', 'previousFileId'));
+    }
+
+    /**
      * A dry run installs nothing, so the facts the reconciler finds for its batch raise
      * nothing. The same batch run for real installs the new version and raises its change,
      * which shows the list the notifier reads comes from the batch.

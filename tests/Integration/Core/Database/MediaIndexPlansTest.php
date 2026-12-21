@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Integration\Core\Database;
 
 use App\Core\Database\SqliteConnection;
+use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\Artwork\TitleAgeRepository;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Files\OwedTrashRecords;
+use App\Library\Identity\FilePlace;
 use App\Library\Identity\LeftTitleRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\PeopleRepository;
@@ -98,8 +100,23 @@ final class MediaIndexPlansTest extends TestCase
             'a file of these bytes a scan replaced' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaFileRepository::class)->findReplacedFileByEdgeHashAndSize('0123456789abcdef', 4200)->isSuccess()), 'idx_media_files_edge_replaced'],
             'the files that left a title' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(LeftTitleRepository::class)->findFilesThatLeft(7)->isSuccess()), 'idx_scan_owed_work_items_subject'],
             'the folders a run is done with' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(JobHeldFolderRepository::class)->release(41)->isSuccess()), 'idx_job_held_folders_job'],
+            // A new file of an episode reads the lines of that episode alone, not every line of its series.
+            'the lines of an episode' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->lineOf(FilePlace::entries(7, [3]), '2026-12-20 12:00:00') instanceof Result), 'sqlite_autoindex_media_entry_items_1'],
             'the season of a title by its number' => [static fn(self $test): string => $test->plansOfWhatRuns(static fn(): bool => $test->service(MediaIdentityRepository::class)->findMediaVolume(7, 2)->isSuccess()), 'idx_media_volumes_title'],
         ];
+    }
+
+    /**
+     * The rows a merge made on the kept title are read from the marks it took before it wrote, so a
+     * title that many titles merge into is not read whole after each of them.
+     */
+    public function testTheRowsAMergeMadeAreReadFromItsMarksOn(): void
+    {
+        $plans = $this->plansOfWhatRuns(fn(): bool => $this->service(TitleMergeRepository::class)->identityMadeAfter(7, ['media_items' => 90, 'media_title_extras' => 90, 'media_entries' => 90, 'media_volumes' => 90])->isSuccess());
+
+        foreach (['media_items', 'media_title_extras', 'media_entries', 'media_volumes'] as $table) {
+            self::assertMatchesRegularExpression('/SEARCH ' . $table . ' USING [A-Z ]*(INDEX \\w+|PRIMARY KEY) \\((id|rowid)>\\?\\)/', $plans, 'The rows a merge made in ' . $table . ' are read by the title.');
+        }
     }
 
     /** @param \Closure(self): string $plan */

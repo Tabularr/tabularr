@@ -148,11 +148,20 @@ final class ConnectionsDefinitions
             \App\Connections\Servarr\Updates\LidarrUpdateProcessor::class => autowire()
                 ->constructorParameter('keptTitles', get(\App\Connections\Servarr\Updates\TitlesKeptFromTheirFolder::class)),
             \App\Connections\Servarr\Services\ServarrFileRecords::class => autowire()
-                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
+                ->constructorParameter('runReads', get(\App\Connections\Servarr\Resolution\ServarrRunTitleReads::class)),
+            // A run that renames files reads each series or movie once before the files move and once after the
+            // library scan, and these four share those reads through the one instance of the run's reads.
+            \App\Connections\Servarr\Resolution\ServarrRunTitleReads::class => autowire(),
+            \App\Connections\Servarr\Resolution\ServarrTitleResolver::class => autowire()
+                ->constructorParameter('runReads', get(\App\Connections\Servarr\Resolution\ServarrRunTitleReads::class)),
+            \App\Connections\Servarr\Updates\ServarrSyncCoordinator::class => autowire()
+                ->constructorParameter('runReads', get(\App\Connections\Servarr\Resolution\ServarrRunTitleReads::class)),
             \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()
-                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
+                ->constructorParameter('runReads', get(\App\Connections\Servarr\Resolution\ServarrRunTitleReads::class)),
             // PHP-DI skips optional parameters, so production binds the live settings.
             TdarrQueueProbe::class   => autowire()
                 ->constructorParameter('config', get(Config::class)),

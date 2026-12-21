@@ -3384,18 +3384,28 @@ SQL;
      */
     public static function titleAddedDateSql(): string
     {
+        return 'COALESCE(
+            ' . self::titleSourceDateSql() . ",
+            (SELECT MIN(mf.file_mtime) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+              WHERE mi.media_title_id = media_titles.id AND " . self::countsTowardTitleDateSql('mf') . '))';
+    }
+
+    /**
+     * The first half of {@see titleAddedDateSql()}: the earliest `remote_added_at` across the rows
+     * the media managers and media servers in use hold for the title row aliased `media_titles`,
+     * or null when none dates it, which is when the title takes its files' date.
+     */
+    public static function titleSourceDateSql(): string
+    {
         $since = "'1990-01-01'";
 
-        return "COALESCE(
-            (SELECT MIN(CAST(strftime('%s', added) AS INTEGER)) FROM (
+        return "(SELECT MIN(CAST(strftime('%s', added) AS INTEGER)) FROM (
                 SELECT remote_added_at AS added FROM mediamanager_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
                   AND " . ConnectionInUseSql::predicate('connection_id') . "
                 UNION ALL
                 SELECT remote_added_at FROM mediaserver_titles WHERE media_title_id = media_titles.id AND remote_added_at >= {$since}
-                  AND " . ConnectionInUseSql::predicate('connection_id') . "
-            )),
-            (SELECT MIN(mf.file_mtime) FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
-              WHERE mi.media_title_id = media_titles.id AND " . self::countsTowardTitleDateSql('mf') . '))';
+                  AND " . ConnectionInUseSql::predicate('connection_id') . '
+            ))';
     }
 
     /** Whether the `media_files` row under `$row` counts toward its title's date, as 0 or 1. */
@@ -3462,6 +3472,12 @@ SQL;
         // A counted file earlier than the date, or than no date, arrives, which can make it earlier.
         $mayArrive = static fn(string $row): string => self::countsTowardTitleDateSql($row) . " AND {$row}.media_item_id IS NOT NULL
             AND {$row}.file_mtime < IFNULL(" . $dateOf($row) . ", {$row}.file_mtime + 1)";
+        // Such a file's own time is the title's date, unless a source dates the title, because the
+        // date was the oldest time of the title's other files. The title's files are not read again,
+        // because a title that many titles merge into, or a long series a scan adds to, would read
+        // every one of its files for each file that arrives.
+        $arrive = static fn(string $row): string => "UPDATE media_titles SET added_at = {$row}.file_mtime
+            WHERE id = " . $titleOf($row) . " AND (added_at IS NULL OR {$row}.file_mtime < added_at) AND " . self::titleSourceDateSql() . ' IS NULL;';
 
         $statements = [
             'CREATE INDEX IF NOT EXISTS idx_media_titles_added_at ON media_titles(added_at)',
@@ -3497,8 +3513,10 @@ SQL;
     AFTER INSERT ON media_files
     WHEN " . $mayArrive('NEW') . "
     BEGIN
-        " . $titleRecompute($titleOf('NEW')) . "
+        " . $arrive('NEW') . "
     END",
+            // The file's old title is dated again from its files only when the file was at or before
+            // its date, and then the title it is at now takes the file's time when that is earlier.
             "CREATE TRIGGER IF NOT EXISTS media_files_title_added_updated
     AFTER UPDATE OF media_item_id, file_mtime, deleted_at, deleted_reason ON media_files
     WHEN (OLD.media_item_id IS NOT NEW.media_item_id OR OLD.file_mtime IS NOT NEW.file_mtime
@@ -3506,7 +3524,9 @@ SQL;
      AND ((' . $mayLeave('OLD') . ') OR (' . $mayArrive('NEW') . "))
     BEGIN
         UPDATE media_titles SET added_at = {$date}
-         WHERE id IN (" . $titleOf('OLD') . ', ' . $titleOf('NEW') . ") AND added_at IS NOT {$date};
+         WHERE id = " . $titleOf('OLD') . ' AND (' . $mayLeave('OLD') . ") AND added_at IS NOT {$date};
+        UPDATE media_titles SET added_at = NEW.file_mtime
+         WHERE id = " . $titleOf('NEW') . ' AND (' . $mayArrive('NEW') . ') AND ' . self::titleSourceDateSql() . " IS NULL;
     END",
             "CREATE TRIGGER IF NOT EXISTS media_files_title_added_deleted
     AFTER DELETE ON media_files

@@ -7325,6 +7325,15 @@ components:
           type: array
           items:
             type: string
+        stagedCopyVideos:
+          description: |
+            Only for a run that takes copies of videos that wait in Staged Files, such as Edit Subtitle
+            Tracks in Staged Files: the path of the video in the library each copy belongs to, by the
+            copy's path in `job.targetPaths`, in the same view. A copy waits in a hidden folder under a
+            name Tabularr gave it, so a message names the video.
+          type: object
+          additionalProperties:
+            type: string
     NotificationLibrary:
       description: A library's id and its name when the event was written.
       type: object
@@ -7397,7 +7406,7 @@ components:
           description: The task's name when the change was made.
           type: string
         fileName:
-          description: The name of the file the change names, as `message` does. It is the first version in `files`, or the ended version for a trash or a removal.
+          description: The name of the file the change names, as `message` does. It is the first version in `files`, or the ended version for a trash, a removal, or a split, whose parts are in `files`.
           type: string
         previousFileId:
           description: The version the change ended, or null when it ended none, as for an added file.

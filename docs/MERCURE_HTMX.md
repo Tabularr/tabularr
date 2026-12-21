@@ -145,7 +145,7 @@ Every event carries `version` and `timestamp`, except `mem.summary`, which carri
 | `script_tasks.updated` | `/script-tasks` | Nothing, because the page reads its list again | `ScriptTaskChangeNotifier`, from `ScriptTaskSwitch`, `ScriptTaskProbeRun`, and `ScriptTaskLoader` after a write that moved a row |
 | `library.stats.ready` | `/library/stats` | The library ID | `UpdateLibraryStatisticsSystemTask`. A stale panel's watcher reads the panel again, and so does the loader of a panel rendered from fresh statistics, because statistics computed during a scan are fresh and the scan computes them again at its end |
 | `title.tags.changed` | `/media/title-tags` | The catalog, or the title IDs that changed | The title tag controllers, the API, `MetadataChoicesController`, `EpisodeOrderChoices`, `TitleActionController`, `SyncTitleTagsSystemTask`, and `RebuildTitleMetadataSystemTask` |
-| `staged.outputs.changed` | `/tasks` | The count of staged outputs | `StagedOutputNotifier`. mercure.js raises `staged-outputs-changed` for the first message at once and then at most once a second, with the last message when they stop, because a run that stages several files a second sends one for each and the Staged Files page and the top bar read their lists on each event. A hidden tab raises nothing until it is shown, and then raises the last message at once |
+| `staged.outputs.changed` | `/tasks` | The count of staged outputs | `StagedOutputNotifier`. mercure.js raises `staged-outputs-changed` for the first message at once and then at most once a second, with the last message when they stop, because a run that stages several files a second sends one for each and the Staged Files page and the top bar read their lists on each event. While the person turns the wheel, scrolls, or types, it waits until half a second after the last of those before it raises the message, so a read never lands between two steps of a scroll or two letters. A hidden tab raises nothing until it is shown, and then raises the last message at once |
 | `subtitles.new.changed` | `/tasks` | The count of subtitles waiting on New Subtitles, in `checked` the rows a person marked as checked, and in `ignored` the rows a person ignored, which a New Subtitles page draws in their place | `NewSubtitlesNotifier`, from `SubtitleChecks` after every change but a scan's, because the top bar link also follows `scan-state-changed` |
 | `subtitle.arrived` | `/tasks` | The toast of a subtitle Bazarr downloaded that waits on New Subtitles: an ID of its own, the sentence, the address that opens the subtitle, and the page's | `NewSubtitlesNotifier::bazarrDownloaded()`, from the Bazarr hook and from the run a Bazarr call starts, which `app/subtitle-arrival-toast` gathers for 2.5 seconds into one toast |
 | `subtitles.downloads.read` | `/tasks` | `rows`, the New Subtitles rows whose subtitle has a stored read of the subtitle manager's history now, or the rows a page asked for in a pass that no subtitle manager answered | `NewSubtitlesNotifier::downloadsRead()`, from `SubtitleDownloadDuty` after a pass that stored a read, or after a pass that stored none, when its rows say when Tabularr asks again. mercure.js raises `subtitle-downloads-read`, and `app/new-subtitles` asks for the rows of the event that the page shows again |
@@ -409,9 +409,16 @@ A missing row is a bug in the write path, a disposition that does not update
   first one included, and every region an event of `app/mercure` refreshes names
   `live-updates-opened from:body` in its `hx-trigger`, so it reads its state again too. A module
   that listens for such an event reads its state again on `live-updates-opened` or through
-  `onMercureOpen()`, and `tests/js/live-updates-reread-guard.test.js` holds both, with the few
-  modules that keep no state, such as a toast, listed with their reason. A configured hub that is unreachable still reads as configured, so
-  configuration answers neither question.
+  `onMercureOpen()`, and so does a module whose function `app/mercure` calls when an update
+  arrives. `tests/js/live-updates-reread-guard.test.js` holds all three, with the few modules
+  that keep no state, such as a toast, listed with their reason. The media table reads the
+  rows on screen again through `app/row-mutation`, so a rename that ended while the tab was
+  away shows the files' new names, the lanes of a run that ended then settle through
+  `app/row-status`, and the folder totals ask each followed run again through
+  `app/folder-task-totals`. A page's first block of rows comes in its own HTML, which the
+  server read before the page's live updates opened, so when they open before the grid is
+  built, the grid reads its rows again once it is built. A configured hub that is unreachable
+  still reads as configured, so configuration answers neither question.
 - The worker reports the socket closed on every error of the socket it holds, also while the
   browser reconnects that socket on its own, as it does after a restart of the hub. The open
   that follows is then a change every tab hears, so each `onMercureOpen()` listener rereads
@@ -462,11 +469,24 @@ kebab's name is in its configuration, or in its container's `data-menu-name`, fo
 rename builds the kebab again with its new label. A region's error answer keeps the
 attributes that refresh it, because a patch copies them onto the live region.
 
-A patch has HTMX read the region's new inside through `processInside()`, never the region
-itself. HTMX reads an element again when any attribute changed, and the classes it puts on a
-request's element during the swap count, so reading the region forgets its request in flight
-and every request `hx-sync` queued behind it. A script that reads a list again after its swap
-uses the same function. A region whose refresh and changes must not cross carries `hx-sync`,
+A patch has HTMX read the region's new inside, never the region itself. HTMX reads an element
+again when any attribute changed, and the classes it puts on a request's element during the swap
+count, so reading the region forgets its request in flight and every request `hx-sync` queued
+behind it. `app/dom-morph` lists in `changed` each element it inserted, put in place whole, or
+gave other attributes, and a patch of the region's inside has HTMX read only those, outermost
+first, because reading all of a 500-row list, as `processInside()` does, costs a read of Staged
+Files more than the patch itself. A script that reads a list again after its own swap uses
+`processInside()`.
+
+HTMX puts its request class on the element that sends a request, which for a region that reads
+itself is the whole region. A rule that reads that class names what it styles in its last part,
+because a last part of a bare `*`, or the class inside a `:where()` or `:is()` of the last part,
+makes Chrome restyle every element below the region twice in each read, which on Staged Files is
+25,000 elements. `tests/js/css-request-class-rules.test.js` holds every stylesheet to that. A row
+that a patch inserts at the top of such a list restyles every row after it when a rule reads a
+row's neighbor, such as `.sf-list-head + .sf-item`, which cost Chrome about 100 ms for each row
+inserted into 500, so the view marks the first row under each heading with a class of its own,
+`sf-item--lead` on Staged Files, and the rule reads that class. A region whose refresh and changes must not cross carries `hx-sync`,
 and its changes go out from it: the schedule lists queue their refresh, Refresh, the row
 actions, and the dialog's save with `queue all`, so a refresh read before a change never
 lands after the change's answer.

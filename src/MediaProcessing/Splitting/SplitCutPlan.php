@@ -171,7 +171,7 @@ final readonly class SplitCutPlan
     {
         $places = [];
         foreach ($this->doubts as $position => $place) {
-            $places[$place][] = DurationFormatter::position($this->cuts[$position] ?? 0.0);
+            $places[$place][] = DurationFormatter::cut($this->cuts[$position] ?? 0.0);
         }
         $named = [];
         foreach ($places as $place => $times) {

@@ -54,6 +54,59 @@ final class FileTransferFoldersAndLinksTest extends TestCase
         self::assertDirectoryExists($this->root . '/Trash/DeleteTitle/Artist/Album Two');
     }
 
+    /**
+     * A folder a file waits in, `.tmp` or one that ends in `.trading-names`, gets an empty `.ignore`
+     * file as it is made, before any file goes in, which keeps Emby on Windows out of it, and no
+     * other folder gets one.
+     */
+    public function testAWaitingFolderIsMadeWithAnIgnoreFileAndNoOtherFolderIs(): void
+    {
+        $transfer = FileTransferFactory::sameDevice();
+
+        self::assertTrue($transfer->createDirectory($this->root . '/Show/Season 01/.tmp')->isSuccess());
+        self::assertTrue($transfer->createDirectory($this->root . '/Show/Season 01/.0123abcd.trading-names')->isSuccess());
+
+        self::assertSame('', file_get_contents($this->root . '/Show/Season 01/.tmp/.ignore'));
+        self::assertSame('', file_get_contents($this->root . '/Show/Season 01/.0123abcd.trading-names/.ignore'));
+        self::assertFileDoesNotExist($this->root . '/Show/Season 01/.ignore');
+        self::assertFileDoesNotExist($this->root . '/Show/.ignore');
+    }
+
+    /**
+     * A folder a file waits in that an older version made, with no `.ignore` file, gets one when a
+     * file is about to go in, and a folder Tabularr may not write in is left as it is.
+     */
+    public function testAnExistingWaitingFolderGetsItsIgnoreFileWhereTabularrMayWrite(): void
+    {
+        mkdir($this->root . '/Show/Season 01/.tmp', 0777, true);
+        mkdir($this->root . '/Locked/Season 01/.tmp', 0777, true);
+
+        self::assertTrue(FileTransferFactory::sameDevice()->createDirectory($this->root . '/Show/Season 01/.tmp')->isSuccess());
+        self::assertTrue(FileTransferFactory::readOnlyUnder($this->root . '/Locked')->createDirectory($this->root . '/Locked/Season 01/.tmp')->isSuccess());
+
+        self::assertFileExists($this->root . '/Show/Season 01/.tmp/.ignore');
+        self::assertFileDoesNotExist($this->root . '/Locked/Season 01/.tmp/.ignore');
+    }
+
+    /**
+     * A waiting folder that holds only its `.ignore` file counts as empty, so it goes with the file,
+     * and one that holds a file of a person's own beside it stays, with its `.ignore` file.
+     */
+    public function testRemoveCreatedFoldersTakesAWaitingFolderWithItsIgnoreFileAndKeepsOneThatHoldsAFile(): void
+    {
+        $transfer = FileTransferFactory::sameDevice();
+        $empty = $transfer->createDirectory($this->root . '/Show/Season 01/.0123abcd.trading-names')->getValue();
+        $held = $transfer->createDirectory($this->root . '/Show/Season 02/.0123abce.trading-names')->getValue();
+        file_put_contents($this->root . '/Show/Season 02/.0123abce.trading-names/notes.txt', 'mine');
+
+        $removed = $transfer->removeCreatedFolders([...$empty, ...$held]);
+
+        self::assertContains($this->root . '/Show/Season 01/.0123abcd.trading-names', $removed);
+        self::assertDirectoryDoesNotExist($this->root . '/Show/Season 01/.0123abcd.trading-names');
+        self::assertFileExists($this->root . '/Show/Season 02/.0123abce.trading-names/notes.txt');
+        self::assertFileExists($this->root . '/Show/Season 02/.0123abce.trading-names/.ignore');
+    }
+
     public function testALinkMovesAsALinkWithItsTargetTextAndItsTargetUntouched(): void
     {
         $this->requireSymlinks();

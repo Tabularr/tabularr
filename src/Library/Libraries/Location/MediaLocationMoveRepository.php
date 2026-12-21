@@ -200,6 +200,119 @@ class MediaLocationMoveRepository
     }
 
     /**
+     * What stands at or under the new prefix of a change of media location, with the titles there
+     * that hold no live file left out of the titles it counts, because such a title is in no move's
+     * way, as each one is either left where it is or joins the title that moves to its folder.
+     *
+     * A title that holds no live file joins the title that moves to its folder when that title holds
+     * a live file and neither of the two is merged, as a merge of a title whose files moved does, so
+     * Split Apart can take it back. It stays where it is when no title moves to its folder, and it
+     * refuses the move only when a title moves to its folder that it cannot join, because one folder
+     * belongs to one title. A title merged into a title of the move is left out as in
+     * {@see conflictsUnder()}. Live files and library paths refuse as there.
+     *
+     * @return Result<array{live_files: int, titles: int, library_paths: int, joins: array<int, int>, examples: list<string>}>
+     *         `joins` holds the id of the title each joining title joins, by its own id, and `examples`
+     *         up to `$limit` of what refuses the move, library paths first, then titles, then live files.
+     */
+    public function standingAtALocation(string $newPrefix, string $oldPrefix, int $limit): Result
+    {
+        $counted = $this->conflictsUnder($newPrefix, $oldPrefix);
+        if ($counted->isFailure()) {
+            return $counted;
+        }
+        $counts = $counted->getValue();
+        $standing = $this->titlesWithoutAFileAt($newPrefix, $oldPrefix);
+        if ($standing->isFailure()) {
+            return $standing;
+        }
+        $joins = [];
+        $leftOut = 0;
+        $leftOutPaths = [];
+        foreach ($standing->getValue() as $title) {
+            if ($title['joins'] !== null) {
+                $joins[$title['id']] = $title['joins'];
+            }
+            if ($title['joins'] !== null || !$title['blocks']) {
+                $leftOut++;
+                $leftOutPaths[$title['path']] = true;
+            }
+        }
+        $counts['titles'] = max(0, $counts['titles'] - $leftOut);
+        $examples = [];
+        if ($counts['live_files'] > 0 || $counts['titles'] > 0 || $counts['library_paths'] > 0) {
+            $listed = $this->conflictExamples($newPrefix, $limit + count($leftOutPaths), $oldPrefix);
+            if ($listed->isFailure()) {
+                return $listed;
+            }
+            $examples = array_slice(array_values(array_filter(
+                $listed->getValue(),
+                static fn(string $path): bool => !isset($leftOutPaths[$path]),
+            )), 0, $limit);
+        }
+
+        return Result::successWithArray([...$counts, 'joins' => $joins, 'examples' => $examples], 'What stands at the new location read.', LogLevel::Debug)
+            ->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Each title at or under `$newPrefix` that holds no live file and is not merged into a title of
+     * the move, with the title it joins, or null, and whether it stands in the way of a title that
+     * moves to its folder and that it cannot join.
+     *
+     * @return Result<list<array{id: int, path: string, joins: int|null, blocks: bool}>>
+     */
+    private function titlesWithoutAFileAt(string $newPrefix, string $oldPrefix): Result
+    {
+        $merged = $this->mergedTitlesOfTheMove($newPrefix, $oldPrefix);
+        if ($merged->isFailure()) {
+            return $merged;
+        }
+        [$lo, $hi] = PathNormalizer::prefixRange($newPrefix);
+        $mergedIds = $merged->getValue();
+        $titles = [];
+        // Streamed, because a library moved away by hand leaves every one of its titles here without a file.
+        $read = $this->runner->fetchUntil(
+            'SELECT t.id, t.title_path, t.merged_into_id, k.id AS kept_id, k.merged_into_id AS kept_merged_into,
+                    EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+                             WHERE mi.media_title_id = k.id AND mf.deleted_at IS NULL) AS kept_live
+               FROM media_titles t
+               LEFT JOIN media_titles k ON k.title_path = :old || substr(t.title_path, length(:prefix) + 1)
+              WHERE (t.title_path = :prefix OR (t.title_path >= :lo AND t.title_path < :hi))
+                AND NOT EXISTS (SELECT 1 FROM media_items mi JOIN media_files mf ON mf.media_item_id = mi.id
+                                 WHERE mi.media_title_id = t.id AND mf.deleted_at IS NULL)
+              ORDER BY t.title_path',
+            [':prefix' => [$newPrefix, SQLITE3_TEXT], ':old' => [$oldPrefix, SQLITE3_TEXT], ':lo' => [$lo, SQLITE3_TEXT], ':hi' => [$hi, SQLITE3_TEXT]],
+            'titlesWithoutAFileAt',
+            static function (array $row) use (&$titles, $mergedIds): bool {
+                $id = RowCast::int($row['id'] ?? 0);
+                if (isset($mergedIds[$id])) {
+                    return true;
+                }
+                $keptId = RowCast::nullableInt($row['kept_id'] ?? null);
+                $joins = $keptId !== null
+                    && RowCast::nullableInt($row['merged_into_id'] ?? null) === null
+                    && RowCast::nullableInt($row['kept_merged_into'] ?? null) === null
+                    && RowCast::int($row['kept_live'] ?? 0) === 1;
+                $titles[] = [
+                    'id'     => $id,
+                    'path'   => RowCast::string($row['title_path'] ?? ''),
+                    'joins'  => $joins ? $keptId : null,
+                    'blocks' => $keptId !== null && !$joins,
+                ];
+
+                return true;
+            },
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        return Result::successWithArray($titles, '', LogLevel::Debug);
+    }
+
+    /**
      * Up to `$limit` of the rows {@see conflictsUnder()} counts for the same move, library paths
      * first, then titles, then live files, so a refusal can name what stands in the way.
      *

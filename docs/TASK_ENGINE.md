@@ -145,16 +145,42 @@ has there, and the launch writes both rows in one transaction.
 A `TaskJob` read from its row holds neither the list nor the plan. `targetPaths` reads the lists of
 every run of the same read with one query when the first of them is asked, `planChoices()` does the
 same for the plans without their entries, and `plan()` reads the one plan that is asked for, so a page
-of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs,
-repeats, or undoes a run asks `readInputs()` first. It fails when the run's row says that it has a list
-or a plan that cannot be read, because a run without its list would work on its task's whole scope. A
-worker that meets such a run ends it as failed before it changes a file.
+of runs never asks once for each run, and a reader that asks for none loads none. Whoever runs or
+repeats a run, a retry of some of its files and a dry run made real included, asks `readInputs()` first.
+It fails when the run's row says that it has a list or a plan that cannot be read, because a run without
+its list would work on its task's whole scope. A worker that meets such a run ends it as failed before it
+changes a file. Undo reads neither, because `RenameUndoLauncher` takes the moves the run recorded in its
+results, so a damaged list or plan leaves Undo as it was.
 
 A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
 folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
 scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
 [A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
 describes both sides. A new task that moves or renames files answers `movesFiles()` with true.
+
+Move Files tells Sonarr and Radarr the new folder of each title it moved whole at its end, which a run
+that was canceled, or whose worker or Tabularr was killed, never reaches. So a run that moves folders
+writes a row of the reason `stopped-move` in `scan_owed_work_items` before its first file moves, through
+`StoppedMoveTitles::open()`, and takes it away once it told them. When a run is over,
+`HeldFolderScans::settle()` asks `StoppedMoveTitles::tellOf()` first, from the worker for a canceled or
+failed run and from `HeldFolderDuty` for a run whose worker or Tabularr is gone. A row that is still
+there names a stopped run, so it reads the run's plan, finds the titles whose every file is at its new
+path and none at its old one, and has each of them take its new folder in Tabularr and, when the run
+asks connections, in Sonarr and Radarr, with one request for each title through
+`MediaManagerChangeSink`, which changes the title's folder and is never a refresh of the series or the
+movie. A title moved in part is not told. That comes before the library scan of the folders the run
+held, so the scan finds each title at its new folder.
+
+A run that changed files writes, through `MediaServerAppChangeReads`, the reads each media server owes
+those files, 500 files to a write, once its read of the files has ended. A write made while that read
+was still open ran on the read's snapshot, which SQLite refuses at once as locked when another process
+wrote in between, such as a Read Detailed MediaInfo that starts, so the reads were lost. Written after
+the read, each write waits for a busy database as the other writes at a run's end do.
+
+A task handed a file that no library scan has met yet asks first whether it is a file the library lists
+at another path, which was renamed or moved after the last library scan, as
+[MEDIA_IDENTITY.md "On-the-fly registration is episode-aware too"](MEDIA_IDENTITY.md#on-the-fly-registration-is-episode-aware-too)
+says, so the file keeps its line and its history.
 
 Data lands in two places, with different lifetimes:
 
@@ -365,7 +391,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and the plan's `returning` entries for the exceptions |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and the plan's `returning` entries for the exceptions |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -1022,8 +1048,12 @@ it between two files through `TaskDeadline::stopAsked()`, so the flag alone stop
 worker no signal ended. `BatchProcessor::run()` asks before each batch, `BatchItemProcessor`
 before each path of a batch, and `AbstractBatchProcessor::processBatch()` before each file. The
 file in work is finished and no other is started, and the files that were not reached are
-recorded as "Not reached before the run was canceled". The job's row is read at most once a
-second, because a run over a whole library asks between every two of its files.
+recorded as "Not reached before the run was canceled". A file the run had not finished when it
+ended, because a signal or a dead worker ended it mid-file, is recorded as "Canceled while the run
+was working on it": the file the job's last progress write named in `current_media_file_id`, which
+every write that ends a canceled job reads before it clears it, and any file the run held a claim
+on. The job's row is read at most once a second, because a run over a whole library asks between
+every two of its files.
 
 A worker the signal ended never cleans up after the file it was writing, so its unfinished output
 stays in the hidden `.tmp/` folder beside that file. Cancel therefore asks `EndedOutputTemps` to
@@ -1845,7 +1875,7 @@ through `ProcessOutcome::needingALook()`, and the reason shows on the Staged Fil
 | `StagedOutputHolder` | Holds the verified outputs and writes the row. |
 | `TempDirectorySweeper`, `EndedOutputTemps`, `OrphanedOutputTempSweeper` | Consult `staged_outputs` before deleting under `.tmp/`, because a staged output outlives its run and the sweep age. |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | A plan-driven user task hidden from the modal, launched by Accept. It checks the original still has its recorded size and modified time, ends every player conversion still reading an output, installs through `StagedOutputInstaller`, which leaves the output waiting when the install fails and refuses a file staged beside the original, such as a cover, when a file took its name, the file at its name is gone, or that file changed since staging, saying which: every refusal carries a `StagedInstallRefusal`, so the run's row leads with a sentence of that kind that names no file and the failures box groups by it, and the installer's sentence that names the file is the cause, in the file's details. It writes the original task's processed-file row for a replacement, and for the installed file too when that task declares `outputIsProcessed`, resolves the staging run's file to changed and deletes the row. It carries the staging run's push choices. |
-| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. The staging run's row of the file offers Allow Again while that row stands, which the monitor's `skip_stands` column reads, and a later run's row that passed over the file offers it too. Allow Again and Return to Staged Files tell the open monitors of the runs that rejected the file through `StagedOutputNotifier::rejectionLifted()`, so the button leaves those rows without a reload. |
+| Reject | Ends every player conversion still reading an output, writes the row to `staged_output_rejections`, keyed by run and file, then moves the outputs to the trash, recording each as a `rejected` copy in `task_trash_copies`. With no trash to move to, it deletes them and keeps no snapshot. With Skip on later runs checked, it writes a `task_processed_files` row with status `rejected`. The staging run's row of the file offers Allow Again while that row stands, which the monitor's `skip_stands` column reads, and a later run's row that passed over the file offers it too. The row's stored report says only "Rejected in Staged Files", and `StagedDecisionReport::shown()` adds ", and skipped on later runs" while `skip_stands` holds, so the words follow the skip as the button does. A decided row also leaves out the ", waiting in Staged Files" a split or a join says while its output waits. Reject with the skip, Allow Again, and Return to Staged Files tell the open monitors of the runs that rejected the file through `StagedOutputNotifier::skipChanged()`, so the button and the words change on those rows without a reload. |
 | `StagedOutputReturner` | Return to Staged Files on Settings, Trash, run by [Restore Backup Copy](../site/content/manual/system-tasks/restore-backup-copy.md). It moves every file of the output into a fresh output temp, writes the `staged_outputs` row back, deletes the snapshot and the copies, lifts a skip on later runs, and sets the run's file back to staged. It refuses while a file is gone from the trash, while another output of that task and file waits, and when the original's size or modified time no longer match. A purge does not refuse it, because a staged output finds its original by path. |
 | `staged_output_rejections` | The snapshot a return reads. Its foreign key to `jobs` refuses to lose the run, so `JobsPruner` and the bulk delete keep the run while the snapshot lasts. `TrashCopyRepository::delete()` deletes a snapshot once its last copy is gone, whichever of Delete, Empty, or retention removed it, which releases the run. It releases only the outputs of the copies it deletes, because Reject writes the snapshot before it moves the files, and a snapshot with no copy yet belongs to a Reject still moving them. |
 | `StagingSkipSet` | Skips a file whose output already waits, "Output is waiting in Staged Files", and a rejected file, "Rejected on <date>, so this task skips it". A task that declares `mutatesFiles` also skips a file whose output from another task waits, "The output of <task> is waiting in Staged Files, so accept or reject it first", with the code `FileReport::CODE_STAGED_BY_OTHER_TASK`, because the changed original is a new file with a new row, so the waiting output would have no original to replace and its own rerun would stage a second row beside it. Accept Staged Output is the one task that changes files and skips no waiting output. None of these skips depends on Skip Processed Files, because the user decided each file by name. |

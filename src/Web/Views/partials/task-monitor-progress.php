@@ -32,6 +32,8 @@ use App\Web\Presenters\ViewEscape;
  * @param string $startedAtIso Explicit-UTC start instant for the client estimate, or ''.
  * @param int $notReached How many files a canceled run never reached, or seasons or titles in a run that reports
  *     by them, which its Skipped tab lists.
+ * @param int $canceledWhileWorking How many files, seasons, or titles a canceled run was working on when it was
+ *     canceled, which its Skipped tab lists too.
  * @param bool $oob Whether this renders as an out-of-band swap.
  */
 $jobId = Cast::toInt($jobId ?? 0);
@@ -43,6 +45,7 @@ $definition = is_array($definition ?? null) ? $definition : [];
 $tabCounts = is_array($tabCounts ?? null) ? $tabCounts : [];
 $startedAtIso = Cast::toString($startedAtIso ?? '');
 $notReached = max(0, Cast::toInt($notReached ?? 0));
+$canceledWhileWorking = max(0, Cast::toInt($canceledWhileWorking ?? 0));
 $oob = (bool) ($oob ?? false);
 
 
@@ -64,8 +67,9 @@ $isActive = JobLifecycle::isUnfinishedStatus($status);
 
 // The tab counts keep the counters honest while the job's own columns lag a batch behind. A
 // deferred file is settled for this run, so it counts as done with the skipped files, as the job's
-// own skipped column counts it once the run finishes. A file a canceled run never reached is listed
-// as skipped too, but the run did nothing with it, so it is not done and is named on its own.
+// own skipped column counts it once the run finishes. A file a canceled run never reached, or was
+// working on when it was canceled, is listed as skipped too, but the run did not finish it, so it is
+// not done and is named on its own.
 $tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
     static fn(TaskMonitorTab $countTab): int => max(0, $tabCounts[$countTab->value] ?? 0),
     $tabs,
@@ -75,9 +79,11 @@ $total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::Al
 $evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged));
 $failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
 $notReached = min($notReached, $tabCount(TaskMonitorTab::Skipped));
-// A run's stored unit counts hold the units it never reached among the skipped ones, so they come
+$canceledWhileWorking = min($canceledWhileWorking, $tabCount(TaskMonitorTab::Skipped) - $notReached);
+$unfinished = $notReached + $canceledWhileWorking;
+// A run's stored unit counts hold the units it did not finish among the skipped ones, so they come
 // off before the skipped units count as done.
-$skipped = max($job !== null ? $job->resultSkipped - ($byUnit ? $notReached : 0) : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $notReached);
+$skipped = max($job !== null ? $job->resultSkipped - ($byUnit ? $unfinished : 0) : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $unfinished);
 $done = min($total, $evaluated + $failed + $skipped);
 $scopeFileCount = $job !== null && !$byUnit ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
@@ -114,7 +120,7 @@ $liveCounts = $isActive && $job !== null && !$byUnit;
 $segments = [];
 $denominator = max(1, $total);
 foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
-    $count = ($tabCounts[$segmentTab->value] ?? 0) - ($segmentTab === TaskMonitorTab::Skipped ? $notReached : 0);
+    $count = ($tabCounts[$segmentTab->value] ?? 0) - ($segmentTab === TaskMonitorTab::Skipped ? $unfinished : 0);
     if ($count > 0) {
         $segments[] = ['class' => 'tm-outcome--' . $segmentTab->value, 'percent' => round($count / $denominator * 100, 3)];
     }
@@ -149,6 +155,9 @@ $dryRunLabel = match ($status) {
         <?php endif; ?>
         <?php if ($notReached > 0): ?>
             <span class="tm-progress-scope"><?= ViewEscape::escape($wording->items($notReached) . ($notReached === 1 ? ' was' : ' were')) ?> not reached before the run was canceled</span>
+        <?php endif; ?>
+        <?php if ($canceledWhileWorking > 0): ?>
+            <span class="tm-progress-scope"><?= ViewEscape::escape($wording->items($canceledWhileWorking) . ($canceledWhileWorking === 1 ? ' was canceled while the run was working on it' : ' were canceled while the run was working on them')) ?></span>
         <?php endif; ?>
         <?php if ($notEligible > 0): ?>
             <span class="tm-progress-scope"><?= ViewEscape::escape(CountFormatter::format($scopeFileCount)) ?> found, <?= ViewEscape::escape(CountFormatter::format($notEligible)) ?> did not match the input rules</span>

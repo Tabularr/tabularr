@@ -966,6 +966,14 @@ never touched before Accept. Every other action on such a track is refused with
 `WaitingVideoTrack::ONLY_EDIT`, by `SubtitleActionRules`, `SubtitleApplyGates`, and
 `SubtitleApplyRouter` alike.
 
+The run's targets are the copies' paths, which start with a dot in a `.tmp` folder, so every page that
+names the run's files names a copy by its video instead, as "Show - S01E08.mkv in Staged Files".
+`StagedCopyVideos` reads the video of each copy from the plan's `video_id` when the page is drawn, so an
+older run reads the same, and `StagedCopyNames` gives the words to the Task Dashboard, the task chips,
+the task monitor's rows and Scope, and the scan activity card. A chat notification says the same
+through the webhook's `stagedCopyVideos`, while the API's `targetPaths`, the webhook's
+`targetPathsAfterRun`, and the run's log keep the copy's real path, because a program reads them.
+
 After an Apply, step 1's note names each task that did not start with its reason and counts the
 subtitles left out, as `startedNote()` builds it.
 

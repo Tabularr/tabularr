@@ -294,18 +294,24 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame([$this->newRoot . ' already holds 1 file, 0 titles, and 0 library paths in the index, such as ' . $this->newRoot . '/Music/early.mp3, so the move would leave two rows for one file.'], $preview->refusals);
     }
 
-    /** A refusal names library paths first, then titles, then files, three at most. */
+    /**
+     * A refusal names library paths first, then titles, then files, three at most. The titles hold a
+     * live file each, because a title without one refuses nothing.
+     */
     public function testARefusalNamesTheFirstRowsInTheWay(): void
     {
         $new = $this->newRoot;
         $this->db->exec("INSERT INTO library_paths (library_id, path) VALUES (2, '{$new}/Old')");
         $this->db->exec("INSERT INTO library_paths (library_id, path, deleted_at) VALUES (2, '{$new}/Gone', '2026-10-01 00:00:00')");
-        $this->db->exec("INSERT INTO media_titles (title_path, created_at, updated_at) VALUES ('{$new}/Music/A', '2026-10-27', '2026-10-27'), ('{$new}/Music/B', '2026-10-27', '2026-10-27')");
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (31, '{$new}/Music/A', '2026-10-27', '2026-10-27'), (32, '{$new}/Music/B', '2026-10-27', '2026-10-27')");
         $this->insertFile($new . '/Music/A/01.mp3', 1, 1, false);
+        $this->insertFile($new . '/Music/B/01.mp3', 1, 1, false);
+        $this->linkFilesToTitle(31);
+        $this->linkFilesToTitle(32);
 
         $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
 
-        self::assertSame([$new . ' already holds 1 file, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
+        self::assertSame([$new . ' already holds 2 files, 2 titles, and 1 library path in the index, such as ' . $new . '/Old, ' . $new . '/Music/A, ' . $new . '/Music/B, so the move would leave two rows for one file.'], $preview->refusals);
     }
 
     /**
@@ -349,8 +355,11 @@ final class MediaLocationMoverTest extends TestCase
         self::assertSame([[1, '2026-10-02 00:00:00', '2026-10-03 00:00:00']], $this->rows("SELECT id, first_scan_started_at, first_scanned_at FROM library_paths WHERE path = '{$this->newRoot}/Music'"));
     }
 
-    /** What stands at a removed path refuses the move as it did: a title, a live file, and the same path in use by another library. */
-    #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO media_titles (title_path, created_at, updated_at) VALUES ('{new}/Music/A', '2026-10-27', '2026-10-27')", '0 files, 1 title, and 0 library paths', '/Music/A'])]
+    /**
+     * What stands at a removed path refuses the move as it did: a title that holds a live file, here one
+     * kept outside the new location, a live file, and the same path in use by another library.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (31, '{new}/Music/A', '2026-10-27', '2026-10-27'); INSERT INTO media_items (id, media_title_id, part_number, created_at, updated_at) VALUES (31, 31, 1, '2026-10-27', '2026-10-27'); INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (31, '/srv/elsewhere/a.mp3', 'a.mp3', 'mp3', 1, 1, '2026-10-27')", '0 files, 1 title, and 0 library paths', '/Music/A'])]
     #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('{new}/Music/a.mp3', 'a.mp3', 'mp3', 1, 1, '2026-10-27')", '1 file, 0 titles, and 0 library paths', '/Music/a.mp3'])]
     #[\PHPUnit\Framework\Attributes\TestWith(["INSERT INTO library_paths (library_id, path) VALUES (2, '{new}/Music')", '0 files, 0 titles, and 1 library path', '/Music'])]
     public function testWhatStandsAtARemovedPathStillRefusesTheMove(string $standing, string $counts, string $example): void
@@ -367,17 +376,14 @@ final class MediaLocationMoverTest extends TestCase
     /**
      * A library moved to a location that held it before finds the titles that were merged into its own
      * titles still named there. They are the same titles, so they refuse nothing, and each gets the
-     * folder its own title leaves. A title merged into a title of another location still refuses.
+     * folder its own title leaves. A title merged into a title of another location holds no file and
+     * stands where no title of the move goes, so it refuses nothing either and stays where it is.
      */
     public function testALibraryMovesBackToALocationThatOnlyItsMergedTitlesName(): void
     {
         $new = $this->newRoot;
         $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at, merged_into_id) VALUES (11, '{$new}/Music/Artist', '2026-10-27', '2026-10-27', 1), (12, '{$new}/Other', '2026-10-27', '2026-10-27', 2)");
 
-        $refused = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
-        self::assertSame([$new . ' already holds 0 files, 1 title, and 0 library paths in the index, such as ' . $new . '/Other, so the move would leave two rows for one file.'], $refused->refusals);
-
-        $this->db->exec('DELETE FROM media_titles WHERE id = 12');
         self::assertSame([], self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)))->refusals);
         self::assertSucceeded($this->repository()->rewrite($this->move(self::OLD, $new), 72));
 
@@ -386,6 +392,48 @@ final class MediaLocationMoverTest extends TestCase
             [[1, self::OLD . '/Music/Artist', 0, 72], [11, $new . '/Music/Artist', 0, 72]],
             $this->rows('SELECT media_title_id, value, actor, job_id FROM media_title_events WHERE action = 1 ORDER BY media_title_id'),
         );
+    }
+
+    /**
+     * A library moved to a location where one of its titles was left without a file finds that title
+     * at the folder its own title takes. The title without a file joins the title that moves there, as
+     * a merge does, so the move runs, the Title History names it, and Split Apart takes it back. A title
+     * without a file where no title of the move goes stays as it is and refuses nothing.
+     */
+    public function testATitleWithoutAFileJoinsTheTitleThatMovesToItsFolder(): void
+    {
+        $new = $this->newRoot;
+        $this->linkFilesToTitle(1);
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at) VALUES (12, '{$new}/Music/Artist', '2026-10-20', '2026-10-20'), (13, '{$new}/Music/Left', '2026-10-20', '2026-10-20')");
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+        self::assertSame([], $preview->refusals);
+        self::assertSucceeded($this->mover()->move($this->move(self::OLD, $new), 72));
+
+        self::assertSame(
+            [[1, $new . '/Music/Artist', null], [12, self::OLD . '/Music/Artist', 1], [13, $new . '/Music/Left', null]],
+            $this->rows('SELECT id, title_path, merged_into_id FROM media_titles WHERE id IN (1, 12, 13) ORDER BY id'),
+        );
+        self::assertSame([[1, 12, 'location']], $this->rows("SELECT media_title_id, other_title_id, json_extract(value, '$.evidence') FROM media_title_events WHERE action = " . \App\Library\TitleHistory\TitleEventAction::Merged->value));
+
+        self::assertSucceeded($this->titleMerge()->split(12, \App\Library\TitleHistory\TitleChangeCause::person(), true, '2026-10-29 00:00:00'));
+        self::assertSame([[12, null]], $this->rows('SELECT id, merged_into_id FROM media_titles WHERE id = 12'));
+    }
+
+    /**
+     * A title without a file at the folder a title of the move takes, that cannot join it because it is
+     * merged into another title, still refuses, because one folder belongs to one title. A title there
+     * with a live file refuses as before.
+     */
+    public function testATitleWithoutAFileThatCannotJoinStillRefusesTheMove(): void
+    {
+        $new = $this->newRoot;
+        $this->linkFilesToTitle(1);
+        $this->db->exec("INSERT INTO media_titles (id, title_path, created_at, updated_at, merged_into_id) VALUES (12, '{$new}/Music/Artist', '2026-10-20', '2026-10-20', 2)");
+
+        $preview = self::assertSucceeded($this->mover()->preview($this->move(self::OLD, $new)));
+
+        self::assertSame([$new . ' already holds 0 files, 1 title, and 0 library paths in the index, such as ' . $new . '/Music/Artist, so the move would leave two rows for one file.'], $preview->refusals);
     }
 
     /** A season folder renamed inside its title folder is held up by no title merged into that title that still names the new season folder. */
@@ -618,6 +666,34 @@ final class MediaLocationMoverTest extends TestCase
         ]));
     }
 
+    /** Gives title `$titleId` one item and puts every file under its folder on it. */
+    private function linkFilesToTitle(int $titleId): void
+    {
+        $now = '2026-10-27 00:00:00';
+        $this->db->exec("INSERT INTO media_volumes (media_title_id, number, created_at, updated_at) VALUES ({$titleId}, 1, '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_entries (media_volume_id, media_title_id, number, created_at, updated_at) VALUES ((SELECT id FROM media_volumes WHERE media_title_id = {$titleId}), {$titleId}, 1, '{$now}', '{$now}')");
+        $this->db->exec("INSERT INTO media_items (media_title_id, part_number, created_at, updated_at) VALUES ({$titleId}, 1, '{$now}', '{$now}')");
+        $this->db->exec("UPDATE media_files SET media_item_id = (SELECT id FROM media_items WHERE media_title_id = {$titleId})
+            WHERE file_path >= (SELECT title_path FROM media_titles WHERE id = {$titleId}) || '/' AND file_path < (SELECT title_path FROM media_titles WHERE id = {$titleId}) || '0'");
+    }
+
+    private function titleMerge(): \App\Library\Identity\TitleMerge
+    {
+        $factory = new SqliteRunnerFactory();
+        $transaction = new \App\Library\Files\MediaWriteTransaction($this->main, $this->logger, $factory);
+
+        return new \App\Library\Identity\TitleMerge(
+            $transaction,
+            new \App\Library\Identity\TitleMergeRepository($this->main, $this->logger, $factory),
+            new \App\Library\Identity\TitleFoldRepository($this->main, $this->logger, $factory),
+            new \App\Library\Identity\MediaIdentityRepository($this->main, $this->logger, $factory),
+            (new \Tests\Support\TitleTagStackFactory($this->main, $this->logger, $factory, $transaction))->changes,
+            new \App\Library\TitleHistory\TitleHistory($this->main, $this->logger, $factory),
+            $this->logger,
+            new \App\Core\Database\WriteLockTurns(new \App\Core\Utils\SystemMonotonicClock()),
+        );
+    }
+
     private function insertFile(string $path, int $size, int $mtime, bool $deleted): int
     {
         $statement = $this->db->prepare('INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at, deleted_at, deleted_reason) VALUES (:path, :name, :ext, :size, :mtime, :created, :deleted, :reason)');
@@ -703,6 +779,7 @@ final class MediaLocationMoverTest extends TestCase
             $this->logger,
             $this->main,
             new SqliteRunnerFactory(),
+            $this->titleMerge(),
         );
     }
 

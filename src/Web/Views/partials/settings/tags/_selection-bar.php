@@ -32,7 +32,10 @@ use App\Web\Query\TagPageSummary;
 
 $barSummary = ($summary ?? null) instanceof TagPageSummary ? $summary : null;
 $barConnection = ($linkConnection ?? null) instanceof TagSyncConnection ? $linkConnection : null;
-$barInclude = '#ttag-pane-state, #ttag-pane-search, #ttag-pane-results [data-ttag-select]:checked';
+// A row of a connection's Imported list holds a box for its link and one for its tag, and a page lists up to 500 rows, so each action
+// sends only the boxes of the list it reads, which keeps a page of every row checked under the 1,000 fields a form keeps.
+$barInclude = "#ttag-pane-state, #ttag-pane-search, #ttag-pane-results [data-ttag-select][name='tag_ids[]']:checked";
+$barLinkInclude = "#ttag-pane-state, #ttag-pane-search, #ttag-pane-results [data-ttag-select][name='mapping_ids[]']:checked";
 $barDot = static fn(?string $color): string => $color === null
     ? '<span class="ttag-group-dot ttag-group-dot--none" aria-hidden="true"></span>'
     : '<span class="ttag-group-dot" style="--ttag-group-color:' . ViewEscape::escape($color) . '" aria-hidden="true"></span>';
@@ -91,7 +94,7 @@ $barDot = static fn(?string $color): string => $color === null
                 <?php foreach (TagLinkDirections::CHOICES as $direction): ?>
                     <button type="button" class="menu-item menu-item--described" role="menuitem"
                             hx-post="/ui/tags/links/direction-many" hx-vals="<?= ViewEscape::jsonAttribute(['connection_id' => (string) $barConnection->connectionId, 'direction' => $direction]) ?>"
-                            hx-include="<?= ViewEscape::escape($barInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"><span class="menu-item-label"><?= ViewEscape::escape(TagLinkDirections::label($direction)) ?><span class="menu-item-description"><?= OptionName::marked(TagLinkDirections::description($direction, $barConnection->name)) ?></span></span></button>
+                            hx-include="<?= ViewEscape::escape($barLinkInclude) ?>" hx-target="#ttag-pane" hx-swap="outerHTML"><span class="menu-item-label"><?= ViewEscape::escape(TagLinkDirections::label($direction)) ?><span class="menu-item-description"><?= OptionName::marked(TagLinkDirections::description($direction, $barConnection->name)) ?></span></span></button>
                 <?php endforeach; ?>
             </div>
         </div>

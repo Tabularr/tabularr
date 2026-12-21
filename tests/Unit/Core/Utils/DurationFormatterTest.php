@@ -77,6 +77,22 @@ final class DurationFormatterTest extends TestCase
         self::assertSame('1:00:00.5', DurationFormatter::positionTenths(3600.55));
     }
 
+    /**
+     * A cut a person set to 5:10.00 in Adjust Cuts arrives as 309.999 s, a millisecond before its
+     * keyframe, and the dialog rounds it to the hundredth, so a cut reads as it was set, while a
+     * cut a hundredth or more below keeps its floor and a runtime of the same seconds keeps the
+     * player's floor.
+     */
+    public function testACutReadsAsTheDialogShowsIt(): void
+    {
+        self::assertSame('5:10.0', DurationFormatter::cutTenths(309.999));
+        self::assertSame('5:10', DurationFormatter::cut(309.999));
+        self::assertSame('5:09.9', DurationFormatter::cutTenths(309.99));
+        self::assertSame('5:09', DurationFormatter::cut(309.99));
+        self::assertSame('5:09', DurationFormatter::position(309.999));
+        self::assertSame('5:09.9', DurationFormatter::positionTenths(309.999));
+    }
+
     /** @return array<string, array{float|int, string}> */
     public static function remainingCases(): array
     {

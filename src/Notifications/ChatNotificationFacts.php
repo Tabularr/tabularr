@@ -280,13 +280,14 @@ final class ChatNotificationFacts
             $files = implode(', ', $parts);
         }
         $paths = Cast::toStringList($data['targetPathsAfterRun'] ?? null);
+        $targets = Cast::toStringList($job['targetPaths'] ?? null);
         $error = trim(Cast::toString($job['errorMessage'] ?? ''));
 
         return [
             'started_by' => self::startedBy($job),
             'duration'   => self::duration($job),
             'files'      => $files,
-            'target'     => self::firstPath($paths !== [] ? $paths : Cast::toStringList($job['targetPaths'] ?? null)),
+            'target'     => self::firstTarget($paths !== [] ? $paths : $targets, $targets, self::object($data, 'stagedCopyVideos')),
             'error'      => $error !== trim($message) ? RunSentence::shown($error) : '',
         ];
     }
@@ -473,6 +474,26 @@ final class ChatNotificationFacts
         }
 
         return $finished === $started ? 'Under 1 second' : DurationFormatter::words($finished - $started);
+    }
+
+    /**
+     * The first of `$paths` and "and N more", as {@see firstPath()} names them, except that a target that is a copy
+     * of a video that waits in Staged Files is named by its video and the page, because the copy waits under a name
+     * Tabularr gave it, which a person does not know. `$targets` are the run's target paths in the order of
+     * `$paths`, and `$videos` the video of each copy by its target path.
+     *
+     * @param list<string> $paths
+     * @param list<string> $targets
+     * @param array<mixed> $videos
+     */
+    private static function firstTarget(array $paths, array $targets, array $videos): string
+    {
+        $video = Cast::toString($videos[$targets[0] ?? ''] ?? '');
+        if ($video === '') {
+            return self::firstPath($paths);
+        }
+
+        return ListWords::namedAndMore([self::firstPath([$video]) . ' in Staged Files'], count($paths));
     }
 
     /**

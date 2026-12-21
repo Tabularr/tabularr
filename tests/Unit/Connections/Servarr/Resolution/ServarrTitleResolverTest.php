@@ -12,6 +12,7 @@ use App\Connections\Servarr\Clients\ServarrLookupClient;
 use App\Connections\Servarr\Clients\ServarrTagClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Resolution\ServarrTitleHolder;
 use App\Connections\Servarr\Resolution\ServarrTitleResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
@@ -94,6 +95,36 @@ final class ServarrTitleResolverTest extends TestCase
         $read = $action->getTags($context, 5);
         self::assertNotNull($read, 'The item was read, so its tags are known.');
         self::assertSame([2], array_column($read, 'id'));
+    }
+
+    /**
+     * A run that renames the title's files read the series a moment ago, so the library scan it sends takes that
+     * read. Once the scan is asked for, and once the run is closed, the series is read again.
+     */
+    #[DataProvider('types')]
+    public function testARunThatReadTheTitleAsksForItAgainOnlyAfterItsLibraryScan(string $type): void
+    {
+        $context = $this->context($type);
+        $satellites = self::createStub(MediaManagerSatelliteRepository::class);
+        $satellites->method('findTitleByPath')->willReturn(Result::successWithArray(['id' => 1, 'connection_id' => 7, 'servarr_title_id' => 5]));
+        $http = $this->createMock(HttpClient::class);
+        $http->expects(self::exactly(3))->method('get')->with('http://service/api/v3/' . $context->getEndpoint() . '/5', ['X-Api-Key: key'])
+            ->willReturn(self::response('{"id":5,"path":"/remote/Title"}'));
+        $logger = self::createStub(LoggerInterface::class);
+        $items = new ServarrItemClient($logger, $http, new ServarrFetchFailureTracker());
+        $reads = new ServarrRunTitleReads();
+        $resolver = new ServarrTitleResolver($satellites, self::createStub(ServarrContextProcessor::class), self::createStub(ServarrLookupClient::class), $items, self::titlePaths(), new ResultHandler($logger), new ServarrTitleHolder($items, self::createStub(ServarrContextProcessor::class), $satellites, new ResultHandler($logger), new NoOwedPathSender()), $reads);
+        $reads->open();
+
+        $kept = $resolver->resolve($context, '/local/Title', sendOwedFolder: false);
+        self::assertTrue($kept->isSuccess());
+        $reads->remember($context, '/local/Title', $kept->getValue());
+        $scanned = $resolver->resolve($context, '/local/Title/Season 1/Show S01E01.mkv');
+        self::assertSame(['id' => 5, 'path' => '/remote/Title'], $scanned->getValue(), 'the library scan takes the read of the records');
+        $reads->forgetTitle('/local/Title');
+        self::assertTrue($resolver->resolve($context, '/local/Title')->isSuccess(), 'the step after the library scan asks again');
+        $reads->close();
+        self::assertTrue($resolver->resolve($context, '/local/Title')->isSuccess(), 'a closed run asks again');
     }
 
     /** @return iterable<string, array{int, int, ?string, string, bool}> */

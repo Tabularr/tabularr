@@ -153,6 +153,14 @@ final class OwedWorkLedger
      */
     public const string LEFT_FOLDER = 'left-folder';
 
+    /**
+     * The runs of Move Files that may move titles whole and have not told Sonarr and Radarr yet,
+     * written before the first file moves and taken away once the run told them. A row whose run is
+     * over names a run that was stopped. Subject: the job id. See
+     * {@see \App\Tasks\System\StoppedMoveTitles}.
+     */
+    public const string STOPPED_MOVE = 'stopped-move';
+
     /** The name of the ledger's sequence in `scan_owed_sequences`. */
     private const string SEQUENCE = 'scan_owed_work_items';
 

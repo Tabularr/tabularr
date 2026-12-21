@@ -147,7 +147,7 @@ class OutputTempPathProvider
             }
         }
 
-        $path = $root . DIRECTORY_SEPARATOR . $this->nameFor($namePath, $extension);
+        $path = $root . DIRECTORY_SEPARATOR . $this->nameFor($root, $namePath, $extension);
 
         // Best-effort: a bookkeeping row that will not save is not a reason to refuse to
         // process the file. The scan's backstop sweeps what this would have recorded.
@@ -200,7 +200,7 @@ class OutputTempPathProvider
             $this->registry->forget($path)->log($this->resultHandler, __METHOD__);
             $directory = dirname($path);
             if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-                @rmdir(WindowsLongPath::forPhp($directory));
+                $this->fileTransfer->removeEmptyWaitingFolder($directory);
             }
             $this->logger->info(
                 'Removed the output an earlier run left unfinished for ' . LogText::path($sourcePath) . ': ' . LogText::path($path),
@@ -219,7 +219,7 @@ class OutputTempPathProvider
     public function heldPathFor(string $tempPath, string $sourcePath): string
     {
         $path = dirname($tempPath) . DIRECTORY_SEPARATOR
-            . $this->nameFor($sourcePath, pathinfo($tempPath, PATHINFO_EXTENSION));
+            . $this->nameFor(dirname($tempPath), $sourcePath, pathinfo($tempPath, PATHINFO_EXTENSION));
         $this->registry->remember($path, $sourcePath)->log($this->resultHandler, __METHOD__);
 
         return $path;
@@ -253,9 +253,9 @@ class OutputTempPathProvider
      * every media folder a task has touched holds a stray directory, hidden on Samba and
      * plainly visible over NFS and on a local library.
      *
-     * `@rmdir` on a non-empty directory fails, which is the whole concurrency story: a
-     * second job staging into the same folder still has its file there, and the loser of
-     * the race does not remove it. The
+     * Only a directory that holds nothing but its `.ignore` file goes, which is the whole
+     * concurrency story: a second job staging into the same folder still has its file there,
+     * and the loser of the race does not remove it. The
      * {@see TempDirectoryNames::isOutputTempDirectory()} guard keeps this from deleting any
      * folder but a `.tmp/`.
      */
@@ -265,7 +265,7 @@ class OutputTempPathProvider
 
         $directory = dirname($path);
         if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-            @rmdir(WindowsLongPath::forPhp($directory));
+            $this->fileTransfer->removeEmptyWaitingFolder($directory);
         }
     }
 
@@ -327,26 +327,46 @@ class OutputTempPathProvider
     }
 
     /**
-     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name.
+     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name that no file
+     * or folder in `$folder` has.
      *
      * The stem's own extension is dropped rather than kept, so a source called
-     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two.
+     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two. The eight
+     * characters are drawn again while the name is taken, because an earlier output of the same
+     * file that waits in Staged Files has the same stem and extension, and a write under its name
+     * would replace a staged output that nobody can get back.
      */
-    private function nameFor(string $sourcePath, ?string $extension): string
+    private function nameFor(string $folder, string $sourcePath, ?string $extension): string
     {
         $stem = pathinfo($sourcePath, PATHINFO_FILENAME);
-        $suffix = TempDirectoryNames::uniqueSegment();
         $ext = ltrim($extension ?? pathinfo($sourcePath, PATHINFO_EXTENSION), '.');
 
-        // A source with no extension at all is rare but real, and a trailing dot would be
-        // a worse name than none.
-        return TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
+        do {
+            $suffix = $this->drawSegment();
+            // A source with no extension at all is rare but real, and a trailing dot would be
+            // a worse name than none.
+            $name = TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
+            $taken = $folder . DIRECTORY_SEPARATOR . $name;
+        } while (file_exists(WindowsLongPath::forPhp($taken)) || is_link(WindowsLongPath::forPhp($taken)));
+
+        return $name;
+    }
+
+    /**
+     * The eight hex characters of a new output's name.
+     *
+     * One of the two seams on this class, because a test cannot draw the same characters twice
+     * from {@see TempDirectoryNames::uniqueSegment()}. Production never overrides it.
+     */
+    protected function drawSegment(): string
+    {
+        return TempDirectoryNames::uniqueSegment();
     }
 
     /**
      * How much room the chosen root has left.
      *
-     * The only seam on this class. A development host has hundreds of gigabytes free, so
+     * One of the two seams on this class. A development host has hundreds of gigabytes free, so
      * the refusal below is unreachable from a test that cannot say otherwise. Production
      * never overrides it.
      */

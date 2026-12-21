@@ -56,6 +56,32 @@ final class OcrRepairsTest extends TestCase
         self::assertSame($text, OcrRepairs::repair($text, 'eng'));
     }
 
+    /**
+     * No, which Tesseract reads in a dialogue line as a backslash, a bracket, an e or an o, and a
+     * brace for its full stop, is written No in every language the OCR task reads, with the dash
+     * before it, and an equals sign that opens a line before a word is the dialogue dash, while an
+     * equals sign that pairs with another, as a lyric between two signs, stays.
+     *
+     * @return iterable<string, array{0: string, 1: string, 2: string}>
+     */
+    public static function noAndTheDialogueDash(): iterable
+    {
+        foreach (['eng', 'spa', 'fra', 'deu', 'ita', 'por', 'nld', 'swe', 'pol', 'rus', 'ell', 'kor'] as $language) {
+            yield "No in {$language}" => [$language, "= \\[e}\n- Ja.", "- No.\n- Ja."];
+            yield "No with two backslashes in {$language}" => [$language, '2 \\\\[o}', '- No.'];
+            yield "an equals sign for the dialogue dash in {$language}" => [$language, "= Ja.\n= Nee.", "- Ja.\n- Nee."];
+            yield "a lyric between two equals signs in {$language}" => [$language, '= La la la =', '= La la la ='];
+            yield "a lyric between equals signs over two lines in {$language}" => [$language, "= La la la\nla la = la", "= La la la\nla la = la"];
+        }
+    }
+
+    #[DataProvider('noAndTheDialogueDash')]
+    public function testNoAndTheDialogueDashAreRepairedInEveryLanguage(string $language, string $read, string $repaired): void
+    {
+        self::assertSame($repaired, OcrRepairs::repair($read, $language));
+        self::assertSame($repaired, OcrRepairs::repair($read, $language, true));
+    }
+
     public function testTheNoteIsRepairedInEveryLanguageAndTheEnglishRepairsOnlyInEnglish(): void
     {
         self::assertSame("♪ Que je t'aime ♪", OcrRepairs::repair("J Que je t'aime J", 'fra'));

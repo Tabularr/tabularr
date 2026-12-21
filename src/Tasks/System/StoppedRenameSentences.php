@@ -107,8 +107,8 @@ final class StoppedRenameSentences
     {
         return sprintf(
             $rename->isTrade
-                ? '%s ended while files were trading file names, and they do not have them yet, because %s. Tabularr tries again by itself: %s.'
-                : '%s ended before the subtitles and other files of a video had their new file names, and they do not have them yet, because %s. Tabularr tries again by itself: %s.',
+                ? '%s ended while files were trading file names, and the trade is not finished yet, because %s. Tabularr tries again by itself: %s.'
+                : '%s ended before the subtitles and other files of a video had their new file names, and they still have the old ones, because %s. Tabularr tries again by itself: %s.',
             $run,
             rtrim((string) $rename->why, '.'),
             self::some(array_map(static fn(string|int $before): string => basename((string) $before), array_keys($rename->videos))),

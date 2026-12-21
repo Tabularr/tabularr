@@ -6,6 +6,7 @@ namespace Tests\Unit\Core\Files;
 
 use App\Core\Files\ChunkStatus;
 use App\Core\Files\UploadStaging;
+use App\Core\Files\WaitingFolders;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use PHPUnit\Framework\TestCase;
@@ -51,6 +52,7 @@ final class UploadStagingCoverageTest extends TestCase
         $created = $subject->create($path, 2);
         self::assertTrue($created->isSuccess());
         unlink($path);
+        unlink(dirname($path) . '/' . WaitingFolders::IGNORE_FILE);
         rmdir(dirname($path));
         rmdir($folder);
         $body = $this->body('ok');

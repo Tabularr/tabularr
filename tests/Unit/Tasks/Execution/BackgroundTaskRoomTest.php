@@ -300,6 +300,73 @@ final class BackgroundTaskRoomTest extends TestCase
         self::assertFalse($room->mayStart($this->posters()));
     }
 
+    /** A server whose memory holds two tasks starts one of them beside a run that is about to start, and the run goes on. */
+    public function testAServerThatHoldsTwoStartsOneBesideAQueuedRun(): void
+    {
+        $this->memory(1280, 900);
+        $this->runs = [$this->another() => ['running' => 0, 'queued' => 1]];
+
+        self::assertTrue($this->room()->mayStart($this->posters()));
+        self::assertFalse($this->room()->mustEnd($this->posters(), 7, 'auto'));
+    }
+
+    /** With no other run at work, a task starts and goes on however little memory is free. */
+    public function testWithNoOtherRunAtWorkATaskStartsAndGoesOn(): void
+    {
+        $this->memory(1024, SettingsRegistry::TASK_WORKER_BARE_MB - 28);
+        $this->runs = [];
+
+        self::assertTrue($this->room()->mayStart($this->posters()));
+        self::assertFalse($this->room()->mustEnd($this->posters(), 7, 'auto'));
+    }
+
+    /** Where the memory cannot be read, nothing waits for a task that waited an hour, as nothing waits for memory there. */
+    public function testWhereTheMemoryCannotBeReadNoRunWaitsForATaskThatWaitedAnHour(): void
+    {
+        $this->memory(1024, 60);
+        $room = $this->room();
+        $this->runs = [$this->another() => ['running' => 1, 'queued' => 1]];
+        $this->waitFor($room, $this->posters(), SettingsRegistry::BACKGROUND_TASK_LONGEST_WAIT_SECONDS);
+        self::assertTrue($room->keepsWaiting($this->another(), ScheduledTaskLauncher::TRIGGER_SCHEDULE));
+
+        self::assertFalse($this->room($this->machine . '/absent')->keepsWaiting($this->another(), ScheduledTaskLauncher::TRIGGER_SCHEDULE));
+    }
+
+    /** A turn beside the run at work is for one of them alone, so a turn ends when another of them runs beside it too. */
+    public function testATurnEndsWhenAnotherOfThemRunsBesideIt(): void
+    {
+        $this->memory(1024, 600);
+        $room = $this->room();
+        $this->runs = [$this->another() => ['running' => 1, 'queued' => 0]];
+        $this->waitFor($room, $this->posters(), SettingsRegistry::BACKGROUND_TASK_LONGEST_WAIT_SECONDS);
+        self::assertTrue($room->mayStart($this->posters()), 'It waited an hour, so it has its turn.');
+
+        $this->runs = [$this->another() => ['running' => 1, 'queued' => 0], $this->detailed() => ['running' => 1, 'queued' => 0]];
+        self::assertTrue($this->room()->mustEnd($this->posters(), 7, 'auto'));
+    }
+
+    /** @return array<string, array{int, bool}> */
+    public static function serversThatHoldTwoAndThree(): array
+    {
+        return ['holds two' => [1280, true], 'holds three' => [1664, false]];
+    }
+
+    /**
+     * On a server whose memory holds two tasks, a run that holds the last place gives it to a run a person
+     * waits for. On one that holds three, the place it holds is not the last, so it goes on.
+     */
+    #[DataProvider('serversThatHoldTwoAndThree')]
+    public function testARunGivesOnlyTheLastPlaceToARunAPersonWaitsFor(int $megabytes, bool $ends): void
+    {
+        $speech = TaskKeys::of(ReadSpeechProfilesSystemTask::class);
+        $this->memory($megabytes, 300);
+        $this->runs = [$this->another() => ['running' => 1, 'queued' => 0], $this->posters() => ['running' => 1, 'queued' => 0]];
+        self::assertFalse($this->room()->mayStart($speech, true), 'A person waits for it.');
+
+        $this->runs = [$this->another() => ['running' => 1, 'queued' => 0]];
+        self::assertSame($ends, $this->room()->mustEnd($this->posters(), 7, 'auto'));
+    }
+
     private function waitFor(BackgroundTaskRoom $room, string $taskKey, int $seconds): void
     {
         $room->mayStart($taskKey);

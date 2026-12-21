@@ -232,9 +232,11 @@ class OutputFileReconciler
                 $fateHandled = true;
                 $renames[] = ['oldPath' => $originalPath, 'newPath' => $replacement->installedPath];
                 // The media manager still records the old path, and its library scan would make the new file a record
-                // of its own, so the new file is to have the record of the file it replaced.
-                if ($replacement->installedPath !== $originalPath) {
-                    $this->fileRecords?->keepReplaced($originalPath, $replacement->installedPath)->log($this->resultHandler, __METHOD__);
+                // of its own, so the new file is to have the record of the file it replaced. A join replaces every
+                // part, and the media manager may list another part than the first, whose path the joined file takes.
+                $laterParts = array_values(array_map(static fn(OutputFile $part): string => $part->path, array_filter($consumedOutputs, static fn(OutputFile $part): bool => $part->kind === OutputKind::TrashJoined)));
+                if ($replacement->installedPath !== $originalPath || $laterParts !== []) {
+                    $this->fileRecords?->keepReplaced($originalPath, $replacement->installedPath, $laterParts)->log($this->resultHandler, __METHOD__);
                 }
                 // A path change on the install means the file was renamed as well as
                 // rewritten. An identical path is an in-place content replacement.

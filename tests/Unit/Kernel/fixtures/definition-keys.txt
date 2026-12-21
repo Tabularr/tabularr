@@ -63,11 +63,14 @@ App\Connections\Registry\SignIn\ConnectionPasswordSignInRegistry
 App\Connections\Registry\SignIn\ConnectionSignInRegistry
 App\Connections\Servarr\Clients\ServarrFetchFailureTracker
 App\Connections\Servarr\Cover\ServarrCoverClient
+App\Connections\Servarr\Resolution\ServarrRunTitleReads
+App\Connections\Servarr\Resolution\ServarrTitleResolver
 App\Connections\Servarr\Services\LidarrFolderRescan
 App\Connections\Servarr\Services\ServarrFileRecords
 App\Connections\Servarr\Services\ServarrSyncService
 App\Connections\Servarr\Updates\LidarrUpdateProcessor
 App\Connections\Servarr\Updates\ServarrProcessor
+App\Connections\Servarr\Updates\ServarrSyncCoordinator
 App\Connections\Tdarr\TdarrQueueProbe
 App\Connections\Tmdb\TmdbAddress
 App\Connections\Tmdb\TmdbClient
@@ -447,6 +450,7 @@ App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
 App\Tasks\System\HeldFolderDuty
+App\Tasks\System\WaitingFolderIgnoreDuty
 App\Tasks\System\LibraryScanSystemTask
 App\Tasks\System\MediaServerSyncSystemTask
 App\Tasks\System\RefusedShareScanDuty

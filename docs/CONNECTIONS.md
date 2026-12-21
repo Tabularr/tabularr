@@ -789,6 +789,11 @@ An action finds its item through `ServarrTitleResolver`, from any path inside th
 The resolver has no catalog step. A title reaches its step 3 only when the sync could not
 match it by path, and a catalog read would ask the same question again.
 
+Before step 1, a run that renames the title's files may have read the item a moment ago, when it kept
+the files' records in Sonarr or Radarr, and `ServarrRunTitleReads` then answers with that read until
+the run asks for the title's library scan. MEDIA_MANAGERS.md "Files Tabularr renames keep their records" says
+why the run reads each title twice.
+
 Every write from a title acts only on an item the service holds at that title's folder, and
 `ServarrTitleHolder` answers the question. A title keeps the ID it synced, so a copy in a second
 root folder, such as one left behind when the service moved its item, holds the same ID as the

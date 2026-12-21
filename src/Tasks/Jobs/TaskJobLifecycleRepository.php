@@ -968,11 +968,15 @@ class TaskJobLifecycleRepository implements JobCancelRequests
      * Marks every file a finished run never reached as skipped. This makes the list
      * self-healing when a disposition path was missed, the worker died, or an item threw
      * before writing its result. `$terminalStatus` is the status the run ends with, and a
-     * canceled run gives those files the reason of docs/TASK_FILE_REPORTS.md "The run's file list".
+     * canceled run gives those files the reasons of docs/TASK_FILE_REPORTS.md "The run's file
+     * list": the file it was working on says it was canceled then, and the others that it never
+     * reached them. The file in work is `$fileInFlight`, which a caller reads with
+     * {@see fileInFlight()} before a write of its own that ends the job clears it, or the job's
+     * own when it is null.
      *
      * @return Result<int> Payload: number of swept files.
      */
-    public function finalizeUnresolvedJobFiles(int $jobId, string $terminalStatus): Result
+    public function finalizeUnresolvedJobFiles(int $jobId, string $terminalStatus, ?int $fileInFlight = null): Result
     {
         $canceled = $terminalStatus === JobLifecycle::Canceled->value;
 
@@ -987,7 +991,9 @@ class TaskJobLifecycleRepository implements JobCancelRequests
             }
         }
 
-        $swept = $this->jobListedFiles->resolveUnreached($jobId, $canceled ? JobListedFileRepository::CANCELED_REASON : null);
+        $swept = $canceled
+            ? $this->jobListedFiles->resolveUnreached($jobId, JobListedFileRepository::CANCELED_REASON, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, $fileInFlight ?? $this->fileInFlight($jobId))
+            : $this->jobListedFiles->resolveUnreached($jobId, null);
         // A season or title the run never reached, or left in flight, takes the state of its
         // files once they are swept, and the job counts its units again.
         if ($swept->isSuccess() && $this->reportUnits !== null) {
@@ -998,6 +1004,27 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         return $swept;
+    }
+
+    /**
+     * The media file the job's last progress write named as in work, or 0 when it named none, as
+     * after the file ended or once a write ended the job, or when the read failed. A failed read is
+     * logged, and the sweep then says of every file it sweeps that the run never reached it.
+     */
+    public function fileInFlight(int $jobId): int
+    {
+        $read = $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COALESCE(current_media_file_id, 0) FROM "jobs" WHERE id = :id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'fileInFlight',
+            LogCategory::forClass(self::class),
+        );
+        if ($read->isFailure()) {
+            $this->logger->warning(sprintf('Could not read which file task run #%d was working on, so every file it did not finish reads as not reached: %s', $jobId, $read->getMessage()), LogCategory::forClass(self::class));
+            return 0;
+        }
+
+        return max(0, $read->getValue());
     }
 
     /**
@@ -1460,6 +1487,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
     /** @return Result<int> */
     public function forceCancelFinalize(int $jobId, ?string $message = null): Result
     {
+        // The write below clears the file the run was working on, which the sweep after it names.
+        $fileInFlight = $this->fileInFlight($jobId);
         $terminalList = JobLifecycle::terminalSqlList();
         /* sql-identifier: JobLifecycle::terminalSqlList() spells its own enum cases as literals */
         $result = $this->sqliteStatementRunner->execute("UPDATE \"jobs\"
@@ -1493,7 +1522,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
         }
 
         // The killed worker never reaches its own terminal sweep, so the cancel sweeps here.
-        $swept = $this->finalizeUnresolvedJobFiles($jobId, JobLifecycle::Canceled->value);
+        $swept = $this->finalizeUnresolvedJobFiles($jobId, JobLifecycle::Canceled->value, $fileInFlight);
         if ($swept->isFailure()) {
             return $swept;
         }
@@ -1690,6 +1719,8 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                 $eventSentence = "'%s' stopped unexpectedly. Its worker process is no longer running.";
             }
 
+            // Ending the row clears the file the run was working on, which the sweep below names.
+            $fileInFlight = $this->fileInFlight($jobId);
             $markResult = $this->finishRow($jobId, $finalStatus, $message, null);
             if ($markResult->isSuccess()) {
                 $reconciled++;
@@ -1713,7 +1744,7 @@ class TaskJobLifecycleRepository implements JobCancelRequests
                     }
                 }
                 // A dead worker never reached its own terminal sweep.
-                $swept = $this->finalizeUnresolvedJobFiles($jobId, $finalStatus);
+                $swept = $this->finalizeUnresolvedJobFiles($jobId, $finalStatus, $fileInFlight);
                 if ($swept->isFailure()) {
                     $this->logger->warning(sprintf('Could not sweep the unreached files of job %d: %s', $jobId, $swept->getMessage()), LogCategory::forClass(self::class));
                 }

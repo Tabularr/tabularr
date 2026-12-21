@@ -220,8 +220,12 @@ class StagedOutputDecisions
                 'evaluated',
                 null,
                 JobFileEffect::Rejected,
-                StagedDecisionReport::rejected($row->report, $skipOnLaterRuns, $replaced)->toJson(),
+                StagedDecisionReport::rejected($row->report, $replaced)->toJson(),
             )->log($this->resultHandler, __METHOD__);
+            if ($skipOnLaterRuns) {
+                // Each run that rejected the file says it is skipped and offers Allow Again again.
+                $this->notifier->skipChanged($row->taskKey, $row->mediaFileId);
+            }
             $this->logger->info('Rejected the staged output of ' . LogText::path($row->sourcePath), LogCategory::forClass(self::CATEGORY));
             $rejected++;
         }
@@ -292,7 +296,7 @@ class StagedOutputDecisions
         $taskKey = $jobResult->getValue()->taskKey;
         $lifted = $this->stagedOutputs->allowAgain($taskKey, $mediaFileId);
         if ($lifted->isSuccess() && $lifted->getValue() > 0) {
-            $this->notifier->rejectionLifted($taskKey, $mediaFileId);
+            $this->notifier->skipChanged($taskKey, $mediaFileId);
         }
 
         return $lifted;

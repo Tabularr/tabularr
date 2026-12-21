@@ -380,12 +380,23 @@ needs anyway.
   on. `WaitingNamesAreUnreadTest` holds that every name given to a file before it is in its place starts
   with a dot or has an ending no media server reads, and
   [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) has the measurements.
+- Each `.tmp/` and each `.trading-names` folder holds an empty `.ignore` file, because Emby on Windows reads
+  a name with a dot as any other, and that file keeps Emby out of the folder. `FileTransfer::createDirectory()`
+  writes it into such a folder as it makes the folder, and into one that is there without it before a file
+  goes in, where Tabularr may write. `WaitingFolders` owns the file: `removeIfEmpty()` takes it and then the
+  folder when it is the only entry, so every removal of an emptied waiting folder goes through it, and a
+  folder that holds anything else, a person's file included, stays with its file.
+  `WaitingFolderIgnoreDuty` gives the folders of the files that wait in Staged Files and of the unfinished
+  trades of names their file once each time the background runner starts, and the scan's sweep of a
+  `.tmp/` it walks does the same, so a folder an older version made gets one after an update.
 - An output that was waiting before an update keeps the name it had, which every row and ledger names
   in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` knows both
   names, and so do the sweeps.
 - The real extension stays last, because ffmpeg reads the container off the name. The eight
   random hex characters mark a file nobody meant to keep. At least one is a letter, so a date of
-  eight digits is never read as one.
+  eight digits is never read as one. `OutputTempPathProvider` draws the eight again while a file or
+  folder of the drawn name is in the folder, because two outputs of one file that drew the same eight
+  would otherwise share a path, and the later one would replace the earlier one that waits in Staged Files.
 - Files that wait while files trade names have a waiting name too, in a hidden folder beside their video, whose name
   `TempDirectoryNames::tradingNamesFolder()` gives and `isInTradingNamesFolder()` knows, and which no
   scan enters. No sweep touches it, because each file in it is the only copy. Finish Stopped Renames
@@ -557,7 +568,9 @@ second record is two installs clobbering each other and fails.
   be lost between the processor and the database. A replacement at another path also has
   `KeptFileRecords::keepReplaced()` write down what Sonarr, Radarr, or Lidarr records for the
   original, so the new file gets that record after the manager's library scan, as
-  [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md) "Files Tabularr renames keep their records" says.
+  [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md) "Files Tabularr renames keep their records" says. A
+  joined file names every part, which its `TrashJoined` outputs list, so it gets the record of the
+  first part the manager lists, even where it keeps the first part's own name.
 - Move, Trash, Add, and their kin are declared by the task as `OutputKind` outputs, because the
   destination is something the task knows. A declared Move or Add path missing from disk fails
   the item.
@@ -680,7 +693,8 @@ and the development machine never opens a guest's database.
    the source whole, at its path or in the trash, at its original size.
 2. No staging residue. A file anywhere under the library root whose name ends in eight hex
    characters, with or without an extension after them, fails the cell, and so does a `.tmp/`
-   that is not empty. An empty `.tmp/` is reported as `residue=empty-.tmp` and passes.
+   that holds anything but its `.ignore` file. A `.tmp/` that holds only that file is reported as
+   `residue=empty-.tmp` and passes.
 3. The identity chain is unchanged. The counts of `media_titles`, `media_volumes`,
    `media_entries`, and `media_items` match the counts taken before the task. An import must
    change them. Cell 12 also reads them when the first byte is staged and

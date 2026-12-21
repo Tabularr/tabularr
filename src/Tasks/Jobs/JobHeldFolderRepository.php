@@ -14,6 +14,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Owed\OwedWorkLedger;
 use App\Library\Scanner\RunHeldFolders;
 use App\Library\ValueObjects\LeftFolder;
 use App\Tasks\Execution\TaskRegistry;
@@ -147,14 +148,19 @@ class JobHeldFolderRepository implements RunHeldFolders
 
     /**
      * The runs that are over, or that released a folder, whose rows are still here, as after a worker
-     * was killed or the computer restarted.
+     * was killed or the computer restarted, and the runs that are over and still owe Sonarr and Radarr
+     * the titles they moved whole, see {@see \App\Tasks\System\StoppedMoveTitles}, also when no folder
+     * of theirs is held any more.
      *
      * @return Result<list<int>>
      */
     public function runsToSettle(): Result
     {
         $runs = $this->runner->fetchColumnList(
-            "SELECT DISTINCT h.job_id FROM job_held_folders h JOIN jobs j ON j.id = h.job_id WHERE j.status <> 'running'",
+            "SELECT h.job_id FROM job_held_folders h JOIN jobs j ON j.id = h.job_id WHERE j.status <> 'running'
+             UNION
+             SELECT o.subject_id FROM scan_owed_work_items o JOIN jobs j ON j.id = o.subject_id
+             WHERE o.reason = '" . OwedWorkLedger::STOPPED_MOVE . "' AND j.status <> 'running'",
             [],
             'runs with folders to settle',
             LogCategory::forClass(self::class),
