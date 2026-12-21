@@ -2682,9 +2682,22 @@ old file's line, as an upgrade does, and a new copy of an episode whose every co
 a line of its own after one read of the place's lines, however many copies the place holds. The record
 is emptied when the walk ends, however it ends.
 
+The record also holds the folders and files the scan covers and the pieces its walk has not read yet.
+A new file of a title whose folder the walk has not read whole, because a later piece holds part of it
+or because the scan covers only some of its folders, is held and written after the last piece, the
+videos and songs first and then their side files, as each piece writes its own. By then every live
+file of the title in the scan's folders is either read or recorded gone, so the new file continues the
+line of the file it replaced wherever in the title that file was. A full scan asks the disk about no
+file for it, and a narrowed scan, such as one the folder watcher starts, asks the disk only about the
+live files of the new file's place outside its folders. A held file has no row until then, so no page
+shows it on a line it would leave, and a scan that stops before its last piece leaves it for the next
+scan, which finds it new.
+
 It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it reads nothing a scan did not
-read, because the walk and the piece's live rows are read already, and it marks nothing earlier,
-because the gone files are still marked at the scan's end.
+read, because the walk and the piece's live rows are read already, and the disk is asked only about
+the live files of a new file's own place outside a narrowed scan's folders, which scales with the
+copies of that one file and not with the library. It marks nothing earlier, because the gone files are
+still marked at the scan's end.
 
 ## A scan leaves a running move alone
 
