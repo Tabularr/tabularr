@@ -304,6 +304,34 @@ final class LibrariesAndConnectionsStartTest extends TestCase
     }
 
     /**
+     * A config.json from a version with two stores whose blocks name no library and no connection
+     * leaves a new database empty, so the move writes no copy from it, and the copy's libraries and
+     * connections go into the new database whole.
+     */
+    public function testAMoveThatImportsNothingLeavesTheCopyToTheNewDatabase(): void
+    {
+        $this->writeConfig(4, [], []);
+        file_put_contents($this->copyPath(), json_encode([
+            'format'      => LibrariesAndConnectionsCopy::FORMAT,
+            'connections' => $this->connections(),
+            'libraries'   => $this->libraries(['Movies', 'Shows']),
+        ], JSON_THROW_ON_ERROR));
+        $this->open();
+
+        $started = $this->start()->run();
+
+        self::assertTrue($started->isSuccess(), $started->getMessage());
+        self::assertSame(['movies', 'shows'], $this->liveLibraries());
+        self::assertSame(['plex', 'radarr'], $this->liveConnections());
+        $copy = $this->readJson($this->copyPath());
+        self::assertSame(['movies', 'shows'], array_column(is_array($copy['libraries'] ?? null) ? $copy['libraries'] : [], 'id'));
+        self::assertSame(['plex', 'radarr'], $this->sortedKeys($copy['connections'] ?? null));
+        $config = $this->readJson($this->root . '/config.json');
+        self::assertSame(5, $config['schema_version'] ?? null);
+        self::assertArrayNotHasKey('libraries', $config);
+    }
+
+    /**
      * A database that holds a removed library is not new, so the copy is not imported into it,
      * because the person removed that library from this database.
      */
