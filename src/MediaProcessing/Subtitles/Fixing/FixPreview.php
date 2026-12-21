@@ -22,6 +22,11 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * Clean preview, then SubFixer on the cleaned text with the task's options. It never reads
  * or writes a file. `FixPreviewTest` holds the After text equal to the bytes the task writes.
  *
+ * A WebVTT file is read as the task reads it: the clean and the fixer read an SRT copy of its cues,
+ * which {@see WebVttWriteBack} makes, Before and After are the cues of that copy, and the After text
+ * is the fixed cues written back as WebVTT with the header, the notes, and the cue settings the task
+ * keeps, so the preview and the task write the same bytes.
+ *
  * Before is the source as the cue table reads it. Each cue SubFixer parsed is matched to a
  * Before cue by its times and visible text, or by time overlap when the two parsers read its
  * text differently. A Before cue the clean kept with new text, as a text correction leaves
@@ -38,12 +43,16 @@ use App\MediaProcessing\Subtitles\SubtitleLayout;
  * was skipped and the fix still ran. `timeAligned` counts the cues matched by overlap.
  * `thresholdRemovals` holds each cue the clean removed with a score of exactly the Removal Score
  * Threshold, which Wait When Unsure holds a fix for, as it holds a clean, and `purgeThreshold` is
- * that threshold.
+ * that threshold. `srtText` is the fixed cues as SRT, which for a WebVTT file are the cues alone,
+ * before they are written back.
  *
  * @phpstan-type FixPreviewData array{before: CueList, after: CueList, afterText: string, srtText: string, wouldWrite: bool, refused: string, cleanSkipped: string, groups: list<FixPreviewGroup>, kindCounts: array<string, int>, timeAligned: int, thresholdRemovals: list<array{at: float, text: string, track: string}>, purgeThreshold: int}
  */
 final readonly class FixPreview
 {
+    /** The refusal of a subtitle in a format the task does not fix. */
+    public const string NOT_SRT_OR_WEBVTT = 'The subtitle must be an SRT or WebVTT file.';
+
     /** The task's refusal to write an empty subtitle, as the preview states it. */
     public const string REFUSED_EMPTY = 'The fix would leave an empty subtitle.';
 
@@ -67,11 +76,17 @@ final readonly class FixPreview
      */
     public function fromText(string $text, string $name, array $taskOptions = [], bool $noOverlaps = false, ?CueHolds $holds = null): Result
     {
-        if (strtolower(pathinfo($name, PATHINFO_EXTENSION)) !== 'srt') {
-            return Result::invalidFileExtensionFailure('The subtitle must be an SRT file.')->withCategory(LogCategory::forClass(self::class));
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if ($extension !== 'srt' && $extension !== 'vtt') {
+            return Result::invalidFileExtensionFailure(self::NOT_SRT_OR_WEBVTT)->withCategory(LogCategory::forClass(self::class));
         }
+        // The clean and the fixer read SRT, so a WebVTT file is read as an SRT copy of its cues, under
+        // its own name with the extension of the copy, which keeps the language the name claims.
+        $webVtt = $extension === 'vtt' ? WebVttWriteBack::of(SubtitleLayout::asUtf8($text), true) : null;
+        $source = $webVtt?->cuesAsSrt() ?? $text;
+        $runName = $webVtt === null ? $name : substr($name, 0, -strlen($extension)) . 'srt';
 
-        $read = $this->cueLoader->fromText($text, 'srt', $name);
+        $read = $this->cueLoader->fromText($source, 'srt', $runName);
         if ($read->isFailure()) {
             return $read;
         }
@@ -80,7 +95,7 @@ final readonly class FixPreview
         // A held cue is left out of the run and put back in its output, so the run reads the
         // other cues alone, and each offset of what it reads names its Before cue.
         $held = HeldCueSplice::held($before, $holds ?? new CueHolds());
-        $runText = $text;
+        $runText = $source;
         $runBefore = $before;
         $offsets = array_keys($before->cues);
         if ($held !== []) {
@@ -95,7 +110,7 @@ final readonly class FixPreview
         $cleanSkipped = '';
         $thresholdRemovals = [];
         if ($this->mapper->cleansFirst($taskOptions)) {
-            $clean = $this->cleanPreview->fromText($runText, $name, $this->mapper->cleaningOptions($taskOptions));
+            $clean = $this->cleanPreview->fromText($runText, $runName, $this->mapper->cleaningOptions($taskOptions));
             if ($clean->isFailure()) {
                 return Result::commandFailure('Subtitle cleaning failed: ' . $clean->getMessage())
                     ->withCategory(LogCategory::forClass(self::class))->withCause($clean)->log($this->resultHandler, __METHOD__);
@@ -118,7 +133,7 @@ final readonly class FixPreview
         $flags = $this->mapper->map($taskOptions);
         $flags->NO_OVERLAPS_ENABLED = $noOverlaps;
         $textBeforeClean = $fixInput === $runText ? null : implode("\n", array_map(static fn(Cue $cue): string => $cue->text, $runBefore->cues));
-        $fixed = $this->runner->fixText($fixInput, $name, $flags, $textBeforeClean);
+        $fixed = $this->runner->fixText($fixInput, $runName, $flags, $textBeforeClean);
         if ($fixed->isFailure()) {
             return $fixed;
         }
@@ -133,7 +148,7 @@ final readonly class FixPreview
         }
         $refusal = CueLossGuard::refusal($before->count(), $outputCount);
         if ($refusal !== null) {
-            return Result::successWithArray(self::data($before, $before, $text, $text, false, $refusal, $cleanSkipped, [], 0));
+            return Result::successWithArray(self::data($before, $before, $text, $source, false, $refusal, $cleanSkipped, [], 0));
         }
 
         $after = new CueList(array_map(
@@ -145,18 +160,19 @@ final readonly class FixPreview
 
         // The task leaves a subtitle whose every cue stays as it was, as it does here.
         $cleanedNothing = $cleaned === [] && $corrected === [] && $fixInput === $runText;
-        // The task writes the fixed text with the original's encoding, byte order mark, and line
-        // endings. The preview shows that text in UTF-8, and it decides whether the task writes
-        // by comparing the bytes the task writes with the original's.
+        // The task writes the fixed text, a WebVTT file's as WebVTT again, with the original's
+        // encoding, byte order mark, and line endings. The preview shows that text in UTF-8, and it
+        // decides whether the task writes by comparing the bytes the task writes with the original's.
+        $written = $webVtt?->withCues($srtText) ?? $srtText;
         $layout = SubtitleLayout::of($text);
-        $afterText = $layout->applyTo($srtText);
+        $afterText = $layout->applyTo($written);
 
         return Result::successWithArray(self::data(
             $before,
             $after,
             $afterText,
             $srtText,
-            $layout->bytesFor($srtText) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
+            $layout->bytesFor($written) !== $text && !($cleanedNothing && $provenance->changesNoCue($text)),
             '',
             $cleanSkipped,
             $groups,

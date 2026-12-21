@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Core\Diagnostics;
 
 /**
- * What a memory reading counted. The three are not interchangeable, and a total is only as
+ * What a memory reading counted. The four are not interchangeable, and a total is only as
  * trustworthy as its weakest member, which {@see AppMemorySnapshot::$metric} records.
  *
- * {@see rank()} orders them by accuracy, with Pss above Rss above PhpArena.
+ * {@see rank()} orders them by accuracy, with Pss first, then Footprint, Rss, and PhpArena.
  */
 enum MemoryMetric: string
 {
@@ -23,8 +23,18 @@ enum MemoryMetric: string
     case Pss = 'pss';
 
     /**
-     * The resident set size, from `/proc/<pid>/status` VmRSS on Linux and `Win32_Process`'s
-     * WorkingSetSize on Windows.
+     * The physical footprint on macOS, from {@see MacOsProcessFootprint}, which is the figure
+     * Activity Monitor shows as Memory.
+     *
+     * It counts what a process holds of its own, compressed and swapped pages included, and no
+     * page of a file it shares with another process, so footprints can be added up as PSS can. It
+     * ranks below PSS because a page of memory that two processes share counts in each.
+     */
+    case Footprint = 'footprint';
+
+    /**
+     * The resident set size, from `/proc/<pid>/status` VmRSS on Linux, `Win32_Process`'s
+     * WorkingSetSize on Windows, and `ps` on macOS for a process whose footprint it refuses.
      *
      * Every resident page counts in full, so summing across processes double-counts whatever
      * they share, typically by the tens of MB the PHP binary and libc occupy in each process.
@@ -37,7 +47,7 @@ enum MemoryMetric: string
     /**
      * PHP's own `memory_get_usage(true)`, which is the emalloc arena of one PHP thread.
      *
-     * It is the weakest of the three and the reason this enum exists. It excludes opcache,
+     * It is the weakest of the four and the reason this enum exists. It excludes opcache,
      * extension allocations including SQLite's page cache, and the host process, and it
      * never shrinks once grown. It is reported only when no operating-system interface could
      * be read, neither `/proc` nor the Win32 process table, and it is never the metric in
@@ -49,18 +59,20 @@ enum MemoryMetric: string
     public function rank(): int
     {
         return match ($this) {
-            self::Pss      => 3,
-            self::Rss      => 2,
-            self::PhpArena => 1,
+            self::Pss       => 4,
+            self::Footprint => 3,
+            self::Rss       => 2,
+            self::PhpArena  => 1,
         };
     }
 
     public function label(): string
     {
         return match ($this) {
-            self::Pss      => 'PSS (shared pages counted once)',
-            self::Rss      => 'RSS (shared pages counted per process)',
-            self::PhpArena => 'PHP arena (this process only)',
+            self::Pss       => 'PSS (shared pages counted once)',
+            self::Footprint => 'physical footprint (the figure Activity Monitor shows)',
+            self::Rss       => 'RSS (shared pages counted per process)',
+            self::PhpArena  => 'PHP arena (this process only)',
         };
     }
 
@@ -75,9 +87,9 @@ enum MemoryMetric: string
     public function caveat(): string
     {
         return match ($this) {
-            self::Pss      => '',
-            self::Rss      => 'This total may be high because shared memory is counted once per process.',
-            self::PhpArena => 'This process only. The host process table could not be read, so nothing else can be measured.',
+            self::Pss, self::Footprint => '',
+            self::Rss                  => 'This total may be high because shared memory is counted once per process.',
+            self::PhpArena             => 'This process only. The host process table could not be read, so nothing else can be measured.',
         };
     }
 }

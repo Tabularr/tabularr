@@ -27,6 +27,7 @@ declare(strict_types=1);
  * @param string $notesUrl         The release's notes, or the website's changelog when the feed gave none.
  * @param string $error            Why the last check failed, "" otherwise.
  * @param string $refusal          Why Setup did not install the last update, "" otherwise.
+ * @param OldMacApp|null $oldMacApp The earlier version of the Mac app that an update could not delete.
  * @param bool   $canApply         Whether the one-click button can work here.
  * @param bool   $throughTray      Whether a person signed in to Windows allows the installer at the tray icon.
  * @param string $installSentence  What Install Update does on this installation, '' where it hands the file over.
@@ -45,8 +46,10 @@ declare(strict_types=1);
  */
 
 use App\Core\Utils\Cast;
+use App\Core\Utils\SettingsPath;
 use App\Scheduling\Models\Schedule;
 use App\Tools\Provisioning\InstallInstruction;
+use App\Updates\OldMacApp;
 use App\Web\Config\Icon;
 use App\Web\Config\SettingsDestination;
 use App\Web\Help\HelpSubject;
@@ -66,6 +69,7 @@ $checkedAt = Cast::toString($checkedAt ?? '');
 $notesUrl = Cast::toString($notesUrl ?? '');
 $error = Cast::toString($error ?? '');
 $refusal = Cast::toString($refusal ?? '');
+$oldMacApp = ($oldMacApp ?? null) instanceof OldMacApp ? $oldMacApp : null;
 $canApply = !empty($canApply ?? false);
 $throughTray = !empty($throughTray ?? false);
 $installSentence = Cast::toString($installSentence ?? '');
@@ -207,14 +211,34 @@ $releaseNotes = $notesUrl !== ''
             </dd>
         </div>
 
-        <?php if ($refusal !== ''): ?>
-            <?php
-            // It outlives the run that failed, because Setup may stop the app before it
-            // refuses, and the app starts again with no run to say so.
-            ?>
+        <?php if ($refusal !== '' || $oldMacApp !== null): ?>
             <div class="settings-fact">
                 <dt class="settings-fact-key">Last Update</dt>
-                <dd class="settings-fact-value"><span class="settings-fact-caption settings-row-desc--warn"><?= ViewEscape::escape($refusal) ?></span></dd>
+                <dd class="settings-fact-value">
+                    <?php if ($refusal !== ''): ?>
+                        <?php
+                        // It outlives the run that failed, because Setup may stop the app before it
+                        // refuses, and the app starts again with no run to say so.
+                        ?>
+                        <span class="settings-fact-caption settings-row-desc--warn"><?= ViewEscape::escape($refusal) ?></span>
+                    <?php endif; ?>
+                    <?php if ($oldMacApp !== null): ?>
+                        <?php // No refusal: the update worked, and this is read from the disk, so it goes once the folder does.?>
+                        <div class="settings-fact-caption status-old-app" data-old-mac-app>
+                            <p>Tabularr was updated, but the old version, <?= ViewEscape::escape($oldMacApp->version) ?>, could not be deleted, because another account on this Mac installed it. It is still in <?= $oldMacApp->parent === '/Applications' ? 'the Applications folder' : '<code>' . ViewEscape::shownPath($oldMacApp->parent) . '</code>' ?> as the hidden folder <code><?= ViewEscape::name($oldMacApp->name) ?></code>, which Tabularr does not use. To delete it on the Mac:</p>
+                            <ol class="status-old-app__steps">
+                                <?php if ($oldMacApp->parent === '/Applications'): ?>
+                                    <li>Click the desktop, and then choose <?= OptionName::html(SettingsPath::of('Go', 'Applications')) ?> in the menus at the top of the screen.</li>
+                                <?php else: ?>
+                                    <li>Click the desktop, choose <?= OptionName::html(SettingsPath::of('Go', 'Go to Folder')) ?> in the menus at the top of the screen, type <code><?= ViewEscape::shownPath($oldMacApp->parent) ?></code>, and press Return.</li>
+                                <?php endif; ?>
+                                <li>Press Cmd+Shift+Period, which shows hidden folders.</li>
+                                <li>Drag <code><?= ViewEscape::name($oldMacApp->name) ?></code> to the Trash. The Mac asks for the name and password of an administrator.</li>
+                                <li>Press Cmd+Shift+Period again, which hides them.</li>
+                            </ol>
+                        </div>
+                    <?php endif; ?>
+                </dd>
             </div>
         <?php endif; ?>
     </dl>

@@ -30,7 +30,7 @@ Open {page:Settings.Security} and choose *New Token* under *API Tokens*. Name it
 
 In Homarr, open the account menu at the top right and choose Management, then Custom widgets, and choose Create.
 
-1. Open Advanced raw manifest, select everything in it with Ctrl+A, and paste the block below in its place, with the address from [Choose the address](#choose-the-address) in `baseUrl`.
+1. Open Advanced raw manifest, select everything in it with Ctrl+A, or Cmd+A on a Mac, and paste the block below in its place, with the address from [Choose the address](#choose-the-address) in `baseUrl`.
 2. Under API sources and credentials, paste your token into API key or token. The block says to send it as a bearer token, and Homarr keeps it apart from the block.
 3. Choose Test and preview. The preview shows the tile with your own numbers.
 4. Choose Create.

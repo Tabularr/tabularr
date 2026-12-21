@@ -1008,11 +1008,11 @@ services:
                 # Tool provisioning and updates: a downloaded artifact is activated by
                 # renaming a staging directory over the target, which is what makes an
                 # install atomic to a reader.
-                - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
                 # A checked Tesseract model is renamed from staging into the models folder, so
                 # Tesseract never reads half of one.
                 - App\Tools\Provisioning\OcrModelInstaller
+                - App\Tools\Provisioning\UnfinishedDownloads
                 - App\Updates\UpdateInstaller
                 # The update request is renamed into place in the service's own runtime folder,
                 # so the root updater never reads half of one. It moves no media.
@@ -1178,6 +1178,7 @@ services:
                 - App\Tools\Provisioning\CurlToolDownloader
                 - App\Tools\Provisioning\ToolInstaller
                 - App\Tools\Provisioning\OcrModelInstaller
+                - App\Tools\Provisioning\UnfinishedDownloads
                 - App\Updates\UpdateInstaller
                 # The update request in /run/tabularr, which only root reads.
                 - App\Updates\LinuxRootUpdate

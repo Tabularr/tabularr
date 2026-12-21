@@ -76,6 +76,11 @@ pub fn bundled_program() -> Option<PathBuf> {
     program.join(AGENT_SCRIPT).is_file().then_some(program)
 }
 
+/// The `Tabularr.app` this process runs from, when it carries a Server.
+pub fn this_app() -> Option<PathBuf> {
+    bundled_program()?.ancestors().nth(3).map(Path::to_path_buf)
+}
+
 /// `Contents/Resources/server` for an executable in `Contents/MacOS`.
 pub fn program_beside(exe: &Path) -> Option<PathBuf> {
     let contents = exe.parent()?.parent()?;

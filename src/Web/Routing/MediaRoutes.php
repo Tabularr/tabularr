@@ -19,6 +19,7 @@ use App\Web\Controllers\TitleHistoryController;
 use App\Web\Controllers\ValueCatalogController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\Files\CurrentFile;
 use App\Web\Setup\NewInstallLanding;
 
 final class MediaRoutes
@@ -39,6 +40,7 @@ final class MediaRoutes
         PresetBrowserController $presetBrowserController,
         PresetFlowController $presetFlowController,
         NewInstallLanding $newInstallLanding,
+        CurrentFile $current,
     ): void {
         // A new install's home page is Setup's Welcome, and /media always opens the table.
         $router->get('/', fn(Request $request): Response => $newInstallLanding->redirect($request) ?? $controller->index($request));
@@ -83,8 +85,9 @@ final class MediaRoutes
         $router->get('/ui/media/ids-in-range', fn(Request $request): Response => $controller->idsInRange($request));
         $router->post('/ui/media/selection/summary', fn(Request $request): Response => $controller->selectionSummary($request));
         $router->post('/ui/media/selection/task-files', fn(Request $request): Response => $controller->selectionTaskFiles($request));
-        $router->getWithPostedQuery('/partials/ctx-dialog/trash', fn(Request $request): Response => $selectionTrashController->dialog($request), '/partials/ctx-dialog/trash/open');
-        $router->post('/partials/ctx-dialog/trash', fn(Request $request): Response => $selectionTrashController->submit($request));
+        // The Delete dialog deletes the file that took the place of one a run replaced.
+        $router->getWithPostedQuery('/partials/ctx-dialog/trash', fn(Request $request): Response => $selectionTrashController->dialog($current->selected($request, 'files')), '/partials/ctx-dialog/trash/open');
+        $router->post('/partials/ctx-dialog/trash', fn(Request $request): Response => $selectionTrashController->submit($current->posted($request, 'files')));
         $router->post('/ui/media/selection/paths', fn(Request $request): Response => $controller->selectionPaths($request));
         $router->post('/ui/media/copy-values', fn(Request $request): Response => $mediaDetailController->copyValues($request));
         $router->post('/partials/media-selection/files', fn(Request $request): Response => $mediaDetailController->selectionFilesPanel($request));

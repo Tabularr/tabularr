@@ -182,6 +182,8 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
     if ($stagedNoun !== ''): ?>
         <span class="sm-foot-note"><?= Icon::StatusInfo->html() ?> <span><?php include __DIR__ . '/_staged-output-note.php'; ?></span></span>
     <?php endif; ?>
+    <?php // The Edit step's Save is pressed by Ctrl+S, the key of a builder's Save, through app/builder-keys.
+    $savesByKey = $step['action'] === 'edit'; ?>
     <div class="modal-footer__actions">
         <?php $afterOptionsFileUse = $step['action'] !== 'upload';
         // The panel's own options are the action's, and these are the run's.
@@ -192,6 +194,6 @@ $uploadPlan = $step['action'] === 'upload' ? ViewEscape::jsonAttribute($step['up
         // rewrites the video and moves the original there. Either run refuses when the trash
         // cannot take the file.
         ?>
-        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--danger' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
+        <button type="button" class="btn <?= $step['action'] === 'trash' ? 'btn--danger' : 'btn--primary' ?>" data-action="subtitles.apply" data-apply-count="<?= (int) $step['applyCount'] ?>"<?= $savesByKey ? ' data-builder-command="save" data-tooltip="Saves the edits of the cues."' : '' ?><?= $step['applyCount'] === 0 ? ' disabled' : '' ?>><?= $step['action'] === 'trash' ? Icon::DeleteItem->html() : Icon::ActionApply->html() ?> <?= ViewEscape::escape($step['applyLabel']) ?></button>
     </div>
 </div>

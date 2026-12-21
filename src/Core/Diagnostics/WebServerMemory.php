@@ -18,8 +18,9 @@ use App\Core\Process\ProcessBootLatch;
  * that marker when it logs its startup banner. On Linux the figure is the process's proportional
  * set size from `/proc/<pid>/smaps_rollup`, which a process of the same user may read, and on
  * Windows it is the working set of the FrankenPHP process that runs the server with this data
- * root's Caddyfile, through {@see Kernel32ProcessTable} in production. On macOS there is no `/proc` to read, so
- * the figure is null and the caller says it is unknown.
+ * root's Caddyfile, through {@see Kernel32ProcessTable} in production. On macOS it is the
+ * process's physical footprint, which {@see ProcessMemoryReader} reads where there is no `/proc`.
+ * A process that cannot be read gives null, and the caller says its memory is unknown.
  */
 class WebServerMemory
 {

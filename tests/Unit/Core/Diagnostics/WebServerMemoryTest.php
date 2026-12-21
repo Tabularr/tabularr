@@ -49,6 +49,21 @@ final class WebServerMemoryTest extends TestCase
         self::assertNull($this->memory($root)->read(), 'A process that has ended has no memory to read.');
     }
 
+    /** A Mac has no `/proc`, so the process the latch names is read as its physical footprint. */
+    public function testOnAMacItReadsTheFootprintOfTheProcessTheLatchNames(): void
+    {
+        $root = $this->createTemporaryDirectory('web-server-memory');
+        file_put_contents($root . '/boot-banner.pid', '4242');
+        $footprints = [4242 => 171 * 1048576];
+        $reader = new ProcessMemoryReader($root . '/proc', static fn(int $pid): ?int => $footprints[$pid] ?? null);
+        $memory = new WebServerMemory(new ProcessBootLatch($root . '/boot-banner.pid'), $reader, new Kernel32ProcessTable(HostPlatform::MacOs), HostPlatform::MacOs);
+
+        self::assertSame(['bytes' => 171 * 1048576, 'metric' => MemoryMetric::Footprint], $memory->read());
+
+        file_put_contents($root . '/boot-banner.pid', '4243');
+        self::assertNull($memory->read(), 'A process the Mac does not let this one read stays unknown.');
+    }
+
     /**
      * On Windows the web server is the FrankenPHP process that serves this data root's Caddyfile,
      * because a computer can run a second Tabularr beside it, and a data root's folder may hold a

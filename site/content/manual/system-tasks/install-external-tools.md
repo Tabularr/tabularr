@@ -24,7 +24,7 @@ Most tasks refuse to start without FFmpeg, MediaInfo, or MKVToolNix, and finding
 <!-- task:summary 34c8eda0 -->
 
 1. It takes the named package, or every package when none is named.
-2. It downloads the version Tabularr is built for, from the tool's official source.
+2. It downloads the version Tabularr is built for, from the tool's official source, or goes on with a download that stopped earlier, and checks the whole file against the hash Tabularr knows.
 3. It unpacks it into Tabularr's data folder, with the bundled 7-Zip on Windows and the system's `tar` on Linux and macOS, and makes it the copy Tabularr uses. The speech language model keeps the two programs it runs from sherpa-onnx's archive, which holds many more, and downloads its two models beside them.
 4. It tells the rest of Tabularr, so tasks can use the tool straight away.
 
@@ -63,6 +63,10 @@ It has no schedule.
 ### Empty does not always mean all three
 
 With no package named, a tool already on your system is left as it is, so the run may install fewer than three. dovi_tool and the speech language model are never part of it.
+
+### A download that stops is not lost
+
+When the connection drops, you stop the run, or Tabularr or the computer restarts, what was downloaded stays. The tool's line on {page:Settings.Tools} says how much that is, and the next *Install* goes on from there. A slow download is never stopped for being slow, because the task has no time limit of its own, and one that stands still for a minute ends the run. When a download server cannot go on with a file, the file is downloaded from its start. Tabularr deletes a download that nobody goes on with after two weeks.
 
 ### The speech language model needs bzip2 on Linux
 

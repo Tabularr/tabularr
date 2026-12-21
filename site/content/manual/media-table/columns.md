@@ -114,7 +114,7 @@ The checkbox at the start of a row turns the column off without removing it, and
 
 The *Name* field at the top of the builder names the preset, and the *Description* field beside it holds a sentence that says what the preset is for. With {setting:ui.preset_menu_descriptions} at *Automatic*, which it is unless you change it, the *Columns* menu and the builder's *Preset* menu show the description when you point at the preset, and the cards of *Templates* show it under the name. It takes up to 400 characters, and it stays with the preset in *Duplicate Preset*, *Save as New*, *Export*, *Import*, and a settings file. A preset that *Import Template* or *Customize* makes from a template starts with the template's description.
 
-*Save* keeps the changes and leaves the builder open, and *Save & Close* keeps them and closes it. Ctrl+S and Ctrl+Enter do the same from the keyboard. *Delete Preset* removes the preset, and can't be undone. A tab or tag workspace that uses it goes back to your default columns. Your libraries aren't affected.
+*Save* keeps the changes and leaves the builder open, and *Save & Close* keeps them and closes it. Ctrl+S and Ctrl+Enter do the same from the keyboard, with Cmd in place of Ctrl on a Mac. *Delete Preset* removes the preset, and can't be undone. A tab or tag workspace that uses it goes back to your default columns. Your libraries aren't affected.
 
 ## Sources and fields
 
