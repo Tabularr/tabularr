@@ -27,6 +27,9 @@ final class InstallTextsFollowTheCodeTest extends TestCase
 
     private const string LINUX_DATA = '/var/lib/tabularr';
 
+    /** Where a removal copies the script that deletes what Tabularr stored in the data root. */
+    private const string DELETE_SCRIPT = '/var/lib/tabularr-removed/delete-data-root.sh';
+
     /** The four texts a store or a package manager shows before anything is installed. */
     private const array DESCRIPTIONS = [
         'deploy/debian/control',
@@ -215,15 +218,36 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         }
     }
 
-    /** Removal names the folder the package keeps and the command that deletes it, and runs nothing of the kind. */
+    /**
+     * Removal names the folder the package keeps and the command that deletes only what Tabularr made
+     * there, and runs nothing of the kind. The command runs the deletion script, which the removal
+     * copies out of the program folder before its files go, and which an install deletes again.
+     */
     public function testRemovalNamesTheFolderItKeepsAndDeletesNothing(): void
     {
+        self::assertFileExists(dirname(__DIR__, 3) . '/deploy/linux/delete-data-root.sh');
+        self::assertStringContainsString('REMOVED_COPY=' . self::DELETE_SCRIPT . "\n", $this->read('deploy/linux/delete-data-root.sh'));
         foreach (['deploy/debian/postrm', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install'] as $file) {
             $script = $this->read($file);
             self::assertStringContainsString('DATA_ROOT=' . self::LINUX_DATA, $script, $file);
-            self::assertStringContainsString('echo "    sudo rm -r $DATA_ROOT"', $script, $file);
+            self::assertStringContainsString('DELETE_SCRIPT=' . self::DELETE_SCRIPT . "\n", $script, $file);
+            self::assertStringContainsString('echo "    sudo bash $DELETE_SCRIPT"', $script, $file);
+            self::assertStringNotContainsString('rm -r $DATA_ROOT', $script, $file);
             self::assertDoesNotMatchRegularExpression('~^\s*(?:sudo )?rm [^\n]*\$DATA_ROOT~m', $script, $file);
         }
+
+        $copy = 'install -m 0644 /opt/tabularr/deploy/linux/delete-data-root.sh ' . self::DELETE_SCRIPT . ' || true';
+        self::assertMatchesRegularExpression('~remove \| deconfigure\).*?if \[ "\$1" = remove \] .*?' . preg_quote($copy, '~') . '.*?;;\nupgrade~s', $this->read('deploy/debian/prerm'));
+        $spec = $this->read('deploy/rpm/tabularr.spec');
+        $erase = substr($spec, (int) strpos($spec, "\n%preun\n"), (int) strpos($spec, "\n%postun\n") - (int) strpos($spec, "\n%preun\n"));
+        self::assertGreaterThan(strpos($erase, 'exit 0'), strpos($erase, $copy), 'The copy is made on a real erase, after the upgrade branch has left.');
+        $arch = $this->read('deploy/arch/tabularr.install');
+        self::assertMatchesRegularExpression('~pre_remove\(\) \{.*?install -m 0644 "\$APP_DIR/deploy/linux/delete-data-root\.sh" "\$DELETE_SCRIPT" \|\| true.*?\n\}~s', $arch);
+
+        self::assertStringContainsString("configure | abort-remove) rm -rf /var/lib/tabularr-removed ;;", $this->read('deploy/debian/postinst'));
+        self::assertStringContainsString("\nrm -rf /var/lib/tabularr-removed\n", substr($spec, (int) strpos($spec, "\n%post\n"), 4000));
+        // post_install and post_upgrade both start with tabularr_configure.
+        self::assertMatchesRegularExpression('~tabularr_configure\(\) \{\n(?:    #[^\n]*\n)*    rm -rf "\$\{DELETE_SCRIPT%/\*\}"\n~', $arch);
     }
 
     /**
@@ -237,7 +261,10 @@ final class InstallTextsFollowTheCodeTest extends TestCase
             self::markTestSkipped('No bash on this host to run the script with.');
         }
         $root = str_replace('\\', '/', $this->createTemporaryDirectory('postrm-data'));
+        $copy = str_replace('\\', '/', $this->createTemporaryDirectory('postrm-removed')) . '/delete-data-root.sh';
         $script = str_replace('DATA_ROOT=' . self::LINUX_DATA . "\n", "DATA_ROOT='{$root}'\n", $this->read('deploy/debian/postrm'), $replaced);
+        self::assertSame(1, $replaced);
+        $script = str_replace('DELETE_SCRIPT=' . self::DELETE_SCRIPT . "\n", "DELETE_SCRIPT='{$copy}'\n", $script, $replaced);
         self::assertSame(1, $replaced);
         $said = static function (string $argument) use ($bash, $script): string {
             $process = new Process([$bash, '-s', '--', $argument]);
@@ -248,20 +275,25 @@ final class InstallTextsFollowTheCodeTest extends TestCase
 
             return $process->getOutput();
         };
-        $kept = "Tabularr was removed. Your library database, settings, logs, and the tools\nTabularr downloaded are still in {$root}, so a later install picks\n"
-            . "them up again. Your media files were not touched.\nTo delete the database, settings, logs, and the tools Tabularr downloaded as well,\n"
-            . "which cannot be undone:\n    sudo rm -r {$root}\n";
+        $kept = "Tabularr was removed. Your library database, settings, logs, backups, and the\ntools Tabularr downloaded are still in {$root}, so a later install\n"
+            . "picks them up again. Your media files were not touched.\n";
+        $command = "To delete the database, settings, logs, backups, and the tools Tabularr\ndownloaded as well, which cannot be undone, run the command below. It deletes\n"
+            . "only what Tabularr made, so files you put in {$root} yourself stay:\n    sudo bash {$copy}\n";
 
+        // Without the copy, which a removal that could not make it leaves, there is no command to name.
         self::assertSame($kept, $said('remove'));
-        self::assertSame($kept, $said('purge'));
+        file_put_contents($copy, "#!/bin/bash\n");
+        self::assertSame($kept . $command, $said('remove'));
+        self::assertSame($kept . $command, $said('purge'));
         self::assertSame('', $said('upgrade'));
         self::assertSame('', $said('abort-install'));
     }
 
     /**
      * Every text of an installer or a package that names the database and the settings Tabularr keeps
-     * also names the tools Tabularr downloaded, because those go with them when the data is deleted.
-     * The texts are read across the `echo` lines and the joined strings they are written in.
+     * also names the backups and the tools Tabularr downloaded, because those go with them when the
+     * data is deleted. The texts are read across the `echo` lines and the joined strings they are
+     * written in.
      */
     public function testEveryTextOfTheKeptDataNamesTheToolsTabularrDownloaded(): void
     {
@@ -272,6 +304,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
             self::assertGreaterThan(0, $found, "{$file} names the kept data nowhere, so this test reads nothing there.");
             foreach ($matches[0] as $said) {
                 self::assertStringContainsString('the tools Tabularr downloaded', $said, $file);
+                self::assertMatchesRegularExpression('/\bbackups\b/', $said, "{$file} names the kept data without the backups, which go with it.");
             }
         }
     }
@@ -433,7 +466,28 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         }
 
         self::assertStringContainsString("Result := ExpandConstant('{commonappdata}\\Tabularr');", $iss);
-        self::assertStringContainsString('are still in C:\\ProgramData\\Tabularr, unless you chose to delete them.', $iss);
+    }
+
+    /**
+     * The uninstaller's last message says what happened to the data the person chose to keep or to
+     * delete. Inno shows its own closing message with one text whatever was chosen, so that one says
+     * only that Tabularr was removed, and the message right after it reads the checkbox.
+     */
+    public function testTheUninstallersLastMessageSaysWhatHappenedToTheData(): void
+    {
+        $iss = $this->read('deploy/windows/installer/tabularr.iss');
+
+        self::assertStringContainsString("\nUninstalledAll=%1 was removed.\n", $iss);
+        self::assertStringNotContainsString('unless you chose', $iss);
+        self::assertMatchesRegularExpression(
+            "/if \\(CurUninstallStep <> usDone\\) or UninstallSilent then\n    Exit;\n"
+            . "  if not UninstallDeleteData then\n    MsgBox\\('Your library database, settings, logs, backups, and the tools Tabularr downloaded are still in '\n"
+            . "      \\+ DataRootPath\\(\\) \\+ ', so a later install picks them up again.', mbInformation, MB_OK\\)\n"
+            . "  else if GetArrayLength\\(UninstallLeftData\\) = 0 then\n    MsgBox\\('Your library database, settings, logs, backups, and the tools Tabularr downloaded were deleted too.',\n"
+            . "      mbInformation, MB_OK\\)\n  else\n    ShowLeftData\\(/",
+            $iss,
+        );
+        self::assertStringContainsString('if UninstallDeleteData and (CurUninstallStep = usPostUninstall) then' . "\n" . "    UninstallLeftData := DeleteStoredData(ExpandConstant('{tmp}'));", $iss);
     }
 
     /** An install that stopped partway reads the same in the window, the tray, and the shortcut, with the reason last. */

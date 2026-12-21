@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Deployment;
+
+use App\Config\AppDataRoot;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\Process;
+use Tests\Support\Deployment\FillsDataRoots;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
+
+/**
+ * The command a Linux package names after its removal deletes what Tabularr stored in the data root
+ * and nothing a person put there, follows no link, and names what it left.
+ *
+ * It runs `deploy/linux/delete-data-root.sh` with bash on data roots it makes, which hold a file or a
+ * folder of every name in the list of the data root's names, AppDataRoot::NAMES, as
+ * `WindowsDataDeletionTest` does for the Windows script.
+ */
+final class LinuxDataDeletionTest extends TestCase
+{
+    use CreatesTemporaryDirectories;
+    use FillsDataRoots;
+
+    private const string DELETE_SCRIPT = 'deploy/linux/delete-data-root.sh';
+
+    /** A log line as the app writes one, which makes a log Tabularr's. */
+    private const string LOG_LINE = "[INFO] 2026-11-23 10:00:00.000 -08:00 [boot] started\n";
+
+    protected function tearDown(): void
+    {
+        $this->removeTemporaryDirectories();
+        parent::tearDown();
+    }
+
+    /** Everything Tabularr stores goes, backups included, with the data root, and nothing is named. */
+    public function testADataRootOfTabularrsOwnFilesIsDeletedWhole(): void
+    {
+        $root = $this->filledRoot('whole');
+        self::assertNotSame([], glob($root . '/backups/*') ?: []);
+
+        [$code, $said, $left] = $this->delete($root);
+
+        self::assertSame([0, "Tabularr's data in {$root} was deleted.", []], [$code, $said, $left]);
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * A file a person put in the data root stays with the folders above it and is named, in the data
+     * root itself, beside the backups, among the logs, in the folders a person fills by hand, and in
+     * a tool folder Tabularr did not install, while everything of Tabularr's beside them goes.
+     */
+    public function testWhatAPersonPutThereStaysAndIsNamed(): void
+    {
+        $root = $this->filledRoot('mine');
+        $mine = ['My Notes.txt', 'backups/my-own-backup.txt', 'databases/other.db', 'logs/vendor.log', 'tasks/MyTask.php', 'scripts/notify.sh', 'cache/artwork/holiday.jpg'];
+        foreach ($mine as $file) {
+            $this->file($root . '/' . $file, "mine\n");
+        }
+        $this->file($root . '/tools/mine/notes.txt', "mine\n");
+        $this->file($root . '/Personal/2026/letter.txt', "mine\n");
+
+        [$code, $said, $left] = $this->delete($root);
+
+        self::assertSame(3, $code);
+        self::assertSame("Tabularr's data in {$root} was deleted, except what is listed here, which Tabularr did not make or could not delete:", $said);
+        $expected = [...array_map(static fn(string $file): string => $root . '/' . $file, $mine), $root . '/tools/mine', $root . '/Personal'];
+        sort($expected);
+        self::assertSame($expected, $left);
+        foreach ($mine as $file) {
+            self::assertFileExists($root . '/' . $file);
+        }
+        self::assertFileExists($root . '/Personal/2026/letter.txt');
+        self::assertFileDoesNotExist($root . '/config.json');
+        self::assertFileDoesNotExist($root . '/databases/tabularr.db');
+        self::assertFileDoesNotExist($root . '/logs/app.log');
+        self::assertSame(['my-own-backup.txt'], array_map('basename', glob($root . '/backups/*') ?: []));
+        self::assertDirectoryDoesNotExist($root . '/runtime');
+    }
+
+    /** A folder that keeps many files of somebody else's is named once. */
+    public function testManyFilesLeftInOneFolderAreNamedByTheFolder(): void
+    {
+        $root = $this->filledRoot('many');
+        for ($i = 1; $i <= 6; $i++) {
+            $this->file($root . '/databases/other-' . $i . '.db', "mine\n");
+        }
+
+        [$code, , $left] = $this->delete($root);
+
+        self::assertSame([3, [$root . '/databases (6 files and folders Tabularr did not make)']], [$code, $left]);
+    }
+
+    /** A link in the data root stays, and so does what it leads to, also where its name is Tabularr's. */
+    public function testALinkIsNotFollowed(): void
+    {
+        $root = $this->filledRoot('link');
+        $elsewhere = $this->createTemporaryDirectory('linked-databases');
+        $this->file($elsewhere . '/tabularr.db', 'x');
+        $this->removeTree($root . '/databases');
+        if (!@symlink($elsewhere, $root . '/databases')) {
+            self::markTestSkipped('This account cannot make a symbolic link here.');
+        }
+
+        [$code, , $left] = $this->delete($root);
+
+        self::assertSame([3, [$root . '/databases (a link, which was not followed)']], [$code, $left]);
+        self::assertFileExists($elsewhere . '/tabularr.db');
+    }
+
+    public function testADataRootThatDoesNotExistIsNothingLeft(): void
+    {
+        $root = $this->createTemporaryDirectory('none') . '/tabularr';
+
+        self::assertSame([0, "{$root} does not exist, so there is nothing to delete.", []], $this->delete($root));
+    }
+
+    /**
+     * A data root holding a file or a folder of every name in the list of the data root's names, and
+     * a log of each kind the app writes.
+     */
+    private function filledRoot(string $name): string
+    {
+        $root = str_replace('\\', '/', $this->createTemporaryDirectory('linux-data-' . $name)) . '/tabularr';
+        $this->fillKind($root, 'root', []);
+        $this->file($root . '/' . AppDataRoot::name(AppDataRoot::WRITE_PROBE, '4120-0123456789ab'), '');
+        $this->file($root . '/config.json', "{}\n");
+        $this->file($root . '/logs/app.log', self::LOG_LINE);
+        $this->file($root . '/logs/app.log.20261123-101112.gz', (string) gzencode(self::LOG_LINE));
+        $this->file($root . '/logs/check-for-updates.log.20261123-101112', self::LOG_LINE);
+        $this->file($root . '/logs/database_errors.log', '');
+        foreach (AppDataRoot::RETIRED_LOGS as $log) {
+            $this->file($root . '/logs/' . $log, self::LOG_LINE);
+        }
+        // A backup of each kind the app makes, which goes with the rest.
+        $this->file($root . '/backups/backup_v0.2.0.26503-beta_20261221_101112.db', 'x');
+        $this->file($root . '/backups/pre_update_v0.2.0.26503-beta_from_v358_20261221_101112.db.gz', 'x');
+
+        return $root;
+    }
+
+    /**
+     * Runs the script on a data root.
+     *
+     * @return array{int, string, list<string>} the exit code, its first line, and the paths it left, sorted
+     */
+    private function delete(string $root): array
+    {
+        $bash = self::bash();
+        if ($bash === null) {
+            self::markTestSkipped('No bash on this host to run the script with.');
+        }
+        $process = new Process([$bash, dirname(__DIR__, 3) . '/' . self::DELETE_SCRIPT, $root]);
+        $process->setTimeout(120);
+        $process->run();
+        self::assertSame('', $process->getErrorOutput());
+        $lines = explode("\n", rtrim(str_replace("\r", '', $process->getOutput())));
+        $said = (string) array_shift($lines);
+        $left = array_map(static fn(string $line): string => substr($line, 4), $lines);
+        sort($left);
+
+        return [(int) $process->getExitCode(), $said, $left];
+    }
+
+    private function removeTree(string $path): void
+    {
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $entry) {
+            if ($entry instanceof \SplFileInfo) {
+                $entry->isDir() && !$entry->isLink() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+            }
+        }
+        rmdir($path);
+    }
+
+    private static function bash(): ?string
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return is_executable('/bin/bash') ? '/bin/bash' : null;
+        }
+        $git = new Process(['git', '--exec-path']);
+        $git->run();
+        $candidate = dirname(trim($git->getOutput()), 3) . '/bin/bash.exe';
+
+        return $git->isSuccessful() && is_file($candidate) ? $candidate : null;
+    }
+}

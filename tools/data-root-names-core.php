@@ -108,3 +108,154 @@ final class DataRootNamesTable
         return "'" . str_replace("'", "''", $text) . "'";
     }
 }
+
+/**
+ * The list of the data root's names, {@see AppDataRoot::NAMES}, as the bash table that
+ * `deploy/linux/delete-data-root.sh` deletes by, which the command a Linux package names after its
+ * removal runs.
+ *
+ * The script runs when the program files are gone, so it holds the table itself, between the two
+ * marker lines, as the Windows script does. Its patterns are POSIX extended regular expressions,
+ * which bash's `=~` reads, so a literal character is quoted the way those read it and a digit is
+ * `[0-9]`. `php tools/data-root-names.php` writes the table and `DataRootNamesTest` holds the
+ * script to it.
+ */
+final class LinuxDataRootNamesTable
+{
+    public const string SCRIPT = __DIR__ . '/../deploy/linux/delete-data-root.sh';
+
+    /** The characters a POSIX extended regular expression reads as more than themselves. */
+    private const string SPECIAL = '.[\\()*+?{|^$';
+
+    private function __construct() {}
+
+    /** The table and the two names beside it, between the marker lines. */
+    public static function render(): string
+    {
+        $files = [];
+        $own = [];
+        $dirs = [];
+        $logs = [];
+        $records = [];
+        foreach (AppDataRoot::NAMES as $kind => $rule) {
+            $regex = self::filesRegex($rule);
+            if ($regex !== null) {
+                $files[] = '    [' . $kind . ']=' . self::quote($regex);
+            }
+            foreach ($rule['folders'] ?? [] as $folder => $folderKind) {
+                if (preg_match('/[{(\[\\\\]/', $folder) === 1) {
+                    $dirs[] = '    ' . self::quote($kind) . ' ' . self::quote(self::regexOf($folder)) . ' ' . self::quote($folderKind);
+                } else {
+                    $own[] = '    [' . self::quote($kind . '/' . $folder) . ']=' . self::quote($folderKind);
+                }
+            }
+            if (($rule['logs'] ?? false) === true) {
+                $logs[] = '    [' . $kind . ']=1';
+            }
+            if (isset($rule['record'])) {
+                $records[] = '    [' . $kind . ']=' . self::quote($rule['record']);
+            }
+        }
+        $names = array_map(static fn(string $log): string => self::quote(basename($log, '.log')), [...LogOrigin::APPLICATION_NAMES, ...AppDataRoot::RETIRED_LOGS]);
+        $lines = [
+            DataRootNamesTable::BEGIN,
+            '# The pattern the whole name of a file Tabularr stores matches, by the kind of its folder.',
+            'declare -A KIND_FILES=(', ...$files, ')',
+            '# The kind of each folder whose name alone makes it Tabularr\'s, by the kind and the name.',
+            'declare -A KIND_OWN=(', ...$own, ')',
+            '# The kind of each folder named by a pattern, as the kind of its folder, the pattern, and its kind.',
+            'KIND_DIRS=(', ...$dirs, ')',
+            '# The kinds whose files are logs, told from another program\'s logs by their first line.',
+            'declare -A KIND_LOGS=(', ...$logs, ')',
+            '# The file without which a folder of the kind is not Tabularr\'s.',
+            'declare -A KIND_RECORD=(', ...$records, ')',
+            'WRITE_PROBE=' . self::quote(self::regexOf(AppDataRoot::WRITE_PROBE)),
+            'LOG_NAMES=(' . implode(' ', $names) . ')',
+            DataRootNamesTable::END,
+        ];
+
+        return implode("\n", $lines) . "\n";
+    }
+
+    /** The script with its table replaced by {@see render()}, or null when its marker lines are missing. */
+    public static function written(string $script): ?string
+    {
+        $begin = strpos($script, DataRootNamesTable::BEGIN);
+        $end = strpos($script, DataRootNamesTable::END);
+        if ($begin === false || $end === false || $end < $begin) {
+            return null;
+        }
+
+        return substr($script, 0, $begin) . self::render() . substr($script, $end + strlen(DataRootNamesTable::END) + 1);
+    }
+
+    /**
+     * A pattern of {@see AppDataRoot::NAMES} as a POSIX extended regular expression, read the way
+     * {@see AppDataRoot::regexOf()} reads it.
+     */
+    public static function regexOf(string $pattern): string
+    {
+        $regex = '';
+        $length = strlen($pattern);
+        for ($at = 0; $at < $length; $at++) {
+            $character = $pattern[$at];
+            if ($character === '\\' && $at + 1 < $length) {
+                $regex .= self::literal($pattern[++$at]);
+            } elseif ($character === '{') {
+                $close = (int) strpos($pattern, '}', $at);
+                $inside = explode(':', substr($pattern, $at + 1, $close - $at - 1), 2);
+                $regex .= self::partRegex($inside[0], $inside[1] ?? null);
+                $at = $close;
+            } elseif ($character === '[') {
+                $regex .= '(';
+            } elseif ($character === ']') {
+                $regex .= ')?';
+            } elseif ($character === '(' || $character === ')' || $character === '|') {
+                $regex .= $character;
+            } else {
+                $regex .= self::literal($character);
+            }
+        }
+
+        return $regex;
+    }
+
+    /**
+     * The expression a file's whole name matches in a kind of folder, or null for a kind that holds
+     * no file of its own.
+     *
+     * @param array{files?: list<string>, siblings?: list<string>} $rule
+     */
+    private static function filesRegex(array $rule): ?string
+    {
+        $files = $rule['files'] ?? [];
+        if ($files === []) {
+            return null;
+        }
+        $regex = '(' . implode('|', array_map(self::regexOf(...), $files)) . ')';
+        $siblings = $rule['siblings'] ?? [];
+
+        return $siblings === [] ? $regex : $regex . '(' . implode('|', array_map(self::regexOf(...), $siblings)) . ')?';
+    }
+
+    /** A part in braces, with `\d` as a bracket expression and a count as AppDataRoot reads one. */
+    private static function partRegex(string $part, ?string $count): string
+    {
+        $regex = str_replace('\d', '[0-9]', AppDataRoot::PATTERN_PARTS[$part] ?? '');
+        if ($regex === '' || $count === null) {
+            return $regex;
+        }
+
+        return substr($regex, 0, -1) . '{' . str_replace('-', ',', $count) . '}';
+    }
+
+    private static function literal(string $character): string
+    {
+        return str_contains(self::SPECIAL, $character) ? '\\' . $character : $character;
+    }
+
+    private static function quote(string $text): string
+    {
+        return "'" . str_replace("'", "'\\''", $text) . "'";
+    }
+}

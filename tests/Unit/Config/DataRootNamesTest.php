@@ -66,6 +66,24 @@ final class DataRootNamesTest extends TestCase
         self::assertSame(\DataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
     }
 
+    /**
+     * The Linux deletion script, which the command a package names after its removal runs, holds the
+     * same list, as php tools/data-root-names.php writes it.
+     */
+    public function testTheLinuxDeletionScriptHoldsTheList(): void
+    {
+        require_once dirname(__DIR__, 3) . '/tools/data-root-names-core.php';
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/linux/delete-data-root.sh');
+
+        self::assertNotNull(\LinuxDataRootNamesTable::written($script), 'The marker lines of the table are missing.');
+        self::assertSame(\LinuxDataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
+        // A pattern of the list reads the same in the script as in PHP.
+        foreach (['config.json.1234.tmp', 'tabularr.db-wal', 'job-7.log.1', 'support-export_x.db.gz'] as $name) {
+            self::assertSame(1, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json[.lock|.{number}.tmp]|(tabularr.db|runtime.db)[-(wal|shm|journal)]|job-{number}.(log[.1]|watch)|support-(export|logs)_{name}.(db|log)[.gz]') . ')$~', $name), $name);
+        }
+        self::assertSame(0, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json') . ')$~', 'configxjson'));
+    }
+
     public function testEveryWriterTakesItsNameFromTheList(): void
     {
         $root = dirname(__DIR__, 3);
