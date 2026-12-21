@@ -575,6 +575,12 @@ function initMercureHook() {
 /** The least time between two `staged-outputs-changed` events a message of the server raises, in ms. */
 const STAGED_CHANGE_INTERVAL_MS = 1000;
 
+/** How long after the person's last wheel turn, scroll, or key a message about Staged Files waits, in ms. */
+const STAGED_CHANGE_HOLD_MS = 500;
+
+/** When the person last turned the wheel, scrolled, or pressed a key, by `Date.now()`. */
+let lastInteractionAt = -Infinity;
+
 /**
  * What the last message about Staged Files said that no event has passed on yet, the time the last
  * event was raised, and the timer that raises the next one.
@@ -589,8 +595,10 @@ const stagedChange = {detail: null, at: -Infinity, timer: null};
  * each, and the Staged Files page and the top bar read their lists on each event, so the first
  * message is passed on at once, the next ones wait for the second to be over, and the last one is
  * passed on when the messages stop, so the page shows each count within a second and never keeps
- * a list as it was while a long fast run goes on. A hidden tab, which nobody sees, passes nothing
- * on until it is shown, and then passes on the last message at once.
+ * a list as it was while a long fast run goes on. While the person scrolls or types, a message
+ * waits until half a second after their last wheel turn, scroll, or key, because drawing a list
+ * of 500 rows then held up a wheel turn or a letter by a few hundred milliseconds. A hidden tab,
+ * which nobody sees, passes nothing on until it is shown, and then passes on the last message at once.
  *
  * @param {Record<string, unknown>} detail the message, with the number of files waiting
  */
@@ -599,15 +607,27 @@ function passOnStagedChange(detail) {
     if (stagedChange.timer !== null || document.hidden) {
         return;
     }
-    const wait = stagedChange.at + STAGED_CHANGE_INTERVAL_MS - Date.now();
+    scheduleStagedChange();
+}
+
+/** Raises the event for the message that waits once its second is over and the person rests, else sets the timer for then. */
+function scheduleStagedChange() {
+    const wait = Math.max(stagedChange.at + STAGED_CHANGE_INTERVAL_MS, lastInteractionAt + STAGED_CHANGE_HOLD_MS) - Date.now();
     if (wait <= 0) {
         raiseStagedChange();
         return;
     }
     stagedChange.timer = window.setTimeout(() => {
         stagedChange.timer = null;
-        raiseStagedChange();
+        if (stagedChange.detail !== null) {
+            scheduleStagedChange();
+        }
     }, wait);
+}
+
+/** Notes that the person turned the wheel, scrolled, or pressed a key. */
+function noteInteraction() {
+    lastInteractionAt = Date.now();
 }
 
 /** Raises the event for the message that waits, unless the tab is hidden, which shows it when it is shown. */
@@ -629,6 +649,12 @@ function resetStagedChange() {
     stagedChange.detail = null;
     stagedChange.at = -Infinity;
     stagedChange.timer = null;
+    lastInteractionAt = -Infinity;
+}
+
+// A scroll of the page or of a list in it reaches the document only in the capture phase.
+for (const type of ["wheel", "scroll", "keydown"]) {
+    document.addEventListener(type, noteInteraction, {capture: true, passive: true});
 }
 
 // A tab shown again passes on at once what it heard while it was hidden.

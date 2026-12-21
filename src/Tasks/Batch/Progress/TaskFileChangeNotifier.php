@@ -85,12 +85,15 @@ class TaskFileChangeNotifier
     }
 
     /**
-     * The file the change names as it is after the run: the first version it produced, or the
-     * source of a trash or a removal, which produce none.
+     * The file the change names: the first version it produced, or the source of a trash or a
+     * removal, which produce none, and of a split, whose parts are several files that replace the
+     * one the person knows, such as "split Show - S01E25-E26.mkv".
      */
     private function fileOf(MediaMutationFact $fact): ?MediaFile
     {
-        $fileId = array_values($fact->newMediaFileIds)[0] ?? $fact->sourceMediaFileId ?? 0;
+        $fileId = $fact->kind === MediaMutationKind::SplitIntoIndependent && $fact->sourceMediaFileId !== null
+            ? $fact->sourceMediaFileId
+            : array_values($fact->newMediaFileIds)[0] ?? $fact->sourceMediaFileId ?? 0;
 
         return $fileId > 0 ? $this->readFile($fileId) : null;
     }

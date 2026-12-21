@@ -51,8 +51,8 @@ final class SplitCutPlanTest extends TestCase
             new SplitCutPlan($cuts, ['a scene change during a silence', 'a nearly black screen', 'a scene change during a silence'])->cutNote(),
         );
         self::assertSame(
-            'Cut at 15:00, at a chapter mark; at 30:00, at a nearly black screen; and at 45:00, at a black screen 3:39 from where the cut was expected.',
-            new SplitCutPlan($cuts, ['a chapter mark', 'a nearly black screen', 'a black screen 3:39 from where the cut was expected'])->cutNote(),
+            'Cut at 15:00, at a chapter mark; at 30:00, at a nearly black screen; and at 45:00, at a black screen 3:39 after the expected 41:21.',
+            new SplitCutPlan($cuts, ['a chapter mark', 'a nearly black screen', 'a black screen 3:39 after the expected 41:21'])->cutNote(),
         );
     }
 }

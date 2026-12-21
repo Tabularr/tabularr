@@ -134,6 +134,23 @@ final class DurationFormatter
     }
 
     /**
+     * A split's cut as {@see position()} writes it, after the cut is rounded to the hundredth as
+     * the Adjust Cuts dialog shows it. A cut is sent a millisecond before the keyframe its part
+     * starts on, so a cut set to 5:10.00 arrives as 309.999 s and reads 5:10, while a runtime or a
+     * cue time keeps the player's floor.
+     */
+    public static function cut(float $seconds): string
+    {
+        return self::position(round($seconds, 2));
+    }
+
+    /** {@see cut()} to the tenth of a second, "5:10.0", as {@see positionTenths()} writes it. */
+    public static function cutTenths(float $seconds): string
+    {
+        return self::positionTenths(round($seconds, 2));
+    }
+
+    /**
      * A media table column's own style for a span `$value` holds in `$unit`, `seconds`, `minutes`
      * or `hours`: `hms` for HH:MM:SS, `ms`, `seconds`, `minutes` or `hours` for the span in that
      * unit with its symbol, and any other style for the span in its own unit. A column that

@@ -60,11 +60,11 @@ final readonly class NotificationEvent
     }
 
     /**
-     * One durable change a task persisted. The sentence names the file as it is after the run,
-     * and a rename names the file before it too.
+     * One durable change a task persisted. The sentence names the file as it is after the run, or
+     * the file a split ended, and a rename names the file before it too.
      *
      * @param string $change The change's `MediaMutationKind` value.
-     * @param string $fileName The name of the file after the change, or of the file a trash or a removal ended.
+     * @param string $fileName The name of the file after the change, or of the file a trash, a removal, or a split ended.
      * @param list<int> $fileIds The versions the change produced, empty for a trash.
      * @param int|null $libraryId The library the file sits in, or null outside every library.
      * @param string $previousName The name before a rename, or "" when the change kept it.

@@ -71,15 +71,15 @@ The file's row in the task monitor says where the file was cut and at what, unle
 
 | The cut is at | What the row says |
 |---|---|
-| A black screen more than half the search window from the expected cut | "Cut at 19:21, at a black screen 3:39 from where the cut was expected." |
+| A black screen more than half the search window from the expected cut | "Cut at 19:21, at a black screen 3:39 before the expected 23:00." |
 | A chapter mark | "Cut at 12:20, at a chapter mark." |
-| A chapter mark more than half the search window from the expected cut | "Cut at 7:36, at a chapter mark 1:49 from where the cut was expected." |
+| A chapter mark more than half the search window from the expected cut | "Cut at 7:36, at a chapter mark 1:49 before the expected 9:25." |
 | A nearly black screen | "Cut at 11:19, at a nearly black screen." |
 | A scene change during a silence | "Cut at 12:06, at a scene change during a silence." |
 | The even share of the runtime | "Cut at 22:30, at half of the file's length." |
 | The place you set it at with *Adjust Cuts* or *Choose Where to Cut* | "Cut at 22:05.4, where you set the cut." |
 
-A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
+A cut far from where it was expected names the time it was expected at, the file's even share moved later by *Expected Intro Length*, and says whether the cut is before or after it. A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
 
 Play the part after such a cut from its start, and move a wrong cut with [Adjust Cuts](#adjust-the-cuts) while the parts wait.
 
@@ -103,7 +103,7 @@ Only a subtitle file whose times cannot be moved keeps the parts in *Staged File
 
 When the parts wait for this reason, the task monitor says so in a sentence, such as "*Finished Output* is *Wait When Unsure*, and the cut at 12:06 can be inside an episode, so the parts wait in *Staged Files*." The *Staged Files* row gives only the reason, such as "The cut at 12:06 can be inside an episode.", because the page shows that the parts wait. At *Install* the parts of an unsure split go into the library straight away, and at *Always Wait*, this task's default, every split waits.
 
-The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentence that says where the file was cut follows the parts, and when the split waits because of them or of a subtitle, so does the sentence that says why.
+The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and as "Split into 2 parts" once you accept or reject it, and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentence that says where the file was cut follows the parts, and when the split waits because of them or of a subtitle, so does the sentence that says why.
 
 A dry run stops before the cut. It still looks for the breaks, so it takes about as long as that search. It reports "Would split into 2 parts" with the sentence that says where the file would be cut below it, or skips the file as a run would when it finds no break for a cut. It lists the subtitle files it would cut under *Subtitles cut with the parts*, and says which go to the trash whole. The task monitor and the *Staged Files* row list the other files named after the original under *Files that go to the trash with the original*.
 

@@ -254,7 +254,13 @@ final class BatchTaskCliExecutorLifecycleTest extends TestCase
         $repo->method('storedPercent')->willReturn(37);
         foreach (['markFinished' => 'finished', 'updateResultCounts' => 'counts', 'updateProgress' => 'progress', 'finalizeUnresolvedJobFiles' => 'swept'] as $method => $key) {
             $repo->method($method)->willReturnCallback(function (...$args) use ($key): Result {
-                $this->observed[$key][] = $key === 'progress' ? array_slice($args, 0, 4) : $args;
+                // A progress write is read by its first four values, and a sweep by the job and the
+                // status, because its file in flight is left to the sweep to read.
+                $this->observed[$key][] = match ($key) {
+                    'progress' => array_slice($args, 0, 4),
+                    'swept' => array_slice($args, 0, 2),
+                    default => $args,
+                };
                 return Result::successWithInt(1);
             });
         }

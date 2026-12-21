@@ -12,6 +12,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\StoredJsonProblem;
 use App\Tasks\Batch\Results\FileReport;
+use App\Tasks\Staging\StagedDecisionReport;
 use App\Tasks\Staging\StagedFileRole;
 
 /** Decodes the stored values a task monitor row displays. */
@@ -25,6 +26,10 @@ final class TaskMonitorRowData
     {
         $problems = [];
         $file['report'] = FileReport::fromJson(isset($file['report_json']) ? Cast::toString($file['report_json']) : null, $problem);
+        // A rejected row says the task skips the file on later runs while the skip stands, read as Allow Again is.
+        if ($file['report'] instanceof FileReport) {
+            $file['report'] = StagedDecisionReport::shown($file['report'], isset($file['effect']) ? Cast::toString($file['effect']) : null, Cast::toInt($file['skip_stands'] ?? 0) === 1);
+        }
         if ($problem !== null) {
             $problems[] = StoredJsonProblem::row('runtime.job_files', 'report_json', Cast::toInt($file['id'] ?? 0), $problem, 'no report');
         }

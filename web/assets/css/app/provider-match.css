@@ -824,8 +824,11 @@
     white-space: normal;
 }
 
-/* A state laid out in its panel's head has no box of its own to dim while the card is busy, so its parts dim. */
-.pm-row.htmx-request [data-reach="files"] .pm-reach__state > * {
+/* A state laid out in its panel's head has no box of its own to dim while the card is busy, so its
+   badge and its buttons dim. The rule names them rather than every child, because HTMX puts its
+   request class on whatever element sends a request, and a rule under that class that ends in a
+   bare star makes Chrome restyle every element below it, as many as 25,000 on a long list. */
+.pm-row.htmx-request [data-reach="files"] .pm-reach__state > :where(.badge, .btn) {
     opacity: var(--ctl-disabled-opacity);
     pointer-events: none;
 }

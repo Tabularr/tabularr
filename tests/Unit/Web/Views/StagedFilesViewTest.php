@@ -522,8 +522,8 @@ final class StagedFilesViewTest extends TestCase
 
         $html = $this->render([$row(1), $row(2)], [1 => true]);
 
-        self::assertMatchesRegularExpression('~<div class="sf-item is-accepting" data-staged-row data-id="1"~', $html);
-        self::assertMatchesRegularExpression('~<div class="sf-item" data-staged-row data-id="2"~', $html);
+        self::assertMatchesRegularExpression('~<div class="sf-item(?: sf-item--lead)? is-accepting" data-staged-row data-id="1"~', $html);
+        self::assertMatchesRegularExpression('~<div class="sf-item(?: sf-item--lead)?" data-staged-row data-id="2"~', $html);
         self::assertSame(1, preg_match_all('~data-action="staged\.accept"[^>]*\sdisabled>~', $html));
         self::assertSame(1, preg_match_all('~data-action="staged\.reject"[^>]*\sdisabled>~', $html));
         self::assertSame(1, preg_match_all('~data-action-change="staged\.select"[^>]*\sdisabled>~', $html));
@@ -551,7 +551,7 @@ final class StagedFilesViewTest extends TestCase
 
         $html = $this->render([$row(1, '/tv'), $row(2, '/gone')]);
 
-        self::assertMatchesRegularExpression('~<div class="sf-item" data-staged-row data-id="1"[^>]* data-trashed[\s>]~', $html);
+        self::assertMatchesRegularExpression('~<div class="sf-item(?: sf-item--lead)?" data-staged-row data-id="1"[^>]* data-trashed[\s>]~', $html);
         self::assertDoesNotMatchRegularExpression('~data-id="2"[^>]* data-trashed[\s>]~', $html);
         self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--danger sf-reject"[^>]*aria-label="Reject Show S01E01\.mp4"~', $html);
         self::assertMatchesRegularExpression('~class="btn btn--sm btn--icon btn--danger sf-reject"[^>]*aria-label="Reject Show S01E02\.mp4"~', $html);
@@ -702,7 +702,7 @@ final class StagedFilesViewTest extends TestCase
             reviewReason: StagedOutputRepository::INSTALL_UNFINISHED,
         )], installing: [9 => true]);
 
-        self::assertMatchesRegularExpression('~id="staged-group-installing"[^>]*><span role="cell" aria-colspan="5">Being installed now</span></div>\s*<div class="sf-item is-accepting" data-staged-row data-id="9"~', $html);
+        self::assertMatchesRegularExpression('~id="staged-group-installing"[^>]*><span role="cell" aria-colspan="5">Being installed now</span></div>\s*<div class="sf-item sf-item--lead is-accepting" data-staged-row data-id="9"~', $html);
         self::assertStringContainsString('No files are waiting for approval.', $html, 'The list of the rows that wait is empty, as All 0 says.');
         self::assertStringNotContainsString('staged-group-waiting', $html);
         self::assertStringNotContainsString('staged-files-pagination', $html, 'The pager counts the rows that wait, and there are none.');
@@ -731,7 +731,7 @@ final class StagedFilesViewTest extends TestCase
         $rows = [$row(1), $row(2, StagedOutputRepository::INSTALL_UNFINISHED), $row(3)];
 
         $html = $this->render($rows, installing: [2 => true]);
-        preg_match_all('~<div class="sf-group" id="([a-z-]+)"|data-staged-row data-id="(\d+)"~', $html, $found, PREG_SET_ORDER);
+        preg_match_all('~<div class="sf-group(?: sf-group--lead)?" id="([a-z-]+)"|data-staged-row data-id="(\d+)"~', $html, $found, PREG_SET_ORDER);
         self::assertSame(
             ['staged-group-installing', '2', 'staged-group-waiting', '3', '1'],
             array_map(static fn(array $match): string => $match[2] ?? $match[1] ?? '', $found),
@@ -742,6 +742,42 @@ final class StagedFilesViewTest extends TestCase
         $searched = $this->render($rows, query: new StagedFilesQuery(search: 's01e02'), installing: [2 => true]);
         self::assertStringContainsString('No other staged file matches this filter.', $searched);
         self::assertStringNotContainsString('sf-group', $this->render($rows), 'With nothing being installed the list needs no headings.');
+    }
+
+    /**
+     * The first row under the header and under each heading is drawn without the divider above
+     * it by a class the server puts on it, never by a sibling combinator, because Chrome restyles
+     * every later row of the list when a row comes or goes before them under such a rule, which
+     * took 96 ms of 500 rows for each row a fast run added.
+     */
+    public function testTheFirstRowUnderEachHeadingIsMarkedByTheServerAndNoRuleReadsARowsNeighbor(): void
+    {
+        $row = static fn(int $id): StagedOutput => new StagedOutput(
+            id: $id,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 40 + $id,
+            sourcePath: '/tv/Show/Show S01E0' . $id . '.mkv',
+            sourceSize: 2000,
+            sourceMtime: 1,
+            files: [],
+            bytes: 1990,
+            stagedAt: '2026-09-24 10:00:0' . $id,
+        );
+        $rows = [$row(1), $row(2), $row(3)];
+        $leads = static function (string $html): array {
+            preg_match_all('~<div class="(sf-item|sf-group)( sf-(?:item|group)--lead)?[^"]*"[^>]*(?:id="staged-(?:row|group)-([a-z0-9-]+)")~', $html, $found, PREG_SET_ORDER);
+
+            return array_map(static fn(array $match): string => $match[3] . (($match[2] ?? '') !== '' ? ' lead' : ''), $found);
+        };
+
+        self::assertSame(['3 lead', '2', '1'], $leads($this->render($rows)));
+        self::assertSame(['installing lead', '2 lead', 'waiting', '3 lead', '1'], $leads($this->render($rows, installing: [2 => true])));
+
+        $css = (string) file_get_contents(dirname(__DIR__, 4) . '/web/assets/css/app/staged-files.css');
+        $selectors = preg_replace('~/\*.*?\*/|\{[^{}]*\}~s', '', $css) ?? '';
+        self::assertDoesNotMatchRegularExpression('~[+\~]\s*\.sf-(?:item|group)\b~', $selectors, 'No rule chooses a row or a heading by the element before it.');
+        self::assertMatchesRegularExpression('~\.sf-item--lead,\s*\.sf-group--lead \{[^}]*border-top: 0;~', $css);
     }
 
     /** The folder is the file name's tooltip rather than a line of its own. */

@@ -59,7 +59,7 @@ final class JobReportUnitRepositoryTest extends TestCase
         $this->db->exec('CREATE TABLE task_processed_files(task_key TEXT, media_file_id INTEGER, status TEXT, job_id INTEGER, updated_at TEXT, PRIMARY KEY(task_key, media_file_id))');
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrashCopiesDdl());
         $this->db->exec(\App\Core\Database\Schema\CurrentSchema::taskTrackRevertsDdl());
-        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT)");
+        $this->db->exec("CREATE TABLE jobs(id INTEGER PRIMARY KEY, task_key TEXT, target_count INTEGER NOT NULL DEFAULT 0, has_plan INTEGER NOT NULL DEFAULT 0, retry_of_job_id INTEGER, report_unit TEXT NOT NULL DEFAULT 'file', unit_counts_json TEXT, progress_stages_json TEXT, current_media_file_id INTEGER)");
         StoredRuns::open($this->db);
         $this->db->exec("INSERT INTO jobs (id, task_key) VALUES (1, 'test'), (2, 'test')");
         $this->db->exec('CREATE TABLE media_entry_items(media_entry_id INTEGER, media_item_id INTEGER)');
@@ -161,6 +161,30 @@ final class JobReportUnitRepositoryTest extends TestCase
         $query = array_values(array_filter(array_slice($this->db->prepared, $start), static fn(string $sql): bool => str_contains($sql, 'job_data_groups')));
         self::assertCount(1, $query);
         self::assertStringContainsString('idx_job_data_groups_unit', $this->plan($query[0], TaskMonitorTab::Skipped));
+    }
+
+    /**
+     * A run canceled while it worked on a file says so of that file and of the title that holds it,
+     * which is neither done nor unreached, and the header counts that title apart from the titles
+     * the run never reached.
+     */
+    public function testATitleARunWasWorkingOnWhenItWasCanceledSaysSo(): void
+    {
+        $ids = $this->seed();
+        $this->db->exec("UPDATE jobs SET task_key = 'test', current_media_file_id = 10 WHERE id = 1");
+
+        self::assertSucceeded($this->lifecycle->finalizeUnresolvedJobFiles(1, 'canceled'));
+
+        $summary = fn(string $key): ?string => FileReport::fromJson(RowCast::nullableString($this->db->querySingle('SELECT report_json FROM runtime.job_data_groups WHERE id = ' . $ids[$key])), $problem)?->summary;
+        self::assertSame(JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, $summary('/tv/Alpha'));
+        self::assertSame(JobListedFileRepository::CANCELED_REASON, $summary('/tv/Beta'));
+        self::assertSame(JobListedFileRepository::CANCELED_REASON, $summary('/tv/loose.mkv'));
+        self::assertSame(2, self::assertSucceeded($this->units->notReachedCount(1)));
+        self::assertSame(1, self::assertSucceeded($this->units->canceledWhileWorkingCount(1)));
+        self::assertSame(
+            [10 => JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, 11 => JobListedFileRepository::CANCELED_REASON],
+            array_column($this->rows('SELECT l.media_file_id, r.summary FROM runtime.job_listed_files l JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = 1 AND l.media_file_id IN (10, 11) ORDER BY l.media_file_id'), 'summary', 'media_file_id'),
+        );
     }
 
     /**

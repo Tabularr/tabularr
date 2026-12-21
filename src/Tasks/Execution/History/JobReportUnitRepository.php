@@ -394,7 +394,7 @@ class JobReportUnitRepository
     public function settleUnfinished(int $jobId): Result
     {
         $open = $this->runner->fetchAll(
-            'SELECT l.unit_id, l.state, COUNT(1) AS total, SUM(r.summary = :reason) AS unreached
+            'SELECT l.unit_id, l.state, COUNT(1) AS total, SUM(r.summary = :reason) AS unreached, SUM(r.summary = :working) AS working
              FROM "runtime"."job_data_groups" g
              JOIN "runtime"."job_listed_files" l ON l.job_id = g.job_id AND l.unit_id = g.id
              LEFT JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
@@ -403,6 +403,7 @@ class JobReportUnitRepository
             [
                 ':job_id'     => [$jobId, SQLITE3_INTEGER],
                 ':reason'     => [JobListedFileRepository::CANCELED_REASON, SQLITE3_TEXT],
+                ':working'    => [JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, SQLITE3_TEXT],
                 ':queued'     => [ReportUnitState::Queued->value, SQLITE3_INTEGER],
                 ':processing' => [ReportUnitState::Processing->value, SQLITE3_INTEGER],
             ],
@@ -414,15 +415,24 @@ class JobReportUnitRepository
         }
         $tallies = [];
         $unreached = [];
+        $working = [];
         foreach ($open->getValue() as $row) {
             $unitId = RowCast::int($row['unit_id']);
             $tab = JobFileState::tryFrom(RowCast::int($row['state']))?->tab() ?? TaskMonitorTab::Skipped;
             $tallies[$unitId] = ($tallies[$unitId] ?? new OutcomeTally())->plus($tab, RowCast::int($row['total']));
             $unreached[$unitId] = ($unreached[$unitId] ?? 0) + RowCast::int($row['unreached'] ?? 0);
+            $working[$unitId] = ($working[$unitId] ?? 0) + RowCast::int($row['working'] ?? 0);
         }
         $notReached = self::notReachedReport();
         foreach ($tallies as $unitId => $tally) {
-            $written = $this->writeUnit($jobId, $unitId, ReportUnitState::worstOf($tally), $tally, $unreached[$unitId] === $tally->total() ? $notReached : null);
+            // A unit whose files the run left unfinished, one of them in work, says the run was
+            // canceled while it worked on it, because "not reached" would be untrue of it.
+            $report = match (true) {
+                $unreached[$unitId] + $working[$unitId] < $tally->total() => null,
+                $working[$unitId] > 0 => self::canceledWhileWorkingReport(),
+                default => $notReached,
+            };
+            $written = $this->writeUnit($jobId, $unitId, ReportUnitState::worstOf($tally), $tally, $report);
             if ($written->isFailure()) {
                 return $written;
             }
@@ -460,15 +470,33 @@ class JobReportUnitRepository
      */
     public function notReachedCount(int $jobId): Result
     {
+        return $this->skippedUnitsWith($jobId, self::notReachedReport(), 'notReachedCount');
+    }
+
+    /**
+     * How many units a canceled run was working on when it was canceled, which the progress band
+     * leaves out of the units it counts as done and names on their own, apart from those it never
+     * reached. A run canceled before this report existed has none.
+     *
+     * @return Result<int>
+     */
+    public function canceledWhileWorkingCount(int $jobId): Result
+    {
+        return $this->skippedUnitsWith($jobId, self::canceledWhileWorkingReport(), 'canceledWhileWorkingCount');
+    }
+
+    /** @return Result<int> */
+    private function skippedUnitsWith(int $jobId, string $report, string $label): Result
+    {
         return $this->runner->fetchScalarInt(
             'SELECT COUNT(1) FROM "runtime"."job_data_groups"
              WHERE job_id = :job_id AND state = :skipped AND seq IS NOT NULL AND report_json = :report',
             [
                 ':job_id'  => [$jobId, SQLITE3_INTEGER],
                 ':skipped' => [ReportUnitState::Skipped->value, SQLITE3_INTEGER],
-                ':report'  => [self::notReachedReport(), SQLITE3_TEXT],
+                ':report'  => [$report, SQLITE3_TEXT],
             ],
-            'notReachedCount',
+            $label,
             LogCategory::forClass(self::class),
         );
     }
@@ -477,6 +505,12 @@ class JobReportUnitRepository
     private static function notReachedReport(): string
     {
         return FileReport::summary(JobListedFileRepository::CANCELED_REASON)->toJson();
+    }
+
+    /** The stored report of a unit a canceled run was working on, which reads as its file in work does. */
+    private static function canceledWhileWorkingReport(): string
+    {
+        return FileReport::summary(JobListedFileRepository::CANCELED_WHILE_WORKING_REASON)->toJson();
     }
 
     /**

@@ -349,7 +349,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             $this->db->exec("UPDATE jobs SET cancel_requested_at = '2026-01-01 00:00:00' WHERE id = 1");
         }
         $result = $this->worker->runJob(1);
-        self::assertSame(['no_op', $message, 'canceled', $executions, $progress, $scenario === 'cancel-before' ? '0:,1:,3:' : '4:Not reached before the run was canceled,4:Not reached before the run was canceled,3:', [false, false, false, false]], [
+        // File 10 was queued and file 11 was claimed, so the sweep says the run never reached the
+        // first and was working on the second, and leaves file 12, which had ended.
+        self::assertSame(['no_op', $message, 'canceled', $executions, $progress, $scenario === 'cancel-before' ? '0:,1:,3:' : '4:Not reached before the run was canceled,4:Canceled while the run was working on it,3:', [false, false, false, false]], [
             $result->getStatus()->value, $result->getMessage(), $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'),
             $this->executions, $this->progress,
             $this->db->querySingle("SELECT group_concat(l.state || ':' || COALESCE(r.summary, '')) FROM runtime.job_listed_files l

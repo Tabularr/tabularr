@@ -20,9 +20,14 @@
  * A keyed element that matches `keep` and is in the new markup too stays exactly as it is, with
  * the state a reader or a script gave it, such as a row's open Details or a card opened on an
  * order, because the new markup draws it as a fresh page would.
+ *
+ * A patch writes into `changed`, when given, each element it put in from the new markup and each
+ * element whose attributes it changed, because those are all HTMX has to read again after it. An
+ * element left as it was keeps what HTMX read from it, so reading every row of a long list after
+ * each patch would only cost time.
  */
 
-/** @typedef {{opaque?: string, keep?: string}} MorphOptions */
+/** @typedef {{opaque?: string, keep?: string, changed?: Element[]}} MorphOptions */
 
 /** The attribute a list's rows carry to pair by where they have no id. */
 export const MORPH_KEY_ATTRIBUTE = "data-morph-key";
@@ -74,10 +79,13 @@ export function morphElement(current, next, options = {}) {
     if (options.opaque && current.matches(options.opaque)) {
         if (!sameAttributesBesidesClass(current, next)) {
             current.replaceWith(next);
+            options.changed?.push(next);
         }
         return;
     }
-    syncAttributes(current, next);
+    if (syncAttributes(current, next)) {
+        options.changed?.push(current);
+    }
     morphChildren(current, next, options);
 }
 
@@ -122,6 +130,9 @@ export function morphChildren(current, next, options = {}) {
         }
         if (match === null) {
             current.insertBefore(incoming, cursor);
+            if (incoming instanceof Element) {
+                options.changed?.push(incoming);
+            }
             continue;
         }
         if (match === cursor) {
@@ -207,16 +218,25 @@ function readerState(element, name) {
         || (name === "aria-expanded" && element.hasAttribute("aria-haspopup"));
 }
 
-/** @param {Element} current @param {Element} next */
+/**
+ * Writes the attributes of `next` on `current`.
+ *
+ * @param {Element} current @param {Element} next
+ * @returns {boolean} whether an attribute changed
+ */
 function syncAttributes(current, next) {
+    let changed = false;
     for (const {name} of Array.from(current.attributes)) {
         if (!next.hasAttribute(name) && !readerState(current, name)) {
             current.removeAttribute(name);
+            changed = true;
         }
     }
     for (const {name, value} of Array.from(next.attributes)) {
         if (current.getAttribute(name) !== value && !readerState(current, name)) {
             current.setAttribute(name, value);
+            changed = true;
         }
     }
+    return changed;
 }

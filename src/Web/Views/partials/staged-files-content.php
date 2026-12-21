@@ -173,21 +173,25 @@ $ariaSort = static function (string ...$columns) use ($sort): string {
     <?php
     // A row its own run is installing is in no count and on no page of the pager, so it stands
     // above the rows that wait, under a heading of its own, and every number stands over its rows.
+    // The first row under the header or a heading is marked `--lead` here, which draws it without
+    // the divider above it, because a rule that chose it by the element before it would have the
+    // browser restyle every later row each time a row came or went before them.
     $installingCount = count($staged['installingRows']);
     if ($installingCount > 0): ?>
-        <div class="sf-group" id="staged-group-installing" role="row"><span role="cell" aria-colspan="5">Being installed now</span></div>
+        <div class="sf-group sf-group--lead" id="staged-group-installing" role="row"><span role="cell" aria-colspan="5">Being installed now</span></div>
     <?php endif;
     foreach ([...$staged['installingRows'], ...$staged['rows']] as $at => $row):
         if ($installingCount > 0 && $at === $installingCount): ?>
             <div class="sf-group" id="staged-group-waiting" role="row"><span role="cell" aria-colspan="5">Waiting for approval</span></div>
         <?php endif;
+        $lead = $at === 0 || ($installingCount > 0 && $at === $installingCount);
         /** @var array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}>}>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool} $row */
         $id = $row['id'];
         $size = $row['size'];
         $accepting = $row['accepting'] ? ' disabled' : '';
         ?>
         <?php // A row an Accept run already covers stays until the run installs it, and takes no second decision.?>
-        <div class="sf-item<?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?><?php if ($row['installing']): ?> data-installing="<?= ViewEscape::escape($row['mediaFileId']) ?>"<?php endif; ?>
+        <div class="sf-item<?= $lead ? ' sf-item--lead' : '' ?><?= $row['accepting'] ? ' is-accepting' : '' ?>" data-staged-row data-id="<?= ViewEscape::escape($id) ?>" id="staged-row-<?= ViewEscape::escape($id) ?>" data-task="<?= ViewEscape::escape($row['taskKey']) ?>" data-job="<?= ViewEscape::escape($row['jobId']) ?>"<?= $row['reviewReason'] !== null ? ' data-needs-look' : '' ?><?= $row['trashed'] ? ' data-trashed' : '' ?><?php if ($row['installing']): ?> data-installing="<?= ViewEscape::escape($row['mediaFileId']) ?>"<?php endif; ?>
              data-original-bytes="<?= ViewEscape::escape($row['originalBytes']) ?>" data-output-bytes="<?= ViewEscape::escape($row['outputBytes']) ?>"<?= RowMenu::row('staged-file', $row['fileName']) ?><?= RowMenu::paths([['path' => $row['path'], 'folder' => false]]) ?>>
             <div class="sf-row" role="row">
                 <span role="cell" class="sf-check-cell"><label class="checkbox-hit-area"><input type="checkbox" class="sf-check" data-action-change="staged.select" aria-label="Select <?= ViewEscape::escape($row['fileName']) ?>"<?= $accepting ?>><span class="checkbox-hit-area__ring"></span></label></span>

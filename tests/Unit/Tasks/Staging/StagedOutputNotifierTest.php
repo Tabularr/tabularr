@@ -79,7 +79,7 @@ final class StagedOutputNotifierTest extends TestCase
             },
         );
 
-        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->rejectionLifted('split', 40);
+        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->skipChanged('split', 40);
 
         self::assertSame([[12, 40], [13, 40]], $told);
     }
@@ -98,7 +98,7 @@ final class StagedOutputNotifierTest extends TestCase
             },
         );
 
-        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->rejectionLifted('split', 40, [13, 12]);
+        (new StagedOutputNotifier($repository, $publisher, new ResultHandler(new SpyLogger())))->skipChanged('split', 40, [13, 12]);
 
         self::assertSame([[12, 40], [13, 40]], $told);
     }
