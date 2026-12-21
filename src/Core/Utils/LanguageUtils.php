@@ -499,18 +499,6 @@ class LanguageUtils
     }
 
     /**
-     * The display name for a raw language code, which reports and notices write.
-     *
-     * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so
-     * `es-419` reads "Spanish (Latin America)". Failing that it is the ISO2 name of the
-     * normalized code, then the name of a language {@see UNMAPPED_LANGUAGES} holds, such as
-     * Middle English for `enm`, and failing that the raw code verbatim. `und` and a blank code
-     * answer '', and `mul` and `zxx` answer their names, such as "Multiple languages".
-     *
-     * It never truncates with `substr($code, 0, 2)`, because the normalizer preserves
-     * regional identity.
-     */
-    /**
      * The codes of a run's language list as a sentence names them, which is the list without
      * `enm` when an English code stands in it too. The English default lists `enm` beside `en`
      * for the English tracks some release writers tag with the code of Middle English, so a
@@ -529,6 +517,18 @@ class LanguageUtils
             : $codes;
     }
 
+    /**
+     * The display name for a raw language code, which reports and notices write.
+     *
+     * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so
+     * `es-419` reads "Spanish (Latin America)". Failing that it is the ISO2 name of the
+     * normalized code, then the name of a language {@see UNMAPPED_LANGUAGES} holds, such as
+     * Middle English for `enm`, and failing that the raw code verbatim. `und` and a blank code
+     * answer '', and `mul` and `zxx` answer their names, such as "Multiple languages".
+     *
+     * It never truncates with `substr($code, 0, 2)`, because the normalizer preserves
+     * regional identity.
+     */
     public function displayName(string $code): string
     {
         $value = trim($code);
