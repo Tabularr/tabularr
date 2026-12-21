@@ -446,9 +446,10 @@ final class LibraryDefinitions
                 ->constructorParameter('titles', get(\App\Library\Artwork\TitleAgeRepository::class)),
             \App\Library\Artwork\PosterSavesOwed::class => static fn(): \App\Library\Artwork\PosterSavesOwed => \App\Library\Artwork\PosterSavesOwed::atDefaultPath(),
 
-            // The map keeps the scores of a series' other orders.
+            // The map keeps the scores of a series' other orders, and places the files named by an air date first.
             \App\MetadataProvider\EpisodeMap\EpisodeMapBuilder::class => autowire()
-                ->constructorParameter('orders', get(\App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep::class)),
+                ->constructorParameter('orders', get(\App\MetadataProvider\EpisodeOrders\EpisodeOrderUpkeep::class))
+                ->constructorParameter('dated', get(\App\MetadataProvider\EpisodeMap\AirDateFilePlacer::class)),
 
             // The merge owes a metadata provider fetch to a title whose ids it moved, judges the
             // media server items of the titles it merges, and keeps their episode map.

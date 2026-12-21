@@ -14,6 +14,7 @@ use App\Library\Checksums\FileChecksumReader;
 use App\Library\Checksums\FileChecksumRepository;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Results\ProcessOutcome;
+use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Check\AbstractChecksumTask;
 use Tests\Support\Clock\SettableMonotonicClock;
@@ -72,7 +73,17 @@ abstract class ChecksumTaskDatabaseTest extends LibraryMutationDatabaseTest
             $this->checksums,
             $runOptions,
             new DateFormatter(DateFormatter::FORMAT_ISO, 'UTC'),
+            $this->taskLabels(),
         );
+    }
+
+    /** The task registry a task names another task's runs through, which knows one task, Remux, by the key `remux-key`. */
+    private function taskLabels(): TaskRegistry
+    {
+        $tasks = self::createStub(TaskRegistry::class);
+        $tasks->method('labelFor')->willReturnCallback(static fn(string $key): string => $key === 'remux-key' ? 'Remux' : '');
+
+        return $tasks;
     }
 
     /** A file on disk with its row in the library, at the given modified time. */

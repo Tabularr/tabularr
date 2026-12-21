@@ -139,6 +139,16 @@ final class OwedWorkLedger
     public const string FILE_RECORD = 'file-record';
 
     /**
+     * The runs of the tasks that write an Undo list, from before their first file until they end whole,
+     * so a run that is stopped leaves the record that the library may still list some of its renamed
+     * files by their old names. Subject: the number of the ledger's write that made the row. Detail: a
+     * JSON object of `worker_pid`, `worker_start_mark`, `written_at` (a Unix time), and what
+     * {@see \App\Library\Rename\OwedRenameNote} says of the run and of the attempts to finish the row,
+     * see {@see \App\Library\Rename\OwedRenameRun}.
+     */
+    public const string RENAME_RUN = 'rename-run';
+
+    /**
      * The videos whose speech profile something asked for and Read Audio for Subtitle Checks has
      * not read yet. Subject: the media file id. Written at: the time of the ask. Attempts: 1 when the
      * ask could not be read, 0 while it waits. Detail: a JSON object of `subtitle_language`,

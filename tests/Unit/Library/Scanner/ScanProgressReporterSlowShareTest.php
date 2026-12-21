@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -136,7 +138,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
      */
     public function testAfterASlowWalkFastReadsArePricedFromTheirStandardCost(): void
     {
-        $total = $this->replay(177.3 / 303, [], 303, 53.0, new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
+        $total = $this->replay(177.3 / 303, [], 303, 53.0, new MediaInfoReadCosts(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
 
         foreach ([0.25, 0.5, 0.7] as $share) {
             $bar = $this->percentAt($share * $total);
@@ -151,7 +153,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
      */
     public function testAfterAWalkAtItsEstimateFastReadsKeepFastsPrice(): void
     {
-        $this->replay(0.0474 * 4 / 9, [], 303, 303 * 0.0356, new ScanCostModel(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
+        $this->replay(0.0474 * 4 / 9, [], 303, 303 * 0.0356, new MediaInfoReadCosts(2, MediaInfoParseSpeed::Fast, detailedUpTo: 100));
 
         self::assertSame(63, $this->percentAt(303 * 0.0356));
     }
@@ -184,7 +186,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
     }
 
     /** @param list<string> $connectionTypes */
-    private function replay(float $readSeconds, array $connectionTypes = [], int $files = self::FILES, float $walkSeconds = self::WALK_SECONDS, ?ScanCostModel $costs = null): float
+    private function replay(float $readSeconds, array $connectionTypes = [], int $files = self::FILES, float $walkSeconds = self::WALK_SECONDS, ?MediaInfoReadCosts $costs = null): float
     {
         $this->clock = new SettableMonotonicClock();
         $startedAt = $this->clock->now;
@@ -195,7 +197,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            $costs ?? new ScanCostModel(8),
+            new ScanStepCatalog($costs ?? new MediaInfoReadCosts(8)),
         );
 
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
@@ -217,7 +219,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
             }
             $reporter->beginPhase($phase);
             if ($phase === ScanPhase::mediaInfo()) {
-                $reporter->sizeMediaInfo(0, $files);
+                MediaInfoStep::in($reporter)?->size(0, $files);
                 $start = $this->clock->now;
                 for ($file = 1; $file <= $files; $file++) {
                     $this->moveTo($start + $readSeconds * $file, $startedAt);
@@ -242,7 +244,7 @@ final class ScanProgressReporterSlowShareTest extends TestCase
     private function readBesideTheConnections(ScanProgressReporter $reporter, array $group, float $readSeconds, float $startedAt, int $files): void
     {
         $reporter->beginConcurrentGroup($group, ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeMediaInfo(0, $files);
+        MediaInfoStep::in($reporter)?->size(0, $files);
         $start = $this->clock->now;
         for ($file = 1; $file <= $files; $file++) {
             $this->moveTo($start + $readSeconds * $file, $startedAt);

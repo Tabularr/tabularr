@@ -78,12 +78,14 @@ final class FinishStoppedRenamesSystemTask implements ExecutableTask
             array_push($sentences, ...StoppedRenameSentences::of($this->nameOf($jobId), $left));
         }
         array_push($sentences, ...StoppedRenameSentences::ofRecords(array_values(array_filter($records, static fn(StoppedFileRecord $record): bool => $record->isNews))));
-        $waits = array_any($renames, static fn(StoppedRename $rename): bool => $rename->why !== null);
+        $waits = array_any($renames, static fn(StoppedRename $rename): bool => $rename->why !== null && !$rename->isLibraryOnly);
+        $listWaits = array_any($renames, static fn(StoppedRename $rename): bool => $rename->why !== null && $rename->isLibraryOnly);
         $recordsWait = array_any($records, static fn(StoppedFileRecord $record): bool => $record->why !== null);
         $isNewWait = array_any([...$renames, ...$records], static fn(StoppedRename|StoppedFileRecord $left): bool => $left->why !== null && $left->isNews);
         $message = trim($notTold . ' ' . match (true) {
             $sentences !== [] => implode(' ', $sentences),
             $waits            => NameMark::fromStars('The files of a stopped run still wait for their file names, for the reason the *Status* page shows.'),
+            $listWaits        => NameMark::fromStars('The library still lists the files of a stopped run by their old file names, for the reason the *Status* page shows.'),
             $recordsWait      => NameMark::fromStars('The details of renamed files still wait for their media manager, for the reason the *Status* page shows.'),
             default           => 'No stopped run left a file without its file name.',
         });

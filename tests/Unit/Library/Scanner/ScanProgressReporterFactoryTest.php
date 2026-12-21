@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Connections\Registry\Connection;
+use App\Library\Scanner\Progress\MetadataProviderStep;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
 use PHPUnit\Framework\TestCase;
@@ -109,9 +110,13 @@ final class ScanProgressReporterFactoryTest extends TestCase
             $config->method('settingBool')->willReturnCallback(static fn(string $key): bool => $key === 'scan.parallel_enrichment' && $lanes);
             $reporter = self::buildScanProgressReporterFactory($registry, config: $config)->create($gates, new \App\Library\Scanner\NullScanProgressListener());
 
-            $shares = (new \ReflectionProperty($reporter, 'providerLaneShares'))->getValue($reporter);
-            self::assertIsArray($shares);
-            self::assertSame($expected, array_keys($shares));
+            $lanes = [];
+            foreach ($reporter->steps() as $step) {
+                if ($step instanceof MetadataProviderStep && $step->runsAhead()) {
+                    $lanes[] = $step->phase->value;
+                }
+            }
+            self::assertSame($expected, $lanes);
         }
     }
 
