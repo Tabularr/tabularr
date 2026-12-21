@@ -276,6 +276,29 @@ final class LinuxDataDeletionTest extends TestCase
         }
     }
 
+    /**
+     * Root never deletes below the data root: it starts the script again as the tabularr account, or,
+     * when that account is gone, as the user and group that own the data root by their numbers, and it
+     * deletes as root itself only in a data root root owns. The script starts itself again by its whole
+     * path, because it changes to the folder / first, so a run started by a relative path is the same.
+     * A Debian guest ran each case as root, which this test cannot.
+     */
+    public function testRootStartsTheDeletionAsTheOwnerOfTheDataRootByTheScriptsWholePath(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/' . self::DELETE_SCRIPT);
+        self::assertStringContainsString('SCRIPT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}', $script);
+        preg_match_all('/^.*--as-account "\$DATA_ROOT".*$/m', $script, $starts);
+        self::assertCount(3, $starts[0]);
+        self::assertStringContainsString('runuser -u "$ACCOUNT" -- bash "$SCRIPT" --as-account', $starts[0][0]);
+        self::assertStringContainsString('sudo -u "#$OWNER_UID" -- bash "$SCRIPT" --as-account', $starts[0][1]);
+        self::assertStringContainsString('chroot --userspec="+$OWNER_UID:+$OWNER_GID" --groups="+$OWNER_GID" --skip-chdir / bash "$SCRIPT" --as-account', $starts[0][2]);
+        $root = substr($script, (int) strpos($script, 'if [[ $(id -u) == 0 ]]; then'));
+        $root = substr($root, 0, (int) strpos($root, "\nelif [[ -O \$DATA_ROOT ]]"));
+        self::assertSame(1, substr_count($root, 'lines=$(delete_contents)'));
+        self::assertMatchesRegularExpression('/elif \[\[ \$OWNER_UID != 0 \]\]; then.*?\n    else\n        lines=\$\(delete_contents\)\n    fi/s', $root);
+        self::assertStringNotContainsString('"${BASH_SOURCE[0]}" --as-account', $script);
+    }
+
     public function testADataRootThatDoesNotExistIsNothingLeft(): void
     {
         $root = $this->createTemporaryDirectory('none') . '/tabularr';
