@@ -20,6 +20,7 @@ use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
+use App\Core\Utils\PathNormalizer;
 use App\MediaServer\Notify\MediaServerUpdateType;
 use JsonException;
 use Throwable;
@@ -167,9 +168,11 @@ class JellyfinFamilyApiClient
             return Result::success('No media-server updates to send.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
+        // Each path goes in the server's own spelling, because Emby for Windows takes a share path
+        // with forward slashes for no folder it holds and scans its whole library instead.
         $payload = ['Updates' => array_map(
             static fn(array $update): array => [
-                'Path' => $update['path'],
+                'Path' => PathNormalizer::spelledForService($update['path']),
                 'UpdateType' => $update['type']->value,
             ],
             $updates,
