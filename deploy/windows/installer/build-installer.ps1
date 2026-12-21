@@ -885,6 +885,7 @@ foreach ($junk in @(
         'notify-status.php',        # run-app.sh's status line sender for an older systemd
         'tabularr-update.php',      # the Linux packages' root updater
         'put-back-settings.php',    # the Linux packages' settings put back on going back a version
+        'delete-data-root.sh',      # the Linux packages' deletion of the data root after a removal
         'windows\service',          # rendered per machine at install time
         'windows\tray-icons',       # compiled into TabularrTray.exe
         'git-hooks',                # tooling belonging to the repository, not the app

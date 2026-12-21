@@ -1111,6 +1111,14 @@ install, because after an upgrade the old server may still run.
   keep no `systemctl` fallback.
 - The data root survives remove and purge, and `postrm` prints where the data is kept on both, because
   `apt remove` is the command a person runs first.
+- A removal copies `deploy/delete-data-root.sh` to `/var/lib/tabularr-removed` before the
+  program files go, in the `.deb`'s `prerm` on `remove`, the `.rpm`'s `%preun` on an erase, and the
+  Arch package's `pre_remove`, and the message it ends with names `sudo bash
+  /var/lib/tabularr-removed/delete-data-root.sh`. The script deletes only the names of the list of the
+  data root's names, as the Windows uninstaller does, then the data root once nothing else is left in
+  it, so a file a person put there stays and is listed. It runs its deletions as the tabularr account,
+  follows no link, and deletes its own copy once it ran. An install deletes a copy an earlier removal
+  left, and the message names the command only when the copy is there.
 - Root writes nothing below the data root in any of the three install scripts. The account
   owns everything there and can replace any entry with a link, and a root write or chown
   through that link would reach a file anywhere on the host. Root creates the data root
