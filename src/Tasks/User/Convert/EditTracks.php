@@ -116,7 +116,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
             'key'         => TrackEditConversion::OPTION,
             'type'        => 'checkbox',
             'label'       => TrackEditConversion::LABEL,
-            'description' => 'A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run. '
+            'description' => 'A video whose container cannot hold its edit, such as an AVI or a WebM, is converted to MKV and edited in the same run. '
                 . 'Nothing is encoded again, and a video that the presets leave as it is stays as it is. '
                 . 'When this is off, the run skips such a video.',
             'folded'      => true,

@@ -28,7 +28,7 @@ use App\Web\Presenters\ViewEscape;
                 <div class="modal-form-row modal-form-row--full modal-form-row--check modal-form-row--switch tpb-setting">
                     <div class="modal-form-key">
                         <label class="modal-form-label" for="tpb-convert-to-mkv"><?= ViewEscape::escape(TrackEditConversion::LABEL) ?></label>
-                        <p class="modal-form-desc">When a schedule, a trigger, or Run Task uses this preset, a video that cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV with the edits of this whole preset. A video with no edit is not converted. A run with several presets converts when one of them has this on.</p>
+                        <p class="modal-form-desc">When a schedule, a trigger, or Run Task uses this preset, a video that cannot hold its edit, such as an AVI or a WebM, is converted to MKV with the edits of this whole preset. A video with no edit is not converted. A run with several presets converts when one of them has this on.</p>
                     </div>
                     <div class="modal-form-control">
                         <?= ToggleSwitch::html(

@@ -102,7 +102,8 @@ final class SavedTaskOptionsTest extends TestCase
         self::assertSame([], SavedTaskOptions::forRun($task, ['include_extensions' => $old], 1));
         self::assertSame(['include_extensions' => [$old[0]]], SavedTaskOptions::forRun($task, ['include_extensions' => [$old[0]]], 1), 'A list a person changed stays.');
         self::assertSame(['include_extensions' => $old], SavedTaskOptions::forRun($task, ['include_extensions' => $old], TaskOptionHistory::VERSION), 'A set saved since keeps what it holds.');
-        self::assertSame([...$old, $added], array_values(array_intersect($task->getDefaultOptions()['include_extensions'], [...$old, $added])));
+        $default = $task->getDefaultOptions()['include_extensions'];
+        self::assertSame([], array_diff([...$old, $added], $default), 'The default holds the old list and the added extension.');
     }
 
     /** The earlier default belongs to Fix Subtitle Files, so another task's saved srt alone is kept. */
