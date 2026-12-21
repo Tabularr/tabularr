@@ -1568,6 +1568,11 @@ All notable changes to this project are documented here. The format follows
   rescan when the run took that choice from Settings, so their Undo asked no server, and Plex went on
   listing the names the rename gave. Each run now writes down whether it asked, and its Undo asks the
   same servers.
+- **Tasks — Undo Rename finds the files of a run stopped before it renamed their title folder.** Rename from
+  Template and Shorten Long Paths for Windows write a title folder's new name down before they rename the
+  folder, and a run stopped in between left that name in its list for up to a minute, so an Undo Rename
+  started then looked for the files in a folder that did not exist and left them with their new names. Undo
+  now follows only the folder renames the disk shows were made.
 - **Tasks — Undo gives back every subtitle a stopped rename moved.** Rename Files, Undo Rename, Rename
   to Episode Order, a trade of names between files, and the subtitles that Sonarr or Radarr renames for
   Rename Files in Media Manager wrote each subtitle into the list for Undo only after its video moved,

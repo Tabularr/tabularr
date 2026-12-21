@@ -594,7 +594,10 @@ their paths in the new folder, as the run does once a folder moved, and the move
 through `RenameMoveList::followingFolders()`, as Undo reads them, so a file the library still lists by its
 old name follows into the new folder with its new name. A folder move the disk does not show made, from a
 run stopped before the folder moved, is taken out of the list through `StoppedRunRecord::takeBackFolder()`,
-so Undo looks for the files where they are.
+so Undo looks for the files where they are. Both the pass and Undo read a folder move through
+`RenameMoveList::folderMoveOnDisk()`, and Undo Rename and Undo Move follow only the folder moves it shows
+made, through `RenameMoveList::foldersMadeFromGroupValues()`, so an Undo launched before the pass took such
+a move back looks for the files where they are too.
 
 The row waits while a library folder of the files does not answer or is not there, as
 `StoppedRenameFolders::whyLibraryAway()` reads it. The row keeps the volume of each library and work folder

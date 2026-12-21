@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Files\FolderListing;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
@@ -187,6 +188,49 @@ final class RenameMoveList
         }
 
         return $moves;
+    }
+
+    /**
+     * The title folder moves in a group's decoded values that the disk shows made, oldest first, which Undo
+     * follows. A run writes a folder's move down before the folder moves, so a run killed in between leaves a
+     * move that was not made in the list until Finish Stopped Renames takes it back, and an Undo launched
+     * before then looks for the files in the folder they are in.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<array{old_path: string, new_path: string}>
+     */
+    public static function foldersMadeFromGroupValues(array $groupValues): array
+    {
+        return array_values(array_filter(self::foldersFromGroupValues($groupValues), static fn(array $folder): bool => self::folderMoveOnDisk($folder) === true));
+    }
+
+    /**
+     * Whether the disk shows a title folder's move made: true when the folder above lists the new folder by
+     * exactly its name and no longer the old one, false when it lists the old one and not the new one, so
+     * the move was not made, and null when it lists both or neither. A name another letter case of a folder
+     * answers for does not count, so a move that changed only the letter case is read too. Finish Stopped
+     * Renames and Undo both read a folder's move through this.
+     *
+     * @param array{old_path: string, new_path: string} $folder
+     */
+    public static function folderMoveOnDisk(array $folder): ?bool
+    {
+        $isThere = self::isFolderListed($folder['new_path']);
+        $hasLeft = !self::isFolderListed($folder['old_path']);
+
+        return match (true) {
+            $isThere && $hasLeft => true,
+            !$isThere && !$hasLeft => false,
+            default => null,
+        };
+    }
+
+    /** Whether the folder above `$folder` lists a folder by exactly its name. */
+    private static function isFolderListed(string $folder): bool
+    {
+        $entries = is_dir(WindowsLongPath::forPhp($folder)) ? @FolderListing::scan(WindowsLongPath::forPhp(dirname($folder))) : false;
+
+        return $entries !== false && in_array(basename($folder), $entries, true);
     }
 
     /**
