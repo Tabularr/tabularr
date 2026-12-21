@@ -1806,7 +1806,11 @@ comes back. [Split Multi-Episode Files](../site/content/manual/manage-tasks/spli
 and [Remove Dolby Vision Layer](../site/content/manual/convert-tasks/remove-dolby-vision-layer.md) declare
 `wait-when-unsure`. `AbstractBatchProcessor::holdsOutput()` reads the value, and
 `waitsWhenUnsure()` tells a task whether to hold an output it is unsure of, which
-`holdWhenUnsure()` does with the clause that says why. These tasks have a measure of their own:
+`holdWhenUnsure()` does with the clause that says why. `WaitWhenUnsureSentence` writes the review
+reason around that clause, the whole sentence the task monitor shows, and takes the clause back out
+of it as a sentence of its own for the row of the Staged Files page, which already shows that the
+output waits, so a row stored before the page did so reads the same way. Each task's clause starts
+with a plain word, because that word gets the capital letter. These tasks have a measure of their own:
 
 | Task | Unsure of |
 |---|---|
@@ -1993,11 +1997,16 @@ sent as set. A skip because a cut was found nowhere carries the same timeline, w
 where they are and each missing one at its even share.
 
 `SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,
-a nearly black screen, and a scene change during a silence. The last two take a second FFmpeg run over
-the window, `FaintCutDetector`, which only a window with neither of the first two gets, and which is
-left out when the episodes' stored runtimes say the file holds fewer episodes than its name gives. A
-cut found nowhere is in `SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When
-No Break Is Found is on.
+a nearly black screen during a silence, and a scene change during a silence. The last two take a
+second FFmpeg run over the window, `FaintCutDetector`, which only a window with neither of the first
+two gets, and which is left out when the episodes' stored runtimes say the file holds fewer episodes
+than its name gives. A nearly black screen that the sound goes on through is no break, because it is
+most often a dark scene inside an episode, but in a file with no audio stream, which FFmpeg's list of
+streams shows, every nearly black screen is one. `FaintCuts::$silentBlacks` holds those that are
+breaks, while `$blacks` holds every one for the timeline. A cut found nowhere is in
+`SplitCutPlan::$missing`, and the task cuts there only when Split Evenly When No Break Is Found is on.
+`SplitCutPlan::$blacksOverSound` keeps the nearly black screen nearest such a cut that the sound went
+on through, which the row of a file left whole names.
 
 `SplitCutSearch::episodesHeld()` says a file may hold fewer episodes than its name gives only when
 two things agree: the file runs less than 0.6 of the runtimes Tabularr stores for its episodes, and

@@ -720,7 +720,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         $longest = max($lengths);
         foreach ($lengths as $index => $length) {
             if ($longest > 0 && $length <= $longest / self::SHORT_PART_SHARE) {
-                return sprintf('%s may be a sample or an extra, because it is %s long, a fifth of the longest part or less', basename($parts[$index]), DurationFormatter::position($length));
+                return sprintf('the part %s may be a sample or an extra, because it is %s long, a fifth of the longest part or less', basename($parts[$index]), DurationFormatter::position($length));
             }
         }
 

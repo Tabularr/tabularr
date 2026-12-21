@@ -41,10 +41,10 @@ The task cuts the file where one episode ends and the next begins, which is usua
 6. For each cut it takes the first of these signs of a break that it finds in the window, and of several of one kind the one nearest the expected cut:
    - A black screen, by its middle.
    - A chapter mark, which it reads from the file's chapters with FFprobe.
-   - A nearly black screen, such as a dark gray card or a black screen with a logo on it.
+   - A nearly black screen during a moment of silence, such as a dark gray card or a black screen with a logo on it.
    - A scene change during a moment of silence, which is how one cartoon often hands over to the next.
 
-   The last two it looks for only when the window holds neither of the first two, because it reads the window once more with FFmpeg for them. A cut where it finds none of the four is missing, and the file is then not split, as [When no break is found](#when-no-break-is-found) describes.
+   The last two it looks for only when the window holds neither of the first two, because it reads the window once more with FFmpeg for them. A nearly black screen while the sound goes on is not a break, because it is most often a dark scene inside an episode, but in a file with no audio track every nearly black screen is one, as [A file with no sound](#a-file-with-no-sound) describes. A cut where it finds none of the four is missing, and the file is then not split, as [When no break is found](#when-no-break-is-found) describes.
 7. It cuts the file with FFmpeg's segment muxer. The cut is a stream copy, so every video, audio, and subtitle track is kept as it is and nothing is re-encoded. A stream copy can only start a part on a keyframe, the first one at or after the time FFmpeg is sent, so for each cut it makes, the task reads the keyframes within 15 seconds of the cut with FFprobe and sends the time just before the keyframe nearest the cut, before or after it, and the part starts on that keyframe. A cut you set with [Adjust Cuts](#adjust-the-cuts) is sent at the thousandth of a second you set, so its part starts on the first keyframe at or after it. The parts are written to the `.tmp` folder beside the original, and FFmpeg reports where each one starts and ends. A part of a file with chapters, or of an MP4 with a cover, is then copied once more, because the segment muxer writes no chapters and gives an MP4's cover only to the first part.
 8. It names each part after the source, with the part's episode number and title in place of the episode range and the titles. Each title is the episode's title Tabularr stores, which comes from Sonarr, an NFO file, Plex, Jellyfin, Emby, TMDB, or TVDB, cleaned the way Sonarr cleans a title for a file name. A part whose episode has no stored title takes its title from the file name, split at each " + ", or at each " and " when the name has no " + ". An absolute range right after the episode range, such as `013-014`, gives each part its own absolute number. A trailing part of the last title that names a version, such as ` - Extended`, belongs to the whole file, so every part gets it, as [A trailing part of the name goes on every part](#a-trailing-part-of-the-name-goes-on-every-part) describes.
 9. It cuts each subtitle file of the original at the same points, beside it or in its `Subs` folder, as [Subtitle files of the original](#subtitle-files-of-the-original) describes, and names each piece after its part, with the subtitle's own language and labels, such as `.en.forced.srt`.
@@ -58,6 +58,8 @@ A file in which the task finds no break for a cut is not split. The task monitor
 
 - *Choose Where to Cut* on the file's row opens the file's timeline, where you set the cuts, as [Choose where to cut a skipped file](#choose-where-to-cut-a-skipped-file) describes.
 - *Split Evenly When No Break Is Found*, under *Advanced* in the task's options, is off by default. With it on, the missing cut falls at its even share of the runtime, without the intro padding, which is half of the file for two episodes. The row then says "Cut at 11:47, at half of the file's length."
+
+When the window holds a nearly black screen that the task did not take because the sound goes on through it, the row names it before what you can do, such as "The nearly black screen at 11:52 is not taken as a break, because the sound goes on through it." *Choose Where to Cut* still shows it as a place where a break may be.
 
 In a file with three or more episodes, the task looks for each cut by itself. When it finds no break for one of them, the whole file stays as it is, and the row gives the time of the cut it did not find. With *Split Evenly When No Break Is Found* on, only the missing cut falls at its even share, and the others fall where the task found them.
 
@@ -99,7 +101,7 @@ Only a subtitle file whose times cannot be moved keeps the parts in *Staged File
 - It is at a scene change during a silence, which can also be inside an episode.
 - It is at the even share of the runtime, because the task found no break and *Split Evenly When No Break Is Found* is on.
 
-When the parts wait for this reason, the task monitor and the *Staged Files* row say so in a sentence, such as "*Finished Output* is *Wait When Unsure*, and the cut at 12:06 can be inside an episode, so the parts wait in *Staged Files*." At *Install* the parts of an unsure split go into the library straight away, and at *Always Wait*, this task's default, every split waits.
+When the parts wait for this reason, the task monitor says so in a sentence, such as "*Finished Output* is *Wait When Unsure*, and the cut at 12:06 can be inside an episode, so the parts wait in *Staged Files*." The *Staged Files* row gives only the reason, such as "The cut at 12:06 can be inside an episode.", because the page shows that the parts wait. At *Install* the parts of an unsure split go into the library straight away, and at *Always Wait*, this task's default, every split waits.
 
 The task monitor shows a held split as "Split into 2 parts, waiting in *Staged Files*", and as "Split into 2 parts" once you accept or reject it, and the *Parts* row names each part with where it starts in the original and how long it runs, as FFmpeg reports them after the cut. The sentence that says where the file was cut follows the parts, and when the split waits because of them or of a subtitle, so does the sentence that says why.
 
@@ -203,7 +205,7 @@ Many episodes open with a minute of credits, so the black screen between two epi
 
 ### Cut Search Window
 
-The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. The task looks in it for a black screen, then for a chapter mark, then for a nearly black screen, and then for a scene change during a silence. A wider window finds a break in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, and the file's row says how far it is from where the cut was expected.
+The window is a share of the whole runtime on either side of each expected cut. At 0.1 on a 44-minute file it reaches about 4 minutes 25 seconds either way. The task looks in it for a black screen, then for a chapter mark, then for a nearly black screen during a silence, and then for a scene change during a silence. In a file with no audio track, a nearly black screen counts without a silence. A wider window finds a break in more files, but is also more likely to pick a fade inside a scene. A black screen more than half the window away from the expected cut is still used, and the file's row says how far it is from where the cut was expected.
 
 ### Split Evenly When No Break Is Found
 
@@ -252,7 +254,7 @@ When the task finds none of these, the file is not split. To cut it where the ep
 
 ### A file with no sound
 
-A file with no audio track has no silence the task can hear, so it finds only a black screen, a chapter mark, or a nearly black screen in it. When it finds none of these, the file is not split, and its row says that no break was found.
+A file with no audio track has no silence the task can hear, so in it a nearly black screen counts as a break without a silence, and the task finds only a black screen, a chapter mark, or a nearly black screen in it. When it finds none of these, the file is not split, and its row says that no break was found.
 
 ### Titles come from the file name when none is stored
 

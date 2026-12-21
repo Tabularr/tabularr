@@ -70,6 +70,7 @@ use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutputHolder;
 use App\Tasks\Staging\StagedOutputInstaller;
+use App\Tasks\Staging\WaitWhenUnsureSentence;
 
 /** @return Result<null> */
 #[Task(
@@ -116,7 +117,7 @@ use App\Tasks\Staging\StagedOutputInstaller;
             'key'         => 'cut_search_window_ratio',
             'type'        => 'number',
             'label'       => 'Cut Search Window',
-            'description' => 'A break between episodes is looked for this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A break is a black screen, a chapter mark, a nearly black screen, or a scene change during a silence. A wider window finds a break in more files, but a window that is too wide can pick a fade-out in the middle of a scene.',
+            'description' => 'A break between episodes is looked for this far on either side of the expected cut, as a fraction of the whole runtime, where 0.1 is ±10%. A break is a black screen, a chapter mark, or a nearly black screen or a scene change while the sound is silent. A wider window finds a break in more files, but a window that is too wide can pick a fade-out in the middle of a scene.',
             'min'         => 0.01,
             'max'         => 0.5,
             'step'        => 0.01,
@@ -253,7 +254,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     #[SkipReason(when: '*Split Only Multi-Episode Filenames* is on, and the file name names one episode, such as `S01E01`, while Sonarr links the file to two or more.')]
     private const string NO_MULTI_EPISODE_FORMAT = 'The name has no multi-episode format, such as S01E01-E02';
 
-    #[SkipReason(when: 'The file has no black screen, chapter mark, nearly black screen, or scene change during a silence near one of its cuts, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for.', blocked: true)]
+    #[SkipReason(when: 'The file has no black screen or chapter mark near one of its cuts, and no nearly black screen or scene change there while the sound is silent, and *Split Evenly When No Break Is Found* is off. The reason gives the time near which each missing cut was looked for.', blocked: true)]
     private const string NO_BREAK_FOUND = 'No break between the episodes was found near {times}, so the file is not split';
 
     #[SkipReason(when: 'Two of the chosen cuts fall on the same moment or less than a minute apart, as when two expected cuts find the same chapter mark or black screen, so a part would hold two episodes under one name. The reason gives the gap in seconds and both times to the tenth of a second.', blocked: true)]
@@ -271,8 +272,6 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
     private const string UNCUT_SUBTITLES = '%s cannot be cut at the parts, because %s, so %s to the trash with the original and no part gets %s.';
 
-    /** What a split says when Wait When Unsure keeps its parts, with why each unsure cut is unsure. */
-    private const string UNSURE_WAITS = NameMark::OPEN . 'Finished Output' . NameMark::CLOSE . ' is ' . NameMark::OPEN . 'Wait When Unsure' . NameMark::CLOSE . ', and %s, so the parts wait in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . '.';
 
     /** What the row of a split a person set the cuts of says, with the cuts. */
     private const string CUT_WHERE_SET = 'Cut at %s, where you set the %s.';
@@ -521,8 +520,12 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // the file's row why a cut is where it is.
         if ($leftWhole) {
             $skip = TaskSkip::of(self::NO_BREAK_FOUND, times: self::positions($plan->missing));
-            // What the search could not look for says why nothing was found, so it comes before
-            // what the person can do.
+            // A nearly black screen that was not taken, and what the search could not look for,
+            // say why nothing was found, so they come before what the person can do.
+            $overSound = $plan->blacksOverSoundNote();
+            if ($overSound !== null) {
+                $skip = $skip->withDetail(FileReportDetail::text($overSound));
+            }
             foreach ($plan->notes as $note) {
                 $skip = $skip->withDetail(FileReportDetail::text($note));
             }
@@ -612,7 +615,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         ]);
         // Wait When Unsure keeps the parts of a split with an unsure cut, which the plan names.
         if ($reviewReason === null && $plan->unsure !== [] && $this->waitsWhenUnsure()) {
-            $reviewReason = sprintf(self::UNSURE_WAITS, ListWords::joined(array_values($plan->unsure)));
+            $reviewReason = WaitWhenUnsureSentence::of(ListWords::joined(array_values($plan->unsure)), 'the parts wait');
         }
 
         // The archive's trash destination is reserved only now, after the cut succeeded, so

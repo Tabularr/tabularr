@@ -438,7 +438,7 @@ All notable changes to this project are documented here. The format follows
   again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
   choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
 - **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
-  skipped because nothing confirms a cut offers it on its row in the task monitor, and the
+  that it leaves whole because it finds no break offers it on its row in the task monitor, and the
   right-click menu of such a video, or of one whose split waits in Staged Files, offers the same
   timeline under Edit as Episode Cuts.
 - **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
@@ -713,11 +713,13 @@ All notable changes to this project are documented here. The format follows
   source first for a title.
 - **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it finds
   no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
-  black screen, such as a dark gray card or a black screen with a logo, and then for a scene change
-  during a silence, and cuts there. The parts wait in Staged Files unless Finished Output is Install,
-  and the file's row says where it was cut and at what, such as "Cut at 11:19, at a nearly black
-  screen." A file in which it finds none of these is not split, and its row names the time near which
-  it found nothing and says how to cut the file yourself.
+  black screen during a silence, such as a dark gray card or a black screen with a logo, and then for
+  a scene change during a silence, and cuts there. A nearly black screen while the sound goes on is
+  not taken as a break, because it is most often a dark scene, except in a file with no sound. The
+  parts wait in Staged Files unless Finished Output is Install, and the file's row says where it was
+  cut and at what, such as "Cut at 11:19, at a nearly black screen." A file in which it finds none of
+  these is not split, and its row names the time near which it found nothing, names a nearly black
+  screen it did not take because the sound goes on, and says how to cut the file yourself.
 - **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
   whether a file in which the task finds no break is split into equal parts, such as in half for two
   episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
@@ -725,7 +727,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — A row of Staged Files reads from its top, with the file name first.** The file name, the
   checkbox, the size, the date, and the buttons all start on the row's first line, however tall the
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
-  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
+  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it,
+  and a file that Wait When Unsure kept gives only the reason, such as "The cut at 10:28 can be in a
+  dark scene.", while the task monitor keeps the whole sentence.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
   the date has a column and a heading of its own. A file that a run is installing right now stands above
   the list under Being installed now, so the number on each chip is the number of files under Waiting
@@ -1185,8 +1189,9 @@ All notable changes to this project are documented here. The format follows
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
   unless the task is unsure of it, and then keeps it in Staged Files with a sentence that says why.
-  Split Multi-Episode Files is unsure of a cut that nothing confirms, or one whose black screen or
-  chapter mark lies far from where the cut was expected. Split Multi-Episode Files and Join Video
+  Split Multi-Episode Files is unsure of a cut at a nearly black screen, at a scene change during a
+  silence, or at an even share of the file's length, or of one whose black screen or chapter mark
+  lies far from where the cut was expected. Split Multi-Episode Files and Join Video
   Parts still start at Always Wait.
 - **Connections — A library scan that reads a whole library is sent at most once per library in a
   run.** Tabularr no longer asks Plex, Jellyfin, or Emby on its own for a library scan of a
@@ -1469,6 +1474,10 @@ All notable changes to this project are documented here. The format follows
   a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
   task had renamed the video, with an instruction about disks and folders. The row now says that the
   task waited for that app to rename the video, and to check that the app is running and reachable.
+- **UI — Adjust Cuts and Choose Where to Cut keep the focus when they draw again.** A dialog opened
+  with the keyboard put the focus on the page behind it as soon as the keyframes near the cut
+  arrived, and changing the episode a part becomes did the same, so the arrow keys no longer moved
+  the cut. The focus now stays on the cut, the button, or the field it was on.
 - **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
   the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
   the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
