@@ -7,6 +7,7 @@ namespace Tests\Integration\Library\Identity;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\FilePlace;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Identity\PathsGoneFromTheDisk;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
 
@@ -19,6 +20,10 @@ use Tests\Support\Library\BootsTheAppOnItsOwnRoot;
  * asks the disk whether a file is there. A random property run then compares every answer with the
  * read before, which asked about every version: the lines in id order, the first one with no live
  * media file on the disk.
+ *
+ * While a library scan runs, the count of each line's live files and the paths the scan found gone
+ * answer instead of the disk, so a copy of a place whose every line holds a live file asks the disk
+ * about nothing, and every answer is still the read before's.
  */
 final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
 {
@@ -104,6 +109,114 @@ final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
             $this->exec('ROLLBACK TO round');
             $this->exec('RELEASE round');
         }
+    }
+
+    public function testWhileAScanRunsACopyOfAPlaceWhoseEveryLineHoldsALiveFileAsksTheDiskNothing(): void
+    {
+        $this->bootTheApp('copies-while-a-scan-runs');
+        $entry = $this->episode();
+        for ($copy = 1; $copy <= 50; $copy++) {
+            $this->line([$entry], 'on disk');
+        }
+        $this->service(PathsGoneFromTheDisk::class)->begin();
+        CountedFiles::$asked = 0;
+
+        $line = $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry]));
+
+        self::assertNull($line, 'The copy starts a line of its own.');
+        self::assertSame(0, CountedFiles::$asked, 'No copy is asked about.');
+    }
+
+    public function testWhileAScanRunsTheOldestLineOfAFileItFoundGoneIsFree(): void
+    {
+        $this->bootTheApp('gone-while-a-scan-runs');
+        $entry = $this->episode();
+        for ($copy = 1; $copy <= 20; $copy++) {
+            $this->line([$entry], 'on disk');
+        }
+        $free = $this->line([$entry], 'live but gone from the disk');
+        $this->line([$entry], 'live but gone from the disk');
+        $this->line([$entry], 'on disk');
+        $gone = $this->service(PathsGoneFromTheDisk::class);
+        $gone->begin();
+        $gone->add([CountedFiles::PREFIX . $free . '.mkv', CountedFiles::PREFIX . ($free + 1) . '.mkv']);
+        CountedFiles::$asked = 0;
+
+        $line = $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry]));
+
+        self::assertSame($free, $line, 'The line of the oldest file the scan found gone is free.');
+        self::assertSame(0, CountedFiles::$asked, 'No copy is asked about.');
+    }
+
+    /**
+     * While a scan runs that found every live file gone that is gone from the disk, every place of
+     * the random rounds answers what the read before answered, without asking the disk.
+     */
+    public function testWhileAScanRunsEveryAnswerIsTheAnswerOfTheReadBefore(): void
+    {
+        $this->bootTheApp('first-free-line-property-scan');
+        mt_srand(860);
+        $first = $this->episode();
+        $second = $this->episode(2);
+        $kinds = ['gone', 'on disk', 'live but gone from the disk', 'on disk and gone', 'no file'];
+        $gone = $this->service(PathsGoneFromTheDisk::class);
+        for ($round = 0; $round < 40; $round++) {
+            $this->exec('SAVEPOINT round');
+            // The ids of a round's lines come again in the next, so the files on the disk start empty.
+            CountedFiles::register();
+            $gone->begin();
+            $places = [
+                'episode' => [FilePlace::entries($this->titleId, [$first]), [$first]],
+                'two episodes' => [FilePlace::entries($this->titleId, [$first, $second]), [$first, $second]],
+                'the two the other way' => [FilePlace::entries($this->titleId, [$second, $first]), [$second, $first]],
+                'film' => [FilePlace::film($this->titleId), []],
+                'extra' => [FilePlace::extra($this->titleId, 'trailer'), null],
+            ];
+            for ($line = 0, $lines = mt_rand(0, 12); $line < $lines; $line++) {
+                $links = [[$first], [$first, $second], [$second, $first], [], null][mt_rand(0, 4)];
+                $kind = $kinds[mt_rand(0, count($kinds) - 1)];
+                $made = $this->line($links, $kind);
+                if ($kind === 'live but gone from the disk') {
+                    $gone->add([CountedFiles::PREFIX . $made . '.mkv']);
+                }
+            }
+            foreach ($places as $name => [$place, $links]) {
+                $expected = $this->readBefore($links);
+                CountedFiles::$asked = 0;
+                self::assertSame($expected, $this->lineOfANewFile($place), "Round $round, $name.");
+                self::assertSame(0, CountedFiles::$asked, "Round $round, $name asks the disk nothing.");
+            }
+            $gone->end();
+            $this->exec('ROLLBACK TO round');
+            $this->exec('RELEASE round');
+        }
+    }
+
+    /**
+     * A scan that finds files gone piece by piece is answered for each piece, and the record gives a
+     * reader the paths it added since the last read, each once, so the lines of a scan's gone files
+     * are read once however many pieces it walks.
+     */
+    public function testAScanThatFindsFilesGoneInPiecesFreesTheLineOfEachPiece(): void
+    {
+        $this->bootTheApp('gone-in-pieces');
+        $entry = $this->episode();
+        $first = $this->line([$entry], 'live but gone from the disk');
+        $second = $this->line([$entry], 'live but gone from the disk');
+        $gone = $this->service(PathsGoneFromTheDisk::class);
+        $gone->begin();
+        $gone->add([CountedFiles::PREFIX . $second . '.mkv']);
+
+        self::assertSame($second, $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry])), 'The first piece frees the second line.');
+        self::assertSame([CountedFiles::PREFIX . $second . '.mkv'], $gone->pathsFrom(0));
+
+        $gone->add([CountedFiles::PREFIX . $first . '.mkv', CountedFiles::PREFIX . $second . '.mkv']);
+
+        self::assertSame([CountedFiles::PREFIX . $first . '.mkv'], $gone->pathsFrom(1), 'A path added again is not read again.');
+        self::assertSame($first, $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry])), 'The next piece frees the older line.');
+        $gone->end();
+        $gone->begin();
+        self::assertSame([], $gone->pathsFrom(0), 'A new scan starts an empty record.');
     }
 
     /** The line `lineOf()` gives a new file at `$place`, or null where it starts a new line, which is rolled back. */

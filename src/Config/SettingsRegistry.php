@@ -2863,8 +2863,17 @@ final class SettingsRegistry
     public const int WATCH_HISTORY_RESTORE_RUN_TIME_LIMIT_SECONDS = 43200;
     /** Marks of one account a restore looks up and compares together. */
     public const int WATCH_HISTORY_RESTORE_BATCH_SIZE = 400;
-    /** How long a restore waits before it reads the marks of an account that differ from what it wrote once more. */
+    /**
+     * How long a restore waits, once it wrote every account's marks, before it reads the marks that
+     * differ from what it wrote again. Each later read waits twice as long as the one before.
+     */
     public const int WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS = 2000;
+    /**
+     * How long a restore reads again the marks that differ, in all, before it says the server did not
+     * take them: reads after 2, 4, 8, 16, and 32 seconds, because a server can take a mark seconds after
+     * it answered the write, and a server that keeps none costs a run this once.
+     */
+    public const int WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS = 62000;
     /** Values of one `IN` list when a watch history is matched to the library. */
     public const int WATCH_HISTORY_LOOKUP_BATCH_SIZE = 500;
     /** How long Restore Watch History After Renames waits for a media server to list the files a run renamed, in seconds. */

@@ -207,6 +207,7 @@ App\Library\Health\OutsideLibraryFilesHealthCheck
 App\Library\Health\OwedRefreshHealthCheck
 App\Library\Health\StoppedRenamesHealthCheck
 App\Library\Identity\FilmPartStacks
+App\Library\Identity\MediaIdentityRepository
 App\Library\Libraries\LibraryEditLock
 App\Library\Libraries\LibraryFirstScans
 App\Library\Libraries\Location\MediaLocationMoveJournal
@@ -453,12 +454,12 @@ App\Tasks\Scripts\ScriptTaskProbeRun
 App\Tasks\Scripts\ScriptTaskWatchDuty
 App\Tasks\System\HeldFolderDuty
 App\Tasks\System\InstallUpdateSystemTask
-App\Tasks\System\WaitingFolderIgnoreDuty
 App\Tasks\System\LibraryScanSystemTask
 App\Tasks\System\MediaServerSyncSystemTask
 App\Tasks\System\RefusedShareScanDuty
 App\Tasks\System\SyncTitleTagsSystemTask
 App\Tasks\System\ViewExport\MediaViewRows
+App\Tasks\System\WaitingFolderIgnoreDuty
 App\Tasks\TrackEdit\TrackEditLaunchPlanner
 App\Tasks\TrackEdit\TrackSnapshotService
 App\Tasks\Triggers\TriggerReceiptRepository
