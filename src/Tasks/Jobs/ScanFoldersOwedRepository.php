@@ -18,6 +18,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
@@ -341,7 +342,7 @@ class ScanFoldersOwedRepository
             return Result::databaseFailure('Could not take the folders owed to job #' . $jobId . ': ' . $this->db->lastErrorMsg())->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithNullableInt(count($merged), 'Job #' . $jobId . ' took ' . count($merged) . ' owed folder(s).', LogLevel::Debug)
+        return Result::successWithNullableInt(count($merged), 'Job #' . $jobId . ' took ' . CountFormatter::withNoun(count($merged), 'owed folder', 'owed folders') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -438,7 +439,7 @@ class ScanFoldersOwedRepository
                 array_map(strval(...), array_keys($files)),
                 $taken,
             ),
-            'Read ' . count($taken) . ' folder(s) waiting scans owe.',
+            'Read ' . CountFormatter::withNoun(count($taken), 'folder', 'folders') . ' waiting scans owe.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -538,7 +539,7 @@ class ScanFoldersOwedRepository
         /** @var Result<OwedFolderTake> */
         return Result::successWithObject(
             new OwedFolderTake(self::merge([], $taken, $sameFile), $ended, $askedAgain, $taskKey),
-            'Took ' . count($taken) . ' folder(s) waiting scans owed.',
+            'Took ' . CountFormatter::withNoun(count($taken), 'folder', 'folders') . ' waiting scans owed.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

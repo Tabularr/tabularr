@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 
 /**
@@ -45,7 +46,7 @@ class ServarrTitleAddClient extends AbstractServarrClient
             }
         }
 
-        return Result::successWithArray($roots, 'Read ' . count($roots) . ' root folder(s).', LogLevel::Debug);
+        return Result::successWithArray($roots, 'Read ' . CountFormatter::withNoun(count($roots), 'root folder', 'root folders') . '.', LogLevel::Debug);
     }
 
     /**
@@ -69,7 +70,7 @@ class ServarrTitleAddClient extends AbstractServarrClient
             }
         }
 
-        return Result::successWithArray($ids, 'Read ' . count($ids) . ' metadata profile(s).', LogLevel::Debug);
+        return Result::successWithArray($ids, 'Read ' . CountFormatter::withNoun(count($ids), 'metadata profile', 'metadata profiles') . '.', LogLevel::Debug);
     }
 
     /**

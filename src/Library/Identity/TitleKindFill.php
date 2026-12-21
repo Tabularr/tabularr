@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Paths\TitlePathResolver;
@@ -88,7 +89,7 @@ class TitleKindFill
             }
         }
         if ($filled !== []) {
-            $this->logger->info(sprintf('%d title(s) without a kind took the type of their path, so they are matched now.', count($filled)), LogCategory::forClass(self::class));
+            $this->logger->info(sprintf('%s without a kind took the type of their path, so they are matched now.', CountFormatter::withNoun(count($filled), 'title', 'titles')), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($filled, 'Titles without a kind filled.', LogLevel::Debug);
@@ -123,7 +124,7 @@ class TitleKindFill
             return $moved;
         }
         if ($moved->getValue() > 0) {
-            $this->logger->verbose(sprintf('Placed %d file row(s) of "%s" again for its new kind.', $moved->getValue(), LogText::path($titlePath)), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('Placed %s of "%s" again for its new kind.', CountFormatter::withNoun($moved->getValue(), 'file row', 'file rows'), LogText::path($titlePath)), LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt(1);

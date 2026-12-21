@@ -504,7 +504,7 @@ final class TitleTagSyncControllerTest extends TestCase
             'reapply_existing' => '1',
         ]));
         self::assertSame('{"ttag-sync-changed":null}', $response->getHeaders()['HX-Trigger'] ?? null);
-        self::assertStringContainsString('3 tag(s) updated', $response->getBody());
+        self::assertStringContainsString('3 tags updated', $response->getBody());
         $mark = $this->db->querySingle("SELECT label, color, icon FROM tags WHERE id = {$markId}", true);
         self::assertIsArray($mark);
         self::assertSame('PMM Tag', $mark['label']);

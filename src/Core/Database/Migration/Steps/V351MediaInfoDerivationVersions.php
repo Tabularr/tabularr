@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * v350 to v351: each file's general MediaInfo row stamps the version of the rules that worked out the
@@ -123,6 +124,6 @@ final class V351MediaInfoDerivationVersions implements MigrationStep
         }
         $waiting = (int) $db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . self::VALUES_OF_STEP_346);
 
-        return Result::success($waiting . ' file(s) wait for the background runner to work out their MediaInfo values.', LogLevel::Debug)->withCategory($category);
+        return Result::success(CountFormatter::withNoun($waiting, 'file', 'files') . ($waiting === 1 ? ' waits' : ' wait') . ' for the background runner to work out their MediaInfo values.', LogLevel::Debug)->withCategory($category);
     }
 }

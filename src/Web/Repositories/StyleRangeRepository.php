@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\StyleRangeQueryBuilder;
@@ -52,6 +53,6 @@ class StyleRangeRepository
             'low' => RowCast::nullableFloat($value['low'] ?? null),
             'high' => RowCast::nullableFloat($value['high'] ?? null),
             'total' => RowCast::int($value['total'] ?? 0),
-        ], 'Read the middle range of ' . count($columns) . ' column(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], 'Read the middle range of ' . CountFormatter::withNoun(count($columns), 'column', 'columns') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

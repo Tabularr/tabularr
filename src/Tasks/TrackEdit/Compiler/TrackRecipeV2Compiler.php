@@ -6,6 +6,7 @@ namespace App\Tasks\TrackEdit\Compiler;
 
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\TrackEdit\Issues\TrackOutputProjectionFactory;
 use App\Tasks\TrackEdit\Issues\TrackSelectionGroupsFactory;
@@ -136,6 +137,18 @@ final class TrackRecipeV2Compiler
         if ($refusal !== null) {
             $refusedKind = Mp4TrackDefaults::refusedKind($snapshot->container, $streams);
             $notes[] = new TrackCompilationNote(TrackCompilationNoteCode::Mp4WithoutDefault, StreamKind::tryFrom($refusedKind === 'subtitle' ? 'text' : (string) $refusedKind), $refusal);
+            return $this->skipped($snapshot, $warnings, $notes, $matchCounts, $presetLabels);
+        }
+        // Only what the presets change counts, as TrackEditDefaultProjection::written() says.
+        $written = array_map(static fn(TrackCompiledStream $track): array => [
+            'kind' => $track->source->streamKind->value,
+            'language' => $track->language === $track->source->language ? '' : $track->languageTag(),
+            'flags' => array_map(static fn(string $flag): ?bool => ($track->flags[$flag] ?? TrackFlagEdit::Leave)->value(), array_combine(array_keys(MovTrackLimits::FLAGS), array_keys(MovTrackLimits::FLAGS))),
+        ], array_values(array_filter($ordered, static fn(TrackCompiledStream $track): bool => !$track->removed)));
+        $unheld = MovTrackLimits::unheld($snapshot->container, $written);
+        if ($unheld !== null) {
+            $refusedKind = MovTrackLimits::refusedKind($snapshot->container, $written);
+            $notes[] = new TrackCompilationNote(TrackCompilationNoteCode::MovCannotHold, StreamKind::tryFrom($refusedKind === 'subtitle' ? 'text' : (string) $refusedKind), (string) MovTrackLimits::refusalReason($snapshot->container, $written), $unheld);
             return $this->skipped($snapshot, $warnings, $notes, $matchCounts, $presetLabels);
         }
 
@@ -594,7 +607,8 @@ final class TrackRecipeV2Compiler
                 default => sprintf('Every %s from number %d on is forced, so no %s is the default.', $noun, $position, $noun),
             },
             DefaultMode::OriginalLanguage => sprintf('No %s%s is in the original language, so no %s is the default.', $noun, $unforced, $noun),
-            default => sprintf('No %s%s is in %s, so no %s is the default.', $noun, $unforced, $languageNames[strtoupper($language)] ?? $language, $noun),
+            // A language with no ISO 639-1 code, such as Middle English, is not in the name map.
+            default => sprintf('No %s%s is in %s, so no %s is the default.', $noun, $unforced, $languageNames[strtoupper($language)] ?? $this->languageNormalizer->listedName($language), $noun),
         };
 
         return new TrackCompilationNote(TrackCompilationNoteCode::NoDefaultMatch, $settings->kind, $message);
@@ -750,7 +764,7 @@ final class TrackRecipeV2Compiler
     {
         $reason = '';
         foreach ($notes as $note) {
-            if ($note->code === TrackCompilationNoteCode::FileSkipped || $note->code === TrackCompilationNoteCode::Mp4WithoutDefault) {
+            if ($note->code->skipsTheFile()) {
                 $reason = $note->message;
             }
         }

@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 
@@ -205,7 +206,7 @@ class SpeechProfileStore
             }
             $dropped = $old->getValue() + $gone->getValue();
 
-            return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' speech profile(s).', LogLevel::Debug)->withCategory(self::category());
+            return Result::successWithInt($dropped, 'Dropped ' . CountFormatter::withNoun($dropped, 'speech profile', 'speech profiles') . '.', LogLevel::Debug)->withCategory(self::category());
         }, 'speech profiles');
     }
 

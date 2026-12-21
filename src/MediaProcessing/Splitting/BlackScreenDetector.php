@@ -14,6 +14,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -124,6 +125,6 @@ final class BlackScreenDetector
             unset($r);
         }
 
-        return Result::successWithArray($results, 'Detected ' . count($results) . ' black screen(s).', LogLevel::Debug);
+        return Result::successWithArray($results, 'Detected ' . CountFormatter::withNoun(count($results), 'black screen', 'black screens') . '.', LogLevel::Debug);
     }
 }

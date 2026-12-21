@@ -16,6 +16,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -161,7 +162,7 @@ class TitleFolderEvidenceRepository
             );
         }
 
-        return Result::successWithArray($reads, 'Read ' . count($reads) . ' root folder read(s).', LogLevel::Debug)
+        return Result::successWithArray($reads, 'Read ' . CountFormatter::withNoun(count($reads), 'root folder read', 'root folder reads') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -205,7 +206,7 @@ class TitleFolderEvidenceRepository
             $written++;
         }
 
-        return Result::successWithInt($written, 'Noted ' . $written . ' tagged subfolder(s).', LogLevel::Debug)
+        return Result::successWithInt($written, 'Noted ' . CountFormatter::withNoun($written, 'tagged subfolder', 'tagged subfolders') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -252,7 +253,7 @@ class TitleFolderEvidenceRepository
             $removed++;
         }
 
-        return Result::successWithInt($removed, 'Removed ' . $removed . ' tagged subfolder(s) with no live file.', LogLevel::Debug)
+        return Result::successWithInt($removed, 'Removed ' . CountFormatter::withNoun($removed, 'tagged subfolder', 'tagged subfolders') . ' with no live file.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

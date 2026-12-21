@@ -17,7 +17,7 @@ import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTop
 const sessions = new WeakMap();
 
 /** Hard refusals the browser computes from the rows on every edit, so a server copy is never fresher. */
-const LOCAL_SAFETY_CODES = new Set(["no_tracks", "last_video_removed", "last_audio_removed", "invalid_plan", "mp4_defaults_cleared"]);
+const LOCAL_SAFETY_CODES = new Set(["no_tracks", "last_video_removed", "last_audio_removed", "invalid_plan", "mp4_defaults_cleared", "mov_cannot_hold"]);
 
 /** Titles for the findings the browser raises itself, matching TrackIssueCode::title(). */
 const LOCAL_TITLES = {
@@ -26,6 +26,7 @@ const LOCAL_TITLES = {
     last_audio_removed: "No audio track",
     invalid_plan: "Invalid track order",
     mp4_defaults_cleared: "MP4 defaults cleared",
+    mov_cannot_hold: "MOV cannot hold the edit",
     preset_all_skipped: "Every file skipped",
     checks_unavailable: "Issue checks unavailable",
 };
@@ -128,6 +129,19 @@ function localSafetyIssue(fileId, code, message) {
         severity: "error", blocking: "hard", title: LOCAL_TITLES[code] || "Error", message, sources: [{producer: "track_check", context: ""}]};
 }
 
+/**
+ * Whether a line the server drew says what a finding says. A finding the browser makes keeps the
+ * identity of its kind for the file, so a line the server drew for an earlier edit, such as one
+ * that named another language a MOV cannot hold, is drawn again only while the words are the same.
+ * The server marks a name with invisible characters, which the browser's words do not carry.
+ */
+function saysTheSame(template, issue) {
+    const unmarked = (text) => String(text ?? "").replace(/[\u2061\u2062]/g, "").replace(/\s+/g, " ").trim();
+    const shown = template.querySelector(".issue-region-message");
+
+    return !shown || unmarked(shown.textContent) === unmarked(issue.message);
+}
+
 /** A line for a finding the server has not rendered, such as an immediate safety error. */
 function localIssueNode(issue) {
     const node = document.createElement("li");
@@ -193,7 +207,8 @@ function paintRegion(target, issues, state) {
     const warnings = byTrack(issues.filter((issue) => issue.severity === "warning" && !state.ignored.has(ignoreKey(issue))));
     const ignored = issues.filter((issue) => issue.severity === "warning" && state.ignored.has(ignoreKey(issue)));
     const item = (issue) => {
-        const node = state.templates.get(issue.identity)?.cloneNode(true) || localIssueNode(issue);
+        const template = state.templates.get(issue.identity);
+        const node = (template && saysTheSame(template, issue) ? template.cloneNode(true) : null) || localIssueNode(issue);
         const ignore = node.querySelector("[data-issue-ignore]");
         if (ignore) { ignore.textContent = state.ignored.has(ignoreKey(issue)) ? "Restore" : "Ignore"; }
         const previousPreview = previews.get(issue.identity);

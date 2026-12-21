@@ -267,7 +267,7 @@ class TaskHistoryPruner
         $writeResult->finalize();
         $deleted = $this->db->changes();
         if ($deleted > 0) {
-            $this->logger->debug(sprintf('Pruned %s row(s) from runtime.%s in the %s pass.', CountFormatter::format($deleted), $table, $step), LogCategory::forClass(self::class));
+            $this->logger->debug(sprintf('Pruned %s from runtime.%s in the %s pass.', CountFormatter::withNoun($deleted, 'row', 'rows'), $table, $step), LogCategory::forClass(self::class));
         }
 
         return $deleted;

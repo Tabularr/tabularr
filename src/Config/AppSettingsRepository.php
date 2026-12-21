@@ -15,6 +15,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -74,7 +75,7 @@ class AppSettingsRepository
             );
         }
 
-        return Result::successWithArray($settings, 'Loaded ' . count($settings) . ' setting(s).', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($settings, 'Loaded ' . CountFormatter::withNoun(count($settings), 'setting', 'settings') . '.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<array<mixed>> */
@@ -131,7 +132,7 @@ class AppSettingsRepository
             $settings[$key] = $this->castValue(RowCast::string($row['setting_value'] ?? null), SettingsRegistry::typeFor($key), $key);
         }
 
-        return Result::successWithArray($settings, 'Loaded ' . count($settings) . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($settings, 'Loaded ' . CountFormatter::withNoun(count($settings), 'setting', 'settings') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -301,7 +302,7 @@ class AppSettingsRepository
         }
         $this->versionedCache->bump(CacheNamespace::APP_SETTINGS)->log($this->resultHandler, __METHOD__);
 
-        return Result::success('Saved ' . count($values) . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Saved ' . CountFormatter::withNoun(count($values), 'setting', 'settings') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -348,7 +349,7 @@ class AppSettingsRepository
             $this->versionedCache->bump(CacheNamespace::APP_SETTINGS)->log($this->resultHandler, __METHOD__);
         }
 
-        return Result::successWithInt($deleted, 'Retired ' . $deleted . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($deleted, 'Retired ' . CountFormatter::withNoun($deleted, 'setting', 'settings') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

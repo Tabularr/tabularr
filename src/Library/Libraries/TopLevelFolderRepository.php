@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
@@ -113,7 +114,7 @@ class TopLevelFolderRepository
 
         return Result::successWithArray(
             ['folders' => $folders, 'files' => $files],
-            'Read ' . count($folders) . ' folder(s) and ' . count($files) . ' file(s) under ' . $root . '.',
+            'Read ' . CountFormatter::withNoun(count($folders), 'folder', 'folders') . ' and ' . CountFormatter::withNoun(count($files), 'file', 'files') . ' under ' . $root . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -158,7 +159,7 @@ class TopLevelFolderRepository
 
         return Result::successWithArray(
             $directories,
-            'Read ' . count($directories) . ' media folder(s) under ' . $root . '.',
+            'Read ' . CountFormatter::withNoun(count($directories), 'media folder', 'media folders') . ' under ' . $root . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

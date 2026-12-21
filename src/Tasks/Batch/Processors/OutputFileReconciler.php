@@ -976,8 +976,8 @@ class OutputFileReconciler
         }
 
         $this->logger->verbose(sprintf(
-            'Refreshing MediaInfo for %d changed/converted file(s).',
-            count($mediaFileIds),
+            'Refreshing MediaInfo for %s.',
+            CountFormatter::withNoun(count($mediaFileIds), 'changed or converted file', 'changed or converted files'),
         ), LogCategory::forClass(self::class));
         $inDetail = $this->readInDetail;
         $this->readInDetail = [];

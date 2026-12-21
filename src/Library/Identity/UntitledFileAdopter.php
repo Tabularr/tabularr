@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
@@ -94,7 +95,7 @@ class UntitledFileAdopter
         }
 
         if ($joined !== []) {
-            $this->logger->verbose(sprintf('%d file(s) without a title joined the title at %s.', count($joined), LogText::path($titlePath)), LogCategory::forClass(self::class));
+            $this->logger->verbose(sprintf('%s without a title joined the title at %s.', CountFormatter::withNoun(count($joined), 'file', 'files'), LogText::path($titlePath)), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($joined, 'Files without a title adopted.', LogLevel::Debug);

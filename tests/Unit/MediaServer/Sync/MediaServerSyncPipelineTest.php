@@ -202,7 +202,7 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertSame([2], $adapter->locatedTitleIds);
         self::assertSame([], $adapter->targetedRemoteIds);
         self::assertSame([], $adapter->walked);
-        self::assertCount(1, array_filter($logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Info && $entry['message'] === 'plex_main: 1 title(s) were not located at their folders, so no library was read.'));
+        self::assertCount(1, array_filter($logger->entries, static fn(array $entry): bool => $entry['level'] === LogLevel::Info && $entry['message'] === 'plex_main: 1 title was not located at their folders, so no library was read.'));
     }
 
     public function testAForcePassStillWalksANeverSyncedSeries(): void
@@ -230,7 +230,7 @@ final class MediaServerSyncPipelineTest extends TestCase
         self::assertEqualsCanonicalizing(range(2, SettingsRegistry::MEDIASERVER_MAX_LOCATED_TITLES + 3), $adapter->locatedTitleIds);
         self::assertSame(2, count(array_filter($adapter->calls, static fn(string $call): bool => $call === 'locateTitles')));
         self::assertSame([], $adapter->walked);
-        self::assertContains('plex_main: 27 title(s) were not located at their folders, so no library was read.', $logger->messagesAt(LogLevel::Info));
+        self::assertContains('plex_main: 27 titles were not located at their folders, so no library was read.', $logger->messagesAt(LogLevel::Info));
     }
 
     /** The titles a batch finds are fetched before the next batch is searched for. */

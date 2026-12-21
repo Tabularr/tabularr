@@ -18,6 +18,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\PathNormalizer;
@@ -232,10 +233,11 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             $runBefore += $entry->size;
             if ($arrived === null) {
                 $this->logger->error(sprintf(
-                    'No bytes arrived for %d seconds, so %d file(s) that had not finished uploading were discarded. '
+                    'No bytes arrived for %d seconds, so %s that had not finished uploading %s discarded. '
                     . 'The browser tab was probably closed.',
                     SettingsRegistry::UPLOAD_IDLE_TIMEOUT_SECONDS,
-                    $total - $position,
+                    CountFormatter::withNoun($total - $position, 'file', 'files'),
+                    $total - $position === 1 ? 'was' : 'were',
                 ), LogCategory::forClass(self::class));
                 $this->discardFrom($plan, $position);
                 $this->countFailed($total - $position);

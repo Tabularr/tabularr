@@ -132,8 +132,8 @@ class SearchIndexCompactor
 
         if ($failed !== []) {
             return Result::databaseFailure(sprintf(
-                'Could not compact %s search index(es) after a purge: %s.',
-                CountFormatter::format(count($failed)),
+                'Could not compact %s after a purge: %s.',
+                CountFormatter::withNoun(count($failed), 'search index', 'search indexes'),
                 implode(', ', $failed),
             ))->withCategory(LogCategory::forClass(self::class));
         }
@@ -194,16 +194,16 @@ class SearchIndexCompactor
 
         if ($failed !== []) {
             return Result::databaseFailure(sprintf(
-                'Reclaimed %d of %s search index(es); failed: %s.',
+                'Reclaimed %d of %s; failed: %s.',
                 $compacted,
-                CountFormatter::format(count($tables)),
+                CountFormatter::withNoun(count($tables), 'search index', 'search indexes'),
                 implode(', ', $failed),
             ))->withCategory(LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt(
             $compacted,
-            sprintf('Reclaimed %d search index(es).', $compacted),
+            sprintf('Reclaimed %s.', CountFormatter::withNoun($compacted, 'search index', 'search indexes')),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

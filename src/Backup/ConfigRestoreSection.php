@@ -399,7 +399,7 @@ class ConfigRestoreSection
 
         if ($held > 0) {
             $this->logger->verbose(
-                'Kept ' . $held . ' machine-specific config value(s) as configured '
+                'Kept ' . CountFormatter::withNoun($held, 'machine-specific config value', 'machine-specific config values') . ' as configured '
                 . 'on this host (directories, tool paths, server and security settings are never restored).',
                 LogCategory::forClass(self::class),
             );
@@ -439,7 +439,7 @@ class ConfigRestoreSection
             return Result::fileSystemFailure('config.json could not be written: ' . ReaderMessage::of($mutated))->withCause($mutated)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithInt($written, 'Wrote ' . $written . ' config value(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($written, 'Wrote ' . CountFormatter::withNoun($written, 'config value', 'config values') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

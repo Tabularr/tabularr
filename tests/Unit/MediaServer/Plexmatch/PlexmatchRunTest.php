@@ -8,6 +8,7 @@ use App\Config\AppDataRoot;
 use App\Config\InstallationId;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
+use App\Connections\Registry\ConnectionChange;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Files\TransferMethod;
 use App\Core\Files\TransferReport;
@@ -46,6 +47,7 @@ use App\MediaServer\WatchHistory\WatchHistoryWriter;
 use App\MediaServer\WatchHistory\WatchRestoreRunFactory;
 use App\MediaServer\WatchHistory\WatchState;
 use App\Tasks\User\Metadata\AbstractPlexmatchTask;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\DataRoot\PinsATemporaryDataRoot;
 use Tests\Support\FakePlexmatchReader;
@@ -462,17 +464,6 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertRefused(PlexmatchRefusal::NoneWritten, $this->plexmatchRun()->remove($this->folder));
     }
 
-    public function testARemovalThatMayNotChangeTheSeriesNowAnswersWhy(): void
-    {
-        $this->plexmatchRun()->write($this->folder);
-        $held = $this->file();
-
-        $result = $this->plexmatchRun()->remove($this->folder, static fn(): Result => Result::success('In use.'));
-
-        self::assertSame([PlexmatchResultKind::Held, 'In use.', $held], [$result->kind, $result->failure?->getMessage(), $this->file()]);
-        self::assertSame(PlexmatchResultKind::Done, $this->plexmatchRun()->remove($this->folder, static fn(): null => null)->kind);
-    }
-
     public function testADryRemovalChangesNothing(): void
     {
         $this->plexmatchRun()->write($this->folder);
@@ -665,6 +656,99 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertTrue($read->isSuccess(), $read->getMessage());
 
         return array_map(static fn(array $found): array => [$found['cause'], $found['order']], $read->getValue());
+    }
+
+    /**
+     * A series no Plex server lists yet, such as one Sonarr just imported, gets its file in the order
+     * that the library whose folder holds the series folder gives a series it adds. That library is
+     * asked for a library scan of the series folder, which adds the series and places every episode
+     * by its line. The series has no watch history there, so none is saved and no permission to write
+     * one is needed, and the next run that asks Plex, once a sync stored the series, sees the file read.
+     */
+    public function testASeriesPlexDoesNotListYetGetsItsFileFromTheLibraryWhoseFolderHoldsIt(): void
+    {
+        $this->exec('DELETE FROM mediaserver_titles');
+        $this->walked('7');
+        $this->allowed = [];
+
+        $result = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Wrote 2 lines for 4 files'], [$result->kind, $result->summary], implode(' ', $result->details));
+        self::assertSame(PlexmatchText::of(self::lines()), $this->file());
+        self::assertSame(['7 ' . self::SERVER], $this->plex->scanned);
+        self::assertSame(self::PLACED, $this->plex->places());
+        self::assertContains('Plex does not list the series yet. It was asked to scan the series folder, which adds the series and places each episode at the number its line gives.', $result->details);
+        self::assertSame([[], []], [$this->saves(), $this->synced]);
+        $record = $this->record();
+        self::assertSame([PlexmatchState::Written, true, 'tmdbAiring'], [$record?->state, $record?->readOwed, $record?->order]);
+
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_library_id, library_type, remote_id, created_at, updated_at) VALUES (1, 2, 'plex', '7', 'series', '900', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->allowed = [ConnectionChange::WatchHistory];
+        $this->plex->scanned = [];
+
+        $again = $this->plexmatchRun()->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Done, 'Asked Plex to read the file'], [$again->kind, $again->summary], implode(' ', $again->details));
+        self::assertSame(['7 ' . self::SERVER], $this->plex->scanned);
+        self::assertFalse($this->record()?->readOwed);
+    }
+
+    /**
+     * Every rule a series Plex lists has holds for one it does not list yet, by the libraries whose
+     * folder holds the series folder, and a series no such library takes is still not in Plex. A
+     * library no sync has read in full may list the series, as one a sync never stored, so it takes
+     * none.
+     */
+    #[DataProvider('seriesPlexDoesNotListYet')]
+    public function testASeriesPlexDoesNotListYetKeepsEveryRule(string $case, PlexmatchRefusal $refusal): void
+    {
+        $this->exec($case === 'another' ? 'UPDATE mediaserver_titles SET matched_another_work = 1' : 'DELETE FROM mediaserver_titles');
+        $libraries = match ($case) {
+            'unread-library' => [],
+            'two'            => ['7', '8'],
+            default          => ['7'],
+        };
+        foreach ($libraries as $library) {
+            $this->walked($library);
+        }
+        match ($case) {
+            'tvdb'      => $this->plex->defaultOrder = 'tvdbAiring',
+            'two'       => $this->plex->moreLibraries = [['8', 'tmdbGroup-g1']],
+            'nfo'       => $this->plex->readsNfo = true,
+            'unread'    => $this->exec('DELETE FROM metadataprovider_episode_orders'),
+            'fits'      => $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0'),
+            'unsure'    => $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review'"),
+            'elsewhere' => $this->plex->locations = ['/other'],
+            'own'       => $this->plex->locations = [self::SERVER],
+            'unnamed'   => $this->libraryServers = [],
+            default     => null,
+        };
+
+        self::assertRefused($refusal, $this->plexmatchRun()->write($this->folder));
+        self::assertNull($this->file());
+        self::assertSame([], $this->plex->scanned);
+    }
+
+    /** @return iterable<string, array{string, PlexmatchRefusal}> */
+    public static function seriesPlexDoesNotListYet(): iterable
+    {
+        yield 'the library gives a new series TheTVDB\'s order' => ['tvdb', PlexmatchRefusal::NotTmdbOrder];
+        yield 'two libraries over the folder give different orders' => ['two', PlexmatchRefusal::OrdersDiffer];
+        yield 'the library reads NFO files' => ['nfo', PlexmatchRefusal::ReadsNfo];
+        yield 'TMDB\'s orders were not fetched' => ['unread', PlexmatchRefusal::OrdersUnread];
+        yield 'every file is at its own number' => ['fits', PlexmatchRefusal::OrderFits];
+        yield 'no file has a sure episode' => ['unsure', PlexmatchRefusal::NoLines];
+        yield 'no library folder holds the series folder' => ['elsewhere', PlexmatchRefusal::NotInPlex];
+        yield 'the library\'s own folder is the series folder' => ['own', PlexmatchRefusal::NotInPlex];
+        yield 'the library of the series names no Plex server' => ['unnamed', PlexmatchRefusal::NotInPlex];
+        yield 'Plex lists the series as another work' => ['another', PlexmatchRefusal::NotInPlex];
+        yield 'no sync has read the library, which may list the series' => ['unread-library', PlexmatchRefusal::NotInPlex];
+    }
+
+    /** A library of the Plex connection that a sync has read in full. */
+    private function walked(string $library): void
+    {
+        $this->exec("INSERT INTO mediaserver_libraries (connection_id, service, remote_library_id, title, library_type, last_walked_at, created_at, updated_at) VALUES (2, 'plex', '{$library}', 'TV', 'show', '" . self::NOW . "', '" . self::NOW . "', '" . self::NOW . "')");
     }
 
     public function testAFolderOfNoSeriesIsRefused(): void

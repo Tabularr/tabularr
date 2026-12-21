@@ -11,6 +11,7 @@ enum TrackIssueCode: string
     case LastVideoRemoved = 'last_video_removed';
     case LastAudioRemoved = 'last_audio_removed';
     case Mp4DefaultsCleared = 'mp4_defaults_cleared';
+    case MovCannotHold = 'mov_cannot_hold';
     case InvalidPlan = 'invalid_plan';
     case StaleIdentity = 'stale_identity';
     case ProjectionUnavailable = 'projection_unavailable';
@@ -61,6 +62,7 @@ enum TrackIssueCode: string
             self::LastVideoRemoved => 'No video track',
             self::LastAudioRemoved => 'No audio track',
             self::Mp4DefaultsCleared => 'MP4 defaults cleared',
+            self::MovCannotHold => 'MOV cannot hold the edit',
             self::InvalidPlan => 'Invalid track order',
             self::StaleIdentity => 'Changed file',
             self::ProjectionUnavailable => 'Track checks unavailable',

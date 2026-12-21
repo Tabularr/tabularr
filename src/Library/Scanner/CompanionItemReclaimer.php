@@ -12,6 +12,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Progress\WorkProgressListener;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Library\Files\MediaFileLifecycleRepository;
 use App\Library\Files\MediaFileRepository;
@@ -124,7 +125,7 @@ final class CompanionItemReclaimer
         }
 
         $moved > 0
-            ? $this->logger->info('Gave ' . $moved . ' side file(s) the video, the episode, or the extra they name.', LogCategory::forClass(self::class))
+            ? $this->logger->info('Gave ' . CountFormatter::withNoun($moved, 'side file', 'side files') . ' the video, the episode, or the extra they name.', LogCategory::forClass(self::class))
             : $this->logger->debug('No side file was waiting for its video.', LogCategory::forClass(self::class));
 
         return Result::successWithInt($moved, 'Reclaim complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

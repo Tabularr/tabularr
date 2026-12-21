@@ -586,8 +586,8 @@ final class TitleTagSenderTest extends TitleTagStorageTest
     /** The drain's closing sentence counts what it sent, what waits after a failure, and what a held link keeps. */
     public function testTheDrainSentenceCountsEachKind(): void
     {
-        self::assertSame('0 tag send(s) made, 0 waiting after a failure.', TitleTagSender::drainSentence(0, 0, 0));
-        self::assertStringStartsWith('2 tag send(s) made, 1 waiting after a failure', TitleTagSender::drainSentence(2, 1, 3));
+        self::assertSame('0 tag sends made, 0 waiting after a failure.', TitleTagSender::drainSentence(0, 0, 0));
+        self::assertStringStartsWith('2 tag sends made, 1 waiting after a failure', TitleTagSender::drainSentence(2, 1, 3));
     }
 
     /** A record that names the send a read answered is settled by the next read, not by the sender. */

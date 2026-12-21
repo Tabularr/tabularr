@@ -66,8 +66,8 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
     #[SkipReason(when: 'The file belongs to no series of the library, or lies outside its title folder.')]
     private const string NOT_SERIES = 'The file belongs to no series';
 
-    #[SkipReason(when: 'No enabled Plex connection holds the series, as of its last sync.', blocked: true)]
-    private const string NOT_IN_PLEX = 'No Plex library holds the series';
+    #[SkipReason(when: 'As of the last sync of each enabled Plex connection, no Plex library holds the series, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder.', blocked: true)]
+    private const string NOT_IN_PLEX = 'No Plex library holds the series or its folder';
 
     #[SkipReason(when: 'A Plex library that holds the series uses an agent that reads NFO files. Plex does not read the NFO file of a video a line names.', blocked: true)]
     private const string READS_NFO = 'Its Plex library reads NFO files, which a .plexmatch turns off';
@@ -240,7 +240,6 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
 
         $settled = match ($result->kind) {
             PlexmatchResultKind::Failed  => self::unfinished($result->failure ?? Result::runtimeFailure('The run ended early')),
-            PlexmatchResultKind::Held    => $result->failure ?? self::unfinished(Result::runtimeFailure('The run ended early')),
             PlexmatchResultKind::Refused => $this->refused($result),
             PlexmatchResultKind::Would   => Result::successWithObject(new ProcessOutcomeBuilder()->markWouldChange()->report($this->report($result))->build()),
             PlexmatchResultKind::Done    => Result::successWithObject(new ProcessOutcomeBuilder()->recordMetadataChange(MetadataChangeFact::sidecarWritten(PlexmatchText::FILE_NAME, PlexmatchDisk::path($titlePath)))->report($this->report($result))->build()),
@@ -251,26 +250,6 @@ abstract class AbstractPlexmatchTask extends AbstractBatchProcessor implements N
         }
 
         return $this->settled[$titlePath] = $settled;
-    }
-
-    /**
-     * The series' other files in the batch at work, which carry the outcome of the series' one change,
-     * so a task that claims the first file holds them with it. A batch holds one series' files unless
-     * the command line names another batch mode.
-     *
-     * @return list<string>
-     */
-    protected function seriesFilesAlong(string $titlePath, TaskRunFile $taskRunFile): array
-    {
-        $along = [];
-        foreach ($this->batchInWork()?->getTaskRunFiles() ?? [] as $file) {
-            $path = $file->getRealPath();
-            if ($path !== $taskRunFile->getRealPath() && $this->titlePathResolver->getTitlePath($path) === $titlePath) {
-                $along[] = $path;
-            }
-        }
-
-        return $along;
     }
 
     /**

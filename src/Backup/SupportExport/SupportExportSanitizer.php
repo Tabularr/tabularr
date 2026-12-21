@@ -17,6 +17,7 @@ use App\Core\Net\AddressRedactor;
 use App\Core\Net\AddressStandIns;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Strips every credential out of a copy of the library database, so the copy can be handed
@@ -280,7 +281,7 @@ final class SupportExportSanitizer
         return Result::successWithArray([
             'redacted_tables' => $redacted,
             'purged_tables'   => $purged,
-        ], 'Redacted ' . $redacted . ' table(s), emptied ' . $purged . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        ], 'Redacted ' . CountFormatter::withNoun($redacted, 'table', 'tables') . ', emptied ' . $purged . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

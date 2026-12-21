@@ -932,9 +932,10 @@ final class MediaServerSyncPipeline
         }
         if ($notLocated > 0 && $stats->getPagesFailed() === 0 && !$stats->stoppedEarly()) {
             $this->logger->info(sprintf(
-                '%s: %s title(s) were not located at their folders, so no library was read.',
+                '%s: %s %s not located at their folders, so no library was read.',
                 $connection->id,
-                CountFormatter::format($notLocated),
+                CountFormatter::withNoun($notLocated, 'title', 'titles'),
+                $notLocated === 1 ? 'was' : 'were',
             ), LogCategory::forClass(self::class));
         }
         return $stats;
@@ -1127,9 +1128,10 @@ final class MediaServerSyncPipeline
             return [[], $stats];
         }
         $this->logger->debug(sprintf(
-            '%s: %s title(s) are fetched by the ID the change feed gave, with no search by name.',
+            '%s: %s %s fetched by the ID the change feed gave, with no search by name.',
             $connection->id,
-            CountFormatter::format(count($resolved)),
+            CountFormatter::withNoun(count($resolved), 'title', 'titles'),
+            count($resolved) === 1 ? 'is' : 'are',
         ), LogCategory::forClass(self::class));
         $fetched = $this->syncTargetedTitles($adapter, $connection, $service, $connectionId, $options, $resolved, $scopePaths, false, $progress, $deferredMerge, $mayGoOn);
         $stats->absorb($fetched);
@@ -1349,10 +1351,11 @@ final class MediaServerSyncPipeline
             $unplaced = $stats->getEntriesUnplaced() - $unplacedBefore;
             if ($unplaced > 0) {
                 $this->logger->info(sprintf(
-                    '%s library "%s": %s episode(s) or track(s) name a number no file of theirs holds, so they carry no %s data.',
+                    '%s library "%s": %s %s a number no file of theirs holds, so they carry no %s data.',
                     LogText::name($connection->name),
                     LogText::name($library->label),
-                    CountFormatter::format($unplaced),
+                    CountFormatter::withNoun($unplaced, 'episode or track', 'episodes and tracks'),
+                    $unplaced === 1 ? 'names' : 'name',
                     LogText::name($service->label()),
                 ), LogCategory::forClass(self::class));
             }
@@ -1574,9 +1577,9 @@ final class MediaServerSyncPipeline
             $this->targetRepository->forgetFileAbsences($connectionId)->log($this->resultHandler, __METHOD__);
             if ($ended->isSuccess() && $ended->getValue() > 0) {
                 $this->logger->verbose(sprintf(
-                    '%s matched no file, so its %d owed read(s) ended until it matches one.',
+                    '%s matched no file, so its %s ended until it matches one.',
                     $connection->id,
-                    $ended->getValue(),
+                    CountFormatter::withNoun($ended->getValue(), 'owed read', 'owed reads'),
                 ), LogCategory::forClass(self::class));
             }
         }

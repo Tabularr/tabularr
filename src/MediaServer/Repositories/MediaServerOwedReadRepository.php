@@ -18,6 +18,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DueTime;
 use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
@@ -269,7 +270,7 @@ class MediaServerOwedReadRepository
             );
 
             return $added->isFailure() ? $added : Result::successWithInt($marked->getValue() + $added->getValue());
-        }, 'record', 'pending media-server read(s)');
+        }, 'record', 'pending media-server read', 'pending media-server reads');
     }
 
     /**
@@ -288,7 +289,7 @@ class MediaServerOwedReadRepository
      * @param \Closure(T, int): Result<int> $write Takes the row and the number of the ledger's write.
      * @return Result<int>
      */
-    private function writeInBatches(array $rows, \Closure $write, string $context, string $noun): Result
+    private function writeInBatches(array $rows, \Closure $write, string $context, string $singular, string $plural): Result
     {
         $written = 0;
         foreach (array_chunk($rows, self::ROWS_PER_TRANSACTION) as $batch) {
@@ -309,12 +310,12 @@ class MediaServerOwedReadRepository
             }
             $value = $applied->getValue();
             if (!is_int($value)) {
-                return Result::databaseFailure('Could not record ' . count($batch) . ' ' . $noun . '.');
+                return Result::databaseFailure('Could not record ' . CountFormatter::withNoun(count($batch), $singular, $plural) . '.');
             }
             $written += $value;
         }
 
-        return Result::successWithInt($written, 'Recorded ' . $written . ' ' . $noun . '.', LogLevel::Debug);
+        return Result::successWithInt($written, 'Recorded ' . CountFormatter::withNoun($written, $singular, $plural) . '.', LogLevel::Debug);
     }
 
     /**
@@ -424,7 +425,7 @@ class MediaServerOwedReadRepository
         }, 'MediaServerOwedReadRepository::settle');
 
         if ($applied->isFailure()) {
-            return Result::databaseFailure('Could not settle ' . count($rows) . ' pending media-server read(s).');
+            return Result::databaseFailure('Could not settle ' . CountFormatter::withNoun(count($rows), 'pending media-server read', 'pending media-server reads') . '.');
         }
 
         return Result::successWithArray($outcome);
@@ -840,7 +841,7 @@ class MediaServerOwedReadRepository
             ],
             'recordLibraryWaits',
             LogCategory::forClass(self::class),
-        ), 'recordLibraryWaits', 'media-server read(s) waiting on a library scan');
+        ), 'recordLibraryWaits', 'media-server read waiting on a library scan', 'media-server reads waiting on a library scan');
     }
 
     /**

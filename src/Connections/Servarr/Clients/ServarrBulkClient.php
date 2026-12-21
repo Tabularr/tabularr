@@ -92,9 +92,9 @@ class ServarrBulkClient extends AbstractServarrClient
 
         if ($unencodable > 0) {
             $this->logger->warning(sprintf(
-                '%s: %s item(s) could not be encoded and are left out of the catalog.',
+                '%s: %s could not be encoded and are left out of the catalog.',
                 $errorContext,
-                CountFormatter::format($unencodable),
+                CountFormatter::withNoun($unencodable, 'item', 'items'),
             ), LogCategory::forClass(self::class));
         }
 

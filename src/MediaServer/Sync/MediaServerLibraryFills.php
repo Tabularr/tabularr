@@ -333,10 +333,10 @@ class MediaServerLibraryFills
         }
         if ($recoveredLibraries !== []) {
             $this->logger->verbose(sprintf(
-                '%s %s no media-server settle, so this scan reads %s owed file read(s) from %s.',
+                '%s %s no media-server settle, so this scan reads %s from %s.',
                 CountFormatter::withNoun(count($recoveredLibraries), 'library', 'libraries'),
                 count($recoveredLibraries) === 1 ? 'has' : 'have',
-                CountFormatter::format($owedCount),
+                CountFormatter::withNoun($owedCount, 'owed file read', 'owed file reads'),
                 CountFormatter::withNoun(count($scopePaths), 'media server', 'media servers'),
             ), LogCategory::forClass(self::class));
         }

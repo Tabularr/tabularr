@@ -57,8 +57,8 @@ class ServarrTagClient extends AbstractServarrClient
         if ($this->hasCachedTags($context)) {
             $cached = $this->cache[$cacheKey]['tags'];
             $this->logger->debug(sprintf(
-                'getAllTags: returning %s cached tag(s) for %s',
-                CountFormatter::format(count($cached)),
+                'getAllTags: returning %s for %s',
+                CountFormatter::withNoun(count($cached), 'cached tag', 'cached tags'),
                 UrlRedactor::redact($cacheKey),
             ), LogCategory::forClass(self::class));
             return $cached;
@@ -75,8 +75,8 @@ class ServarrTagClient extends AbstractServarrClient
         $result = $tags;
         $this->cache[$cacheKey] = ['tags' => $result, 'readAt' => $this->clock->now()];
         $this->logger->debug(sprintf(
-            'getAllTags: fetched and cached %s tag(s) for %s',
-            CountFormatter::format(count($result)),
+            'getAllTags: fetched and cached %s for %s',
+            CountFormatter::withNoun(count($result), 'tag', 'tags'),
             UrlRedactor::redact($cacheKey),
         ), LogCategory::forClass(self::class));
         return $result;
@@ -214,7 +214,7 @@ class ServarrTagClient extends AbstractServarrClient
             $out[] = $named;
         }
 
-        return Result::successWithArray($out, sprintf('%s auto tagging rule(s) read.', CountFormatter::format(count($out))), LogLevel::Debug)
+        return Result::successWithArray($out, sprintf('%s read.', CountFormatter::withNoun(count($out), 'auto tagging rule', 'auto tagging rules')), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -363,7 +363,7 @@ class ServarrTagClient extends AbstractServarrClient
 
         return Result::successWithArray(
             self::tagsByItemId($written->getValue()),
-            sprintf('%s tag %d on %s item(s).', $applyTags === 'add' ? 'Added' : 'Removed', $tagId, CountFormatter::format(count($itemIds))),
+            sprintf('%s tag %d on %s.', $applyTags === 'add' ? 'Added' : 'Removed', $tagId, CountFormatter::withNoun(count($itemIds), 'item', 'items')),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

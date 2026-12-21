@@ -168,7 +168,9 @@ Your settings and databases stay in `~/Library/Application Support/Tabularr`, so
 
 ### Remove everything
 
-To leave nothing behind, choose *Shut Down* and drag Tabularr to the Trash as above, then run these in Terminal in this order, and empty the Trash only after them:
+To leave nothing behind, choose *Shut Down* and quit Tabularr as above, but leave it in Applications until the end, because the command that deletes your data is inside it. If you moved Tabularr to the Trash already, drag it from the Trash back to Applications first. It does not open by itself, so the server stays stopped.
+
+Run these in Terminal in this order, then drag Tabularr to the Trash and empty the Trash:
 
 ```console title="Terminal"
 $ launchctl bootout gui/$(id -u)/com.tabularr.tabularr.server
@@ -177,8 +179,10 @@ $ tccutil reset All com.tabularr.tabularr.server
 Successfully reset All approval status for com.tabularr.tabularr.server
 $ tccutil reset All com.tabularr.tabularr
 Successfully reset All approval status for com.tabularr.tabularr
+$ bash /Applications/Tabularr.app/Contents/Resources/server/deploy/delete-data-root.sh
+Tabularr's data in /Users/you/Library/Application Support/Tabularr was deleted.
 $ cd ~/Library
-$ rm -rf "Application Support/Tabularr" "Application Support/com.tabularr.tabularr.shell"
+$ rm -rf "Application Support/com.tabularr.tabularr.shell"
 $ rm -rf Caches/com.tabularr.tabularr WebKit/com.tabularr.tabularr HTTPStorages/com.tabularr.tabularr.binarycookies
 $ defaults delete com.tabularr.tabularr
 $ rm -f Preferences/com.tabularr.tabularr.plist
@@ -186,13 +190,13 @@ $ rm -f Preferences/com.tabularr.tabularr.plist
 
 The first two lines stop the server's background service and remove it with Tabularr's sign-in item now, rather than at the next sign-in, because the lines after them delete the server it runs. `launchctl` says `Boot-out failed` when the service has already removed itself, which is fine.
 
-The two `tccutil` lines forget your answers about protected folders, disks, and shares, so Files & Folders in System Settings no longer lists Tabularr. They come before the `rm` lines because macOS finds Tabularr's name through Tabularr in the Trash and a file in the settings folder, and once both are gone it answers `No such bundle identifier`. If you also run the server with [Homebrew](homebrew-on-a-mac.md), skip the `launchctl`, `rm -f`, and first `tccutil` lines, because Homebrew's server uses the same service, and its answers are kept under the same name, so the line would forget them too.
+The two `tccutil` lines forget your answers about protected folders, disks, and shares, so Files & Folders in System Settings no longer lists Tabularr. They come before the `bash` line because macOS finds the server's name through a file in the data folder, which that line deletes, and once it is gone it answers `No such bundle identifier`. If you also run the server with [Homebrew](homebrew-on-a-mac.md), skip the `launchctl`, `rm -f`, and first `tccutil` lines, because Homebrew's server uses the same service, and its answers are kept under the same name, so the line would forget them too.
 
-The `rm` lines delete your settings, databases, logs, backups, and the tools Tabularr downloaded, then the window's own settings, cache, and web storage, and cannot be undone. `defaults delete` clears the window's preferences, and says `Domain ... not found` when there are none, and the last line deletes the empty file it leaves.
+The `bash` line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded, and cannot be undone. It deletes only what Tabularr made in `~/Library/Application Support/Tabularr`, so a file you put there yourself stays, and it lists each one it left. It also lists any folder where you had Tabularr keep its database, backups, or other data outside that folder, and deletes nothing in it. The `rm` lines then delete the window's own settings, cache, and web storage. `defaults delete` clears the window's preferences, and says `Domain ... not found` when there are none, and the last line deletes the empty file it leaves.
 
-<!-- fold What do `cd` and `rm -rf` do? -->
+<!-- fold What do `bash`, `cd`, and `rm -rf` do? -->
 
-`cd` moves Terminal into a folder, so the lines after it name what is inside. `rm` deletes files without moving them to the Trash, and `-rf` lets it delete a folder with everything inside. The quotes keep `Application Support` one name, so Terminal does not read it as two. A path typed wrong can delete the wrong folder, so paste each line rather than typing it.
+`bash` runs the commands in a file, here the one inside Tabularr that deletes its data. `cd` moves Terminal into a folder, so the lines after it name what is inside. `rm` deletes files without moving them to the Trash, and `-rf` lets it delete a folder with everything inside. The quotes keep `Application Support` one name, so Terminal does not read it as two. A path typed wrong can delete the wrong folder, so paste each line rather than typing it.
 
 <!-- /fold -->
 

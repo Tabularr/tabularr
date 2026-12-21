@@ -34,6 +34,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\MountMapResolver;
@@ -259,7 +260,7 @@ class LibrariesAndConnectionsSave
             static fn(Library $library): bool => !$library->isWorkFolder() && !isset($before[$library->id]),
         ));
 
-        return Result::successWithArray($created, 'Added ' . count($created) . ' librar(ies).', count($created) === 0 ? LogLevel::Debug : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($created, 'Added ' . CountFormatter::withNoun(count($created), 'library', 'libraries') . '.', count($created) === 0 ? LogLevel::Debug : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -292,7 +293,7 @@ class LibrariesAndConnectionsSave
             static fn(Library $library): bool => $library->isWorkFolder() && !isset($before[$library->id]),
         ));
 
-        return Result::successWithArray($created, 'Added ' . count($created) . ' work folder(s).', count($created) === 0 ? LogLevel::Debug : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($created, 'Added ' . CountFormatter::withNoun(count($created), 'work folder', 'work folders') . '.', count($created) === 0 ? LogLevel::Debug : LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -395,7 +396,7 @@ class LibrariesAndConnectionsSave
 
         $this->recordLibraryChanges($before, $libraryModels);
 
-        return Result::successWithArray(['added' => $added], 'Added ' . LogText::name($connection->name) . ' to ' . $added . ' library path(s).')->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['added' => $added], 'Added ' . LogText::name($connection->name) . ' to ' . CountFormatter::withNoun($added, 'library path', 'library paths') . '.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

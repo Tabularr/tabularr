@@ -22,6 +22,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
@@ -43,6 +44,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\History\TaskRunHistory;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Plans\TrackEditEntry;
@@ -61,13 +63,13 @@ use App\Tasks\TrackEdit\TrackEditRepeatGuard;
 use App\Tasks\TrackEdit\TrackEditStartPlanner;
 
 /**
- * Reorders, drops, retags and re-flags tracks in mkv and mp4 files.
+ * Reorders, drops, retags and re-flags tracks in MKV files and in the MP4 family.
  *
  * There are two plan sources and one executor. The Edit Tracks modal authors a
  * {@see TrackEditPlan} by hand, and a launch from the picker or from a schedule with a
  * recipe preset has the recipe compiler compute an entry from the file's immutable
  * snapshot. Either way {@see TrackEditApplier} routes it to mkvpropedit for a props-only
- * edit, an mkvmerge remux for a reorder or a drop, or an ffmpeg remux for mp4. A video whose
+ * edit, an mkvmerge remux for a reorder or a drop, or an ffmpeg remux for an MP4, an M4V, or a MOV. A video whose
  * container cannot hold its edit is skipped, or converted to MKV with the edit by
  * {@see TrackEditConverter} while Convert Unsupported Videos to MKV is on. Every
  * applied change installs a new `media_files` version, bumping `[CMvN]`, through
@@ -95,7 +97,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     stagedAdjustment: new StagedAdjustment(StagedAdjustmentKind::OpenEditor, [
         'label' => 'Open in Edit Tracks', 'editor' => 'track-editor',
     ]),
-    description        : 'Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' on, other videos are converted to MKV as they are edited.',
+    description        : 'Audio, subtitle, and video tracks in MKV, MP4, M4V, and MOV files are reordered, removed, retagged, and given new flags. With ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' on, other videos are converted to MKV as they are edited.',
     icon               : 'fa-sliders',
     category           : 'edit',
     changeVerb         : 'edited',
@@ -115,11 +117,17 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
             'key'         => TrackEditConversion::OPTION,
             'type'        => 'checkbox',
             'label'       => TrackEditConversion::LABEL,
-            'description' => 'A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run. '
+            'description' => 'A video whose container cannot hold its edit, such as an AVI, a WebM, or a MOV whose edit needs a language or a flag a MOV cannot hold, is converted to MKV and edited in the same run. '
                 . 'Nothing is encoded again, and a video that the presets leave as it is stays as it is. '
                 . 'When this is off, the run skips such a video.',
             'folded'      => true,
         ],
+    ],
+    // Required Extensions was mkv, mp4, and m4v before version 3, when Edit Tracks took MOV. A
+    // preset or schedule saved before then holds that list because the Run Task panel saves every
+    // value it shows, so it takes MOV too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     mutatesFiles       : true,
     leavesDiscTreesWhole: true,
@@ -128,7 +136,7 @@ use App\Tasks\TrackEdit\TrackEditStartPlanner;
     toolsFor: [
         'An MKV edited where it stands' => [ExternalTool::MkvPropEdit],
         'An MKV it rewrites' => [ExternalTool::MkvMerge],
-        'An MP4 or M4V' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
+        'An MP4, M4V, or MOV' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
         'A video it converts to MKV' => [ExternalTool::MkvMerge, ExternalTool::Ffprobe, ExternalTool::MediaInfo],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
@@ -164,7 +172,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The run carries an edit plan from *Edit Tracks*, and the plan does not name the file.')]
     private const string NOT_PLANNED = 'The track edit plan has no entry for this file';
 
-    #[SkipReason(when: 'The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    #[SkipReason(when: 'The video is neither MKV nor of the MP4 family, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
     private const string VIDEO_NOT_CONVERTED = '*Edit Tracks* cannot write the tracks of a video in the {container} format. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'The video is in a format that cannot be converted to MKV, as a WMV is.', blocked: true)]
@@ -175,6 +183,9 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
 
     #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no *Default* track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
     private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it';
+
+    #[SkipReason(when: 'The file is a MOV, the edit needs a language that QuickTime\'s own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    private const string MOV_CANNOT_HOLD = 'A MOV file cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'A preset of the run has Skip the File as the If None Match setting of its Tracks to Keep, and no audio track, or no subtitle track, of the file other than a commentary track matches the languages it keeps.')]
     private const string PRESET_KEEPS_NO_TRACK = 'No {track} other than a commentary track matches *Tracks to Keep*, and the preset skips such a file, because its *If None Match* setting is *Skip the File*';
@@ -434,21 +445,25 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     private function editNeedsMkv(TaskRunFile $taskRunFile, TrackEditEntry $entry, MediaInfoRecord $record): bool
     {
         return TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath())
-            || Mp4TrackDefaults::refusedKind($taskRunFile->getExtension(), TrackEditDefaultProjection::streams($entry, $record)) !== null;
+            || Mp4TrackDefaults::refusedKind($taskRunFile->getExtension(), TrackEditDefaultProjection::streams($entry, $record)) !== null
+            || MovTrackLimits::unheld($taskRunFile->getExtension(), TrackEditDefaultProjection::written($entry)) !== null;
     }
 
     /**
-     * The reason the applier skipped the file. It skips a container it cannot edit, and an
-     * MP4 the edit would leave with no Default track of a kind, and asks the same question
-     * of Mp4TrackDefaults that the applier asks.
+     * The reason the applier skipped the file. It skips a container it cannot edit, an MP4 the
+     * edit would leave with no Default track of a kind, and a MOV the edit would leave with a
+     * language or a flag it cannot hold, and asks the same questions of Mp4TrackDefaults and
+     * MovTrackLimits that the applier asks.
      */
     private function appliedSkip(TaskRunFile $taskRunFile, TrackEditEntry $entry, MediaInfoRecord $record): TaskSkip
     {
         $container = strtolower($taskRunFile->getExtension());
         $kind = Mp4TrackDefaults::refusedKind($container, TrackEditDefaultProjection::streams($entry, $record));
+        $unheld = MovTrackLimits::unheld($container, TrackEditDefaultProjection::written($entry));
 
         return match (true) {
             $kind !== null => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $kind),
+            $unheld !== null => TaskSkip::of(self::MOV_CANNOT_HOLD, what: $unheld),
             TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTED, container: strtoupper($container)),
             TrackEditConversion::isUnreadableVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTIBLE, container: strtoupper($container)),
             default => TaskSkip::of(self::OTHER_CONTAINER, container: $container),
@@ -514,8 +529,10 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             StreamKind::Video => 'video',
         };
 
-        return $skip->code === TrackCompilationNoteCode::Mp4WithoutDefault
-            ? TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $noun)
-            : TaskSkip::of(self::PRESET_KEEPS_NO_TRACK, track: $noun . ' track');
+        return match ($skip->code) {
+            TrackCompilationNoteCode::Mp4WithoutDefault => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $noun),
+            TrackCompilationNoteCode::MovCannotHold => TaskSkip::of(self::MOV_CANNOT_HOLD, what: $skip->unheld),
+            default => TaskSkip::of(self::PRESET_KEEPS_NO_TRACK, track: $noun . ' track'),
+        };
     }
 }
