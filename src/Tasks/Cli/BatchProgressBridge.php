@@ -19,15 +19,17 @@ use App\Realtime\Mercure\MercurePublisher;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Models\ListedFilesTable;
 use App\Tasks\Batch\Progress\DiscoveredFilesRecorder;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Models\TaskRunSummary;
+use App\Tasks\Execution\RunStopSignal;
 use App\Tasks\Execution\Support\BatchRunStages;
 use App\Tasks\Execution\Support\ConnectionUpdateLines;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
 /**
  * CLI-path {@see BatchProgressListener}. It mirrors BatchProcessor progress into the `jobs`
- * table and Mercure, and owns the CLI-only concerns of terminal output capture and SIGINT and
- * SIGTERM handling.
+ * table and Mercure, and owns the CLI-only concerns of terminal output capture and the handling of
+ * SIGINT, SIGTERM, and the stop signal that the page's Cancel sends ({@see RunStopSignal}).
  *
  * BatchProcessor holds this object as an injected {@see BatchProgressListener}, so no
  * global state leaks across runs. {@see register()} installs the process-level parts that
@@ -144,6 +146,7 @@ final class BatchProgressBridge implements BatchProgressListener
         private readonly LoggerInterface           $logger,
         private readonly ResultHandler             $resultHandler,
         private readonly DiscoveredFilesRecorder   $discoveredFilesRecorder,
+        private readonly RunStopWrites             $runStopWrites,
     ) {}
 
     // Lifecycle.
@@ -189,6 +192,10 @@ final class BatchProgressBridge implements BatchProgressListener
         if ($this->signalHandler !== null && function_exists('pcntl_signal')) {
             pcntl_signal(SIGINT, SIG_DFL);
             pcntl_signal(SIGTERM, SIG_DFL);
+            $stop = RunStopSignal::number();
+            if ($stop !== null) {
+                pcntl_signal($stop, SIG_DFL);
+            }
             $this->signalHandler = null;
         }
 
@@ -647,7 +654,7 @@ final class BatchProgressBridge implements BatchProgressListener
         }
     }
 
-    // Signal handlers for SIGINT and SIGTERM.
+    // Signal handlers for SIGINT, SIGTERM, and the stop signal of the page's Cancel.
 
     /** @param string[] $targetPaths */
     private function registerSignalHandlers(
@@ -665,8 +672,10 @@ final class BatchProgressBridge implements BatchProgressListener
         $mercurePublisher = $this->mercurePublisher;
         $resultHandler = $this->resultHandler;
         $logger = $this->logger;
+        $runStopWrites = $this->runStopWrites;
 
         $this->signalHandler = $handler = function (int $signo) use (
+            $runStopWrites,
             $taskJobId,
             $taskKey,
             $targetPaths,
@@ -675,7 +684,11 @@ final class BatchProgressBridge implements BatchProgressListener
             $resultHandler,
             $logger,
         ): void {
-            $sigName = $signo === SIGINT ? 'SIGINT (Ctrl+C)' : 'SIGTERM';
+            $sigName = match ($signo) {
+                SIGINT => 'SIGINT (Ctrl+C)',
+                SIGTERM => 'SIGTERM',
+                default => 'SIGUSR1 (Cancel)',
+            };
             $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
             $logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($sigName), $taskJobId), LogChannel::CLI);
 
@@ -684,6 +697,10 @@ final class BatchProgressBridge implements BatchProgressListener
             $this->closeOutputCapture();
             $this->rawOutput = '';
             $this->rawOutputCapped = false;
+
+            // The results of the files the run finished and holds are written before the files it
+            // did not reach are marked, so a finished file never reads as not reached.
+            $runStopWrites->writeNow();
 
             // Mark the job as canceled in the database, its unreached files first.
             $taskJobLifecycleRepository->finalizeUnresolvedJobFiles($taskJobId, 'canceled')
@@ -713,6 +730,13 @@ final class BatchProgressBridge implements BatchProgressListener
 
         pcntl_signal(SIGINT, $handler);
         pcntl_signal(SIGTERM, $handler);
+        // The page's Cancel asks a run to stop with this signal before it sends SIGTERM, and the
+        // signal's default action ends the process at once, so a run on the command line takes it
+        // too and writes the results it holds before it ends.
+        $stop = RunStopSignal::number();
+        if ($stop !== null) {
+            pcntl_signal($stop, $handler);
+        }
 
         $this->logger->debug(sprintf(
             'Signal handlers registered for task job %d (pid=%d).',

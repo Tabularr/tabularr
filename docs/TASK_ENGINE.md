@@ -264,9 +264,14 @@ the run names one by one. `BatchProcessor::runsByPage()` decides it. A run in ba
 `--batch-mode all`, asks for the whole run in one batch, so it holds the whole list and an item for
 every file, as a run with the whole list does. It does not hold every file's report, because
 `BatchContext::itemFinished()` hands each file it has finished to the run before the next file
-starts, in a batch of any size, and the run writes the file's row and lets its report go. A run
-that is canceled or stopped therefore keeps the result of every file it finished, whatever its
-batch mode. A processor with its own `afterBatch()` reads the reports of the whole batch when the
+starts, in a batch of any size, and the run lets the file's report go. The row of a file whose
+outcome changed nothing, which `DeferredResolutionBuffer` holds, is written in a group of up to
+`SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_ITEMS` files, or once the group has waited
+`TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS`, as the next file starts or ends, because a write for each
+quick file made a run of 50,000 skipped files take half as long again and write six times the
+bytes. A Cancel and a Ctrl+C write the group a run holds before its process ends, so a canceled run
+keeps the result of every file it finished, whatever its batch mode, and a run whose process ended
+without either keeps every group it wrote. A processor with its own `afterBatch()` reads the reports of the whole batch when the
 batch ends, so its run keeps every report until then. A task that compares the files of each season,
 through `ComparesSeasonFilesInterface`, gets batches of one season whatever mode is asked, so an
 All run of it works by pages, as TASK_OUTCOMES.md "Report units" says. Only the command line's
@@ -1059,7 +1064,18 @@ reached, and every event that closes it repeats that stored percent.
 
 Cancel is immediate. `TaskLifecycleService::cancel()` turns a queued job `canceled` at once.
 For a starting or running job it records `cancel_requested_at` and terminates the worker's
-process tree, and the job is finalized `canceled` when no live worker remains. A second
+process tree, and the job is finalized `canceled` when no live worker remains. On Linux and macOS
+it first sends the worker `RunStopSignal::number()`, SIGUSR1, and waits up to
+`TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end, because the worker's handler,
+`RunStopSignal`, writes the results the run holds through `RunStopWrites::writeNow()` and then ends
+the worker as SIGTERM would. FrankenPHP keeps SIGUSR1 off its own threads, so a PHP handler of it
+runs, where a handler of SIGINT or SIGTERM crashes the bundled runtime's `php-cli` when one of
+FrankenPHP's threads takes the signal. `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
+the process never commits because it ends, so the results and the run's end are written on their
+own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
+`writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run
+started on the command line, whose default action would end the process before it wrote what it
+holds. A second
 Cancel of a job whose request went unheeded force-cancels it. A worker that survives also
 reads the flag through `isCancelRequested()` before and after `execute()`, and a batch run reads
 it between two files through `TaskDeadline::stopAsked()`, so the flag alone stops a run whose

@@ -86,7 +86,10 @@ entrypoint, the Windows service and logon task, and the development wrapper.
    entrypoint reads it. On systemd it is written, never read, and cleared on the next start.
 
 5. Before it stops the server for a stop signal or a power intent, the supervisor writes
-   `<data root>/runtime/stop-requested`, one line holding an ISO-8601 UTC timestamp. The
+   `<data root>/runtime/stop-requested`, one line holding an ISO-8601 UTC timestamp, which bash
+   4.2 and newer write from their own clock, because systemd's control-group kill also ends a
+   process the supervisor starts while systemd sends the signal, and a `date` ended that way left
+   the file empty, so the runs a package update stopped read as crashed. The
    app's orphan sweep reads it through `App\Core\Lifecycle\StopRecord`. A task whose worker
    is gone and that started at or before that time ends `canceled`, with "The task stopped
    when the app was stopped. Run it again to finish it.", rather than failing as a crash.
