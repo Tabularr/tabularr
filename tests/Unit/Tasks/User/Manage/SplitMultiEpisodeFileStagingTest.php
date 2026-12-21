@@ -725,6 +725,22 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertNotContains('Cut at 22:05.4, where you set the cut.', $texts);
     }
 
+    /**
+     * A split of several set cuts, one of them made at a later keyframe, names every cut where it was
+     * made and where it was set, and before the cut each where it was set.
+     */
+    public function testSeveralSetCutsSayWhereTheFileWasCut(): void
+    {
+        $note = new \ReflectionMethod(SplitMultiEpisodeFile::class, 'setCutsNote');
+
+        self::assertSame(
+            'Cut at 1:01.0 and 2:04.2, at the first keyframes at or after 1:00.4 and 2:04.2, where you set the cuts.',
+            $note->invoke(null, [60.449, 124.2], [0.0, 61.042, 124.2]),
+        );
+        self::assertSame('Cut at 1:00.4 and 2:04.2, where you set the cuts.', $note->invoke(null, [60.449, 124.2], null));
+        self::assertSame('Cut at 1:00.4 and 2:04.2, where you set the cuts.', $note->invoke(null, [60.449, 124.2], [0.0, 60.45]), 'a part the list does not place keeps its set cut');
+    }
+
     /** A set cut the file was cut at to the tenth keeps the note that says only where it was set. */
     public function testASetCutMadeWhereItWasSetKeepsItsNote(): void
     {
