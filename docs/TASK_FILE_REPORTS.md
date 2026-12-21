@@ -335,4 +335,7 @@ File history outlives the run data through `media_file_events`. `TaskRunHistory`
 change's report summary into the event's `details_json` under `summary`, and only that
 sentence, so the media detail panel still says what a task did after the run is pruned. An
 unchanged file's report is never copied to the main database, which the change log keeps to
-changes.
+changes. A run that changed only the records about a file, such as a recorded checksum, a tag
+in Sonarr, or a written NFO file, writes one row for each such change, each with the summary, and
+no row of its own beside them, so File History lists the run once. A run that also made a new
+file keeps its own row, because that row is the step from the old file to the new one.

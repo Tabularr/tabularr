@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -16,6 +18,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\RecordingScanProgressListener;
 use Tests\Support\Scanner\ScanPhases;
+use Tests\Support\Scanner\ScanStepFeeds;
 
 /**
  * Replays guest 949's scan of a Music library with Lidarr and no media server through the real
@@ -44,14 +47,14 @@ final class ScanProgressReporterMusicScanReplayTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel(2),
+            new ScanStepCatalog(new MediaInfoReadCosts(2)),
         );
         $reporter = $this->reporter;
         $lidarr = ScanPhases::of('lidarr');
         self::assertSame(6, $reporter->plan()->phaseCount());
 
         // The pace guest 949's first scan measured: 15.0 ms an artist, 8.2 ms an album, 34.0 ms the list.
-        $reporter->expectReadPaces([$lidarr->value => new MediaManagerReadPace(15_000, 8_200, 34_000)]);
+        ScanStepFeeds::readAt($reporter, [$lidarr->value => new MediaManagerReadPace(15_000, 8_200, 34_000)]);
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
         $reporter->sizeWorkload(new ScanWorkload(knownAudioFiles: 1_315, newAudioFiles: 629, newOtherFiles: 46, newMusicTitles: 46, newMusicArtists: 4));
         // The walk counts each file it compares, the tracks as audio and the cover images as other.
@@ -66,7 +69,7 @@ final class ScanProgressReporterMusicScanReplayTest extends TestCase
         $this->step(ScanPhase::companions(), 0.001, 46);
 
         $reporter->beginPhase(ScanPhase::mediaInfo());
-        $reporter->sizeMediaInfo(629, 0);
+        MediaInfoStep::in($reporter)?->size(629, 0);
         $read = 0;
         $this->walk(3.766, static function (float $share) use ($reporter, &$read): void {
             for ($target = (int) round($share * 629); $read < $target; $read++) {

@@ -1588,7 +1588,7 @@ library it has not settled, beside the scan's changed files, so a catch-up scan'
 every file such a library holds. The progress bar counts those files before the scan's first
 write, through `MediaServerLibraryFills::owedFileCounts()`, which reads the libraries
 `unsettledScopePaths()` reads, and prices each at
-`SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS`. A repeat scan of settled libraries
+`UnlistedFileStep::OWED_FILE_COST_MICROSECONDS`. A repeat scan of settled libraries
 owes none of them, and its check is priced by its servers and its changed files alone.
 
 On lab guest 692 on 2026-12-01, the first Library Scan of a new data root over 3,827 files asked
@@ -3699,10 +3699,20 @@ The bar of a scan that walks the files, a plain scan, Scan & Update, or Deep Sca
 the share of the scan's predicted time that has passed. As each slice of the walk returns,
 `ScanWorkloadCounter` counts what it found: the files the database already holds, the new files
 by class, which is audio, video, or other by extension, and the new titles they name, music,
-series, or other. `ScanCostModel` turns that count into seconds for every step of the plan, from
-the costs production's first scans, the plain scan after them, and its Scan & Update measured,
-which `SettingsRegistry` and each connection type's `ConnectionScanWeights` hold. Re-read
-MediaInfo and the force passes that do not walk keep the calibrated weights.
+series, or other. Each step of the plan turns that count into its own seconds, from the costs
+production's first scans, the plain scan after them, and its Scan & Update measured, which the
+step's class in `Library\Scanner\Progress` and each connection type's `ConnectionScanWeights`
+hold. Re-read MediaInfo and the force passes that do not walk keep the calibrated weights.
+
+The bar knows no step by name. A step declares its work in seconds and says how far through it
+it is: the walk and media info earn their time file by file at each file's class's cost, and
+every other step by its own count of the units it works. `ScanTimeline` sums the predicted and
+earned seconds over the plan, a finished step at the time it took, the running step at the time
+it has run plus its estimate for what is left, and a step still to come at its estimate. The steps
+that run at the same time are the lanes of one `ScanLaneGroup`, which counts wave 1 as long as
+its slowest lane and each held lane's wave-2 passes after it. A step that needs to know of
+another asks every step a question, as the merge asks each source what share of its titles it
+changed, so a new scan step is a class of its own and a line in `ScanStepCatalog`.
 
 | Step | Cost |
 |---|---|
@@ -3766,14 +3776,13 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   the scan's first group, where its pace sizes what wave 1 has left. On a lab guest at 2 Mbit/s a
   scan of 400 new files read 96% at 70% of its time and then stood at 96 to 98% while the reads
   took the rest, and the same reads beside a connection read 96% at 66% of the time.
-- A walk that runs `SettingsRegistry::SCAN_SLOW_WALK_FACTOR` or more times slower than its
-  estimate prices media info at its own factor, up to
-  `SettingsRegistry::SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP`, because the reads come from the
+- A walk that runs `WalkStep::SLOW_FACTOR` or more times slower than its estimate prices media
+  info at its own factor, up to `WalkStep::SLOWDOWN_CAP`, because the reads come from the
   share the walk lists. The factor is the walk's time over the cost of the files it has compared,
   taken once it has run 10 s and compared a tenth of its estimate and again at each update until
   it ends, because the bar never rewinds and would otherwise climb against media info's fast-disk
-  estimate while the walk runs. `ScanProgressReporter::followTheWalkPace()` sets it on the cost
-  model, which scales media info's estimate and the time each read earns alike. On a lab guest's
+  estimate while the walk runs. `WalkStep::beforeTick()` tells it to every step that reads from
+  the shares, and media info scales its estimate and the time each read earns alike. On a lab guest's
   Samba share with 20 ms added each way, 300 new files walked 4.5 times slower than their estimate,
   and the bar read 64 to 66% when the walk ended at a fifth of the scan's time, where it read 89%
   before. Production's own walks ran 1.02 to 1.19 times their estimate, under the factor.
@@ -3782,7 +3791,7 @@ MediaInfo and the force passes that do not walk keep the calibrated weights.
   file over that share in 437 ms at Standard and 544 ms at Fast. A scan of 303 new files there,
   read at Fast with 2 reads at once, put its bar at 70%, 82%, and 89% at a quarter, half, and 70%
   of its time while Fast's ninth priced each read, and at 20%, 45%, and 65% priced from the
-  Standard cost. `ScanCostModel::mediaInfoFileSeconds()` drops the Fast speedup while the slowdown
+  Standard cost. `MediaInfoReadCosts::fileSeconds()` drops the Fast speedup while the slowdown
   is above 1, and a walk under the factor leaves a fast disk's reads at Fast's price.
 - Media info reads slower while the media servers' lanes run their first pass beside it.
   Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s where they cost 10.0 s,
@@ -3994,7 +4003,7 @@ says. Its figures are
 `FirstScanEstimator`: the files the media servers count in those paths, which
 `UnscannedFileCounter` asks for. A sliced scan asks for the same count, as [The progress bar
 spends time](#the-progress-bar-spends-time) says. The figures hold no time, because
-`ScanCostModel` holds another install's disks and its 8 media info workers, and a computer that
+the steps' costs hold another install's disks and its 8 media info workers, and a computer that
 has scanned nothing has no cost of its own. It lists no folder, and its step names each media
 server it asked. On a copy of production's tree, 138,000 files in 18,400 folders served over
 NFS and SMB, a full walk took about 35 s and 31 s with cold caches and 5 s and 9 s warm, and a
