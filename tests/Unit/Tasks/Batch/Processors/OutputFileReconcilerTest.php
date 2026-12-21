@@ -957,6 +957,37 @@ final class OutputFileReconcilerTest extends TestCase
         $this->reconciler(fileRecords: $records)->reconcile([$item], $ctx, $runHistoryIds);
     }
 
+    /**
+     * A joined file is to have the record of whichever part the media manager lists, so the reconciler names the
+     * later parts in their order with the first, a joined file at the first part's own path included. A file that
+     * a mux took in is no part, so it is left out.
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith(['/library/Movie/Movie.mkv'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['/library/Movie/Movie - cd1.avi'])]
+    public function testAJoinedFileNamesEveryPartForTheRecordItKeeps(string $joined): void
+    {
+        $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(Result::successWithInt(1));
+        $this->mediaFileRepository->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 30, 'media_item_id' => 5]));
+        $original = '/library/Movie/Movie - cd1.avi';
+        $item = $this->item($original);
+        $item->recordReplacement(FileReplacement::make($original, $joined, '/trash/Movie - cd1.avi'))
+            ->log(new ResultHandler(self::createStub(LoggerInterface::class)));
+        $ctx = new BatchContext([$item]);
+        $ctx->setOutcome($item, (new ProcessOutcomeBuilder())->markChanged()
+            ->withOutput(new OutputFile('/library/Movie/Movie - cd2.avi', OutputKind::TrashJoined, trashPath: '/trash/Movie - cd2.avi'))
+            ->withOutput(new OutputFile('/library/Movie/Movie - cd3.avi', OutputKind::TrashJoined, trashPath: '/trash/Movie - cd3.avi'))
+            ->withOutput(new OutputFile('/library/Movie/Movie.en.srt', OutputKind::TrashConsumed))
+            ->build());
+        $this->lineage->method('recordProcessedReplacement')
+            ->willReturn(Result::successWithArray(['old_media_file_id' => 10, 'new_media_file_id' => 20]));
+        $records = $this->createMock(KeptFileRecords::class);
+        $records->expects($this->once())->method('keepReplaced')
+            ->with($original, $joined, ['/library/Movie/Movie - cd2.avi', '/library/Movie/Movie - cd3.avi'])->willReturn(Result::success());
+
+        $runHistoryIds = [spl_object_id($item) => ['inputId' => 10, 'outputId' => null]];
+        $this->reconciler(fileRecords: $records)->reconcile([$item], $ctx, $runHistoryIds);
+    }
+
     public function testReplacementInPlaceEmitsContentReplacedFact(): void
     {
         $this->mediaFileLifecycleRepository->method('softDeleteFile')->willReturn(\App\Core\Models\Result::successWithInt(0));

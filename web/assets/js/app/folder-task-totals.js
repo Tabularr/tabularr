@@ -338,9 +338,27 @@ function bindGridFolderTotals(grid) {
     }
 }
 
-/** Shows the totals on every canvas grid the page builds from now on. */
+/** Whether the followed runs are asked again each time live updates open. */
+let asksOnOpen = false;
+
+/**
+ * Shows the totals on every canvas grid the page builds from now on. Each time live updates
+ * open, every followed run that still works is asked again, because the hub replays nothing a
+ * tab missed while its connection was down, so a total would stay where it was and a run's end
+ * would never reach the folders.
+ */
 function initFolderTaskTotals() {
     onMediaGrid(bindGridFolderTotals);
+    if (!asksOnOpen) {
+        asksOnOpen = true;
+        document.addEventListener("live-updates-opened", () => {
+            for (const [id, job] of trackedJobs) {
+                if (job.active) {
+                    scheduleRefresh(id);
+                }
+            }
+        });
+    }
 }
 
 /**

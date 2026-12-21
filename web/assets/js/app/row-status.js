@@ -6,6 +6,7 @@ import {trackFolderTaskJob} from "app/folder-task-totals";
 import {getMediaGrid, onMediaGrid} from "app/media-grid";
 import {openMenu} from "app/menu-controller";
 import {emptyLineHtml} from "app/empty-state";
+import {requestJson} from "app/json-request";
 
 const log = createLogger("row-status", "Row fetch and sidebar response failures");
 
@@ -651,6 +652,48 @@ function openRowTaskCard(row, at) {
 /** Binds the lane to every canvas grid the page builds. */
 function initRowLaneActions() {
     onMediaGrid(bindGridLanes);
+    if (!asksOnOpen) {
+        asksOnOpen = true;
+        document.addEventListener("live-updates-opened", () => void settleRunsEndedUnheard());
+    }
+}
+
+/** Whether the runs the lanes wait on are asked about each time live updates open. */
+let asksOnOpen = false;
+
+/** The run statuses that end a run, each with the row status a run's end gives its rows. */
+const ENDED_RUN_STATUSES = Object.freeze({completed: "completed", completed_with_errors: "failed", failed: "failed", canceled: "failed"});
+
+/**
+ * Asks once about each run that rows still show as queued or running, and settles the rows of
+ * each run that ended, because the hub replays nothing a tab missed while its connection was
+ * down, so a run that ended then would leave its rows queued or running for the life of the page.
+ * A run that is gone settles as canceled, which leaves a row as it was before the run.
+ */
+async function settleRunsEndedUnheard() {
+    const grid = getMediaGrid();
+    if (!grid) {
+        return;
+    }
+    /** @type {Set<string>} */
+    const waiting = new Set();
+    for (const [, state] of grid.store.entries()) {
+        const jobId = String(state.taskJobId || "");
+        const status = String(state.lane || "idle");
+        if (jobId !== "" && status !== "idle" && !TERMINAL_ROW_STATUSES.has(status) && !runHasEnded(jobId)) {
+            waiting.add(jobId);
+        }
+    }
+    for (const jobId of waiting) {
+        const response = await requestJson("/ui/tasks/" + encodeURIComponent(jobId), {cache: "no-store"});
+        const status = response.status === 404 ? "canceled" : String((response.ok ? response.data?.data?.job?.status : "") || "").toLowerCase();
+        const ended = /** @type {Record<string, string>} */ (ENDED_RUN_STATUSES)[status];
+        if (ended) {
+            const known = pendingJobStatusMap.get(jobId);
+            storeLatestJobState(jobId, ended, String(known?.taskKey || ""), String(known?.label || ""), String(known?.icon || ""));
+            settleRowsOfEndedRun(jobId, status);
+        }
+    }
 }
 
 /**

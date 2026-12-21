@@ -351,6 +351,65 @@ describe("live updates on a list grid", () => {
     });
 });
 
+describe("live updates that open again", () => {
+    /**
+     * The hub replays nothing a tab missed while its connection was down, so a rename that ended
+     * then sent its row changes to nobody, and the table kept the files' old names until it was
+     * loaded again.
+     */
+    it("reads the rows on screen again each time live updates open, keeping the place", async () => {
+        grid = fakeGrid(100, 20);
+        grid.focusedId = "1004";
+        document.body.innerHTML = "<div class=\"ctx-menu\"></div>";
+        initGridRowMutations();
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+        expect(grid.reload).toHaveBeenCalledWith({anchor: "1004"});
+
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(2);
+    });
+
+    it("has the holder of a list grid list its rows again when live updates open", async () => {
+        grid = /** @type {any} */ (fakeGrid(30, 20));
+        grid.listMode = true;
+        initGridRowMutations();
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads nothing when live updates open on a page with no table", async () => {
+        initGridRowMutations();
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(requestJson).not.toHaveBeenCalled();
+    });
+
+    /**
+     * A page's first block comes in its own HTML, which the server read before the tab's topics
+     * reached the hub, and live updates open before the grid is built from it.
+     */
+    it("reads the rows again once the grid is built when live updates opened before it", async () => {
+        binders.length = 0;
+        initGridRowMutations();
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.advanceTimersByTimeAsync(150);
+        grid = fakeGrid(100, 20);
+        binders.forEach((bind) => bind(grid));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).toHaveBeenCalledTimes(1);
+
+        // The next grid comes from a request sent while live updates are open, so it is current.
+        grid = fakeGrid(100, 20);
+        binders.forEach((bind) => bind(grid));
+        await vi.advanceTimersByTimeAsync(150);
+        expect(grid.reload).not.toHaveBeenCalled();
+    });
+});
+
 describe("files that left their folder", () => {
     /** A file that a run took out of /m/A, to `arrived` or out of every library. */
     const leave = (/** @type {number} */ id, /** @type {{run?: number, arrived?: string}} */ {run = 41, arrived = ""} = {}) => handleRowMutation(arrived === ""

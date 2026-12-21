@@ -794,7 +794,8 @@ gives each file its record back, for every task that renames a managed file thro
   A file Sonarr or Radarr renames keeps its record there already
 - Every task whose output replaces a file at another path, at Install and through Accept in Staged Files:
   a conversion under another extension, such as Convert to MKV of an MP4, a version tag that gives a
-  remuxed file a new file name, and Join Video Parts, whose joined file takes the record of the first part.
+  remuxed file a new file name, and Join Video Parts, whose joined file takes the record of the first part that
+  Sonarr or Radarr lists, because each lists at most one file of an episode or a movie, and that need not be the first part.
   `OutputFileReconciler` calls `keepReplaced()` once the output is in place, because only then is there a
   file to know it by, and the media manager still records the old path until its library scan
 
@@ -808,6 +809,14 @@ the library scan that the task asked for and before Tabularr reads the title aga
 only what differs. A run with Ask Connections to Rescan off sends no library scan, and `settle()` then
 gives each path its record at once, so the next library scan that the manager makes of its own finds every
 path with the right record.
+
+A run asks Sonarr or Radarr for the series or the movie of such a title twice, once before its files move
+and once after the library scan, rather than at each of the four steps that need it. `ServarrRunTitleReads`
+keeps the first answer for the library scan, which needs only which series or movie holds the folder, and
+forgets it once the scan is asked for, because the scan gives renamed files new IDs and Radarr names the file
+it shows by its ID. `putBack()` then reads the item again, and the read of the title into Tabularr's library
+takes that answer, so a change a person or Sonarr made while the run waited is in both. The records of the
+files are read anew at every step.
 
 | Detail | What the file has after the rename |
 |---|---|
