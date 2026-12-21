@@ -8,15 +8,19 @@ use App\Web\About\ProjectCredits;
 use App\Web\Presenters\Logo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Process\ExecutableFinder;
+use Symfony\Component\Process\Process;
 
 /**
  * Holds `THIRD-PARTY-NOTICES.txt` to what the packages bundle.
  *
  * `deploy/notices/build.py` writes the file from composer.lock, Cargo.lock, the FrankenPHP pin
- * and `deploy/notices/components.json`, and it needs a network and cargo, so no test runs it.
- * These tests read the inputs instead and fail when one of them moved without a rebuild: a
- * composer package, a desktop crate, the pinned FrankenPHP or PHP, or a vendored front-end
- * library at a new version.
+ * and `deploy/notices/components.json`. Most tests here read the inputs and fail when one of them
+ * moved without a rebuild: a composer package, a desktop crate, the pinned FrankenPHP or PHP, or a
+ * vendored front-end library at a new version. One runs the build's own check, which renders the
+ * file from its inputs and compares it with the committed one, so a hand edit of the file fails
+ * too. That check needs the Go license cache `collect-go` fetches and cargo, and it is skipped,
+ * with the reason, on a machine that lacks either.
  */
 final class ThirdPartyNoticesTest extends TestCase
 {
@@ -44,6 +48,49 @@ final class ThirdPartyNoticesTest extends TestCase
     private static function assertListed(string $line, string $why): void
     {
         self::assertMatchesRegularExpression('/^\s*' . preg_quote($line, '/') . '$/m', self::notices(), $why . self::REBUILD);
+    }
+
+    /**
+     * The file and the spec's License tag are what the build writes from its inputs. The Dolby Vision
+     * landing wrote dovi_tool's notices into the file by hand, the next build dropped them, and no
+     * test had failed, because the others read only the inputs.
+     */
+    public function testTheFileIsWhatTheBuildWritesFromItsInputs(): void
+    {
+        $python = new ExecutableFinder()->find('python3') ?? new ExecutableFinder()->find('python');
+        if ($python === null || new ExecutableFinder()->find('cargo') === null) {
+            self::markTestSkipped('The notices build needs Python and cargo, and this machine lacks one of them.');
+        }
+        $temp = new Process([$python, '-c', 'import tempfile; print(tempfile.gettempdir())']);
+        $temp->run();
+        $cache = trim($temp->getOutput()) . DIRECTORY_SEPARATOR . 'tabularr-notices-go.json';
+        if (!is_file($cache)) {
+            self::markTestSkipped("The notices build reads the Go license texts from {$cache}, which python deploy/notices/build.py collect-go fetches.");
+        }
+
+        $check = new Process([$python, self::root() . '/deploy/notices/build.py', 'check'], self::root());
+        $check->setTimeout(300);
+        $check->run();
+
+        self::assertSame(0, $check->getExitCode(), $check->getOutput() . $check->getErrorOutput());
+    }
+
+    /**
+     * Mercure's and Vulcain's COPYRIGHT files hold a statement under section 7(b) of the AGPL that
+     * asks to be kept in every copy, and Mercure's adds its library exception, so the notices print
+     * each file whole, beside the license text the Go modules carry.
+     */
+    public function testMercureAndVulcainCarryTheirCopyrightFiles(): void
+    {
+        $modules = self::read('deploy/notices/frankenphp-go-modules.txt');
+        foreach (['mercure' => 'Mercure', 'vulcain' => 'Vulcain'] as $project => $name) {
+            // The file is the one of the version FrankenPHP links, so a new pin reads it again.
+            self::assertSame(1, preg_match('~^github\.com/dunglas/' . $project . '@v(\S+)$~m', $modules, $linked));
+            self::assertListed($name . ' ' . $linked[1], "The notices print {$name}'s COPYRIGHT file of another version than FrankenPHP links. Read it again from proxy.golang.org into deploy/notices/texts/{$project}.COPYRIGHT and set the version in components.json.");
+            $file = self::read('deploy/notices/texts/' . $project . '.COPYRIGHT');
+            self::assertStringContainsString('must accordingly be preserved in any redistribution of the Program', $file);
+            self::assertStringContainsString(rtrim($file, "\n"), self::notices(), "The notices leave out {$project}'s COPYRIGHT file." . self::REBUILD);
+        }
     }
 
     public function testTheFileIsPlainTextWithUnixLineEndings(): void

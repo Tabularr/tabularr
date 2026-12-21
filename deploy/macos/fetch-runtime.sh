@@ -4,12 +4,15 @@
 # deploy/macos/build-cache does not hold it.
 #
 # FrankenPHP builds its newest release again each night under the same tag, so the file there can
-# stop being the pinned one. A release of Tabularr publishes the pinned file beside its packages,
-# under the tag of the version this checkout is, and that address is asked second. When neither
-# serves the pinned file, it exits 1 and names what each one answered.
+# stop being the pinned one. The website keeps a copy of every pinned runtime under its SHA-256,
+# at https://tabularr.com/runtime/<sha256>/<file>, and that address is asked second, so every
+# commit can be built whether or not a release was cut. A release of Tabularr publishes the pinned
+# file beside its packages, under the tag of the version this checkout is, and that address is
+# asked third. When none serves the pinned file, it exits 1 and names what each one answered.
+# TABULARR_RUNTIME_URL names another folder of the website's copies, such as a copy on this computer.
 #
 # A pin that names a `build` is of the runtime deploy/macos/build-frankenphp.sh builds. Then
-# deploy/macos/dist is looked in first, and the release is the one address.
+# deploy/macos/dist is looked in first, and upstream is never asked.
 #
 # Usage:
 #   deploy/macos/fetch-runtime.sh [--root DIR]
@@ -56,6 +59,7 @@ UPSTREAM="$(sed -n 's/^ *"release": "\(.*\)\/releases\/tag\/\([^"]*\)",$/\1\/rel
 RELEASE="$(constant VERSION)"
 CHANNEL="$(constant CHANNEL)"
 REPOSITORY="$(constant REPOSITORY_URL)"
+WEBSITE="${TABULARR_RUNTIME_URL:-$(constant WEBSITE)/runtime}"
 [ -n "$CHANNEL" ] && RELEASE="$RELEASE-$CHANNEL"
 
 # A pin that waits for a Mac's build names no file, and says why, so the fetch asks nobody.
@@ -64,7 +68,7 @@ VERSION="$(sed -n 's/^ *"version": "\([^"]*\)",$/\1/p' "$ROOT/deploy/frankenphp.
 [ -z "$PENDING" ] || die "deploy/frankenphp.json pins no macOS runtime for FrankenPHP $VERSION yet. $PENDING"
 [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ && "$NAME" =~ ^[A-Za-z0-9._-]+$ ]] || die "deploy/frankenphp.json pins no macOS runtime"
 [ -n "$ASSET" ] && [ -n "$UPSTREAM" ] || die "deploy/frankenphp.json names no FrankenPHP release"
-[ -n "$RELEASE" ] && [ -n "$REPOSITORY" ] || die "src/Core/AppVersion.php names no release"
+[ -n "$RELEASE" ] && [ -n "$REPOSITORY" ] && [ "$WEBSITE" != /runtime ] || die "src/Core/AppVersion.php names no release or no website"
 
 CACHE="$ROOT/deploy/macos/build-cache"
 RUNTIME="$CACHE/$NAME"
@@ -82,13 +86,13 @@ if [ -n "$BUILD" ] && [ -f "$ROOT/deploy/macos/dist/$ASSET" ] && [ "$(digest "$R
     exit 0
 fi
 
-URLS="$REPOSITORY/releases/download/v$RELEASE/$NAME"
-[ -n "$BUILD" ] || URLS="$UPSTREAM/$ASSET $URLS"
+URLS=("${WEBSITE%/}/$EXPECTED/$NAME" "$REPOSITORY/releases/download/v$RELEASE/$NAME")
+[ -n "$BUILD" ] || URLS=("$UPSTREAM/$ASSET" "${URLS[@]}")
 mkdir -p "$CACHE"
 PART="$RUNTIME.part"
 trap 'rm -f "$PART"' EXIT
 SAID=""
-for url in $URLS; do
+for url in "${URLS[@]}"; do
     log "downloading $url"
     if ! curl -fsSL --retry 3 -o "$PART" "$url"; then
         answer="$url could not be read"

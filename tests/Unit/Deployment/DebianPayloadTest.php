@@ -166,10 +166,15 @@ final class DebianPayloadTest extends TestCase
         }
     }
 
-    /** The .rpm and Arch builds read the built package back, and warn about every other entry. */
+    /**
+     * The .rpm and Arch builds read the built package back, and warn about every other entry, and
+     * verify-install.sh's artifact-hygiene row fails a package with any other. A file that starts to
+     * ship and is missing from one of the lists makes a correct package read as a leak, as
+     * tabularr-update.php and put-back-settings.php did in the row until 2026-12-21.
+     */
     public function testTheBuildsExpectExactlyWhatShips(): void
     {
-        foreach (['rpm/build-rpm.sh', 'arch/build-arch.sh'] as $script) {
+        foreach (['rpm/build-rpm.sh', 'arch/build-arch.sh', 'linux/verify-install.sh'] as $script) {
             $source = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/' . $script);
             $filters = preg_match("/grep -Ev '([^']*\\/deploy\\/[^']*)'/", $source, $match);
             self::assertSame(1, $filters, $script . ' no longer filters the entries it expects.');

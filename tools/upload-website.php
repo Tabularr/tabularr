@@ -9,6 +9,7 @@ declare(strict_types=1);
  *   php tools/upload-website.php WEBSITE switch [--to=ID [--allow-preview]]
  *   php tools/upload-website.php WEBSITE rollback|status|check
  *   php tools/upload-website.php WEBSITE probe [--link-test]
+ *   php tools/upload-website.php site runtimes
  *
  * Every form takes `--dry-run`, which prints each step and remote command without connecting,
  * `--config=FILE`, the maintainer's file of hosts and folders, by default `~/.tabularr/website-upload.json`,
@@ -17,8 +18,9 @@ declare(strict_types=1);
  * `curl.cainfo` names, or else a bundle found on this computer, such as Git for Windows' own, and the
  * run's first line says which.
  * A `--preview` upload waits on the host, and `switch --to=ID --allow-preview` puts that preview build live,
- * for a closed test before the release's tag exists. The website's README "Uploading the websites"
- * describes each step.
+ * for a closed test before the release's tag exists. An upload of tabularr.com also carries each pinned
+ * runtime file that a build downloads, and `site runtimes` carries them alone, for a pin that moved between
+ * two uploads. The website's README "Uploading the websites" describes each step.
  */
 
 $repository = dirname(__DIR__);
@@ -35,7 +37,7 @@ if ($setup !== null) {
     exit(1);
 }
 
-$usage = "Usage: php tools/upload-website.php site|presets|feedback [upload|switch|rollback|status|check|probe] [--stage] [--preview] [--tree=DIR] [--to=ID] [--allow-preview] [--no-pictures] [--link-test] [--dry-run] [--config=FILE] [--ca-file=FILE]\n";
+$usage = "Usage: php tools/upload-website.php site|presets|feedback [upload|switch|rollback|status|check|probe|runtimes] [--stage] [--preview] [--tree=DIR] [--to=ID] [--allow-preview] [--no-pictures] [--link-test] [--dry-run] [--config=FILE] [--ca-file=FILE]\n";
 $site  = UploadSite::tryFrom($argv[1] ?? '');
 $words = array_slice($argv, 2);
 $action = isset($words[0]) && !str_starts_with($words[0], '--') ? array_shift($words) : 'upload';
@@ -50,7 +52,7 @@ foreach ($words as $word) {
         exit(2);
     }
 }
-if ($site === null || !in_array($action, ['upload', 'switch', 'rollback', 'status', 'check', 'probe'], true)) {
+if ($site === null || !in_array($action, ['upload', 'switch', 'rollback', 'status', 'check', 'probe', 'runtimes'], true)) {
     fwrite(STDERR, $usage);
     exit(2);
 }
@@ -80,4 +82,5 @@ exit(match ($action) {
     'status'   => is_string($run->status()) ? 1 : 0,
     'check'    => $run->check(),
     'probe'    => $run->probe(),
+    'runtimes' => $run->runtimes(),
 });

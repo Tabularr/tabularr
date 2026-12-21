@@ -278,8 +278,8 @@ or when a declared extension has no use. It reads each extension's symbols from
 writes from a runtime that carries every extension.
 
 Upstream replaces a release's assets under the same tag, and the pin check then refuses the new
-file by name. The Windows and macOS builds then take the pinned file from this project's own release,
-as "The Windows and macOS runtime files" below describes. "Re-pinning a replaced asset" says when
+file by name. The Windows and macOS builds then take the pinned file from the copy tabularr.com keeps
+or from this project's own release, as "The Windows and macOS runtime files" below describes. "Re-pinning a replaced asset" says when
 upstream replaces one and what a re-pin checks.
 
 Each build runs six gates against the runtime it is about to ship.
@@ -639,19 +639,29 @@ The names are `published_as` and `sources` in `deploy/frankenphp.json` and the o
 `deploy/notices/runtime-sources.json`, beside each file's SHA-256. `SHA256SUMS` lists all of them, and
 its signature covers them.
 
-A build that is given no runtime asks three places, and takes the first file with the pinned SHA-256.
+The website keeps the same two files for every pin, so every commit can be built whether or not a
+release was cut, and after upstream replaced its file under the same tag. Each one is at
+`https://tabularr.com/runtime/<sha256>/<file>`, under its `published_as` name in a folder named for its
+SHA-256, so a rebuilt file that keeps the name of an older pin's file is kept beside it, and an older
+commit still builds. `php tools/upload-website.php site` carries them, as site/README.md "Uploading the
+websites" describes. The download page, the update feed, and the sitemap name none of them.
+
+A build that is given no runtime asks four places, and takes the first file with the pinned SHA-256.
 
 | Order | Windows | macOS |
 |---|---|---|
-| The kept file | `deploy\windows\installer\build-cache` | `deploy/macos/build-cache` |
-| FrankenPHP's release | the address `release` and `asset` name | the same |
+| The kept file | `deploy\windows\installer\build-cache` | `deploy/macos/build-cache`, then `deploy/macos/dist` |
+| FrankenPHP's release | the address `release` and `asset` name | not asked, because this project builds the macOS runtime |
+| The website's copy | `https://tabularr.com/runtime/<sha256>/<published_as>` | the same |
 | This project's release | the tag of the checkout's `AppVersion`, such as `v0.1.0-beta` | the same |
 
 `build-installer.ps1` does this without `-FrankenPhpDir`, and `deploy/macos/fetch-runtime.sh` for
-`stage-payload.sh` without `--macos-frankenphp`. When no place has the pinned file, the build stops
-and names what each address answered. A build that is given a runtime asks no address, and refuses
-one that is not the pinned one. Between two releases the last address names a release that can hold
-an older pin, or that is not out yet, and the build then stops the same way.
+`stage-payload.sh` without `--macos-frankenphp`. `TABULARR_RUNTIME_URL` names another folder of the
+website's copies for both, such as `file:///C:/runtime-copy` for a copy on the build machine. When no
+place has the pinned file, the build stops and names what each address answered. A build that is given
+a runtime asks no address, and refuses one that is not the pinned one. Between two releases the last
+address names a release that can hold an older pin, or that is not out yet, so a pin that moved since
+the last release builds from the website's copy until the next one.
 
 `tools/prepare-release.php` takes the files from the build caches and the archive from
 `deploy/notices/dist` under `--from=deploy`, and refuses a release without one of them or with
@@ -724,8 +734,12 @@ Every update passes two lab checks before its pins land.
 A pin on FrankenPHP's newest release can change any night until a newer release exists.
 Upstream's `static.yaml` and `windows.yaml` workflows run on a nightly schedule, check out the
 newest release tag, and upload their build over that release's assets. The pin check then
-refuses the new file by name, and a fresh build host gets the pinned runtime only from a release that
-carries it. Before the first such release, it gets none. On
+refuses the new file by name, and a fresh build host gets the pinned runtime from the website's copy,
+or from a release that carries it. So the website carries a pin's files as soon as the pin lands:
+`php tools/upload-website.php site runtimes` sends the Windows zip and the macOS runtime of the
+checkout's pins from the build caches on the maintainer's PC, without an upload of the website, and
+every upload of the website does the same. A re-pin keeps the file it replaces on the website, because
+an older commit still asks for it. On
 2026-10-23 the nightly runs rebuilt v1.13.2, two days after its pins were taken, and v1.13.3
 came out later that day, so v1.13.2's assets no longer move.
 
@@ -2618,5 +2632,13 @@ and start it again.
 - A row asserts what the manager did, such as systemd's `NRestarts` or the payload's inode,
   rather than what is true afterwards, because a kill that missed leaves the app answering.
 - A key is compared by length and equality and never printed.
+- A row that waits for the app to answer waits through a database update, while the app answers
+  503 and `/migration-status` says the update is running, for up to ten minutes on every shape, so an
+  upgrade whose schema steps take longer than a start fails only past that.
+- T2 holds a package's `deploy/` to the files `deploy/linux/stage-payload.sh` keeps, and the image's
+  to the files the Dockerfile keeps. `DebianPayloadTest` and `DockerPayloadTest` fail when a file starts
+  to ship and the row's list lacks it.
+- T9 of the image starts the container again after the shutdown intent, and waits up to 60 seconds
+  for the app to answer, as T3 waits for a first start.
 - The checks run on a clean guest, because a development machine lends the installed app what
   the payload lacks. The Visual C++ runtime is the measured case.

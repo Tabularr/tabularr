@@ -648,7 +648,7 @@ the answer yes and do nothing on any other answer. Before an upload or a release
 changed files and its branch, because the builder refuses a release from a checkout with changed files or one that
 is not on `master`. Its arguments pass straight through to `deploy\website.ps1`, so from a terminal
 `deploy\website.ps1 -Website presets -Action status` does the same without the questions, and `-DryRun` adds
-`--dry-run` to an upload command. The menu leaves out `--stage`, `switch`, and `probe`, which are typed by hand.
+`--dry-run` to an upload command. The menu leaves out `--stage`, `switch`, `probe`, and `runtimes`, which are typed by hand.
 
 ### First-time setup
 
@@ -698,45 +698,72 @@ $ php tools/upload-website.php site
 
 The dry run prints each step and every remote command without connecting. The upload then does this:
 
-1. Runs the website's builder into a new folder under the system's temporary folder, and stops when the
-   builder refuses. A preset upload then takes the pictures of links, which `--no-pictures` skips.
+1. For tabularr.com, finds each pinned runtime file a build downloads on this PC, as "The pinned
+   runtimes" below says, and stops before anything is built when one is missing. Then runs the website's
+   builder into a new folder under the system's temporary folder, and stops when the builder refuses. A
+   preset upload then takes the pictures of links, which `--no-pictures` skips.
 2. Writes the tree into one archive with the SHA-256 of each file, and sends it to `uploads/.incoming`.
 3. On the host, checks the archive's size and hash, unpacks it into its own upload folder, sets every folder
    to 755 and every file to 644, and checks each file against its hash, no file more, and `.htaccess`.
-4. Before the switch, checks the upload again and has the web server's own PHP report its version through
+4. For tabularr.com, carries the pinned runtimes, as "The pinned runtimes" below says. The other two
+   websites skip this step, so the command prints each step after it one number lower for them.
+5. Before the switch, checks the upload again and has the web server's own PHP report its version through
    a file in the live web root that deletes itself. The host must meet the website's floor:
    `site/composer.json` for tabularr.com, `PresetSite\Host\HostCheck::PHP_FLOOR` and
    `FeedbackSite\Host\HostCheck::PHP_FLOOR` for the other two, with their extensions. Where the preset
    website has accounts, and always on the feedback website, the new tree's `bin/check-host.php` must pass too,
    before a switch by links and by renames alike.
    A feedback host without `private/config.json` is refused, because the form would keep nothing.
-5. Switches, and deletes the uploads before the live one beyond `keep`, three by default, keeping the one a
+6. Switches, and deletes the uploads before the live one beyond `keep`, three by default, keeping the one a
    rollback goes back to. The switch makes every link and folder it needs before it moves anything, so a full
    disk refuses it with the live website as it was, and a rename that fails puts back what moved before it.
    It writes down the switch first, so a run the host killed partway is finished by the next run of any
    command, and it reads back which upload is live before it says the switch is done.
-6. Reads the live website: the home page over HTTPS with a valid certificate, `http://` leading to
+7. Reads the live website: the home page over HTTPS with a valid certificate, `http://` leading to
    `https://`, `/.well-known/` let through, hidden names refused, folders outside the web root not served,
    the headers the website sets, with every copy of a header the host repeats, and `/assets/site.css` as
    uploaded. A check whose first request fails on this computer says why in one line and offers no rollback,
    because it learned nothing about the upload. For tabularr.com it also reads
    `/updates.json`, which must be the uploaded file, signed by a release key, and sent with
-   `Cache-Control: no-cache`.
+   `Cache-Control: no-cache`, and the address of each pinned runtime, which must answer 200.
 
 | Command | Does |
 |---|---|
-| `php tools/upload-website.php site --stage` | Steps 1 to 3, so the upload waits on the host |
-| `php tools/upload-website.php site switch` | Steps 4 to 6 for the newest waiting upload, or the one `--to=ID` names |
+| `php tools/upload-website.php site --stage` | Steps 1 to 4, so the upload waits on the host |
+| `php tools/upload-website.php site switch` | Steps 5 to 7 for the newest waiting upload, or the one `--to=ID` names |
+| `php tools/upload-website.php site runtimes` | Finds the pinned runtimes on this PC, carries them, and reads their addresses, for a pin that moved between two uploads. It builds and switches nothing, so it runs from any branch |
 | `php tools/upload-website.php site rollback` | Switches to the upload that was live before the live one, without the PHP check, which reads the live website. The upload it leaves is set aside |
 | `php tools/upload-website.php site status` | Lists the uploads on the host, which one is live, the one a rollback goes to, and those set aside |
-| `php tools/upload-website.php site check` | Step 6 alone |
+| `php tools/upload-website.php site check` | Step 7 alone |
 | `php tools/upload-website.php site --preview` | Uploads a `--preview` tree, which waits and goes live only by the next command, and says why it is a preview |
-| `php tools/upload-website.php presets switch --to=ID --allow-preview` | Steps 4 to 6 for the preview build that `--to` names, for a closed test before the release's tag exists. It says that the build is a preview, and the release's own upload takes its place with a plain `switch` |
+| `php tools/upload-website.php presets switch --to=ID --allow-preview` | Steps 5 to 7 for the preview build that `--to` names, for a closed test before the release's tag exists. It says that the build is a preview, and the release's own upload takes its place with a plain `switch` |
 | `php tools/upload-website.php site --tree=DIR` | Uploads a tree built before, which must carry its builder's `data/release.json` |
+
+### The pinned runtimes
+
+tabularr.com keeps the two runtime files a build downloads rather than builds, the FrankenPHP zip for
+Windows and the macOS runtime this project builds, for every pin `deploy/frankenphp.json` has held. A
+build asks for them after FrankenPHP's release and before this project's release, so every commit can
+be built whether or not a release was cut, as docs/PACKAGING.md "The Windows and macOS runtime files"
+says. Each is at `https://tabularr.com/runtime/<sha256>/<file>`, under its `published_as` name. The
+download page, the update feed, and the sitemap name none of them.
+
+The command finds each file of the checkout's pins on this PC by its SHA-256, under its `published_as`
+name or the name a build gives it, in `deploy/windows/installer/build-cache`, `deploy/macos/build-cache`,
+`deploy/macos/dist`, and the folders the website's `"runtimes"` setting lists, each one folder deep, such
+as `"runtimes": ["C:/Users/me/runtimes"]`. A file that is not on this PC stops the run before anything is
+built or sent, and names the file and the folders it looked in.
+
+On the host the files live in `uploads/runtime/<sha256>/`, apart from every upload, and each upload's web
+root reaches them by a link named `runtime`, so no switch, rollback, or deletion of an upload takes them
+away. The command asks the host which files it holds whole, sends only the others, and the host keeps a
+file only once its SHA-256 is the pin's. Nothing deletes a file of an older pin, because an older commit
+still builds from it. The files take about 230 MB for each pin.
 
 ### What each website keeps on the host
 
-No upload carries or replaces what a website writes on the host. The preset website keeps `private/`, its
+No upload carries or replaces what a website writes on the host. tabularr.com keeps the pinned runtimes,
+as the section above says. The preset website keeps `private/`, its
 config, log, backups, and exports. The feedback website keeps `state/`, its ledger, and `private/`, its config. Every tree reaches a
 kept folder by a link. With `symlink` the folder stays in the website folder. With `rename` it moves once,
 at the first switch, to `uploads/kept/`, and the website folder holds a link to it. The databases of the
@@ -755,6 +782,8 @@ own, stay where they are.
 | Another upload of this website runs | A run holds the host's lock | Wait. A lock whose run is gone is taken over by the next run |
 | The connection broke during the switch | The host finishes a switch it began | Run `status`, which says which upload is live |
 | A check of the live website failed | The new upload is live | Run `rollback`, which goes back in one step |
+| A pinned runtime file is not on this PC | Nothing was built or sent | Copy the file the line names into a build cache, or add its folder to `"runtimes"` in the settings file |
+| A pinned runtime is not served | The file is on the host, and its address answered another status | Run `site runtimes` again, which makes each upload's link to the runtimes. A host whose web server follows no link, as `probe --link-test` shows, cannot serve them |
 | The live website could not be read from this computer | The request failed here, and the line gives curl's reason, such as a certificate that PHP could not check | Put right what the line names, such as with `--ca-file=FILE`, then run `check` |
 | An upload is a preview build | A switch named a preview without `--allow-preview` | Add `--allow-preview` for a closed test before the release, or switch to a release upload |
 | The switch was refused | The host's lines above it say what it did | Run `status`, which says which upload is live |

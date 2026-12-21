@@ -21,12 +21,17 @@ Usage, from the repository root:
 
     python deploy/notices/build.py collect-go   # fetches the Go license texts into the cache
     python deploy/notices/build.py build        # writes THIRD-PARTY-NOTICES.txt
+    python deploy/notices/build.py check        # says whether both files are what build writes
+
+check writes nothing. It exits 1 and prints the first lines that differ when THIRD-PARTY-NOTICES.txt
+or the spec's License tag is not what build would write, as after a hand edit of either.
 
 collect-go reads pkg.go.dev and proxy.golang.org, and needs a network. build reads the cache
 collect-go wrote, the vendor/ folder `composer install` made, and the cargo registry, and needs
 no network once cargo has every crate. README.md beside this file says when to run each.
 """
 
+import difflib
 import hashlib
 import html
 import io
@@ -170,12 +175,18 @@ def component_terms(c):
     return terms(c['spdx'] if 'spdx' in c else c['license'].split(',')[0], c['name'])
 
 
-def write_rpm_license(ids):
-    """Sets the spec's License tag to Tabularr's license and then every other one, sorted."""
+def rpm_spec(ids):
+    """The spec with its License tag set to Tabularr's license and then every other one, sorted."""
     expression = ' AND '.join([PROJECT_LICENSE] + sorted(set(ids) - {PROJECT_LICENSE}, key=str.lower))
     spec, count = re.subn(r'^License:[ \t]+.*$', lambda m: 'License:        ' + expression, read(SPEC), count=1, flags=re.M)
     if count != 1:
         sys.exit(f'{os.path.relpath(SPEC, ROOT)} has no License tag.')
+    return spec
+
+
+def write_rpm_license(ids):
+    """Writes the spec's License tag."""
+    spec = rpm_spec(ids)
     with open(SPEC, 'w', encoding='utf-8', newline='\n') as f:
         f.write(spec)
     print(f'wrote the License tag of {os.path.relpath(SPEC, ROOT)}: {len(ids)} licenses')
@@ -439,7 +450,8 @@ def zip_files(path, version, pattern):
     return [(n[len(prefix):], archive.read(n).decode('utf-8', 'replace')) for n in names]
 
 
-def build():
+def render():
+    """The text of THIRD-PARTY-NOTICES.txt and the licenses of the spec's License tag."""
     data = json.loads(read(os.path.join(HERE, 'components.json')))
     frankenphp = json.loads(read(os.path.join(ROOT, 'deploy', 'frankenphp.json')))
     require_built_mac_runtime(frankenphp)
@@ -491,11 +503,33 @@ def build():
     for license_id in sorted(notices.appendix, key=str.lower):
         out += [THIN, license_id, THIN, '', spdx_text(license_id), '']
     text = '\n'.join(out).rstrip('\n') + '\n'
-    text = re.sub(r'[ \t]+\n', '\n', text)
+    return re.sub(r'[ \t]+\n', '\n', text), rpm_ids
+
+
+def build():
+    text, rpm_ids = render()
     with open(OUTPUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
     print(f'wrote {os.path.relpath(OUTPUT, ROOT)}: {len(text.encode("utf-8"))} bytes, {text.count(chr(10))} lines')
     write_rpm_license(rpm_ids)
+
+
+def check():
+    """Compares both files with what build writes, and changes neither."""
+    text, rpm_ids = render()
+    differ = False
+    for path, wanted in ((OUTPUT, text), (SPEC, rpm_spec(rpm_ids))):
+        have = read(path)
+        if have == wanted:
+            continue
+        differ = True
+        name = os.path.relpath(path, ROOT).replace(os.sep, '/')
+        diff = list(difflib.unified_diff(have.split('\n'), wanted.split('\n'), f'{name} as committed', f'{name} as build writes it', lineterm='', n=1))
+        print(f'{name} is not what build writes. Change components.json or the other inputs, never the file, and run: python deploy/notices/build.py build')
+        print('\n'.join(diff[:40]))
+    if differ:
+        sys.exit(1)
+    print('THIRD-PARTY-NOTICES.txt and the License tag of deploy/rpm/tabularr.spec are what build writes.')
 
 
 if __name__ == '__main__':
@@ -504,5 +538,7 @@ if __name__ == '__main__':
         collect_go()
     elif command == 'build':
         build()
+    elif command == 'check':
+        check()
     else:
         sys.exit(__doc__)
