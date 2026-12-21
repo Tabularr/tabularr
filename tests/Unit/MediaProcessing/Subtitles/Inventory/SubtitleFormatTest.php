@@ -190,7 +190,7 @@ final class SubtitleFormatTest extends TestCase
 
     public function testCleaningDefaultsKeepTheirExtensionOrder(): void
     {
-        self::assertSame(['srt', 'ass'], SubtitleFormat::cleanableExtensions());
+        self::assertSame(['srt', 'ass', 'ssa'], SubtitleFormat::cleanableExtensions());
     }
 
     public function testTrimmingDefaultsKeepTheirExtensionOrder(): void

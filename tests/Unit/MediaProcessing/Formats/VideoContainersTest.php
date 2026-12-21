@@ -36,7 +36,7 @@ final class VideoContainersTest extends TestCase
 
     public function testEachRefusalNamesItsList(): void
     {
-        self::assertSame('MKV, MP4, and M4V', VideoContainers::named(VideoContainers::EDIT_TRACKS));
+        self::assertSame('MKV, MP4, M4V, and MOV', VideoContainers::named(VideoContainers::EDIT_TRACKS));
         self::assertStringContainsString(VideoContainers::named(VideoContainers::EDIT_TRACKS), SubtitleApplyGates::TRACK_EDIT_CONTAINER);
         self::assertStringContainsString(str_replace(', and ', ', or ', VideoContainers::named(VideoContainers::REWRITE_TRACKS)), SubtitleActionRules::CONTAINER_NOT_REWRITABLE);
         self::assertStringContainsString(str_replace(' and ', ' or ', VideoContainers::named(VideoContainers::EMBED_INTO)), SubtitleActionRules::EMBED_CONTAINER);

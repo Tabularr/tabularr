@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -72,6 +73,12 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
         'shadow' => self::DEFAULT_SHADOW,
         'bottom_margin' => self::DEFAULT_BOTTOM_MARGIN,
         'update_version_tag' => false,
+    ],
+    // Required Extensions was srt, ass, and vtt before version 2, when the task converted SSA. A
+    // preset or schedule saved before then holds that list because the Run Task panel saves every
+    // value it shows, so it takes SSA too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['srt', 'ass', 'vtt'], 'saved' => TaskOptionHistory::FOLLOW]],
     ],
     // Sonarr and Radarr hand over the imported video path. Opting in expands a video target
     // to its adjacent sidecars, and include_extensions then selects them.

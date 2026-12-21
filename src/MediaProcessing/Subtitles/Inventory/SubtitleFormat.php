@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Inventory;
 
+use App\Core\Utils\ListWords;
+
 /**
  * A subtitle's format, read from a MediaInfo text track or from a file extension.
  *
@@ -347,6 +349,12 @@ enum SubtitleFormat: string
     public static function cleanableExtensions(): array
     {
         return self::extensionsWhere(static fn(self $format): bool => $format->canClean());
+    }
+
+    /** The formats the cleaner takes as a person reads them, as "SRT, ASS, and SSA". */
+    public static function cleanableNames(string $conjunction): string
+    {
+        return ListWords::joined(array_map(static fn(string $extension): string => self::fromExtension($extension)->label(), self::cleanableExtensions()), $conjunction);
     }
 
     /** @return list<string> Lists the extensions of the text subtitle files: SRT, ASS, SSA, and WebVTT. */

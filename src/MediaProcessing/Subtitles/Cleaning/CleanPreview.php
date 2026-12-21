@@ -53,7 +53,7 @@ final readonly class CleanPreview
         // The reasons below name the saved strings too, as the clean they preview reads them.
         $options = $this->cleaner->withSavedStrings($options);
         if (!SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->canClean()) {
-            return Result::invalidFileExtensionFailure('The subtitle must be an SRT or ASS file.');
+            return Result::invalidFileExtensionFailure('The subtitle must be an ' . SubtitleFormat::cleanableNames('or') . ' file.');
         }
         if (strlen($text) <= 4) {
             return Result::invalidArgumentFailure('Empty subtitle file: ' . LogText::name($name));

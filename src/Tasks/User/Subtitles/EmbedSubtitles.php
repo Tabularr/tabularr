@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FileTransfer;
@@ -176,6 +177,12 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
     leavesDiscTreesWhole: true,
     resolvesSidecars   : false,
     planClass          : SubtitleEmbedPlan::class,
+    // Required Extensions was MKV and MP4 before version 2, when Embed Subtitles took M4V. A preset
+    // or schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes M4V too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['mkv', 'mp4'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     toolsFor: [
         ToolFiles::MKV => [ExternalTool::MkvMerge],
         'A video it converts to MKV' => [ExternalTool::MkvMerge],

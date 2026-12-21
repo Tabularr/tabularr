@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -101,6 +102,13 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
     ],
     mutatesFiles : true,
     leavesDiscTreesWhole: true,
+    // Required Extensions was MKV, MP4, and M4V before version 2, when MOV joined the containers
+    // Edit Tracks writes. A preset or schedule saved before then holds that list because the Run
+    // Task panel saves every value it shows, so it takes MOV too, while one that holds any other
+    // list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     toolsFor: [
         'An MKV' => [ExternalTool::MkvPropEdit],
         'An MP4, M4V, or MOV' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],

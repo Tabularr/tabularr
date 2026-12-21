@@ -1342,7 +1342,7 @@ final class SubtitlesWorkflowTest extends TestCase
         $result = $this->workflow->extractCleanEmbed(new TaskRunFile('/media/show.mkv'), $this->oneTrack(), planned: new PlannedTracks([9 => []]));
 
         self::assertTrue($result->isSuccess());
-        self::assertSame('Skipping. No planned SRT|ASS subtitles to clean.', $result->getMessage());
+        self::assertSame('Skipping. No planned SRT|ASS|SSA subtitles to clean.', $result->getMessage());
         self::assertFalse($result->getValue()->hasChanges());
     }
 

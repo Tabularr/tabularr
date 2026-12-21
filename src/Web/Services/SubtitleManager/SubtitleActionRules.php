@@ -43,7 +43,7 @@ final class SubtitleActionRules
 
     public const string TRACK_EDIT_CONTAINER = SubtitleApplyGates::TRACK_EDIT_CONTAINER;
 
-    public const string CLEAN_FORMAT = 'Clean reads SRT and ASS subtitles only.';
+    public const string CLEAN_FORMAT = 'Clean reads SRT, ASS, and SSA subtitles only.';
 
     public const string FIX_FORMAT = 'Fix reads SRT and WebVTT files and SRT tracks only.';
 
@@ -60,7 +60,7 @@ final class SubtitleActionRules
 
     public const string CONVERT_EMBEDDED_SRT = 'An embedded SRT track has no other format to convert to.';
 
-    public const string CONVERT_FORMAT = 'Convert reads SRT, ASS, and WebVTT files and ASS, SSA, and WebVTT tracks only.';
+    public const string CONVERT_FORMAT = 'Convert reads SRT, ASS, SSA, and WebVTT files and ASS, SSA, and WebVTT tracks only.';
 
     public const string COVER_FORMAT = 'Cover reads SRT files only.';
 

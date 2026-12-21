@@ -125,7 +125,7 @@ final readonly class SubtitleApplyGates
                     return match (true) {
                         $input === $target => 'The file is already ' . strtoupper($target) . '.',
                         $target === 'ass' => 'Only an SRT file converts to ASS.',
-                        default => 'Only ASS and WebVTT files convert to SRT.',
+                        default => 'Only ASS, SSA, and WebVTT files convert to SRT.',
                     };
                 }
                 $destination = preg_replace('/\.[^.]+$/', '.' . $target, $source->path) ?? $source->path;
