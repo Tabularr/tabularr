@@ -1485,6 +1485,7 @@ final class MediaServerNotifierTest extends TestCase
             new \Tests\Support\Clock\SettableMonotonicClock(),
             $this->spyLogger,
             self::createStub(\App\MediaManager\MediaManagerChangeSink::class),
+            \Tests\Support\Files\ProbeGuardFactory::probesEverything(),
         );
         for ($pass = 0; $pass < 5; $pass++) {
             self::assertFalse($duty->tick()->isFailure());

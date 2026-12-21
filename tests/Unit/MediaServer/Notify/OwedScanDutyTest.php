@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\MediaServer\Notify;
 
 use App\Config\Config;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\LogLevel;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaServer\Notify\MediaServerNotifier;
@@ -17,6 +18,8 @@ use App\MediaServer\Notify\RemovalLedgers;
 use App\MediaServer\Notify\RequestPacer;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Files\InProcessDiskQuestions;
+use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RecordingSleeper;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -45,6 +48,9 @@ final class OwedScanDutyTest extends TestCase
 
     private MediaManagerChangeSink $mediaManagers;
 
+    /** The guard the duty asks the disk through, one that answers every question unless a test makes a share silent. */
+    private UnreachableRootGuard $guard;
+
     protected function setUp(): void
     {
         $sink = self::createStub(MediaManagerChangeSink::class);
@@ -58,6 +64,7 @@ final class OwedScanDutyTest extends TestCase
         $this->logger = new SpyLogger();
         $this->sleeper = new RecordingSleeper();
         $this->clock = new SettableMonotonicClock();
+        $this->guard = ProbeGuardFactory::probesEverything();
     }
 
     private function ledgers(): RemovalLedgers
@@ -96,7 +103,7 @@ final class OwedScanDutyTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn($gapMs);
 
-        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger, $this->mediaManagers);
+        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger, $this->mediaManagers, $this->guard);
     }
 
     private static function pass(OwedScanDuty $duty): void
@@ -169,7 +176,7 @@ final class OwedScanDutyTest extends TestCase
         $this->stoppedRun('section 7');
         $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('requestsOwedBy')->willThrowException(new \RuntimeException('unreadable'));
-        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger, $this->mediaManagers);
+        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger, $this->mediaManagers, $this->guard);
 
         self::pass($duty);
 
@@ -324,6 +331,46 @@ final class OwedScanDutyTest extends TestCase
         });
 
         self::assertSame([$left], $this->rescanned);
+    }
+
+    /**
+     * A stopped move into a share that does not answer is left for the next look, and the duty asks the
+     * share only through the guard, so the background runner goes on with its other duties rather than
+     * wait on a hard mount. Once the share answers, the titles the run moved are rescanned.
+     */
+    public function testAStoppedMoveIntoASilentShareWaitsWithoutTheRunnerReadingTheShare(): void
+    {
+        $share = '//nas882/media';
+        $from = $this->holdingAFile('tv/Moved');
+        $to = $share . '/tv/Moved';
+        $disk = new InProcessDiskQuestions();
+        $this->guard = ProbeGuardFactory::silentShare($share, $disk);
+
+        $ledger = $this->ledgers()->start();
+        self::assertInstanceOf(RemovalLedger::class, $ledger);
+        $ledger->planned([['from' => $from, 'to' => $to, 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$from/Season 01/e1.mkv", "$to/Season 01/e1.mkv"]]]]);
+        $ledger->release();
+        foreach ($this->files() as $file) {
+            touch($file, time() - 60);
+        }
+        $duty = $this->duty(0);
+        for ($pass = 0; $pass < 3; $pass++) {
+            self::pass($duty);
+        }
+
+        self::assertSame([], $this->rescanned, 'Nothing is asked about a run whose share gave no answer.');
+        self::assertCount(1, $this->files(), 'The run is left for the next look.');
+        self::assertContains($share, $disk->asked, 'The share is asked through the guard, from a child.');
+        self::assertSame(['What a stopped run owed a media server, Sonarr, or Radarr waits until the share it moved files on answers again.'], $this->logger->messagesAt(LogLevel::Notice));
+
+        $this->guard = ProbeGuardFactory::probesEverything();
+        $this->clock->advance(16.0);
+        $duty = $this->duty(0);
+        for ($pass = 0; $pass < 5; $pass++) {
+            self::pass($duty);
+        }
+
+        self::assertSame([$from, $to], $this->rescanned, 'The share answers, so the title the run moved in part is rescanned.');
     }
 
     /** A title the run told Sonarr and Radarr of before it was stopped is not rescanned again. */

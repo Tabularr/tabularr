@@ -1559,6 +1559,12 @@ All notable changes to this project are documented here. The format follows
   Linux ended the Undo's run. The dialog now writes the plan a page at a time, and the run and its
   Undo read it a page at a time. The run of such a move lists the folders it moves rather than every
   file in them, on the Task Monitor's *Scope* too.
+- **Connections — The background runner no longer waits on a share that stopped answering after a
+  stopped move.** When a move into a share was stopped, the background runner read the share's
+  folders to work out what the run still owed the media servers, Sonarr, and Radarr, and on a hard
+  NFS mount that stopped answering it waited there, so no schedule ran and no folder was watched
+  until the share came back. It now asks the share from a separate process, as a page does, and
+  leaves that run for later while the share stays silent.
 - **Tasks — The background runner keeps running beside a large move.** It read the whole list of
   files of a running move each time it started, so beside a move of 200,000 files it ran out of its
   memory at every start, and no schedule ran and no folder was watched while the move lasted. It now
