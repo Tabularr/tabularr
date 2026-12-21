@@ -62,6 +62,7 @@ class BatchProcessorFactory
         ?BatchProgressListener $progressListener = null,
         bool                   $listsGoneFiles = false,
         ?RunStartNeeds         $startNeeds = null,
+        ?bool                  $asksConnections = null,
     ): BatchProcessor {
         $this->logger->debug('create: instantiating BatchProcessor for ' . get_class($processorInterface), LogCategory::forClass(self::class));
         return new BatchProcessor(
@@ -85,6 +86,7 @@ class BatchProcessorFactory
             $this->runList,
             $this->titlePathResolver,
             $startNeeds ?? RunStartNeeds::none(),
+            $asksConnections,
         );
     }
 }

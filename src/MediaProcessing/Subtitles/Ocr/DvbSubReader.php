@@ -159,7 +159,7 @@ final class DvbSubReader
         $pesPid = null;
         $pesTime = 0;
         $lastPts = null;
-        $wraps = 0;
+        $clock = 0;
         while ($at + self::PACKET <= $length) {
             if ($ts[$at] !== 'G') {
                 $next = self::sync($ts, $at + 1);
@@ -213,11 +213,9 @@ final class DvbSubReader
                 $headerLength = ord($payload[8]);
                 if ((ord($payload[7]) & 0x80) !== 0 && $headerLength >= 5 && strlen($payload) >= 14) {
                     $pts = self::pts(substr($payload, 9, 5));
-                    if ($lastPts !== null && $pts + (1 << 32) < $lastPts) {
-                        $wraps++;
-                    }
+                    $clock = $lastPts === null ? $pts : $clock + self::step($lastPts, $pts);
                     $lastPts = $pts;
-                    $pesTime = intdiv($pts + $wraps * (1 << 33), 90);
+                    $pesTime = intdiv(max(0, $clock), 90);
                 }
                 $pes = substr($payload, 9 + $headerLength);
             } elseif ($pes !== null && $pid === $pesPid && strlen($pes) < self::LARGEST_PES) {
@@ -301,6 +299,19 @@ final class DvbSubReader
         }
 
         return [$candidate, null];
+    }
+
+    /**
+     * The ticks from one presentation time to the next on a clock of 33 bits, which wraps after
+     * about 26.5 hours: forward across the wrap, and back where the time steps back, as across
+     * zero when a copy that keeps a track's times writes one just before the start as the clock's
+     * last ticks. A step of more than half the clock is the other way round.
+     */
+    private static function step(int $from, int $to): int
+    {
+        $ticks = ($to - $from) & ((1 << 33) - 1);
+
+        return $ticks >= 1 << 32 ? $ticks - (1 << 33) : $ticks;
     }
 
     /** A PES presentation time, 33 bits in five bytes, in 90 kHz ticks. */
@@ -726,6 +737,9 @@ final class DvbSubReader
                 $code = self::bits($data, $bit, 8);
                 if ($code !== 0) {
                     [$run, $color] = [1, $code];
+                } elseif (strlen($out) >= $room && self::endsALine($data, $bit)) {
+                    // FFmpeg ends the string of a full line with the zero byte alone, see endsALine().
+                    break;
                 } elseif (self::bits($data, $bit, 1) === 0) {
                     $run = self::bits($data, $bit, 7);
                     if ($run === 0) {
@@ -744,6 +758,19 @@ final class DvbSubReader
         }
 
         return [$out, ($bit + 7) >> 3];
+    }
+
+    /**
+     * Whether the byte at bit `$bit`, after the zero byte of an 8-bit string, is the code that ends a
+     * line. EN 300 743 ends an 8-bit string with that zero byte, a zero switch, and seven zero bits,
+     * but FFmpeg's DVB encoder writes the zero byte alone before the code that ends the line, which by
+     * the standard would be a switch of one and a run of 112 pixels whose color is the next byte. A
+     * line already full has no room for such a run, so the string ends at the zero byte there, and a
+     * line that follows the standard reads as before.
+     */
+    private static function endsALine(string $data, int $bit): bool
+    {
+        return ($bit & 7) === 0 && ($data[$bit >> 3] ?? '') === "\xF0";
     }
 
     /**
