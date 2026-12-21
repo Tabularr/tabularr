@@ -816,6 +816,15 @@ file of a movie title does, and a film made under Other is on that item too once
 kind, as [A title's kind after its path's type changes](#a-titles-kind-after-its-paths-type-changes)
 says.
 
+A work folder keeps each file kept loose in it as a title of its own, as an Other path does, and a
+side file kept loose there joins the title of the video whose name it starts with in the same way,
+so `Clip.en.srt` beside `Clip.mkv` in a work folder is on the video's title and its line names the
+video's line, as a library's subtitle is. One that pairs with no video there keeps a title of its
+own, as every file a work folder keeps loose does. A side file in a title folder of a work folder or
+of an Other path goes on the line of the video of its folder whose name it starts with, as it does in
+a series or a film's folder, because `MediaItemIdentityResolver` pairs a side file of a path with no
+kind by its name alone.
+
 A side file that pairs with no film, such as `notes.txt` or a subtitle whose film is gone, is a file
 without a title, as [A file without a title](#a-file-without-a-title) describes, and it joins the
 film's title once the film's title is made. A file in a film's folder still makes the film's

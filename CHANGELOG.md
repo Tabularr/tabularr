@@ -685,6 +685,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Import Files, Rename Subtitle Files, and Rename Files in Media Manager write down where
+  their files go many files at a time.** A moving import and a rename of subtitle files know each new
+  path from their plan, so they write down the next 64 files with one wait for the disk, as Move Files
+  does, and Rename Files in Media Manager writes down the files of a title together once Sonarr or
+  Radarr has suggested their names, rather than waiting for the disk for each file. A rename of 8,000
+  subtitle files on a test machine took 45 s instead of 105 s.
 - **Diagnostics — A count in the log and on the Events page names its noun in the form the count needs.** A
   line reads "Added 1 library." and "Pruned 12 login attempts." where it read "Added 1 librar(ies)."
   and "Pruned 12 login attempt(s).", in about 430 lines of the log, task logs, and Events messages,
@@ -1561,6 +1567,26 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — THIRD-PARTY-NOTICES.txt carries Mercure's and Vulcain's COPYRIGHT files.** Each holds a
   statement under section 7(b) of the AGPL that every copy keeps, and Mercure's adds its library
   exception, so the file now prints both whole beside the license text of their Go modules.
+- **Library — A subtitle in a work folder is checked against its video.** A subtitle beside its video in
+  a work folder, the folder Tabularr keeps for a task run outside every library, was never linked to the
+  video, so New Subtitles showed "Video not measured" and "Audio not checked" for it, and a check
+  against the audio did nothing. It now finds its video by its name, as a subtitle in a library does,
+  whether the two are in a folder of their own or kept loose in the work folder.
+- **Tasks — The Undo of a rename asks the media servers what the rename asked.** Rename from Template,
+  Rename Files, and Rename to Episode Order did not write down whether they asked connections to
+  rescan when the run took that choice from Settings, so their Undo asked no server, and Plex went on
+  listing the names the rename gave. Each run now writes down whether it asked, and its Undo asks the
+  same servers.
+- **Tasks — Undo Rename finds the files of a run stopped before it renamed their title folder.** Rename from
+  Template and Shorten Long Paths for Windows write a title folder's new name down before they rename the
+  folder, and a run stopped in between left that name in its list for up to a minute, so an Undo Rename
+  started then looked for the files in a folder that did not exist and left them with their new names. Undo
+  now follows only the folder renames the disk shows were made.
+- **Tasks — Undo gives back every subtitle a stopped rename moved.** Rename Files, Undo Rename, Rename
+  to Episode Order, a trade of names between files, and the subtitles that Sonarr or Radarr renames for
+  Rename Files in Media Manager wrote each subtitle into the list for Undo only after its video moved,
+  so a run stopped in between left the subtitle out. Each subtitle now goes into the list with its
+  video, before the video moves.
 - **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
   canceled a run that works a season or a title at a time while it worked on one, the files of that
   season after the one in work read as checked with nothing to change and counted as checked, and a
@@ -1583,12 +1609,20 @@ All notable changes to this project are documented here. The format follows
   run ends it sends the same library scans of those folders that the finished run would have sent,
   and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
   to rescan sends nothing.
+- **Connections — A canceled run tells the apps about a series it changed but did not finish.** A run
+  that changes files in place, such as a conversion or Fix Subtitle Files, asks Sonarr, Radarr, and the
+  media servers to rescan a series only once it is done with all of its files, so a run canceled or
+  stopped between two seasons of a series asked nothing about the season it had changed. Tabularr now
+  sends each app the library scan of that series' folder that the finished run would have sent, under
+  each connection's Scan Requests, and asks nothing about a series the run changed nothing in.
 - **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
-  that was deleted while the folder it was in still opened counted as a drive that stopped
-  answering, so a move into it was refused with "Cannot continue: the drive that holds these
-  destinations is not answering". It now counts as gone, and the move makes its folders again. A
-  work folder that still holds files Tabularr lists, or whose drive truly stops answering, is still
-  treated as a drive that does not answer.
+  that was deleted while the folder it was in still opened and held other folders or files counted
+  as a drive that stopped answering, so a move into it was refused with "Cannot continue: the drive
+  that holds these destinations is not answering". It now counts as gone, and the move makes its
+  folders again. A work folder that still holds files Tabularr lists, one whose nearest folder that
+  is there is empty, as the mount point of a network share that is not mounted is, or one whose
+  drive truly stops answering, is still treated as a drive that does not answer, so a move never
+  copies its files onto the computer's own disk under the mount point of a share.
 - **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
   Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
   had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a

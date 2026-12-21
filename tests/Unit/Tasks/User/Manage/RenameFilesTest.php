@@ -1779,6 +1779,26 @@ final class RenameFilesTest extends TestCase
      * A case-only name changes the name on disk, lands in the move list and is announced,
      * on a case-sensitive filesystem and a case-insensitive one alike.
      */
+    /**
+     * A repository whose list for Undo is `$moves`, which leaves out the run's other lists, such as whether
+     * it asked connections to rescan.
+     *
+     * @param list<array<array-key, mixed>> $moves
+     */
+    private function movesRepository(array &$moves): TaskResultRepository
+    {
+        $repository = self::createStub(TaskResultRepository::class);
+        $repository->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$moves): Result {
+            if ($list === 'moves') {
+                $moves[] = $item;
+            }
+
+            return Result::successWithInt(1);
+        });
+
+        return $repository;
+    }
+
     public function testACaseOnlyRenameChangesTheNameOnDisk(): void
     {
         $src = $this->makeFile('same.mkv');
@@ -1786,10 +1806,8 @@ final class RenameFilesTest extends TestCase
         $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [
             ['media_file_id' => 1, 'path' => $src, 'new_name' => 'SAME.mkv'],
         ]], $src);
-        $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::once())->method('appendToGroupList')
-            ->with(7, 'rename-moves', 'moves', ['old_path' => $src, 'new_path' => $renamed])
-            ->willReturn(Result::successWithInt(1));
+        $moves = [];
+        $repository = $this->movesRepository($moves);
         $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
         $broadcaster->expects(self::once())->method('afterMoveOrRename')
             ->with([['kind' => 'file', 'oldPath' => $src, 'newPath' => $renamed]], false);
@@ -1801,6 +1819,7 @@ final class RenameFilesTest extends TestCase
         $task->afterRun();
 
         self::assertSame(['SAME.mkv'], array_values(array_diff((array) scandir($this->tmp), ['.', '..'])));
+        self::assertSame([['old_path' => $src, 'new_path' => $renamed]], $moves);
     }
 
     /** The entry is written before the rename, so one that was not made is taken away again. */
@@ -1809,7 +1828,8 @@ final class RenameFilesTest extends TestCase
         $src = $this->makeFile('a.mkv');
         $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
         $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        // The move, and before it whether the run asks connections to rescan.
+        $repository->expects(self::exactly(2))->method('appendToGroupList')->willReturn(Result::successWithInt(1));
         $repository->expects(self::once())->method('dropLastOfGroupList')->with(7, 'rename-moves', 'moves')->willReturn(Result::successWithInt(1));
         $batch = new BatchContext([$this->taskRunFile($src)]);
         $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
@@ -1828,7 +1848,8 @@ final class RenameFilesTest extends TestCase
         $src = $this->makeFile('a.mkv');
         $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
         $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        // The move, and before it whether the run asks connections to rescan.
+        $repository->expects(self::exactly(2))->method('appendToGroupList')->willReturn(Result::successWithInt(1));
         $repository->expects(self::once())->method('dropLastOfGroupList')->with(7, 'rename-moves', 'moves')->willReturn(Result::successWithInt(1));
         $transfer = self::createStub(FileTransfer::class);
         $transfer->method('rename')->willThrowException(new \RuntimeException('The disk went away.'));
@@ -1854,7 +1875,8 @@ final class RenameFilesTest extends TestCase
         $src = $this->makeFile('a.mkv');
         $this->seed(['version' => 1, 'mode' => 'explicit', 'entries' => [['media_file_id' => 1, 'path' => $src, 'new_name' => 'b.mkv']]], $src);
         $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::once())->method('appendToGroupList')->willReturn(Result::successWithInt(1));
+        // The move, and before it whether the run asks connections to rescan.
+        $repository->expects(self::exactly(2))->method('appendToGroupList')->willReturn(Result::successWithInt(1));
         $repository->expects(self::never())->method('dropLastOfGroupList');
         $transfer = self::createStub(FileTransfer::class);
         $transfer->method('rename')->willReturnCallback(static function (string $from, string $to): never {
@@ -1964,10 +1986,8 @@ final class RenameFilesTest extends TestCase
             ['media_file_id' => 1, 'path' => $src, 'new_name' => 'new.mkv'],
             ['media_file_id' => 2, 'path' => $taken, 'new_name' => 'taken.mkv'],
         ]], $src);
-        $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::once())->method('appendToGroupList')
-            ->with(7, 'rename-moves', 'moves', ['old_path' => $src, 'new_path' => $this->tmp . '/new.mkv'])
-            ->willReturn(Result::successWithInt(1));
+        $moves = [];
+        $repository = $this->movesRepository($moves);
         $batch = new BatchContext([$this->taskRunFile($src), $this->taskRunFile($taken)]);
         $batch->setResultRecorder(new TaskResultRecorder($repository, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7));
 
@@ -1975,6 +1995,7 @@ final class RenameFilesTest extends TestCase
 
         self::assertFileExists($this->tmp . '/new.mkv');
         self::assertFileExists($taken);
+        self::assertSame([['old_path' => $src, 'new_path' => $this->tmp . '/new.mkv']], $moves);
     }
 
     /** The run takes the plan's files in plan order, a file gone from disk included. */
@@ -2321,9 +2342,11 @@ final class RenameFilesTest extends TestCase
         ]], $src);
         $recorded = [];
         $repository = $this->createMock(TaskResultRepository::class);
-        $repository->expects(self::exactly(2))->method('appendToGroupList')
+        $repository->expects(self::exactly(3))->method('appendToGroupList')
             ->willReturnCallback(static function (int $jobId, string $group, string $list, array $item) use (&$recorded): Result {
-                $recorded[] = $item;
+                if ($list === 'moves') {
+                    $recorded[] = $item;
+                }
 
                 return Result::successWithInt(1);
             });
@@ -2333,9 +2356,9 @@ final class RenameFilesTest extends TestCase
         $this->task()->processBatch($batch);
 
         self::assertSame([
-            ['old_path' => $src, 'new_path' => $this->tmp . '/Film.mkv'],
             ['old_path' => $this->tmp . '/Movie.en.srt', 'new_path' => $this->tmp . '/Film.en.srt', 'sidecar_of' => $this->tmp . '/Film.mkv'],
-        ], $recorded);
+            ['old_path' => $src, 'new_path' => $this->tmp . '/Film.mkv'],
+        ], $recorded, 'the sidecar goes into the list in the same write as its video, before it');
     }
 
     /** An undo entry moves back the sidecars it names and no others. */
@@ -2508,7 +2531,8 @@ final class RenameFilesTest extends TestCase
         self::assertDirectoryDoesNotExist($this->tmp . '/Season 01', 'The emptied Subs goes.');
         $outputs = $result->getValue()->outputs;
         self::assertSame([$then => '5:1', $this->tmp . '/Season 01/Other.mkv' => '5:2'], $outputs[0]->plexPlaces);
-        self::assertSame([$now => '1:13', $this->tmp . '/Season 01/Other.mkv' => '1:2'], $this->recorded[0]['plexmatch'] ?? null, 'The undo of the undo knows what it said too.');
+        $video = array_find($this->recorded, static fn(array $move): bool => ($move['old_path'] ?? null) === $now);
+        self::assertSame([$now => '1:13', $this->tmp . '/Season 01/Other.mkv' => '1:2'], $video['plexmatch'] ?? null, 'The undo of the undo knows what it said too.');
         self::assertContains($this->tmp . '/Season 02/Subs/Show - S02E01/1.srt', array_column($outputs, 'path'));
         self::assertStringContainsString('was not written by Tabularr', (string) json_encode($result->getValue()->report?->toJson()));
     }
@@ -2582,6 +2606,9 @@ final class RenameFilesTest extends TestCase
     {
         $results = self::createStub(TaskResultRepository::class);
         $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $key, string $list, array $item): Result {
+            if ($list !== 'moves') {
+                return Result::successWithInt(1);
+            }
             $this->recorded[] = Cast::toStringKeyedArray($item);
 
             return Result::successWithInt(1);

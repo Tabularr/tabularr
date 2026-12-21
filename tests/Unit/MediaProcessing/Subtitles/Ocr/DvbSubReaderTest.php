@@ -341,6 +341,28 @@ final class DvbSubReaderTest extends TestCase
         self::assertSame(str_repeat("\xFF", 8), substr($gray, 40, 8));
     }
 
+    /**
+     * EN 300 743 codes a run of 112 pixels of one color in an 8-bit string as a zero byte, then the byte
+     * F0, then the color, which looks like the zero byte FFmpeg ends a full line with before the code that
+     * ends the line. A line that has room for the run left reads it as a run, and only a full line ends there.
+     */
+    public function testARunOf112PixelsInAnEightBitLineWithRoomForItIsDrawn(): void
+    {
+        $line = "\x12" . "\x00\xF0\xC8" . str_repeat("\xC8", 8) . "\x00\x00" . "\xF0";
+        $sets = self::segment(0x10, self::pageComposition(10, [[1, 0, 0]], state: 2))
+            . self::segment(0x11, self::regionComposition(1, 120, 2, depth: 3, objects: [[1, 0, 0]]))
+            . self::segment(0x12, self::colorTable([[200, 0x20, self::WHITE]]))
+            . self::segment(0x13, self::object(1, [$line], [$line]))
+            . self::segment(0x80, '');
+
+        $cues = (new DvbSubReader())->read(self::ts([[90_000, $sets], [180_000, self::clear()]]));
+
+        self::assertIsArray($cues);
+        self::assertCount(1, $cues);
+        self::assertSame([120, 2], [$cues[0]->width, $cues[0]->height]);
+        self::assertSame(str_repeat("\xFF", 240), $cues[0]->gray());
+    }
+
     public function testARunOfOneCodeFillsItsPixels(): void
     {
         // Twelve white pixels as one run of the 2-bit string's long run code.

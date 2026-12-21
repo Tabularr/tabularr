@@ -22,8 +22,9 @@ use App\Tasks\Results\TaskResultRecorder;
  * Has files of a run trade names through {@see NameTrades} and writes every move down for Undo, and for
  * the saved watch history when the names hold episode numbers.
  *
- * The moves are written down before the first file is renamed, because the process can end after any
- * step, and the process that finishes the trade then corrects the list by where it finds each file.
+ * The moves are written down before the first file is renamed, each file's sidecars with it, because the
+ * process can end after any step, and the process that finishes the trade then corrects the list by where
+ * it finds each file.
  */
 final readonly class RecordedTrades
 {
@@ -100,25 +101,29 @@ final readonly class RecordedTrades
         if ($run !== null && !$run->trading(array_column($files, 'newPath', 'path'))) {
             return self::notNoted();
         }
-        foreach ($files as $written => $file) {
-            if (!RenameMoveList::record($recorder, $file->path, $file->newPath, $file->itemId, $file->lines)) {
+        // Each file goes into the list with the sidecars beside it, so a trade stopped at any step leaves
+        // Undo knowing every sidecar that went along.
+        $written = 0;
+        foreach ($files as $file) {
+            if (!RenameMoveList::recordWithSidecars($recorder, $file->path, $file->newPath, $file->sidecars, $file->itemId, $file->lines)) {
                 $this->takeBack($recorder, $run, $written);
 
                 return self::notNoted();
             }
+            $written += 1 + count($file->sidecars);
         }
         $isTold = false;
         $traded = $this->trades->carryOut(
             $members,
             static fn(int $place): Result => $rename($ring[$place]),
-            landed: static function (NameTradeEnd $end) use (&$isTold, $files, $ring, $recorder, $run, $landed): void {
+            landed: static function (NameTradeEnd $end) use (&$isTold, $files, $ring, $recorder, $run, $landed, $written): void {
                 $isTold = true;
-                self::land($end, $files, $ring, $recorder, $run, $landed);
+                self::land($end, $files, $ring, $recorder, $run, $landed, $written);
             },
             restores: $restores,
         )->log($this->resultHandler, __METHOD__);
         if ($traded->isFailure()) {
-            $this->takeBack($recorder, $run, count($files));
+            $this->takeBack($recorder, $run, $written);
 
             return Result::fileSystemFailure('Could not rename the file')->withCause($traded)->withCategory(LogCategory::forClass(self::class));
         }
@@ -150,8 +155,9 @@ final readonly class RecordedTrades
      * @param list<TradingFile> $files
      * @param list<TradingFile> $ring
      * @param \Closure(array<string, string>, array<string, list<SidecarMove>>, Result<mixed>|null): void $landed
+     * @param int $written How many moves {@see carryOut()} wrote down, the files' and their sidecars'.
      */
-    private static function land(NameTradeEnd $end, array $files, array $ring, ?TaskResultRecorder $recorder, ?EpisodeRenameRun $run, \Closure $landed): void
+    private static function land(NameTradeEnd $end, array $files, array $ring, ?TaskResultRecorder $recorder, ?EpisodeRenameRun $run, \Closure $landed, int $written): void
     {
         $places = array_flip(array_map(static fn(TradingFile $file): string => $file->path, $ring));
         $at = [];
@@ -169,7 +175,7 @@ final readonly class RecordedTrades
         $isAsPlanned = array_all($files, static fn(TradingFile $file): bool => $at[$file->path] === $file->newPath);
         $hasMoved = array_any($files, static fn(TradingFile $file): bool => $at[$file->path] !== $file->path);
         if (!$isAsPlanned) {
-            self::dropWritten($recorder, count($files));
+            self::dropWritten($recorder, $written);
         }
         $hasMoved ? $run?->traded() : $run?->stayed();
         foreach ($files as $file) {
@@ -183,7 +189,9 @@ final readonly class RecordedTrades
             if ($now !== $file->newPath) {
                 $run?->moving($file->newPath, $now);
             }
-            foreach ($sidecars[$file->path] ?? [] as $move) {
+            // A trade that ended as planned keeps what it wrote before, less a sidecar that did not move.
+            $unwritten = $isAsPlanned ? RenameMoveList::settleSidecars($recorder, $file->sidecars, $sidecars[$file->path] ?? [], $now) : $sidecars[$file->path] ?? [];
+            foreach ($unwritten as $move) {
                 RenameMoveList::recordSidecar($recorder, $move->oldPath, $move->newPath, $now);
             }
         }

@@ -9,6 +9,7 @@ use App\Core\Files\NetworkShareLookup;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Realtime\Mercure\MercurePublisher;
@@ -637,14 +638,17 @@ final class RenameUndoLauncherTest extends TestCase
     public function testTheUndoOfAShorteningGivesBackEveryNameInTheShorterFolderAndLeavesEachTooLongNameToTheRun(): void
     {
         $long = str_repeat('a', 252) . '.mkv';
+        // Undo follows a folder move the disk shows made, so the shorter folder is there and the long one is gone.
+        $tv = PathNormalizer::normalize($this->createTemporaryDirectory('undo-shortening'));
+        mkdir($tv . '/Short Folder/Season 01', 0777, true);
         $moves = [
             RenameMoveList::LIST_KEY => [
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.en.srt', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'sidecar_of' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E02.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E02.mkv'],
-                ['old_path' => '/tv/Other/' . $long, 'new_path' => '/tv/Other/Short.mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E01 - Long Title.mkv', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E01 - Long Title.en.srt', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....en.srt', 'sidecar_of' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E02.mkv', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E02.mkv'],
+                ['old_path' => $tv . '/Other/' . $long, 'new_path' => $tv . '/Other/Short.mkv'],
             ],
-            RenameMoveList::FOLDERS_KEY => [['old_path' => '/tv/Long Folder', 'new_path' => '/tv/Short...']],
+            RenameMoveList::FOLDERS_KEY => [['old_path' => $tv . '/Long Folder', 'new_path' => $tv . '/Short Folder']],
         ];
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
@@ -660,8 +664,8 @@ final class RenameUndoLauncherTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([
-            ['media_file_id' => 4, 'path' => '/tv/Other/Short.mkv', 'new_name' => $long],
-            ['media_file_id' => 4, 'path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv', 'new_name' => 'Show - S01E01 - Long Title.mkv', 'sidecars' => [['path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'new_name' => 'Show - S01E01 - Long Title.en.srt']]],
+            ['media_file_id' => 4, 'path' => $tv . '/Other/Short.mkv', 'new_name' => $long],
+            ['media_file_id' => 4, 'path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv', 'new_name' => 'Show - S01E01 - Long Title.mkv', 'sidecars' => [['path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....en.srt', 'new_name' => 'Show - S01E01 - Long Title.en.srt']]],
         ], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
     }
 
@@ -879,6 +883,93 @@ final class RenameUndoLauncherTest extends TestCase
         self::assertInstanceOf(MovePlan::class, $parsed);
         self::assertTrue($parsed->readsMovesAtStart);
         self::assertSame([], $parsed->targetPaths());
+    }
+
+    /**
+     * A move a stopped run wrote down ahead and never made is not a file to move back, so the start of
+     * the undo counts only the files that moved, holds only the folders they are in now, and an undo of
+     * a run whose every written move was never made starts no run at all.
+     */
+    public function testTheStartOfAnUndoCountsOnlyTheFilesThatMoved(): void
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('undo-start'));
+        mkdir("$folder/Old", 0777, true);
+        mkdir("$folder/New", 0777, true);
+        foreach (['moved.mkv' => 'New', 'never.mkv' => 'Old', 'never2.mkv' => 'Old'] as $name => $where) {
+            file_put_contents("$folder/$where/$name", $name);
+        }
+        $moves = [
+            ['old_path' => "$folder/Old/moved.mkv", 'new_path' => "$folder/New/moved.mkv"],
+            ['old_path' => "$folder/Old/never.mkv", 'new_path' => "$folder/Elsewhere/never.mkv"],
+        ];
+        $launch = function (array $moves, TaskHandler $handler): Result {
+            $jobs = self::createStub(TaskJobRepository::class);
+            $jobs->method('getById')->willReturn(Result::successWithObject($this->job(['task_key' => TaskKeys::of(MoveFiles::class)])));
+            $results = self::createStub(TaskResultRepository::class);
+            $results->method('findGroupValuesExceptList')->willReturn(Result::successWithArray([]));
+            $results->method('groupListPageOfJob')->willReturnCallback(static fn(int $jobId, string $groupKey, string $listKey, ?int $before): Result => Result::successWithArray($before === null
+                ? array_map(static fn(int $position): array => ['position' => $position, 'item' => $moves[$position]], array_reverse(array_keys($moves)))
+                : []));
+            $logger = self::createStub(LoggerInterface::class);
+            $files = self::createStub(MediaFileRepository::class);
+            $moveBack = new MoveBackPlan($results, $files, self::createStub(StoppedMoveLibraryRows::class), new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler($logger)), new ResultHandler($logger), $logger, $jobs);
+
+            return (new RenameUndoLauncher($jobs, $results, $files, $handler, new ResultHandler($logger), $logger, new TaskRegistry(), $moveBack))->launch(9);
+        };
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$launched): Result {
+            $launched = $request;
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+
+        $result = $launch($moves, $handler);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(1, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null, 'the file that never moved is not counted');
+        self::assertSame(["$folder/New"], $launched['target_paths'] ?? null);
+
+        $none = $this->createMock(TaskHandler::class);
+        $none->expects(self::never())->method('launch');
+        $refused = $launch([['old_path' => "$folder/Old/never2.mkv", 'new_path' => "$folder/Elsewhere/never2.mkv"]], $none);
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame('The files that task #9 moved are already back where they were.', $refused->getMessage());
+    }
+
+    /**
+     * The plan an undo's run reads at its start is written down as that run's plan, so what reads the run's
+     * plan later, as Finish Stopped Renames does for the titles a stopped undo moved whole, reads its entries.
+     */
+    public function testTheUndoRunWritesThePlanItReadsAtItsStartAsItsOwn(): void
+    {
+        $folder = str_replace('\\', '/', $this->createTemporaryDirectory('undo-plan'));
+        mkdir("$folder/New", 0777, true);
+        file_put_contents("$folder/New/moved.mkv", 'moved');
+        $moves = [['old_path' => "$folder/Old/moved.mkv", 'new_path' => "$folder/New/moved.mkv"]];
+        $jobs = $this->createMock(TaskJobRepository::class);
+        $written = [];
+        $jobs->expects(self::once())->method('replacePlan')->willReturnCallback(static function (int $jobId, array $plan) use (&$written): Result {
+            $written = [$jobId, $plan];
+
+            return Result::success();
+        });
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('findGroupValuesExceptList')->willReturn(Result::successWithArray([]));
+        $results->method('groupListPageOfJob')->willReturnCallback(static fn(int $jobId, string $groupKey, string $listKey, ?int $before): Result => Result::successWithArray($before === null ? [['position' => 0, 'item' => $moves[0]]] : []));
+        $files = self::createStub(MediaFileRepository::class);
+        $files->method('findMediaFileIdentityByPath')->willReturn(Result::successWithArray(['id' => 41, 'deleted_at' => null]));
+        $logger = self::createStub(LoggerInterface::class);
+        $moveBack = new MoveBackPlan($results, $files, self::createStub(StoppedMoveLibraryRows::class), new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler($logger)), new ResultHandler($logger), $logger, $jobs);
+
+        $plan = $moveBack->plan(['version' => 1, 'destination_dir' => "$folder/Old", 'entries' => [], 'undo_of' => 9, MovePlan::READS_MOVES_AT_START => true], 12);
+
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        self::assertSame(12, $written[0] ?? null);
+        $entries = Cast::toStringKeyedArray($written[1] ?? [])['entries'] ?? null;
+        self::assertSame([['media_file_id' => 41, 'path' => "$folder/New/moved.mkv", 'new_path' => "$folder/Old/moved.mkv"]], $entries);
+        self::assertFalse(MovePlan::readsMovesAtStart(Cast::toStringKeyedArray($written[1] ?? [])), 'the plan written down holds its entries');
     }
 
     public function testFoldersAndThePlexmatchLinesGoBackWithTheirVideo(): void

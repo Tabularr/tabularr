@@ -1002,6 +1002,8 @@ class BatchProcessor
         }
 
         $perfMark = PerfTrace::mark();
+        // A run stopped between two seasons of a series asks about what it changed of the title all the same.
+        $groupTracker->askAboutUnfinishedTitles();
         $groupTracker->flushLibraryGroupCompletions();
         PerfTrace::add('run_teardown', $perfMark);
 

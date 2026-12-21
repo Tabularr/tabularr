@@ -73,7 +73,7 @@ final readonly class RenameUndoLauncher
 
         return Result::successWithArray(
             [
-                'moves' => RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersFromGroupValues($values->getValue())),
+                'moves' => RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values->getValue()), RenameMoveList::foldersMadeFromGroupValues($values->getValue())),
                 'madeFolders' => RenameMoveList::madeFoldersFromGroupValues($values->getValue()),
                 'movedFolders' => RenameMoveList::movedFoldersFromGroupValues($values->getValue()),
                 'asked' => RenameMoveList::askedConnectionsFromGroupValues($values->getValue()),

@@ -585,6 +585,7 @@ final class BatchTaskAdapterTest extends TestCase
                 planClass: $task['planClass'] ?? null,
                 resolvesSidecars: $task['resolvesSidecars'] ?? false,
                 resolvesStaleTargets: $task['resolvesStaleTargets'] ?? true,
+                movesFiles: $task['movesFiles'] ?? false,
             );
         }
 
@@ -1392,6 +1393,43 @@ final class BatchTaskAdapterTest extends TestCase
             putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
         }
         self::assertSame($failure, $result);
+    }
+
+    /**
+     * A run whose plan says whether it asks connections to rescan, as the Undo of Move Files carries the undone
+     * run's choice, has its batch write down its moves for a stop by that plan, whatever the option says, and a
+     * plan that says nothing leaves it to the option.
+     */
+    public function testARunWritesDownItsMovesForAStopAsItsPlanAsksConnections(): void
+    {
+        foreach ([[['ask_connections_to_rescan' => true], true], [['ask_connections_to_rescan' => false], false], [[], null]] as [$asks, $expected]) {
+            $master = new RunOptions([]);
+            $master->beginRun();
+            self::assertTrue($master->isAskConnectionsToRescan(), 'the option is on, so a plan that asks nothing differs from one that says no');
+            $catalog = $this->createCatalog(['move-task' => [
+                'class' => 'Some\\Processor', 'defaults' => [],
+                'planClass' => \Tests\Unit\Tasks\Plans\Fixtures\StubPlan::class,
+                'resolvesStaleTargets' => false,
+                'movesFiles' => true,
+            ]]);
+            $instantiator = self::createStub(TaskInstantiator::class);
+            $instantiator->method('instantiate')->willReturn(self::createStub(ProcessorInterface::class));
+            $given = [];
+            $factory = self::createStub(BatchProcessorFactory::class);
+            $factory->method('create')->willReturnCallback(function (ProcessorInterface $processor, mixed $listener = null, bool $listsGoneFiles = false, mixed $needs = null, ?bool $asksConnections = null) use (&$given): \App\Tasks\Batch\Processors\BatchProcessor {
+                $given[] = $asksConnections;
+
+                return self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class);
+            });
+            $finalizer = self::createStub(BatchTaskFinalizer::class);
+            $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(new \App\Tasks\Execution\Models\TaskRunSummary(0, 0, 0, 0, 0)));
+            $adapter = $this->createAdapter($master, $catalog, $instantiator, $finalizer, plans: new \App\Tasks\Plans\TaskPlanRegistry(), factory: $factory);
+
+            $result = $adapter->execute(new TaskExecutionContext(0, 'move-task', ['target_paths' => ['/media/a.mkv']], [], null, ['version' => 1, 'entries' => [['media_file_id' => 23, 'path' => '/media/a.mkv']]] + $asks), self::createStub(TaskProgressReporter::class));
+
+            self::assertTrue($result->isSuccess(), $result->getMessage());
+            self::assertSame([$expected ?? $master->isAskConnectionsToRescan()], $given, json_encode($asks) ?: '');
+        }
     }
 
     /** Batch exceptions produce a runtime failure with the original reason. */

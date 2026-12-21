@@ -71,7 +71,7 @@ class MoveBackPlan
         return Result::successWithArray([
             'madeFolders' => RenameMoveList::madeFoldersFromGroupValues($values),
             'movedFolders' => RenameMoveList::movedFoldersFromGroupValues($values),
-            'folders' => RenameMoveList::foldersFromGroupValues($values),
+            'folders' => RenameMoveList::foldersMadeFromGroupValues($values),
             'asked' => RenameMoveList::askedConnectionsFromGroupValues($values),
         ], 'The values of the run\'s moves read.', LogLevel::Debug);
     }

@@ -134,6 +134,12 @@ A batch task that renames or replaces a file in place, such as [Replace Special 
 2. `GroupCompletionTracker::onGroupComplete()` runs when every file of a title group is done.
    When any of them needs an update, it calls `ServarrProcessor::rescan()` for the title, a
    disk-only `RescanSeries` or `RescanMovie`.
+3. A run that stops before a title is done, as one stopped between two seasons of a series,
+   asks about the title at its end with the files it changed, through
+   `GroupCompletionTracker::askAboutUnfinishedTitles()`, and a run that Cancel ends with its
+   process leaves the title in its ledger for `OwedScanDuty`, which sends the same rescan and the
+   media servers' library scan of the title folder. MEDIA_SERVERS.md "Library scans and metadata
+   refreshes" says how the ledger holds it.
 
 The same wiring runs whoever launched the task, a webhook trigger at `/hooks/triggers/{uid}`
 included. Servarr has no call that sets a file's path, so a scoped rescan is the supported
