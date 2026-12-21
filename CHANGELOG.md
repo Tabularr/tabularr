@@ -1489,6 +1489,11 @@ All notable changes to this project are documented here. The format follows
   handed a file that was renamed or moved after the last library scan took it as a new file, so the
   library listed it twice, once without its history, until the next library scan. The task now finds
   the file the library knew, by its size and contents, as a library scan does.
+- **Library — A library scan that finds many folders gone no longer holds the database for minutes.**
+  When a scan finds files gone, it clears the MediaInfo and the other data Tabularr can read again
+  for them, and it read every removed file of the library again for each 200 folders it cleared, so
+  on a large library each 200 folders held every other write for about 40 seconds. It now finds the
+  removed files of those folders by their paths.
 - **Library — A library scan that merges many titles no longer keeps everything else from writing.** A
   scan that found thousands of folders copied into one folder merged their titles one after another,
   each slower than the one before, and held the database the whole time, so tasks, pages, and the

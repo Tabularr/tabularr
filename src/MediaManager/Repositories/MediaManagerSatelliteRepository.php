@@ -2639,7 +2639,7 @@ class MediaManagerSatelliteRepository
             $stmt = $this->db->prepare(
                 'DELETE FROM mediamanager_files
              WHERE media_file_id IN (
-                 SELECT id FROM media_files
+                 SELECT id FROM media_files' . PathScopeCondition::DELETED_SCOPE_INDEX_HINT . '
                  WHERE deleted_at IS NOT NULL
                    AND deleted_reason != :restored_reason
                    AND (' . $scope->sql . ')
