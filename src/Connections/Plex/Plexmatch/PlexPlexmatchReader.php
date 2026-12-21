@@ -71,7 +71,7 @@ final class PlexPlexmatchReader implements PlexmatchReader
             if ($order->isFailure()) {
                 return $order;
             }
-            $libraries[$section['key']] = new PlexmatchLibrary($section['key'], $section['title'], str_contains($section['agent'], self::NFO_AGENT), $order->getValue());
+            $libraries[$section['key']] = new PlexmatchLibrary($section['key'], $section['title'], str_contains($section['agent'], self::NFO_AGENT), $order->getValue(), $section['locations']);
         }
 
         return Result::successWithArray($libraries, '', LogLevel::Debug);

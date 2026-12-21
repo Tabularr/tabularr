@@ -2233,8 +2233,8 @@
                     "when": "The file belongs to no series of the library, or lies outside its title folder."
                 },
                 {
-                    "reason": "No Plex library holds the series",
-                    "when": "No enabled Plex connection holds the series, as of its last sync."
+                    "reason": "No Plex library holds the series or its folder",
+                    "when": "No enabled Plex connection holds the series as of its last sync, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",
@@ -12993,8 +12993,8 @@
                     "when": "The file belongs to no series of the library, or lies outside its title folder."
                 },
                 {
-                    "reason": "No Plex library holds the series",
-                    "when": "No enabled Plex connection holds the series, as of its last sync."
+                    "reason": "No Plex library holds the series or its folder",
+                    "when": "No enabled Plex connection holds the series as of its last sync, and none of the Plex servers set for its library in Tabularr has a library whose folder holds the series folder."
                 },
                 {
                     "reason": "Its Plex library reads NFO files, which a .plexmatch turns off",

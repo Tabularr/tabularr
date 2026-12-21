@@ -14,4 +14,19 @@ final readonly class PlexmatchShow
      *        `aired`, an episode group's id, or '' for another provider's order.
      */
     public function __construct(public string $remoteId, public string $libraryKey, public string $order, public array $orders) {}
+
+    /**
+     * A series the library does not list yet, which it adds at its first library scan of the
+     * folder, in the library's own order.
+     */
+    public static function notListed(string $libraryKey): self
+    {
+        return new self('', $libraryKey, '', []);
+    }
+
+    /** Whether the server lists the series, so it has an id, episodes, and a watch history. */
+    public function isListed(): bool
+    {
+        return $this->remoteId !== '';
+    }
 }
