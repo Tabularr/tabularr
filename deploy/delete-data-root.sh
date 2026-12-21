@@ -353,6 +353,8 @@ if [[ ! -d $DATA_ROOT ]]; then
 fi
 
 if [[ $(id -u) == 0 ]] && id "$ACCOUNT" >/dev/null 2>&1; then
+    # The account may not enter the folder sudo started in, such as root's home.
+    cd / || exit 1
     lines=$(runuser -u "$ACCOUNT" -- bash "${BASH_SOURCE[0]}" --as-account "$DATA_ROOT") || {
         echo "The deletion could not run as the $ACCOUNT account, so nothing more was deleted."
         exit 1
