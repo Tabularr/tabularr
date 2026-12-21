@@ -677,6 +677,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
+  while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
+  line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
+  `config.yml` and start it again.
 - **Tasks — On a server with little memory, the tasks that run in the background wait while another
   task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
   Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
@@ -1440,6 +1444,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
+  the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
+  `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook
+  carries the video of each copy in `stagedCopyVideos`.
+- **Processing — A new output of a file never takes the name of an earlier one that still waits.** Two outputs
+  of one file could draw the same eight characters of a waiting name, and the later output then replaced the
+  earlier one in Staged Files, so the earlier output was lost. A name that a file or folder already has is drawn
+  again.
 - **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
   the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
   the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
