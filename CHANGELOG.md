@@ -685,6 +685,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Import Files, Rename Subtitle Files, and Rename Files in Media Manager write down where
+  their files go many files at a time.** A moving import and a rename of subtitle files know each new
+  path from their plan, so they write down the next 64 files with one wait for the disk, as Move Files
+  does, and Rename Files in Media Manager writes down the files of a title together once Sonarr or
+  Radarr has suggested their names, rather than waiting for the disk for each file. A rename of 8,000
+  subtitle files on a test machine took 45 s instead of 105 s.
 - **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
   it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
   for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one
@@ -1530,6 +1536,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A subtitle in a work folder is checked against its video.** A subtitle beside its video in
+  a work folder, the folder Tabularr keeps for a task run outside every library, was never linked to the
+  video, so New Subtitles showed "Video not measured" and "Audio not checked" for it, and a check
+  against the audio did nothing. It now finds its video by its name, as a subtitle in a library does,
+  whether the two are in a folder of their own or kept loose in the work folder.
+- **Tasks — The Undo of a rename asks the media servers what the rename asked.** Rename from Template,
+  Rename Files, and Rename to Episode Order did not write down whether they asked connections to
+  rescan when the run took that choice from Settings, so their Undo asked no server, and Plex went on
+  listing the names the rename gave. Each run now writes down whether it asked, and its Undo asks the
+  same servers.
+- **Tasks — Undo gives back every subtitle a stopped rename moved.** Rename Files, Undo Rename, Rename
+  to Episode Order, a trade of names between files, and the subtitles that Sonarr or Radarr renames for
+  Rename Files in Media Manager wrote each subtitle into the list for Undo only after its video moved,
+  so a run stopped in between left the subtitle out. Each subtitle now goes into the list with its
+  video, before the video moves.
 - **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
   a move wrote each subtitle that followed a video into its list for Undo only after the video's step
   ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
