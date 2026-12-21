@@ -40,6 +40,9 @@ final class FakeRadarrRecords extends HttpClient
     /** The record of the file the movie shows. */
     public int $shown = 0;
 
+    /** @var list<string> The requests it does not answer, such as "GET /parse", while it answers the rest. */
+    public array $refused = [];
+
     private int $next = 900;
 
     public function __construct()
@@ -137,6 +140,9 @@ final class FakeRadarrRecords extends HttpClient
     {
         $path = str_replace('/api/v3', '', (string) parse_url($url, PHP_URL_PATH));
         $this->asked[] = $method . ' ' . $path;
+        if (in_array($method . ' ' . $path, $this->refused, true)) {
+            return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Connection refused', 'errno' => CURLE_COULDNT_CONNECT, 'content_type' => ''];
+        }
         if ($method === 'PUT') {
             foreach (is_array($jsonBody) ? $jsonBody : [] as $file) {
                 $file = Cast::toStringKeyedArray($file);

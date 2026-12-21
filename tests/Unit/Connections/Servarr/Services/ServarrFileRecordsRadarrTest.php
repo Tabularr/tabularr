@@ -127,6 +127,54 @@ final class ServarrFileRecordsRadarrTest extends TestCase
         yield 'a picture of no size Radarr read, which counts as assumed' => ['', 'Bluray-1080p'];
     }
 
+    /** A word of one of the movie's other titles in a new name is no release group, though Radarr reads it as one. */
+    public function testAWordOfAnotherTitleOfTheMovieIsNoReleaseGroup(): void
+    {
+        $before = $this->library();
+        $owed = $this->written([self::CUT => 'Movie (2010) - Return-ONE.mkv']);
+        $this->radarr->scan([self::MAIN, 'Movie (2010) - Return-ONE.mkv']);
+
+        self::assertTrue($this->records()->putBack(Radarr::FOLDER, $owed)->isSuccess());
+
+        self::assertSame($before[self::CUT]['group'], $this->radarr->record('Movie (2010) - Return-ONE.mkv')['group']);
+    }
+
+    /**
+     * A name Radarr does not read leaves the records to wait, whichever read needs it: what the new name states, the
+     * quality Radarr assumes for a record made while the put back waited, and the details of a file Radarr had no
+     * record of, which took the path of one it had.
+     */
+    #[DataProvider('unread')]
+    public function testANameRadarrDoesNotReadLeavesTheRecordsWaiting(string $case): void
+    {
+        $this->library();
+        $owed = match ($case) {
+            'stated' => $this->written([self::MAIN => self::CUT, self::CUT => self::MAIN]),
+            'assumed' => $this->written([self::MAIN => 'Movie (2010).mkv'], isLate: true),
+            default => [new OwedFileRecord(1, Radarr::FOLDER, Radarr::FOLDER . '/Movie (2010) - Third.mkv', Radarr::FOLDER . '/' . self::CUT, RenamedFilePlace::Named, 5, Radarr::MOVIE, ['size' => 1, 'mtime' => 1, 'inode' => 1], null), ...$this->written([self::CUT => 'Movie (2010) - Fourth.mkv'])],
+        };
+        if ($case === 'assumed') {
+            $this->radarr->scan(['Movie (2010).mkv', self::CUT]);
+            $this->radarr->change('Movie (2010).mkv', ['quality' => ['quality' => Radarr::WEBDL_720, 'revision' => ['version' => 1, 'real' => 0, 'isRepack' => false]]]);
+        }
+        $this->radarr->refused = ['GET /parse'];
+
+        $back = $this->records()->putBack(Radarr::FOLDER, $owed);
+
+        self::assertTrue($back->isFailure());
+        self::assertSame('Lab Radarr did not answer', $back->getMessage());
+        self::assertNotContains('PUT /moviefile/bulk', $this->radarr->asked);
+        self::assertNotContains('POST /command ManualImport', $this->radarr->asked);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unread(): iterable
+    {
+        yield 'what the new name states' => ['stated'];
+        yield 'the quality Radarr assumes' => ['assumed'];
+        yield 'a file Radarr had no record of' => ['guessed'];
+    }
+
     /** @return array<string, array<string, mixed>> Two files of the movie, the one it shows first, by name. */
     private function library(): array
     {
@@ -161,7 +209,7 @@ final class ServarrFileRecordsRadarrTest extends TestCase
         $contexts = self::createStub(ServarrContextProcessor::class);
         $contexts->method('create')->willReturn(new ServarrContext($meta, Radarr::FOLDER, 'http://radarr', 'key', 5, 'Lab Radarr', connectionKey: 'radarr'));
         $titles = self::createStub(ServarrTitleResolver::class);
-        $titles->method('resolve')->willReturnCallback(fn(): Result => Result::successWithArray(['id' => Radarr::MOVIE, 'title' => 'Movie (2010)', 'movieFileId' => $this->radarr->shown]));
+        $titles->method('resolve')->willReturnCallback(fn(): Result => Result::successWithArray(['id' => Radarr::MOVIE, 'title' => 'Movie (2010)', 'movieFileId' => $this->radarr->shown, 'alternateTitles' => [['title' => 'Return-ONE']]]));
         $commands = self::createStub(ServarrCommandProcessor::class);
         $commands->method('manualImportAndWait')->willReturnCallback(function (ServarrContext $context, int $id, array $files): Result {
             $this->radarr->import($files);
