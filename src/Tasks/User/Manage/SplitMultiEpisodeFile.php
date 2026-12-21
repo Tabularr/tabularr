@@ -775,7 +775,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $segments,
         );
 
-        $report = FileReport::summary('Split into ' . CountFormatter::withNoun(count($segments), 'part', 'parts') . NameMark::fromStars(', waiting in *Staged Files*'))
+        $report = FileReport::summary('Split into ' . CountFormatter::withNoun(count($segments), 'part', 'parts') . StagedDecisionReport::WAITING)
             ->withDetail(FileReportDetail::tags('Parts', $items, FileReportTagTone::Added));
         if ($subtitleParts !== []) {
             $report = $report->withDetail(FileReportDetail::tags('Subtitles', self::nameTags(array_map(static fn(SplitSubtitlePart $part): string => $part->finalPath, $subtitleParts)), FileReportTagTone::Added));

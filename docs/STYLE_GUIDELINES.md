@@ -239,6 +239,7 @@ its container at the supported widths, and `npm run lint:css` runs its quick for
 - Use the radius scale rather than arbitrary values (see [Border Radius](#5-border-radius)).
 - Use the spacing scale for padding, gap, and margin (see [Spacing](#6-spacing--sizing)).
 - Do not style state from vanilla JS. Toggle classes or `data-*` attributes and let CSS react, which is the project's HTMX-first stance.
+- A rule that reads a class an element gains and loses while the page works, such as HTMX's `htmx-request`, names a class, an attribute, or a tag in its last part, never a bare `*`, and keeps that class out of a `:where()` or `:is()` of its last part, because Chrome restyles every element below an element whose class changes when a rule gives it nothing narrower to look for, which on a list of 500 rows is 25,000 elements. A row that a live list draws first under its heading carries a class the view gives it, such as `sf-item--lead`, rather than a rule that reads its neighbor, such as `.sf-list-head + .sf-item`, because a row inserted at the top of the list then restyles every row after it. [Real-time with Mercure and HTMX](MERCURE_HTMX.md) has the measurements.
 - A CSS feature newer than the browser floor is one whose absence only degrades the page, or it raises the floor. CODING_STANDARDS [The browser floor](CODING_STANDARDS.md#the-browser-floor) lists the floor and the features that set it.
 
 ---
