@@ -29,6 +29,7 @@ final class FaintCutDetectorTest extends TestCase
     {
         $argv = [];
         $detector = $this->detector(implode("\n", [
+            '  Stream #0:1(eng): Audio: aac (LC), 48000 Hz, stereo, fltp (default)',
             '[scdet @ 0x1] lavfi.scd.score: 24.093, lavfi.scd.time: 3.705',
             '[silencedetect @ 0x2] silence_start: 15.053521',
             '[silencedetect @ 0x2] silence_end: 15.738417 | silence_duration: 0.684896',
@@ -50,6 +51,46 @@ final class FaintCutDetectorTest extends TestCase
         self::assertStringContainsString('-ss 660 -i ' . $this->file . ' -t 30', $line);
         self::assertStringContainsString('scale=iw/2:-1,blackdetect=d=0.04:pic_th=0.9:pix_th=0.15,scdet=threshold=20', $line);
         self::assertStringContainsString('-af silencedetect=noise=-45dB:d=0.25', $line);
+    }
+
+    /**
+     * A nearly black screen marks a break only where the sound is silent too, as a scene change
+     * does, because one heard over sound is most often a dark scene inside an episode. Every one is
+     * still drawn on the timeline.
+     */
+    public function testANearlyBlackScreenMarksABreakOnlyDuringASilence(): void
+    {
+        $argv = [];
+        $detector = $this->detector(implode("\n", [
+            '  Stream #0:1(eng): Audio: aac (LC), 48000 Hz, stereo, fltp (default)',
+            '[blackdetect @ 0x3] black_start:4.0 black_end:4.2 black_duration:0.2',
+            '[silencedetect @ 0x2] silence_start: 15.1',
+            '[blackdetect @ 0x3] black_start:15.5 black_end:15.6 black_duration:0.1',
+            '[silencedetect @ 0x2] silence_end: 15.4 | silence_duration: 0.3',
+            '[blackdetect @ 0x3] black_start:20.0 black_end:20.1 black_duration:0.1',
+        ]), $argv);
+
+        $cuts = $detector->detect($this->file, 660.0, 690.0, 2)->getValue();
+
+        self::assertCount(3, $cuts->blacks, 'Every nearly black screen is drawn.');
+        // The one at 15.5 starts 0.1 s after the silence ends, within the margin a scene change has.
+        self::assertSame([[675.5, 675.6]], array_map(static fn(array $black): array => [round($black[0], 3), round($black[1], 3)], $cuts->silentBlacks));
+    }
+
+    /** A file with no sound has no silence, so every nearly black screen in it still marks a break. */
+    public function testInAFileWithNoSoundEveryNearlyBlackScreenMarksABreak(): void
+    {
+        $argv = [];
+        $detector = $this->detector(implode("\n", [
+            '  Stream #0:0: Video: h264 (High), yuv420p(progressive), 1280x720, 24 fps',
+            '[blackdetect @ 0x3] black_start:4.0 black_end:4.2 black_duration:0.2',
+            '[blackdetect @ 0x3] black_start:20.0 black_end:20.1 black_duration:0.1',
+        ]), $argv);
+
+        $cuts = $detector->detect($this->file, 660.0, 690.0, 2)->getValue();
+
+        self::assertSame($cuts->blacks, $cuts->silentBlacks);
+        self::assertCount(2, $cuts->silentBlacks);
     }
 
     public function testAFailedRunIsAFailure(): void
