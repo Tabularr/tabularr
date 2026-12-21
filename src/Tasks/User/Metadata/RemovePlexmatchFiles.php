@@ -76,7 +76,7 @@ use App\Tasks\Execution\TaskRunOptions;
             'description' => 'Plex scans each series folder after its file is emptied, and the file is then deleted. When this is off, the emptied file stays in the folder until a later run has Plex scan the series.',
         ],
     ],
-    mutatesFiles : true,
+    mutatesFiles : false,
     leavesDiscTreesWhole: true,
     hiddenSharedOptions: ['ask_connections_to_rescan', 'rename_in_media_manager', 'update_version_tag'],
     notice       : self::NOTICE,
@@ -164,11 +164,7 @@ final class RemovePlexmatchFiles extends AbstractPlexmatchTask implements Settle
     #[\Override]
     protected function processSeries(PlexmatchRun $run, string $titlePath, TaskRunFile $taskRunFile): PlexmatchResult
     {
-        return $run->remove($titlePath, function () use ($titlePath, $taskRunFile): ?Result {
-            $claim = $this->claimFileForMutation($taskRunFile, $this->seriesFilesAlong($titlePath, $taskRunFile));
-
-            return $claim->isFailureOrNoOp() ? $claim : null;
-        });
+        return $run->remove($titlePath);
     }
 
     #[\Override]

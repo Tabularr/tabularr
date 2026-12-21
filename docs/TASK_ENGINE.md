@@ -448,7 +448,6 @@ never hold half.
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
-| [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | The series' other videos in the batch, which carry the outcome of the series' one change |
 
 A task that renames a title folder takes every file in it along. `claimFolder()` claims the folder
 and each file below it before the folder moves, and `releaseFolder()` lets them go once it has

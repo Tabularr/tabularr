@@ -462,17 +462,6 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertRefused(PlexmatchRefusal::NoneWritten, $this->plexmatchRun()->remove($this->folder));
     }
 
-    public function testARemovalThatMayNotChangeTheSeriesNowAnswersWhy(): void
-    {
-        $this->plexmatchRun()->write($this->folder);
-        $held = $this->file();
-
-        $result = $this->plexmatchRun()->remove($this->folder, static fn(): Result => Result::success('In use.'));
-
-        self::assertSame([PlexmatchResultKind::Held, 'In use.', $held], [$result->kind, $result->failure?->getMessage(), $this->file()]);
-        self::assertSame(PlexmatchResultKind::Done, $this->plexmatchRun()->remove($this->folder, static fn(): null => null)->kind);
-    }
-
     public function testADryRemovalChangesNothing(): void
     {
         $this->plexmatchRun()->write($this->folder);

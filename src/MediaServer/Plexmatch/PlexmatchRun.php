@@ -47,10 +47,9 @@ class PlexmatchRun
         return $this->claimed(SeriesWriters::WRITE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->writeSeries($titlePath));
     }
 
-    /** @param null|callable(): (Result<mixed>|null) $hold Asked right before the first change, and why there may be none, or null. */
-    public function remove(string $titlePath, ?callable $hold = null): PlexmatchResult
+    public function remove(string $titlePath): PlexmatchResult
     {
-        return $this->claimed(SeriesWriters::REMOVE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->removeSeries($titlePath, $hold));
+        return $this->claimed(SeriesWriters::REMOVE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->removeSeries($titlePath));
     }
 
     /**
@@ -220,8 +219,7 @@ class PlexmatchRun
         return $read['details'];
     }
 
-    /** @param null|callable(): (Result<mixed>|null) $hold */
-    private function removeSeries(string $titlePath, ?callable $hold): PlexmatchResult
+    private function removeSeries(string $titlePath): PlexmatchResult
     {
         $found = $this->look($titlePath);
         if ($found->isFailure()) {
@@ -250,10 +248,6 @@ class PlexmatchRun
         if ($found->isFailure() && $this->options->saveWatchHistory) {
             // The watch history cannot be saved, and an emptied file moves it at Plex's next scan.
             return PlexmatchResult::failed($found);
-        }
-        $held = $hold === null ? null : $hold();
-        if ($held !== null) {
-            return PlexmatchResult::held($held);
         }
         $places = $found->isSuccess() ? $found->getValue()['places'] : [];
         $asked = $places !== [] || ($found->isSuccess() && $found->getValue()['gone']);

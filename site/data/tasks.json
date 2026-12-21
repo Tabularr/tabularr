@@ -12892,9 +12892,9 @@
             "category": "metadata",
             "labels": [
                 {
-                    "text": "Modifies",
+                    "text": "Adds files",
                     "tone": "neutral",
-                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                    "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
             "scope": "user",
@@ -12905,7 +12905,7 @@
             },
             "changes": {
                 "writes_files": true,
-                "mutates_files": true,
+                "mutates_files": false,
                 "stages_output": false,
                 "reversible": false,
                 "leaves_disc_trees_whole": true,
@@ -12976,14 +12976,11 @@
                 "not-found",
                 "disc-tree",
                 "hidden",
-                "staged-by-other-task",
                 "in-use",
                 "processed",
                 "filtered",
                 "outside-library",
-                "protected",
                 "read-only",
-                "gone",
                 "run-time-limit"
             ],
             "own_skips": [
