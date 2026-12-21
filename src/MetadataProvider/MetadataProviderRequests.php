@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use Closure;
 
 /**
@@ -179,7 +180,7 @@ final readonly class MetadataProviderRequests
     {
         $first = reset($again);
 
-        return count($again) === 1 ? $first['path'] : count($again) . ' request(s)';
+        return count($again) === 1 ? $first['path'] : CountFormatter::withNoun(count($again), 'request', 'requests');
     }
 
     /** @return Result<never> */

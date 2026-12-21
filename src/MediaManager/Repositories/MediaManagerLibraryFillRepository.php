@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\MediaManager\MediaManagerLibraryBindingSql;
 
@@ -202,7 +203,7 @@ class MediaManagerLibraryFillRepository
             }
         }
 
-        return Result::successWithInt($deleted, 'Forgot ' . $deleted . ' media-manager library fill(s).', LogLevel::Debug);
+        return Result::successWithInt($deleted, 'Forgot ' . CountFormatter::withNoun($deleted, 'media-manager library fill', 'media-manager library fills') . '.', LogLevel::Debug);
     }
 
     /**
@@ -230,6 +231,6 @@ class MediaManagerLibraryFillRepository
             }
         }
 
-        return Result::successWithInt($written, 'Recorded ' . $written . ' media-manager library fill(s).', LogLevel::Debug);
+        return Result::successWithInt($written, 'Recorded ' . CountFormatter::withNoun($written, 'media-manager library fill', 'media-manager library fills') . '.', LogLevel::Debug);
     }
 }

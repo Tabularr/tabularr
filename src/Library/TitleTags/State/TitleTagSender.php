@@ -237,7 +237,7 @@ final class TitleTagSender
             $settled += count($titles);
         }
 
-        return Result::successWithInt($settled, sprintf('%s send(s) left sent were settled.', CountFormatter::format($settled)), $settled === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithInt($settled, sprintf('%s left sent were settled.', CountFormatter::withNoun($settled, 'send', 'sends')), $settled === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /**
@@ -303,7 +303,7 @@ final class TitleTagSender
             $read += $done->getValue();
         }
 
-        return Result::successWithInt($read, sprintf('%s title(s) read for the first time since the update.', CountFormatter::format($read)), $read === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithInt($read, sprintf('%s read for the first time since the update.', CountFormatter::withNoun($read, 'title', 'titles')), $read === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /**
@@ -436,7 +436,7 @@ final class TitleTagSender
      */
     public static function drainSentence(int $sent, int $failed, int $held): string
     {
-        return sprintf('%s tag send(s) made, %d waiting after a failure.', CountFormatter::format($sent), $failed)
+        return sprintf('%s made, %d waiting after a failure.', CountFormatter::withNoun($sent, 'tag send', 'tag sends'), $failed)
             . ($held > 0 ? sprintf(' %s wait on a held link.', CountFormatter::format($held)) : '');
     }
 

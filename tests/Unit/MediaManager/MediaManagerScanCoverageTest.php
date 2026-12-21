@@ -152,7 +152,7 @@ final class MediaManagerScanCoverageTest extends TestCase
         $this->coverage()->warnNothingAssigned(['/media/Home']);
 
         self::assertSame(
-            ['No Servarr data was read: all 3 title(s) in scope sit under a library path that is not assigned to a Sonarr, Radarr, or Lidarr connection that is enabled and holds its API key.'],
+            ['No Servarr data was read, because the library paths of the 3 titles in scope are not assigned to a Sonarr, Radarr, or Lidarr connection that is enabled and holds its API key.'],
             $this->messagesAt(LogLevel::Warning),
         );
     }

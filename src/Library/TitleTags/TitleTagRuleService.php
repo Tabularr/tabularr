@@ -410,7 +410,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
 
         return Result::successWithArray(
             ['rules' => $queuedRules, 'titles' => count($titleIds), 'title_ids' => $titleIds],
-            sprintf('Queued %s changed title(s) for %s rule(s).', CountFormatter::format(count($titleIds)), CountFormatter::format($queuedRules)),
+            sprintf('Queued %s for %s.', CountFormatter::withNoun(count($titleIds), 'changed title', 'changed titles'), CountFormatter::withNoun($queuedRules, 'rule', 'rules')),
             $queuedRules === 0 ? LogLevel::Debug : LogLevel::Verbose,
         );
     }
@@ -549,7 +549,7 @@ final class TitleTagRuleService implements ChangedTitleTagQueue
         }
 
         $counts = ['rules' => $ruleCount, 'titles' => $titleCount, 'assignments' => $assignmentCount, 'failures' => $failures];
-        $sentence = sprintf('Reconciled %s rule(s) across %s title outcome(s).', CountFormatter::format($ruleCount), CountFormatter::format($titleCount));
+        $sentence = sprintf('Reconciled %s across %s.', CountFormatter::withNoun($ruleCount, 'rule', 'rules'), CountFormatter::withNoun($titleCount, 'title outcome', 'title outcomes'));
         if ($lastFailure !== null) {
             return Result::successWithArray($counts, implode(' ', [$sentence, ...$failures]), LogLevel::Warning)->withCause($lastFailure);
         }

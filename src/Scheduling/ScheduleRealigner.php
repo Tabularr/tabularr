@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\ResultHandler;
 use App\Scheduling\Models\Schedule;
@@ -108,7 +109,7 @@ class ScheduleRealigner
 
         if ($realigned !== []) {
             $this->logger->verbose(
-                'Realigned ' . count($realigned) . ' overdue schedule(s) so the restore does not '
+                'Realigned ' . CountFormatter::withNoun(count($realigned), 'overdue schedule', 'overdue schedules') . ' so the restore does not '
                 . 'set off the work they missed: ' . implode(', ', $realigned) . '.',
                 LogCategory::forClass(self::class),
             );
@@ -117,7 +118,7 @@ class ScheduleRealigner
         /** @var Result<list<string>> $result */
         $result = Result::successWithArray(
             $realigned,
-            'Realigned ' . count($realigned) . ' overdue schedule(s).',
+            'Realigned ' . CountFormatter::withNoun(count($realigned), 'overdue schedule', 'overdue schedules') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
 

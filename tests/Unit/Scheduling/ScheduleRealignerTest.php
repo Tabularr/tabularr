@@ -273,7 +273,7 @@ final class ScheduleRealignerTest extends TestCase
         $this->insertSchedule('Back Up Database', 'database-backup', '2026-08-10 01:00:00', 3, '01:00');
 
         $loud = $this->createMock(LoggerInterface::class);
-        $loud->expects(self::once())->method('verbose')->with('Realigned 1 overdue schedule(s) so the restore does not set off the work they missed: Back Up Database.');
+        $loud->expects(self::once())->method('verbose')->with('Realigned 1 overdue schedule so the restore does not set off the work they missed: Back Up Database.');
         self::assertSame(['Back Up Database'], $this->realigner($loud)->realignOverdue()->getValue());
     }
 

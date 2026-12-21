@@ -930,7 +930,7 @@ final class PlexApiClientTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(
-            [($remove ? 'Removed' : 'Added') . ' label on 2 item(s).', LogLevel::Debug, 'PlexApiClient'],
+            [($remove ? 'Removed' : 'Added') . ' label on 2 items.', LogLevel::Debug, 'PlexApiClient'],
             [$result->getMessage(), $result->getLogLevel(), $result->getCategory()],
         );
     }

@@ -136,7 +136,7 @@ final class TitleTagTaskScope
 
         return Result::successWithArray(
             ['paths' => $paths, 'excluded' => max(0, count($targetPaths) - count($paths))],
-            sprintf('Resolved %s file(s) from the current title-tag scope.', CountFormatter::format(count($paths))),
+            sprintf('Resolved %s from the current title-tag scope.', CountFormatter::withNoun(count($paths), 'file', 'files')),
             LogLevel::Debug,
         );
     }

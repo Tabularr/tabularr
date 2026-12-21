@@ -19,7 +19,7 @@ final class TagSyncConnectionOutcomeTest extends TestCase
         ], 130220, null);
 
         self::assertSame(
-            'Radarr Main: 19 created, 27 linked by name, 3 skipped, 1 renamed, 2 deleted there, 130220 assignment(s) pulled.',
+            'Radarr Main: 19 created, 27 linked by name, 3 skipped, 1 renamed, 2 deleted there, 130,220 assignments pulled.',
             $outcome->sentence(),
         );
         self::assertSame(49, $outcome->changed());

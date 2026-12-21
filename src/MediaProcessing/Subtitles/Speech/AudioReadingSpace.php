@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 
 /**
@@ -89,7 +90,7 @@ readonly class AudioReadingSpace
                 $dropped += $deleted->getValue();
             }
 
-            return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' audio reading(s) past the space to keep.', LogLevel::Debug)->withCategory(self::category());
+            return Result::successWithInt($dropped, 'Dropped ' . CountFormatter::withNoun($dropped, 'audio reading', 'audio readings') . ' past the space to keep.', LogLevel::Debug)->withCategory(self::category());
         }, 'audio reading space');
     }
 

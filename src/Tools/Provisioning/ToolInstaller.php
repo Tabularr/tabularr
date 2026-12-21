@@ -10,6 +10,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use FilesystemIterator;
@@ -184,7 +185,7 @@ final class ToolInstaller
         $missing = $this->missingExecutables($download, $sourceDir);
         if ($missing !== []) {
             return Result::unexpectedValueFailure(
-                "The " . LogText::name($download->package->label()) . " archive is missing the expected executable(s): "
+                "The " . LogText::name($download->package->label()) . ' archive is missing the expected ' . CountFormatter::noun(count($missing), 'executable', 'executables') . ': '
                 . implode(', ', $missing) . '. The upstream layout has changed; the catalog entry needs updating.',
             );
         }

@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 
 /**
@@ -108,7 +109,7 @@ class LidarrAlbumClient extends AbstractServarrClient
             $albums = $this->getJsonList(
                 $context,
                 $url,
-                'Error fetching ' . count($chunk) . ' album(s) by ID',
+                'Error fetching ' . CountFormatter::withNoun(count($chunk), 'album', 'albums') . ' by ID',
             );
             if ($albums === null) {
                 continue;

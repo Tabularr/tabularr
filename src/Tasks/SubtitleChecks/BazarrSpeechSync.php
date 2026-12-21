@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleListing;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleSource;
@@ -81,7 +82,7 @@ final readonly class BazarrSpeechSync
         if ($launched->isFailure()) {
             return [];
         }
-        $this->logger->verbose('Syncing ' . count($paths) . ' subtitle(s) from Bazarr to the audio, the first ' . LogText::path($paths[0]) . '.', LogCategory::forClass(self::class));
+        $this->logger->verbose('Syncing ' . CountFormatter::withNoun(count($paths), 'subtitle', 'subtitles') . ' from Bazarr to the audio, the first ' . LogText::path($paths[0]) . '.', LogCategory::forClass(self::class));
 
         return $paths;
     }

@@ -12,6 +12,7 @@ use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\References\PortableReference;
 use App\Library\References\ReferenceDirectory;
@@ -89,7 +90,7 @@ class NotificationTargetBundleSection
         }
 
         /** @var Result<list<array<string, mixed>>> $result */
-        $result = Result::successWithArray($rows, 'Exported ' . count($rows) . ' notification target(s).', LogLevel::Debug)
+        $result = Result::successWithArray($rows, 'Exported ' . CountFormatter::withNoun(count($rows), 'notification target', 'notification targets') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
@@ -140,7 +141,7 @@ class NotificationTargetBundleSection
             $imported += $saved->getValue() ? 1 : 0;
         }
 
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' notification target(s).', LogLevel::Debug)
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'notification target', 'notification targets') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

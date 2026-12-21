@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Cleaning;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 use App\MediaProcessing\Subtitles\SubtitleChangeReason;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 
@@ -117,7 +118,7 @@ final readonly class CueTextCorrector
 
         if ($changed > 0) {
             $file->markModified(SubtitleChangeReason::CueTextCorrected);
-            $this->logger->debug('correctFile: corrected ' . $changed . ' cue(s) in ' . LogText::name($file->getBaseName()), LogCategory::forClass(self::class));
+            $this->logger->debug('correctFile: corrected ' . CountFormatter::withNoun($changed, 'cue', 'cues') . ' in ' . LogText::name($file->getBaseName()), LogCategory::forClass(self::class));
         }
     }
 

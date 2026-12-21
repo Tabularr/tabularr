@@ -666,8 +666,8 @@ final class FileChangeClassifier
         // Info, because a copy registered as new is the conservative outcome working.
         if ($stillPresent !== []) {
             $this->logger->debug(sprintf(
-                'Ambiguous signature match skipped: source still exists (%s candidate(s), first="%s") new="%s"',
-                CountFormatter::format(count($stillPresent)),
+                'Ambiguous signature match skipped: source still exists (%s, first="%s") new="%s"',
+                CountFormatter::withNoun(count($stillPresent), 'candidate', 'candidates'),
                 $stillPresent[0],
                 LogText::path($filePath),
             ), LogChannel::LIBRARY_SCAN);

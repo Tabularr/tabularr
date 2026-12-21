@@ -10,6 +10,7 @@ use App\Core\Cache\CachePaths;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
+use App\Core\Utils\CountFormatter;
 
 /**
  * On-disk cache for the icons and searches {@see \App\Web\Controllers\IconProxyController}
@@ -190,7 +191,7 @@ final class IconCacheStore
         }
 
         if ($deleted > 0) {
-            $this->logger->debug('Swept ' . $deleted . ' expired icon cache file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Swept ' . CountFormatter::withNoun($deleted, 'expired icon cache file', 'expired icon cache files') . '.', LogCategory::forClass(self::class));
         }
 
         return $deleted;

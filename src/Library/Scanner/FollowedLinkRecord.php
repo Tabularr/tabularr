@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
@@ -116,7 +117,7 @@ class FollowedLinkRecord
             $changes++;
         }
 
-        return Result::successWithInt($changes, 'Wrote ' . $changes . ' followed link row(s).', LogLevel::Debug);
+        return Result::successWithInt($changes, 'Wrote ' . CountFormatter::withNoun($changes, 'followed link row', 'followed link rows') . '.', LogLevel::Debug);
     }
 
     /**
@@ -172,7 +173,7 @@ class FollowedLinkRecord
             $moved++;
         }
 
-        return Result::successWithInt($moved, 'Moved ' . $moved . ' followed link row(s).', LogLevel::Debug);
+        return Result::successWithInt($moved, 'Moved ' . CountFormatter::withNoun($moved, 'followed link row', 'followed link rows') . '.', LogLevel::Debug);
     }
 
     /**
@@ -205,7 +206,7 @@ class FollowedLinkRecord
             }
         }
 
-        return Result::successWithArray($links, 'Read ' . count($links) . ' followed link(s).', LogLevel::Debug);
+        return Result::successWithArray($links, 'Read ' . CountFormatter::withNoun(count($links), 'followed link', 'followed links') . '.', LogLevel::Debug);
     }
 
     /** @param list<string> $roots */

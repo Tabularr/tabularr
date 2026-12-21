@@ -2104,10 +2104,10 @@ class ScannedFilePipeline
     private function refuseUnmeasuredMissing(ScanState $state, int $files, string $reason): void
     {
         $this->logger->error(sprintf(
-            'Stopped before marking %s file(s) missing: the live-file count could not be'
+            'Stopped before marking %s missing: the live-file count could not be'
             . ' read, so this pass cannot tell a routine cleanup from the whole library.'
             . ' Nothing was marked. Error: %s',
-            CountFormatter::format($files),
+            CountFormatter::withNoun($files, 'file', 'files'),
             $reason,
         ), LogChannel::LIBRARY_SCAN);
         $this->refuseMissingReconcile($state, $files, 0);
@@ -2434,8 +2434,8 @@ class ScannedFilePipeline
 
         if ($kept > 0) {
             $this->logger->debug(sprintf(
-                'Left %s work folder file(s) alone, because a library scan does not reconcile work folders.',
-                CountFormatter::format($kept),
+                'Left %s alone, because a library scan does not reconcile work folders.',
+                CountFormatter::withNoun($kept, 'work folder file', 'work folder files'),
             ), LogChannel::LIBRARY_SCAN);
         }
 
@@ -2857,8 +2857,8 @@ class ScannedFilePipeline
             $state->recordRootsLostDuringScan($lostRoots, $kept, $rootReasons);
             $retire = LostRootReason::retireAdvice($lostRoots, $rootReasons, self::libraryPathsOf($libraries));
             $this->logger->warning(sprintf(
-                'Kept %s indexed file(s), because %s. Nothing there was marked missing. Scan again once %s back.%s',
-                CountFormatter::format($kept),
+                'Kept %s, because %s. Nothing there was marked missing. Scan again once %s back.%s',
+                CountFormatter::withNoun($kept, 'indexed file', 'indexed files'),
                 LostRootReason::describe($lostRoots, $rootReasons),
                 count($lostRoots) === 1 ? 'it is' : 'they are',
                 $retire === '' ? '' : ' ' . $retire,
@@ -2882,9 +2882,9 @@ class ScannedFilePipeline
                 static fn(string $path): bool => self::isBeneathAny($path, $reportedLinks),
             );
             $this->logger->log(count($alreadyReported) === count($behindUnreadable) ? LogLevel::Info : LogLevel::Warning, sprintf(
-                'Kept %d indexed file(s) under a folder this scan could not read.'
+                'Kept %s under a folder this scan could not read.'
                 . ' Unreadable is not deleted, so nothing beneath it was marked missing.',
-                count($behindUnreadable),
+                CountFormatter::withNoun(count($behindUnreadable), 'indexed file', 'indexed files'),
             ), LogChannel::LIBRARY_SCAN);
         }
 
@@ -3126,10 +3126,10 @@ class ScannedFilePipeline
         $retiredCount = $retired->getValue();
 
         $this->logger->info(sprintf(
-            'Hid %d already-indexed file(s) now covered by a library exclusion rule or by a folder no scan'
+            'Hid %s now covered by a library exclusion rule or by a folder no scan'
             . ' reads, such as a NAS recycle bin. They are soft-deleted (reason "excluded"), not purged,'
             . ' and a rescan restores those whose rule is removed.',
-            $retiredCount,
+            CountFormatter::withNoun($retiredCount, 'already-indexed file', 'already-indexed files'),
         ), LogChannel::LIBRARY_SCAN);
     }
 

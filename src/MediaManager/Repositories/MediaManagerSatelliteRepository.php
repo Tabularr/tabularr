@@ -900,8 +900,8 @@ class MediaManagerSatelliteRepository
 
         $rowsAffected = $this->db->changes();
         $this->logger->debug(sprintf(
-            'Updated %s album title path(s): %s → %s',
-            CountFormatter::format($rowsAffected),
+            'Updated %s: %s → %s',
+            CountFormatter::withNoun($rowsAffected, 'album title path', 'album title paths'),
             $old,
             $new,
         ), LogCategory::forClass(self::class));
@@ -1187,7 +1187,7 @@ class MediaManagerSatelliteRepository
             return Result::databaseFailure($deleted->getMessage())->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($dropped, sprintf('Deleted the rows of %d file(s) the connection no longer lists.', count($dropped)), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($dropped, sprintf('Deleted the rows of %s the connection no longer lists.', CountFormatter::withNoun(count($dropped), 'file', 'files')), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1466,7 +1466,7 @@ class MediaManagerSatelliteRepository
             $this->warnOfNewlyHeldTagLinks($connectionId, $heldBefore);
         }
 
-        return Result::successWithInt($written, sprintf('%s tag(s) written for connection %d.', CountFormatter::format($written), $connectionId), LogLevel::Debug)
+        return Result::successWithInt($written, sprintf('%s written for connection %d.', CountFormatter::withNoun($written, 'tag', 'tags'), $connectionId), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1641,7 +1641,7 @@ class MediaManagerSatelliteRepository
             $changed += $this->db->changes();
         }
 
-        return Result::successWithInt($changed, sprintf('%s tag role row(s) changed for connection %d.', CountFormatter::format($changed), $connectionId), LogLevel::Debug)
+        return Result::successWithInt($changed, sprintf('%s changed for connection %d.', CountFormatter::withNoun($changed, 'tag role row', 'tag role rows'), $connectionId), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -1710,7 +1710,7 @@ class MediaManagerSatelliteRepository
         }
         $changed += $deleted->getValue();
 
-        return Result::successWithInt($changed, sprintf('%s auto tagging rule row(s) changed for connection %d.', CountFormatter::format($changed), $connectionId), LogLevel::Debug)
+        return Result::successWithInt($changed, sprintf('%s changed for connection %d.', CountFormatter::withNoun($changed, 'auto tagging rule row', 'auto tagging rule rows'), $connectionId), LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -193,7 +193,7 @@ final readonly class TagReviewService
             }
             if ($pending->getValue() > 0) {
                 return Result::invalidArgumentFailure(
-                    sprintf('%s tag removal(s) did not reach the linked connection. The link was kept for retry.', CountFormatter::format($pending->getValue())),
+                    sprintf('%s did not reach the linked connection. The link was kept for retry.', CountFormatter::withNoun($pending->getValue(), 'tag removal', 'tag removals')),
                     LogLevel::Error,
                 )->withCategory(LogCategory::forClass(self::CATEGORY));
             }

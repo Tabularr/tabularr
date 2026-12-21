@@ -42,6 +42,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\GzipFile;
 use App\Core\Utils\Json;
@@ -395,7 +396,7 @@ class BackupService
         }
 
         $this->logger->debug(
-            'Corrected ' . count($repairs) . ' backup row(s) from what is on disk.',
+            'Corrected ' . CountFormatter::withNoun(count($repairs), 'backup row', 'backup rows') . ' from what is on disk.',
             LogCategory::forClass(self::class),
         );
     }
@@ -429,7 +430,7 @@ class BackupService
         }
 
         $this->logger->debug(
-            'Dropped ' . count($ids) . ' backup row(s) superseded by the compressed archive they name.',
+            'Dropped ' . CountFormatter::withNoun(count($ids), 'backup row', 'backup rows') . ' superseded by the compressed archive they name.',
             LogCategory::forClass(self::class),
         );
     }
