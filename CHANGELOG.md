@@ -677,6 +677,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
+  take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
+  keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
+  SRT, as an upload already did. Clean Subtitle Files and Clean in Edit Subtitles clean an SSA file
+  and write it back as SSA, and the New Subtitles page counts what Clean would remove from one. A
+  preset or schedule of these tasks that holds the old *Required Extensions* takes the new one, and
+  one whose list you changed keeps it.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's

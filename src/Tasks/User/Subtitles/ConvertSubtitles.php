@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
-use App\Tasks\Execution\TaskOptionHistory;
 use App\Config\Config;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\LongNamePolicy;
@@ -36,6 +35,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;

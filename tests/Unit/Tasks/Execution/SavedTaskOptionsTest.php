@@ -9,13 +9,13 @@ use App\Tasks\Execution\Models\TaskDefinition;
 use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
-use Tests\Support\Tasks\TaskKeys;
+use App\Tasks\Jobs\TaskJob;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
-use App\Tasks\Jobs\TaskJob;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\StubsTaskRegistry;
+use Tests\Support\Tasks\TaskKeys;
 
 /**
  * Mirrors: src/Tasks/Execution/SavedTaskOptions.php
@@ -89,8 +89,11 @@ final class SavedTaskOptionsTest extends TestCase
         self::assertSame([], SavedTaskOptions::forRun($task, ['include_extensions' => $old], 1));
         self::assertSame(['include_extensions' => [$old[0]]], SavedTaskOptions::forRun($task, ['include_extensions' => [$old[0]]], 1), 'A list a person changed stays.');
         self::assertSame(['include_extensions' => $old], SavedTaskOptions::forRun($task, ['include_extensions' => $old], TaskOptionHistory::VERSION), 'A set saved since keeps what it holds.');
-        $default = $task->getDefaultOptions()['include_extensions'];
-        self::assertSame([], array_diff([...$old, $added], $default), 'The default holds the old list and the added extension.');
+        $default = $task->getDefaultOptions()['include_extensions'] ?? null;
+        self::assertIsArray($default);
+        foreach ([...$old, $added] as $extension) {
+            self::assertContains($extension, $default, 'The default holds the old list and the added extension.');
+        }
     }
 
     /** The earlier default belongs to Fix Subtitle Files, so another task's saved srt alone is kept. */

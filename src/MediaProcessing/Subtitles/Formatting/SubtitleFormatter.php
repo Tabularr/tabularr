@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Formatting;
 
-use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 
 class SubtitleFormatter implements SubtitleFormattingPolicy

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
-use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
@@ -15,6 +14,7 @@ use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaProcessing\Formats\VideoContainers;
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Tasks\TrackEdit\Compiler\TrackRecipeV2Compiler;
 use App\Tasks\TrackEdit\Recipe\V2\TrackRecipeV2Parser;
 use App\Tasks\TrackEdit\TrackEditConversion;

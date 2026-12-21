@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cues;
 
-use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
@@ -13,6 +12,7 @@ use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
 use App\MediaProcessing\Subtitles\SubtitleBytes;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;

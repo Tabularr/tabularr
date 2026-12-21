@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Naming;
 
-use App\MediaProcessing\Formats\VideoContainers;
 use App\Core\Utils\PathNormalizer;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 

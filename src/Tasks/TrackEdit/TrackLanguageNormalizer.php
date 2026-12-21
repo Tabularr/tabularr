@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tasks\TrackEdit;
 
-use App\MediaProcessing\Formats\VideoContainers;
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\Formats\VideoContainers;
 
 /**
  * Reduces a track language, a list item or a title's original language to one comparable

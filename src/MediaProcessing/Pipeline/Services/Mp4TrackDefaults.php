@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
-use App\MediaProcessing\Formats\VideoContainers;
 use App\Core\Utils\NameMark;
+use App\MediaProcessing\Formats\VideoContainers;
 
 /** Identifies default dispositions that the muxers of the MP4 family cannot preserve. */
 final class Mp4TrackDefaults

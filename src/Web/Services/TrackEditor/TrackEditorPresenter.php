@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Web\Services\TrackEditor;
 
-use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
@@ -27,6 +26,7 @@ use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\TrackEditEntry;
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Tasks\TrackEdit\Issues\TrackIssue;
 use App\Tasks\TrackEdit\Issues\TrackIssueCode;
 use App\Tasks\TrackEdit\Issues\TrackOutputProjectionFactory;

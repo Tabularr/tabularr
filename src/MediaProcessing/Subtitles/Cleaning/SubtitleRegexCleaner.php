@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
-use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleLine;
 

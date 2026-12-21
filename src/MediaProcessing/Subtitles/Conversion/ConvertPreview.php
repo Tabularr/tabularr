@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Conversion;
 
-use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Pipeline\Factories\TaskRunFileFactory;
@@ -13,6 +12,7 @@ use App\MediaProcessing\Subtitles\Cleaning\CueTextCorrector;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListAdapter;
 use App\MediaProcessing\Subtitles\Formatting\SrtFormattingPolicy;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
