@@ -68,6 +68,12 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
     private const string FAINT_NOTE = 'Cut at 21:50, at a nearly black screen.';
 
+    /**
+     * What FFmpeg prints for a file with sound whose window holds a nearly black screen at 21:50
+     * during a silence, at times from the window's start at 18:30.
+     */
+    private const string FAINT_IN_A_SILENCE = "  Stream #0:1: Audio: aac (LC), 48000 Hz, stereo\nsilence_start: 199.9\nblack_start:200 black_end:200.4 black_duration:0.4\nsilence_end: 200.5 | silence_duration: 0.6";
+
     /** What the search for nearly black screens and scene changes reads, at times from the window's start at 18:30. */
     private string $faint = '';
 
@@ -461,7 +467,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** A nearly black screen is a break, so the file is cut there with the option off, and at Install the parts go into the library. */
     public function testACutAtANearlyBlackScreenIsInstalledAtInstall(): void
     {
-        $this->faint = 'black_start:200 black_end:200.4 black_duration:0.4';
+        $this->faint = self::FAINT_IN_A_SILENCE;
         $installer = $this->createMock(StagedOutputInstaller::class);
         $installer->expects($this->once())->method('install')->willReturn(Result::successWithObject(ProcessOutcome::changed()));
 
@@ -471,10 +477,44 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertSame(self::FAINT_NOTE . ' ' . self::NO_KEYFRAME_NEAR, $outcome->report?->details[1]->text);
     }
 
+    /**
+     * A nearly black screen heard over sound is no break, so a file with nothing else near its cut
+     * is left whole, and its row says why the screen that Choose Where to Cut shows was not taken.
+     */
+    public function testANearlyBlackScreenOverSoundLeavesTheFileWholeAndItsRowSaysWhy(): void
+    {
+        $this->faint = "  Stream #0:1: Audio: aac (LC), 48000 Hz, stereo\nblack_start:200 black_end:200.4 black_duration:0.4";
+
+        $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
+
+        self::assertSame(0, $this->segmentRuns, 'the file is never cut');
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('No break between the episodes was found near 22:30, so the file is not split', $outcome->report?->summary);
+        self::assertSame(
+            [
+                'The nearly black screen at 21:50 is not taken as a break, because the sound goes on through it.',
+                NameMark::fromStars('Set the cut yourself with *Choose Where to Cut*, or run the task again with *Split Evenly When No Break Is Found* on to split the file in half.'),
+            ],
+            array_map(static fn($detail) => $detail->text, $outcome->report->details),
+        );
+        self::assertSame([[1310.0, 1310.4]], $outcome->report->adjustment['faint'] ?? null, 'Choose Where to Cut still shows it');
+    }
+
+    /** Split evenly, the file is cut at its half, and its row says only where it was cut and at what. */
+    public function testANearlyBlackScreenOverSoundIsNotNamedOnASplitRow(): void
+    {
+        $this->faint = "  Stream #0:1: Audio: aac (LC), 48000 Hz, stereo\nblack_start:200 black_end:200.4 black_duration:0.4";
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: true);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame([self::EVEN_NOTE . ' ' . self::NO_KEYFRAME_NEAR], array_map(static fn($detail) => $detail->text, array_slice($outcome->report->details ?? [], 1)));
+    }
+
     /** At Always Wait the parts wait, the row says where the file was cut and at what, and Adjust Cuts opens on the cut. */
     public function testACutAtANearlyBlackScreenWaitsAtAlwaysWait(): void
     {
-        $this->faint = 'black_start:200 black_end:200.4 black_duration:0.4';
+        $this->faint = self::FAINT_IN_A_SILENCE;
 
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
 
@@ -488,7 +528,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** At Wait When Unsure the parts wait too, and the row says why the cut is unsure. */
     public function testWaitWhenUnsureKeepsACutAtANearlyBlackScreenInStagedFiles(): void
     {
-        $this->faint = 'black_start:200 black_end:200.4 black_duration:0.4';
+        $this->faint = self::FAINT_IN_A_SILENCE;
         $this->finishedOutput = FinishedOutput::WaitWhenUnsure;
 
         $outcome = $this->split(autoAccept: true, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);

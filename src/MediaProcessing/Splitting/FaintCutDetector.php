@@ -22,8 +22,10 @@ use App\Core\Utils\ResultHandler;
  * blackdetect finds with looser thresholds than the task's own, such as a dark gray card or a
  * black screen that carries a logo. A scene change during a silence is a change of picture that
  * scdet scores at 20 or more while silencedetect hears quiet, which is how one cartoon often hands
- * over to the next with no black between them. Either is weaker evidence than a black screen, so
- * a cut taken from one is unsure.
+ * over to the next with no black between them. A nearly black screen marks a break only during a
+ * silence too, because one heard over sound is most often a dark scene inside an episode, but in a
+ * file with no sound, which has no silence, every one does. Either is weaker evidence than a black
+ * screen, so a cut taken from one is unsure.
  */
 final class FaintCutDetector
 {
@@ -36,13 +38,16 @@ final class FaintCutDetector
     /** A silence is a quarter of a second or more under -45 dB. */
     private const string SILENCE_FILTER = 'silencedetect=noise=-45dB:d=0.25';
 
-    /** How far a scene change may lie outside a silence and still count as during it, in seconds. */
+    /** How far a scene change or a nearly black screen may lie outside a silence and still count as during it, in seconds. */
     private const float SILENCE_MARGIN_SECONDS = 0.3;
 
     private const string RE_BLACK = '/black_start:(\S+).black_end:(\S+).black_duration:\S+/';
     private const string RE_SCENE = '/lavfi\.scd\.score:\s*([0-9.]+),\s*lavfi\.scd\.time:\s*([0-9.]+)/';
     private const string RE_NO_SCENE_FILTER = "/No such filter: '?scdet/";
     private const string RE_SILENCE = '/silence_(start|end):\s*(-?[0-9.]+)/';
+
+    /** A sound track in the list of streams FFmpeg prints before it runs the filters. */
+    private const string RE_SOUND = '/^\s*Stream #\d+:\d+\S*: Audio: /m';
 
     public function __construct(
         private readonly CommandRunner $execCommand,
@@ -118,18 +123,40 @@ final class FaintCutDetector
         preg_match_all(self::RE_SCENE, $output, $matches, PREG_SET_ORDER);
         foreach ($matches as $match) {
             $time = (float) $match[2];
-            foreach ($silences as [$from, $to]) {
-                if ($time >= $from - self::SILENCE_MARGIN_SECONDS && $time <= $to + self::SILENCE_MARGIN_SECONDS) {
-                    $scenes[] = $start + $time;
-                    break;
-                }
+            if (self::inASilence($time, $time, $silences)) {
+                $scenes[] = $start + $time;
             }
         }
 
+        // The window's times are from the seek, as the silences' are, so each stretch is compared
+        // with them before the window's start is added back.
+        $sound = preg_match(self::RE_SOUND, $output) === 1;
+        $silentBlacks = array_values(array_filter(
+            $blacks,
+            static fn(array $black): bool => !$sound || self::inASilence($black[0] - $start, $black[1] - $start, $silences),
+        ));
+
         return Result::successWithObject(
-            new FaintCuts($blacks, $scenes),
-            sprintf('Found %d nearly black screen(s) and %d scene change(s) during a silence.', count($blacks), count($scenes)),
+            new FaintCuts($blacks, $scenes, $silentBlacks),
+            sprintf('Found %d nearly black screen(s), %d of them during a silence or in a file with no sound, and %d scene change(s) during a silence.', count($blacks), count($silentBlacks), count($scenes)),
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * Whether the stretch from `$from` to `$to` meets one of the silences, each widened by the
+     * margin a scene change is given.
+     *
+     * @param list<array{float, float}> $silences
+     */
+    private static function inASilence(float $from, float $to, array $silences): bool
+    {
+        foreach ($silences as [$silenceStart, $silenceEnd]) {
+            if ($to >= $silenceStart - self::SILENCE_MARGIN_SECONDS && $from <= $silenceEnd + self::SILENCE_MARGIN_SECONDS) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }
