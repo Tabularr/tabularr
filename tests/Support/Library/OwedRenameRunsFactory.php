@@ -44,10 +44,10 @@ final class OwedRenameRunsFactory
         $this->repository = self::over($database, $this->process);
     }
 
-    /** A repository over `$database`, whose rows name the run of `$process`. */
-    public static function over(MainDatabase $database, RuntimeProcessContext $process = new RuntimeProcessContext()): OwedRenameRunRepository
+    /** A repository over `$database`, whose rows name the run of `$process` and the volumes `$volumes` reads. */
+    public static function over(MainDatabase $database, RuntimeProcessContext $process = new RuntimeProcessContext(), VolumeIdentity $volumes = new VolumeIdentity()): OwedRenameRunRepository
     {
-        return new OwedRenameRunRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $process, new VolumeIdentity()));
+        return new OwedRenameRunRepository($database, new SpyLogger(), new SqliteRunnerFactory(), new OwedWorkLedger($database, new SpyLogger(), new SqliteRunnerFactory()), new OwedRenameRows($database, new SpyLogger(), new SqliteRunnerFactory(), $process, $volumes));
     }
 
     /** A repository of its own, for a test that does not read what was written down. */

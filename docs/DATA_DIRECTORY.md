@@ -94,8 +94,10 @@ root built from a name that no constant of `AppDataRoot` holds and for a script 
 last, and `WindowsDataDeletionTest` and `LinuxDataDeletionTest` fill a data root with every name of
 the list and delete it. A new name goes into the list with its writer, and the tool is run again. On
 Linux nothing deletes the data root by itself, and a removal names the command that deletes only what
-Tabularr made there. On a Mac nothing deletes it by itself either, and the commands the Mac and
-Homebrew removals name delete the whole folder.
+Tabularr made there. On a Mac nothing deletes it by itself either, and the Mac and Homebrew guides run
+the same command from the app or from Homebrew's server before either is removed, which a Mac runs
+with its bash 3.2. The command names each folder the settings place outside the data root and
+deletes nothing in it.
 
 The container depends on the layout above. A PUID/PGID remap walks the data root's own directories
 and treats anything else at the top level as possibly somebody's media, taking it over only

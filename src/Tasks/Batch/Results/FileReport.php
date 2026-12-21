@@ -285,7 +285,9 @@ final readonly class FileReport
 
     /**
      * The report as one task-log line: the summary, then its tags and text in parentheses. A
-     * tag label the summary already starts with is left out, and tool output is left out.
+     * tag label the summary already starts with is left out, and tool output is left out. A part
+     * that ends a sentence is followed by a space, as sentences are, and any other part by a
+     * semicolon.
      */
     public function toLogLine(): string
     {
@@ -304,7 +306,15 @@ final readonly class FileReport
             $parts[] = $labeled ? $detail->label . ': ' . $text : $text;
         }
 
-        return $parts === [] ? $this->summary : $this->summary . ' (' . implode('; ', $parts) . ')';
+        if ($parts === []) {
+            return $this->summary;
+        }
+        $line = array_shift($parts);
+        foreach ($parts as $part) {
+            $line .= (preg_match('/[.!?]["\')]?$/u', $line) === 1 ? ' ' : '; ') . $part;
+        }
+
+        return $this->summary . ' (' . $line . ')';
     }
 
     public function toJson(): string

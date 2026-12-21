@@ -20,6 +20,7 @@ use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\Tasks\Plans\TrackEditEntry;
@@ -96,7 +97,8 @@ final class TrackEditApplier
             return $safety;
         }
 
-        $refusal = Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
+        $refusal = Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record))
+            ?? MovTrackLimits::refusalReason($container, TrackEditDefaultProjection::written($entry));
         if ($refusal !== null) {
             return Result::successWithObject(TrackEditDisposition::Skipped, $refusal, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
         }
@@ -221,13 +223,15 @@ final class TrackEditApplier
 
     /**
      * Whether the file has an edit that only an MKV can hold: any edit of a video in a container
-     * Edit Tracks does not write, and one that would leave an MP4 without a Default track of a kind.
-     * A file with no edit needs no MKV, whatever its container is. It is pure.
+     * Edit Tracks does not write, one that would leave an MP4 without a Default track of a kind, and
+     * one that would leave a MOV with a language or a flag it cannot hold. A file with no edit needs
+     * no MKV, whatever its container is. It is pure.
      */
     public function needsMkv(string $container, TrackEditEntry $entry, MediaInfoRecord $record): bool
     {
         if (VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
-            return Mp4TrackDefaults::refusedKind($container, TrackEditDefaultProjection::streams($entry, $record)) !== null
+            return (Mp4TrackDefaults::refusedKind($container, TrackEditDefaultProjection::streams($entry, $record)) !== null
+                    || MovTrackLimits::unheld($container, TrackEditDefaultProjection::written($entry)) !== null)
                 && $this->decideMode(strtolower($container), $entry, $record) !== self::MODE_NOCHANGE;
         }
 
@@ -697,7 +701,9 @@ final class TrackEditApplier
     /**
      * Build the ffmpeg map, disposition and metadata tokens for a track edit of a video of the MP4
      * family, using the output stream index, which is the position in the kept order, and the muxer
-     * of `$container`, so a MOV stays a QuickTime file. Each token is one raw argv element, and
+     * of `$container`, so a MOV stays a QuickTime file. A language is written as `$container` keeps
+     * it, which for a MOV is the code of QuickTime's own table, as {@see MovTrackLimits::languageCode()}
+     * gives it. Each token is one raw argv element, and
      * {@see \App\Core\Process\CommandLine} says why nothing is escaped. It is pure.
      *
      * A disposition is written relative to the source, as `+default-forced`. A stream copy
@@ -741,7 +747,7 @@ final class TrackEditApplier
             }
             if ($spec->languageEdit !== null) {
                 $args[] = '-metadata:s:' . $outputIndex;
-                $args[] = 'language=' . ($this->languageNormalizer->mp4Code($spec->languageEdit) ?? $spec->languageEdit);
+                $args[] = 'language=' . ($this->languageNormalizer->writtenCode($spec->languageEdit, $container) ?? $spec->languageEdit);
             }
         }
         $args[] = '-f';

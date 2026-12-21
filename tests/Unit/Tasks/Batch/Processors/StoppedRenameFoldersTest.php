@@ -56,4 +56,37 @@ final class StoppedRenameFoldersTest extends TestCase
 
         $why === null ? self::assertNull($answer) : self::assertStringContainsString($why, (string) $answer);
     }
+
+    /** @return iterable<string, array{string, string, bool, ?string}> The state of the library folder, the volume the run's record kept, whether it holds a file of the run, and why the files wait. */
+    public static function libraryStates(): iterable
+    {
+        yield 'on the volume the run began on' => [TrashRootJudgment::PRESENT, 'uuid:share', false, null];
+        yield 'the empty mount point of a share' => [TrashRootJudgment::ELSEWHERE, 'uuid:share', false, 'is on another disk than before and holds none of the files'];
+        yield 'a library that moved to a new disk' => [TrashRootJudgment::ELSEWHERE, 'uuid:share', true, null];
+        yield 'a record that kept no volume' => [TrashRootJudgment::PRESENT, '', false, null];
+    }
+
+    /**
+     * A library folder that is there on another volume than the one the run's record kept for it, and that
+     * holds none of the run's files, is the empty mount point of a share that is not connected, so the files
+     * wait for it.
+     */
+    #[DataProvider('libraryStates')]
+    public function testALibraryFolderOnAnotherVolumeMakesTheFilesWaitUnlessItHoldsOne(string $state, string $volume, bool $holdsAFile, ?string $why): void
+    {
+        $root = str_replace('\\', '/', $this->createTemporaryDirectory('stopped-library'));
+        $file = $root . '/Show/S01E01.mkv';
+        if ($holdsAFile) {
+            mkdir($root . '/Show');
+            touch($file);
+        }
+        $locations = self::createStub(TrashLocations::class);
+        $locations->method('configuredFolders')->willReturn([$root]);
+        $locations->method('answerOf')->willReturn(PathAnswer::Answered);
+        $locations->method('stateOfFolder')->willReturnCallback(static fn(string $folder, string $recorded): string => $recorded === '' ? TrashRootJudgment::PRESENT : $state);
+
+        $answer = (new StoppedRenameFolders($locations))->whyLibraryAway([$root . '/Show'], new OwedRenameNote(volumes: $volume === '' ? [] : [$root => $volume]), [$file]);
+
+        $why === null ? self::assertNull($answer) : self::assertStringContainsString($why, (string) $answer);
+    }
 }

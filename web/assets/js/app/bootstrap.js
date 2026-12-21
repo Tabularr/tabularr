@@ -115,6 +115,7 @@ export function parseBootstrap() {
     appState.columnSortKeys = window.mediaUiBootstrap.columnSortKeys || {};
     appState.previewFormats = {...appState.previewFormats, ...(window.mediaUiBootstrap.previewFormats || {})};
     appState.editedByFfmpeg = Array.isArray(window.mediaUiBootstrap.editedByFfmpeg) ? window.mediaUiBootstrap.editedByFfmpeg.map(String) : [];
+    appState.movTrackLimits = {...appState.movTrackLimits, ...(window.mediaUiBootstrap.movTrackLimits || {})};
     appState.availableProviders = Array.isArray(window.mediaUiBootstrap.enabledProviders)
         ? window.mediaUiBootstrap.enabledProviders.map(String)
         : [];

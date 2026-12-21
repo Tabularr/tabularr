@@ -836,7 +836,7 @@ final class EditTracksTest extends TestCase
     public function testTheOptionWidensTheTasksOwnExtensions(): void
     {
         $taken = null;
-        $this->runOptions->method('getIncludeExtensions')->willReturn(['mkv', 'mp4', 'm4v']);
+        $this->runOptions->method('getIncludeExtensions')->willReturn(['mkv', 'mp4', 'm4v', 'mov']);
         $this->runOptions->method('replaceIncludeExtensions')->willReturnCallback(static function (array $extensions) use (&$taken): void {
             $taken = $extensions;
         });
@@ -846,7 +846,7 @@ final class EditTracksTest extends TestCase
 
         $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
         self::assertTrue($this->task()->prepareDiscovery()->isSuccess());
-        self::assertContains('mov', (array) $taken);
+        self::assertContains('avi', (array) $taken);
         self::assertNotContains('mp3', (array) $taken);
     }
 }

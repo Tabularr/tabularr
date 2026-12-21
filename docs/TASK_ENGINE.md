@@ -483,7 +483,6 @@ never hold half.
 | [Shorten Long Paths for Windows](../site/content/manual/rename-tasks/shorten-long-paths-for-windows.md) | The video's sidecars and every file of a sidecar folder, and each sidecar the run lists claims itself again when its own item reports the rename, which `relocatedSource()` finds at its new path |
 | [Join Video Parts](../site/content/manual/manage-tasks/join-video-parts.md) | The later parts and every part's subtitles, which go to the trash |
 | [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) | The archived files of a join, which leave with the original |
-| [Remove .plexmatch Files](../site/content/manual/metadata-tasks/remove-plexmatch-files.md) | The series' other videos in the batch, which carry the outcome of the series' one change |
 
 A task that renames a title folder takes every file in it along. `claimFolder()` claims the folder
 and each file below it before the folder moves, and `releaseFolder()` lets them go once it has
@@ -584,9 +583,24 @@ tell the row of a file that left a path from the row of the file that took it, a
 names. A file that a `name-trade` row still holds is the trade's. The subtitles and other files beside
 each such video follow it too, by the video's new stem in its folder and its `Subs` folder, and one the
 list did not name yet is written into it through `StoppedRunRecord::writeBesideForUndo()`, so Undo puts
-it back with the video. Nothing moves and no row is deleted. The row waits only while the library folder
-of the files does not answer or is not there, as `StoppedRenameFolders::whyLibraryAway()` reads it,
-because the row holds no volume for folders it did not know when it was written.
+it back with the video. Nothing moves and no row is deleted.
+
+Rename from Template and Shorten Long Paths for Windows rename title folders too, and write each folder's
+move into the list's `folders` before the folder moves, through `RenameMoveList::recordFolder()`, and take
+it back through `RenameMoveList::takeBackFolder()` when the folder stays. The pass has the library follow
+each folder move the disk shows made, where the folder above lists the new folder by exactly its name and
+no longer lists the old one: `MovedTitleFolder::follow()` gives the title and every file below the folder
+their paths in the new folder, as the run does once a folder moved, and the moves of the files are read
+through `RenameMoveList::followingFolders()`, as Undo reads them, so a file the library still lists by its
+old name follows into the new folder with its new name. A folder move the disk does not show made, from a
+run stopped before the folder moved, is taken out of the list through `StoppedRunRecord::takeBackFolder()`,
+so Undo looks for the files where they are.
+
+The row waits while a library folder of the files does not answer or is not there, as
+`StoppedRenameFolders::whyLibraryAway()` reads it. The row keeps the volume of each library and work folder
+that answers when the run begins, through `StoppedRenameFolders::libraryFolders()`, because a library on a
+share that is not connected is an empty folder on the system disk then, so the row also waits while a
+library folder is on another volume than that and holds none of the run's files.
 
 A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
 `BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each

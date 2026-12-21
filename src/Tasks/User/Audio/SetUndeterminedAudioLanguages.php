@@ -29,6 +29,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\SpokenLanguage\SpokenLanguageListener;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\SearchMode;
@@ -48,10 +49,13 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
+use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackEditApplier;
+use App\Tasks\TrackEdit\TrackEditDefaultProjection;
 use App\Tasks\TrackEdit\TrackEditDisposition;
 use App\Tasks\TrackEdit\TrackFileSnapshot;
 use App\Tasks\TrackEdit\TrackLabel;
@@ -118,6 +122,12 @@ use App\Tasks\TrackEdit\UndeterminedLanguageFinder;
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
     models: [TaskModel::SpeechLanguage],
+    // Required Extensions was mkv, mp4, and m4v before version 3, when the task took MOV. A preset or
+    // schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes MOV too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
 )]
 class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
 {
@@ -144,8 +154,11 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
     #[SkipReason(when: 'Each undetermined audio track may be in the title\'s original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it.')]
     private const string UNCONFIRMED = "Nothing confirms that the undetermined audio is in the title's original language";
 
-    #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write.', blocked: true)]
-    private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
+    #[SkipReason(when: 'The file is not an MKV, an MP4, an M4V, or a MOV, which are the containers whose track languages Tabularr can write.', blocked: true)]
+    private const string OTHER_CONTAINER = 'Track languages are set in MKV, MP4, M4V, and MOV files only. Convert this video to MKV first';
+
+    #[SkipReason(when: 'The file is a MOV, and the change needs a language that QuickTime\'s own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds.', blocked: true)]
+    private const string MOV_CANNOT_HOLD = 'A MOV file cannot hold {what}. Convert this video to MKV first';
 
     public function __construct(
         Config $config,
@@ -268,7 +281,7 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
 
         return match ($applied->getValue()) {
             TrackEditDisposition::Completed => ItemResult::unchanged(TaskSkip::of(self::NONE_UNDETERMINED)),
-            TrackEditDisposition::Skipped => ItemResult::skipped(TaskSkip::of(self::OTHER_CONTAINER)),
+            TrackEditDisposition::Skipped => ItemResult::skipped(self::skipped($taskRunFile, $edit->entry())),
             TrackEditDisposition::Changed => Result::successWithObject(
                 ($dryRun ? (new ProcessOutcomeBuilder())->markWouldChange() : (new ProcessOutcomeBuilder())->markChanged()->markNeedsUpdate())
                     ->report($this->setReport($set, $left, $dryRun, $setUnconfirmed))
@@ -305,6 +318,17 @@ class SetUndeterminedAudioLanguages extends AbstractBatchProcessor
         }
 
         return Result::successWithArray($listened, '');
+    }
+
+    /**
+     * Why the applier left the file: a MOV with a language or a flag it cannot hold, which it names,
+     * or another container whose track languages Tabularr does not write.
+     */
+    private static function skipped(TaskRunFile $taskRunFile, TrackEditEntry $entry): TaskSkip
+    {
+        $unheld = MovTrackLimits::unheld($taskRunFile->getExtension(), TrackEditDefaultProjection::written($entry));
+
+        return $unheld === null ? TaskSkip::of(self::OTHER_CONTAINER) : TaskSkip::of(self::MOV_CANNOT_HOLD, what: $unheld);
     }
 
     #[\Override]

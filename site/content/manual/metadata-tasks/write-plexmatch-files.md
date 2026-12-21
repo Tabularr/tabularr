@@ -55,7 +55,7 @@ The file holds episode lines alone and never a title or an ID, so what Plex matc
 
 1. It works one series at a time, and each series is one row of the run, named after the series.
 2. It leaves alone a `.plexmatch` it did not write. It knows its own files by a fingerprint of the whole text, so a single line that you or another program adds makes the file yours, and the task stops touching it.
-3. It asks Plex which order it shows the series in. A series whose files are all at the same episode numbers in that order, and that Plex shows right, gets no file, and the result names the order. A series that Plex could show in another order with every file at its own number still gets the file for the order Plex shows it in, because the task never changes the order. To use that other order instead, set it with [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers), which writes nothing beside your videos.
+3. It asks Plex which order it shows the series in. For a series that Plex does not list yet, such as one Sonarr just imported, that is the order of the Plex library whose folder holds the series folder, which Plex gives a series it adds. A series whose files are all at the same episode numbers in that order, and that Plex shows right, gets no file, and the result names the order. A series that Plex could show in another order with every file at its own number still gets the file for the order Plex shows it in, because the task never changes the order. To use that other order instead, set it with [Set Episode Order in Media Servers](/manual/system-tasks/set-episode-order-in-media-servers), which writes nothing beside your videos.
 4. It plans a line for each file whose episode Tabularr is sure of and whose name says another number, in the numbers of the TMDB order Plex uses now. [Episode orders](/manual/media-table/episode-orders) explains how Tabularr knows, and where you say which episode a file holds. Which episode Plex shows for each file comes from Tabularr's last read of Plex, so the task asks Plex for it only when Plex shows the series in another order than it did then, or when Plex plays a file as a second version of another episode, as it does with two episodes named by the one day they both aired.
 5. With *Keep Watch History* on, it saves what people watched of the series. One run writes one save for each Plex server, listed under {page:Settings.Backups}, and those of the ten newest runs are kept. Each series after the first is read again right before its turn, and gets a save of its own where a mark was set since. A series whose watch history cannot be read then is left as it is.
 6. It writes the file.
@@ -75,7 +75,7 @@ In [the task monitor](/manual/tasks/task-monitor) of a finished run, the view bu
 
 ### After an import
 
-A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. The task matches the new file before it plans the lines, by the episode Sonarr has it on once Sonarr lists the file, and until then by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
+A new episode has no line until the task runs again. To have that happen by itself, add a trigger under {page:Settings.Triggers} that runs this task when Sonarr imports a file. A new series gets its file in that run too, before Plex lists it, so Plex places every episode by its line when it adds the series. The task matches the new file before it plans the lines, by the episode Sonarr has it on once Sonarr lists the file, and until then by the episode's title in the file name and by what TMDB and Sonarr said of it before. Where that is not enough, the line comes with the next run after a library scan. Plex may show the new episode wrong for a moment, until the scan of the series folder that the task asks for.
 
 ### After a rename
 
@@ -93,7 +93,7 @@ Plex keeps the episode a file's line gave it after the series' order changes in 
 
 <!-- task:needs 1708a5da -->
 
-A Plex connection that has been read since the series was added, and TMDB's episodes of the series. *Keep Watch History* needs *Allow Writing Watch History* turned on under Plex Permissions on the connection, in {page:Settings.Connections}.
+A Plex connection that has been read since the series was added, and TMDB's episodes of the series. A series that Plex does not list yet needs a Plex server set for its library in Tabularr, with a library whose folder holds the series folder. *Keep Watch History* needs *Allow Writing Watch History* turned on under Plex Permissions on the connection, in {page:Settings.Connections}.
 
 ## Options
 
@@ -105,9 +105,9 @@ Plex keeps what you watched by the episode, and a file that moves to another num
 
 ### Scan Series in Plex
 
-The option is on by default and sits in the *Advanced* section. It sends a library scan of the series folder, never a metadata refresh, and that library scan puts the episodes at the numbers the file gives. With it off, Plex reads the file at its next scan.
+The option is on by default and sits in the *Advanced* section. It sends a library scan of the series folder, never a metadata refresh, and that library scan puts the episodes at the numbers the file gives. For a series that Plex does not list yet, the same library scan adds the series with every episode at its line, and the next run with the option on sees Plex read the file. With it off, Plex reads the file at its next scan.
 
-A Plex library whose own folder is the series folder is not sent that library scan, even with the option on, and reads the file at its next scan, as with the option off. Every other Plex library that holds the series is sent it.
+A Plex library whose own folder is the series folder is not sent that library scan, even with the option on, and reads the file at its next scan, as with the option off. Every other Plex library that holds the series, or whose folder holds the series folder of a series Plex does not list yet, is sent it.
 
 ## What it skips
 

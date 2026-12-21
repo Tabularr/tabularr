@@ -183,6 +183,8 @@ A folder with the video's name and `.trickplay` after it, where Jellyfin keeps i
 
 The task renames the video first and its subtitles, NFO file, and pictures after it. When Tabularr or the computer stops in between, {task:c5a94e17} gives those files the video's new name by itself within a minute. [A run stopped between a video and its subtitles](/manual/rename-tasks/rename-from-template#a-run-stopped-between-a-video-and-its-subtitles) on the page of {task:edf12298} says what happens to a file that another program holds open or whose new name is taken.
 
+A run with *Shorten the Title Folder* on that stops after Sonarr or Radarr moved a title folder, and before Tabularr's library has the shorter folder, leaves the library listing the title and its files in the old folder. {task:c5a94e17} has the library list them in the shorter folder within a minute.
+
 ## Examples
 
 Each example is the name the task gives a file in a folder 52 characters long, `/tv/Shows/The Marvelous Mrs. Maisel (2017)/Season 02`, with *Maximum Path Length* at 185 and *Fewest Characters Kept in the Title* at its default of 12. The task keeps free the 10 characters a `.en.forced.srt` subtitle needs beyond `.mkv`, so the new path is at most 175 characters.

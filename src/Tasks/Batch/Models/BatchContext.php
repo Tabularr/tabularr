@@ -122,6 +122,9 @@ class BatchContext
     /** @var (\Closure(list<TaskRunFile>): void)|null Writes what a file the batch finished came to, or null for a batch that keeps its files to its end. */
     private ?\Closure $handOff = null;
 
+    /** @var array<int, true> The items the run was stopped before it reached, by object ID. */
+    private array $notReached = [];
+
     /**
      * @param TaskRunFile[] $taskRunFiles
      * @param array<string, mixed> $batchData
@@ -433,5 +436,23 @@ class BatchContext
     public function getOutcome(TaskRunFile $taskRunFile): ?ProcessOutcome
     {
         return $this->outcomes[spl_object_id($taskRunFile)] ?? null;
+    }
+
+    /**
+     * Notes that the run was stopped before it reached an item, so the run writes no result for it
+     * and the sweep at the run's end records it as not reached before the run was canceled. An
+     * item that already has an outcome keeps it.
+     */
+    public function leaveNotReached(TaskRunFile $taskRunFile): void
+    {
+        if ($this->getOutcome($taskRunFile) === null) {
+            $this->notReached[spl_object_id($taskRunFile)] = true;
+        }
+    }
+
+    /** Whether the run was stopped before it reached the item, {@see leaveNotReached()}. */
+    public function isNotReached(TaskRunFile $taskRunFile): bool
+    {
+        return isset($this->notReached[spl_object_id($taskRunFile)]) && $this->getOutcome($taskRunFile) === null;
     }
 }

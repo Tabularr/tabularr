@@ -78,10 +78,10 @@ final class PlexmatchTasksTest extends TestCase
 
     public function testBothTasksWriteAndAreOfTheMetadataCategory(): void
     {
-        foreach ([[WritePlexmatchFiles::class, 'written', false], [RemovePlexmatchFiles::class, 'removed', true]] as [$class, $verb, $mutates]) {
+        foreach ([[WritePlexmatchFiles::class, 'written'], [RemovePlexmatchFiles::class, 'removed']] as [$class, $verb]) {
             $definition = (new TaskRegistry())->forClass($class);
             self::assertNotNull($definition);
-            self::assertSame(['metadata', true, $mutates, TaskResultProfile::Metadata], [$definition->getCategory(), $definition->writesFiles(), $definition->mutatesFiles(), $definition->getResultProfile()]);
+            self::assertSame(['metadata', true, false, TaskResultProfile::Metadata], [$definition->getCategory(), $definition->writesFiles(), $definition->mutatesFiles(), $definition->getResultProfile()]);
             self::assertSame(['save_watch_history' => true, 'refresh_in_plex' => true], array_intersect_key($definition->getDefaultOptions(), ['save_watch_history' => 1, 'refresh_in_plex' => 1]));
             self::assertStringContainsString('posters and locks', $definition->getNotice()['message'] ?? '');
             self::assertSame($verb, $definition->toArray()['change_verb']);
@@ -348,17 +348,19 @@ final class PlexmatchTasksTest extends TestCase
     }
 
     /**
-     * Every file of a series carries the outcome of the series' one change, so the claim of its first
-     * file holds the series' other files of the batch along with it, and no file of it is reported as
-     * changed without a claim.
+     * Removing changes the `.plexmatch` beside the videos and no video, as writing does, so it claims
+     * no file, a title-tag protection does not refuse it, and no file is reported as changed without
+     * a claim, whatever batch mode the run has, here one batch that holds two series.
      */
-    public function testRemovingHoldsEveryFileOfTheSeriesThatCarriesItsChange(): void
+    public function testRemovingClaimsNoFileAndWarnsOfNoneInAnyBatchMode(): void
     {
-        $dir = $this->createTemporaryDirectory('plexmatch-remove-claim') . '/tv/A';
-        mkdir($dir, 0o777, true);
         $paths = [];
-        foreach (['S01E01.mkv', 'S01E02.mkv', 'S01E03.mkv'] as $name) {
-            file_put_contents($paths[] = $dir . '/' . $name, $name);
+        foreach (['A', 'B'] as $series) {
+            $dir = $this->createTemporaryDirectory('plexmatch-remove-claim') . '/tv/' . $series;
+            mkdir($dir, 0o777, true);
+            foreach (['S01E01.mkv', 'S01E02.mkv'] as $name) {
+                file_put_contents($paths[] = $dir . '/' . $name, $name);
+            }
         }
         $claims = [];
         $repo = self::createStub(TaskQueueRepository::class);
@@ -386,8 +388,9 @@ final class PlexmatchTasksTest extends TestCase
 
         $this->remove()->processBatch($batch);
 
-        self::assertSame([true, true, true], $outcomes);
-        self::assertSame([[$paths[0], [$paths[1], $paths[2]]]], $claims);
+        self::assertSame([true, true, true, true], $outcomes);
+        self::assertSame(['remove ' . dirname($paths[0]), 'remove ' . dirname($paths[2])], array_map(static fn(string $call): string => str_replace('\\', '/', $call), $this->calls));
+        self::assertSame([], $claims);
         self::assertSame([], array_values(array_filter(
             $this->logger->messagesAt(LogLevel::Warning),
             static fn(string $line): bool => str_contains($line, 'without claimFileForMutation'),
@@ -420,12 +423,8 @@ final class PlexmatchTasksTest extends TestCase
         $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('#^(.*/tv/[^/]+)/#', $path, $found) === 1 ? $found[1] : '');
         $run = self::createStub(PlexmatchRun::class);
         foreach (['write', 'remove'] as $method) {
-            $run->method($method)->willReturnCallback(function (string $titlePath, ?callable $hold = null) use ($method): PlexmatchResult {
+            $run->method($method)->willReturnCallback(function (string $titlePath) use ($method): PlexmatchResult {
                 $this->calls[] = $method . ' ' . $titlePath;
-                // The run asks the task to hold the series right before its first change.
-                if ($hold !== null) {
-                    $hold();
-                }
 
                 return $this->result;
             });

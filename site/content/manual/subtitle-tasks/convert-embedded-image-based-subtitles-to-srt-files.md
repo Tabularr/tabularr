@@ -59,7 +59,7 @@ Only image-based subtitle tracks in these languages are read. Left blank, which 
 
 <!-- task:skips 38fe7369 -->
 
-A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS, VobSub, or DVB track of an MKV, MP4, or M4V file first, and a later run of this task then reads it. A track of any other video is read once {task:4c0462e8} has made it an MKV file, which its line says.
+A track tagged undetermined is left, because Tabularr does not know which model to read it with. {task:de89cee9} reads the language of a PGS, VobSub, or DVB track of an MKV, MP4, M4V, or MOV file first, and a later run of this task then reads it. A track of any other video is read once {task:4c0462e8} has made it an MKV file, which its line says.
 
 ## What overrides it
 

@@ -29,14 +29,14 @@ final class VideoContainersTest extends TestCase
     {
         self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, '.MKV'));
         self::assertTrue(VideoContainers::has(VideoContainers::REWRITE_TRACKS, 'mov'));
-        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
+        self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'MOV'));
         self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
         self::assertFalse(VideoContainers::has(VideoContainers::PREVIEW, ''));
     }
 
     public function testEachRefusalNamesItsList(): void
     {
-        self::assertSame('MKV, MP4, and M4V', VideoContainers::named(VideoContainers::EDIT_TRACKS));
+        self::assertSame('MKV, MP4, M4V, and MOV', VideoContainers::named(VideoContainers::EDIT_TRACKS));
         self::assertStringContainsString(VideoContainers::named(VideoContainers::EDIT_TRACKS), SubtitleApplyGates::TRACK_EDIT_CONTAINER);
         self::assertStringContainsString(str_replace(', and ', ', or ', VideoContainers::named(VideoContainers::REWRITE_TRACKS)), SubtitleActionRules::CONTAINER_NOT_REWRITABLE);
         self::assertStringContainsString(str_replace(' and ', ' or ', VideoContainers::named(VideoContainers::EMBED_INTO)), SubtitleActionRules::EMBED_CONTAINER);
@@ -76,15 +76,16 @@ final class VideoContainersTest extends TestCase
     /**
      * Embed Subtitles takes an M4V, checked with FFmpeg and read back with MediaInfo on a lab guest. A
      * MOV stays out of Embed Subtitles, because FFmpeg warns that QuickTime may not play a MOV with an
-     * embedded subtitle, and out of Edit Tracks, because FFmpeg's MOV muxer drops most languages and
-     * the Commentary flag.
+     * embedded subtitle. Edit Tracks takes a MOV, whose muxer keeps the languages of QuickTime's own
+     * table and none of four flags, which MovTrackLimits says, and is one of the MP4 family.
      */
-    public function testEmbedTakesAnM4vAndNeitherTakesAMov(): void
+    public function testEmbedTakesAnM4vAndEditTracksTakesAMov(): void
     {
         self::assertTrue(VideoContainers::has(VideoContainers::EMBED_INTO, 'm4v'));
         self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
-        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
-        self::assertSame(['mp4', 'm4v'], VideoContainers::editedByFfmpeg());
+        self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
+        self::assertSame(['mp4', 'm4v', 'mov'], VideoContainers::editedByFfmpeg());
+        self::assertSame([], array_diff(VideoContainers::QUICKTIME_LANGUAGES, VideoContainers::MP4_FAMILY), 'A container that keeps QuickTime\'s languages is one of the MP4 family.');
         self::assertSame([], array_diff(VideoContainers::EDIT_TRACKS, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Edit Tracks writes a container mkvpropedit or the MP4 family muxers write.');
         self::assertSame([], array_diff(VideoContainers::EMBED_INTO, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Embed Subtitles writes a container mkvmerge or the MP4 family muxers write.');
     }

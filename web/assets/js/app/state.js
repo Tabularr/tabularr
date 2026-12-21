@@ -33,6 +33,15 @@ const _fallback = {
      */
     editedByFfmpeg: [],
     /**
+     * What a MOV cannot hold of a track edit, as
+     * `App\MediaProcessing\Pipeline\Services\MovTrackLimits::forBrowser()` states it on the page:
+     * the containers it concerns, the language tags a MOV holds, what each tag it does not hold is
+     * called, and what each flag it cannot hold is called.
+     *
+     * @type {{containers: string[], held: string[], unheld: Object<string, string>, flags: Object<string, string>}}
+     */
+    movTrackLimits: {containers: [], held: [], unheld: {}, flags: {}},
+    /**
      * The metadata sources this install can reach, as the server states them in
      * App\Config\Registry\ProviderAvailability. The scan menus filter their
      * provider entries on it.
