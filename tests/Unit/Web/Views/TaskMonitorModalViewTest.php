@@ -693,7 +693,10 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /** @param list<string> $paths */
-    /** @param array<string, int> $counts The job's own result columns, such as `result_evaluated`. */
+    /**
+     * @param list<string> $paths
+     * @param array<string, int> $counts The job's own result columns, such as `result_evaluated`.
+     */
     private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file', bool $runAgain = false, array $counts = []): TaskJob
     {
         return self::assertSucceeded(TaskJob::fromRow($counts + [

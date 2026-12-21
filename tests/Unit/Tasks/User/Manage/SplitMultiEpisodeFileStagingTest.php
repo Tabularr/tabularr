@@ -720,7 +720,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         self::assertTrue($outcome->isStaged());
         self::assertSame(1326.042, $outcome->stagedFiles[1]->startSeconds);
-        $texts = array_map(static fn($detail): string => $detail->text, $outcome->report?->details ?? []);
+        $texts = array_map(static fn($detail): string => $detail->text, $outcome->report->details ?? []);
         self::assertContains('Cut at 22:06.0, at the first keyframe after 22:05.4, where you set the cut.', $texts);
         self::assertNotContains('Cut at 22:05.4, where you set the cut.', $texts);
     }
@@ -753,7 +753,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
 
         $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
 
-        self::assertContains('Cut at 22:05.4, where you set the cut.', array_map(static fn($detail): string => $detail->text, $outcome->report?->details ?? []));
+        self::assertContains('Cut at 22:05.4, where you set the cut.', array_map(static fn($detail): string => $detail->text, $outcome->report->details ?? []));
     }
 
     /** A person's cut too near the end leaves a part shorter than a minute, so the file is not split. */
