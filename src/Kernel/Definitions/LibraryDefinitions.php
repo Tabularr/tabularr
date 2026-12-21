@@ -190,7 +190,10 @@ final class LibraryDefinitions
             \App\Library\Scanner\ScanChangeAbsorber::class => autowire()
                 ->constructorParameter('nfoReadPass', get(\App\Nfo\Scan\NfoReadPass::class))
                 ->constructorParameter('emptiedTitleHandover', get(\App\Library\Identity\EmptiedTitleHandover::class)),
+            \App\Library\Identity\MediaIdentityRepository::class => autowire()
+                ->constructorParameter('goneFromTheDisk', get(\App\Library\Identity\PathsGoneFromTheDisk::class)),
             ScannedFilePipeline::class => autowire()
+                ->constructorParameter('goneFromTheDisk', get(\App\Library\Identity\PathsGoneFromTheDisk::class))
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('nfoWalkFactory', get(\App\Nfo\Scan\NfoWalkFactory::class))
                 ->constructorParameter('firstScans', get(\App\Library\Libraries\LibraryFirstScans::class))

@@ -7,11 +7,17 @@ namespace Tests\Unit\Tasks\User\Manage;
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\ConsoleSink;
+use App\Core\Logging\LogClock;
+use App\Core\Logging\Logger;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Logging\LogThreshold;
+use App\Core\Logging\TaskLogCapture;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\StringUtils;
 use App\Library\Files\MediaFileRepository;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\OwedSidecarMoveRepository;
@@ -25,6 +31,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleNameParser;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Models\BatchContext;
+use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\StoppedRunLists;
 use App\Tasks\Batch\Processors\StoppedRunRecord;
 use App\Tasks\Batch\Processors\StoppedSidecarMoves;
@@ -35,6 +42,7 @@ use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Logging\BatchLogPresenter;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
@@ -42,13 +50,17 @@ use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use App\Tasks\User\Rename\MoveBackPlan;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameUndoLauncher;
+use App\Tasks\User\Rename\SpecialCharacterOptions;
+use App\Tasks\User\Rename\StripSpecialCharacters;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FormerNamesShowingFileTransfer;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\MediaManager\RecordingFileRecords;
+use Tests\Support\RunOptionsFactory;
 use Tests\Support\Tasks\CreatesMigratedJobDatabase;
 
 /**
@@ -171,16 +183,25 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             return Result::successWithArray(['job_id' => self::UNDO_JOB]);
         });
         $registry = new TaskRegistry();
+        $jobs = new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), $registry);
+        $files = new MediaFileRepository($this->library, $this->logger, new SqliteRunnerFactory());
         $undo = (new RenameUndoLauncher(
-            new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), $registry),
+            $jobs,
             $this->results,
-            new MediaFileRepository($this->library, $this->logger, new SqliteRunnerFactory()),
+            $files,
             $handler,
             new ResultHandler($this->logger),
             $this->logger,
             $registry,
-            $libraryRows,
-            new TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), new ResultHandler($this->logger)),
+            new MoveBackPlan(
+                $this->results,
+                $files,
+                $libraryRows,
+                new TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), new ResultHandler($this->logger)),
+                new ResultHandler($this->logger),
+                $this->logger,
+                $jobs,
+            ),
         ))->launch(self::STOPPED_JOB);
         self::assertTrue($undo->isSuccess(), $undo->getMessage());
         $plan = $launched['plan'] ?? null;
@@ -190,6 +211,122 @@ final class UndoAfterAStoppedRenameTest extends TestCase
         $this->runTheUndo($plan);
 
         self::assertSame(['Show - S01E01 Old.en.srt', 'Show - S01E01 Old.mkv'], $this->names());
+    }
+
+    /**
+     * Replace Special Characters renamed a video and cleaned its subtitle's ending too, and its worker was
+     * killed as the step returned, before the batch wrote anything after it. The subtitle's move was written
+     * into the run's list with the video's before the video moved, so Finish Stopped Renames has the library
+     * follow the subtitle, whose old name it could not tell from its new one, and the Undo of the stopped
+     * run gives both files their old names back.
+     */
+    public function testAKilledRunThatCleanedASubtitlesEndingIsUndoneWhole(): void
+    {
+        $this->files(['Café♥.mkv', 'Café♥.en★.srt']);
+        $this->db->exec("UPDATE jobs SET task_key = '" . \Tests\Support\Tasks\TaskKeys::of(StripSpecialCharacters::class) . "' WHERE id = " . self::STOPPED_JOB);
+        $this->db->exec("INSERT INTO media_titles (id, title, title_path, created_at, updated_at) VALUES (1, 'Café', '" . \SQLite3::escapeString($this->folder) . "', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        $this->db->exec("INSERT INTO media_items (id, media_title_id, created_at, updated_at) VALUES (10, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        foreach (['Café♥.mkv', 'Café♥.en★.srt'] as $name) {
+            $this->db->exec(sprintf(
+                "INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (10, '%s', '%s', '%s', %d, %d, '2026-01-01 00:00:00')",
+                \SQLite3::escapeString($this->folder . '/' . $name),
+                \SQLite3::escapeString($name),
+                pathinfo($name, PATHINFO_EXTENSION),
+                filesize($this->folder . '/' . $name),
+                filemtime($this->folder . '/' . $name),
+            ));
+        }
+        $runs = \Tests\Support\Library\OwedRenameRunsFactory::over($this->library);
+        self::assertTrue($runs->write(self::STOPPED_JOB, new ProcessIdentity(0, ''), 1_800_000_000)->isSuccess());
+
+        $this->runUntilKilled($this->folder . '/Café♥.mkv');
+        self::assertSame(['Cafe_.en_.srt', 'Cafe_.mkv'], $this->names(), 'the run renamed both files before it was killed');
+        $listed = $this->results->findGroupValues(self::STOPPED_JOB, RenameMoveList::GROUP_KEY);
+        self::assertTrue($listed->isSuccess());
+        self::assertContains($this->folder . '/Café♥.en★.srt', array_column(RenameMoveList::fromGroupValues($listed->getValue()), 'old_path'), 'the subtitle is in the list for Undo');
+
+        $libraryRows = $this->stoppedMoveLibraryRows($this->library, $this->logger, $this->folder);
+        self::stoppedRenames($this->owed, results: $this->results, libraryRows: $libraryRows, logger: $this->logger, runLists: new StoppedRunLists(
+            $runs,
+            $this->results,
+            $libraryRows,
+            $this->runRecord(),
+            self::stoppedFolders(),
+            $this->sidecarFiles(),
+            new ResultHandler($this->logger),
+            $this->logger,
+        ))->finish(5, dueOnly: true);
+        self::assertSame([$this->folder . '/Cafe_.en_.srt', $this->folder . '/Cafe_.mkv'], $this->liveFilePaths(), 'the library follows both files');
+
+        $this->runTheUndo($this->launchedUndo($libraryRows));
+
+        self::assertSame(['Café♥.en★.srt', 'Café♥.mkv'], $this->names());
+    }
+
+    /**
+     * Runs Replace Special Characters on the video as a batch of the stopped run does, and stops it as a
+     * killed worker stops, when its step returns, so nothing the batch writes after the step is written.
+     */
+    private function runUntilKilled(string $video): void
+    {
+        $config = self::createStub(Config::class);
+        $runOptions = self::createStub(RunOptions::class);
+        $config->method('runOptions')->willReturn($runOptions);
+        $config->method('getStringSetting')->willReturnArgument(1);
+        $options = new TaskRunOptions();
+        $options->initialize(['transliterate_accents' => true]);
+        $task = new StripSpecialCharacters(
+            $config,
+            $this->logger,
+            new ResultHandler($this->logger),
+            $this->sidecarFiles(),
+            new SpecialCharacterOptions($options, new StringUtils($this->logger), $this->logger),
+            new BatchLogPresenter(new Logger(LogThreshold::Silent, LogThreshold::Silent, new LogClock($config), 'test', 0, new ConsoleSink(RunOptionsFactory::with(['formatting' => false]), false), [], new TaskLogCapture()), self::createStub(ProcessState::class)),
+            FileTransferFactory::sameDevice(),
+            $options,
+            FileTransferFactory::renamedNameFitter(),
+            new RecordingFileRecords(),
+        );
+        $batch = new BatchContext([new TaskRunFile($video)]);
+        $batch->setResultRecorder(new TaskResultRecorder($this->results, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), self::STOPPED_JOB));
+        (new \ReflectionProperty(\App\Tasks\Batch\Processors\AbstractBatchProcessor::class, 'currentBatch'))->setValue($task, $batch);
+
+        $result = $task->processItem(new TaskRunFile($video));
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    /**
+     * The plan of the Undo of the stopped run, launched from its list as a person launches it.
+     *
+     * @return array<string, mixed>
+     */
+    private function launchedUndo(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows $libraryRows): array
+    {
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $request) use (&$launched): Result {
+            $launched = $request;
+
+            return Result::successWithArray(['job_id' => self::UNDO_JOB]);
+        });
+        $registry = new TaskRegistry();
+        $jobs = new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), $registry);
+        $files = new MediaFileRepository($this->library, $this->logger, new SqliteRunnerFactory());
+        $undo = (new RenameUndoLauncher($jobs, $this->results, $files, $handler, new ResultHandler($this->logger), $this->logger, $registry, new MoveBackPlan(
+            $this->results,
+            $files,
+            $libraryRows,
+            new TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), new ResultHandler($this->logger)),
+            new ResultHandler($this->logger),
+            $this->logger,
+            $jobs,
+        )))->launch(self::STOPPED_JOB);
+        self::assertTrue($undo->isSuccess(), $undo->getMessage());
+        $plan = $launched['plan'] ?? null;
+        self::assertIsArray($plan);
+
+        /** @var array<string, mixed> $plan */
+        return $plan;
     }
 
     /** A share shows the video at its old name for a minute after the rename was killed, and the Undo gives it that name. */

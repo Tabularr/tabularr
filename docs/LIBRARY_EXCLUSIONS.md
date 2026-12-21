@@ -232,7 +232,7 @@ through `LibraryStatisticsCache::markAllStale()` and starts nothing. The library
 the old numbers as stale and recalculates them on its next visit.
 
 Servarr and the media servers need no SQL twin. They are driven by remote records, and both
-resolve a local file through one choke point (`ServarrSyncService::syncFiles()` and
+resolve a local file through one choke point (`ServarrFileSync::syncFiles()` and
 `MediaServerTargetRepository::resolveFileTarget()`), where the check costs one in-memory
 string test per remote file.
 
@@ -376,7 +376,7 @@ The rules that keep a group a name rather than a copy:
 | Tier A retirement of indexed rows | `App\Library\Scanner\ScannedFilePipeline::retireExcludedPaths()` |
 | Tier B in SQL, for the gap fill, the statistics, and the MediaInfo filter | `App\Library\Exclusions\EnrichmentScopePredicate` |
 | Tier B on every populate route | `App\MediaInfo\Services\MediaInfoService::dropEnrichmentSuppressed()` |
-| Tier B for Servarr / media servers | `ServarrSyncService::syncFiles()`, `MediaServerTargetRepository::resolveFileTarget()` |
+| Tier B for Servarr / media servers | `ServarrFileSync::syncFiles()`, `MediaServerTargetRepository::resolveFileTarget()` |
 | Extension groups | `App\Library\Extensions\ExtensionGroupDefaults`, `ExtensionGroupService` |
 
 ## Enforced by

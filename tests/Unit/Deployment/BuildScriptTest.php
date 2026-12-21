@@ -114,7 +114,7 @@ final class BuildScriptTest extends TestCase
 
     /**
      * Without the arm64 runtime, the release's check says in one sentence that the arm64 image and
-     * its runtime's sources need GitHub's arm64 runner, before anything is built, and the run builds the
+     * its runtime's sources need a Mac with Apple silicon, before anything is built, and the run builds the
      * rest. It names the Mac app and its disk image, which only a Mac makes, as still missing.
      */
     public function testTheReleaseSaysWhatThisPcCannotBuildBeforeItBuilds(): void
@@ -123,7 +123,7 @@ final class BuildScriptTest extends TestCase
         $run = $this->runScript(['-Target', 'release', '-CheckOnly'], '');
 
         $sentence = $this->lineWith($run['output'], 'frankenphp-linux-aarch64');
-        self::assertStringContainsString("GitHub's arm64 runner", $sentence);
+        self::assertStringContainsString('a Mac with Apple silicon builds in an arm64 Linux virtual machine', $sentence);
         self::assertStringEndsWith('.', $sentence);
         self::assertSame(0, substr_count(rtrim($sentence, '.'), '. '), 'The arm64 runtime is named in more than one sentence: ' . $sentence);
         self::assertLessThan(
@@ -142,7 +142,7 @@ final class BuildScriptTest extends TestCase
 
     /**
      * With the arm64 runtime and its sources copied in, the release builds both images and says
-     * nothing about GitHub's arm64 runner.
+     * nothing about the Mac that builds the arm64 runtime.
      */
     public function testWithTheArm64RuntimeTheReleaseBuildsBothImages(): void
     {
@@ -159,7 +159,7 @@ final class BuildScriptTest extends TestCase
             . 'the RPM package, the Arch package, the macOS server tarball, and the amd64 and arm64 container images.',
             $run['output'],
         );
-        self::assertStringNotContainsString("GitHub's arm64 runner", $run['output']);
+        self::assertStringNotContainsString('in an arm64 Linux virtual machine', $run['output']);
     }
 
     /**
@@ -218,7 +218,7 @@ final class BuildScriptTest extends TestCase
         self::assertSame(1, $run['exit'], $run['output']);
         self::assertStringContainsString('Cannot build yet', $run['output']);
         $sentence = $this->lineWith($run['output'], 'frankenphp-linux-aarch64');
-        self::assertStringContainsString("GitHub's arm64 runner", $sentence);
+        self::assertStringContainsString('a Mac with Apple silicon builds in an arm64 Linux virtual machine', $sentence);
         self::assertSame(0, substr_count(rtrim($sentence, '.'), '. '), 'The arm64 runtime is named in more than one sentence: ' . $sentence);
         self::assertCount(1, preg_grep('/frankenphp-linux-aarch64/', explode("\n", $run['output'])) ?: [], 'The arm64 runtime is named on more than one line.');
     }

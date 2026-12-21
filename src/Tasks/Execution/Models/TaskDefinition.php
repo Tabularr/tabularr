@@ -448,6 +448,16 @@ class TaskDefinition
     }
 
     /**
+     * Whether the task moves or renames the files it is given, as against one that only removes
+     * them, whose finished run asks connections about what it removed rather than about where files
+     * went.
+     */
+    public function movesOrRenamesFiles(): bool
+    {
+        return $this->movesFiles || $this->renamesOnly;
+    }
+
+    /**
      * Whether a run of the task never starts ahead of an earlier run that waits on the same files,
      * also once that run gave up its turn, as {@see \App\Tasks\Execution\QueuedJobGate} says.
      */

@@ -41,6 +41,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ServarrSyncGraph;
 
 /** Verifies shared track-file responses through both real file clients. */
 final class LidarrTrackFileReuseTest extends TestCase
@@ -370,7 +371,7 @@ final class LidarrTrackFileReuseTest extends TestCase
             $logger,
             self::createStub(LidarrAlbumClient::class),
         );
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $logger,
             $contexts,
             $bulk,

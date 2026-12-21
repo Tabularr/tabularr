@@ -21,6 +21,12 @@ use App\Library\Files\MediaFileScopeRepository;
  * it, is away too, because the scan's pre-flight refuses both. That covers a share mounted by
  * hand on the library path itself, which no record holds, and a disk that took its drive letter
  * or its folder with it when it was removed.
+ *
+ * A missing work folder is gone rather than away when no file is indexed under it and the
+ * nearest folder above it that is there opens, because then a person or an undo took the folder
+ * away from a disk that answers, and nothing under it is lost by reading it as gone. A move into it
+ * then makes its folders, as a move outside every work folder does. A missing work folder that files
+ * are indexed under stays away, because the disk it was on may have been removed with it.
  */
 final class AwayStorage implements AwayShares
 {
@@ -43,13 +49,13 @@ final class AwayStorage implements AwayShares
             if (ConfiguredMounts::deepestCovering($away, $path) !== null) {
                 continue;
             }
-            $owner = $this->libraries->findLibraryOrWorkFolderPathForPath($path);
+            $owner = $this->libraries->findLibraryForPath($path);
             if ($owner === null) {
                 continue;
             }
-            $root = PathNormalizer::normalize($owner->path);
+            $root = PathNormalizer::normalize($owner[1]->path);
             if (!array_key_exists($root, $judged)) {
-                $judged[$root] = $this->isAway($root);
+                $judged[$root] = $this->isAway($root, $owner[0]->isWorkFolder());
                 if ($judged[$root]) {
                     $away[] = $root;
                 }
@@ -60,21 +66,58 @@ final class AwayStorage implements AwayShares
     }
 
     /**
-     * Whether a library folder is missing, or lists nothing while files are indexed under it.
-     * A failed read of the index keeps the folder away, which keeps its files unjudged.
+     * Whether a library or work folder is missing, or lists nothing while files are indexed under
+     * it, except a missing work folder that {@see isGoneWorkFolder()} reads as gone. A failed read
+     * of the index keeps the folder away, which keeps its files unjudged.
      */
-    private function isAway(string $root): bool
+    private function isAway(string $root, bool $isWorkFolder): bool
     {
         $php = WindowsLongPath::forPhp($root);
         if (!is_dir($php)) {
-            return true;
+            return !$isWorkFolder || !$this->isGoneWorkFolder($root);
         }
         if (!self::isEmptyFolder($php)) {
             return false;
         }
+
+        return $this->holdsIndexedFiles($root);
+    }
+
+    /** Whether a missing work folder has no file indexed under it and the nearest folder above it that is there opens. */
+    private function isGoneWorkFolder(string $root): bool
+    {
+        if ($this->holdsIndexedFiles($root)) {
+            return false;
+        }
+        $folder = $root;
+        while (($parent = PathNormalizer::normalize(dirname($folder))) !== '' && $parent !== $folder) {
+            $folder = $parent;
+            $php = WindowsLongPath::forPhp($folder);
+            if (is_dir($php)) {
+                return self::opens($php);
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether files are indexed under the folder, which a failed read of the index answers yes to. */
+    private function holdsIndexedFiles(string $root): bool
+    {
         $indexed = $this->files->hasLiveFilesUnderPath($root);
 
         return $indexed->isFailure() || $indexed->getValue() === true;
+    }
+
+    private static function opens(string $folder): bool
+    {
+        $handle = @opendir($folder);
+        if ($handle === false) {
+            return false;
+        }
+        closedir($handle);
+
+        return true;
     }
 
     /** Whether a folder opens and lists nothing. One that will not open is not empty. */

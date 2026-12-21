@@ -161,6 +161,57 @@ final class RunFolderHoldTest extends TestCase
         self::assertNull($this->hold->finishedTitle('/tv/Moved'));
     }
 
+    /**
+     * Each move of a run whose task moves or renames files reaches the notifier before the disk
+     * changes, with whether Sonarr or Radarr makes it, and a run that copies tells it nothing.
+     */
+    public function testAMoveReachesTheNotifierBeforeTheDiskChanges(): void
+    {
+        $notifier = $this->createMock(\App\MediaServer\Notify\MediaServerNotifier::class);
+        $notifier->expects(self::exactly(2))->method('movingFiles')->willReturnCallback(static function (string $source, string $destination, bool $isFolder, bool $byMediaManager): void {
+            self::assertContains([$source, $destination, $isFolder, $byMediaManager], [
+                ['/tv/Show/e1.mkv', '/anime/Show/e1.mkv', false, false],
+                ['/tv/Other', '/anime/Other', true, true],
+            ]);
+        });
+        $titles = self::createStub(TitlePathResolver::class);
+        $titles->method('getTitlePath')->willReturn('');
+        $hold = new RunFolderHold($this->folders, $titles, new ResultHandler(self::createStub(LoggerInterface::class)), $notifier);
+        foreach ([41 => true, 42 => false] as $job => $tells) {
+            $definition = $this->registry->get(RowCast::string($this->db->querySingle('SELECT task_key FROM jobs WHERE id = ' . $job)));
+            self::assertNotNull($definition);
+            $hold->begin($job, $definition);
+            $hold->beforeFileMove('/tv/Show/e1.mkv', '/anime/Show/e1.mkv');
+            $hold->beforeFileMove(null, '/anime/Show/e2.mkv');
+            $hold->beforeFolderMove('/tv/Other', '/anime/Other', byMediaManager: true);
+            $hold->end();
+            $hold->beforeFileMove('/tv/Late/e1.mkv', '/anime/Late/e1.mkv');
+        }
+    }
+
+    /**
+     * The moves a batch writes down ahead reach the notifier once, for a run whose task moves files, and
+     * hold no folder, because each file holds its own as it moves.
+     */
+    public function testTheMovesOfABatchReachTheNotifierOnceAndHoldNothing(): void
+    {
+        $moves = [['/tv/Show/e1.mkv', '/anime/Show/e1.mkv'], ['/tv/Show/e2.mkv', '/anime/Show/e2.mkv']];
+        $notifier = $this->createMock(\App\MediaServer\Notify\MediaServerNotifier::class);
+        $notifier->expects(self::once())->method('movingFilesAhead')->with($moves);
+        $titles = self::createStub(TitlePathResolver::class);
+        $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('~^/(?:tv|anime)/[^/]+(?=/)~', $path, $found) === 1 ? $found[0] : '');
+        $hold = new RunFolderHold($this->folders, $titles, new ResultHandler(self::createStub(LoggerInterface::class)), $notifier);
+        foreach ([41, 42] as $job) {
+            $definition = $this->registry->get(RowCast::string($this->db->querySingle('SELECT task_key FROM jobs WHERE id = ' . $job)));
+            self::assertNotNull($definition);
+            $hold->begin($job, $definition);
+            $hold->beforeFileMovesAhead($moves);
+            self::assertNull($this->left('/tv/Show/e3.mkv'), 'no folder is held');
+            $hold->end();
+        }
+        $hold->beforeFileMovesAhead($moves);
+    }
+
     private function begin(int $job): void
     {
         $definition = $this->registry->get(RowCast::string($this->db->querySingle('SELECT task_key FROM jobs WHERE id = ' . $job)));

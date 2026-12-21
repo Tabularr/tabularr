@@ -872,6 +872,50 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         self::assertSame(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
     }
 
+    /**
+     * A server that takes a mark three seconds after it answered the write, as one behind a slow disk
+     * or a proxy does, shows it at a read after the first. The mark is put back, and the run says no
+     * mark failed.
+     */
+    public function testAMarkTheServerTakesLaterThanTheFirstReadIsPutBack(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $this->server->mark('1', '5102', new WatchState(true, 2));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->late = ['5102'];
+        $this->onWait = function (): void {
+            if ($this->waitedUs >= 3_000_000) {
+                $this->server->catchUp();
+            }
+        };
+
+        $report = $this->restore($save);
+
+        self::assertSame([2, 0], [$report->total('changed'), $report->total('failed')]);
+        self::assertGreaterThanOrEqual(3_000_000, $this->waitedUs);
+        self::assertLessThan(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS * 1000, $this->waitedUs, 'The run stops waiting once every mark holds.');
+    }
+
+    /**
+     * The marks of every account that differ are read again together once the run wrote them all, so
+     * two accounts wait as long as one.
+     */
+    public function testTheMarksOfEveryAccountThatDifferAreReadAgainAfterOneWait(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $this->server->mark('2', '5102', new WatchState(true, 1));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->late = ['5101', '5102'];
+        $this->onWait = $this->server->catchUp(...);
+
+        $report = $this->restore($save);
+
+        self::assertSame([2, 0], [$report->total('changed'), $report->total('failed')]);
+        self::assertSame(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+    }
+
     public function testAnAccountWhoseMarksAllReadBackRightWaitsForNothing(): void
     {
         $this->server->mark('1', '5101', new WatchState(true, 1));
@@ -882,8 +926,12 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         self::assertSame(0, $this->waitedUs);
     }
 
-    /** The marks of an account are written in batches, and what is cleared after them in batches of its own. */
-    public function testAServerThatKeepsNoMarkIsWaitedForOnceForEachAccount(): void
+    /**
+     * The marks of an account are written in batches, and what is cleared after them in batches of its
+     * own. The run waits for the marks of every account at once, as long as a server may take to show
+     * a mark, and says then that the server did not take them.
+     */
+    public function testAServerThatKeepsNoMarkIsWaitedForOnceForTheRun(): void
     {
         $marks = SettingsRegistry::WATCH_HISTORY_RESTORE_BATCH_SIZE + 2;
         for ($episode = 1; $episode <= $marks; $episode++) {
@@ -898,7 +946,7 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         $report = $this->restore($save, new WatchRestoreRequest(exact: true));
 
         self::assertSame(2 * $marks + 1, $report->total('failed'));
-        self::assertSame(2 * SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+        self::assertSame(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS * 1000, $this->waitedUs);
     }
 
     public function testACanceledRunIsNotKeptWaitingForAMarkThatDiffers(): void

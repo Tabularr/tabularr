@@ -29,7 +29,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
  *
  * An artist is a hypothesis and `trackfile.path` is the verdict, and that is the contract
  * every edit here preserves. Downstream,
- * {@see \App\Connections\Servarr\Services\ServarrSyncService::syncLidarrArtists()} joins a Lidarr album
+ * {@see \App\Connections\Servarr\Sync\LidarrSyncAdapter::syncLidarrArtists()} joins a Lidarr album
  * to a local media_title by exact normalized path equality on `trackfile.path`, so a wrongly
  * nominated artist produces no match rather than a wrong decoration. That is what makes it
  * safe for this class to return a candidate set rather than a single winner, because

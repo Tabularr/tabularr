@@ -106,7 +106,7 @@ final class OwnWritesTest extends LibraryMutationDatabaseTest
         // index, because a read of it is a read of media_files. The trigger that keeps the oldest
         // modified time of a file's earlier versions may write that time, and the trigger that dates
         // a title by its files may write the title, and the change journal with it.
-        self::assertSame(['main.media_files', 'main.fts5_search_file_names', 'main.media_file_first_mtimes', 'main.media_titles', 'main.media_changes'], $this->probe()->writtenBy(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/x', 'x', 'x', 1, 1, 'now')"]));
+        self::assertSame(['main.media_files', 'main.media_item_live_files', 'main.fts5_search_file_names', 'main.media_file_first_mtimes', 'main.media_titles', 'main.media_changes'], $this->probe()->writtenBy(["INSERT INTO media_files (file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES ('/x', 'x', 'x', 1, 1, 'now')"]));
         self::assertSame([], $this->probe()->writtenBy(['SELECT COUNT(*) FROM media_files', 'CREATE TEMP TABLE IF NOT EXISTS t (n INTEGER)']), 'A read and a TEMP table write no counted table.');
         self::assertNull($this->probe()->writtenBy(['CREATE TABLE elsewhere (n INTEGER)']), 'A change of the schema writes what SQLite cannot say.');
     }
