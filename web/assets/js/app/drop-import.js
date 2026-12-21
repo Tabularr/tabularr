@@ -27,7 +27,7 @@ import {extractErrorMessage, isolate, isolatePath} from "app/core";
 import {countText} from "app/count-formatter";
 import {confirmAsk} from "app/confirm";
 import {postJson} from "app/csrf";
-import {detailWithRows, TRIGGER_BODY_HEADER} from "app/htmx-trigger-body";
+import {detailWithRows, TRIGGER_BODY_HEADER} from "app/htmx-json-body";
 import {forDisplay} from "app/client-paths";
 import {refreshMediaTable} from "app/filters";
 // A drop belongs to the window it landed on and to no other. The listener below covers it.
@@ -1002,7 +1002,7 @@ async function submitInternal(url, launch, destinationPath) {
 
         const event = parsed?.["ctx:pathMoved"] ? "ctx:pathMoved" : "ctx:pathCopied";
         const run = parsed?.[event] ?? {};
-        // The files and folders a move acts on come in the body, which app/htmx-trigger-body
+        // The files and folders a move acts on come in the body, which app/htmx-json-body
         // describes.
         const names = response.headers.get(TRIGGER_BODY_HEADER);
         const detail = names ? detailWithRows(event, run, names, await response.text()) : run;

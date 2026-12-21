@@ -962,7 +962,7 @@ step. `MediaPageRequestBudgetTest` holds the files a page fetches before it runs
   browser refuses one past 256 KB. `JsonResponseHeader::withRowsInBody()` writes such an answer:
   its `HX-Trigger-After-Swap` names the event with only what does not grow with the rows, such
   as the job ID and a count, its body holds the lists as JSON keyed by event, and its
-  `X-Trigger-Body` header names those events. `app/htmx-trigger-body` adds the rows to each
+  `X-Trigger-Body` header names those events. `app/htmx-json-body` adds the rows to each
   event's detail before any listener reads it and swaps nothing from the body, and a caller
   that posts with `fetch` reads them with `detailWithRows()`. Bulk Rename, Move to Folder, Move
   to Trash, and the save of Metadata Choices answer this way.

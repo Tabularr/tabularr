@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
-import {detailWithRows, installHtmxTriggerBody, rowsOfAnswer, TRIGGER_BODY_HEADER} from '../../web/assets/js/app/htmx-trigger-body.js';
+import {detailWithRows, installHtmxTriggerBody, rowsOfAnswer, TRIGGER_BODY_HEADER} from '../../web/assets/js/app/htmx-json-body.js';
 
 /** The `htmx:beforeSwap` HTMX raises for an answer with these headers and this body. */
 function beforeSwap(headers, body) {
@@ -20,7 +20,7 @@ function fire(name, run) {
     return event;
 }
 
-describe('htmx-trigger-body', () => {
+describe('htmx-json-body answers', () => {
     beforeAll(() => {
         document.body.innerHTML = '<div id="anchor"></div>';
         installHtmxTriggerBody(document);

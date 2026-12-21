@@ -13,7 +13,7 @@ use App\Core\Utils\Json;
 final class JsonResponseHeader
 {
     /**
-     * Names the events whose rows an answer carries in its body, which app/htmx-trigger-body adds
+     * Names the events whose rows an answer carries in its body, which app/htmx-json-body adds
      * to each event's detail before any listener reads it.
      */
     public const string BODY_HEADER = 'X-Trigger-Body';

@@ -72,6 +72,7 @@ final class JsonResponseHeaderTest extends TestCase
         self::assertSame($one->getHeaders(), $many->getHeaders(), 'Every header is the same for one file and for 5,000.');
         self::assertSame('ctx:filesRenamed', $many->getHeaders()[JsonResponseHeader::BODY_HEADER]);
         self::assertStringStartsWith('application/json', $many->getHeaders()['Content-Type']);
+        /** @var array{'ctx:filesRenamed': array{fileIds: list<int>, renamed: list<array{fileId: int, newFilename: string}>}} $body */
         $body = json_decode($many->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($body);
         self::assertSame(range(1, 5000), $body['ctx:filesRenamed']['fileIds']);

@@ -10,7 +10,7 @@ use PHPUnit\Framework\Assert;
 
 /**
  * Reads an answer's event as the page reads it, with the run from the header and the rows from
- * the body, which app/htmx-trigger-body puts together before any listener runs.
+ * the body, which app/htmx-json-body puts together before any listener runs.
  */
 trait ReadsTriggerRows
 {
