@@ -2677,14 +2677,21 @@ A scan walks each piece of its folders before it writes the new files of that pi
 of the piece that the walk did not find are known before any of them. The scan records their paths in
 `PathsGoneFromTheDisk` for the length of its walk, and `MediaIdentityRepository::lineOf()` reads them
 with the count of live files each line holds, `media_item_live_files`, rather than asking the disk
-about each live file of a place. A new file of an episode whose old file is gone then continues the
-old file's line, as an upgrade does, and a new copy of an episode whose every copy is still there gets
-a line of its own after one read of the place's lines, however many copies the place holds. The record
-is emptied when the walk ends, however it ends.
+about each live file of a place. A path the walk did not list is not always a file that is gone, because
+a file outside every library, in a work folder, or excluded from the walk is still there and the scan
+keeps its row live, so lineOf asks the disk about the recorded files of a line before it gives that
+line to a new file, as the scan's end asks about each missing file. The rows the scan keeps without
+asking the disk, beneath a folder the walk could not open, a linked folder whose target is gone, and a
+share that is away or silent, are not recorded, so no line of theirs is given away and nothing is asked
+on a share that does not answer. A new file of an episode whose old file is gone then continues the old
+file's line, as an upgrade does, and a new copy of an episode whose every copy the walk listed gets a
+line of its own after one read of the place's lines, however many copies the place holds. The record is
+emptied when the walk ends, however it ends.
 
 It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it reads nothing a scan did not
-read, because the walk and the piece's live rows are read already, and it marks nothing earlier,
-because the gone files are still marked at the scan's end.
+read, because the walk and the piece's live rows are read already, it asks the disk only about a file
+the scan's end asks about too, and it marks nothing earlier, because the gone files are still marked at
+the scan's end.
 
 ## A scan leaves a running move alone
 
