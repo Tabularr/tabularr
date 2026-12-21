@@ -113,6 +113,39 @@ final class FileTransferFactory
     }
 
     /**
+     * The plain engine, which tells `$onMove` the source and destination of each rename and move before it
+     * makes it, so a test stops a run there with an exception, as a worker that is killed stops.
+     *
+     * @param \Closure(string, string): void $onMove
+     */
+    public static function beforeEachMove(\Closure $onMove): FileTransfer
+    {
+        return new class ($onMove, self::device(true), self::config(), self::tempFiles(), self::inheritedPermissions()) extends FileTransfer {
+            /** @param \Closure(string, string): void $onMove */
+            public function __construct(private readonly \Closure $onMove, DeviceIdentity $device, Config $config, TempFileRegistry $tempFiles, InheritedPermissions $permissions)
+            {
+                parent::__construct($device, new FrozenClock(), FileTransferFactory::silentLogger(), $config, $tempFiles, FixedWritePolicy::readAndWrite(), $permissions, new DirectoryMaker());
+            }
+
+            #[\Override]
+            public function move(string $source, string $destination, TransferOptions $options): Result
+            {
+                ($this->onMove)($source, $destination);
+
+                return parent::move($source, $destination, $options);
+            }
+
+            #[\Override]
+            public function rename(string $source, string $destination): Result
+            {
+                ($this->onMove)($source, $destination);
+
+                return parent::rename($source, $destination);
+            }
+        };
+    }
+
+    /**
      * The plain engine on disks that `$onOneDisk` tells apart, which answers whether two folders are on
      * one, so a move between two of them is a copy. With `$stopInMove`, that move between two disks
      * stops with an exception once its copy took the name and before its source is removed.

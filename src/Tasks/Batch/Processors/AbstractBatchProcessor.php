@@ -572,6 +572,20 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Whether {@see writeMovesForUndo()} wrote this sidecar's move down with the move of the video at
+     * `$videoPath` in the step that runs now, so the task does not write it a second time.
+     */
+    protected function isSidecarWrittenDown(string $videoPath, SidecarMove $move): bool
+    {
+        $pair = [PathNormalizer::normalize($move->oldPath), PathNormalizer::normalize($move->newPath)];
+
+        return array_any(
+            $this->writtenSidecars[PathNormalizer::normalize($videoPath)] ?? [],
+            static fn(array $written): bool => [PathNormalizer::normalize($written[0]), PathNormalizer::normalize($written[1])] === $pair,
+        );
+    }
+
+    /**
      * Gives the sidecar moves of `$moved` that {@see writeMovesForUndo()} did not write down before the video
      * at `$videoPath` moved, and takes each one it wrote down that was not made out of the list again.
      *

@@ -628,8 +628,10 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
+        // The sidecars go into the list for Undo in the same write as the file's move, before it.
+        $written = $this->sidecarFiles->movesWrittenDown($owed->getValue());
         try {
-            $moved = $this->move($taskRunFile, $file, $places);
+            $moved = $this->move($taskRunFile, $file, $places, $written);
             if ($moved->isFailure()) {
                 $this->sidecarFiles->settle($owed->getValue());
 
@@ -637,7 +639,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
             }
             $landed = $this->followingSidecars->move($sidecars);
             $this->countNfo($landed, $file);
-            foreach ($landed as $sidecar) {
+            foreach (RenameMoveList::settleSidecars($this->getResultRecorder(), $written, $landed, $file->newPath) as $sidecar) {
                 RenameMoveList::recordSidecar($this->getResultRecorder(), $sidecar->oldPath, $sidecar->newPath, $file->newPath);
             }
             $this->sidecarFiles->followed($owed->getValue());
@@ -891,9 +893,13 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
         if ($moves === [] || array_any($moves, fn(SidecarMove $move): bool => $this->sidecarFiles->isTaken($move))) {
             return false;
         }
+        // Written first, because the process may end while they move.
+        if (!RenameMoveList::recordSidecarsAhead($recorder, $moves, $video['now'])) {
+            return false;
+        }
         $landed = $this->followingSidecars->move($moves);
+        RenameMoveList::settleSidecars($recorder, $moves, $landed, $video['now']);
         foreach ($landed as $sidecar) {
-            RenameMoveList::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $video['now']);
             $this->logger->info('Moved ' . LogText::path($sidecar->oldPath) . ', which an earlier rename left behind, to ' . LogText::path($sidecar->newPath) . ' beside its video.', LogCategory::forClass(self::class));
         }
 
@@ -975,9 +981,10 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
 
     /**
      * @param array<string, string> $places
+     * @param list<SidecarMove> $sidecars The sidecars that follow the file, which go into the list for Undo with its move.
      * @return Result<null>
      */
-    private function move(TaskRunFile $taskRunFile, EpisodeRenameFile $file, array $places): Result
+    private function move(TaskRunFile $taskRunFile, EpisodeRenameFile $file, array $places, array $sidecars = []): Result
     {
         $folder = dirname($file->newPath);
         $created = $this->fileTransfer->createDirectory($folder)->log($this->resultHandler, __METHOD__);
@@ -989,7 +996,7 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
         }
         // Written first, because the process may end right after the rename. A rename that did not
         // happen has nothing an undo could find, and one the list did not take is not made.
-        if (!RenameMoveList::record($this->getResultRecorder(), $file->path, $file->newPath, $file->mediaItemId, array_intersect_key($this->plexmatch['places'], $places === [] ? [] : [$file->path => true] + $places))) {
+        if (!RenameMoveList::recordWithSidecars($this->getResultRecorder(), $file->path, $file->newPath, $sidecars, $file->mediaItemId, array_intersect_key($this->plexmatch['places'], $places === [] ? [] : [$file->path => true] + $places))) {
             $this->run?->stayed();
 
             return Result::fileSystemFailure('The data folder took no note of the rename');
@@ -1000,12 +1007,14 @@ class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwn
         } finally {
             // A step that threw short of the new name leaves no entry for the undo to list.
             if ($moved === null && RenameMoveList::dropLastUnlessMade($this->getResultRecorder(), $file->newPath)) {
+                RenameMoveList::settleSidecars($this->getResultRecorder(), $sidecars, [], $file->newPath);
                 $this->run?->stayed();
             }
         }
         $moved->log($this->resultHandler, __METHOD__);
         if ($moved->isFailure()) {
             RenameMoveList::dropLast($this->getResultRecorder());
+            RenameMoveList::settleSidecars($this->getResultRecorder(), $sidecars, [], $file->newPath);
             $this->run?->stayed();
 
             return Result::fileSystemFailure('Could not rename the file')->withCause($moved);

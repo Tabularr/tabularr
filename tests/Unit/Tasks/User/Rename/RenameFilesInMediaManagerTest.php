@@ -34,6 +34,7 @@ use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
+use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -81,6 +82,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     private ?\App\Connections\Servarr\Clients\SonarrManualImportClient $manualImport = null;
     private ?\Tests\Support\Library\OwedNameTradesFactory $trades = null;
+
+    /** @var ?list<array<array-key, mixed>> The run's list for Undo, in the order it was written, when the run writes one. */
+    private ?array $undoList = null;
 
     private string $titlePath = '';
     private ServarrContext $context;
@@ -361,6 +365,38 @@ final class RenameFilesInMediaManagerTest extends TestCase
         ], $followed);
         self::assertFileExists($new . '.trickplay/0.jpg');
         self::assertSame([$new . '.mkv', $new . '.trickplay/0.jpg'], array_map(static fn($output): string => $output->path, $outcome->outputs));
+    }
+
+    /**
+     * The subtitle Sonarr renames with its video is in the run's list for Undo before Sonarr is asked to
+     * rename the video, in the same write as the video's move, so a worker killed while Sonarr renames
+     * leaves Undo knowing the subtitle, and the run writes it down once.
+     */
+    public function testASidecarSonarrRenamesIsWrittenDownWithItsVideoBeforeSonarrIsAsked(): void
+    {
+        $file = $this->episode('E01 [EN+JA].mkv');
+        $old = substr($file->getRealPath(), 0, -4);
+        $new = $this->titlePath . '/Season 01/E01 [JA]';
+        file_put_contents($old . '.en.srt', 'subtitle');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $new . '.mkv')]);
+        $this->undoList = [];
+        $seen = null;
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(function () use ($old, $new, &$seen): Result {
+            $seen = array_column($this->undoList ?? [], 'old_path');
+            foreach (['.mkv', '.en.srt'] as $ending) {
+                rename($old . $ending, $new . $ending);
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+
+        $this->runBatch([$file]);
+
+        self::assertSame([$old . '.en.srt', $old . '.mkv'], $seen, 'the subtitle is in the list before Sonarr renames');
+        self::assertSame([
+            ['old_path' => $old . '.en.srt', 'new_path' => $new . '.en.srt', RenameMoveList::SIDECAR_OF_KEY => $new . '.mkv'],
+            ['old_path' => $old . '.mkv', 'new_path' => $new . '.mkv'],
+        ], $this->undoList, 'each move is in the list once');
     }
 
     /**
@@ -1196,9 +1232,45 @@ final class RenameFilesInMediaManagerTest extends TestCase
     private function runBatch(array $files, array $options = [], bool $notifyMediaServers = false, bool $dryRun = false, int $windowsPathLimit = 259, string $longNamesSetting = 'fit_file_names'): BatchContext
     {
         $batch = new BatchContext($files);
+        if ($this->undoList !== null) {
+            $batch->setResultRecorder($this->undoListRecorder());
+        }
         $this->task($options, $notifyMediaServers, $dryRun, $windowsPathLimit, $longNamesSetting)->processBatch($batch);
 
         return $batch;
+    }
+
+    /** A recorder of job 7 whose list for Undo is {@see $undoList}, which takes items back as the real list does. */
+    private function undoListRecorder(): \App\Tasks\Results\TaskResultRecorder
+    {
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item): Result {
+            if ($list === RenameMoveList::LIST_KEY) {
+                $this->undoList[] = $item;
+            }
+
+            return Result::successWithInt(1);
+        });
+        $results->method('groupListItemsStartingWith')->willReturnCallback(function (string $group, string $list, string $field, string $prefix): Result {
+            $rows = [];
+            foreach ($this->undoList ?? [] as $index => $item) {
+                if (str_starts_with(\App\Core\Utils\Cast::toString($item[$field] ?? ''), $prefix)) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item, 'since' => null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $results->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position, ?array $item): Result {
+            if ($item === null && $this->undoList !== null) {
+                unset($this->undoList[$position]);
+                $this->undoList = array_values($this->undoList);
+            }
+
+            return Result::successWithInt(1);
+        });
+
+        return new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), new SpyLogger(), 7);
     }
 
     private static function summary(ProcessOutcome $outcome): string
