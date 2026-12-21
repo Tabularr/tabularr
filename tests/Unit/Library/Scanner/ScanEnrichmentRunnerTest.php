@@ -30,6 +30,8 @@ use App\Library\Merge\MetadataMergeService;
 use App\Library\Merge\ScanOwedMergeRepository;
 use App\Library\Owed\OwedWorkLedger;
 use App\Library\Paths\TitlePathResolver;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\MetadataProviderStep;
 use App\Library\Scanner\RowUpdatePublisher;
 use App\Library\Scanner\ScanEnrichmentRunner;
 use App\Library\Scanner\ScanFence;
@@ -1332,11 +1334,10 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $factory = self::buildScanProgressReporterFactory($registry);
         $progress = $factory->create(ScanGates::scan(), new \App\Library\Scanner\NullScanProgressListener());
         $expected = $factory->create(ScanGates::scan(), new \App\Library\Scanner\NullScanProgressListener());
-        $expected->sizeServerLanes(1);
+        MediaInfoStep::in($expected)?->sizeServerLanes(1);
         $whole = $factory->create(ScanGates::scan(), new \App\Library\Scanner\NullScanProgressListener());
-        $whole->sizeServerLanes(count($paths));
-        $seconds = new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'serverLaneSeconds');
-        self::assertNotEquals($seconds->getValue($expected), $seconds->getValue($whole), 'The two sizes differ, so the test tells them apart.');
+        MediaInfoStep::in($whole)?->sizeServerLanes(count($paths));
+        self::assertNotEquals(MediaInfoStep::in($expected)?->serverLaneSeconds(), MediaInfoStep::in($whole)?->serverLaneSeconds(), 'The two sizes differ, so the test tells them apart.');
 
         $this->runEnrichment(
             ScanGates::scan(),
@@ -1348,7 +1349,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
             parallelPlan: \App\Library\Scanner\Parallel\ParallelEnrichmentPlan::parallel($paths, [], [], [ScanPhases::lane('sonarr'), ScanPhases::lane('plex')]),
         );
 
-        self::assertSame($seconds->getValue($expected), $seconds->getValue($progress));
+        self::assertSame(MediaInfoStep::in($expected)?->serverLaneSeconds(), MediaInfoStep::in($progress)?->serverLaneSeconds());
     }
 
     public function testEachLaneTakesTheTitlesAFileKindItsSourceReadsChanged(): void
@@ -2209,8 +2210,8 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $this->runEnrichment(ScanGates::scanAndUpdate(), rawDirs: ['/lib'], cleanupDirs: ['/lib'], registry: $registry, progress: $progress, metadataProviderDueTitles: $due);
 
         self::assertSame(
-            ['thetvdb' => ['titles' => 2_174, 'due' => 2_174, 'dueSeries' => 2_174]],
-            (new \ReflectionProperty($progress, 'providerDue'))->getValue($progress),
+            ['titles' => 2_174, 'due' => 2_174, 'dueSeries' => 2_174],
+            MetadataProviderStep::in($progress, ScanPhases::of('thetvdb'))?->expectedFetches(),
         );
     }
 

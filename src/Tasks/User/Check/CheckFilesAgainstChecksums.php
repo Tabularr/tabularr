@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Check;
 
+use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\DateFormatter;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
+use App\Core\Utils\ResultHandler;
 use App\Library\Checksums\FileChecksum;
 use App\Library\Checksums\FileChecksumReader;
+use App\Library\Checksums\FileChecksumRepository;
+use App\Library\Checksums\TabularrRewrite;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -25,6 +32,8 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\TaskRegistry;
+use App\Tasks\Execution\TaskRunOptions;
 
 /**
  * Reads each file again and compares its checksum with the one Record File Checksums recorded.
@@ -35,6 +44,13 @@ use App\Tasks\Execution\Models\TaskResultProfile;
  * change by a program such as a media manager's upgrade, and is not read, because the size and
  * modified time already tell it apart. Its row offers Record File Checksums, which records it
  * again for the files a person picks. A file whose bytes match is Intact.
+ *
+ * A file whose every change since its checksum is a write of Tabularr's own, such as a remux or a
+ * track edit, is neither: it is left with a reason that names the task and the day it rewrote the
+ * file, so the run counts it apart and a person sees that nothing else touched it. A task that
+ * rewrites a file gives the new version no checksum, because a read of every byte of every file it
+ * writes would make each rewrite take as long again, so Record File Checksums records it at its
+ * next run.
  */
 #[Task(
     resultProfile: TaskResultProfile::Finder,
@@ -97,8 +113,24 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
     #[SkipReason(when: '*Record File Checksums* has not read the file, or any earlier version of it under another name, yet.')]
     private const string NO_CHECKSUM = 'No checksum is recorded for the file';
 
+    #[SkipReason(when: 'A task of Tabularr, such as a remux or a track edit, rewrote the file after *Record File Checksums* read it, and nothing else changed it since, so no checksum describes its bytes until *Record File Checksums* reads it again.')]
+    private const string REWRITTEN = 'Rewritten by {task} on {date}, after its checksum was recorded';
+
     #[SkipReason(when: 'A check found the file intact more recently than *Check Again After* allows.')]
     private const string CHECKED_RECENTLY = 'A check found it intact on {date}';
+
+    public function __construct(
+        Config $config,
+        LoggerInterface $logger,
+        ResultHandler $resultHandler,
+        FileChecksumReader $reader,
+        FileChecksumRepository $checksums,
+        TaskRunOptions $taskRunOptions,
+        DateFormatter $dates,
+        private readonly TaskRegistry $tasks,
+    ) {
+        parent::__construct($config, $logger, $resultHandler, $reader, $checksums, $taskRunOptions, $dates);
+    }
 
     #[\Override]
     public function processItem(TaskRunFile $taskRunFile): Result
@@ -125,7 +157,7 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
             return Result::fileNotFoundFailure("Could not read the file's size and modified time\n" . LogText::path($taskRunFile->getRealPath()));
         }
         if (!$recorded->describes($stamp[0], $stamp[1])) {
-            return $this->changed($taskRunFile, $recorded, $stamp[0], $stamp[1]);
+            return $this->changed($mediaFileId, $taskRunFile, $recorded, $stamp[0], $stamp[1]);
         }
 
         if ($this->runOptions->isDryRun()) {
@@ -143,7 +175,7 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
             return ItemResult::skipped(TaskSkip::of(self::CHANGED_WHILE_READ));
         }
         if (!$recorded->describes($reading->fileSize, $reading->fileMtime)) {
-            return $this->changed($taskRunFile, $recorded, $reading->fileSize, $reading->fileMtime);
+            return $this->changed($mediaFileId, $taskRunFile, $recorded, $reading->fileSize, $reading->fileMtime);
         }
 
         if ($reading->kind === $recorded->kind && hash_equals($recorded->checksum, $reading->checksum)) {
@@ -183,12 +215,28 @@ final class CheckFilesAgainstChecksums extends AbstractChecksumTask
 
     /**
      * A file whose size or modified time is not what it had when its checksum was recorded,
-     * which a program's write gives it, so it is listed apart from damage and not read.
+     * which a program's write gives it, so it is listed apart from damage and not read. A file
+     * only Tabularr's own tasks wrote since is left with the task's name instead.
      *
      * @return Result<ProcessOutcome>
      */
-    private function changed(TaskRunFile $taskRunFile, FileChecksum $recorded, int $size, int $mtime): Result
+    private function changed(int $mediaFileId, TaskRunFile $taskRunFile, FileChecksum $recorded, int $size, int $mtime): Result
     {
+        $found = $this->checksums->rewriteByTabularr($mediaFileId, $recorded, $size, $mtime);
+        if ($found->isFailure()) {
+            return Result::databaseFailure('Could not read which program changed the file')->withCause($found);
+        }
+        $rewrite = $found->getValue();
+        if ($rewrite instanceof TabularrRewrite) {
+            $task = $this->tasks->labelFor($rewrite->taskKey);
+
+            return ItemResult::skipped(TaskSkip::of(
+                self::REWRITTEN,
+                task: $task === '' ? 'Tabularr' : NameMark::of($task),
+                date: $this->when($rewrite->rewrittenAt),
+            ));
+        }
+
         $this->recordValues($taskRunFile, $recorded);
         $report = FileReport::summary('Changed since its checksum was recorded on ' . $this->when($recorded->recordedAt));
         if ($size !== $recorded->fileSize) {

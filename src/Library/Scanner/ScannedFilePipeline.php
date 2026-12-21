@@ -57,6 +57,7 @@ use App\Library\Libraries\TitleFolderEvidenceRepository;
 use App\Library\Paths\MediaTypeClassifier;
 use App\Library\Release\MediaFileReleaseRepository;
 use App\Library\Rename\UnfinishedTradeFiles;
+use App\Library\Scanner\Progress\WalkStep;
 use App\Library\Services\LiveFileRegistrar;
 use App\Library\ValueObjects\LostRootReason;
 use App\Library\ValueObjects\RegisteredFileRow;
@@ -934,7 +935,7 @@ class ScannedFilePipeline
         bool             $reparseAbsoluteNumbers,
     ): void {
         $state->incrementScanned($filePath);
-        $this->progress->countFile(ScanCostModel::isAudio($filePath));
+        $this->progress->countFile(WalkStep::isAudio($filePath));
 
         if ($state->getTotalScanned() % self::PROGRESS_EVERY_FILES === 0) {
             // $totalFiles is progressTotal() for the whole scan rather than this slice's
@@ -2275,7 +2276,7 @@ class ScannedFilePipeline
             return;
         }
 
-        $state->queueMediaInfo($mediaFileId, ScanCostModel::isAudio($filePath));
+        $state->queueMediaInfo($mediaFileId, WalkStep::isAudio($filePath));
     }
 
     /**

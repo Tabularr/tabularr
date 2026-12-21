@@ -46,6 +46,10 @@ use App\Library\Scanner\Parallel\ParallelEnrichmentCoordinator;
 use App\Library\Scanner\Parallel\ParallelEnrichmentPlan;
 use App\Library\Scanner\Parallel\WaveTwoPass;
 use App\Library\Scanner\Parallel\WaveTwoPassKind;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\MediaServerStep;
+use App\Library\Scanner\Progress\MergeStep;
+use App\Library\Scanner\Progress\MetadataProviderStep;
 use App\Library\TitleTags\ChangedTitleTagQueue;
 use App\Library\TitleTags\Sync\TagSyncTrigger;
 use App\Library\TitleTags\TitleTagInboundSync;
@@ -1086,7 +1090,7 @@ class ScanEnrichmentRunner
         );
         if (!$plan->enabled) {
             // The providers then run as phases of their own after everything else.
-            $this->progress->laneProviders([]);
+            MetadataProviderStep::runAsLanes($this->progress, []);
             $this->logger->verbose('Running enrichment sequentially: ' . $plan->reason . '.', LogChannel::PARALLEL_ENRICHMENT);
             $this->recordEnrichmentShape('Enrichment runs sequentially: ' . $plan->reason . '.');
             return false;
@@ -1102,7 +1106,7 @@ class ScanEnrichmentRunner
             $this->fence,
         );
         if ($started === null) {
-            $this->progress->laneProviders([]);
+            MetadataProviderStep::runAsLanes($this->progress, []);
             $this->recordEnrichmentShape('Enrichment runs sequentially because the lane processes could not be started.');
             return false;
         }
@@ -1140,11 +1144,11 @@ class ScanEnrichmentRunner
             if ($lane->isMetadataProvider()) {
                 if ($type === 'advance') {
                     $providerCounts[$lane->value] = [$done, $total, $note];
-                    $progress->advanceProviderLane($phase, $done, $total);
+                    MetadataProviderStep::in($progress, $phase)?->advanceLane($done, $total);
                 } elseif ($type === 'changed') {
-                    $progress->countProviderChanges($phase, $done, $total);
+                    MetadataProviderStep::in($progress, $phase)?->countChanges($done, $total);
                 } elseif ($type === 'ended') {
-                    $progress->endProviderLane($phase);
+                    MetadataProviderStep::in($progress, $phase)?->endLane();
                 }
 
                 return;
@@ -1197,7 +1201,7 @@ class ScanEnrichmentRunner
                 'starting',
             );
             $this->holdSatelliteLanesForWaveTwo($plan);
-            $this->progress->laneProviders(array_map(static fn(EnrichmentLane $lane): ScanPhase => $lane->phase(), $providerLanes));
+            MetadataProviderStep::runAsLanes($this->progress, array_map(static fn(EnrichmentLane $lane): ScanPhase => $lane->phase(), $providerLanes));
             // The servers' lanes run beside media info for as long as the largest of their own lists.
             $serverTitles = null;
             foreach ($plan->lanes as $lane) {
@@ -1206,7 +1210,7 @@ class ScanEnrichmentRunner
                 }
             }
             if ($serverTitles !== null) {
-                $this->progress->sizeServerLanes($serverTitles);
+                MediaInfoStep::in($this->progress)?->sizeServerLanes($serverTitles);
             }
             // The media server phases start with their lanes, so each server's change feed is read
             // now, and its titles ride the parent's wave 2 pass, because a lane reads the ledger
@@ -1947,7 +1951,7 @@ class ScanEnrichmentRunner
             if ($count === null) {
                 continue;
             }
-            $this->progress->expectProviderFetches($phase, $count['titles'], $count['due'], $count['dueSeries']);
+            MetadataProviderStep::in($this->progress, $phase)?->expectFetches($count['titles'], $count['due'], $count['dueSeries']);
             $this->logger->verbose(sprintf(
                 '%s owes %s of the %s of its pass, %s of them series.',
                 LogText::name($phase->shortLabel()),
@@ -2005,7 +2009,7 @@ class ScanEnrichmentRunner
             $started->join(
                 function (EnrichmentLane $from, ScanPhase $phase, string $type, int $done, int $total, string $note) use ($lane, &$providerCounts): void {
                     if ($type === 'changed') {
-                        $this->progress->countProviderChanges($phase, $done, $total);
+                        MetadataProviderStep::in($this->progress, $phase)?->countChanges($done, $total);
 
                         return;
                     }
@@ -2013,7 +2017,7 @@ class ScanEnrichmentRunner
                         // Another provider's lane runs on, and its stage starts from its last count.
                         if ($type === 'advance') {
                             $providerCounts[$from->value] = [$done, $total, $note];
-                            $this->progress->advanceProviderLane($phase, $done, $total);
+                            MetadataProviderStep::in($this->progress, $phase)?->advanceLane($done, $total);
                         }
 
                         return;
@@ -2071,7 +2075,7 @@ class ScanEnrichmentRunner
         $this->mediaTitleOwedMerges?->oweRecordedConnections()->log($this->resultHandler, __METHOD__);
         $owed = $this->mediaTitleOwedMerges?->owedTitles()->log($this->resultHandler, __METHOD__);
         if ($owed !== null && $owed->isSuccess()) {
-            $this->progress->expectOwedMerges($owed->getValue());
+            MergeStep::in($this->progress)?->expectOwed($owed->getValue());
         }
     }
 
@@ -2109,7 +2113,7 @@ class ScanEnrichmentRunner
         $bracketed = $this->progress->plan()->includes(ScanPhase::merge());
         if ($bracketed) {
             // A title a source changed costs the merge its files too, so the bar prices it apart.
-            $this->progress->expectMerge(count($this->changedRows->titleIds()));
+            MergeStep::in($this->progress)?->expectChanged(count($this->changedRows->titleIds()));
             // A provider's fetch that deleted a title's data owed its merge while the scan ran.
             $this->expectOwedMerges();
             $this->progress->beginPhase(ScanPhase::merge(), 0, 'finding the titles to merge');
@@ -2267,7 +2271,7 @@ class ScanEnrichmentRunner
     private function mergeAfterProviderRemoval(): bool
     {
         $repaid = $this->mediaTitleOwedMerges?->repay(function (int $titles): bool {
-            $this->progress->advanceOwedMerges($titles);
+            MergeStep::in($this->progress)?->advanceOwed($titles);
             $this->progress->note('Tabularr merges again the titles whose sources changed during the scan.');
 
             return true;
@@ -2804,7 +2808,7 @@ class ScanEnrichmentRunner
         $populated = $this->mediaInfoCounted;
         // The bar sizes media info by its files' classes and earns each file at its class's cost.
         [$audioFiles, $otherFiles] = $state->mediaInfoMix($pendingIds);
-        $progress->sizeMediaInfo($audioFiles, $otherFiles, $inDetail);
+        MediaInfoStep::in($progress)?->size($audioFiles, $otherFiles, $inDetail);
         // The phase opened with a detail about finding files without mediainfo, and that search
         // is over because the list is in hand. Clearing it matters, because advance() carries the
         // previous detail forward and nothing else in this phase replaces it unless the library
@@ -2894,7 +2898,7 @@ class ScanEnrichmentRunner
                             // the number of reads in use rather than the most it may use.
                             $settled = $mediainfoService->settledReadsAtOnce();
                             if ($settled !== null) {
-                                $progress->useMediaInfoReads($settled);
+                                MediaInfoStep::in($progress)?->useReads($settled);
                             }
                         }
                         $populated++;
@@ -3286,7 +3290,7 @@ class ScanEnrichmentRunner
             $changed->absorb($stats->changedRows());
         }
         $this->addOutcome(new EnrichmentOutcome($phase, refreshed: $titles, changed: $this->recheck ? $this->correctedTitles($changed) : null, unreadPages: $unreadPages));
-        $this->progress->recordRead($phase, $titles, $files);
+        MediaServerStep::in($this->progress, $phase)?->recordRead($titles, $files);
     }
 
     private function publishChangedRows(): void

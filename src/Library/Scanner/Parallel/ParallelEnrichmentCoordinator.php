@@ -15,6 +15,7 @@ use App\Core\Progress\ProgressCount;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 use App\Library\Identity\MediaIdentityRepository;
+use App\Library\Scanner\Progress\MediaServerStep;
 use App\Library\Scanner\ScanFence;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
@@ -446,7 +447,7 @@ class ParallelEnrichmentCoordinator
             'note' => $progress->noteLane($phase, $note, $unitFraction, $count),
             'end' => $progress->endLane($phase, $note),
             // What a media server lane read, from its summary, so its finished row says so at once.
-            'read' => $phase->mediaServerType() === null ? null : $progress->recordRead($phase, $done, $total),
+            'read' => MediaServerStep::in($progress, $phase)?->recordRead($done, $total),
             default => null,
         };
     }
