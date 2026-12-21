@@ -677,6 +677,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Docs — The Staged Files page says that Emby on Windows lists a file that waits.** The page said that
+  Plex, Jellyfin, and Emby list no file that waits in Staged Files. Emby running on Windows lists such a file
+  after a library scan of its folder, while Emby on Linux, Plex, and Jellyfin list none.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
