@@ -455,6 +455,15 @@ describe('the Edit Subtitles modal', () => {
         expect(modal.querySelector('[data-subtitle-body]').hidden).toBe(true);
         expect(modal.querySelector('[data-step-slot="header"]').textContent).toContain("Label");
 
+        // A Ctrl+click on a Mac is the right-click macOS sends, which selects nothing.
+        const rows = () => [...modal.querySelectorAll('[data-step-row]')].map((row) => row.classList.contains('is-selected'));
+        const before = rows();
+        document.documentElement.dataset.commandKey = 'Cmd';
+        modal.querySelector(`[data-step-row="${KEYS.embedded}"] td`).dispatchEvent(new MouseEvent('click', {bubbles: true, ctrlKey: true}));
+        delete document.documentElement.dataset.commandKey;
+        expect(rows()).toEqual(before);
+        expect(post).toHaveBeenCalledTimes(1);
+
         modal.querySelector(`[data-step-row="${KEYS.embedded}"] td`).click();
         expect(modal.querySelector(`[data-step-row="${KEYS.embedded}"]`).classList.contains('is-selected')).toBe(true);
         // A picked row draws Label again, which lists that row's cues.

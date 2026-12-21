@@ -30,7 +30,7 @@ Tabularr asks the website for one small file, `https://tabularr.com/updates.json
 |---|---|
 | What it sends | A request for that file, the same from every install. It includes no version, no account, no operating system, nothing about your library, and no cookie |
 | What the website sees | The internet address the request comes from and the time, as any web server does |
-| When | Once a day, at the time {page:Settings.SystemSchedules} gives *Check for Updates*, when you choose *Check Now* on {page:Settings.Status}, and when you choose *Install Update* there. On a Linux package, Tabularr's updater asks for it once more before it installs anything, and so does the Tabularr tray icon when it starts the installer for a Windows service |
+| When | Once a day, at the time {page:Settings.SystemSchedules} gives *Check for Updates*, when you choose *Check Now* on {page:Settings.Status}, and when you choose *Install Update* there. On a Linux package, Tabularr's updater asks for it once more before it installs anything, and so does the Tabularr tray icon when it starts the installer for a Windows service. On the Mac app, an *Install Update* that finds a newer release than the one being installed asks for it once more a minute after Tabularr has started on that one |
 | What follows | Tabularr checks the file's signature and compares the version in it with its own, on your machine. It downloads nothing until you choose to update |
 | A download you choose | Comes from GitHub, which sees the address that asks for it, or on a Linux package with Tabularr's package repository set up, from that repository |
 

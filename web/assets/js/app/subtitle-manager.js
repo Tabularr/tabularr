@@ -78,6 +78,7 @@ import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-sub
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
 import {afterHold, keepListAt, listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
+import {addsToSelection, opensTheMenu} from "app/key-caps";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -1224,11 +1225,12 @@ function clickRow(event) {
     }
     const row = target.closest("#subtitle-manager [data-step-row]");
     const root = managerRoot();
-    if (!(row instanceof HTMLElement) || !root) {
+    // A Ctrl+click on a Mac is a right-click, which selects nothing.
+    if (!(row instanceof HTMLElement) || !root || opensTheMenu(event)) {
         return;
     }
     const order = Array.from(root.querySelectorAll("[data-step-row]")).map((node) => String(/** @type {HTMLElement} */ (node).dataset.stepRow || ""));
-    selectRow(String(row.dataset.stepRow || ""), {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey}, order);
+    selectRow(String(row.dataset.stepRow || ""), {ctrl: addsToSelection(event), shift: event.shiftKey}, order);
     paintRows(root);
     // Upload previews the row picked, and Label lists its cues.
     if (stepAction() === "upload" || stepAction() === "name") {

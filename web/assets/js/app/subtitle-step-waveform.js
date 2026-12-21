@@ -39,7 +39,7 @@ import {watchDialogRemoval} from "app/dialog-removal";
 import {pushLayer} from "app/escape-layers";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
-import {ariaCommandKey, commandHeld, commandKey} from "app/key-caps";
+import {addsToSelection, ariaCommandKey, commandHeld, commandKey, opensTheMenu} from "app/key-caps";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {payloadOf, readProgressText} from "app/subtitle-diff";
 import {glide, isFollowing, movedByPerson} from "app/subtitle-step-follow";
@@ -1256,7 +1256,7 @@ function drop(host, event) {
     strip.drag = null;
     cancelAnimationFrame(drag.frame);
     if (!drag.moved) {
-        handlers?.select(strip.root, drag.index, {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey});
+        handlers?.select(strip.root, drag.index, {ctrl: addsToSelection(event), shift: event.shiftKey});
         return;
     }
     const cue = strip.cues[drag.index];
@@ -1297,7 +1297,8 @@ function listen(host) {
     boxes.addEventListener("pointerdown", (event) => {
         const strip = strips.get(host);
         const box = /** @type {Element} */ (event.target).closest("[data-wave-cue]");
-        if (!strip || strip.drag || !(box instanceof HTMLElement) || event.button !== 0) {
+        // A Ctrl+click on a Mac is a right-click, which neither drags nor selects a box.
+        if (!strip || strip.drag || !(box instanceof HTMLElement) || event.button !== 0 || opensTheMenu(event)) {
             return;
         }
         const index = Number(box.dataset.waveCue);

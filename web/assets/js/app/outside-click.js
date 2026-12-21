@@ -12,6 +12,8 @@
  * keep their own tracking.
  */
 
+import {opensTheMenu} from "app/key-caps";
+
 /** @type {Node|null} */
 let pressTarget = null;
 
@@ -24,13 +26,18 @@ window.addEventListener("pointerdown", (event) => {
  *
  * A click with no pointer press behind it, which is a keyboard activation or a scripted
  * `click()`, has a `detail` of 0 and is judged on its target alone, because the recorded
- * press belongs to an earlier gesture.
+ * press belongs to an earlier gesture. A Ctrl+click on a Mac is a right-click, and WebKit
+ * follows the context menu it opens with a click, so that click is outside nothing, as a
+ * right-click on Windows and Linux sends no click at all.
  *
  * @param {Event} event the click
  * @param {...(Node|null|undefined)} surfaces the open surface, its trigger, anything that counts as inside
  * @returns {boolean}
  */
 export function isOutsideClick(event, ...surfaces) {
+    if (event instanceof MouseEvent && opensTheMenu(event)) {
+        return false;
+    }
     const inside = (/** @type {unknown} */ node) => node instanceof Node
         && surfaces.some((surface) => surface instanceof Node && surface.contains(node));
     if (inside(event.target)) {
