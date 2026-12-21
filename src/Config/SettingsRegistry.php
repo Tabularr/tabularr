@@ -3634,42 +3634,8 @@ final class SettingsRegistry
      */
     public const int SCAN_PHASE_DEFAULT_WEIGHT = 4;
 
-    // What each step of a plain scan costs, which sizes its share of the progress bar. Each
-    // is measured on one of production's two first scans of about 138,000 files, or on the
-    // plain scan that followed the second. See docs/LIBRARY_SCAN_CONTRACT.md "The progress bar
-    // spends time".
-
-    /**
-     * Time in microseconds the file walk takes per new audio file. Production reconciled its
-     * 296,000 audio files in 92 min on 2026-11-17, 18.5 ms each.
-     */
-    public const int SCAN_RECONCILE_AUDIO_FILE_COST_MICROSECONDS = 17_300;
-
-    /**
-     * Time in microseconds the file walk takes per new file that is not audio. Production
-     * reconciled 395,000 of them in 3 h 30 min on 2026-11-17, 32.0 ms each.
-     */
-    public const int SCAN_RECONCILE_OTHER_FILE_COST_MICROSECONDS = 35_600;
-
-    /**
-     * Time in microseconds the file walk takes per file the database already holds. Production's
-     * plain scan after its first walked 138,000 known files in about 14.8 s.
-     */
-    public const int SCAN_RECONCILE_KNOWN_FILE_COST_MICROSECONDS = 107;
-
-    /**
-     * Time in microseconds media info takes per audio file with
-     * {@see SCAN_MEDIA_INFO_COST_WORKERS} workers at Standard parse speed. Production read
-     * 296,000 in 1 h 33 min on 2026-11-17 and in 1 h 30 min on 2026-11-20.
-     */
-    public const int SCAN_MEDIA_INFO_AUDIO_FILE_COST_MICROSECONDS = 18_800;
-
-    /**
-     * Time in microseconds media info takes per video or other file with
-     * {@see SCAN_MEDIA_INFO_COST_WORKERS} workers at Standard parse speed. Production read
-     * 373,000 in 4 h 55 min on 2026-11-20, with mediainfo run from the scan's own process.
-     */
-    public const int SCAN_MEDIA_INFO_VIDEO_FILE_COST_MICROSECONDS = 47_400;
+    // What each step of a scan costs is declared by the step itself, in
+    // App\Library\Scanner\Progress. See docs/LIBRARY_SCAN_CONTRACT.md "The progress bar spends time".
 
     /**
      * Audio files per new music title, which prices the titles of audio files the walk has not
@@ -3682,47 +3648,6 @@ final class SettingsRegistry
      * first scan found 8.
      */
     public const int SCAN_OTHER_FILES_PER_TITLE = 8;
-
-    /** The media info workers the two costs above were measured with. A file costs 8 / workers times as much. */
-    public const int SCAN_MEDIA_INFO_COST_WORKERS = 8;
-
-    /**
-     * How many times its cost media info takes per file while the media servers' lanes run their
-     * first pass beside it. Production's repeat scan of 2026-11-20 read 211 video files in 41.9 s
-     * where their cost is 10.0 s, and its first scan read 27 audio files a second beside six
-     * lanes against 120 once the media servers' lanes had ended.
-     */
-    public const int SCAN_MEDIA_INFO_BESIDE_SERVER_LANES_SLOWDOWN = 4;
-
-    /**
-     * Time in microseconds the media servers' lanes take over their first pass before any title.
-     * On production's repeat scan of 2026-11-20 they took 9.7 s to 25.6 s for 70 titles.
-     */
-    public const int SCAN_SERVER_LANE_FIRST_PASS_FIXED_COST_MICROSECONDS = 20_000_000;
-
-    /**
-     * Time in microseconds the media servers' lanes take per title of their first pass.
-     * Production's first scan of 2026-11-20 ended them 23.4 min in for 47,000 titles.
-     */
-    public const int SCAN_SERVER_LANE_FIRST_PASS_TITLE_COST_MICROSECONDS = 30_000;
-
-    /**
-     * How many times less media info takes per file at Fast parse speed than at Standard. The
-     * lab's 5,090-file first scan read for 972 s and 987 s at Standard and 110 s at Fast.
-     */
-    public const int SCAN_MEDIA_INFO_FAST_SPEEDUP = 9;
-
-    /**
-     * Time in microseconds the companion check takes per changed title. Its one read took about 0.26 s
-     * for production's 13,800 titles.
-     */
-    public const int SCAN_COMPANION_TITLE_COST_MICROSECONDS = 18;
-
-    /**
-     * Time in microseconds one NFO file takes to read and write. The lab's first read of 382,090
-     * files took 2.7 ms a file over SMB and 0.5 ms on a local disk.
-     */
-    public const int SCAN_NFO_FILE_COST_MICROSECONDS = 3_000;
 
     /** NFO files whose values are written in one transaction. Their reads run outside it. */
     public const int NFO_READ_BATCH = 100;
@@ -3747,114 +3672,10 @@ final class SettingsRegistry
     public const int NFO_PEOPLE_WRITE_CREDITS = 20_000;
 
     /**
-     * Time in microseconds the unlisted-file check takes per changed file. It took about 7.8 s for
-     * production's 138,000 files on 2026-11-20.
-     */
-    public const int SCAN_UNLISTED_FILE_COST_MICROSECONDS = 56;
-
-    /**
-     * Time in microseconds the unlisted-file check takes before any file for each media server the
-     * scan reads, which it opens to find the files that server has not listed. Production's repeat
-     * scan of 2026-11-20 read three media servers and took 3.7 s for 213 files, and guest 949's
-     * check with no media server took 5 ms.
-     */
-    public const int SCAN_UNLISTED_SERVER_COST_MICROSECONDS = 1_230_000;
-
-    /**
-     * Time in microseconds the unlisted-file check takes for each file a media server is owed for
-     * a library an earlier scan left unsettled, which it asks that server about on top of the
-     * scan's changed files. SPEED-HUNT-FOLLOWUPS measured 27 µs a file on Emby's 570,989 and
-     * 22 µs on Plex's 373,714 on 2026-12-05.
-     */
-    public const int SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS = 27;
-
-    /** Time in microseconds the final merge takes per title. Production merged 13,800 in about 15.7 s on 2026-11-20. */
-    public const int SCAN_MERGE_TITLE_COST_MICROSECONDS = 1_130;
-
-    /**
-     * Time in microseconds the final merge takes for each title a source changed this run, which it
-     * writes again, besides its files, which {@see SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS} prices.
-     * Guest 941's Deep Scan & Update of 2026-12-05 merged 938 series whose provider data every one
-     * changed, 34,923 files, in about 5.5 s, about five times what a title no source changed costs.
-     */
-    public const int SCAN_MERGE_CHANGED_TITLE_COST_MICROSECONDS = 5_000;
-
-    /** Time in microseconds the final merge takes for each file of a title a source changed this run. See the title's cost above. */
-    public const int SCAN_MERGE_CHANGED_FILE_COST_MICROSECONDS = 25;
-
-    /**
-     * Time in microseconds a metadata provider's scan pass takes per title it fetches that is not
-     * a series, when its module measures none. It is TheTVDB's, the slower of the two measured:
-     * production's first scan of 2026-11-17 fetched every title, and its time less the series'
-     * at their cost is about 63 ms a movie for TheTVDB and 45 ms for TMDB.
-     */
-    public const int SCAN_PROVIDER_TITLE_DEFAULT_COST_MICROSECONDS = 63_000;
-
-    /**
-     * Time in microseconds a metadata provider's scan pass takes per series it fetches, its
-     * episodes with it, when its module measures none. It is TMDB's, the slower of the two:
-     * production's Scan & Update of 2026-11-24 fetched about 2,170 series in about 6.3 min from
-     * TMDB and about 4.5 min from TheTVDB.
-     */
-    public const int SCAN_PROVIDER_SERIES_TITLE_DEFAULT_COST_MICROSECONDS = 174_000;
-
-    /**
-     * Time in microseconds a metadata provider's scan pass takes per title it holds and does not
-     * owe. Production's plain scan after its first passed 9,200 such titles through TheTVDB in
-     * about 0.6 s and 9,200 through TMDB in about 2 s, and this is TMDB's, the slower.
-     */
-    public const int SCAN_PROVIDER_HELD_TITLE_COST_MICROSECONDS = 220;
-
-    /**
-     * Time in microseconds a metadata provider's scan pass takes before any title, in its opening
-     * reads and searches. On production's repeat scan of 2026-11-20 TheTVDB took 4.3 s for 6
-     * titles fetched and TMDB 2.7 s for none.
-     */
-    public const int SCAN_PROVIDER_FIXED_COST_MICROSECONDS = 3_500_000;
-
-    /**
-     * Time in microseconds a media manager's owed read pass takes per title when its module
-     * measures none. It is Radarr's, 7 titles in 0.15 s on production's repeat scan of
-     * 2026-11-20.
-     */
-    public const int SCAN_OWED_READ_DEFAULT_COST_MICROSECONDS = 21_000;
-
-    /**
-     * Time in microseconds a media manager's forced pass takes per title of its kind when its
-     * module measures none. It is Sonarr's: production's Scan & Update of 2026-11-24 read about
-     * 2,170 series in about 3.5 min, and an earlier one about 2,170 in about 3.6 min.
-     */
-    public const int SCAN_FORCED_TITLE_DEFAULT_COST_MICROSECONDS = 98_000;
-
-    /**
-     * Time in microseconds a connection type's wave-2 passes take per held album when its
-     * module measures none, which sizes its share of the scan's progress bar. It is the slowest
-     * measured, Emby's 7 min over 4,600 albums in production's first scan once its album
-     * pages stopped asking for children, 97 ms per album.
-     */
-    public const int SCAN_HELD_ALBUM_DEFAULT_COST_MICROSECONDS = 97_000;
-
-    /**
      * Seconds a wave-2 lane must have run before the scan's progress bar trusts its pace over
      * its estimate. A shorter run says more about one slow first request than about the lane.
      */
     public const int SCAN_PACE_EVIDENCE_SECONDS = 10;
-
-    /**
-     * The most times its cost media info is priced at after a walk slower than its estimate. A lab
-     * guest's Samba share with 20 ms added each way walked 300 new files 4.5 times slower than
-     * their estimate and read their media info 3.1 times slower than its Standard cost. A read slower still
-     * is priced at its own pace once it has shown one, but an estimate too high holds the bar back
-     * until the step ends, so the walk's factor is not taken past this.
-     */
-    public const float SCAN_SLOW_WALK_MEDIA_INFO_SLOWDOWN_CAP = 4.0;
-
-    /**
-     * How many times slower than its estimate a walk must run before media info is priced by it.
-     * Production's first walk ran 1.02 to 1.19 times its estimate on its own disks, which are the
-     * disks its costs were measured on, and the lab guest's slow share 4.5 times.
-     */
-    public const float SCAN_SLOW_WALK_FACTOR = 1.5;
 
     /**
      * Points of a scan's progress bar each step still to come keeps while a scan spent by time
@@ -5580,9 +5401,9 @@ final class SettingsRegistry
     public const float TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS = 1.0;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} sends the live status messages
-     * of skipped and unchanged files together once this many are waiting, rather than one by
-     * one. Each file's result is written as the file ends, whatever this holds.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} writes the results of skipped
+     * and unchanged files, and sends their live status messages, together once this many are
+     * waiting, rather than one by one, because one write for each file cost a fast run about 40%.
      */
     public const int TASK_DEFERRED_FLUSH_MAX_ITEMS = 100;
 
@@ -5706,10 +5527,11 @@ final class SettingsRegistry
     public const int MOVES_WRITTEN_AHEAD_PER_SYNC = 64;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also sends its waiting status
-     * messages once the oldest is this many seconds old, so an open monitor stays current.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also writes the group that waits,
+     * and sends its status messages, once its first file has waited this many seconds, so an open
+     * monitor stays current and a worker that is killed outright loses at most this much work.
      */
-    public const float TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS = 2.0;
+    public const float TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS = 1.0;
 
     /**
      * How often, in microseconds, a task checks again for a file another task has locked
@@ -5725,6 +5547,17 @@ final class SettingsRegistry
 
     /** How much of the start of that output is kept when it is cut, in bytes. */
     public const int TASK_CLI_OUTPUT_CAPTURE_KEEP_BYTES = 524288;
+
+    /**
+     * How long Cancel waits, in microseconds, for a task worker it asked to stop with
+     * {@see \App\Tasks\Execution\RunStopSignal} to write the results its run holds and end,
+     * before it ends the worker with SIGTERM. A worker on a lab guest wrote a group of a hundred
+     * files in about 2 ms, so this is a ceiling a worker under load still meets.
+     */
+    public const int TASK_TERMINATE_STOP_WRITE_GRACE_MICROS = 2000000;
+
+    /** How often, in microseconds, Cancel looks whether a worker it asked to stop has ended. */
+    public const int TASK_TERMINATE_STOP_WRITE_POLL_MICROS = 10000;
 
     /**
      * How long {@see \App\Tasks\Execution\TaskLifecycleService} waits after asking a task

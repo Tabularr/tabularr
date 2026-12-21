@@ -97,6 +97,14 @@ final class AppDataRoot
 
     public const string WATCH_HISTORY_WRITTEN = 'written-{hex:16}-{hex:16}.jsonl';
     public const string WATCH_HISTORY_SAVE_PREFIX = 'watch-history-';
+    public const string WATCH_HISTORY_LAST_SAVE = 'last-save-name.txt';
+
+    public const string BACKUP_WORKING_FOLDER = '.backup-working';
+    public const string PRE_UPDATE_BACKUP_PREFIX = 'pre_update_';
+    public const string PRE_UPDATE_SETTINGS_SUFFIX = '.config.json';
+
+    public const string SCRATCH_FOLDER_PREFIX = 'scratch-';
+    public const string SCAN_LANES_FOLDER_PREFIX = 'scan-enrich-lanes-';
 
     public const string HLS_FOLDER = 'hls';
     public const string HLS_LIMIT_FILE = '.hls.limit';
@@ -177,6 +185,8 @@ final class AppDataRoot
     public const string POSTER_FETCH_LOCK = 'poster-fetch.lock';
     public const string LIBRARY_DRAW_LOCK = 'library-draw.lock';
     public const string LIBRARY_EDIT_LOCK = 'library-edit.lock';
+    public const string LIBRARY_DRAW_HOLDER = 'library-draw.holder';
+    public const string LIBRARY_DRAW_DROPPED = 'library-draw.dropped';
     public const string FOLDER_COUNT_LOCK = 'folder-count-{number}.lock';
     public const string TASK_DEFINITIONS_CACHE = 'task-definitions-{hex:12}.ser';
     public const string DETACHED_SPAWN_SCRIPT = 'detached-spawn-{hex:16}.ps1';
@@ -218,6 +228,19 @@ final class AppDataRoot
     public const string TRAY_UPDATE_FOLDER = 'tray';
     public const string TRAY_UPDATE_REQUEST = 'request.txt';
     public const string ROOT_UPDATE_REQUEST = 'root-update-request';
+    public const string UPDATE_DOWNLOAD_PREFIX = 'Tabularr-';
+    public const string UPDATE_OUTCOME_PREFIX = 'setup-outcome-';
+    public const string UPDATE_SETUP_LOG = 'setup.log';
+    public const string UPDATE_MAC_APP_LOG = 'update-app.log';
+    public const string UPDATE_MAC_APP_RUN = 'update-app.run';
+
+    /** The file a Windows spawn writes its child's output to beside the child's log, which it then adds to the log. */
+    public const string SPAWN_OUTPUT_SUFFIX = '.{hex:16}.part';
+
+    /** The files the embedded subtitle text queue keeps in its folder. */
+    public const string EMBEDDED_TEXT_QUEUE_LOCK = '.queue-lock';
+    public const string EMBEDDED_TEXT_WORKER_LOCK = '.worker-{number}.lock';
+    public const string EMBEDDED_TEXT_WORKER_RESERVED = '.worker-{number}.reserved';
 
     /** The folders of the runtime folder that the two processes the background runner replaced wrote in. */
     public const string RETIRED_SCHEDULER_FOLDER = 'scheduler';
@@ -225,6 +248,16 @@ final class AppDataRoot
 
     /** The logs of the log folder that the two processes the background runner replaced wrote. */
     public const array RETIRED_LOGS = ['scheduler.log', 'library-watcher.log'];
+
+    /** The backups Tabularr makes: a backup, the copy a restore makes first, and the copy and the settings before an update. */
+    private const array BACKUP_FILES = [
+        '(backup|pre_restore)_v{version}_{number:8}_{number:6}[_{number}].db',
+        self::PRE_UPDATE_BACKUP_PREFIX . 'v{version}_from_v{number}_{number:8}_{number:6}[_{number}].db',
+        self::PRE_UPDATE_BACKUP_PREFIX . 'v{version}_from_v{number}_{number:8}_{number:6}' . self::PRE_UPDATE_SETTINGS_SUFFIX,
+    ];
+
+    /** What a backup's compression and its SQLite copy add to a backup's name. */
+    private const array BACKUP_SIBLINGS = ['[.gz][.{hex:8}.tmp][-(wal|shm|journal)]'];
 
     /**
      * Every file and folder Tabularr writes in its data root, by the kind of folder it is written
@@ -281,15 +314,16 @@ final class AppDataRoot
                 '.restored-(config|serving|report)[.{name}]', '.pending-restore[-(config|serving|report)][.{name}][-(wal|shm|journal)]',
                 '.(swap|restore)-{hex:12}[.tmp][-(wal|shm|journal)]', '.set-aside-{number:8}-{number:6}[-{number}][-(wal|shm)]',
             ],
+            'folders' => [self::BACKUP_WORKING_FOLDER => 'backupwork'],
             'alone' => true,
             'needs' => self::MAIN_DATABASE,
         ],
         'log' => ['logs' => true, 'alone' => true],
-        'backup' => [
-            'files' => ['(backup|pre_restore)_v{version}_{number:8}_{number:6}[_{number}].db'],
-            'siblings' => ['[.gz][.{hex:8}.tmp][-(wal|shm|journal)]'],
-            'alone' => true,
-        ],
+        'backup' => ['files' => self::BACKUP_FILES, 'siblings' => self::BACKUP_SIBLINGS, 'alone' => true],
+        // Where a backup is made beside the database before it moves to the backup folder: a copy
+        // that waits there, and a run folder of each backup that runs.
+        'backupwork' => ['files' => self::BACKUP_FILES, 'siblings' => self::BACKUP_SIBLINGS, 'folders' => ['{hex:12}' => 'backuprun'], 'alone' => true],
+        'backuprun' => ['files' => self::BACKUP_FILES, 'siblings' => self::BACKUP_SIBLINGS],
         'lists' => [
             'files' => ['.library-list-partial-{hex:8}' . self::LOCK_SUFFIX],
             'folders' => ['(library-list-{number:8}-{number:6}[-{number}]|.library-list-partial-{hex:8})' => 'list'],
@@ -297,7 +331,7 @@ final class AppDataRoot
         ],
         'list' => ['files' => ['(radarr|sonarr|lidarr)-list.json', 'export.json', 'tabularr-titles-{numbers}.csv', 'tabularr-files-{numbers}.csv[.gz]']],
         'watched' => [
-            'files' => [self::WATCH_HISTORY_WRITTEN],
+            'files' => [self::WATCH_HISTORY_WRITTEN, self::WATCH_HISTORY_LAST_SAVE],
             'folders' => [self::WATCH_HISTORY_SAVE_PREFIX . '{number:8}-{number:6}[-{number:1-3}]' => 'watchsave'],
             'alone' => true,
         ],
@@ -305,23 +339,21 @@ final class AppDataRoot
         'exports' => ['files' => ['media-table-{number}.csv[.{name}.tmp]'], 'alone' => true],
         'cache' => ['files' => [self::ONLINE_PRESETS_CACHE], 'folders' => [self::ARTWORK_FOLDER => 'images', self::ICONS_FOLDER => 'images']],
         'images' => ['files' => ['{name}.(cache|miss|tmp|probe|probing|up|marker)']],
+        // A process's scratch folder and a running scan's folder are named for the process alone,
+        // and hold copies named after a person's files, so each is Tabularr's whole, as the sweep of
+        // the temp folder deletes it whole.
         'temp' => [
-            'files' => ['.{any}_[audio_]track{number}_\\[{any}\\].{alnum}'],
-            'folders' => ['({number}|{hex:12})' => 'scratch', '(scan-enrich-lanes|mediainfo-workers)-{hexdots}' => 'pool'],
-        ],
-        'scratch' => [
-            'files' => [
-                '(command|notification-script)-{hex:16}.(in|out|err)', 'mediainfo-(batch|read)-{alnumdots}.(txt|json)',
-                'vid-trunc-{hex:16}.jpg', '(integrity-{lower}|blank-forced)-{hex:16}.{lowernum}',
+            'folders' => [
+                self::SCRATCH_FOLDER_PREFIX . '({number}|{hex:12})' => 'tree',
+                self::SCAN_LANES_FOLDER_PREFIX . '{number}.{hexdots}' => 'tree',
             ],
         ],
-        'pool' => ['files' => ['(worker_{number}_{lower}|lane_{lowerunder}).(json|ndjson)']],
         'transcode' => ['folders' => [self::HLS_FOLDER => 'hls']],
         'hls' => ['folders' => ['{name}' => 'stream']],
         'stream' => [
             'files' => [
-                'playlist.m3u8[.tmp]', '.ffmpeg_out.m3u8[.tmp]', '.hls.(lock|canceled)', self::HLS_LIMIT_FILE, '.segment_layout',
-                '.restart_anchor', 'seg_{number}.ts[.tmp]',
+                'playlist.m3u8[.tmp]', '.ffmpeg_out.m3u8[.tmp]', '.served.m3u8', '.hls.(lock|canceled|alive)', self::HLS_LIMIT_FILE,
+                '.segment_layout', '.restart_anchor', '.duration', '.source[_path|_stamp]', 'seg_{number}.ts[.tmp]',
             ],
         ],
         'support' => ['files' => ['support-(export|logs)_{name}.(db|log)[.gz][.{hex:8}.tmp][-(wal|shm|journal)]'], 'alone' => true],
@@ -339,7 +371,7 @@ final class AppDataRoot
         'runtime' => [
             'files' => [
                 // Written by the Windows service and the scripts that start the server.
-                'shutdown-intent', 'refused-start', 'supervisor.lock', 'provision-preflight.(out|err)',
+                'shutdown-intent', 'refused-start', 'supervisor.lock', 'provision-preflight.(out|err)', 'port-check.{number}.out',
                 // Written by an earlier version, and deleted at a start.
                 'admin-port.json',
                 self::ADMIN_SOCKET, self::CADDYFILE, self::POWER_INTENT, self::STOP_RECORD, self::BOOT_BANNER_PID, self::BOOT_ERROR_LOG,
@@ -353,18 +385,20 @@ final class AppDataRoot
                 self::WAVEFORM_READ_LOG, self::SETUP_WEBHOOK_JOB_FILE, self::PROCESS_TABLE, self::TOOL_IDENTITY, self::WEB_ACTIVITY_STAMP,
                 self::RUNNER_RELEASE_REQUEST, self::RUNNER_FIRST_START, self::BACKGROUND_TASK_TURNS, self::RUNNER_LAUNCH, self::RESTORE_REPORT,
                 self::BACKGROUND_RESTORE_FILE, self::BACKGROUND_RESTORE_LOG, self::BACKGROUND_RESTORE_LOCK, self::BACKGROUND_RESTORE_CLAIM,
-                self::MEDIA_LOCATION_MOVE, self::CHANGED_FOLDER_SCAN_LOCK, self::WEBHOOK_PORT_MOVE_LOCK, self::CLI_VIEWER_LOCK,
+                self::MEDIA_LOCATION_MOVE, self::LIBRARY_DRAW_HOLDER, self::LIBRARY_DRAW_DROPPED, self::CHANGED_FOLDER_SCAN_LOCK, self::WEBHOOK_PORT_MOVE_LOCK, self::CLI_VIEWER_LOCK,
                 self::ONLINE_PRESETS_LOCK, self::PORT_CHANGED, self::UNCONFIRMED_WEBHOOK_SAVES, self::LOOPBACK_RELAY, self::PLAIN_HTTP_VISITOR,
                 self::REFUSED_HOST_NAMES, self::UNTRUSTED_PROXY, self::STARTUP_ISSUE, self::MERCURE_HISTORY, self::EARLIER_HUB_HISTORY,
                 self::BACKUP_RUN_LOCK, self::RESTORE_LOCK, self::POSTER_FETCH_LOCK, self::LIBRARY_DRAW_LOCK, self::LIBRARY_EDIT_LOCK,
                 self::FOLDER_COUNT_LOCK, self::TASK_DEFINITIONS_CACHE, self::DETACHED_SPAWN_SCRIPT,
                 self::SPOKEN_LANGUAGE_PREFIX . '{hex:12}-{number}[-speech].wav',
             ],
-            'siblings' => ['[.{name}.tmp|.{number}]'],
+            'siblings' => ['[.{name}.tmp|.{number}|' . self::SPAWN_OUTPUT_SUFFIX . ']'],
             'folders' => [
                 self::BACKGROUND_LOGS_FOLDER => 'runtimelog', self::RETIRED_SCHEDULER_FOLDER => 'runtimelog', self::RETIRED_WATCHER_FOLDER => 'runtimelog',
                 self::TASK_WORKER_LOGS_FOLDER => 'runtimelog', self::LIVE_LOGS_FOLDER => 'live', self::LAUNCH_LATCHES_FOLDER => 'hashes',
                 self::PACING_FOLDER => 'hashes', self::SILENT_SHARES_FOLDER => 'hashes', self::REFUSED_SHARE_SCANS_FOLDER => 'hashes',
+                // The bundle a Mac's server runs from, which deploy/run-app.sh builds and never changes.
+                'frankenphp' => 'tree',
                 self::PHP_FOLDER => 'php', self::SESSIONS_FOLDER => 'sessions', self::STARTUP_FOLDER => 'startup',
                 self::RECEIVED_SUBTITLES_FOLDER => 'received', self::EMBEDDED_TEXT_FOLDER => 'texts', self::UPDATES_FOLDER => 'updates',
                 self::HLS_FOLDER => 'hls', self::CADDY_FOLDER => 'caddy', self::TITLE_SORTS_FOLDER => 'sorts',
@@ -376,13 +410,13 @@ final class AppDataRoot
                 self::WAVEFORM_READS_FOLDER => 'waveformreads', self::PAGE_READS_FOLDER => 'pagereads',
             ],
         ],
-        'runtimelog' => ['files' => ['(' . self::BACKGROUND_RUNNER_LOG . '|(scheduler|library-watcher|worker-{number}).log)[.{number}]']],
+        'runtimelog' => ['files' => ['(' . self::BACKGROUND_RUNNER_LOG . '|(scheduler|library-watcher|worker-{number}).log)[.{number}|' . self::SPAWN_OUTPUT_SUFFIX . ']']],
         'waveformlocks' => ['files' => ['{number}-{number}' . self::LOCK_SUFFIX]],
         'scanwalks' => ['files' => ['{number}.json']],
         'sharedsets' => ['files' => [self::FOLDER_COUNT_LOCK]],
         'waveformreads' => ['files' => [self::LOCK_SUFFIX, '{number}.json']],
         'pagereads' => ['files' => ['{number}-{hex:12}.(path|lock|stop)']],
-        'live' => ['files' => ['job-{number}.(log[.1]|watch|children.log)']],
+        'live' => ['files' => ['job-{number}.(log[.1]|watch|children.log|active)']],
         'hashes' => ['files' => ['{hex:40}[.(lock|json)][.{name}.tmp]']],
         'php' => ['files' => [self::PHP_INI, self::TRUSTED_ROOTS . '[.{hex:8}.tmp]']],
         'sorts' => ['files' => ['{hex:32}.(values|ended)', 'lane' . self::LOCK_SUFFIX]],
@@ -397,10 +431,13 @@ final class AppDataRoot
         'received' => ['folders' => ['{hex:32}' => 'receivedfiles']],
         'receivedfiles' => ['files' => ['{hex:32}.json'], 'folders' => ['.tmp' => 'uploads']],
         'uploads' => ['files' => ['upload-{hex:32}-{number}.upload[.complete]']],
-        'texts' => ['folders' => ['{number}-{number}-{number}' => 'text']],
+        'texts' => ['files' => [self::EMBEDDED_TEXT_QUEUE_LOCK, self::EMBEDDED_TEXT_WORKER_LOCK, self::EMBEDDED_TEXT_WORKER_RESERVED], 'folders' => ['{number}-{number}-{number}' => 'text']],
         'text' => ['files' => [self::LOCK_SUFFIX, '{name}.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)[.styling][.{hex}.tmp]']],
         'updates' => [
-            'files' => ['Tabularr-{name}-setup.exe[.part]', 'setup.log', 'setup-outcome-{name}.txt[.new]', self::ROOT_UPDATE_REQUEST],
+            'files' => [
+                self::UPDATE_DOWNLOAD_PREFIX . '{name}(-setup.exe|.dmg)[.part]', self::UPDATE_SETUP_LOG, self::UPDATE_MAC_APP_LOG, self::UPDATE_MAC_APP_RUN,
+                self::UPDATE_OUTCOME_PREFIX . '{name}.txt[.new]', self::ROOT_UPDATE_REQUEST,
+            ],
             'folders' => [self::TRAY_UPDATE_FOLDER => 'tray'],
         ],
         // The request the service leaves for the tray icons, the claim of the tray that asks, and each tray's answer.
@@ -420,6 +457,37 @@ final class AppDataRoot
         'hexdots' => '[0-9a-f.]+', 'lower' => '[a-z]+', 'lowerunder' => '[a-z_]+', 'lowernum' => '[a-z0-9]+', 'lowernumdots' => '[a-z0-9.]+',
         'version' => '\d+\.\d+\.\d+[A-Za-z0-9.-]*', 'session' => '[A-Za-z0-9,-]+',
     ];
+
+    /**
+     * The entries of one kind of folder in {@see NAMES}, each one there, with an empty list, an
+     * empty name, or false where the kind has none.
+     *
+     * @return array{files: list<string>, siblings: list<string>, folders: array<string, string>, alone: bool, needs: string, record: string, logs: bool}
+     */
+    public static function kind(string $kind): array
+    {
+        // Read by name, because the list is longer than the arrays PHPStan types entry by entry,
+        // so it types each entry of the constant as any entry of any kind.
+        $names = constant(self::class . '::NAMES');
+        $rule = is_array($names) && is_array($names[$kind] ?? null) ? $names[$kind] : [];
+        $strings = static fn(mixed $list): array => array_values(array_filter(is_array($list) ? $list : [], is_string(...)));
+        $folders = [];
+        foreach (is_array($rule['folders'] ?? null) ? $rule['folders'] : [] as $pattern => $folderKind) {
+            if (is_string($folderKind)) {
+                $folders[(string) $pattern] = $folderKind;
+            }
+        }
+
+        return [
+            'files' => $strings($rule['files'] ?? []),
+            'siblings' => $strings($rule['siblings'] ?? []),
+            'folders' => $folders,
+            'alone' => ($rule['alone'] ?? false) === true,
+            'needs' => is_string($rule['needs'] ?? null) ? $rule['needs'] : '',
+            'record' => is_string($rule['record'] ?? null) ? $rule['record'] : '',
+            'logs' => ($rule['logs'] ?? false) === true,
+        ];
+    }
 
     /** The resolved absolute root, which is null until the first resolution. */
     private static ?string $memoRoot = null;

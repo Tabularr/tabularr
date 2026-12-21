@@ -6,6 +6,7 @@ covers:
   - task:54e25720
   - src/Tasks/System/CompressUpdateBackupsSystemTask.php
   - src/Tasks/System/CompressUpdateBackupsLauncher.php
+  - src/Tasks/System/CompressUpdateBackupsDuty.php
   - src/Backup/PreUpdateBackupCompression.php
   - bin/migrate.php
 help:
@@ -14,11 +15,11 @@ help:
 
 ## When to use it
 
-Tabularr starts it by itself five minutes after an update that changed the database, so you never need to start it. Start it from *Run Task* when you stopped a run before it finished and want the backup compressed before the next update does it.
+Tabularr starts it by itself five minutes after an update that changed the database, and five minutes after each start while a backup from before an update is still not compressed, so you never need to start it. Start it from *Run Task* when you stopped a run before it finished and want the backup compressed before Tabularr starts again.
 
 ## What it does
 
-Before an update changes the database, Tabularr saves a copy of it in the backup folder, so you can go back to the version you had. Compressing a large database takes minutes, so the update leaves the copy uncompressed and serves its pages again at once. This task compresses the copy five minutes after the update, so the pages you open first are not slowed by it, and the {page:Tasks} shows when it starts and then how far it is. A run you start from *Run Task* starts at once.
+Before an update changes the database, Tabularr saves a copy of it in the backup folder, so you can go back to the version you had. Compressing a large database takes minutes, so the update leaves the copy uncompressed and serves its pages again at once. This task compresses the copy five minutes after the update, so the pages you open first are not slowed by it, and the {page:Tasks} shows when it starts and then how far it is. A copy that stays uncompressed, because you turned on {setting:backups.compress} after the update or stopped the run, is compressed five minutes after Tabularr next starts. A run you start from *Run Task* starts at once.
 
 ## How it works
 
@@ -28,7 +29,7 @@ Before an update changes the database, Tabularr saves a copy of it in the backup
 2. It compresses each one in turn, and the task monitor says which backup it is compressing and how much of it has been read.
 3. Once a backup is compressed, the uncompressed copy is deleted, and *Backup History* on {page:Settings.Backups} lists the compressed file in its place.
 
-A backup that still waits beside the database, because the backup folder is on another disk, is left alone until Tabularr has moved it to the backup folder. The next run compresses it.
+A backup that still waits beside the database, because the backup folder is on another disk, is left alone until Tabularr has moved it to the backup folder. The run after the next start compresses it.
 
 ### Undo
 

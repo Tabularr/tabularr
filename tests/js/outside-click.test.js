@@ -23,11 +23,12 @@ let elsewhere;
  * @param {Element} pressed
  * @param {Element} clicked
  * @param {number} [detail] 0 for a click with no pointer behind it
+ * @param {MouseEventInit} [keys] the keys held, such as `{ctrlKey: true}`
  * @returns {MouseEvent}
  */
-function gesture(pressed, clicked, detail = 1) {
-    pressed.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true}));
-    const click = new MouseEvent("click", {bubbles: true, detail});
+function gesture(pressed, clicked, detail = 1, keys = {}) {
+    pressed.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true, ...keys}));
+    const click = new MouseEvent("click", {bubbles: true, detail, ...keys});
     clicked.dispatchEvent(click);
     return click;
 }
@@ -41,6 +42,7 @@ beforeEach(() => {
 
 afterEach(() => {
     document.body.innerHTML = "";
+    delete document.documentElement.dataset.commandKey;
 });
 
 describe("isOutsideClick()", () => {
@@ -72,5 +74,17 @@ describe("isOutsideClick()", () => {
     it("skips a surface that is null, as a lookup for a missing element returns", () => {
         expect(isOutsideClick(gesture(elsewhere, elsewhere), null, undefined)).toBe(true);
         expect(isOutsideClick(gesture(inner, document.body), null, surface)).toBe(false);
+    });
+
+    // WebKit follows the context menu a Ctrl+click opens on a Mac with a click, and that click is
+    // part of the right-click, so it must not close the menu it just opened.
+    it("is false on a Mac for the click a Ctrl+click sends, because that Ctrl+click is a right-click", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(isOutsideClick(gesture(elsewhere, elsewhere, 1, {ctrlKey: true}), surface)).toBe(false);
+        expect(isOutsideClick(gesture(elsewhere, elsewhere, 1, {metaKey: true}), surface)).toBe(true);
+    });
+
+    it("is true on Windows and Linux for a Ctrl+click outside, which is an ordinary click there", () => {
+        expect(isOutsideClick(gesture(elsewhere, elsewhere, 1, {ctrlKey: true}), surface)).toBe(true);
     });
 });

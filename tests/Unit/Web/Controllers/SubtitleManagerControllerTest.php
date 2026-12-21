@@ -109,6 +109,29 @@ final class SubtitleManagerControllerTest extends TestCase
     }
 
     /**
+     * The hint names the key a command is held with on the computer the browser runs on, and writes
+     * a key and a click with a plus sign, as the media table's tooltip does.
+     */
+    public function testTheSelectHintNamesTheKeyOfTheBrowsersComputer(): void
+    {
+        $agent = $_SERVER['HTTP_USER_AGENT'] ?? null;
+        try {
+            foreach (['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Safari/605.1.15' => 'Cmd', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' => 'Ctrl'] as $userAgent => $key) {
+                $_SERVER['HTTP_USER_AGENT'] = $userAgent;
+                $html = $this->controller()->dialog(new Request('GET', '/partials/subtitles', ['folder_path' => $this->season]))->getBody();
+
+                self::assertStringContainsString($key . '+click a track row to select it.', $html, $key);
+            }
+        } finally {
+            if ($agent === null) {
+                unset($_SERVER['HTTP_USER_AGENT']);
+            } else {
+                $_SERVER['HTTP_USER_AGENT'] = $agent;
+            }
+        }
+    }
+
+    /**
      * A dialog opened from a New Subtitles row draws that row's strip: why it waits again as a
      * sentence, what asks for a look as the row's short labels with each whole sentence in its
      * tooltip, and below the callout a row of buttons with Back to New Subtitles first, then

@@ -378,8 +378,9 @@ All notable changes to this project are documented here. The format follows
   again and lists it as Damaged when its bytes changed while its size and modified time stayed the
   same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
   does. A file
-  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
-  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  a program changed, such as an upgrade by Sonarr, is listed as Changed without being read, and its
+  row offers Record File Checksums to record it again. A file only a task of Tabularr rewrote since,
+  such as Remux, is left with "Rewritten by", the task, and the date, and counted apart. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
@@ -690,6 +691,14 @@ All notable changes to this project are documented here. The format follows
   it starts, a few thousand at a time. What Undo Move brings back and what it refuses stay the same,
   and a refusal that only the lookup finds ends the run with its reason on the Tasks page.
 
+- **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
+  five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
+  such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
+  Tasks page shows when the run starts.
+- **UI — Run Task labels Compress Update Backups, Save Watch History, and Export Table View as CSV
+  "Tabularr's files".** Its tooltip reads "Works on Tabularr's own files, such as its backups, and changes
+  no media file." Compress Update Backups was labeled Modifies, whose tooltip promised a way back through
+  the trash, an undo, or File History, which it does not keep, and the other two Adds files.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1522,6 +1531,40 @@ All notable changes to this project are documented here. The format follows
   mark that follows, in Convert Embedded Image-Based Subtitles to SRT Files and in Repair Text Errors
   of Fix Subtitle Files.
 
+- **Processing — A rename task that is stopped after it renamed a file has the library list the file by
+  its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
+  renamed a file and before the library had the new name, the library kept the old name, which pointed at
+  no file, and listed nothing at the new name until the next library scan of the folder. This happened to a
+  video without subtitles, and to one whose subtitles had already followed it. Finish Stopped Renames now
+  reads the list that Undo Rename keeps for the stopped run, and the library lists each file the disk shows
+  renamed by its new name, with its media information, its matches, and its checked subtitles, together
+  with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
+  Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
+  did not write down before it stopped.
+
+- **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
+  Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
+  file showed two lines in the file's File History, the change, such as "Checksum recorded", and
+  "Changed" below it, both with the run's sentence, and its database kept a row for each. It now
+  keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
+- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
+  shows each file it finished with that file's own result, the file it was working on as "Canceled
+  while the run was working on it", and the files it never reached as "Not reached before the run was
+  canceled", and its counts add up to its files. A finished file of a run that checks files quickly,
+  such as Check Video Integrity, read "Not reached before the run was canceled" before. A run started
+  on the command line keeps them too when Cancel on the Tasks page stops it. A run whose worker ended
+  without a cancel keeps every result it wrote, and a run writes the results of its quick files at
+  least once a second. Runs from before the update read as they did.
+- **Tasks — A run that a stop of Tabularr's service ends reads as stopped.** When the service was
+  stopped on Linux while a task ran, as a package update stops it, the run could read "The task
+  stopped unexpectedly. Its worker process is no longer running." and the files it never reached as
+  skipped. It now reads "The task stopped when Tabularr was stopped. Run it again to finish it.", with
+  those files "Not reached before the run was canceled".
+- **Backup — A backup from before an update that stayed uncompressed is compressed after the next
+  start.** A backup stayed a `.db` file until the next update or a Run Task when Compress Backups was
+  turned on after the update, the run was stopped, or the backup waited beside the database because the
+  backup folder could not take it then. Now Compress Update Backups starts by itself five minutes after
+  Tabularr starts while such a backup waits and Compress Backups is on.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
@@ -1568,6 +1611,25 @@ All notable changes to this project are documented here. The format follows
   from one list, which the uninstaller deletes by. Its data page, its other messages, and the removal
   messages of the Linux packages and Homebrew now say that the tools Tabularr downloaded go with the
   database, the settings, and the logs.
+- **Deploy — Deleting the data on Windows also deletes the backups from before an update.** The
+  uninstaller left the backups an update makes before it starts, with their copies of the settings,
+  the working folder beside the database, the scratch folder each process and each scan keeps, six
+  files of a stream, the output a Windows port check writes beside a log, and the record of an
+  update on a Mac, because the list it deletes by did not name them. The list now names every file
+  and folder Tabularr writes in its data folder, and a folder in the temp folder named by digits
+  alone is no longer taken for Tabularr's own.
+- **Desktop — A second Install Update on a Mac waits for the first.** Install Update chosen again
+  while the first one still put the new version in place downloaded it a second time and started a
+  second update, which macOS refused, and the run ended as stopped. It now says that the version is
+  installed already and starts in a moment, and the app that came back keeps running. When a newer
+  release came out meanwhile, Install Update runs again a minute after Tabularr has started on the
+  first one and installs the newer release.
+- **UI — On a Mac a Ctrl+click on a row opens the row's menu, as a right-click does.** A Ctrl+click
+  on a row of the media table, Edit Subtitles, or another list whose rows are checked checked the
+  row, and the menu macOS opens for a Ctrl+click closed as soon as it opened. The menu now stays open
+  and no row is checked, while a Cmd+click adds a row to the checked ones, as a Ctrl+click does on
+  Windows and Linux. Edit Subtitles writes Cmd+click and Ctrl+click with a plus sign, as the rest of
+  Tabularr does.
 - **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
   second time while the first ran installed the same version again once the first had finished,
   which closed the window that had just opened again, and macOS could then ask whether to open
@@ -1630,6 +1692,9 @@ All notable changes to this project are documented here. The format follows
   "after". The Staged Files row of such a cut gives the distance once, in its reason.
 - **Processing — A cut you set reads as you set it.** A cut set to 5:10.00 in Adjust Cuts read "Cut
   at 5:09.9, where you set the cut." on its row, and now reads 5:10.0.
+- **Processing — The Outputs panel of a split gives its cuts and its parts' starts to the tenth of a
+  second.** In Staged Files the strip of a split read "Cut at 1:10" and its second part started at
+  1:10 for a cut at 1:09.999, and they now read "Cut at 1:10.0" and 1:10.0, as the file's row does.
 - **Diagnostics — The message of a split names the file that was split.** File Changed by Task
   said "split Show - S01E25 - Title.mkv", the first part, and now names the file the parts replaced,
   such as "split Show - S01E25-E26 - Title.mkv", in a webhook, a script, and a chat message.

@@ -278,9 +278,14 @@ the run names one by one. `BatchProcessor::runsByPage()` decides it. A run in ba
 `--batch-mode all`, asks for the whole run in one batch, so it holds the whole list and an item for
 every file, as a run with the whole list does. It does not hold every file's report, because
 `BatchContext::itemFinished()` hands each file it has finished to the run before the next file
-starts, in a batch of any size, and the run writes the file's row and lets its report go. A run
-that is canceled or stopped therefore keeps the result of every file it finished, whatever its
-batch mode. A processor with its own `afterBatch()` reads the reports of the whole batch when the
+starts, in a batch of any size, and the run lets the file's report go. The row of a file whose
+outcome changed nothing, which `DeferredResolutionBuffer` holds, is written in a group of up to
+`SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_ITEMS` files, or once the group has waited
+`TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS`, as the next file starts or ends, because a write for each
+quick file made a run of 50,000 skipped files take half as long again and write six times the
+bytes. A Cancel and a Ctrl+C write the group a run holds before its process ends, so a canceled run
+keeps the result of every file it finished, whatever its batch mode, and a run whose process ended
+without either keeps every group it wrote. A processor with its own `afterBatch()` reads the reports of the whole batch when the
 batch ends, so its run keeps every report until then. A task that compares the files of each season,
 through `ComparesSeasonFilesInterface`, gets batches of one season whatever mode is asked, so an
 All run of it works by pages, as TASK_OUTCOMES.md "Report units" says. Only the command line's
@@ -543,6 +548,23 @@ then sends what a finished rename sends: Sonarr or Radarr and the media servers 
 scan of the title's folder, when the stopped run was one that asks connections to rescan, and an open
 Media Table replaces the row of each file whose library row followed. No metadata refresh is asked for.
 A row goes only after that, so a pass that is stopped itself leaves the next one to tell the connections.
+
+A run of a task that writes an Undo list, every task of `RenameMoveList::TASK_CLASSES`, also writes a
+`rename-run` row before its first file, through `StoppedRunLists::begin()` in `BatchProcessor`, and
+deletes it once the run ended whole. A run that throws hands the row on with no process, because its
+worker may go on to other jobs. A row whose process is gone names a run that was stopped after a rename
+reached the disk and before the library row followed it, which no `sidecar-move` row names when the
+video has no sidecar or its sidecars had followed. The pass reads that run's Undo list after the
+sidecar and trade rows, and `StoppedMoveLibraryRows::followToAFreePath()` has the library row of each
+rename the disk shows made follow its file: the folder lists the file by exactly its new name and no
+longer by its old one, and the library lists no file at the new path, because two paths alone do not
+tell the row of a file that left a path from the row of the file that took it, as after files traded
+names. A file that a `name-trade` row still holds is the trade's. The subtitles and other files beside
+each such video follow it too, by the video's new stem in its folder and its `Subs` folder, and one the
+list did not name yet is written into it through `StoppedRunRecord::writeBesideForUndo()`, so Undo puts
+it back with the video. Nothing moves and no row is deleted. The row waits only while the library folder
+of the files does not answer or is not there, as `StoppedRenameFolders::whyLibraryAway()` reads it,
+because the row holds no volume for folders it did not know when it was written.
 
 A run leaves out of its own files, through `StoppedSidecarMoves::leftOut()` and
 `BatchFileDiscoverer::discover()`, every file that a row another live run holds names, and each
@@ -1056,7 +1078,18 @@ reached, and every event that closes it repeats that stored percent.
 
 Cancel is immediate. `TaskLifecycleService::cancel()` turns a queued job `canceled` at once.
 For a starting or running job it records `cancel_requested_at` and terminates the worker's
-process tree, and the job is finalized `canceled` when no live worker remains. A second
+process tree, and the job is finalized `canceled` when no live worker remains. On Linux and macOS
+it first sends the worker `RunStopSignal::number()`, SIGUSR1, and waits up to
+`TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end, because the worker's handler,
+`RunStopSignal`, writes the results the run holds through `RunStopWrites::writeNow()` and then ends
+the worker as SIGTERM would. FrankenPHP keeps SIGUSR1 off its own threads, so a PHP handler of it
+runs, where a handler of SIGINT or SIGTERM crashes the bundled runtime's `php-cli` when one of
+FrankenPHP's threads takes the signal. `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
+the process never commits because it ends, so the results and the run's end are written on their
+own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
+`writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run
+started on the command line, whose default action would end the process before it wrote what it
+holds. A second
 Cancel of a job whose request went unheeded force-cancels it. A worker that survives also
 reads the flag through `isCancelRequested()` before and after `execute()`, and a batch run reads
 it between two files through `TaskDeadline::stopAsked()`, so the flag alone stops a run whose
@@ -2292,7 +2325,8 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `StoppedRenamesDuty` | Finish Stopped Renames | No, it reads only the database, and a video in a hidden folder is missing everywhere until the task gave it a name |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
-| `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
+| `SchedulingDuty` | A schedule's task | Yes for a schedule whose time fell in the `SCHEDULE_MISSED_GRACE_SECONDS`, fifteen minutes, before the first runner of a new launch started, as after a restart or an update just past a daily scan's time, whose run is queued at once with what is left of the wait; no for one due after that start, which a person's schedule set, and for one that a recycle within the launch passed, which runs at once. A schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour |
+| `CompressUpdateBackupsDuty` | Compress Update Backups | Yes, it reads a copy of the whole database. It looks once, in the first pass of the launch's first runner, and queues the task while a backup from before an update waits uncompressed and Compress Backups is on, so a copy an earlier update left plain waits no longer than the next start |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
 | `HeldFolderDuty` | A library scan of the folders that scans left to a run that moved files and was stopped | No, it reads only those folders |
@@ -2301,7 +2335,16 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 
 The other duties start no task. Compress Update Backups, which `bin/migrate.php` queues after an
 update, launches through `AfterStartupLauncher` too, so it waits for the end of the same wait, or
-the whole wait when the runner has not started yet. Clean Up After Media Manager Upgrades, which a
+the whole wait when the runner has not started yet, and `CompressUpdateBackupsDuty` queues nothing
+beside that run. The duty's look is not repeated by a runner that a recycle starts after the wait
+has ended, so a run that fails is not queued again at every recycle.
+
+`SchedulingDuty` tells the two schedules in the grace apart by the launch's first start, which
+`RunnerStartupWait::firstStart()` reads on the monotonic clock. A due time before that start
+waits for the end of the wait, through `TaskHandler::launchDelayed()`, so the schedule moves on
+to its next time at once and the Schedules page does not read the occurrence as missed, and a
+runner that a recycle starts inside the wait queues it with what is left of the same wait. A due
+time between that start and the runner's own boot fell into a recycle's gap and fires at once. Clean Up After Media Manager Upgrades, which a
 webhook queues at any hour, does not wait.
 
 A person is never held by the wait. A person's Run Task queues a run of its own beside a run that
@@ -2403,9 +2446,11 @@ knows what a task does to their files before choosing it. `TaskEffect` names the
 every user task has, and `TaskDefinition::effect()` works it out from declarations, so no user
 task names its own. A system task that Run Task offers declares its effect as `systemEffect`,
 because its declarations do not say it: Library data for the scans and the tasks that read
-again what Tabularr knows, Connected apps for Sync Title Tags, Adds files for Save Watch History
-and Export Table View as CSV, and Irreversible for Find Unrecorded Trash Files, whose Delete
-removes files for good. `SystemTaskLabelsTest` fails a system task that Run Task offers with
+again what Tabularr knows, Connected apps for Sync Title Tags, Tabularr's files for Compress
+Update Backups, Save Watch History, and Export Table View as CSV, which work only on files in
+Tabularr's own folders, and Irreversible for Find Unrecorded Trash Files, whose Delete removes
+files for good. The website's page of a system task labeled Tabularr's files says the label's
+sentence, where another system task's page says whether it changes files in the libraries. `SystemTaskLabelsTest` fails a system task that Run Task offers with
 none. A system task that Run Task does not offer shows no labels and has none.
 
 | Effect | Label | Rule, tried in this order |
@@ -2413,6 +2458,7 @@ none. A system task that Run Task does not offer shows no labels and has none.
 | `ReportOnly` | Report only | `writesFiles` false and `changesConnectedApps` false |
 | `ConnectedApps` | Connected apps | `writesFiles` false and `changesConnectedApps` true |
 | `LibraryData` | Library data | Declared by a system task that changes no file and only updates what Tabularr knows |
+| `TabularrFiles` | Tabularr's files | Declared by a system task that writes only files in Tabularr's own folders, such as its backups, and changes no media file |
 | `AddsFiles` | Adds files | `mutatesFiles` false |
 | `Renames` | Renames | `renamesOnly` true |
 | `Irreversible` | Irreversible | `keepsNoCopy` true, `offersUndo` false, and `fileHistoryRestores` false |

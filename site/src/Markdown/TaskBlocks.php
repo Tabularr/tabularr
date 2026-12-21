@@ -37,8 +37,12 @@ final readonly class TaskBlocks
         'Adds files'     => 'It adds new files and never changes the ones it reads.',
         'Connected apps' => 'It works on %s and changes none of your files.',
         'Library data'   => 'It updates what Tabularr knows of your library and changes none of your files.',
+        "Tabularr's files" => "It works on Tabularr's own files, such as its backups, and changes none of your media files.",
         'Report only'    => 'It only reads your files and reports what it finds.',
     ];
+
+    /** The label of a task that works on Tabularr's own files, which a system task's page says too. */
+    private const string TABULARRS_FILES = "Tabularr's files";
 
     /** The Run Task button, linked to its page, as every generated sentence names it. */
     private const string RUN_TASK = '[*Run Task*](/manual/tasks/run-task)';
@@ -122,6 +126,7 @@ final readonly class TaskBlocks
         $labels    = self::rows($task['labels'] ?? []);
         $sentences = match (true) {
             $labels !== [] && !$system                    => self::labelSentences($labels, self::connections($task)),
+            $system && self::hasLabel($task, self::TABULARRS_FILES) => [self::EFFECTS[self::TABULARRS_FILES]],
             ($changes['writes_files'] ?? false) !== true => ['It leaves the files in your libraries alone.'],
             $system                                       => ['It changes files in your libraries.'],
             ($changes['mutates_files'] ?? false) !== true => [self::EFFECTS['Adds files']],

@@ -218,7 +218,8 @@ final class ContainerDefinitionsResolveTest extends TestCase
      * PHP-DI never fills an optional constructor parameter, so a service that takes a collaborator
      * as `?Type $name = null` gets null in production unless its definition names the parameter,
      * and the feature that collaborator powers is then absent while every test that builds the
-     * service by hand passes. This resolves every registered service and fails for each such
+     * service by hand passes. This resolves every registered service and every task, which the
+     * container builds by autowiring when no definition names it, and fails for each such
      * parameter that came out null while the container holds its type, unless
      * {@see nullByDesign()} gives the reason it may stay null.
      */
@@ -228,7 +229,10 @@ final class ContainerDefinitionsResolveTest extends TestCase
         $allowed = $this->nullByDesign();
         $left = $this->leftForTheirOwners();
         $missing = [];
-        foreach ($this->bootstrap->definitionKeys() as $key) {
+        $registry = $container->get(\App\Tasks\Execution\TaskRegistry::class);
+        self::assertInstanceOf(\App\Tasks\Execution\TaskRegistry::class, $registry);
+        $tasks = array_map(static fn(\App\Tasks\Execution\Models\TaskDefinition $task): string => $task->getClassName(), array_values($registry->all()));
+        foreach (array_unique([...$this->bootstrap->definitionKeys(), ...$tasks]) as $key) {
             try {
                 $service = $container->get($key);
                 // @phpstan-ignore catch.swallowedException
@@ -311,9 +315,11 @@ final class ContainerDefinitionsResolveTest extends TestCase
 
         (new \ReflectionMethod($runner, 'expectProviderFetches'))->invoke($runner, $gates, new \App\Library\Scanner\ScanState());
 
+        $tvdb = \App\Library\ValueObjects\ScanPhase::forType('thetvdb');
+        self::assertNotNull($tvdb);
         self::assertSame(
-            ['thetvdb' => ['titles' => 3, 'due' => 3, 'dueSeries' => 2]],
-            (new \ReflectionProperty(\App\Library\Scanner\ScanProgressReporter::class, 'providerDue'))->getValue($progress),
+            ['titles' => 3, 'due' => 3, 'dueSeries' => 2],
+            \App\Library\Scanner\Progress\MetadataProviderStep::in($progress, $tvdb)?->expectedFetches(),
             'The TheTVDB pass is sized by its three fetches, two of them series.',
         );
     }

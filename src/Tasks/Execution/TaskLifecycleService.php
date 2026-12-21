@@ -1115,12 +1115,45 @@ class TaskLifecycleService
         ), LogCategory::forClass(self::class));
     }
 
+    /**
+     * Sends the worker `$pid` {@see RunStopSignal} and waits up to
+     * {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS} for it to end, and says
+     * whether it ended. A worker that is busy in a system call takes the signal at once, and one
+     * that has nothing to write ends at once too.
+     */
+    private function askedToStop(int $pid): bool
+    {
+        $signal = RunStopSignal::number();
+        if ($signal === null || !@posix_kill($pid, $signal)) {
+            return false;
+        }
+        $waited = 0;
+        while ($waited < SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
+            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
+            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
+            if (!ProcessUtils::isAlive($pid)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** The POSIX half of {@see terminateProcess()}, which signals the worker and its process group. */
     private function terminatePosix(int $pid): bool
     {
         $group = function_exists('posix_getpgid') && posix_getpgid($pid) === $pid
             && $pid !== posix_getpgrp();
         $target = $group ? -$pid : $pid;
+        // The worker is asked first, with the signal it writes the results its run holds on and
+        // then ends by, and given a moment to do so, so a canceled run keeps every file it
+        // finished. Its children, a tool it waits on among them, are ended below either way.
+        if ($this->askedToStop($pid)) {
+            $this->logger->debug('terminateProcess: pid=' . $pid . ' wrote what it held and ended after the stop signal', LogCategory::forClass(self::class));
+            if (!$group) {
+                return true;
+            }
+        }
         // SIGTERM, signal 15, is a graceful shutdown the worker can catch and clean up
         // after.
         if (@posix_kill($target, 15)) {

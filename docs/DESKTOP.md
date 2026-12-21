@@ -1517,9 +1517,15 @@ stopped update left beside it, as the next update does.
 PACKAGING.md "Updates" lists its refusals.
 
 The old Server answers until the new one does, so a second Install Update that was queued while the
-first ran starts in the old Server after the new app is in its place. `MacAppUpdate::appVersion()`
-reads the version from the app's `Info.plist`, and a run whose release the app in its place carries
-already installs nothing, because installing it again would close the window the first run opened.
+first ran starts in the old Server as soon as the first reads the script's checked outcome, about 20
+seconds before the script puts the new app in its place. `UpdateInstaller::launchOnMac()` writes the
+script's pid, its start mark, the Server's version, and the release to `runtime/updates/update-app.run`,
+and `UpdateInstaller::updateUnderway()` names that release while the script runs and the Server is the
+version that started it. A run whose release is underway, or that the app in its place carries already,
+which `MacAppUpdate::appVersion()` reads from the app's `Info.plist`, installs nothing, because
+installing it again would close the window the first run opened. A run of a newer release queues
+Install Update again for a minute later, `InstallUpdateSystemTask::AFTER_THE_UPDATE_SECONDS`, so the
+new Server installs it, and a run that starts while the script still runs queues itself again.
 
 Open, Open With, and reveal use the commands in the table above. "Drag out", "Drop in", and "The
 clipboard" differ as follows.
