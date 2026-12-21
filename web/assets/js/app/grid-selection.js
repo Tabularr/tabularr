@@ -15,7 +15,7 @@ import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
 import {updatePanelLayout} from "app/panel-layout";
 import {collectFilterParams} from "app/presets";
-import {clearRowFocusKey, focusRowKey, getFocusedKey, installRowHand, whileRangeLoads} from "app/row-focus";
+import {clearRowFocus, focusRowKey, getFocusedKey, installRowHand, whileRangeLoads} from "app/row-focus";
 import {clearChecksForPlainClick, nextRangeRequest, rangeRequestCurrent} from "app/row-selection";
 import {
     applyModelToDom,
@@ -251,6 +251,7 @@ function onClick(grid, detail) {
                 checkFocusedRow(grid, key);
             }
             toggleFolder(String(row.id), checked);
+            afterFolderCheck(key, checked);
         } else {
             const checked = !isFileChecked(row);
             if (ctrl) {
@@ -288,6 +289,7 @@ export function toggleRowAt(grid, row, index) {
     const checked = row.kind === "folder" ? !isFolderChecked(grid, row) : grid.store.checkState(row) !== "checked";
     if (row.kind === "folder") {
         toggleFolder(String(row.id), checked);
+        afterFolderCheck(key, checked);
     } else {
         toggleFile(Number(row.id), checked, filePathOf(row));
         afterFileCheck(row, key, checked);
@@ -297,18 +299,33 @@ export function toggleRowAt(grid, row, index) {
 }
 
 /**
- * A checked file takes the focus, and an unchecked one gives it up when it held it.
+ * A checked file takes the focus, and an unchecked one leaves no row focused, because the
+ * highlight on it would read as checked and on another row would draw the keys away from it. The
+ * file stays the range anchor, where app/grid-keys's Space and arrows go on from.
  *
  * @param {GridRow} row
  * @param {string} key
  * @param {boolean} checked
  */
 function afterFileCheck(row, key, checked) {
+    afterFolderCheck(key, checked);
+    if (checked) {
+        appState.lastCheckedRowId = Number(row.id);
+    }
+}
+
+/**
+ * A checked row takes the focus, and an unchecked one leaves no row focused, as
+ * {@link afterFileCheck} says.
+ *
+ * @param {string} key
+ * @param {boolean} checked
+ */
+function afterFolderCheck(key, checked) {
     if (checked) {
         focusRowKey(key);
-        appState.lastCheckedRowId = Number(row.id);
     } else {
-        clearRowFocusKey(key);
+        clearRowFocus();
     }
 }
 
@@ -341,6 +358,23 @@ function filePathOf(row) {
  */
 export function setGridAnchor(key, index) {
     anchor = {key, index};
+}
+
+/**
+ * The index of the range anchor's row, the row the last click or plain key acted on, or -1.
+ *
+ * @param {MediaGrid} grid
+ * @returns {number}
+ */
+export function gridAnchorIndex(grid) {
+    if (anchor === null) {
+        return -1;
+    }
+    const found = grid.indexOfId(anchor.key.startsWith("path:") ? anchor.key.slice(5) : anchor.key);
+    if (found >= 0) {
+        return found;
+    }
+    return anchor.index >= 0 && anchor.index < grid.rowCount ? anchor.index : -1;
 }
 
 /** Forgets the range anchor, for the tests. */

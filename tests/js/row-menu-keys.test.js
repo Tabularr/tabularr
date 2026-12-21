@@ -29,6 +29,19 @@ describe("row menu keys", () => {
 
     afterEach(() => {
         document.body.innerHTML = "";
+        delete document.documentElement.dataset.commandKey;
+    });
+
+    it("names Move to Trash with Cmd+Delete on a Mac, as the Finder does", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        const root = menu(`
+            <div class="menu-item" data-action="rename">Rename…</div>
+            <div class="menu-item" data-action="trash">Move to Trash</div>`);
+
+        showRowMenuKeys(root);
+
+        expect(keyOf(root, "trash")).toBe("Cmd+Delete");
+        expect(keyOf(root, "rename")).toBe("F2");
     });
 
     it("writes the shipped keys at the end of a file's items", () => {

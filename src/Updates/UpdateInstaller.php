@@ -123,6 +123,24 @@ class UpdateInstaller
     }
 
     /**
+     * Whether the release is in its place already though this server still runs the old version.
+     *
+     * Only the Mac app is replaced before its server stops: update-app.sh swaps the app and opens
+     * it, and the old server answers until the new one does. A second Install Update, pressed while
+     * the first ran, then runs in the old server, which would install the same release again and
+     * close the window the first one opened. Windows Setup and the Linux package manager stop the
+     * server before they replace it, so a run left behind runs in the new server, which is current.
+     */
+    public function installedAlready(Release $release): bool
+    {
+        $numbers = explode('-', $release->version, 2)[0];
+
+        return $this->route() === UpdateRoute::MacApp
+            && substr_count($numbers, '.') === 3
+            && $this->macApp->appVersion() === $numbers;
+    }
+
+    /**
      * What Install Update does on this installation, as the sentence the Updates card shows
      * before anyone chooses it, or '' where it does nothing.
      */
@@ -301,7 +319,9 @@ class UpdateInstaller
         $this->logger->verbose('downloading ' . UrlRedactor::redact($artifact->url), LogCategory::forClass(self::class));
 
         $response = $this->httpClient->getToStream($artifact->url, $handle, [], [
-            'timeout'         => SettingsRegistry::UPDATE_DOWNLOAD_TIMEOUT_SECONDS,
+            // No time limit as a whole, because a slow connection makes the download long and it
+            // still moves, and a minute standing still ends it.
+            'stall_seconds'   => SettingsRegistry::DOWNLOAD_STALL_SECONDS,
             'follow_location' => true,
             // Verified regardless of the Settings, Security relaxation, and pinned to HTTPS
             // for every redirect hop. A release asset URL that bounces to plain HTTP is not
@@ -317,6 +337,12 @@ class UpdateInstaller
             @unlink($partial);
             if ($fullDisk !== null) {
                 return Result::fileSystemFailure($fullDisk)->withCategory(LogCategory::forClass(self::class));
+            }
+            if (($response['errno'] ?? CURLE_OK) === CURLE_OPERATION_TIMEDOUT && $response['status'] > 0) {
+                return Result::commandFailure(
+                    'The download of ' . AppVersion::NAME . ' ' . $release->version . ' stood still for a minute, so it was stopped and nothing was installed. '
+                    . NameMark::fromStars('Check the connection of this computer to the internet, and then choose *Install Update* again.'),
+                )->withCategory(LogCategory::forClass(self::class));
             }
             // The transport follows a redirect to HTTPS alone, and cURL's text for the refusal
             // names a protocol and a redirect, which says nothing to the person reading the card.

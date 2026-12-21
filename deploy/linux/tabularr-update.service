@@ -30,8 +30,9 @@ RuntimeDirectoryPreserve=yes
 
 ExecStart=/opt/tabularr/runtime/frankenphp/frankenphp php-cli /opt/tabularr/deploy/tabularr-update.php
 
-# A download of the package and the package manager's run, which waits up to five minutes for
-# another package manager to finish.
-TimeoutStartSec=90min
+# No time limit, because the download of the package has none as a whole: it ends when it stands
+# still for a minute, and the package manager's run waits up to five minutes for another package
+# manager to finish. A limit here would stop a slow download that still moves.
+TimeoutStartSec=infinity
 
 SyslogIdentifier=tabularr-update

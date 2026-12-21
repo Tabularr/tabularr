@@ -696,6 +696,13 @@ All notable changes to this project are documented here. The format follows
   anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
   Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
   stands still for a minute still ends.
+- **Deploy — The download of an update stops only when it stands still.** Install Update stopped
+  after an hour, so the Windows installer, the Mac disk image, or a Linux package that came over a
+  slow connection was never installed. A download now goes on as long as it moves, and one that
+  stands still for a minute stops with a sentence that says so, which the Last Update line on
+  Settings → Status shows. The next Install Update downloads the update again from its first byte.
+  On Linux, Tabularr waits for its updater as long as the updater says it is still at work, and
+  stops waiting after ten minutes in which the updater said nothing.
 - **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
   opened a window, also when you started it from another computer. Now a window opens only if one was
   open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
@@ -1476,6 +1483,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Space works after a Ctrl+click.** After a Ctrl+click, a Cmd+click on a Mac, took the check
+  off a row or checked a folder, Space and Ctrl+Space checked no row, or the row of an earlier click.
+  They now act on the row clicked last, in every table and list whose rows are checked.
+- **Deploy — Deleting the data on Windows leaves no tool folder.** When the uninstaller deleted
+  Tabularr's data, it left the folders of the Dolby Vision tool, Tesseract and its language models,
+  and the Speech Language Model, a download Tabularr kept to go on with later, and the folder of
+  any tool a later version adds. It also left four entries of the runtime folder: the locks of the
+  folder counts, the records of the scans under way, the saved list of tasks, and the folder the
+  service and the tray icon pass an update through. It now deletes every tool, download, and runtime
+  file Tabularr put there, and still leaves a folder Tabularr did not install.
+- **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
+  second time while the first ran installed the same version again once the first had finished,
+  which closed the window that had just opened again, and macOS could then ask whether to open
+  Tabularr. Now the second run says that the version is installed already.
+- **Settings — A tool download that stood still says so.** A download from Settings → Media Tools
+  that stood still for a minute said that the download server could not be reached, although it
+  had been reached.
 - **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
   the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
   first part, so where they listed another part, the joined file got new details read from its file

@@ -34,7 +34,7 @@ A Linux package is installed by root, and Tabularr itself runs under its own `ta
 
 1. It reads the release feed again and checks its signature, so the checksum of the file it installs comes from a fresh, signed answer. If the feed is refused, the task ends before anything is downloaded.
 2. It refuses a release that is not newer than the one you run. It also refuses while other work is running, unless it only downloads the installer, as [What it needs](#what-it-needs) describes.
-3. On Windows and the Mac, it downloads the release and checks its checksum. On a Linux package, Tabularr's updater downloads the package into a folder only root can open and checks its checksum, or installs it from the package repository when your system has the repository turned on.
+3. On Windows and the Mac, it downloads the release and checks its checksum. On a Linux package, Tabularr's updater downloads the package into a folder only root can open and checks its checksum, or installs it from the package repository when your system has the repository turned on. A slow download is never stopped for being slow, because the task has no time limit of its own. A download that stands still for a minute ends the task, and the next *Install Update* downloads the release again from its start.
 4. It starts the install, which checks this computer first. If the install refuses, the task fails with its reason, Tabularr keeps running, and {page:Settings.Status} shows the reason. An update never installs an older version than the one installed.
 5. The install then stops Tabularr, and Tabularr starts again on the new version. On Windows Desktop, Tabularr's tray icon comes back too.
 

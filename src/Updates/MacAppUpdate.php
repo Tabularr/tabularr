@@ -70,6 +70,27 @@ final readonly class MacAppUpdate
         return is_dir($app . '/Contents') ? $app : $this->movedApp($numbers);
     }
 
+    /**
+     * The version of the app in its place as its Info.plist names it, the first three numbers and
+     * the build number such as 0.2.0.26377, or null when it cannot be read.
+     *
+     * update-app.sh puts the new app in its place while this server still runs, and this server
+     * stops only when the new app's server answers, so the app can carry a newer version than the
+     * server that asks. build-app.sh and assemble-app.sh write the file as XML.
+     */
+    public function appVersion(): ?string
+    {
+        $app = $this->appFolder();
+        $plist = $app === null ? false : @file_get_contents($app . '/Contents/Info.plist');
+        if (!is_string($plist)) {
+            return null;
+        }
+        $short = self::plistString($plist, 'CFBundleShortVersionString');
+        $build = self::plistString($plist, 'CFBundleVersion');
+
+        return $short !== null && $build !== null ? $short . '.' . $build : null;
+    }
+
     /** The folder the app this copy came from lay in when it was recorded, or '' when none was. */
     public function recordedParent(): string
     {
@@ -115,6 +136,12 @@ final readonly class MacAppUpdate
             . ' --app ' . CommandLine::quoteFor((string) $this->appFolder(), false)
             . ' --version ' . CommandLine::quoteFor($version, false)
             . ' --outcome ' . CommandLine::quoteFor($outcome, false);
+    }
+
+    /** The numbers of a `<string>` that follows `<key>$key</key>` in an XML property list, or null. */
+    private static function plistString(string $plist, string $key): ?string
+    {
+        return preg_match('~<key>' . preg_quote($key, '~') . '</key>\s*<string>([0-9.]+)</string>~', $plist, $match) === 1 ? $match[1] : null;
     }
 
     private function script(): string

@@ -146,4 +146,15 @@ describe("builder keys", () => {
         expect(save.dataset.tooltip).toBe("Saves the preset and keeps the builder open. Alt+S");
         expect(saveClose.dataset.tooltip).toBe("Saves the preset and closes the builder.");
     });
+
+    it("names the key held with Cmd on a Mac, where the command has one", () => {
+        const {save} = renderBuilder();
+        setShortcutBindings({"builder.save": ["F9", "Ctrl+S"]});
+        document.documentElement.dataset.commandKey = "Cmd";
+
+        save.dispatchEvent(new MouseEvent("mouseover", {bubbles: true}));
+        delete document.documentElement.dataset.commandKey;
+
+        expect(save.dataset.tooltip).toBe("Saves the preset and keeps the builder open. Cmd+S");
+    });
 });
