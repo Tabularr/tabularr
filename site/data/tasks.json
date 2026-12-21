@@ -902,9 +902,9 @@
             "category": "export",
             "labels": [
                 {
-                    "text": "Adds files",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Writes new files and leaves the files it reads as they are."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",
@@ -10864,9 +10864,9 @@
             "category": "system",
             "labels": [
                 {
-                    "text": "Modifies",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",
@@ -24317,9 +24317,9 @@
             "category": "system",
             "labels": [
                 {
-                    "text": "Adds files",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Writes new files and leaves the files it reads as they are."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",
