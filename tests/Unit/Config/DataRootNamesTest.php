@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Config;
 
 use App\Config\AppDataRoot;
+use App\Core\Files\WaitingFolders;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\ReadsFolders;
@@ -82,6 +83,18 @@ final class DataRootNamesTest extends TestCase
             self::assertSame(1, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json[.lock|.{number}.tmp]|(tabularr.db|runtime.db)[-(wal|shm|journal)]|job-{number}.(log[.1]|watch)|support-(export|logs)_{name}.(db|log)[.gz]') . ')$~', $name), $name);
         }
         self::assertSame(0, preg_match('~^(' . \LinuxDataRootNamesTable::regexOf('config.json') . ')$~', 'configxjson'));
+    }
+
+    /**
+     * The folder an upload waits in, `.tmp` in a folder of received subtitle files, gets the mark
+     * FileTransfer gives every folder a file waits in, so the list holds the mark where that folder
+     * is, and both deletions delete it with the upload.
+     */
+    public function testTheMarkOfAFolderAFileWaitsInIsInTheList(): void
+    {
+        self::assertTrue(WaitingFolders::isWaitingFolder('/data/runtime/subtitle-received/' . str_repeat('a1', 16) . '/.tmp'));
+        self::assertSame('uploads', AppDataRoot::kind('receivedfiles')['folders']['.tmp'] ?? null);
+        self::assertContains(WaitingFolders::IGNORE_FILE, AppDataRoot::kind('uploads')['files']);
     }
 
     public function testEveryWriterTakesItsNameFromTheList(): void

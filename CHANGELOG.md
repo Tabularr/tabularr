@@ -1495,6 +1495,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
+  uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
+  waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
 - **Deploy — The Windows uninstaller's last message says what happened to your data.** It said that
   your data was still in `C:\ProgramData\Tabularr` "unless you chose to delete them", also after you
   deleted it. Now its message says only that Tabularr was removed, and the message right after it says
