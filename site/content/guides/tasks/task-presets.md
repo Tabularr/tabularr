@@ -90,7 +90,7 @@ A new install also starts with four presets of {task:c89a360c}: Anime Dual Audio
 
 The task's page in the manual describes [the Tracks Preset Builder](/manual/edit-tasks/edit-tracks#the-tracks-preset-builder), with every setting it offers, how each one treats a track, and how *Result* shows a preset on one of your files before you save it.
 
-A preset can also hold [Convert Unsupported Videos to MKV](/manual/edit-tasks/edit-tracks#convert-unsupported-videos-to-mkv), under *Advanced* below the settings of every track type, so that a schedule or a trigger edits an AVI, a MOV, or a WebM by converting it. The option is for the whole run: when a run uses several presets and one of them has it on, every video of the run that needs it is converted. A preset you copy or download with *Export* leaves this option out, because it belongs to the run and not to the track settings.
+A preset can also hold [Convert Unsupported Videos to MKV](/manual/edit-tasks/edit-tracks#convert-unsupported-videos-to-mkv), under *Advanced* below the settings of every track type, so that a schedule or a trigger edits an AVI or a WebM by converting it, and a MOV whose edit needs a language or a flag a MOV cannot hold. The option is for the whole run: when a run uses several presets and one of them has it on, every video of the run that needs it is converted. A preset you copy or download with *Export* leaves this option out, because it belongs to the run and not to the track settings.
 
 ### Templates of track presets
 

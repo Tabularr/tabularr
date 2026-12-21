@@ -8,7 +8,7 @@ vi.mock('app/mercure-stream', () => ({
     onMercureOpen: vi.fn(() => vi.fn()),
 }));
 
-import {announceIssueTotals, invalidateIssueRefresh, issueGroups, normalizedIssues, paintIssues, replaceIssueCollection, scheduleIssueRefresh} from 'app/track-editor-issues';
+import {announceIssueTotals, invalidateIssueRefresh, issueGroups, localSafetyIssue, normalizedIssues, paintIssues, replaceIssueCollection, scheduleIssueRefresh} from 'app/track-editor-issues';
 import {addMercureTopicsFromUrl, onMercureEvent, removeMercureTopics} from 'app/mercure-stream';
 import {postForm} from 'app/csrf';
 import {filterTrackFiles} from 'app/track-editor-filter';
@@ -163,6 +163,19 @@ describe('issue policy and presentation', () => {
         expect(document.getElementById('et-file-search').value).toBe('');
         expect(document.activeElement.dataset.field).toBe('language');
         expect(document.getElementById('et-warning-count').getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('draws a finding the browser makes with its own words when the server drew another of its kind before', () => {
+        const root = mount();
+        const zulu = {...localSafetyIssue(1, 'mov_cannot_hold', 'A MOV file cannot hold this edit, because it cannot hold the language \u2061Zulu\u2062.'), severity: 'warning', blocking: 'none'};
+        replaceIssueCollection(root, 'metadata', {issues: [zulu], regions: {1: markup(zulu)}});
+        const commentary = {...localSafetyIssue(1, 'mov_cannot_hold', 'A MOV file cannot hold this edit, because it cannot hold the Commentary flag.'), severity: 'warning', blocking: 'none'};
+
+        paintIssues(root, [commentary]);
+
+        expect(root.querySelector('.issue-region-message').textContent).toBe('A MOV file cannot hold this edit, because it cannot hold the Commentary flag.');
+        paintIssues(root, [{...zulu, message: 'A MOV file cannot hold this edit, because it cannot hold the language Zulu.'}]);
+        expect(root.querySelector('[data-issue-ignore]'), 'The line the server drew for the same words is kept.').not.toBeNull();
     });
 
     it('keeps an opened subtitle preview when unchanged evidence receives another finding', async () => {

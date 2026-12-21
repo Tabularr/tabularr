@@ -2996,7 +2996,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -3052,7 +3053,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -3075,7 +3077,11 @@
             "own_skips": [
                 {
                     "reason": "Commentary flags are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
-                    "when": "The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write."
+                    "when": "The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write. A MOV holds none."
+                },
+                {
+                    "reason": "A MOV file cannot hold {what}. Convert this video to MKV first",
+                    "when": "The file is a MOV, and the change needs a language that QuickTime's own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds."
                 },
                 {
                     "reason": "No track title names a commentary",
@@ -6134,7 +6140,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -6208,7 +6215,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -9439,7 +9447,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -9522,7 +9531,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -19619,7 +19629,7 @@
         },
         "c89a360c": {
             "label": "Edit Tracks",
-            "description": "Audio, subtitle, and video tracks in MKV, MP4, and M4V files are reordered, removed, retagged, and given new flags. With *Convert Unsupported Videos to MKV* on, other videos are converted to MKV as they are edited.",
+            "description": "Audio, subtitle, and video tracks in MKV, MP4, M4V, and MOV files are reordered, removed, retagged, and given new flags. With *Convert Unsupported Videos to MKV* on, other videos are converted to MKV as they are edited.",
             "notice": "",
             "category": "edit",
             "labels": [
@@ -19672,7 +19682,7 @@
                         ]
                     },
                     {
-                        "files": "An MP4 or M4V",
+                        "files": "An MP4, M4V, or MOV",
                         "tools": [
                             {
                                 "name": "FFmpeg",
@@ -19723,7 +19733,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -19731,7 +19742,7 @@
                     "key": "convert_to_mkv",
                     "label": "Convert Unsupported Videos to MKV",
                     "type": "checkbox",
-                    "description": "A video whose container cannot hold its edit, such as an AVI, a MOV, or a WebM, is converted to MKV and edited in the same run. Nothing is encoded again, and a video that the presets leave as it is stays as it is. When this is off, the run skips such a video.",
+                    "description": "A video whose container cannot hold its edit, such as an AVI, a WebM, or a MOV whose edit needs a language or a flag a MOV cannot hold, is converted to MKV and edited in the same run. Nothing is encoded again, and a video that the presets leave as it is stays as it is. When this is off, the run skips such a video.",
                     "default": false,
                     "folded": true
                 }
@@ -19765,7 +19776,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -19802,7 +19814,7 @@
                 },
                 {
                     "reason": "*Edit Tracks* cannot write the tracks of a video in the {container} format. Turn on *Convert Unsupported Videos to MKV* to edit it",
-                    "when": "The video is neither MKV nor MP4, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off."
+                    "when": "The video is neither MKV nor of the MP4 family, as an AVI or a WebM is, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
                     "reason": "*Edit Tracks* cannot edit the tracks of a video in the {container} format, because it cannot be converted to MKV",
@@ -19815,6 +19827,10 @@
                 {
                     "reason": "An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it",
                     "when": "The file is an MP4, the edit would leave a kind of track with no *Default* track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off."
+                },
+                {
+                    "reason": "A MOV file cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it",
+                    "when": "The file is a MOV, the edit needs a language that QuickTime's own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, and *Convert Unsupported Videos to MKV* is off."
                 },
                 {
                     "reason": "No {track} other than a commentary track matches *Tracks to Keep*, and the preset skips such a file, because its *If None Match* setting is *Skip the File*",
@@ -20376,7 +20392,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -20417,7 +20434,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -20463,8 +20481,12 @@
                     "when": "Each undetermined audio track may be in the title's original language, and nothing confirms it: no media manager lists the file in that language, and the speech language model is not installed or heard nothing. *Allow Unconfirmed Languages* sets it."
                 },
                 {
-                    "reason": "Track languages are set in MKV, MP4, and M4V files only. Convert this video to MKV first",
-                    "when": "The file is not an MKV, an MP4, or an M4V, which are the containers whose track languages Tabularr can write."
+                    "reason": "Track languages are set in MKV, MP4, M4V, and MOV files only. Convert this video to MKV first",
+                    "when": "The file is not an MKV, an MP4, an M4V, or a MOV, which are the containers whose track languages Tabularr can write."
+                },
+                {
+                    "reason": "A MOV file cannot hold {what}. Convert this video to MKV first",
+                    "when": "The file is a MOV, and the change needs a language that QuickTime's own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds."
                 },
                 {
                     "reason": "FFmpeg cannot decode OptimFROG audio",
@@ -22831,7 +22853,8 @@
                 "file_types": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "options": [
@@ -22871,7 +22894,8 @@
                 "include_extensions": [
                     "mkv",
                     "mp4",
-                    "m4v"
+                    "m4v",
+                    "mov"
                 ]
             },
             "presets": [],
@@ -22892,6 +22916,10 @@
                 "tool"
             ],
             "own_skips": [
+                {
+                    "reason": "A MOV file cannot hold {what}. Convert this video to MKV first",
+                    "when": "The file is a MOV, and the language Tabularr read for a subtitle track is one that QuickTime's own table of languages does not hold."
+                },
                 {
                     "reason": "No subtitle track is undetermined",
                     "when": "Every subtitle track of the video carries a language, or the video has no subtitle track."

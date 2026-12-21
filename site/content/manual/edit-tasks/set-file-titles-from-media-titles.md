@@ -27,7 +27,7 @@ The title stored in a file is a line of text in its header, which a release grou
 3. A title whose only match is one that TMDB or TVDB found by searching its name keeps its stored title until you confirm the match in the *Metadata Matches* dialog, because the title may be a wrong guess.
 4. It reads the title the file stores from its media information. A file that already has the title is left with "The file already has this title".
 5. For an MKV, it writes the title into the file's header with mkvpropedit, where the file stands, or deletes it for *No Title*.
-6. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new title, and installs it in the original's place.
+6. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new title, and installs it in the original's place.
 
 The task monitor's line says "Set the file title to Pilot", with a *Replaced* tag that shows the title it had.
 
@@ -35,7 +35,7 @@ The task monitor's line says "Set the file title to Pilot", with a *Replaced* ta
 
 The task never holds its output in *Staged Files*, because the title it writes is the one the library holds, so there is nothing to look at before it applies. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the title it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes it back with mkvpropedit.
 
-For an MP4 or an M4V, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+For an MP4, an M4V, or a MOV, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
 
 ## What it needs
 
