@@ -4,7 +4,7 @@
     "linux-x86_64": {
         "asset": "frankenphp-linux-x86_64",
         "build": "deploy/linux/frankenphp-build.json",
-        "sha256": "46958fa11d6db61b3cb1e4fd96eeecd59bd0ae8710d9a3ae47ed6edd6a246054",
+        "sha256": "d2f0ed421169eb014beab54fd82acb50f985c6ce2203a0203dce41703cca0e29",
         "php": "8.6.1"
     },
     "linux-aarch64": {
@@ -17,8 +17,9 @@
         "asset": "frankenphp-mac-arm64",
         "build": "deploy/macos/frankenphp-build.json",
         "published_as": "frankenphp-1.14.2-tabularr-mac-arm64",
-        "pending": "GitHub's macOS runner builds it with .github/workflows/runtimes.yml, and python deploy/macos/pin-runtime.py pins it once its attestation is checked.",
+        "sha256": "eb2d3e9c6aeb8f0d3330055fc2c06351d40d37a3e2016f59a8dee61d6e2a946a",
         "sources": "frankenphp-mac-arm64-sources.tar",
+        "sources_sha256": "e8ecf296be2166b2c84fb2028f0ceb561c7c20e8bf4545dd8aa77cc62feb8924",
         "php": "8.6.1"
     },
     "windows": {

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Assembles Tabularr.app and its disk image on the Linux build rig, from the window and the launcher
-# GitHub's macOS runner built, because the project has no Mac. deploy/macos/build-app.sh does the
-# same on a Mac. docs/PACKAGING.md "The macOS app" has the whole route.
+# a Mac with Apple silicon built, because the signing identity stays on the rig.
+# deploy/macos/build-app.sh does the same on a Mac. docs/PACKAGING.md "The macOS app" has the whole
+# route.
 #
 # Usage, on the build rig:
 #   deploy/macos/assemble-app.sh --payload tabularr-<version>-macos-arm64.tar.gz \
@@ -13,8 +14,9 @@
 # every Mach-O file with the Developer ID, so nothing here signs. The bundle is laid out as
 # build-app.sh lays it out, its Info.plist is the one build-app.sh writes, read from that script so
 # the two cannot part, and a Mach-O file that needs a newer macOS than build-app.sh's MINIMUM_MACOS
-# stops it. The window and the launcher are the files of .github/workflows/runtimes.yml, whose
-# attestation the rig checks before this runs. The last line on stdout is `APP=<path>`.
+# stops it. The window and the launcher are the files of .github/ci/runtime-build.sh macos-window,
+# which the rig checks before this runs, by their SHA-256 beside the Mac's or by the attestation of
+# GitHub's runner. The last line on stdout is `APP=<path>`.
 #
 # --signed-app makes Tabularr-<version>.dmg from what sign-app.sh --app returns, for
 # sign-app.sh --image. The image holds the app, a link to /Applications, and
@@ -118,8 +120,8 @@ write_info_plist() {
 assemble_app() {
     local name version short build app server icon packed file needs count=0
     [ -f "$PAYLOAD" ] || die "no tarball at $PAYLOAD"
-    [ -f "$WINDOW" ] || die "--window names the window GitHub's macOS runner built, TabularrShell"
-    [ -f "$LAUNCHER" ] || die "--launcher names the server agent's launcher GitHub's macOS runner built, Tabularr"
+    [ -f "$WINDOW" ] || die "--window names the window a Mac built, TabularrShell"
+    [ -f "$LAUNCHER" ] || die "--launcher names the server agent's launcher a Mac built, Tabularr"
     name="$(basename "$PAYLOAD")"
     version="${name#tabularr-}"
     version="${version%-macos-arm64.tar.gz}"

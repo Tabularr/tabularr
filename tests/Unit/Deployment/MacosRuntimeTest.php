@@ -78,7 +78,7 @@ final class MacosRuntimeTest extends TestCase
         self::assertSame(1, preg_match('/^INPUTS="\$\(cat (.+?) \| shasum/m', $build, $match));
         preg_match_all('/"\$(APP_ROOT|MACOS_DIR)\/([^"]+)"/', $match[1] ?? '', $files, PREG_SET_ORDER);
         $inputs = array_map(static fn(array $file): string => ($file[1] === 'MACOS_DIR' ? 'deploy/macos/' : '') . $file[2], $files);
-        self::assertCount(6, $inputs);
+        self::assertCount(7, $inputs);
         foreach ($inputs as $input) {
             self::assertFileExists(dirname(__DIR__, 3) . '/' . $input);
         }
@@ -89,8 +89,18 @@ final class MacosRuntimeTest extends TestCase
 
         $driver = $this->read(self::DRIVER);
         self::assertSame(1, preg_match('/\? \[RECIPE, MACOS_RECIPE, (.+?)\]/', $driver, $match));
-        preg_match_all("/'([^']+)'/", $match[1] ?? '', $kept);
-        $archive = [self::BASE, self::RECIPE, ...$kept[1]];
+        // A file is named in quotes or by one of the driver's constants, such as PCNTL_PATCH.
+        preg_match_all("/'([^']+)'|\\b([A-Z_]+)\\b/", $match[1] ?? '', $named, PREG_SET_ORDER);
+        $kept = [];
+        foreach ($named as $name) {
+            if (($name[2] ?? '') === '') {
+                $kept[] = $name[1];
+                continue;
+            }
+            self::assertSame(1, preg_match("/^const {$name[2]} = '([^']+)';/m", $driver, $constant), "The driver has no constant {$name[2]}.");
+            $kept[] = $constant[1];
+        }
+        $archive = [self::BASE, self::RECIPE, ...$kept];
         sort($archive);
         $sorted = $inputs;
         sort($sorted);
