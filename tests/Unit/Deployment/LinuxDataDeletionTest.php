@@ -71,6 +71,31 @@ final class LinuxDataDeletionTest extends TestCase
     }
 
     /**
+     * The names of Caddy's folders and of the mark of an upload's folder reach only what Caddy and
+     * Tabularr write there: another program's folder in `.config` or `.local/share`, a file of a person's
+     * own in Caddy's folder, and a file beside an upload stay, and an `.ignore` file outside an upload's
+     * folder is not Tabularr's.
+     */
+    public function testTheAccountsHomeFoldersAndAnUploadsMarkReachOnlyTheirOwnNames(): void
+    {
+        $root = $this->filledRoot('home-names');
+        $upload = 'runtime/subtitle-received/0123456789abcdef0123456789abcdef/.tmp';
+        $mine = ['.config/my-editor/settings.ini', '.config/caddy/my-site.caddy', '.local/share/other-app/data.db', '.local/notes.txt', $upload . '/my-subtitle.srt', 'temp/.ignore', 'backups/.ignore'];
+        foreach ($mine as $file) {
+            $this->file($root . '/' . $file, "mine\n");
+        }
+        $this->file($root . '/' . $upload . '/.ignore', '');
+
+        [$code, , $left] = $this->delete($root);
+
+        $expected = array_map(static fn(string $file): string => $root . '/' . $file, ['.config/caddy/my-site.caddy', '.config/my-editor', '.local/notes.txt', '.local/share/other-app', $upload . '/my-subtitle.srt', 'backups/.ignore', 'temp/.ignore']);
+        sort($expected);
+        self::assertSame([3, $expected], [$code, $left]);
+        self::assertFileDoesNotExist($root . '/' . $upload . '/.ignore');
+        self::assertFileDoesNotExist($root . '/.config/caddy/autosave.json');
+    }
+
+    /**
      * A file a person put in the data root stays with the folders above it and is named, in the data
      * root itself, beside the backups, among the logs, in the folders a person fills by hand, and in
      * a tool folder Tabularr did not install, while everything of Tabularr's beside them goes.

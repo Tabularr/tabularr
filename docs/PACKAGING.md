@@ -1117,7 +1117,10 @@ install, because after an upgrade the old server may still run.
   /var/lib/tabularr-removed/delete-data-root.sh`. The script deletes only the names of the list of the
   data root's names, as the Windows uninstaller does, then the data root once nothing else is left in
   it, so a file a person put there stays and is listed. It runs its deletions as the tabularr account,
-  follows no link, and deletes its own copy once it ran. An install deletes a copy an earlier removal
+  or as the user and group that own the data root when the account is gone, follows no link, names
+  each folder the settings place outside the data root without deleting anything in it, and deletes
+  its own copy once it ran. It runs with bash 3.2 too, because the Mac and Homebrew guides run it from
+  the app or from Homebrew's server with the bash a Mac ships. An install deletes a copy an earlier removal
   left, and the message names the command only when the copy is there.
 - Root writes nothing below the data root in any of the three install scripts. The account
   owns everything there and can replace any entry with a link, and a root write or chown

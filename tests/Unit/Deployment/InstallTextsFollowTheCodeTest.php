@@ -407,6 +407,40 @@ final class InstallTextsFollowTheCodeTest extends TestCase
     }
 
     /**
+     * The Mac's removals delete only what Tabularr made in the data root, as a Linux removal does: the
+     * Mac guide and the Homebrew guide run `deploy/delete-data-root.sh` from where the app and Homebrew's
+     * server keep it, before either is removed, and no line deletes the whole data root. The caveats name
+     * the backups and the same command, and every one of these texts names the backups.
+     */
+    public function testTheMacRemovalsDeleteOnlyWhatTabularrMade(): void
+    {
+        $data = '(?:"Application Support/Tabularr"|Application\\\\ Support/Tabularr|"[^"]*Application Support/Tabularr")';
+        $guides = [
+            'site/content/guides/getting-started/mac-app.md' => '/Applications/Tabularr.app/Contents/Resources/server/deploy/delete-data-root.sh',
+            'site/content/guides/getting-started/homebrew-on-a-mac.md' => '/opt/homebrew/opt/tabularr/libexec/deploy/delete-data-root.sh',
+        ];
+        foreach ($guides as $file => $script) {
+            $guide = $this->read($file);
+            $section = substr($guide, (int) strpos($guide, "### Remove everything\n"));
+            self::assertDoesNotMatchRegularExpression('~\brm -r\S*[^\n]*' . $data . '(?=\s|$)~', $section, "{$file} deletes the whole data root, a person's own files included.");
+            self::assertStringContainsString("\n\$ bash {$script}\n", $section, $file);
+            self::assertMatchesRegularExpression('~The `bash` line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded~', $section, $file);
+        }
+        // The app keeps the server's program files in Contents/Resources/server, Homebrew in libexec, and
+        // both take deploy/delete-data-root.sh from the payload the Linux stager keeps it in.
+        self::assertStringContainsString('mv "$WORK/tabularr" "$APP/Contents/Resources/server"', $this->read('deploy/macos/build-app.sh'));
+        self::assertStringContainsString('mv "$WORK/tabularr" "$app/Contents/Resources/server"', $this->read('deploy/macos/assemble-app.sh'));
+        self::assertMatchesRegularExpression('~\|/deploy/delete-data-root\\\\\.sh\$~', $this->read('deploy/rpm/build-rpm.sh'));
+        $homebrew = $this->read('site/content/guides/getting-started/homebrew-on-a-mac.md');
+        self::assertLessThan(strpos($homebrew, "\n\$ brew uninstall tabularr\n", (int) strpos($homebrew, '### Remove everything')), strpos($homebrew, "\n\$ bash /opt/homebrew/opt/tabularr/libexec/"), 'The command runs before Homebrew removes it.');
+
+        $formula = $this->read('deploy/homebrew/tabularr.rb');
+        self::assertStringContainsString('libexec.install Dir["*"]', $formula);
+        self::assertStringContainsString("        bash #{opt_libexec}/deploy/delete-data-root.sh\n", $formula);
+        self::assertMatchesRegularExpression('~databases, settings, logs, backups, and the tools it\s+downloaded~', $formula);
+    }
+
+    /**
      * Every kind of install says what the claim code is for in the same words, and names the one
      * command that prints it again. The container's script and Windows Setup cannot call PHP, so
      * their copies are held here to what the report, provisioning, and the claim page build.
