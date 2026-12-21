@@ -427,6 +427,7 @@ final class CoreDefinitions
                         self::resolve($container, \App\Tasks\System\SavePostersDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionDataClearDuty::class),
                         self::resolve($container, \App\Tasks\System\FetchOtherOrdersCatchUpDuty::class),
+                        self::resolve($container, \App\Tasks\System\CompressUpdateBackupsDuty::class),
                         self::resolve($container, \App\Tasks\System\RebuildEpisodeMatchesDuty::class),
                         self::resolve($container, \App\Tasks\System\ConnectionUseOwedDuty::class),
                         self::resolve($container, \App\Web\Setup\SetupTriggerUrlDuty::class),

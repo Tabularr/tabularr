@@ -677,6 +677,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
+  five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
+  such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
+  Tasks page shows when the run starts.
+- **UI — Run Task labels Compress Update Backups, Save Watch History, and Export Table View as CSV
+  "Tabularr's files".** Its tooltip reads "Works on Tabularr's own files, such as its backups, and changes
+  no media file." Compress Update Backups was labeled Modifies, whose tooltip promised a way back through
+  the trash, an undo, or File History, which it does not keep, and the other two Adds files.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1483,6 +1491,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Backups — A backup from before an update that stayed uncompressed is compressed after the next
+  start.** A backup stayed a `.db` file until the next update or a Run Task when Compress Backups was
+  turned on after the update, the run was stopped, or the backup waited beside the database because the
+  backup folder could not take it then. Now Compress Update Backups starts by itself five minutes after
+  Tabularr starts while such a backup waits and Compress Backups is on.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
