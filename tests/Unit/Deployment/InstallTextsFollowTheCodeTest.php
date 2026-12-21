@@ -258,6 +258,24 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         self::assertSame('', $said('abort-install'));
     }
 
+    /**
+     * Every text of an installer or a package that names the database and the settings Tabularr keeps
+     * also names the tools Tabularr downloaded, because those go with them when the data is deleted.
+     * The texts are read across the `echo` lines and the joined strings they are written in.
+     */
+    public function testEveryTextOfTheKeptDataNamesTheToolsTabularrDownloaded(): void
+    {
+        $files = ['deploy/windows/installer/tabularr.iss', 'deploy/debian/postrm', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install'];
+        foreach ($files as $file) {
+            $text = (string) preg_replace(['/"\s*echo\s+"/', "/'\s*\+\s*'/"], ' ', $this->flat($file));
+            $found = preg_match_all('/database, settings, .{0,80}/', $text, $matches);
+            self::assertGreaterThan(0, $found, "{$file} names the kept data nowhere, so this test reads nothing there.");
+            foreach ($matches[0] as $said) {
+                self::assertStringContainsString('the tools Tabularr downloaded', $said, $file);
+            }
+        }
+    }
+
     /** A failed setup step ends in the command of its own package manager, each proven on a guest. */
     public function testAFailedSetupStepNamesItsOwnPackageManager(): void
     {

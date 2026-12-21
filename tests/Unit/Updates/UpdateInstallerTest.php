@@ -66,6 +66,12 @@ final class UpdateInstallerTest extends TestCase
     private string|false $originalDataDir = false;
     private string|false $originalInstallShape = false;
 
+    /** Whether the update script the Mac app's server started still runs, as the doubled probe answers. */
+    private bool $scriptRuns = true;
+
+    /** The start mark the doubled probe reads for any pid. */
+    private string $scriptMark = 'mark-1';
+
     /** @var Stub&HttpClient */
     private HttpClient $httpClient;
 
@@ -485,6 +491,42 @@ final class UpdateInstallerTest extends TestCase
         );
     }
 
+    /**
+     * A second Install Update queued behind the first starts the moment the first read the update
+     * script's checked outcome, before the script puts the new app in place, so the release the
+     * script still installs is installed already, and a newer one is not.
+     */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testTheReleaseTheUpdateScriptStillInstallsIsInstalledAlready(): void
+    {
+        class_alias(RecordingDetachedProcess::class, \App\Core\Process\DetachedProcess::class);
+        RecordingDetachedProcess::$succeeds = true;
+        $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
+        @mkdir($mac->stagingDirectory(), 0o777, true);
+        $image = $mac->stagingDirectory() . '/Tabularr-9.9.9.26500-beta.dmg';
+        file_put_contents($image, 'image');
+        self::assertNull($mac->updateUnderway(), 'no script was started');
+
+        self::assertTrue($mac->launch($image, '9.9.9.26500-beta')->isSuccess());
+
+        self::assertSame('9.9.9.26500-beta', $mac->updateUnderway());
+        self::assertTrue($mac->installedAlready($this->release('9.9.9.26500-beta')));
+        self::assertFalse($mac->installedAlready($this->release('9.9.9.26501-beta')), 'a newer release');
+
+        $this->scriptMark = 'mark-2';
+        self::assertNull($mac->updateUnderway(), 'another process was given the pid');
+        $this->scriptMark = 'mark-1';
+        $this->scriptRuns = false;
+        self::assertNull($mac->updateUnderway(), 'the script ended without putting the app in place');
+        self::assertFalse($mac->installedAlready($this->release('9.9.9.26500-beta')));
+
+        $this->scriptRuns = true;
+        $record = $mac->stagingDirectory() . '/' . AppDataRoot::UPDATE_MAC_APP_RUN;
+        file_put_contents($record, str_replace(AppVersion::full(), '0.0.1.1-beta', (string) file_get_contents($record)));
+        self::assertNull($mac->updateUnderway(), 'a script an earlier server started is over once this server runs');
+    }
+
     /** A Linux package without the root updater, a container, and the Homebrew server are told how to install it themselves. */
     public function testInstallsWithoutAWayToUpdateThemselvesCannotApply(): void
     {
@@ -620,6 +662,8 @@ final class UpdateInstallerTest extends TestCase
             new LinuxRootUpdate($this->dataRoot . '/run-tabularr/update-request', $this->dataRoot . '/run-update', $watch, $platform === HostPlatform::Linux, ownRequest: $this->dataRoot . '/own-request'),
             new MacAppUpdate($program, $macApp),
             $platform,
+            isAlive: fn(int $pid): bool => $this->scriptRuns,
+            startMarkOf: fn(int $pid): string => $this->scriptMark,
         );
     }
 
