@@ -76,7 +76,7 @@ $tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
 ));
 
 $total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::All));
-$evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged));
+$evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Related, TaskMonitorTab::Staged));
 $failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
 $notReached = min($notReached, $tabCount(TaskMonitorTab::Skipped));
 $canceledWhileWorking = min($canceledWhileWorking, $tabCount(TaskMonitorTab::Skipped) - $notReached);
@@ -119,7 +119,7 @@ $liveCounts = $isActive && $job !== null && !$byUnit;
 // eligible files. The unfilled track is what is still to come.
 $segments = [];
 $denominator = max(1, $total);
-foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
+foreach ([TaskMonitorTab::Changed, TaskMonitorTab::Related, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed] as $segmentTab) {
     $count = ($tabCounts[$segmentTab->value] ?? 0) - ($segmentTab === TaskMonitorTab::Skipped ? $unfinished : 0);
     if ($count > 0) {
         $segments[] = ['class' => 'tm-outcome--' . $segmentTab->value, 'percent' => round($count / $denominator * 100, 3)];

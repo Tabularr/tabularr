@@ -107,7 +107,7 @@ final class TaskMonitorIndexedQueriesTest extends TestCase
     {
         $this->seed();
         $expected = [
-            'all' => [3, 4, 1, 2, 5, 6, 7, 8], 'changed' => [1, 2], 'unchanged' => [4],
+            'all' => [3, 4, 1, 2, 5, 6, 7, 8], 'changed' => [1, 2], 'unchanged' => [4], 'related' => [],
             'staged' => [5], 'skipped' => [3], 'deferred' => [], 'blocked' => [], 'failed' => [6, 7],
         ];
         $counts = self::assertSucceeded($this->repo->getTabCountsForJob(1));
