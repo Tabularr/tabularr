@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Contracts;
 
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -260,7 +261,7 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
         $itemClient = new ServarrItemClient($this->logger, $http, $failures);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             $contexts,
             new ServarrBulkClient($this->logger, $http, $failures),

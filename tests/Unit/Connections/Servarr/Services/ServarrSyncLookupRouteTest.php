@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
@@ -1288,7 +1289,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         $policy->method('current')->willReturn(ScanExclusionPolicy::fromLists([], [], [], []));
         $itemClient = new ServarrItemClient($this->logger, $http, $failures);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             $contexts,
             new ServarrBulkClient($this->logger, $http, $failures),

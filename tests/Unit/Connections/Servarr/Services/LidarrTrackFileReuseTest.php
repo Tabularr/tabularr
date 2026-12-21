@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
 use App\Connections\Servarr\Clients\LidarrTrackFileClient;
@@ -370,7 +371,7 @@ final class LidarrTrackFileReuseTest extends TestCase
             $logger,
             self::createStub(LidarrAlbumClient::class),
         );
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $logger,
             $contexts,
             $bulk,

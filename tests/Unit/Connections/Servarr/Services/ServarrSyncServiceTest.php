@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
@@ -26,6 +27,9 @@ use App\Connections\Servarr\Resolution\LidarrArtistResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
 use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Sync\LidarrSyncAdapter;
+use App\Connections\Servarr\Sync\ServarrItemMapper;
+use App\Connections\Servarr\Sync\ServarrSyncWrites;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Http\HttpClient;
 use App\Core\Logging\LoggerInterface;
@@ -98,7 +102,7 @@ final class ServarrSyncServiceTest extends TestCase
             failures: $failures,
         );
         $method = $shared ? 'withdrawStampsIfFetchFailed' : 'withdrawStampIfFetchFailed';
-        (new \ReflectionMethod(ServarrSyncService::class, $method))->invoke($service, $shared ? [1, 2] : 1, 1, 0, '/title');
+        (new \ReflectionMethod(ServarrSyncWrites::class, $method))->invoke(ServarrSyncGraph::partOf($service, ServarrSyncWrites::class), $shared ? [1, 2] : 1, 1, 0, '/title');
     }
 
     public function testProgressDiscountsTitlesOutsideAnEnabledServarrConnection(): void
@@ -273,8 +277,8 @@ final class ServarrSyncServiceTest extends TestCase
             'genres' => [],
         ];
 
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToServarrTitleData');
+        $service = self::withoutConstructor(ServarrItemMapper::class);
+        $method = new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToServarrTitleData');
 
         $withArtwork = $method->invoke($service, $context, [
             'images' => [['coverType' => 'poster'], ['coverType' => 'fanart']],
@@ -312,8 +316,8 @@ final class ServarrSyncServiceTest extends TestCase
      */
     public function testRadarrCommunityRatingComesFromTraktAndSonarrFromItsFlatValue(): void
     {
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToServarrTitleData');
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
+        $method = new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToServarrTitleData');
+        $service = self::withoutConstructor(ServarrItemMapper::class);
         $mappedData = [
             'connection_id' => 1, 'remote_id' => 7, 'tags' => [],
             'title' => 'Example', 'release_date' => null, 'release_year' => null,
@@ -373,8 +377,8 @@ final class ServarrSyncServiceTest extends TestCase
     #[DataProvider('rottenTomatoesPercents')]
     public function testRadarrRottenTomatoesPercentIsStoredUnscaled(mixed $value, ?int $expected): void
     {
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToServarrTitleData');
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
+        $method = new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToServarrTitleData');
+        $service = self::withoutConstructor(ServarrItemMapper::class);
         $radarrMeta = ServarrTypeMeta::forType('radarr');
         self::assertNotNull($radarrMeta);
         $radarr = new ServarrContext($radarrMeta, '/movies', 'http://radarr.test', 'key', 1, 'Radarr');
@@ -412,8 +416,8 @@ final class ServarrSyncServiceTest extends TestCase
      */
     public function testTitleVariantsAreMappedForBothTypesAndDedupedAgainstTheMainTitle(): void
     {
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToServarrTitleData');
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
+        $method = new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToServarrTitleData');
+        $service = self::withoutConstructor(ServarrItemMapper::class);
         $mappedData = [
             'connection_id' => 1, 'remote_id' => 7, 'tags' => [],
             'title' => 'Adventure Time', 'release_date' => null, 'release_year' => null,
@@ -495,7 +499,7 @@ final class ServarrSyncServiceTest extends TestCase
     /** Each album takes the earliest of its own track files' dates, and a malformed or missing date counts for nothing. */
     public function testAnAlbumIsAddedWhenItsFirstTrackFileArrived(): void
     {
-        $earliest = (new \ReflectionMethod(ServarrSyncService::class, 'earliestTrackFileAddedByAlbum'))->invoke(null, [
+        $earliest = (new \ReflectionMethod(LidarrSyncAdapter::class, 'earliestTrackFileAddedByAlbum'))->invoke(null, [
             1 => ['albumId' => 10, 'dateAdded' => '2026-05-27T08:00:00Z'],
             2 => ['albumId' => 10, 'dateAdded' => '2026-05-26T10:00:00Z'],
             3 => ['albumId' => 10, 'dateAdded' => 'not a date'],
@@ -513,8 +517,8 @@ final class ServarrSyncServiceTest extends TestCase
         $meta = ServarrTypeMeta::forType('lidarr');
         self::assertNotNull($meta);
         $context = new ServarrContext($meta, '/music', 'http://lidarr.test', 'key', 1, 'Lidarr');
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapLidarrAlbumToTitleData');
+        $service = self::withoutConstructor(LidarrSyncAdapter::class);
+        $method = new \ReflectionMethod(LidarrSyncAdapter::class, 'mapLidarrAlbumToTitleData');
 
         $mapped = $method->invoke(
             $service,
@@ -540,8 +544,8 @@ final class ServarrSyncServiceTest extends TestCase
         $meta = ServarrTypeMeta::forType('lidarr');
         self::assertNotNull($meta);
         $context = new ServarrContext($meta, '/music', 'http://lidarr.test', 'key', 1, 'Lidarr');
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
-        $method = new \ReflectionMethod(ServarrSyncService::class, 'mapLidarrAlbumToTitleData');
+        $service = self::withoutConstructor(LidarrSyncAdapter::class);
+        $method = new \ReflectionMethod(LidarrSyncAdapter::class, 'mapLidarrAlbumToTitleData');
 
         $placeholder = $method->invoke($service, $context, [], ['releaseDate' => '0001-01-01T00:00:00Z'], null);
         $dated = $method->invoke($service, $context, [], ['releaseDate' => '1972-10-01T00:00:00Z'], null);
@@ -620,7 +624,7 @@ final class ServarrSyncServiceTest extends TestCase
             },
         );
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -707,7 +711,7 @@ final class ServarrSyncServiceTest extends TestCase
         $filesClient = self::createStub(ServarrFilesClient::class);
         $filesClient->method('getFiles')->willReturn([]);
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -923,7 +927,7 @@ final class ServarrSyncServiceTest extends TestCase
         $filesClient = $this->createMock(ServarrFilesClient::class);
         $filesClient->expects(self::never())->method('getFiles');
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -1243,8 +1247,8 @@ final class ServarrSyncServiceTest extends TestCase
             new ServarrContext($radarrMeta, '/movies', 'http://radarr.test', 'key', 1, 'Radarr'),
             ['id' => 1, 'qualityProfileId' => 0],
         );
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
-        $musicRow = (new \ReflectionMethod(ServarrSyncService::class, 'mapLidarrAlbumToTitleData'))->invoke(
+        $service = self::withoutConstructor(LidarrSyncAdapter::class);
+        $musicRow = (new \ReflectionMethod(LidarrSyncAdapter::class, 'mapLidarrAlbumToTitleData'))->invoke(
             $service,
             new ServarrContext($lidarrMeta, '/music', 'http://lidarr.test', 'key', 1, 'Lidarr'),
             ['id' => 1, 'qualityProfileId' => 0],
@@ -1290,11 +1294,11 @@ final class ServarrSyncServiceTest extends TestCase
      */
     private function mapBothWays(ServarrContext $context, array $item): array
     {
-        $service = (new \ReflectionClass(ServarrSyncService::class))->newInstanceWithoutConstructor();
-        $canonical = (new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToTitleData'))
+        $service = self::withoutConstructor(ServarrItemMapper::class);
+        $canonical = (new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToTitleData'))
             ->invoke($service, $context, $item);
         self::assertIsArray($canonical);
-        $satellite = (new \ReflectionMethod(ServarrSyncService::class, 'mapApiItemToServarrTitleData'))
+        $satellite = (new \ReflectionMethod(ServarrItemMapper::class, 'mapApiItemToServarrTitleData'))
             ->invoke($service, $context, $item, $canonical);
         self::assertIsArray($satellite);
 
@@ -1602,7 +1606,7 @@ final class ServarrSyncServiceTest extends TestCase
         $transaction = self::createStub(MediaWriteTransaction::class);
         $transaction->method('run')->willReturnCallback(static fn(callable $op): mixed => $op());
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -1836,7 +1840,7 @@ final class ServarrSyncServiceTest extends TestCase
         $transaction = self::createStub(MediaWriteTransaction::class);
         $transaction->method('run')->willReturnCallback(static fn(callable $op): mixed => $op());
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -2137,7 +2141,7 @@ final class ServarrSyncServiceTest extends TestCase
             },
         );
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -2756,6 +2760,22 @@ final class ServarrSyncServiceTest extends TestCase
     }
 
     /**
+     * A part of the sync built without its constructor, holding only a logger, for a test of a
+     * mapping that reads nothing else.
+     *
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    private static function withoutConstructor(string $class): object
+    {
+        $part = (new \ReflectionClass($class))->newInstanceWithoutConstructor();
+        (new \ReflectionProperty($class, 'logger'))->setValue($part, self::createStub(LoggerInterface::class));
+
+        return $part;
+    }
+
+    /**
      * Wires a ServarrSyncService whose non-Lidarr collaborators are all inert mocks.
      *
      * $resolver overrides the real artist resolver. Pass one only to observe how the
@@ -2792,7 +2812,7 @@ final class ServarrSyncServiceTest extends TestCase
             self::createStub(LidarrAlbumClient::class),
         );
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -3164,7 +3184,7 @@ final class ServarrSyncServiceTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
 
         $this->owedReads = $this->owedReadsDue(array_map(static fn(array $row): string => Cast::toString($row['title_path'] ?? ''), $titles));
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             self::emptyBulkClient(),
@@ -3455,7 +3475,7 @@ final class ServarrSyncServiceTest extends TestCase
         });
 
         $this->owedReads = $this->owedReadsDue(array_map(static fn(array $row): string => Cast::toString($row['title_path'] ?? ''), array_values($titlesById)));
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -4028,7 +4048,7 @@ final class ServarrSyncServiceTest extends TestCase
 
         $lookupClient ??= self::createStub(ServarrLookupClient::class);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
@@ -4148,7 +4168,7 @@ final class ServarrSyncServiceTest extends TestCase
             $filesClient->method('getFiles')->willReturn([]);
         }
 
-        $service = new ServarrSyncService(
+        $service = ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,
