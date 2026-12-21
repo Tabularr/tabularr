@@ -156,12 +156,12 @@ final class V133TaskKeysTest extends TestCase
         ], $this->taskKeysByTable());
         self::assertSame(['2'], $this->column('SELECT preset_id FROM schedule_task_presets'));
         self::assertSame([
-            'schedule_task_presets lost 1 row of removed tasks.',
-            'staged_outputs lost 1 row of removed tasks.',
-            'task_presets lost 1 row of removed tasks.',
-            'job_preset_snapshots lost 1 row of removed tasks.',
-            'media_file_events lost 1 row of removed tasks.',
-            'jobs lost 2 rows of removed tasks.',
+            'schedule_task_presets lost 1 row(s) of removed tasks.',
+            'staged_outputs lost 1 row(s) of removed tasks.',
+            'task_presets lost 1 row(s) of removed tasks.',
+            'job_preset_snapshots lost 1 row(s) of removed tasks.',
+            'media_file_events lost 1 row(s) of removed tasks.',
+            'jobs lost 2 row(s) of removed tasks.',
         ], $this->infoLines());
     }
 

@@ -1561,8 +1561,9 @@ is chosen by the list's count the same way. A verb or a pronoun that agrees with
 - No string in `src/` writes a noun with its plural in parentheses, such as "file(s)",
   "match(es)", or "librar(ies)", because a person reads "Added 1 librar(ies)." on the Events page
   or in a task's log, while `withNoun()` writes "Added 1 library.". A text with no count writes the
-  one form it needs. A regular expression's group, such as `Subtitle(s)?`, is not a plural.
-  Enforced: `PluralInParenthesesMustUseFormatterRule`.
+  one form it needs. A regular expression's group, such as `Subtitle(s)?`, is not a plural, and a
+  migration step that shipped keeps the text it shipped with, because `ReleasedSchemasTest` holds
+  it to its hash. Enforced: `PluralInParenthesesMustUseFormatterRule`.
 - Versions, IDs, ports, and measurements keep their own formats.
 
 ---

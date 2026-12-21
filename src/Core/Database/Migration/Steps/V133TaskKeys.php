@@ -343,7 +343,7 @@ final class V133TaskKeys implements MigrationStep
             return Result::databaseFailure('Could not delete the rows of removed tasks from ' . $table . ': ' . $db->lastErrorMsg())
                 ->withCategory(LogCategory::forClass(self::CATEGORY));
         }
-        $message = $table . ' lost ' . CountFormatter::withNoun($db->changes(), 'row', 'rows') . ' of removed tasks.';
+        $message = $table . ' lost ' . CountFormatter::format($db->changes()) . ' row(s) of removed tasks.';
         if ($db->changes() > 0) {
             $logger->info($message, LogCategory::forClass(self::CATEGORY));
         } else {

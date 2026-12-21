@@ -118,11 +118,11 @@ final class V97CaseVariantPeople implements MigrationStep
         }
 
         return Result::success(sprintf(
-            'Merged %s of people whose names differ only by case, removing %s and %s. %s with different MusicBrainz IDs stay apart.',
-            CountFormatter::withNoun($mergedGroups, 'group', 'groups'),
-            CountFormatter::withNoun($removedPeople, 'row', 'rows'),
-            CountFormatter::withNoun($droppedCredits, 'duplicate credit', 'duplicate credits'),
-            CountFormatter::withNoun($keptApart, 'group', 'groups'),
+            'Merged %d group(s) of people whose names differ only by case, removing %s row(s) and %d duplicate credit(s). %d group(s) with different MusicBrainz IDs stay apart.',
+            $mergedGroups,
+            CountFormatter::format($removedPeople),
+            $droppedCredits,
+            $keptApart,
         ))->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

@@ -65,7 +65,7 @@ final class V237PortableIds implements MigrationStep
             $db->exec('ROLLBACK');
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory($category);
         }
-        $logger->info(sprintf('Gave %s and %s a uid.', CountFormatter::withNoun($triggers, 'trigger', 'triggers'), CountFormatter::withNoun($presets, 'UI preset', 'UI presets')), $category);
+        $logger->info(sprintf('Gave %s trigger(s) and %s UI preset(s) a uid.', CountFormatter::format($triggers), CountFormatter::format($presets)), $category);
 
         return Result::success('Triggers and UI presets have portable IDs.', LogLevel::Debug)->withCategory($category);
     }

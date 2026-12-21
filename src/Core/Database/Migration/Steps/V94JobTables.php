@@ -11,7 +11,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\CountFormatter;
 
 /**
  * v93 to v94: the job and task tables gain their foreign keys and take the schema naming
@@ -378,8 +377,8 @@ final class V94JobTables implements MigrationStep
 
         if ($strandedStagedOutputs > 0) {
             $logger->warning(sprintf(
-                'Dropped %s whose job had been deleted. Run the task again to stage them anew.',
-                CountFormatter::withNoun($strandedStagedOutputs, 'staged output', 'staged outputs'),
+                'Dropped %d staged output(s) whose job had been deleted. Run the task again to stage them anew.',
+                $strandedStagedOutputs,
             ), LogCategory::forClass(self::CATEGORY));
         }
         $logger->info('Rebuilt the job tables: ' . implode(', ', $summary) . '.', LogCategory::forClass(self::CATEGORY));

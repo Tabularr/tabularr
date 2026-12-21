@@ -158,9 +158,9 @@ final class R38TrashRecordsToMain implements RuntimeMigrationStep
         }
 
         $logger->verbose(sprintf(
-            'Moved %s and %s into the main database.',
-            CountFormatter::withNoun($copied, 'trash record', 'trash records'),
-            CountFormatter::withNoun($reverts, 'track edit record', 'track edit records'),
+            'Moved %s trash record(s) and %s track edit record(s) into the main database.',
+            CountFormatter::format($copied),
+            CountFormatter::format($reverts),
         ), LogCategory::forClass(self::CATEGORY));
 
         return Result::success('Trash records moved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::CATEGORY));

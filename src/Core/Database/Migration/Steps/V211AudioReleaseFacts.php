@@ -11,7 +11,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 
 /**
@@ -73,7 +72,7 @@ final class V211AudioReleaseFacts implements MigrationStep
         }
         $emptied = $db->changes();
         if ($emptied > 0) {
-            $logger->info(sprintf('Release details read from the names of %s are emptied.', CountFormatter::withNoun($emptied, 'music file', 'music files')), $category);
+            $logger->info(sprintf('Release details read from the names of %d music file(s) are emptied.', $emptied), $category);
         }
 
         return Result::success('Audio files hold no release facts read from their names.', LogLevel::Debug)->withCategory($category);

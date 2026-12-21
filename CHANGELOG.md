@@ -679,7 +679,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Logs — A count in the log and on the Events page names its noun in the form the count needs.** A
   line reads "Added 1 library." and "Pruned 12 login attempts." where it read "Added 1 librar(ies)."
-  and "Pruned 12 login attempt(s).", in about 460 lines of the log, task logs, and Events messages,
+  and "Pruned 12 login attempt(s).", in about 430 lines of the log, task logs, and Events messages,
   and a count of a thousand or more is written with commas, as elsewhere in Tabularr.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the

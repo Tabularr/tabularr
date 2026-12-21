@@ -71,7 +71,7 @@ final class V155TaskPresetBuiltIns implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $logger->info(sprintf('Added task_presets.builtin_key; cleared %s.', CountFormatter::withNoun($cleared, 'copied preset description', 'copied preset descriptions')), LogCategory::forClass(self::class));
+        $logger->info(sprintf('Added task_presets.builtin_key; cleared %s copied preset description(s).', CountFormatter::format($cleared)), LogCategory::forClass(self::class));
 
         return Result::success('Task presets take built-ins.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

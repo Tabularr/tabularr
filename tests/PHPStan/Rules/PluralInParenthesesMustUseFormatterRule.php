@@ -21,12 +21,28 @@ use PHPStan\Rules\RuleErrorBuilder;
  * needs instead. Single-quoted, double-quoted, and heredoc strings are each read, the literal parts
  * of an interpolated string included, and an error names the line the string starts on.
  *
+ * A migration step that shipped in a release is left alone, because `ReleasedSchemasTest` holds
+ * every such step to the hash of what it does as it shipped, its messages included, so its text
+ * can no longer change. `tools/released-schemas.json` names those steps.
+ *
  * @implements Rule<Node\Scalar>
  */
 final class PluralInParenthesesMustUseFormatterRule implements Rule
 {
     /** A plural in parentheses after a letter, not followed by a regular expression's quantifier. */
     private const string PATTERN = '/\p{L}+\((?:s|es|ies)\)(?![?*+{])/u';
+
+    /** The release record that names every step that shipped. */
+    private const string RELEASE_RECORD = __DIR__ . '/../../../tools/released-schemas.json';
+
+    /** @var array<string, true> The released steps, by their folder and class, such as `Steps/V99TitleTagSyncTables`. */
+    private readonly array $releasedSteps;
+
+    /** @param list<string>|null $releasedSteps The released steps, or null to read them from the release record. */
+    public function __construct(?array $releasedSteps = null)
+    {
+        $this->releasedSteps = array_fill_keys($releasedSteps ?? self::readReleasedSteps(), true);
+    }
 
     public function getNodeType(): string
     {
@@ -35,7 +51,8 @@ final class PluralInParenthesesMustUseFormatterRule implements Rule
 
     public function processNode(Node $node, Scope $scope): array
     {
-        if (!self::isAppSource(str_replace('\\', '/', $scope->getFile()))) {
+        $file = str_replace('\\', '/', $scope->getFile());
+        if (!self::isAppSource($file) || $this->isReleasedStep($file)) {
             return [];
         }
         if ($node instanceof Node\Scalar\String_) {
@@ -69,6 +86,30 @@ final class PluralInParenthesesMustUseFormatterRule implements Rule
         }
 
         return $errors;
+    }
+
+    /** Whether the file is a migration step that shipped in a release. */
+    private function isReleasedStep(string $file): bool
+    {
+        return preg_match('#/src/Core/Database/Migration/((?:Steps|RuntimeSteps|PresetShapes)/[^/]+)\.php$#', $file, $match) === 1
+            && isset($this->releasedSteps[$match[1]]);
+    }
+
+    /** @return list<string> */
+    private static function readReleasedSteps(): array
+    {
+        $json = file_get_contents(self::RELEASE_RECORD);
+        $record = is_string($json) ? json_decode($json, true) : null;
+        $steps = [];
+        foreach (is_array($record) && is_array($record['releases'] ?? null) ? $record['releases'] : [] as $release) {
+            if (is_array($release) && is_array($release['steps'] ?? null)) {
+                foreach (array_keys($release['steps']) as $step) {
+                    $steps[] = (string) $step;
+                }
+            }
+        }
+
+        return $steps;
     }
 
     /** Whether the file is Tabularr's own source, which the websites under site/, presets/, and feedback/ are not. */

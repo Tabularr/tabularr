@@ -15,7 +15,7 @@ final class PluralInParenthesesMustUseFormatterRuleTest extends RuleTestCase
 {
     protected function getRule(): Rule
     {
-        return new PluralInParenthesesMustUseFormatterRule();
+        return new PluralInParenthesesMustUseFormatterRule(['Steps/V1Shipped']);
     }
 
     public function testFlagsEachPluralWrittenInParentheses(): void
@@ -34,6 +34,25 @@ final class PluralInParenthesesMustUseFormatterRuleTest extends RuleTestCase
     public function testAllowsPatternsCountsThroughTheFormatterAndAsides(): void
     {
         $this->analyse([__DIR__ . '/../../PHPStan/data/plural-in-parentheses/src/allowed.php'], []);
+    }
+
+    /** A step that shipped keeps the text it shipped with, which the release record holds by its hash. */
+    public function testLeavesAStepThatShippedAndFlagsOneThatDidNot(): void
+    {
+        $this->analyse([
+            __DIR__ . '/../../PHPStan/data/plural-in-parentheses/src/Core/Database/Migration/Steps/V1Shipped.php',
+            __DIR__ . '/../../PHPStan/data/plural-in-parentheses/src/Core/Database/Migration/Steps/V2NotShipped.php',
+        ], [
+            [self::message('row(s)'), 12],
+        ]);
+    }
+
+    public function testTheReleaseRecordNamesTheStepsThatShipped(): void
+    {
+        $rule = new PluralInParenthesesMustUseFormatterRule();
+        $released = new \ReflectionProperty($rule, 'releasedSteps');
+
+        self::assertArrayHasKey('Steps/V99TitleTagSyncTables', $released->getValue($rule));
     }
 
     private static function message(string $word): string

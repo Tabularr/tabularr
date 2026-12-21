@@ -11,7 +11,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\CountFormatter;
 
 /**
  * v184 to v185: every API token that does not start with `tbr_` is deleted.
@@ -59,7 +58,7 @@ final class V185RetiredApiTokens implements MigrationStep
         }
         $removed = $db->changes();
         if ($removed > 0) {
-            $logger->notice('Deleted ' . CountFormatter::withNoun($removed, 'API token', 'API tokens') . ' made before tbr_. Make a new token for each app that used one.', LogCategory::forClass(self::class));
+            $logger->notice('Deleted ' . $removed . ' API token(s) made before tbr_. Make a new token for each app that used one.', LogCategory::forClass(self::class));
         }
 
         return Result::success('Retired API tokens deleted.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

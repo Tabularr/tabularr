@@ -72,7 +72,7 @@ final class V244SevenTaskLabels implements MigrationStep
             return Result::databaseFailure('Could not commit transaction: ' . $error)->withCategory($category);
         }
         if (is_int($kept) && $kept > 0) {
-            $logger->info(sprintf('%s keep the former name of their task, because their task has a preset of the new name.', CountFormatter::withNoun($kept, 'task preset', 'task presets')), $category);
+            $logger->info(sprintf('%s task preset(s) keep the former name of their task, because their task has a preset of the new name.', CountFormatter::format($kept)), $category);
         }
 
         return Result::success('Stored task names follow the labels.', LogLevel::Debug)->withCategory($category);

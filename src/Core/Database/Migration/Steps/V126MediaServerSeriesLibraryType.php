@@ -76,7 +76,7 @@ final class V126MediaServerSeriesLibraryType implements MigrationStep
         }
 
         return Result::success(
-            sprintf('Stored series as the library type of %s.', CountFormatter::withNoun($rewritten, 'media server title row', 'media server title rows')),
+            sprintf('Stored series as the library type of %s media server title row(s).', CountFormatter::format($rewritten)),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::CATEGORY));
     }
