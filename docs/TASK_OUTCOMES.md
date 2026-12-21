@@ -219,8 +219,9 @@ The task runner handles the unit, and no task groups its own rows.
   its files as one.
 - The end of a run gives every unit it left queued or in flight the state of its files once they
   are swept, and counts the units again. A unit a stopped run never reached reads "Not reached
-  before the run was canceled", as its files do, and the progress band names those units apart
-  from the ones it counts as done.
+  before the run was canceled", as its files do, and a unit it was working on, whose files it left
+  unfinished with one of them in work, reads "Canceled while the run was working on it". The
+  progress band names each kind apart from the units it counts as done.
 
 A job is stamped with its unit when the run starts, in `jobs.report_unit`, and keeps its unit counts
 in `jobs.unit_counts_json` beside the file counts. The `result_*` columns, and `counts` in
