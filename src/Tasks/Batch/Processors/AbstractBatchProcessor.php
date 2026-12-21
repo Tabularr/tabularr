@@ -729,16 +729,15 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     protected function announceMovesAhead(array $moves): void {}
 
     /**
-     * Writes down whether the run asks connections to rescan before its first file, for every task whose
-     * runs Undo puts back, because a run that took the choice from its option tiers stores it nowhere else,
-     * and a task that writes its list for Undo itself, {@see KeepsItsOwnUndoListInterface}, or a run that
-     * renames only a folder, writes no move through {@see writeMovesForUndo()} that would write it. A dry
-     * run moves nothing and writes nothing.
+     * Writes down whether the run asks connections to rescan before the first file of a task that writes its
+     * list for Undo itself, {@see KeepsItsOwnUndoListInterface}, because a run that took the choice from its
+     * option tiers stores it nowhere else, and such a task writes no move through {@see writeMovesForUndo()},
+     * which writes it with the first move of every other task. A dry run moves nothing and writes nothing.
      */
     private function writeAskedConnectionsOfRun(): void
     {
         $recorder = $this->getResultRecorder();
-        if (($this instanceof KeepsItsOwnUndoListInterface || $this instanceof RecordsMovesForUndoInterface) && $recorder !== null && !$this->runOptions->isDryRun()) {
+        if ($this instanceof KeepsItsOwnUndoListInterface && $recorder !== null && !$this->runOptions->isDryRun()) {
             $this->writeAskedConnections($recorder);
         }
     }
