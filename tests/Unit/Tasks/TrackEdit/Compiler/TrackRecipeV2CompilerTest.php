@@ -733,6 +733,14 @@ final class TrackRecipeV2CompilerTest extends TestCase
         self::assertSame('No audio track is in German, so no audio track is the default.', $preview->notes[0]->message);
     }
 
+    /** A language the name map leaves out, one with no ISO 639-1 code such as Middle English, is named rather than written as its code. */
+    public function testALanguageOutsideTheNameMapIsNamed(): void
+    {
+        $preview = $this->compile(['version' => 2, 'audio' => ['default' => ['mode' => 'language', 'language' => 'enm']]]);
+
+        self::assertSame('No audio track is in Middle English, so no audio track is the default.', $preview->notes[0]->message);
+    }
+
     public function testOriginalLanguagePicksTheFirstTrackInTheTitlesLanguage(): void
     {
         $preview = $this->compile(
