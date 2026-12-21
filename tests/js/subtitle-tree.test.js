@@ -377,6 +377,21 @@ describe('the Edit Subtitles tree', () => {
         expect(selectedSources()).toEqual([KEYS.embedded]);
     });
 
+    it('leaves a Ctrl-click on a Mac to the menu, as macOS sends it as a right-click, and checks with Cmd', () => {
+        document.documentElement.dataset.commandKey = 'Cmd';
+        try {
+            mountModal();
+            row('1-b').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, ctrlKey: true}));
+            expect(selectedSources()).toEqual([]);
+            expect(row('1-a').classList.contains('is-focused')).toBe(true);
+
+            row('1-b').dispatchEvent(new MouseEvent('click', {bubbles: true, cancelable: true, metaKey: true}));
+            expect(selectedSources()).toEqual([KEYS.embedded]);
+        } finally {
+            delete document.documentElement.dataset.commandKey;
+        }
+    });
+
     it('names the key of the focused subtitle for the preview, and moves the focus to the first subtitle shown when its row is gone', () => {
         const modal = mountModal();
         expect(focusedPreviewKey()).toBe(KEYS.external);
