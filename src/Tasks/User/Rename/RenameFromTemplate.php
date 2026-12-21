@@ -451,13 +451,20 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         if (!$claim->isHeld()) {
             return 'The title folder keeps its name. ' . TitleFolderFileUse::heldSentence($plan->titlePath, $claim);
         }
+        // The folder's move is written down before the folder moves, as each file's is, so a run stopped
+        // after the folder moved has Finish Stopped Renames find the files in it, and taken back when the
+        // folder stays.
+        $records = $plan->renamesTitleFolder();
+        if ($records) {
+            RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
+        }
         try {
             $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
         } finally {
             $this->releaseFolder($claim);
         }
-        if ($plan->moved && $plan->renamesTitleFolder()) {
-            RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
+        if ($records && !$plan->moved) {
+            RenameMoveList::takeBackFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
         }
 
         return $moved->isFailure()

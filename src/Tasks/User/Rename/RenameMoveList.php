@@ -32,8 +32,8 @@ final class RenameMoveList
     public const string SIDECAR_OF_KEY = 'sidecar_of';
 
     /**
-     * The list of the title folders a rename of files moved after it renamed them, kept apart from
-     * the file moves so Undo's count of files leaves them out.
+     * The list of the title folders a rename of files moved, kept apart from the file moves so Undo's
+     * count of files leaves them out.
      */
     public const string FOLDERS_KEY = 'folders';
 
@@ -144,19 +144,29 @@ final class RenameMoveList
     }
 
     /**
-     * Records that the run renamed a title folder after it renamed files in it, when the run has a
-     * job, so Undo looks for each of those files in the folder's new name. Undo gives the files
-     * their names back there and leaves the folder's name.
+     * Records that the run renames a title folder, when the run has a job, before the folder moves,
+     * as each file's move is recorded before the file moves. Undo looks for each file the run renamed
+     * in the folder before the move in the folder's new name, gives the files their names back there,
+     * and leaves the folder's name. A run that is stopped after the folder moved leaves the move here,
+     * so Finish Stopped Renames has the library follow the folder, see
+     * {@see \App\Tasks\Batch\Processors\StoppedRunLists}.
      */
     public static function recordFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
         $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
+    /** Takes a title folder's move that {@see recordFolder()} recorded back, because the folder did not move. */
+    public static function takeBackFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
+    {
+        $recorder?->removeFromGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], 'old_path');
+    }
+
     /**
      * The moves with each path under a title folder the run moved afterwards rewritten to where that
      * folder put it, so an undo finds every file where it is now and gives it its name back there.
-     * A run records a folder's move only after it renamed the files in it.
+     * A file the run renamed after the folder moved is written down in the folder's new name, which
+     * no rewrite reaches.
      *
      * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
      * @param list<array{old_path: string, new_path: string}> $folders

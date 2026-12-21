@@ -710,11 +710,20 @@ class ShortenFilenames extends AbstractBatchProcessor implements CarriesSidecars
             if ($inUse !== null) {
                 return $this->waitsForAFile($plan, $inUse['path'], TitleFolderFileUse::deferral($inUse['path'], $inUse['verdict']));
             }
+            // Written down before Sonarr or Radarr is asked, so a run stopped after the folder moved has
+            // Finish Stopped Renames follow it, and so the Undo gives each file its long name back in the
+            // shorter folder, which keeps its name, because Sonarr or Radarr holds the title there.
+            $planned = $plan->newTitlePath;
+            if ($planned !== '') {
+                RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $planned);
+            }
             $this->titleFolders->move($plan, false, $this->runOptions->isAskConnectionsToRescan());
-            if ($plan->state === TitleFolderPlan::MOVED && $plan->newTitlePath !== '') {
-                // Written down so the Undo gives each file its long name back in the shorter
-                // folder, which keeps its name, because Sonarr or Radarr holds the title there.
-                RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath);
+            $movedTo = $plan->state === TitleFolderPlan::MOVED ? $plan->newTitlePath : '';
+            if ($planned !== '' && $movedTo !== $planned) {
+                RenameMoveList::takeBackFolder($this->getResultRecorder(), $plan->titlePath, $planned);
+            }
+            if ($movedTo !== '' && $movedTo !== $planned) {
+                RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $movedTo);
             }
         } finally {
             $this->releaseFolder($claim);
