@@ -13,6 +13,10 @@ namespace Tests\Support\Tasks {
         public static array $writes = [];
         /** When true, the stand-in `fwrite()` fails the way a closed terminal does. */
         public static bool $writeFails = false;
+        /** The asynchronous signal mode a task worker's handler asked for. */
+        public static bool $executionAsync = false;
+        /** @var list<array{int, callable|int}> Each handler a task worker installed. */
+        public static array $executionHandlers = [];
     }
 }
 
@@ -56,10 +60,26 @@ namespace App\Tasks\Cli {
 }
 
 namespace App\Tasks\Execution {
-    /** Makes the stop signal available where pcntl and posix are missing, as on Windows. */
+    use Tests\Support\Tasks\CliSignalFunctions;
+
+    /** Makes the stop signal and its handler available where pcntl and posix are missing, as on Windows. */
     function function_exists(string $function): bool
     {
-        return $function === 'posix_kill' || \function_exists($function);
+        return in_array($function, ['posix_kill', 'pcntl_signal', 'pcntl_async_signals'], true) || \function_exists($function);
+    }
+
+    /** Records the asynchronous signal mode a task worker's handler asks for. */
+    function pcntl_async_signals(bool $enabled): bool
+    {
+        CliSignalFunctions::$executionAsync = $enabled;
+        return true;
+    }
+
+    /** Records each handler a task worker installs without changing the operating system's signal state. */
+    function pcntl_signal(int $signal, callable|int $handler, bool $restartSyscalls = true): bool
+    {
+        CliSignalFunctions::$executionHandlers[] = [$signal, $handler];
+        return true;
     }
 }
 
