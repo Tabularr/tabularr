@@ -15,6 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
+use App\Core\Utils\RowCast;
 
 /**
  * Reads and writes `media_file_checksums`, the checksum Record File Checksums read from each
@@ -35,6 +36,13 @@ use App\Core\Utils\Json;
 final class FileChecksumRepository
 {
     private const string COLUMNS = 'c.media_file_id, c.kind, c.checksum, c.file_size, c.file_mtime, c.recorded_at, c.checked_at';
+
+    /**
+     * The most versions {@see rewriteByTabularr()} walks back. A file a check reads has a handful,
+     * one for each rename, move, and rewrite since its checksum, so a longer walk is a loop in the
+     * records rather than a history, and the file then reads as changed.
+     */
+    private const int MOST_VERSION_STEPS = 64;
 
     private readonly SqliteStatementRunner $runner;
 
@@ -97,6 +105,116 @@ final class FileChecksumRepository
         $row = $earlier->getValue();
 
         return Result::successWithNullableObject($row === null ? null : FileChecksum::fromRow($row), FileChecksum::class, '', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * The run of Tabularr that wrote the version of the file a check finds, when every change of
+     * its bytes since `$recorded` was read is a write of Tabularr's own, or null when another
+     * program changed them, or when it cannot be told.
+     *
+     * It walks back from the file's row, whose size and modified time must be the ones the file
+     * has on the disk at `$size` and `$mtime`, to the row the checksum is on, one version at a
+     * time. A step a task's event names, from the row it took to the row it made, is Tabularr's
+     * own. Any other step, to the newest earlier row of the same line closed for a newer version,
+     * is a scan's, which finds what another program did, and it may keep the size and modified
+     * time, as a rename does, but never change them. The newest step of Tabularr's that changed
+     * them names the run. A restore puts back an earlier row rather than making one, so its event
+     * points back and is no step here.
+     *
+     * @return Result<TabularrRewrite|null>
+     */
+    public function rewriteByTabularr(int $mediaFileId, FileChecksum $recorded, int $size, int $mtime): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $none = Result::successWithNullableObject(null, TabularrRewrite::class, '', LogLevel::Debug)->withCategory($category);
+        $current = $this->runner->fetchOne(
+            'SELECT id, media_item_id, file_size, file_mtime FROM media_files WHERE id = :id',
+            [':id' => [$mediaFileId, SQLITE3_INTEGER]],
+            'the version of a file a check found',
+            $category,
+        );
+        if ($current->isFailure()) {
+            return $current;
+        }
+        $version = $current->getValue();
+        if ($version === null || RowCast::int($version['file_size'] ?? null) !== $size || RowCast::int($version['file_mtime'] ?? null) !== $mtime) {
+            return $none;
+        }
+
+        $reasons = Json::encodeValue(CurrentSchema::ADDED_DATE_SUCCEEDED_REASONS) ?? '[]';
+        $rewrite = null;
+        for ($steps = 0; RowCast::int($version['id'] ?? null) !== $recorded->mediaFileId; $steps++) {
+            if ($steps >= self::MOST_VERSION_STEPS) {
+                return $none;
+            }
+            $step = $this->stepBack($version, $reasons);
+            if ($step->isFailure()) {
+                return $step;
+            }
+            $earlier = $step->getValue();
+            if ($earlier === null) {
+                return $none;
+            }
+            $sameBytes = RowCast::int($earlier['file_size'] ?? null) === RowCast::int($version['file_size'] ?? null)
+                && RowCast::int($earlier['file_mtime'] ?? null) === RowCast::int($version['file_mtime'] ?? null);
+            if (!$sameBytes) {
+                if ($earlier['written_at'] === null) {
+                    return $none;
+                }
+                $rewrite ??= new TabularrRewrite(RowCast::string($earlier['task_key'] ?? null), RowCast::string($earlier['written_at']));
+            }
+            $version = $earlier;
+        }
+        if (!$recorded->describes(RowCast::int($version['file_size'] ?? null), RowCast::int($version['file_mtime'] ?? null))) {
+            return $none;
+        }
+
+        return Result::successWithNullableObject($rewrite, TabularrRewrite::class, '', LogLevel::Debug)->withCategory($category);
+    }
+
+    /**
+     * The version before `$version`: the row a task's event names as the one it took, with the
+     * run's task key and time, or else the newest earlier row of the same line closed for a newer
+     * version, with no time.
+     *
+     * @param array<string, mixed> $version
+     * @return Result<array<string, mixed>|null>
+     */
+    private function stepBack(array $version, string $reasons): Result
+    {
+        $category = LogCategory::forClass(self::class);
+        $id = RowCast::int($version['id'] ?? null);
+        $byTask = $this->runner->fetchOne(
+            "SELECT earlier.id, earlier.media_item_id, earlier.file_size, earlier.file_mtime, e.created_at AS written_at,
+                    COALESCE(NULLIF(TRIM(j.task_key), ''), NULLIF(TRIM(e.task_key), ''), '') AS task_key
+             FROM media_file_events e
+             JOIN media_files earlier ON earlier.id = e.media_file_id
+             LEFT JOIN jobs j ON j.id = e.job_id
+             WHERE e.new_media_file_id = :id AND e.media_file_id < :id
+             ORDER BY e.id DESC",
+            [':id' => [$id, SQLITE3_INTEGER]],
+            'the version a task took to write a file',
+            $category,
+        );
+        if ($byTask->isFailure() || $byTask->getValue() !== null) {
+            return $byTask;
+        }
+        $line = RowCast::int($version['media_item_id'] ?? null);
+        if ($line < 1) {
+            /** @var Result<array<string, mixed>|null> */
+            return Result::success('', LogLevel::Debug)->withCategory($category);
+        }
+
+        return $this->runner->fetchOne(
+            'SELECT earlier.id, earlier.media_item_id, earlier.file_size, earlier.file_mtime, NULL AS written_at, \'\' AS task_key
+             FROM media_files earlier
+             WHERE earlier.media_item_id = :line AND earlier.id < :id
+               AND earlier.deleted_reason IN (SELECT value FROM json_each(:reasons))
+             ORDER BY earlier.id DESC',
+            [':line' => [$line, SQLITE3_INTEGER], ':id' => [$id, SQLITE3_INTEGER], ':reasons' => [$reasons, SQLITE3_TEXT]],
+            'the version a scan found before a file',
+            $category,
+        );
     }
 
     /**

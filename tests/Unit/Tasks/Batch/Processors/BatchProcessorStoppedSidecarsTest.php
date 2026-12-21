@@ -48,7 +48,26 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $order = [];
         $this->runWith(self::writingTask(), dryRun: false, order: $order);
 
-        self::assertSame(['sidecars job=7', 'discover leaving out /a/Old.en.srt'], $order);
+        self::assertSame(['sidecars job=7', 'begin job=7', 'discover leaving out /a/Old.en.srt', 'end whole'], $order);
+    }
+
+    /**
+     * A run writes down that it may rename files before it finds its first file, so a worker that is killed
+     * leaves the record for Finish Stopped Renames, and a run that throws hands the record on, because its
+     * worker goes on to other runs.
+     */
+    public function testARunThatThrowsHandsItsRecordOn(): void
+    {
+        $order = [];
+        try {
+            $this->runWith(self::writingTask(), dryRun: false, order: $order, throws: true);
+            self::fail('the run throws');
+            // @phpstan-ignore catch.swallowedException (what is thrown is the observation under test)
+        } catch (\RuntimeException $thrown) {
+            self::assertSame('The disk went away.', $thrown->getMessage());
+        }
+
+        self::assertSame(['sidecars job=7', 'begin job=7', 'discover leaving out /a/Old.en.srt', 'end handed on', 'end whole'], $order);
     }
 
     /** A dry run names the moves the real run would make first and leaves those files out too. */
@@ -57,7 +76,7 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $order = [];
         $this->runWith(self::writingTask(), dryRun: true, order: $order);
 
-        self::assertSame(['would move', 'discover leaving out /a/Old.en.srt'], $order);
+        self::assertSame(['would move', 'discover leaving out /a/Old.en.srt', 'end whole'], $order, 'a dry run renames nothing, so it writes nothing down');
     }
 
     public function testATaskThatWritesNoFilesLeavesThemForALaterRun(): void
@@ -65,11 +84,11 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $order = [];
         $this->runWith(self::createStub(ProcessorInterface::class), dryRun: false, order: $order);
 
-        self::assertSame(['discover'], $order);
+        self::assertSame(['discover', 'end whole'], $order);
     }
 
     /** @param list<string> $order */
-    private function runWith(ProcessorInterface $processor, bool $dryRun, array &$order): void
+    private function runWith(ProcessorInterface $processor, bool $dryRun, array &$order, bool $throws = false): void
     {
         $runOptions = self::createStub(RunOptions::class);
         $runOptions->method('getFileSource')->willReturn('automatic');
@@ -79,9 +98,13 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
         $runOptions->method('isAskConnectionsToRescan')->willReturn(true);
 
         $fileDiscoverer = self::createStub(BatchFileDiscoverer::class);
-        $fileDiscoverer->method('discover')->willReturnCallback(static function (mixed ...$arguments) use (&$order): array {
+        $fileDiscoverer->method('discover')->willReturnCallback(static function (mixed ...$arguments) use (&$order, $throws): array {
             $leftOut = $arguments[4] ?? [];
             $order[] = 'discover' . (is_array($leftOut) && $leftOut !== [] ? ' leaving out ' . implode(', ', array_map(static fn(mixed $path): string => is_string($path) ? $path : '', $leftOut)) : '');
+            if ($throws) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a run that ends in an error)
+                throw new \RuntimeException('The disk went away.');
+            }
 
             return [];
         });
@@ -100,6 +123,12 @@ final class BatchProcessorStoppedSidecarsTest extends TestCase
             $order[] = 'would move';
         });
         $stopped->method('leftOut')->willReturn(['/a/Old.en.srt']);
+        $stopped->method('beginRun')->willReturnCallback(static function (int $jobId) use (&$order): void {
+            $order[] = 'begin job=' . $jobId;
+        });
+        $stopped->method('endRun')->willReturnCallback(static function (bool $isWhole) use (&$order): void {
+            $order[] = $isWhole ? 'end whole' : 'end handed on';
+        });
         $state = new ProcessState();
 
         (new BatchProcessor(

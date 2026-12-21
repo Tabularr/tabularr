@@ -8,6 +8,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\StageState;
 use App\Core\Utils\MonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
+use App\Library\Scanner\Progress\MetadataProviderStep;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -107,13 +108,13 @@ final class ScanProgressReporterStagesTest extends TestCase
             self::createStub(LoggerInterface::class),
         );
         $tvdb = ScanPhases::of('thetvdb');
-        $reporter->laneProviders([$tvdb]);
+        MetadataProviderStep::runAsLanes($reporter, [$tvdb]);
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo());
         $row = static fn(): \App\Core\Progress\Stage => array_values(array_filter($reporter->snapshot()->stages, static fn($stage): bool => $stage->key === 'thetvdb'))[0];
 
         self::assertSame(StageState::Pending, $row()->state, 'A lane that has counted nothing waits.');
-        $reporter->advanceProviderLane($tvdb, 300, 800);
-        $reporter->advanceProviderLane($tvdb, 200, 800);
+        MetadataProviderStep::in($reporter, $tvdb)?->advanceLane(300, 800);
+        MetadataProviderStep::in($reporter, $tvdb)?->advanceLane(200, 800);
         self::assertSame(StageState::Active, $row()->state);
         self::assertSame([300, 800, 'Tabularr asks TVDB about its titles while the other steps run.'], [$row()->done, $row()->total, $row()->note], 'The count never goes back.');
         $clock->advance(40.0);
@@ -147,18 +148,18 @@ final class ScanProgressReporterStagesTest extends TestCase
             self::createStub(LoggerInterface::class),
         );
         $tvdb = ScanPhases::of('thetvdb');
-        $reporter->laneProviders([$tvdb]);
+        MetadataProviderStep::runAsLanes($reporter, [$tvdb]);
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo());
         $row = static fn(): \App\Core\Progress\Stage => array_values(array_filter($reporter->snapshot()->stages, static fn($stage): bool => $stage->key === 'thetvdb'))[0];
 
-        $reporter->advanceProviderLane($tvdb, 800, 800);
-        $reporter->endProviderLane($tvdb);
+        MetadataProviderStep::in($reporter, $tvdb)?->advanceLane(800, 800);
+        MetadataProviderStep::in($reporter, $tvdb)?->endLane();
         self::assertSame([StageState::Pending, null, null, 'TVDB waits for Sonarr to answer first.'], [$row()->state, $row()->done, $row()->total, $row()->note]);
 
         $reporter->endLane(ScanPhases::of('sonarr'));
         self::assertSame('TVDB waits for the steps before it to finish.', $row()->note, 'A source that has answered is not waited for.');
 
-        $reporter->advanceProviderLane($tvdb, 800, 900);
+        MetadataProviderStep::in($reporter, $tvdb)?->advanceLane(800, 900);
         self::assertSame([StageState::Active, 800, 900, 'Tabularr asks TVDB about its titles while the other steps run.'], [$row()->state, $row()->done, $row()->total, $row()->note], 'A lane that counts works again.');
     }
 
