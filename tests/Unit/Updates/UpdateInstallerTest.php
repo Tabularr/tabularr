@@ -464,6 +464,27 @@ final class UpdateInstallerTest extends TestCase
         );
     }
 
+    /**
+     * The Mac app in its place carries the release once the first Install Update replaced it, while
+     * the old server still runs, and only the Mac app is replaced before its server stops.
+     */
+    public function testAReleaseIsInstalledAlreadyWhenTheMacAppInItsPlaceCarriesIt(): void
+    {
+        $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
+        file_put_contents(
+            $this->dataRoot . '/Applications/Tabularr.app/Contents/Info.plist',
+            "<plist><dict><key>CFBundleShortVersionString</key>\n<string>0.2.0</string>\n<key>CFBundleVersion</key>\n<string>26377</string></dict></plist>",
+        );
+
+        self::assertTrue($mac->installedAlready($this->release('0.2.0.26377-beta')));
+        self::assertFalse($mac->installedAlready($this->release('0.2.0.26378-beta')), 'a newer build');
+        self::assertFalse($mac->installedAlready($this->release('0.2.1-beta')), 'a version without a build number');
+        self::assertFalse(
+            $this->installerOn(HostDistribution::Windows, HostPlatform::Windows)->installedAlready($this->release('0.2.0.26377-beta')),
+            'Windows replaces the program files only after the server stopped',
+        );
+    }
+
     /** A Linux package without the root updater, a container, and the Homebrew server are told how to install it themselves. */
     public function testInstallsWithoutAWayToUpdateThemselvesCannotApply(): void
     {

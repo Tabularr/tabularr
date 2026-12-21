@@ -123,6 +123,24 @@ class UpdateInstaller
     }
 
     /**
+     * Whether the release is in its place already though this server still runs the old version.
+     *
+     * Only the Mac app is replaced before its server stops: update-app.sh swaps the app and opens
+     * it, and the old server answers until the new one does. A second Install Update, pressed while
+     * the first ran, then runs in the old server, which would install the same release again and
+     * close the window the first one opened. Windows Setup and the Linux package manager stop the
+     * server before they replace it, so a run left behind runs in the new server, which is current.
+     */
+    public function installedAlready(Release $release): bool
+    {
+        $numbers = explode('-', $release->version, 2)[0];
+
+        return $this->route() === UpdateRoute::MacApp
+            && substr_count($numbers, '.') === 3
+            && $this->macApp->appVersion() === $numbers;
+    }
+
+    /**
      * What Install Update does on this installation, as the sentence the Updates card shows
      * before anyone chooses it, or '' where it does nothing.
      */
