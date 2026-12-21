@@ -889,10 +889,15 @@ final class EpisodeMatchRunTest extends TestCase
      * Where two episodes share the air date a file is named by, the number the file took from that
      * date tells nothing, so a person chooses its episode, also when two such files stand on the two.
      */
+    /** @param list<int> $numbers */
     #[DataProvider('filesOfADayTwoEpisodesShare')]
     public function testAFileNamedByAnAirDateTwoEpisodesShareWaitsForAPerson(array $numbers): void
     {
-        $files = array_map(static fn(int $number): FileEpisode => self::file(2024, $number, fileName: 'Lab Daily Talk - 2024-03-06 - ' . [2 => 'Studio Tour', 3 => 'Viewer Mail'][$number] . '.mkv'), $numbers);
+        $titles = [2 => 'Studio Tour', 3 => 'Viewer Mail'];
+        $files = [];
+        foreach ($numbers as $number) {
+            $files[] = self::file(2024, $number, fileName: 'Lab Daily Talk - 2024-03-06 - ' . $titles[$number] . '.mkv');
+        }
 
         $matches = self::match($files, [self::episode(2024, 1, 'Harbor Lights', '2024-03-05'), self::episode(2024, 2, 'Copper Kettle', '2024-03-06'), self::episode(2024, 3, 'Night Market', '2024-03-06')]);
 

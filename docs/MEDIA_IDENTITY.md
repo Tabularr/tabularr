@@ -629,7 +629,9 @@ A sync can move a file while a task works. Nothing a task writes speaks of the e
 - The write that records a rename, a move, or a converted file reads the file's item under the write lock,
   so the new row is on the episode the file is on then.
 
-A file whose name holds no number and that no Sonarr lists stays on no episode.
+A file whose name holds no number and that no Sonarr lists stays on no episode, except a file named by its
+air date in a series no media manager manages, which stands on the episode of that date in the order Tabularr
+numbers the series by, as METADATA_PROVIDERS.md "[A file named by its air date](METADATA_PROVIDERS.md#a-file-named-by-its-air-date)" says.
 
 ### A file replaced under its own name keeps its line
 

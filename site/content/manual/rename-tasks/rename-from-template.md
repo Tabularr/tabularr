@@ -99,7 +99,7 @@ The task does its renaming through {task:ee3206ea}, so it skips files for the sa
 | Each part of an episode in parts keeps its name | One part of an episode split over files such as `pt1` and `pt2`, because no token holds the part number, so both parts would take one name |
 | The template cannot name a range of episodes | The file holds two or more episodes and no `E` or `x` stands right before `{episode}`. What the template needs follows the reason |
 | The file's episodes are not numbered in a row | The file holds episodes with a gap between them, such as 1 and 3 |
-| Air date is missing | The template has `{Air-Date}` and no episode number, as the *Daily Episode Format* has, and the library holds no air date for the file. A file name that holds a date instead of a number gives no episode, so a file Sonarr does not have is on none, as [a file named by its air date](#a-file-named-by-its-air-date) says |
+| Air date is missing | The template has `{Air-Date}` and no episode number, as the *Daily Episode Format* has, and the library holds no air date for the file, such as for a file named by a date on which two episodes aired, until you choose its episode, as [a file named by its air date](#a-file-named-by-its-air-date) says |
 | The file holds more than one episode, and this template would name it by the first air date alone | The template has `{Air-Date}` and prints no episode number, as the *Daily Episode Format* does. The name would hold only the first episode's date, as [a file named by its air date](#a-file-named-by-its-air-date) says |
 | Season is missing, or Episode is missing | The template names the season or episode number and the library has none for the file, as for a film or a file in a work folder |
 | No metadata resolved for this file | Every token renders empty |
@@ -129,7 +129,9 @@ A template with `{absolute}` gives a double episode a range of absolute numbers 
 
 ### A file named by its air date
 
-The *Daily Episode Format* of Sonarr names an episode by the day it aired, such as `The Late Show (2015) - 2024-03-15 - Jane Doe.mkv`, with no episode number. A file that Sonarr has is on the episode Sonarr has it on, so this task names it like any other, and so is a file this task gave the name. A library scan reads no episode from such a name, so a file that no Sonarr has and that another app named is on no episode. This task skips it with "Air date is missing" and it keeps its name.
+The *Daily Episode Format* of Sonarr names an episode by the day it aired, such as `The Late Show (2015) - 2024-03-15 - Jane Doe.mkv`, with no episode number. A file that Sonarr has is on the episode Sonarr has it on, so this task names it like any other, and so is a file this task gave the name. In a series that Sonarr doesn't manage, Tabularr puts such a file on the episode that TVDB or TMDB lists on that date, in the episode order Tabularr numbers the series by, once that provider's episodes are fetched, so this task names it like any other too.
+
+When two or more episodes aired on that date and the episode title after the date doesn't name one of them, the file waits for you: its episode is marked *Review*, and you choose it in [Choose Episodes](../media-table/episode-orders.md#choose-the-episodes). Until then this task skips the file with "Air date is missing" and it keeps its name. It does the same for a file whose date no episode of the series has.
 
 A file that holds two or more episodes is skipped when the template names it by its air date alone, because the name would hold only the date of the first episode. Sonarr would then read the file as that one episode and count the others as missing. A template that also has the episode numbers, such as `S{season:00}E{episode:00} - {Air-Date}`, still renames such a file.
 

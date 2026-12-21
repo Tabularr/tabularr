@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\EpisodeMap;
 
+use App\Config\Model\MediaKind;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
+use App\Core\Database\SqlFragment;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaItemKind;
-use App\Core\Files\FileTypeService;
 use App\MediaManager\MediaManagerWinningRow;
-use App\Config\Model\MediaKind;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
 use App\MetadataProvider\Support\MetadataProviderNumberingRow;
@@ -50,7 +51,7 @@ class AirDateFileRepository
     {
         $allocator = new SqlPlaceholderAllocator();
         $titles = SqlBoundList::in('mt.id', $titleIds, $allocator);
-        $extensions = SqlBoundList::in('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), $allocator);
+        $extensions = SqlFragment::inList('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), $allocator);
         // CROSS JOIN keeps the read inside the series. Without it the planner may start at the live files.
         /* sql-identifier: the bound lists are placeholder lists of this method, and the kinds, the winning row, and listsFile() are literal SQL */
         $rows = $this->runner->fetchAll(
@@ -94,7 +95,7 @@ class AirDateFileRepository
     public function episodesOn(int $titleId, string $tmdb, string $tvdb, array $dates): Result
     {
         $allocator = new SqlPlaceholderAllocator();
-        $days = SqlBoundList::in('e.air_date', $dates, $allocator);
+        $days = SqlFragment::inList('e.air_date', $dates, $allocator);
         $numbering = 'CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN v.id ELSE p.id END';
         /* sql-identifier: the winning rows and the numbering rule are literal SQL over literal aliases, and the date list is bound */
         $rows = $this->runner->fetchAll(
@@ -139,29 +140,26 @@ class AirDateFileRepository
     }
 
     /**
-     * The episodes among these numbers of one season of a series that hold a live video file.
+     * Whether the episode of this season and number of a series holds a live video file.
      *
-     * @param non-empty-list<int> $numbers
-     * @return Result<list<int>> Their numbers.
+     * @return Result<bool>
      */
-    public function numbersHoldingAVideo(int $titleId, int $season, array $numbers): Result
+    public function holdsAVideo(int $titleId, int $season, int $number): Result
     {
-        $allocator = new SqlPlaceholderAllocator();
-        $in = SqlBoundList::in('me.number', $numbers, $allocator);
-        $extensions = SqlBoundList::in('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), $allocator);
-        /* sql-identifier: the bound lists are placeholder lists of this method */
-        $read = $this->runner->fetchColumnList(
-            'SELECT DISTINCT me.number
+        $extensions = SqlFragment::inList('lower(mf.file_extension)', FileTypeService::primaryMediaExtensions(), new SqlPlaceholderAllocator());
+        /* sql-identifier: the extension list is a placeholder list of this method */
+        $read = $this->runner->fetchOne(
+            'SELECT 1 AS held
                FROM media_volumes mv
               CROSS JOIN media_entries me ON me.media_volume_id = mv.id
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
               CROSS JOIN media_files mf ON mf.media_item_id = mei.media_item_id AND mf.deleted_at IS NULL
-              WHERE mv.media_title_id = :media_title_id AND mv.number = :season AND ' . $in->sql . ' AND ' . $extensions->sql,
-            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':season' => [$season, SQLITE3_INTEGER]] + $in->bindings + $extensions->bindings,
-            'episodes of an air date that hold a video',
+              WHERE mv.media_title_id = :media_title_id AND mv.number = :season AND me.number = :number AND ' . $extensions->sql,
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':season' => [$season, SQLITE3_INTEGER], ':number' => [$number, SQLITE3_INTEGER]] + $extensions->bindings,
+            'whether an episode of an air date holds a video',
             LogCategory::forClass(self::class),
         );
 
-        return $read->isFailure() ? $read : Result::successWithArray(array_map(RowCast::int(...), $read->getValue()), 'Episodes holding a video read.', LogLevel::Debug);
+        return $read->isFailure() ? $read : Result::successWithBool($read->getValue() !== null, 'Whether the episode holds a video read.', LogLevel::Debug);
     }
 }

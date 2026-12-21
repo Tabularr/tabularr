@@ -52,7 +52,7 @@ class EpisodeMapBuilder
         private readonly ?AirDateFilePlacer $dated = null,
     ) {}
 
-    /** The start of every map key this matcher writes, which names its version, such as "v11:". */
+    /** The start of every map key this matcher writes, which names its version, such as "v12:". */
     public function keyMark(): string
     {
         return 'v' . $this->version . ':';

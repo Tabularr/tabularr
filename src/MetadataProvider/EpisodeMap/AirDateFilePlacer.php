@@ -159,11 +159,11 @@ class AirDateFilePlacer
         }
         $free = [];
         foreach ($episodes as $episode) {
-            $held = $this->repository->numbersHoldingAVideo($titleId, $episode->seasonNumber, [$episode->episodeNumber]);
+            $held = $this->repository->holdsAVideo($titleId, $episode->seasonNumber, $episode->episodeNumber);
             if ($held->isFailure()) {
                 return $held;
             }
-            if ($held->getValue() === [] && !isset($taken[$episode->seasonNumber . ':' . $episode->episodeNumber])) {
+            if (!$held->getValue() && !isset($taken[$episode->seasonNumber . ':' . $episode->episodeNumber])) {
                 $free[] = $episode;
             }
         }
