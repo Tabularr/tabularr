@@ -1534,6 +1534,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A new copy of an episode no longer takes over the history of a file that is still there.**
+  When a library scan found a new copy of an episode while it could not open the folder of another
+  copy, it read that copy as deleted and listed the new copy as its next version in File History, so
+  two files that both exist shared one history. A copy outside every library or in a work folder was
+  read the same way during the scan. The scan now keeps the history of a copy it could not reach with
+  that copy, and gives the new copy a history of its own.
 - **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
   a move wrote each subtitle that followed a video into its list for Undo only after the video's step
   ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
