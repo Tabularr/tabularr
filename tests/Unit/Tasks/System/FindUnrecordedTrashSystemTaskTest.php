@@ -71,35 +71,15 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
      */
     public function testATimeLimitCancelsARecordingRunAndFailsAListing(): void
     {
-        /** @param array<string, mixed> $config */
-        $run = static function (array $config): Result {
-            $clock = new SettableMonotonicClock();
-            $deadline = new TaskDeadline($clock);
-            $deadline->beginSystemRun(60);
-            $finder = self::createStub(UnrecordedTrashFinder::class);
-            $finder->method('roots')->willReturn(['roots' => ['/tv/.trash'], 'silent' => []]);
-            $finder->method('unrecordedUnder')->willReturn(Result::successWithArray(['/tv/.trash/a.mkv.trashed', '/tv/.trash/b.mkv.trashed']));
-            $finder->method('record')->willReturnCallback(static function () use ($clock): Result {
-                $clock->advance(60);
 
-                return Result::successWithBool(false);
-            });
-            $logger = self::createStub(LoggerInterface::class);
-            $logger->method('info')->willReturnCallback(static function () use ($clock): void {
-                $clock->advance(60);
-            });
-            $task = new FindUnrecordedTrashSystemTask($finder, $deadline, new ResultHandler(self::createStub(LoggerInterface::class)), $logger);
-
-            return $task->execute(new TaskExecutionContext(9, TaskKeys::of(FindUnrecordedTrashSystemTask::class), $config, [], null), self::createStub(TaskProgressReporter::class));
-        };
-
-        $recorded = $run(['found_files' => 'record']);
+        $recorded = self::timeLimitedRun(['found_files' => 'record']);
+        self::assertTrue($recorded->isSuccess(), $recorded->getMessage());
         $outcome = $recorded->getValue();
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('canceled', $outcome->terminalStatus());
         self::assertSame(NameMark::fromStars('*Find Unrecorded Trash Files* stopped at its time limit of 1 minute after it recorded 1 file, and the next run goes on from there.'), $outcome->terminalMessage());
 
-        $listed = $run([]);
+        $listed = self::timeLimitedRun([]);
         self::assertTrue($listed->isFailure());
         self::assertSame('Stopped after 1 minute, the time limit per run.', $listed->getMessage());
     }
@@ -109,5 +89,33 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
         $task = new FindUnrecordedTrashSystemTask(self::createStub(UnrecordedTrashFinder::class), new TaskDeadline(new SettableMonotonicClock()), new ResultHandler(self::createStub(LoggerInterface::class)), self::createStub(LoggerInterface::class));
 
         self::assertTrue($task->validate(new TaskExecutionContext(9, 'ee46c31f', ['found_files' => 'shred'], [], null))->isFailure());
+    }
+
+    /**
+     * A run whose one-minute time limit passes at each file it records or lists.
+     *
+     * @param array<string, mixed> $config
+     * @return Result<mixed>
+     */
+    private static function timeLimitedRun(array $config): Result
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(60);
+        $finder = self::createStub(UnrecordedTrashFinder::class);
+        $finder->method('roots')->willReturn(['roots' => ['/tv/.trash'], 'silent' => []]);
+        $finder->method('unrecordedUnder')->willReturn(Result::successWithArray(['/tv/.trash/a.mkv.trashed', '/tv/.trash/b.mkv.trashed']));
+        $finder->method('record')->willReturnCallback(static function () use ($clock): Result {
+            $clock->advance(60);
+
+            return Result::successWithBool(false);
+        });
+        $logger = self::createStub(LoggerInterface::class);
+        $logger->method('info')->willReturnCallback(static function () use ($clock): void {
+            $clock->advance(60);
+        });
+        $task = new FindUnrecordedTrashSystemTask($finder, $deadline, new ResultHandler(self::createStub(LoggerInterface::class)), $logger);
+
+        return $task->execute(new TaskExecutionContext(9, TaskKeys::of(FindUnrecordedTrashSystemTask::class), $config, [], null), self::createStub(TaskProgressReporter::class));
     }
 }
