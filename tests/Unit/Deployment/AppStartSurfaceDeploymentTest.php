@@ -3199,10 +3199,11 @@ final class AppStartSurfaceDeploymentTest extends TestCase
         $tray = $this->read('deploy/windows/shell/tray/TrayIcon.cs');
 
         // The filename, as each side spells it.
+        self::assertSame('power-intent', \App\Config\AppDataRoot::POWER_INTENT, 'The list of the data root names no longer names the intent file power-intent.');
         self::assertStringContainsString(
-            "public const string FILE_NAME = 'power-intent';",
+            'public const string FILE_NAME = AppDataRoot::POWER_INTENT;',
             $php,
-            'PHP no longer names the intent file power-intent.',
+            'PHP no longer takes the intent file name from the list of the data root names.',
         );
         self::assertStringContainsString(
             'pub const POWER_INTENT_FILE: &str = "power-intent";',

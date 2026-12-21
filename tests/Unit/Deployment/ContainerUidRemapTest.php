@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
+use App\Config\AppDataRoot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -619,8 +620,8 @@ final class ContainerUidRemapTest extends TestCase
  * alone once it is large. That makes the list load-bearing in a way no reader of
  * `entrypoint.sh` can check: the shell has no idea what the PHP creates.
  *
- * So this reads the PHP. `AppDataRoot`'s own paths, every `resolve() . '/…'` in the
- * application, `DirectoryValidator::DATA_SUBDIRS`, and the XDG directories the Dockerfile
+ * So this reads the PHP. The folders `AppDataRoot::NAMES` lists at the top of the data root,
+ * every `resolve() . '/…'` in the application, `DirectoryValidator::DATA_SUBDIRS`, and the XDG directories the Dockerfile
  * points at `/data`. And fails when one of them is missing from the shell list. A data
  * root directory that never reached it is not a catastrophe like the inverse, but it is
  * a quiet one: the directory stays root-owned on every PUID container, and the app fails
@@ -772,6 +773,12 @@ final class ContainerUidRemapTest extends TestCase
     {
         $root = dirname(__DIR__, 3);
         $children = [];
+
+        // 0. The list of every name the app writes in its data root, which each writer
+        // takes its name from, so it names `cache` and `tools` however their paths are built.
+        foreach (array_keys(AppDataRoot::NAMES['root']['folders']) as $name) {
+            $children[$name] = 'src/Config/AppDataRoot.php (NAMES)';
+        }
 
         // 1. Anything built from the data root by name, in EITHER spelling:
         // `resolve() . '/name'` and `resolve() . DIRECTORY_SEPARATOR . 'name'`.

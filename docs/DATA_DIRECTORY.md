@@ -85,7 +85,8 @@ Every writer takes its name from a constant of `AppDataRoot`, and `AppDataRoot::
 pattern's parts. The Windows uninstaller deletes the data from the same list, which
 `php tools/data-root-names.php` writes into `deploy/windows/installer/delete-data-root.ps1`, so a
 writer with a name of its own would leave its file behind. `DataRootNamesTest` fails for a path in the
-data root built from a name that no constant of `AppDataRoot` holds, and `WindowsDataDeletionTest`
+data root built from a name that no constant of `AppDataRoot` holds and for a script the tool did not
+write last, and `WindowsDataDeletionTest`
 fills a data root with every name of the list and deletes it. A new name goes into the list with its
 writer, and the tool is run again. On Linux and on a Mac nothing deletes the data root by itself, and
 the command a removal names deletes the whole folder.

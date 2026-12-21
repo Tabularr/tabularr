@@ -313,18 +313,6 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertFileExists($landing . '\\runtime.db');
     }
 
-    /**
-     * The script holds the list of the data root's names, AppDataRoot::NAMES, with the names of the
-     * app's logs, as php tools/data-root-names.php writes it, so a name the list gains is deleted.
-     */
-    public function testTheScriptHoldsTheListOfTheDataRootsNames(): void
-    {
-        require_once dirname(__DIR__, 3) . '/tools/data-root-names-core.php';
-        $script = $this->read(self::DELETE_SCRIPT);
-
-        self::assertSame(\DataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
-    }
-
     /** A symbolic link to a file stays with the file it names. */
     public function testASymbolicLinkToAFileStays(): void
     {

@@ -46,6 +46,19 @@ final class DataRootNamesTest extends TestCase
      * A path built from a data root folder of AppDataRoot takes the name it adds from the list, as a
      * constant of AppDataRoot or of a writer whose constant is one of AppDataRoot's.
      */
+    /**
+     * The Windows deletion script holds the list, with the names of the app's logs, as
+     * php tools/data-root-names.php writes it, so a name the list gains is deleted. This test runs
+     * on every change under src, which a change of the list or of the log names is.
+     */
+    public function testTheWindowsDeletionScriptHoldsTheList(): void
+    {
+        require_once dirname(__DIR__, 3) . '/tools/data-root-names-core.php';
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/windows/installer/delete-data-root.ps1');
+
+        self::assertSame(\DataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');
+    }
+
     public function testEveryWriterTakesItsNameFromTheList(): void
     {
         $root = dirname(__DIR__, 3);
