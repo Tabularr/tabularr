@@ -333,7 +333,7 @@ final class PathActionController
             $entries = $built->getValue();
             $entryCount = count($entries);
             $collisionMessage = $entries === [] ? '' : $this->planBuilder->destinationCollisionMessage($entries);
-            $launchInput = ['plan' => $plan + ['entries' => $entries]];
+            $launchInput = ['plan' => array_slice($plan, 0, 3, true) + ['entries' => $entries] + array_slice($plan, 3, null, true)];
         }
 
         if ($entryCount === 0) {
