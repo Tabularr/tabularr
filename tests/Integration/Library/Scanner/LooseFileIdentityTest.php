@@ -891,7 +891,9 @@ final class LooseFileIdentityTest extends TestCase
         $statement = $this->db->prepare('SELECT i.video_item_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND f.file_path = :path');
         self::assertNotFalse($statement);
         $statement->bindValue(':path', $this->root . '/' . $relative, SQLITE3_TEXT);
-        $row = $statement->execute()->fetchArray(SQLITE3_ASSOC);
+        $rows = $statement->execute();
+        self::assertNotFalse($rows);
+        $row = $rows->fetchArray(SQLITE3_ASSOC);
         self::assertIsArray($row, 'The file ' . $relative . ' is listed.');
 
         return RowCast::nullableInt($row['video_item_id']);

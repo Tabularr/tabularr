@@ -1017,9 +1017,8 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         });
         $results->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position, ?array $item): Result {
             if ($item === null) {
-                unset($this->moves[$position], $this->movesSince[$position]);
-                $this->moves = array_values($this->moves);
-                $this->movesSince = array_values($this->movesSince);
+                $this->moves = array_values(array_diff_key($this->moves, [$position => true]));
+                $this->movesSince = array_values(array_diff_key($this->movesSince, [$position => true]));
             }
 
             return Result::successWithInt(1);

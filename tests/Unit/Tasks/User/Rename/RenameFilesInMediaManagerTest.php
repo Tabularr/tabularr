@@ -1301,8 +1301,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         });
         $results->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position, ?array $item): Result {
             if ($item === null && $this->undoList !== null) {
-                unset($this->undoList[$position]);
-                $this->undoList = array_values($this->undoList);
+                $this->undoList = array_values(array_diff_key($this->undoList, [$position => true]));
             }
 
             return Result::successWithInt(1);
