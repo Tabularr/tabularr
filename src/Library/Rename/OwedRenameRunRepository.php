@@ -106,7 +106,7 @@ final class OwedRenameRunRepository
             return $changed;
         }
 
-        return Result::success('The run of row ' . $id . ' is left to Finish Stopped Renames.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::success('The run of row ' . $id . ' is handed on, so the next pass over stopped renames reads its list.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
