@@ -1483,6 +1483,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each episode.**
+  A run took the file lock of one video of each series and recorded the series' change on every video of
+  it, so each other video logged a warning that it changed without a lock, 24 for two series of 26
+  episodes. The run now holds every video of the series it records the change on, and logs none.
+- **Docs — The Write .plexmatch Files page says only what Scan Series in Plex does.** It said the
+  library scan also places the episodes of a series no Plex library holds yet, but the task skips such a
+  series and writes no file for it.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the

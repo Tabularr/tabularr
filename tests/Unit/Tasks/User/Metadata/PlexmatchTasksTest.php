@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\User\Metadata;
 
 use App\Config\Config;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
@@ -22,27 +24,34 @@ use App\MediaServer\Plexmatch\PlexmatchRun;
 use App\MediaServer\Plexmatch\PlexmatchRunFactory;
 use App\MediaServer\Plexmatch\PlexmatchRunOptions;
 use App\MediaServer\Plexmatch\PlexmatchState;
+use App\Tasks\Batch\Locking\FileMutationClaim;
+use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ReportUnit;
 use App\Tasks\Batch\Processors\ReportUnits;
 use App\Tasks\Batch\Results\MetadataChangeKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\Models\TaskResultProfile;
+use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Metadata\AbstractPlexmatchTask;
 use App\Tasks\User\Metadata\RemovePlexmatchFiles;
+use App\Tasks\Jobs\TaskQueueRepository;
 use App\Tasks\User\Metadata\WritePlexmatchFiles;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\AssertsResults;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\RunOptionsFactory;
+use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /** One row for each series, the run's options, and a reason a person can read for every series left alone. */
 final class PlexmatchTasksTest extends TestCase
 {
     use AssertsResults;
+    use CreatesTemporaryDirectories;
 
     private ?PlexmatchRunOptions $asked = null;
 
@@ -52,6 +61,7 @@ final class PlexmatchTasksTest extends TestCase
     private array $calls = [];
 
     private bool $broken = false;
+    private SpyLogger $logger;
 
     private bool $stillLeft = true;
 
@@ -337,6 +347,53 @@ final class PlexmatchTasksTest extends TestCase
         );
     }
 
+    /**
+     * Every file of a series carries the outcome of the series' one change, so the claim of its first
+     * file holds the series' other files of the batch along with it, and no file of it is reported as
+     * changed without a claim.
+     */
+    public function testRemovingHoldsEveryFileOfTheSeriesThatCarriesItsChange(): void
+    {
+        $dir = $this->createTemporaryDirectory('plexmatch-remove-claim') . '/tv/A';
+        mkdir($dir, 0o777, true);
+        $paths = [];
+        foreach (['S01E01.mkv', 'S01E02.mkv', 'S01E03.mkv'] as $name) {
+            file_put_contents($paths[] = $dir . '/' . $name, $name);
+        }
+        $claims = [];
+        $repo = self::createStub(TaskQueueRepository::class);
+        $repo->method('tryClaimFileForProcessing')->willReturnCallback(static function (int $job, int $id, ?string $path, array $along = []) use (&$claims): Result {
+            $claims[] = [$path, $along];
+
+            return Result::successWithBool(true);
+        });
+        $repo->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+        $files = [];
+        foreach ($paths as $index => $path) {
+            $file = self::createStub(TaskRunFile::class);
+            $file->method('getMediaFileId')->willReturn(40 + $index);
+            $file->method('getRealPath')->willReturn($path);
+            $files[] = $file;
+        }
+        $outcomes = [];
+        $batch = self::createStub(BatchContext::class);
+        $batch->method('getTaskRunFiles')->willReturn($files);
+        $batch->method('shouldContinueBatch')->willReturn(true);
+        $batch->method('getFileMutationClaim')->willReturn(new FileMutationClaim($repo, self::createStub(LoggerInterface::class), 7, new TaskDeadline(new SettableMonotonicClock())));
+        $batch->method('setOutcome')->willReturnCallback(static function (TaskRunFile $item, ProcessOutcome $outcome) use (&$outcomes): void {
+            $outcomes[] = $outcome->changed;
+        });
+
+        $this->remove()->processBatch($batch);
+
+        self::assertSame([true, true, true], $outcomes);
+        self::assertSame([[$paths[0], [$paths[1], $paths[2]]]], $claims);
+        self::assertSame([], array_values(array_filter(
+            $this->logger->messagesAt(LogLevel::Warning),
+            static fn(string $line): bool => str_contains($line, 'without claimFileForMutation'),
+        )));
+    }
+
     private function remove(bool $dryRun = false): RemovePlexmatchFiles
     {
         $task = $this->task(RemovePlexmatchFiles::class, [], $dryRun);
@@ -356,15 +413,19 @@ final class PlexmatchTasksTest extends TestCase
      */
     private function task(string $class = WritePlexmatchFiles::class, array $options = [], bool $dryRun = false): AbstractPlexmatchTask
     {
-        $logger = new SpyLogger();
+        $logger = $this->logger = new SpyLogger();
         $config = self::createStub(Config::class);
         $config->method('runOptions')->willReturn(RunOptionsFactory::with(['dry_run' => $dryRun] + $this->runScope));
         $titles = self::createStub(TitlePathResolver::class);
-        $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('#^(/tv/[^/]+)/#', $path, $found) === 1 ? $found[1] : '');
+        $titles->method('getTitlePath')->willReturnCallback(static fn(string $path): string => preg_match('#^(.*/tv/[^/]+)/#', $path, $found) === 1 ? $found[1] : '');
         $run = self::createStub(PlexmatchRun::class);
         foreach (['write', 'remove'] as $method) {
-            $run->method($method)->willReturnCallback(function (string $titlePath) use ($method): PlexmatchResult {
+            $run->method($method)->willReturnCallback(function (string $titlePath, ?callable $hold = null) use ($method): PlexmatchResult {
                 $this->calls[] = $method . ' ' . $titlePath;
+                // The run asks the task to hold the series right before its first change.
+                if ($hold !== null) {
+                    $hold();
+                }
 
                 return $this->result;
             });
