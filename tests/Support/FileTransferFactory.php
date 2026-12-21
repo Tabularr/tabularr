@@ -61,6 +61,12 @@ final class FileTransferFactory
         return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker());
     }
 
+    /** The plain engine on one device, which tells `$notice` of each move before the disk changes. */
+    public static function sameDeviceTelling(\App\Core\Files\MoveNotice $notice): FileTransfer
+    {
+        return new FileTransfer(self::device(true), new FrozenClock(), self::silentLogger(), self::config(), self::tempFiles(), FixedWritePolicy::readAndWrite(), self::inheritedPermissions(), new DirectoryMaker(), moveNotice: $notice);
+    }
+
     /**
      * The plain engine on one device, whose disks have `$free` bytes free, or a free space that
      * cannot be read when false, so a test reaches the refusal of a nearly full disk.

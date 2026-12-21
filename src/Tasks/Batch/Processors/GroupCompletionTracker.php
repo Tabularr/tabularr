@@ -287,6 +287,10 @@ class GroupCompletionTracker
             if (isset($this->listedAs[$taskRunFile->getRealPath()])) {
                 $this->movedTo[$titleGroupId][$this->titlePathResolver->getTitlePath($taskRunFile->getEffectivePath())] = true;
             }
+            // Written down once for each title, so a run stopped before it finishes the title has it asked about.
+            if (!isset($this->titleChangedFiles[$titleGroupId])) {
+                $this->libraryChangeBroadcaster->changingInPlace($taskRunFile->getEffectivePath());
+            }
             // The rename takes the processed file, while the reads take what the task wrote.
             $this->titleChangedFiles[$titleGroupId][] = $taskRunFile->getEffectivePath();
             if ($outputs === [] || $taskRunFile->getReplacement() !== null) {
@@ -340,6 +344,22 @@ class GroupCompletionTracker
         // Single: not pre-allocated, so there is nothing to mark done here.
         // Library: no TaskRunFile means no database identity, so the library group is
         // unaffected.
+    }
+
+    /**
+     * Asks about each title whose files the run changed and whose group it did not finish, as a run that was
+     * stopped between two seasons of a series leaves it, with the files it changed, as the title's completion
+     * would have. A title the run changed nothing in is asked about nowhere. Called at the end of a run.
+     */
+    public function askAboutUnfinishedTitles(): void
+    {
+        foreach (array_keys($this->titleChangedFiles) as $groupId) {
+            if (($this->groupNeedsRescan['title'][$groupId] ?? false) && isset($this->groupTotal['title'][$groupId])) {
+                $this->onGroupComplete('title', $groupId);
+            }
+            unset($this->groupTotal['title'][$groupId], $this->groupDone['title'][$groupId], $this->groupNeedsRescan['title'][$groupId]);
+            unset($this->titlePathOf[$groupId], $this->titleChangedFiles[$groupId], $this->titleReadFiles[$groupId], $this->movedTo[$groupId]);
+        }
     }
 
     /**
