@@ -16,30 +16,24 @@ use App\Tasks\Logging\TaskLogRepository;
 use Closure;
 
 /**
- * Per-run buffer that collapses the per-file bookkeeping fsyncs for inconsequential
- * outcomes, skips and evaluated no-ops, into one batched transaction per hundred files or
- * so.
+ * Per-run writer of the inconsequential outcomes, skips and evaluated no-ops, which writes each
+ * file's result as the file ends and gathers only their live status messages, about one message
+ * for each status for a hundred files.
  *
- * Every entry added here still converges to its final `runtime.job_files` status. The gain
- * is batching the writes, one `BEGIN IMMEDIATE` and about one fsync for a hundred files,
- * rather than omitting them. A consequential outcome, meaning Failed, changed, matched,
- * wouldChange, needsUpdate or trash files present, never reaches this buffer:
- * {@see \App\Tasks\Batch\Processors\BatchItemProcessor} writes and emits those immediately.
+ * Each entry is written to `runtime.job_files` when it is added, so a Cancel, a worker that stops,
+ * or a machine that goes down keeps the result of every file the run finished, and a file the run
+ * finished never reads as not reached. A consequential outcome, meaning Failed, changed, matched,
+ * wouldChange, needsUpdate or trash files present, never reaches this writer:
+ * {@see \App\Tasks\Batch\Processors\BatchItemProcessor} writes and emits those itself.
  *
- * A flush fires when the buffer reaches {@see $maxItems} entries, when its oldest entry is
- * older than {@see $maxAgeSeconds}, or at run end, where BatchProcessor::run() calls
+ * The status messages of the entries wait, and go out when {@see $maxItems} of them wait, when the
+ * oldest is older than {@see $maxAgeSeconds}, or at run end, where BatchProcessor::run() calls
  * {@see \App\Tasks\Batch\Processors\BatchItemProcessor::flushDeferredResolutions()} in a
- * `finally`. It must not be flushed at the end of a batch: `BatchMode::SINGLE` produces batches
- * of one, so a per-batch flush recreates the per-file writes the buffer exists to remove.
- *
- * A hard kill exits mid-run and loses at most one buffer of inconsequential statuses. The
- * job is being marked canceled anyway, and the leftover rows read `queued`, which is already
- * what an unprocessed file in a canceled job reads as. The buffer is therefore not wired
- * into the signal handler, and that bound is the crash-safety argument for the split between
- * immediate and deferred writes.
+ * `finally`, so a fast run sends a couple of hub calls for a hundred files rather than one each. A
+ * message lost to a hard kill costs nothing, because an open page reads the stored rows again.
  *
  * Entries are {@see DeferredResolution} scalars, never a TaskRunFile reference, so a mid-batch
- * `gc_collect_cycles()` can reclaim the batch's objects while entries wait here.
+ * `gc_collect_cycles()` can reclaim the batch's objects while their messages wait here.
  *
  * Built per run by {@see \App\Tasks\Batch\Processors\BatchItemProcessorFactory::create()},
  * with no container registration, because it is per-run state like its FileMutationClaim and
@@ -47,10 +41,10 @@ use Closure;
  */
 final class DeferredResolutionBuffer
 {
-    /** @var list<DeferredResolution> */
+    /** @var list<array{int, string, string, string}> each waiting message's file, status, lane, and reason */
     private array $entries = [];
 
-    /** Monotonic time of the first append into the current, not yet flushed, buffer. */
+    /** Monotonic time of the first message that waits, not yet sent. */
     private float $firstAppendAt = 0.0;
 
     /**
@@ -70,16 +64,17 @@ final class DeferredResolutionBuffer
     ) {}
 
     /**
-     * Append one inconsequential resolution and flush when a count or age trigger fires. The
-     * caller, BatchItemProcessor, guarantees the entry is a no-op with a media_file_id of 1
-     * or more.
+     * Writes one inconsequential resolution now, and sends the waiting status messages when a
+     * count or age trigger fires. The caller, BatchItemProcessor, guarantees the entry is a no-op
+     * with a media_file_id of 1 or more.
      */
     public function add(DeferredResolution $entry): void
     {
+        $this->write($entry);
         if ($this->entries === []) {
             $this->firstAppendAt = ($this->clock)();
         }
-        $this->entries[] = $entry;
+        $this->entries[] = [$entry->mediaFileId, $entry->status, $entry->lane, $entry->reason];
 
         if (count($this->entries) >= $this->maxItems) {
             $this->flush();
@@ -91,104 +86,75 @@ final class DeferredResolutionBuffer
     }
 
     /**
-     * Write every buffered resolution and clear the buffer. It is idempotent, since an empty
-     * buffer is a no-op, and self-clearing even on partial failure. Failures are logged
-     * through Result::log() rather than thrown, so a flush cannot interrupt the run.
+     * Writes one resolution. Failures are logged through Result::log() rather than thrown, so a
+     * write cannot interrupt the run.
      *
      * The order is fixed. First a main-connection transaction for the job_files and
-     * task_processed_files writes, producing the per-entry history ids. Then a separate
-     * task-log transaction for the per-file log text, so a failed log write cannot roll back
-     * the already-durable status convergence. Then the batched Mercure emits, one per status
-     * group, strictly after the database is durable.
+     * task_processed_files writes, producing the history id. Then a separate task-log transaction
+     * for the per-file log text, so a failed log write cannot roll back the already-durable
+     * status.
+     */
+    private function write(DeferredResolution $entry): void
+    {
+        // Step 1: the run's file list and task_processed_files. A file with a log keeps a
+        // job_files row for the log to land on.
+        $perfMark = PerfTrace::mark();
+        $written = $this->taskRunHistory->addResolvedBatch([[
+            'mediaFileId'  => $entry->mediaFileId,
+            'status'       => $entry->status,
+            'writeHistory' => $entry->writeHistory,
+            'matched'      => $entry->matched,
+            'report'       => $entry->reportJson,
+            'effect'       => $entry->effect,
+            'keepDetail'   => trim($entry->fileLog) !== '',
+        ]])->log($this->resultHandler, __METHOD__);
+        PerfTrace::add('flush_db', $perfMark);
+        if (trim($entry->fileLog) === '') {
+            return;
+        }
+
+        // Step 2: the file's log, in a transaction of its own on the same connection. It is
+        // stored once in job_files.raw_output and the job log carries a marker, or, when the
+        // history row or the log write failed, the item's own __file_log was cleared at defer
+        // time, so the captured text is folded into the job log inline, which is the no-loss
+        // contract persistFileLog() honors.
+        $historyId = $written->isSuccess() ? ($written->getValue()[0] ?? false) : false;
+        if (!is_int($historyId) || $historyId < 1) {
+            $this->taskLogCapture->appendJobLogLine($entry->fileLog);
+            return;
+        }
+        $logged = $this->taskLogRepository->writeFileLogBatch([['jobFileId' => $historyId, 'rawOutput' => $entry->fileLog]])
+            ->log($this->resultHandler, __METHOD__);
+        $this->taskLogCapture->appendJobLogLine($logged->isSuccess() && ($logged->getValue()[0] ?? false) === true
+            ? FileLogMarker::line($historyId)
+            : $entry->fileLog);
+    }
+
+    /**
+     * Sends the waiting status messages, one for each status group, and forgets them. It is
+     * idempotent, since nothing waiting sends nothing.
      */
     public function flush(): void
     {
         if ($this->entries === []) {
             return;
         }
-
-        // Detach the batch up front, so a re-entrant or double flush writes nothing and the
-        // buffer is empty afterwards whatever the writes below do.
+        // Detach the messages up front, so a re-entrant or double flush sends nothing twice.
         $entries = $this->entries;
         $this->entries = [];
         $this->firstAppendAt = 0.0;
 
-        // Step 1: the run's file list and task_processed_files, in one transaction. A file
-        // with a log keeps a job_files row for the log to land on.
-        $historyEntries = [];
-        foreach ($entries as $entry) {
-            $historyEntries[] = [
-                'mediaFileId'  => $entry->mediaFileId,
-                'status'       => $entry->status,
-                'writeHistory' => $entry->writeHistory,
-                'matched'      => $entry->matched,
-                'report'       => $entry->reportJson,
-                'effect'       => $entry->effect,
-                'keepDetail'   => trim($entry->fileLog) !== '',
-            ];
-        }
-
-        $perfMark = PerfTrace::mark();
-        $batchResult = $this->taskRunHistory->addResolvedBatch($historyEntries)
-            ->log($this->resultHandler, __METHOD__);
-        PerfTrace::add('flush_db', $perfMark);
-        /** @var array<int, int|false> $historyIds */
-        $historyIds = $batchResult->isSuccess() ? $batchResult->getValue() : [];
-
-        // Step 2: per-file logs, in a separate transaction on the same connection. Collect
-        // the historyId and text pairs, hand them to the batched writer, then translate each
-        // per-entry result into either a marker, when it persisted, or an inline fold, when
-        // it failed. That is the no-loss contract persistFileLog() honors.
-        $logWrites = [];
-        foreach ($entries as $i => $entry) {
-            if (trim($entry->fileLog) === '') {
-                continue;
-            }
-            $historyId = $historyIds[$i] ?? false;
-            if ($historyId === false || $historyId < 1) {
-                // The history write failed, for this row or for the whole batch, so there is
-                // no job_files row to attach the text to, and the item's own __file_log was
-                // cleared at defer time. The captured text is folded inline here or it is
-                // lost, which is the no-loss guarantee the failed-write branch below honors
-                // for entries that did get a row.
-                $this->taskLogCapture->appendJobLogLine($entry->fileLog);
-                continue;
-            }
-            $logWrites[] = [
-                'jobFileId' => $historyId,
-                'rawOutput' => $entry->fileLog,
-            ];
-        }
-
-        if ($logWrites !== []) {
-            $writeResult = $this->taskLogRepository->writeFileLogBatch($logWrites)
-                ->log($this->resultHandler, __METHOD__);
-            /** @var array<int, bool> $writeOk */
-            $writeOk = $writeResult->isSuccess() ? $writeResult->getValue() : [];
-
-            foreach ($logWrites as $j => $write) {
-                if (($writeOk[$j] ?? false) === true) {
-                    // Stored once in job_files.raw_output, and the job log carries a marker.
-                    $this->taskLogCapture->appendJobLogLine(FileLogMarker::line($write['jobFileId']));
-                } else {
-                    // The write failed, so the text is folded inline and nothing is lost.
-                    $this->taskLogCapture->appendJobLogLine($write['rawOutput']);
-                }
-            }
-        }
-
-        // Step 3: emit, strictly after the database is durable. One batched signal per
-        // status group rather than one publish per entry, so a full flush is a couple of hub
-        // calls instead of a hundred, each of which is a cURL POST whenever a monitor or
-        // Media Table tab is watching. A reason can be one file's own, such as its bitrate, so
-        // the reasons travel with the group rather than splitting it.
+        // One batched signal per status group rather than one publish per entry, so a full flush
+        // is a couple of hub calls instead of a hundred, each of which is a cURL POST whenever a
+        // monitor or Media Table tab is watching. A reason can be one file's own, such as its
+        // bitrate, so the reasons travel with the group rather than splitting it.
         $statusGroups = [];
         $reasons = [];
-        foreach ($entries as $entry) {
-            $key = $entry->status . "\0" . $entry->lane;
-            $statusGroups[$key][] = $entry->mediaFileId;
-            if ($entry->reason !== '') {
-                $reasons[$key][$entry->mediaFileId] = $entry->reason;
+        foreach ($entries as [$mediaFileId, $status, $lane, $reason]) {
+            $key = $status . "\0" . $lane;
+            $statusGroups[$key][] = $mediaFileId;
+            if ($reason !== '') {
+                $reasons[$key][$mediaFileId] = $reason;
             }
         }
         $perfMark = PerfTrace::mark();

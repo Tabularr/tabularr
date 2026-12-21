@@ -5577,8 +5577,9 @@ final class SettingsRegistry
     public const float TASK_PROGRESS_GLOBAL_PUBLISH_INTERVAL_SECONDS = 1.0;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} saves skipped and unchanged
-     * files together once this many are waiting, rather than one by one.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} sends the live status messages
+     * of skipped and unchanged files together once this many are waiting, rather than one by
+     * one. Each file's result is written as the file ends, whatever this holds.
      */
     public const int TASK_DEFERRED_FLUSH_MAX_ITEMS = 100;
 
@@ -5605,13 +5606,6 @@ final class SettingsRegistry
      * Monitor reads the list once on it, whatever it carries, so it carries the first files alone.
      */
     public const int TASK_LISTED_ANNOUNCE_IDS = 500;
-
-    /**
-     * Files a run in one batch of every file works on before it hands their results to the run
-     * ({@see \App\Tasks\Batch\Models\BatchContext::itemFinished()}), so the batch holds no more
-     * reports than this, and their rows are written together, as a batch of this size would be.
-     */
-    public const int TASK_HAND_OFF_EVERY_FILES = 500;
 
     /**
      * Paths per page of the files a run names by pages, such as the files a dry run found, which a
@@ -5700,8 +5694,8 @@ final class SettingsRegistry
     public const int TASK_GC_EVERY_N_BATCHES = 25;
 
     /**
-     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also saves once its oldest
-     * waiting file is this many seconds old, so an open monitor stays current.
+     * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also sends its waiting status
+     * messages once the oldest is this many seconds old, so an open monitor stays current.
      */
     public const float TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS = 2.0;
 

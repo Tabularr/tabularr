@@ -219,9 +219,9 @@ final readonly class ProcessOutcome
      * {@see \App\Tasks\Execution\Models\TaskRunSummary} to say which happened.
      *
      * It is unrelated to {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer}, which
-     * defers the bookkeeping write for an outcome. That buffer is one of this flag's
-     * downstream consumers, because a deferral is a skip and skips are what it batches. This
-     * is deferred work, and that is a deferred fsync.
+     * writes an inconsequential outcome lightly and gathers its status message. That buffer is
+     * one of this flag's downstream consumers, because a deferral is a skip and skips are what it
+     * takes. This is deferred work, and that is a gathered message.
      */
     public static function deferred(?FileUseCause $cause = null, ?string $connectionType = null, string $reason = ''): self
     {

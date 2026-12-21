@@ -263,10 +263,11 @@ memory does not grow with its scope, unless its batch is every file or its task 
 the run names one by one. `BatchProcessor::runsByPage()` decides it. A run in batches of every file,
 `--batch-mode all`, asks for the whole run in one batch, so it holds the whole list and an item for
 every file, as a run with the whole list does. It does not hold every file's report, because
-`BatchContext::itemFinished()` hands the results of each 500 files it has finished to the run,
-which writes their rows and lets their reports go, as `SettingsRegistry::TASK_HAND_OFF_EVERY_FILES`
-sets. A processor with its own `afterBatch()` reads the reports of the whole batch when the batch
-ends, so its run keeps every report until then. A task that compares the files of each season,
+`BatchContext::itemFinished()` hands each file it has finished to the run before the next file
+starts, in a batch of any size, and the run writes the file's row and lets its report go. A run
+that is canceled or stopped therefore keeps the result of every file it finished, whatever its
+batch mode. A processor with its own `afterBatch()` reads the reports of the whole batch when the
+batch ends, so its run keeps every report until then. A task that compares the files of each season,
 through `ComparesSeasonFilesInterface`, gets batches of one season whatever mode is asked, so an
 All run of it works by pages, as TASK_OUTCOMES.md "Report units" says. Only the command line's
 `--batch-mode` reaches a run: a launch with the Run button or from a schedule carries no batch
