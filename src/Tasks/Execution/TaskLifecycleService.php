@@ -82,7 +82,7 @@ class TaskLifecycleService
         private readonly ?TrackEditLaunchPlanner $trackEditLaunchPlanner = null,
         private readonly ?EndedOutputTemps $endedOutputs = null,
         private readonly ?DryRunFoundFiles $foundFiles = null,
-        /** Where a retry of a run whose plan is read in pages copies its entries, see {@see PlanEntryDraft::fromRun()}. */
+        /** Where a retry of a run whose plan is read in pages copies its entries, see {@see PlanEntryDraft::fromRun()}. Optional for the tests that build the service without it, and the container names it. */
         private readonly ?PlanEntryDraft $planDraft = null,
     ) {}
 

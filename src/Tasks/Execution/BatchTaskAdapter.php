@@ -76,7 +76,7 @@ final class BatchTaskAdapter implements ExecutableTask
         private readonly ?LibraryChangeBroadcaster          $libraryChangeBroadcaster = null,
         private readonly ?TaskNeeds                         $taskNeeds = null,
         private readonly ?TaskFileHistoryRepository         $taskFileHistory = null,
-        /** Where a run whose plan is read in pages reads its entries. */
+        /** Where a run whose plan is read in pages reads its entries. Optional for the tests that build the adapter without it, and the container names it. */
         private readonly ?TaskJobRepository                 $jobs = null,
     ) {}
 

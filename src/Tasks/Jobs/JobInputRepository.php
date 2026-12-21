@@ -298,7 +298,7 @@ final readonly class JobInputRepository
     {
         $row = $this->runner->fetchOne(
             "SELECT CASE WHEN i.plan_json IS NOT NULL AND json_valid(i.plan_json) AND EXISTS (SELECT 1 FROM job_plan_entries e WHERE e.job_id = i.job_id)
-                         THEN json_set(i.plan_json, '$.entries', (SELECT json_group_array(json(entry_json)) FROM (SELECT entry_json FROM job_plan_entries e WHERE e.job_id = i.job_id ORDER BY e.seq)))
+                         THEN json_set(i.plan_json, '$.entries', json((SELECT json_group_array(json(entry_json)) FROM (SELECT entry_json FROM job_plan_entries e WHERE e.job_id = i.job_id ORDER BY e.seq))))
                          ELSE i.plan_json END AS plan_json
                FROM job_inputs i WHERE i.job_id = :id",
             [':id' => [$jobId, SQLITE3_INTEGER]],

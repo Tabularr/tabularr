@@ -81,7 +81,7 @@ final class PathActionController
         private readonly TitleModalArt $titleArt,
         private readonly SelectionFolderCoverage $folderCoverage,
         private readonly MediaTableService $tableService,
-        /** Where a move of whole folders writes its plan a page at a time, see {@see PathActionPlanBuilder::draftFolderEntries()}. */
+        /** Where a move of whole folders writes its plan a page at a time, see {@see PathActionPlanBuilder::draftFolderEntries()}. Optional for the tests that build the controller without it, and the container names it. */
         private readonly ?PlanEntryDraft $planDraft = null,
     ) {}
 
