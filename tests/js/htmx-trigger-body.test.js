@@ -84,7 +84,7 @@ describe('htmx-trigger-body', () => {
     });
 
     it('is installed on every page by app/main', () => {
-        const main = readFileSync(new URL('../../web/assets/js/app/main.js', import.meta.url), 'utf8');
+        const main = readFileSync('web/assets/js/app/main.js', 'utf8');
         expect(main).toMatch(/^installHtmxTriggerBody\(document\);$/m);
     });
 });
