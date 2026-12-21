@@ -20414,7 +20414,7 @@ kaleidoscope
 justicia
 june28
 jujube
-judgment
+judgement
 josh123
 johnsmith
 jinx
@@ -222081,7 +222081,7 @@ prejudicially
 prejudicedly
 prejudgment
 prejudger
-prejudgment
+prejudgement
 preisser
 preinstruction
 preinstruct
@@ -252045,7 +252045,7 @@ judy123
 judoist
 judicatory
 judication
-judgmental
+judgemental
 judgeable
 judaical
 jubilean

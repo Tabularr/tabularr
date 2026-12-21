@@ -68,6 +68,7 @@ App\Connections\Servarr\Resolution\ServarrTitleResolver
 App\Connections\Servarr\Services\LidarrFolderRescan
 App\Connections\Servarr\Services\ServarrFileRecords
 App\Connections\Servarr\Services\ServarrSyncService
+App\Connections\Servarr\Sync\ServarrItemReconcile
 App\Connections\Servarr\Updates\LidarrUpdateProcessor
 App\Connections\Servarr\Updates\ServarrProcessor
 App\Connections\Servarr\Updates\ServarrSyncCoordinator
