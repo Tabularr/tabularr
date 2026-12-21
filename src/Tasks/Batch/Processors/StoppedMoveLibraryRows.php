@@ -77,6 +77,22 @@ class StoppedMoveLibraryRows
      */
     public function follow(string $oldPath, string $newPath): ?MediaMutationFact
     {
+        return $this->followTo($oldPath, $newPath, false);
+    }
+
+    /**
+     * Has the library row of the file follow it as {@see follow()} does, only while the library lists no
+     * file at `$newPath`, and gives the change an open Media Table takes, or null when the row was left to
+     * the next library scan. A row at the new path is left as it is, because a reader that knows only the
+     * two paths cannot tell the row of a file that left that path from the row of the file that is there.
+     */
+    public function followToAFreePath(string $oldPath, string $newPath): ?MediaMutationFact
+    {
+        return $this->followTo($oldPath, $newPath, true);
+    }
+
+    private function followTo(string $oldPath, string $newPath, bool $onlyToAFreePath): ?MediaMutationFact
+    {
         $category = LogCategory::forClass(self::class);
         $old = $this->mediaFiles->findLiveFileByPath($oldPath)->log($this->resultHandler, __METHOD__);
         $new = $this->mediaFiles->findLiveFileByPath($newPath)->log($this->resultHandler, __METHOD__);
@@ -102,7 +118,7 @@ class StoppedMoveLibraryRows
             return $this->returningFiles->close($oldId) ? MediaMutationFact::movedOutOfEveryLibrary($oldId, $oldPath) : null;
         }
         $stale = $new->getValue();
-        if ($stale !== null && !$this->setAsideRowOfAGoneFile(RowCast::int($stale['media_file_id'] ?? 0), $newPath, (int) $stat['size'], (int) $stat['mtime'])) {
+        if ($stale !== null && ($onlyToAFreePath || !$this->setAsideRowOfAGoneFile(RowCast::int($stale['media_file_id'] ?? 0), $newPath, (int) $stat['size'], (int) $stat['mtime']))) {
             return null;
         }
 

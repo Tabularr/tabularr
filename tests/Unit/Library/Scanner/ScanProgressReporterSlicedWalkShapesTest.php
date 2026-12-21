@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -149,7 +150,7 @@ final class ScanProgressReporterSlicedWalkShapesTest extends TestCase
                 $listener,
                 $clock,
                 self::createStub(LoggerInterface::class),
-                new ScanCostModel(8),
+                new ScanStepCatalog(new MediaInfoReadCosts(8)),
             ),
             $listener,
             $clock,

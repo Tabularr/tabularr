@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\Loading\ConfigSettingsHydrator;
 use App\Config\SettingsRegistry;
 use App\Core\Background\BackgroundDuty;
+use App\Core\Background\RunnerStartupWait;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -42,9 +43,11 @@ use DateTimeImmutable;
  * {@see SettingsRegistry::SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS}, dropped when the next
  * regular run is imminent, and skipped when the user has turned
  * `schedules.run_missed_on_startup` off. An occurrence falling due after boot, or inside the
- * grace before it, is not missed and is never held. An occurrence from before the schedule
- * existed was never one of its runs and is never made up. See {@see fireDueOrHold()} for why
- * the hold is kept in memory rather than written to next_due_at.
+ * grace before it, is not missed. One inside the grace before the first runner of a new launch
+ * of the server started waits for the end of the startup wait, and every other one fires at
+ * once. An occurrence from before the schedule existed was never one of its runs and is never
+ * made up. See {@see fireDueOrHold()} for why the hold of a missed one is kept in memory rather
+ * than written to next_due_at.
  *
  * It fires an occurrence once. {@see fireDue()} claims the occurrence by moving next_due_at
  * on from the value it read before it launches anything, so a runner that replaced this
@@ -113,6 +116,7 @@ class SchedulingDuty implements BackgroundDuty
         private readonly ConfigSettingsHydrator $hydrator,
         private readonly RemovedTaskSchedules  $removedTasks,
         private readonly UnschedulableTaskSchedules $unschedulable,
+        private readonly RunnerStartupWait     $startupWait,
         ?int                                   $bootTs = null,
     ) {
         $this->bootTs = $bootTs ?? time();
@@ -241,8 +245,14 @@ class SchedulingDuty implements BackgroundDuty
      * {@see SettingsRegistry::SCHEDULE_MISSED_GRACE_SECONDS}. A runner that was up would
      * have fired it within one tick, so the only way to still be holding one is that nothing
      * was running when the moment arrived. A due time inside the grace fell into a gap the
-     * app made itself, such as a recycle or a restart, and fires as if the runner had been
-     * there. A due time after boot means the app was there, so it fires as it always does.
+     * app made itself, such as a recycle or a restart, and is not missed. One that fell in the
+     * grace before the first runner of this launch of the server started, as a restart or an
+     * update just after a schedule's time leaves it, is queued now to start when the startup
+     * wait ends, {@see SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS} after that start,
+     * because nothing Tabularr starts by itself runs in the first minutes after it starts, and
+     * the queued run shows on the Tasks page when it starts. One that a recycle within the
+     * launch passed fires at once, as if the runner had been there. A due time after boot means
+     * the app was there, so it fires as it always does.
      *
      * One other thing leaves a past due time and is not a miss, and
      * {@see \App\Web\Controllers\ScheduleController::restartCadenceIfOverdue()} handles it.
@@ -270,6 +280,11 @@ class SchedulingDuty implements BackgroundDuty
         // type checker would catch.
         $nowTs = $now->getTimestamp();
 
+        $launchStartTs = $this->launchStartTs();
+        if ($dueTs < $launchStartTs && $dueTs >= $launchStartTs - SettingsRegistry::SCHEDULE_MISSED_GRACE_SECONDS) {
+            $this->fireDue($schedule, $now, startDelaySeconds: $this->startupWait->secondsLeft());
+            return;
+        }
         if ($dueTs >= $this->bootTs - SettingsRegistry::SCHEDULE_MISSED_GRACE_SECONDS) {
             $this->fireDue($schedule, $now);
             return;
@@ -407,8 +422,26 @@ class SchedulingDuty implements BackgroundDuty
         ), LogCategory::forClass(self::class));
     }
 
-    /** Fire a single due schedule, applying overlap-skip and catch-up-once. */
-    private function fireDue(Schedule $schedule, DateTimeImmutable $now, string $triggerSource = ScheduledTaskLauncher::TRIGGER_SCHEDULE): void
+    /**
+     * The time of day at which the first runner of this launch of the server started, which a
+     * runner that a recycle started reads from {@see RunnerStartupWait} and the first runner is
+     * itself. The interval since then is read on the monotonic clock, so a change of the time of
+     * day since the start does not move it.
+     */
+    private function launchStartTs(): int
+    {
+        $firstStart = $this->startupWait->firstStart();
+        $beforeBoot = $firstStart === null ? 0.0 : max(0.0, $this->bootMonotonicAt - $firstStart);
+
+        return $this->bootTs - (int) round($beforeBoot);
+    }
+
+    /**
+     * Fire a single due schedule, applying overlap-skip and catch-up-once. A run given
+     * `$startDelaySeconds` is queued now and waits that long on its row, as a run that waits for
+     * the end of the startup wait does.
+     */
+    private function fireDue(Schedule $schedule, DateTimeImmutable $now, string $triggerSource = ScheduledTaskLauncher::TRIGGER_SCHEDULE, int $startDelaySeconds = 0): void
     {
         // The catch-up runs once. The new due time is computed from now, so a long outage
         // collapses to a single run rather than a backlog.
@@ -511,7 +544,7 @@ class SchedulingDuty implements BackgroundDuty
             return;
         }
 
-        $launchResult = $this->scheduleLauncher->launch($schedule, $triggerSource)->log($this->resultHandler, __METHOD__);
+        $launchResult = $this->scheduleLauncher->launch($schedule, $triggerSource, $startDelaySeconds)->log($this->resultHandler, __METHOD__);
         if ($launchResult->isFailure()) {
             // Already logged. Advancing stops a persistently failing launch firing on every
             // tick.

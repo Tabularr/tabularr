@@ -39,12 +39,24 @@ final class SystemTaskLabelsTest extends TestCase
         self::assertSame(TaskEffect::Irreversible, $effect('ee46c31f'), 'Find Unrecorded Trash Files can delete files for good.');
         self::assertSame(TaskEffect::LibraryData, $effect('bb3ab062'), 'Library Scan changes no file.');
         self::assertSame(TaskEffect::LibraryData, $effect(ConnectionTypes::find('themoviedb')->updateTaskKey ?? ''));
-        self::assertSame(TaskEffect::AddsFiles, $effect('eaed39c0'), 'Save Watch History writes a file.');
-        self::assertSame(TaskEffect::AddsFiles, $effect('09d9afa7'), 'Export Table View as CSV writes a file.');
+        self::assertSame(TaskEffect::TabularrFiles, $effect('eaed39c0'), 'Save Watch History writes its saves in the data folder.');
+        self::assertSame(TaskEffect::TabularrFiles, $effect('09d9afa7'), 'Export Table View as CSV writes its file in the exports folder.');
         self::assertSame(TaskEffect::ConnectedApps, $effect('15411cb5'), 'Sync Title Tags adds and removes tags in the connected apps.');
-        self::assertSame(TaskEffect::Modifies, $effect('54e25720'), 'Compress Update Backups replaces each backup with its archive, which holds the same data.');
+        self::assertSame(TaskEffect::TabularrFiles, $effect('54e25720'), 'Compress Update Backups replaces each backup with its archive and keeps no other way back.');
         self::assertNull($effect('a5f0a296'), 'A system task Run Task does not offer shows no labels, so it needs none.');
         self::assertFalse(TaskEffect::LibraryData->warns());
+    }
+
+    /**
+     * A task that works on Tabularr's own files, such as its backups, says so, because Modifies
+     * promises a way back through the trash, an undo, or File History, which such a task does not
+     * keep, and Adds files reads as files added to a library.
+     */
+    public function testATaskOnTabularrsOwnFilesSaysThatItChangesNoMediaFile(): void
+    {
+        self::assertSame("Tabularr's files", TaskEffect::TabularrFiles->label());
+        self::assertSame("Works on Tabularr's own files, such as its backups, and changes no media file.", TaskEffect::TabularrFiles->description());
+        self::assertFalse(TaskEffect::TabularrFiles->warns());
     }
 
     public function testATaskOfOneMetadataProviderShowsThatProvidersChip(): void

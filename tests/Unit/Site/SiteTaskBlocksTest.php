@@ -124,6 +124,27 @@ final class SiteTaskBlocksTest extends TestCase
         );
     }
 
+    /**
+     * A system task that Run Task labels Tabularr's files works on Tabularr's own files, so its
+     * page says that, where a system task that writes no file says only that it leaves the
+     * libraries alone.
+     */
+    public function testASystemTaskOnTabularrsOwnFilesSaysSo(): void
+    {
+        $data = self::catalog()->toArray();
+        $data['tasks']['aaaa0003']['label'] = 'Compress Update Backups';
+        $data['tasks']['aaaa0003']['labels'] = [['text' => "Tabularr's files", 'tone' => 'neutral', 'title' => "Works on Tabularr's own files, such as its backups, and changes no media file."]];
+
+        self::assertSame(
+            "\nCompress Update Backups works on Tabularr's own files, such as its backups, and changes none of your media files. Start it from [*Run Task*](/manual/tasks/run-task).\n",
+            (new TaskBlocks(new TaskCatalog($data)))->expand('<!-- task:summary aaaa0003 -->')['markdown'],
+        );
+        self::assertSame(
+            "\nScan leaves the files in your libraries alone. Start it from [*Run Task*](/manual/tasks/run-task).\n",
+            $this->expand('summary', 'aaaa0003'),
+        );
+    }
+
     public function testNeedsNamesAnExtensionGroupAndWhereItsExtensionsAreListed(): void
     {
         $data = self::catalog()->toArray();

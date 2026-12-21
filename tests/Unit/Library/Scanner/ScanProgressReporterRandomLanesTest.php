@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -42,7 +44,7 @@ final class ScanProgressReporterRandomLanesTest extends TestCase
             $listener,
             $clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel($ceiling),
+            new ScanStepCatalog(new MediaInfoReadCosts($ceiling)),
         );
         /** @var list<int> $percents */
         $percents = [];
@@ -63,7 +65,7 @@ final class ScanProgressReporterRandomLanesTest extends TestCase
         $sample('group');
         $files = mt_rand(1, 30_000);
         $audio = mt_rand(0, 1) === 1 ? mt_rand(0, $files) : 0;
-        $reporter->sizeMediaInfo($audio, $files - $audio);
+        MediaInfoStep::in($reporter)?->size($audio, $files - $audio);
         foreach ($lanes as $lane) {
             if (mt_rand(0, 3) > 0) {
                 $reporter->holdLaneAt($lane, mt_rand(0, 60) / 100, mt_rand(0, 20_000));
@@ -85,7 +87,7 @@ final class ScanProgressReporterRandomLanesTest extends TestCase
             $reporter->advanceLane($mediaInfo, $done, $files);
             $sample('media info ' . $done);
             if (mt_rand(0, 5) === 0) {
-                $reporter->useMediaInfoReads(mt_rand(1, $ceiling));
+                MediaInfoStep::in($reporter)?->useReads(mt_rand(1, $ceiling));
                 $reporter->advanceLane($mediaInfo, $done, $files);
                 $sample('settled');
             }

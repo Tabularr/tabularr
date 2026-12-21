@@ -567,7 +567,7 @@ final class StagedFilesPresenter
             'isPart'       => $file->role === StagedFileRole::Part,
             'startSeconds' => $file->startSeconds,
             'lengthSeconds' => $length,
-            'start'        => $file->startSeconds !== null ? DurationFormatter::cut($file->startSeconds) : '',
+            'start'        => $file->startSeconds !== null ? DurationFormatter::cutTenths($file->startSeconds) : '',
             'length'       => $length !== null ? DurationFormatter::position($length) : '',
             'size'         => match (true) {
                 $size !== false => $this->bytes->format($size),
@@ -691,7 +691,7 @@ final class StagedFilesPresenter
             $length = $output['lengthSeconds'] ?? 0.0;
             $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' (' . strtoupper($match[0]) . ')' : '';
             $segments[] = [
-                'at'    => DurationFormatter::cut($position),
+                'at'    => DurationFormatter::cutTenths($position),
                 'share' => round($position / $total * 100, 2),
                 'width' => round($length / $total * 100, 2),
                 'label' => 'Part ' . (count($segments) + 1) . $episode,
