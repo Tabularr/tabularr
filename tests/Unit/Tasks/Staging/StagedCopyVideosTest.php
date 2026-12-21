@@ -60,7 +60,7 @@ final class StagedCopyVideosTest extends TestCase
     private function videos(array $paths): StagedCopyVideos
     {
         $files = self::createStub(MediaFileRepository::class);
-        $files->method('findFilePathsByIds')->willReturnCallback(static fn(array $ids): Result => Result::successWithArray(array_intersect_key($paths, array_flip($ids))));
+        $files->method('findFilePathsByIds')->willReturnCallback(static fn(array $ids): Result => Result::successWithArray(array_filter($paths, static fn(int $id): bool => in_array($id, $ids, true), ARRAY_FILTER_USE_KEY)));
         $logger = FileTransferFactory::silentLogger();
 
         return new StagedCopyVideos(new TaskRegistry(), $files, new ResultHandler($logger), $logger);

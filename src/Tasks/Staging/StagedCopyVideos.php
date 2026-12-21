@@ -63,7 +63,7 @@ class StagedCopyVideos
 
         $read = $this->files->findFilePathsByIds(array_values(array_unique(array_merge(...array_values(array_map('array_values', $videoIds))))))->log($this->resultHandler, __METHOD__);
         if ($read->isFailure()) {
-            $this->logger->warning('The videos of copies that wait in Staged Files could not be read, so a page names those copies by their own paths: ' . $read->getMessage(), LogCategory::forClass(self::class));
+            $this->logger->warning('The videos of staged copies could not be read, so a page names each such copy by its own path: ' . $read->getMessage(), LogCategory::forClass(self::class));
             return [];
         }
         $paths = $read->getValue();

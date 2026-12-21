@@ -622,6 +622,7 @@ final class OutputTempPathProviderTest extends TestCase
         return new FakeTempFileRegistry($issued);
     }
 
+    /** @param list<string> $segments The characters each new name draws in turn, after which they are random. */
     private function provider(
         ?TempPlacement    $placement = null,
         string            $tempDir = '',

@@ -49,13 +49,8 @@ $pathsUnlisted = count($paths) - count($pathsListed);
 ?>
 <span class="td-path-extra">
     <?php if ($pathsExpanded): ?>
-        <?php foreach ($pathsListed as $pathsExtra): ?>
-            <?php $copyLabel = $stagedCopyNames->label($pathsJobId, $pathsExtra); ?>
-            <?php if ($copyLabel !== null): ?>
-                <span class="td-path-line is-staged-copy"<?= ValueTitle::attribute(NameMark::plain($copyLabel)) ?>><?= OptionName::marked($copyLabel) ?></span>
-            <?php else: ?>
-                <span class="td-path-line"<?= ValueTitle::attribute($showPath($pathsExtra)) ?>><?= ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
-            <?php endif; ?>
+        <?php foreach ($pathsListed as $pathsExtra): $copyLabel = $stagedCopyNames->label($pathsJobId, $pathsExtra); ?>
+            <span class="td-path-line<?= $copyLabel !== null ? ' is-staged-copy' : '' ?>"<?= ValueTitle::attribute($copyLabel !== null ? NameMark::plain($copyLabel) : $showPath($pathsExtra)) ?>><?= $copyLabel !== null ? OptionName::marked($copyLabel) : ViewEscape::shownPath($showPath($pathsExtra)) ?></span>
         <?php endforeach; ?>
         <?php if ($pathsUnlisted > 0): ?>
             <span class="td-path-line"><?= OptionName::marked(TaskPathsDisclosure::unlistedNote($pathsUnlisted)) ?></span>

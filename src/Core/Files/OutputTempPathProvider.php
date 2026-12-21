@@ -346,8 +346,8 @@ class OutputTempPathProvider
             // A source with no extension at all is rare but real, and a trailing dot would be
             // a worse name than none.
             $name = TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
-            $taken = WindowsLongPath::forPhp($folder . DIRECTORY_SEPARATOR . $name);
-        } while (file_exists($taken) || is_link($taken));
+            $taken = $folder . DIRECTORY_SEPARATOR . $name;
+        } while (file_exists(WindowsLongPath::forPhp($taken)) || is_link(WindowsLongPath::forPhp($taken)));
 
         return $name;
     }
