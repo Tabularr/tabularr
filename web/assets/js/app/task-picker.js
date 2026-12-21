@@ -1,5 +1,5 @@
 import {requestJson} from "app/json-request";
-import {dom, taskKey as roleKey} from "app/dom";
+import {dom, openDryRunDialog, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
@@ -53,7 +53,6 @@ import {
     togglePinnedTask,
 } from "app/task-pins";
 import {dismissToast, toast} from "app/toast";
-import {openDryRunDialog} from "app/dry-run-edit";
 
 /**
  * Deduplicates a unified selection list, holding both files and folders, so a file also
@@ -450,7 +449,7 @@ function focusEditOptionsWhenShown(anchor) {
  * Edit Options: opens Run Task on dry run `jobId`'s task, with its options over the task's
  * current defaults, its files, folders, or scope as the target, and Dry Run on, on whatever page
  * the Task Monitor shows it. A page without Run Task gets the dialog first. A task its own dialog
- * starts opens that dialog instead, through `app/dry-run-edit`.
+ * starts opens that dialog instead, through `app/dom`.
  *
  * @param {string} jobId
  * @param {() => void} [beforeOpen]  runs once the dry run's options are read, as the dialog opens
@@ -466,7 +465,7 @@ async function openDryRunOptions(jobId, beforeOpen = () => {}) {
     // A task its own dialog starts reopens that dialog on the dry run's choices.
     if (String(edit.dialog ?? "run-task") !== "run-task") {
         beforeOpen();
-        openDryRunDialog(/** @type {import("app/dry-run-edit").DialogEdit} */ (/** @type {unknown} */ (edit)));
+        openDryRunDialog(/** @type {import("app/dom").DialogEdit} */ (/** @type {unknown} */ (edit)));
         return true;
     }
     if (!(await ensureTaskPickerModal())) {

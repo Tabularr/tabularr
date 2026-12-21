@@ -41,7 +41,7 @@ import {requestJson} from "app/json-request";
 import {followJob} from "app/restore-job";
 import {spinnerHtml} from "app/spinner";
 import {toast} from "app/toast";
-import {DRY_RUN_EDIT_EVENT} from "app/dry-run-edit";
+import {DRY_RUN_EDIT_EVENT} from "app/dom";
 
 const MOUNT = "#task-log-modal-anchor";
 const MODAL = "set-episode-order-modal";
@@ -1381,7 +1381,7 @@ function reopen(root, overrides = {}) {
  * media server and series, each in the order it was to follow and checked, with Preserve Watch
  * History as the dry run had it. Opening it changes nothing, because only its own buttons start a run.
  *
- * @param {import("app/dry-run-edit").DialogEdit} edit
+ * @param {import("app/dom").DialogEdit} edit
  */
 function openForDryRun(edit) {
     const series = (Array.isArray(edit.options.series) ? edit.options.series : []).map(String).filter((pair) => pair.includes("="));

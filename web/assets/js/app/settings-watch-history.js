@@ -14,7 +14,7 @@
 import {registerActions} from "app/actions";
 import {requestJson} from "app/json-request";
 import {parsePayload} from "app/json-payload";
-import {taskKey} from "app/dom";
+import {DRY_RUN_EDIT_EVENT, taskKey} from "app/dom";
 import {countText} from "app/count-formatter";
 import {setInlineStatus} from "app/inline-status";
 import {registerPageInit} from "app/page-init";
@@ -22,7 +22,6 @@ import {followJob} from "app/restore-job";
 import {closeModal, openModal, wireModalBackdropClose} from "app/settings-editor-core";
 import {createTokenField, getTokenField} from "app/token-field";
 import {toast} from "app/toast";
-import {DRY_RUN_EDIT_EVENT} from "app/dry-run-edit";
 
 const SAVE_MODAL = "watch-history-save-modal";
 const RESTORE_MODAL = "watch-history-restore-modal";
@@ -456,7 +455,7 @@ function applyPendingEdit() {
  * Edit Options on a dry run of Restore Watch History: the Restore dialog of the dry run's save
  * opens on its choices, and the dry run it starts as it opens takes them.
  *
- * @param {import("app/dry-run-edit").DialogEdit} edit
+ * @param {import("app/dom").DialogEdit} edit
  */
 function openForDryRun(edit) {
     const save = String(edit.options.save ?? "");

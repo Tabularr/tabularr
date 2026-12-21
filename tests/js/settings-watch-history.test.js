@@ -91,7 +91,7 @@ describe("watch history", () => {
     });
 
     it("opens the Restore dialog on a dry run's choices for Edit Options, and its dry run takes them", async () => {
-        const {DRY_RUN_EDIT_EVENT} = await import("app/dry-run-edit");
+        const {DRY_RUN_EDIT_EVENT} = await import("app/dom");
         document.dispatchEvent(new CustomEvent(DRY_RUN_EDIT_EVENT, {detail: {job_id: 40, task_key: TASK_KEYS.watchHistoryRestore ?? "restore", dialog: "watch-history-restore",
             options: {save: "watch-history-1", accounts: ["2"], title_ids: [7], clear: true, dry_run: true}, targets: []}}));
 

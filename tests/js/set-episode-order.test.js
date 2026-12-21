@@ -887,7 +887,7 @@ describe("set-episode-order", () => {
     });
 
     it("opens the dialog on a dry run's server, orders, and Preserve Watch History for Edit Options", async () => {
-        const {DRY_RUN_EDIT_EVENT} = await import("../../web/assets/js/app/dry-run-edit.js");
+        const {DRY_RUN_EDIT_EVENT} = await import("../../web/assets/js/app/dom.js");
         document.dispatchEvent(new CustomEvent(DRY_RUN_EDIT_EVENT, {detail: {job_id: 7, task_key: "order", dialog: "set-episode-order",
             options: {series: ["4=order:tvdbDvd", "5=best"], connection_ids: [3], save_first: false, dry_run: true}, targets: []}}));
         expect(window.htmx.ajax).toHaveBeenCalledWith("POST", "/partials/set-episode-order", expect.objectContaining({values: {

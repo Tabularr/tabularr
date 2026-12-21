@@ -33,7 +33,7 @@ vi.mock('app/task-picker', async (importOriginal) => ({
 }));
 
 import {openTrashDialog, wireCtxDialogHtmxEvents} from 'app/context-menus';
-import {openDryRunDialog} from 'app/dry-run-edit';
+import {openDryRunDialog} from 'app/dom';
 import {pendRemoval} from 'app/grid-pending';
 import {appState} from 'app/state';
 import {dialogAddress} from './support/dialog-request.js';

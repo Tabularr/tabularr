@@ -10,7 +10,7 @@ import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest
 import {installActionDelegation} from 'app/actions';
 import {closeTaskPicker, launchPickerTaskMonitor, launchPickerTask, openDryRunOptions} from 'app/task-picker';
 import 'app/task-monitor';
-import {DRY_RUN_EDIT_EVENT} from 'app/dry-run-edit';
+import {DRY_RUN_EDIT_EVENT} from 'app/dom';
 
 /** The Run Task dialog, as task-picker-modal.php draws the parts the options step uses. */
 const MODAL_HTML = `
