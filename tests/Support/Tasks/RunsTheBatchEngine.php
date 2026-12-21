@@ -36,6 +36,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Library\LiveFileCounts;
 
 /**
  * Runs a task through the batch engine over the application's container, a migrated database, and real
@@ -64,6 +65,7 @@ trait RunsTheBatchEngine
 
     protected function tearDown(): void
     {
+        LiveFileCounts::assertKeptWhereCounted($this->db);
         $this->container = null;
         $this->db?->close();
         $this->db = null;

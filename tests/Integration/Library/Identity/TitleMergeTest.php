@@ -44,6 +44,7 @@ use Tests\Support\MediaManager\MediaManagerPorts;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagStackFactory;
+use Tests\Support\Library\LiveFileCounts;
 
 /**
  * A title whose folder moved by a copy then a delete merges by itself into the title that holds
@@ -81,6 +82,7 @@ final class TitleMergeTest extends TestCase
 
     protected function tearDown(): void
     {
+        LiveFileCounts::assertKeptWhereCounted($this->mainDatabase?->getDb());
         $this->mainDatabase = null;
     }
 

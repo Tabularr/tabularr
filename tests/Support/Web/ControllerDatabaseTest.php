@@ -28,6 +28,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Library\LiveFileCounts;
 
 /** Builds controller collaborators over a migrated library and the application views. */
 abstract class ControllerDatabaseTest extends TestCase
@@ -141,6 +142,7 @@ abstract class ControllerDatabaseTest extends TestCase
         }
         if (isset($this->db)) {
             $this->db->setAuthorizer(null);
+            LiveFileCounts::assertKeptWhereCounted($this->db);
             $this->db->close();
         }
         unset($this->runtime);

@@ -36,6 +36,7 @@ use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Library\LiveFileCounts;
 
 /**
  * A file keeps its line of versions through every rename, move, swap, upgrade, and return that a
@@ -82,6 +83,7 @@ final class FileKeepsItsLineTest extends TestCase
     {
         $this->container = null;
         if ($this->db !== null) {
+            LiveFileCounts::assertKeptWhereCounted($this->db);
             $this->db->close();
             $this->db = null;
         }
