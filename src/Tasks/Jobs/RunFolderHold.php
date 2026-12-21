@@ -8,6 +8,7 @@ use App\Core\Files\MoveNotice;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Paths\TitlePathResolver;
+use App\MediaServer\Notify\MediaServerNotifier;
 use App\Tasks\Execution\Models\TaskDefinition;
 
 /**
@@ -24,6 +25,12 @@ use App\Tasks\Execution\Models\TaskDefinition;
  * Sonarr and Radarr rename files themselves when a task asks them to, so such a task names the
  * folders through {@see holdTitle()}. A write that fails is logged and the move goes on, because a
  * scan that meets the folder then costs less than a move that stops.
+ *
+ * Each move of a run whose task moves or renames files is also told to
+ * {@see MediaServerNotifier::movingFiles()} before the disk changes, so a run that is stopped before
+ * it asks connections to rescan still has the media servers asked about what it moved. It is the
+ * notifier rather than the broadcaster, because the broadcaster reaches Sonarr and Radarr, whose
+ * services move files through {@see \App\Core\Files\FileTransfer}, which tells this hold.
  */
 class RunFolderHold implements MoveNotice
 {
@@ -35,10 +42,15 @@ class RunFolderHold implements MoveNotice
     /** @var array<string, true> The keys of the folders whose files went to another title, or came from one. */
     private array $crossed = [];
 
+    /** Whether the open run's task moves or renames files, whose moves the broadcaster writes down. */
+    private bool $tellsMoves = false;
+
     public function __construct(
         private readonly JobHeldFolderRepository $folders,
         private readonly TitlePathResolver $titlePaths,
         private readonly ResultHandler $resultHandler,
+        /** Optional for the tests that hold folders alone, and the container names it. */
+        private readonly ?MediaServerNotifier $notifier = null,
     ) {}
 
     /** Opens the run `$jobId`, which holds folders from here on when its task moves files. */
@@ -46,6 +58,7 @@ class RunFolderHold implements MoveNotice
     {
         $this->end();
         $this->jobId = $definition->movesFiles() ? $jobId : 0;
+        $this->tellsMoves = $definition->movesOrRenamesFiles();
     }
 
     /** Closes the open run in this process. Its rows stay until the scans they are owed are queued. */
@@ -54,13 +67,17 @@ class RunFolderHold implements MoveNotice
         $this->jobId = 0;
         $this->held = [];
         $this->crossed = [];
+        $this->tellsMoves = false;
     }
 
     #[\Override]
-    public function beforeFileMove(?string $source, string $destination): void
+    public function beforeFileMove(?string $source, string $destination, bool $byMediaManager = false): void
     {
         if ($this->jobId < 1) {
             return;
+        }
+        if ($this->tellsMoves && $source !== null) {
+            $this->notifier?->movingFiles($source, $destination, false, $byMediaManager);
         }
         $from = $source === null ? '' : $this->titlePaths->getTitlePath($source);
         $to = $this->titlePaths->getTitlePath($destination);
@@ -73,10 +90,13 @@ class RunFolderHold implements MoveNotice
     }
 
     #[\Override]
-    public function beforeFolderMove(string $source, string $destination): void
+    public function beforeFolderMove(string $source, string $destination, bool $byMediaManager = false): void
     {
         if ($this->jobId < 1) {
             return;
+        }
+        if ($this->tellsMoves) {
+            $this->notifier?->movingFiles($source, $destination, true, $byMediaManager);
         }
         foreach ([$source, $destination] as $folder) {
             $this->holdFolder($folder);

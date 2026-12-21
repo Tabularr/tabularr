@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaServer\Notify;
 
 use App\Config\Config;
 use App\Core\Models\LogLevel;
+use App\MediaManager\MediaManagerChangeSink;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Notify\OwedRequest;
 use App\MediaServer\Notify\OwedRequests;
@@ -39,8 +40,20 @@ final class OwedScanDutyTest extends TestCase
 
     private bool $serverAnswers = true;
 
+    /** @var list<string> The title folders Sonarr and Radarr were asked to rescan. */
+    private array $rescanned = [];
+
+    private MediaManagerChangeSink $mediaManagers;
+
     protected function setUp(): void
     {
+        $sink = self::createStub(MediaManagerChangeSink::class);
+        $sink->method('afterInPlaceChange')->willReturnCallback(function (array $paths): void {
+            foreach ($paths as $path) {
+                $this->rescanned[] = \App\Core\Utils\Cast::toString($path);
+            }
+        });
+        $this->mediaManagers = $sink;
         $this->directory = $this->createTemporaryDirectory('owed-scans');
         $this->logger = new SpyLogger();
         $this->sleeper = new RecordingSleeper();
@@ -83,7 +96,7 @@ final class OwedScanDutyTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn($gapMs);
 
-        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger);
+        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger, $this->mediaManagers);
     }
 
     private static function pass(OwedScanDuty $duty): void
@@ -156,7 +169,7 @@ final class OwedScanDutyTest extends TestCase
         $this->stoppedRun('section 7');
         $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('requestsOwedBy')->willThrowException(new \RuntimeException('unreadable'));
-        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger);
+        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger, $this->mediaManagers);
 
         self::pass($duty);
 
@@ -201,6 +214,31 @@ final class OwedScanDutyTest extends TestCase
         self::pass($duty);
 
         self::assertSame(['section 7'], $this->sent);
+        self::assertSame([], $this->files());
+    }
+
+    /**
+     * Sonarr or Radarr is asked to rescan each title folder a stopped run moved files into itself,
+     * once, and not one that Sonarr or Radarr moved files into, as the finished run asks them.
+     */
+    public function testSonarrAndRadarrRescanTheTitlesAStoppedRunMovedFilesInto(): void
+    {
+        $ledger = $this->ledgers()->start();
+        self::assertInstanceOf(RemovalLedger::class, $ledger);
+        $ledger->moving('/outside/One', '/tv/One', true, true);
+        $ledger->moving('/tv/Two', '/tv/One', false, true);
+        $ledger->moving('/tv/Three', '/tv/Four', false, false);
+        $ledger->release();
+        foreach ($this->files() as $file) {
+            touch($file, time() - 60);
+        }
+        $duty = $this->duty(0);
+
+        for ($pass = 0; $pass < 3; $pass++) {
+            self::pass($duty);
+        }
+
+        self::assertSame(['/tv/One'], $this->rescanned);
         self::assertSame([], $this->files());
     }
 

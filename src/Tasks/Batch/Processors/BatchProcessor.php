@@ -96,6 +96,12 @@ class BatchProcessor
         private readonly ?TitlePathResolver $titlePathResolver = null,
         /** What the run checks before its first file, of the tools and models its files need. See {@see stopsForMissingNeeds()}. */
         private readonly RunStartNeeds $startNeeds = new RunStartNeeds(),
+        /**
+         * Whether the run asks connections to rescan, as its option or its plan says, or null to read
+         * the option alone. The broadcaster writes down the moves of a run that asks, see
+         * {@see LibraryChangeBroadcaster::runAsksConnections()}.
+         */
+        private readonly ?bool $asksConnections = null,
     ) {}
 
     /**
@@ -157,6 +163,7 @@ class BatchProcessor
         $this->presenter->beginRun();
         $this->deadline->beginBatchRun($this->runOptions->getRunTimeLimitSeconds(), $this->runOptions->getFileTimeLimitSeconds());
         $this->libraryChangeBroadcaster->beginRun();
+        $this->libraryChangeBroadcaster->runAsksConnections($this->asksConnections ?? $this->runOptions->isAskConnectionsToRescan());
         $this->runtimeProcessContext->beginRun($jobId, $this->runOptions->isAskConnectionsToRescan());
         try {
 

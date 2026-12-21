@@ -465,6 +465,11 @@ final class BatchTaskAdapter implements ExecutableTask
             // changes no file asks no connection afterwards, so it has no row for it.
             $stages = new BatchRunStages($definition->mutatesFiles()
                 && ($this->runOptions->isAskConnectionsToRescan() || Cast::toBool($rawPlan['ask_connections_to_rescan'] ?? false)));
+            // A plan that says whether its run asks connections is what the task follows, so it is
+            // what the moves the run writes down for a stop follow too.
+            $asksConnections = $definition->mutatesFiles() && (array_key_exists('ask_connections_to_rescan', $rawPlan)
+                ? Cast::toBool($rawPlan['ask_connections_to_rescan'])
+                : $this->runOptions->isAskConnectionsToRescan());
             $reporter->setStageSnapshotProvider(static fn() => $stages->snapshot());
 
             $progressListener = $this->workerProgressListenerFactory->create(
@@ -501,7 +506,7 @@ final class BatchTaskAdapter implements ExecutableTask
                 // A run whose every file needs a tool or a model that cannot run here stops before
                 // its first file, with the sentence that names it.
                 $this->batchProcessorFactory
-                    ->create($processorInterface, $progressListener, listsGoneFiles: true, startNeeds: $this->taskNeeds?->forRun($definition, $processorInterface))
+                    ->create($processorInterface, $progressListener, listsGoneFiles: true, startNeeds: $this->taskNeeds?->forRun($definition, $processorInterface), asksConnections: $asksConnections)
                     ->run($taskJobId);
             } finally {
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);

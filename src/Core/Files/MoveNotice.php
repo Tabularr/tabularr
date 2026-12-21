@@ -12,9 +12,15 @@ namespace App\Core\Files;
  */
 interface MoveNotice
 {
-    /** A file or a link goes from `$source`, or stays there where it is null, to `$destination`. */
-    public function beforeFileMove(?string $source, string $destination): void;
+    /**
+     * A file or a link goes from `$source`, or stays there where it is null, to `$destination`.
+     * `$byMediaManager` says Sonarr or Radarr makes the move because a run asked for it.
+     */
+    public function beforeFileMove(?string $source, string $destination, bool $byMediaManager = false): void;
 
-    /** A folder goes, with everything in it, from `$source` to `$destination`. */
-    public function beforeFolderMove(string $source, string $destination): void;
+    /**
+     * A folder goes, with everything in it, from `$source` to `$destination`. `$byMediaManager`
+     * says Sonarr or Radarr makes the move because a run asked for it.
+     */
+    public function beforeFolderMove(string $source, string $destination, bool $byMediaManager = false): void;
 }

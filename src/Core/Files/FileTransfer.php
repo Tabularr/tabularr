@@ -180,7 +180,7 @@ class FileTransfer
     /** Tells {@see MoveNotice} of a move that Sonarr or Radarr is about to make because a run asked for it. */
     public function announceMove(string $source, string $destination): void
     {
-        $this->moveNotice?->beforeFileMove($source, $destination);
+        $this->moveNotice?->beforeFileMove($source, $destination, byMediaManager: true);
     }
 
     /**

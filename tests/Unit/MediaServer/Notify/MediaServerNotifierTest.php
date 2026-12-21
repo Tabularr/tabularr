@@ -1442,6 +1442,7 @@ final class MediaServerNotifierTest extends TestCase
             $config,
             new \Tests\Support\Clock\SettableMonotonicClock(),
             $this->spyLogger,
+            self::createStub(\App\MediaManager\MediaManagerChangeSink::class),
         );
         for ($pass = 0; $pass < 5; $pass++) {
             self::assertFalse($duty->tick()->isFailure());
@@ -1467,6 +1468,123 @@ final class MediaServerNotifierTest extends TestCase
 
         $this->sendWhatStoppedRunsOwed($this->plexNotifier($copies, $sent));
         self::assertCount(2, $sent);
+    }
+
+    /**
+     * A run that asks connections to rescan and is stopped after it moved a title, before it asked
+     * about it, has each server sent once the library scans the finished run would have sent for the
+     * title folders the files left and went to, and never a metadata refresh.
+     */
+    public function testATitleAStoppedRunMovedIsSentWhatTheFinishedRunSends(): void
+    {
+        $changes = [
+            ['kind' => 'file', 'oldPath' => 'C:/media/A/One/S1/e1.mkv', 'newPath' => 'C:/media/B/One/S1/e1.mkv'],
+            ['kind' => 'file', 'oldPath' => 'C:/media/A/One/S1/e2.mkv', 'newPath' => 'C:/media/B/One/S1/e2.mkv'],
+        ];
+        $finished = [];
+        $run = $this->plexNotifier([], $finished);
+        $run->beginRun();
+        $run->runAsksConnections(true);
+        foreach ($changes as $change) {
+            $run->movingFiles($change['oldPath'], $change['newPath'], false, false);
+        }
+        $run->afterMoveOrRename($changes, true);
+        $run->endRun();
+        self::assertNotSame([], $finished);
+
+        $sent = [];
+        $canceled = $this->plexNotifier([], $sent);
+        $canceled->beginRun();
+        $canceled->runAsksConnections(true);
+        foreach ($changes as $change) {
+            $canceled->movingFiles($change['oldPath'], $change['newPath'], false, false);
+        }
+        self::assertSame([], $sent);
+        unset($canceled);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame($finished, $sent);
+        self::assertSame([], $this->ledgerFiles());
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame($finished, $sent);
+    }
+
+    /**
+     * A title the stopped run asked about before the stop is not asked about again, and a title it
+     * moved into afterwards is.
+     */
+    public function testATitleTheStoppedRunAskedAboutIsNotSentAgain(): void
+    {
+        $sent = [];
+        $canceled = $this->plexNotifier([], $sent);
+        $canceled->beginRun();
+        $canceled->runAsksConnections(true);
+        $canceled->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        $canceled->afterMoveOrRename([['kind' => 'file', 'oldPath' => 'C:/media/A/One/e1.mkv', 'newPath' => 'C:/media/B/One/e1.mkv']], true);
+        $told = count($sent);
+        $canceled->movingFiles('C:/media/A/Two/e1.mkv', 'C:/media/B/Two/e1.mkv', false, false);
+        unset($canceled);
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+
+        self::assertSame([['7', '/srv/media/B/One']], array_slice($sent, 0, $told));
+        self::assertSame([['7', '/srv/media/B/Two']], array_slice($sent, $told));
+    }
+
+    /** A run that does not ask connections to rescan, and a dry run, write no move down, so a stop of either sends nothing. */
+    public function testAStoppedRunThatAsksNoConnectionOrIsDrySendsNothingForItsMoves(): void
+    {
+        $sent = [];
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        unset($off);
+        [$dry] = $this->notifier([$this->connection('plex', 'plex')], dryRun: true);
+        $dry->beginRun();
+        $dry->runAsksConnections(true);
+        $dry->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        unset($dry);
+
+        self::assertSame([], $this->ledgerFiles());
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame([], $sent);
+    }
+
+    /**
+     * A title a stopped run brought back whole into a title folder that holds nothing else is sent as
+     * the finished run sends it, as a title folder the server does not hold yet, which Jellyfin and
+     * Emby read their whole library for.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('jellyfinAndEmby')]
+    public function testATitleAStoppedRunBroughtBackWholeIsSentAsTheFinishedRunSendsIt(string $type): void
+    {
+        $asked = function (array &$into): \Closure {
+            return static function (string $baseUrl, string $token, array $updates) use (&$into): Result {
+                $into[] = $updates;
+
+                return Result::success();
+            };
+        };
+        $finished = [];
+        [$run, , $jellyfin] = $this->notifier([$this->connection($type, $type)]);
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($asked($finished));
+        $run->afterMoveOrRename([['kind' => 'file', 'oldPath' => 'D:/outside/Gone/e1.mkv', 'newPath' => 'C:/media/A/Gone/e1.mkv']], true);
+
+        $owed = [];
+        [$notifier, , $jellyfin] = $this->notifier([$this->connection($type, $type)]);
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback($asked($owed));
+        $requests = $notifier->requestsOwedBy(new \App\MediaServer\Notify\RemovalLedgerContents([], [], [], [], [
+            ['from' => 'D:/outside/Gone', 'to' => 'C:/media/A/Gone', 'arrived' => true, 'asksMediaManagers' => true],
+        ]));
+        foreach ($requests->requests as $request) {
+            ($request->send)();
+        }
+
+        self::assertTrue($requests->isComplete);
+        self::assertNotSame([], $finished);
+        self::assertSame($finished, $owed);
     }
 
     /** The title a run was stopped in has its own copy, and the files of its folder that were told before count with it. */

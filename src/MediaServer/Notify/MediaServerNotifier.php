@@ -18,6 +18,7 @@ use App\Connections\Registry\ConnectionTypeCatalog;
 use App\Connections\Registry\ConnectionTypes;
 use App\Connections\Registry\ScanRequests;
 use App\Core\Files\FileTypeService;
+use App\Core\Files\FolderListing;
 use App\Core\Files\FolderTimes;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -53,7 +54,10 @@ use UnexpectedValueException;
  * A run's changes can owe a server one request after the last of them, such as a library scan of
  * a whole library. {@see beginRun()} and {@see endRun()} bound what is held, and a call made
  * outside an open run is a run of its own, so every rule of a run holds for it too. A {@see RemovalLedger} keeps it past the end of the process, and
- * {@see requestsOwedBy()} makes the requests of a run that was stopped.
+ * {@see requestsOwedBy()} makes the requests of a run that was stopped. The ledger also keeps the title
+ * folders each file of a run that asks connections to rescan leaves and goes to, from
+ * {@see movingFiles()} before the file moves until the run asks about them, so a run that is stopped
+ * after it moved a title has the library scans of its folders sent all the same.
  *
  * @phpstan-import-type MediaServerUpdate from MediaServerNotifyClient
  * @phpstan-import-type MediaServerItemRefresh from MediaServerNotifyClient
@@ -74,6 +78,17 @@ class MediaServerNotifier
 
     /** @var array<string, bool> By folder, whether a removal there is written down. */
     private array $ledgered = [];
+
+    /** Whether the open run asks connections to rescan, so the moves it makes are written down. */
+    private bool $runAsksConnections = false;
+
+    /**
+     * The title folders the open run's files left and went to that are written down and not asked
+     * about yet, by the two folders joined.
+     *
+     * @var array<string, array{from: string, to: string}>
+     */
+    private array $movesWritten = [];
 
     /**
      * The folders this run removed, by the folder of each copy that stayed. A server lists the
@@ -151,6 +166,101 @@ class MediaServerNotifier
         $this->runIsOpen = true;
     }
 
+    /**
+     * Says whether the open run asks connections to rescan, as its Ask Connections to Rescan option
+     * or its plan says, which {@see movingFiles()} reads.
+     */
+    public function runAsksConnections(bool $asks): void
+    {
+        $this->runAsksConnections = $this->runIsOpen && $asks;
+    }
+
+    /**
+     * Writes down the title folder a file of the open run is about to leave and the one it goes to,
+     * once for each two folders until the run asks about them, so a run that is stopped before it
+     * asks still has their library scans sent, see {@see requestsOwedBy()}. `$byMediaManager` says
+     * Sonarr or Radarr makes the move, so the finished run would not ask them to rescan. A run that
+     * does not ask connections to rescan, and a dry run, write nothing.
+     */
+    public function movingFiles(string $source, string $destination, bool $isFolder, bool $byMediaManager): void
+    {
+        if (!$this->runIsOpen || !$this->runAsksConnections || $this->runOptions->isDryRun()) {
+            return;
+        }
+        $source = PathNormalizer::normalize($source);
+        $destination = PathNormalizer::normalize($destination);
+        if ($source === '' || $destination === '') {
+            return;
+        }
+        $from = $this->titleFolderOf($isFolder ? $source : dirname($source));
+        $to = $this->titleFolderOf($isFolder ? $destination : dirname($destination));
+        $key = $from . "\0" . $to;
+        if (isset($this->movesWritten[$key])) {
+            return;
+        }
+        if ($this->ledger === null && !$this->ledgerRefused) {
+            $this->ledger = $this->ledgers->start();
+            $this->ledgerRefused = $this->ledger === null;
+        }
+        if ($this->ledger === null) {
+            return;
+        }
+        // A title folder that holds nothing yet gets all it holds from the run, as at the end of a
+        // finished run where it holds nothing but what the run brought.
+        $arrived = !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to);
+        $this->ledger->moving($from, $to, $arrived, !$byMediaManager);
+        $this->movesWritten[$key] = ['from' => $from, 'to' => $to];
+    }
+
+    /** Whether a folder is there and lists anything. */
+    private static function holdsAnything(string $folder): bool
+    {
+        $handle = @opendir(WindowsLongPath::forPhp($folder));
+        if ($handle === false) {
+            return false;
+        }
+        try {
+            while (($entry = FolderListing::read($handle)) !== false) {
+                if ($entry !== '.' && $entry !== '..') {
+                    return true;
+                }
+            }
+        } finally {
+            closedir($handle);
+        }
+
+        return false;
+    }
+
+    /**
+     * The run asked about the title folders that hold these paths, so the moves written down out
+     * of or into each of them are told.
+     *
+     * @param list<string> $folders
+     */
+    private function movesTold(array $folders): void
+    {
+        if ($this->movesWritten === []) {
+            return;
+        }
+        $titles = [];
+        foreach ($folders as $folder) {
+            $folder = PathNormalizer::normalize($folder);
+            if ($folder !== '') {
+                $titles[$this->titleFolderOf($folder)] = true;
+            }
+        }
+        $told = [];
+        foreach ($this->movesWritten as $key => $move) {
+            if (isset($titles[$move['from']]) || isset($titles[$move['to']])) {
+                $told[$move['from']] = true;
+                $told[$move['to']] = true;
+                unset($this->movesWritten[$key]);
+            }
+        }
+        $this->ledger?->movesTold(array_map(strval(...), array_keys($told)));
+    }
+
     /** The path of a change that {@see endRun()} has a request for, or null when it has none. */
     public function pathOwedAtRunEnd(): ?string
     {
@@ -193,6 +303,8 @@ class MediaServerNotifier
         $this->ledger = null;
         $this->ledgerRefused = false;
         $this->ledgered = [];
+        $this->runAsksConnections = false;
+        $this->movesWritten = [];
     }
 
     /**
@@ -241,14 +353,18 @@ class MediaServerNotifier
     }
 
     /**
-     * What a run that was stopped still owes, from the ledger it left. It goes to the servers that
-     * are asked differently beside a copy, and no library folder is read, so a folder whose files
-     * went counts as gone.
+     * What a run that was stopped still owes, from the ledger it left. What it removed goes to the
+     * servers that are asked differently beside a copy, and no library folder is read for it, so a
+     * folder whose files went counts as gone. What it moved goes to every server that holds the
+     * title folders, as the library scans the finished run would have sent, see
+     * {@see requestsForUntoldMoves()}.
      */
     public function requestsOwedBy(RemovalLedgerContents $contents): OwedRequests
     {
         $keys = $this->serverKeys->current();
         $owed = $this->requestsForUntold($contents, true, $keys, $isComplete);
+        $owed += $this->requestsForUntoldMoves($contents, $keys, $movesComplete);
+        $isComplete = $isComplete && $movesComplete;
         foreach ($contents->held as $held) {
             foreach ($this->connectionRegistry->getConnections() as $connection) {
                 if ($connection->id !== $held['connectionId'] || !$connection->isUsable() || !$connection->scanRequests->includesAppChanges()) {
@@ -265,6 +381,76 @@ class MediaServerNotifier
         }
 
         return new OwedRequests(self::oncePerServer($owed), $isComplete);
+    }
+
+    /**
+     * The library scans of the title folders a stopped run moved files out of and into without
+     * asking about them, as the finished run would have asked each server that holds them, and never
+     * a metadata refresh. A title folder that holds only what the run brought is one the server does
+     * not hold yet, as at the end of a finished run. Past
+     * {@see SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP} folders of one server, a folder that a
+     * library scan of its whole library also reaches is left to that one library scan, as in a run.
+     *
+     * @param-out bool $isComplete Whether every server answered what its requests are made from.
+     * @return array<string, OwedRequest> by {@see RemovalLedgerContents::requestKey()}
+     */
+    private function requestsForUntoldMoves(RemovalLedgerContents $contents, ServerKeys $keys, ?bool &$isComplete = null): array
+    {
+        $isComplete = true;
+        $events = [];
+        foreach ($contents->untoldMoves as $move) {
+            $from = $move['from'];
+            $to = $move['to'];
+            if ($from !== '' && !PathNormalizer::equalsOnDisk($from, $to)) {
+                $events[] = ['sourcePath' => $from, 'directory' => $from, 'type' => MediaServerUpdateType::Deleted, 'left' => ['from' => $from, 'to' => [$to]]];
+            }
+            $events[] = ['sourcePath' => $to, 'directory' => $to, 'type' => MediaServerUpdateType::Created, 'arrived' => $move['arrived']];
+        }
+        if ($events === []) {
+            return [];
+        }
+        $owed = [];
+        /** @var array<string, array<string, true>> $folders The library scans of one folder each server is owed, by the server. */
+        $folders = [];
+        foreach ($this->batches($events, false, false, null, $keys) as $batch) {
+            $connection = $batch['connection'];
+            $client = $this->notifyClients->forType($connection->type);
+            if ($client === null) {
+                continue;
+            }
+            $baseUrl = $this->connectionRegistry->buildConnectionBaseUrl($connection);
+            $server = $keys->of($connection, $baseUrl);
+            try {
+                $built = $client->requests($connection, $baseUrl, $batch['updates'], MediaServerSender::MoveOrRename);
+            } catch (Throwable $e) {
+                $this->logger->error('Notification failed for ' . LogText::name($connection->name) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                continue;
+            }
+            $isComplete = $isComplete && $built->serverAnswered;
+            $requests = $built->atRunEnd;
+            foreach ($built->now as $key => $send) {
+                $whole = is_string($key) ? ($built->coveredBy[$key] ?? null) : null;
+                if ($whole !== null && count($folders[$server] ?? []) >= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP) {
+                    $wholeSend = $built->atRunEnd[$whole] ?? $client->atRunEnd($connection, $baseUrl, $whole);
+                    if ($wholeSend !== null) {
+                        $requests[$whole] ??= $wholeSend;
+                        continue;
+                    }
+                }
+                if (is_string($key)) {
+                    $folders[$server][$key] = true;
+                }
+                $requests[$key] = $send;
+            }
+            foreach ($requests as $key => $send) {
+                $requestKey = RemovalLedgerContents::requestKey($connection->id, (string) $key);
+                if (!isset($contents->sent[$requestKey])) {
+                    $owed[$requestKey] = new OwedRequest($server, $connection->id, (string) $key, $send);
+                }
+            }
+        }
+
+        return $owed;
     }
 
     /**
@@ -352,6 +538,13 @@ class MediaServerNotifier
      */
     public function afterMoveOrRename(array $pathChanges, bool $notify): void
     {
+        $folders = [];
+        foreach ($pathChanges as $change) {
+            $isFolder = $change['kind'] === 'folder';
+            $folders[] = $isFolder ? $change['oldPath'] : dirname($change['oldPath']);
+            $folders[] = $isFolder ? $change['newPath'] : dirname($change['newPath']);
+        }
+        $this->movesTold($folders);
         if (!$notify) {
             return;
         }
@@ -552,6 +745,7 @@ class MediaServerNotifier
      */
     public function afterRenumber(array $titlePaths): void
     {
+        $this->movesTold($titlePaths);
         $this->dispatch(array_map(static fn(string $path): array => [
             'sourcePath' => PathNormalizer::normalize($path),
             'directory' => PathNormalizer::normalize($path),
@@ -580,6 +774,7 @@ class MediaServerNotifier
      */
     public function afterInPlaceChange(array $paths): void
     {
+        $this->movesTold(array_map(static fn(string $path): string => is_dir(WindowsLongPath::forPhp($path)) ? $path : dirname($path), $paths));
         $this->dispatch(array_map(
             static fn(array $event): array => $event + ['inPlace' => true],
             $this->eventsForPaths($paths, MediaServerUpdateType::Modified),

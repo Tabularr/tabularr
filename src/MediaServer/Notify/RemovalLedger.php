@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\MediaServer\Notify;
 
 /**
- * What one run removed and still owes a media server, in a file that outlives the run's process.
+ * What one run removed or moved and still owes a media server, Sonarr, or Radarr, in a file that
+ * outlives the run's process.
  *
  * The process holds the file's lock for as long as it runs, and the operating system gives the
  * lock up when the process ends. A ledger whose lock is free was therefore left by a run that was
@@ -13,9 +14,11 @@ namespace App\MediaServer\Notify;
  * them.
  *
  * A path is owed from {@see removed()}, written before the file moves, until {@see told()} or
- * {@see putBack()}. A request is written down as sent once it left. What a run was stopped in the
- * middle of is therefore asked for again, because a scan asked for twice changes nothing and one
- * never asked for leaves what was removed listed.
+ * {@see putBack()}. A move is owed from {@see moving()}, written before its first file moves, as the
+ * title folder the file leaves and the one it goes to, until {@see movesTold()} names either folder.
+ * A request is written down as sent once it left. What a run was stopped in the middle of is
+ * therefore asked for again, because a library scan asked for twice changes nothing and one never
+ * asked for leaves what was removed or moved listed where it was.
  */
 final class RemovalLedger
 {
@@ -24,6 +27,9 @@ final class RemovalLedger
     private const string TOLD = 'T';
     private const string HELD = 'H';
     private const string SENT = 'S';
+    private const string MOVING = 'M';
+    private const string MOVES_TOLD = 'N';
+    private const string YES = '1';
 
     /** @param resource $handle open for reading and writing, and locked by this process */
     public function __construct(private $handle, private readonly string $path) {}
@@ -50,6 +56,29 @@ final class RemovalLedger
         $this->append(self::TOLD, $paths);
     }
 
+    /**
+     * Files are about to go from the title folder `$from` to the title folder `$to`. `$arrived` says
+     * the run brings `$to` everything it holds, as a title folder made for the move or one a title
+     * comes back to whole, and `$asksMediaManagers` that the run moves the files itself, so the
+     * finished run would have asked Sonarr or Radarr to rescan `$to`.
+     */
+    public function moving(string $from, string $to, bool $arrived, bool $asksMediaManagers): void
+    {
+        $this->append(self::MOVING, [$from, $to, $arrived ? self::YES : '0', $asksMediaManagers ? self::YES : '0']);
+    }
+
+    /**
+     * The run asked about these title folders, so the moves out of or into each of them are told.
+     *
+     * @param list<string> $titleFolders
+     */
+    public function movesTold(array $titleFolders): void
+    {
+        if ($titleFolders !== []) {
+            $this->append(self::MOVES_TOLD, $titleFolders);
+        }
+    }
+
     /** A request waits for the end of the run. */
     public function held(string $connectionId, string $key): void
     {
@@ -68,6 +97,8 @@ final class RemovalLedger
         $told = [];
         $held = [];
         $sent = [];
+        /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $moves */
+        $moves = [];
         rewind($this->handle);
         while (($line = fgets($this->handle)) !== false) {
             // A line the process was stopped in the middle of says nothing.
@@ -84,6 +115,13 @@ final class RemovalLedger
                 self::SENT => $sent[self::requestKey($fields)] = true,
                 default => null,
             };
+            if ($kind === self::MOVING && count($fields) === 4) {
+                $moves[$fields[0] . "\0" . $fields[1]] ??= ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES];
+            }
+            if ($kind === self::MOVES_TOLD) {
+                $toldFolders = array_flip($fields);
+                $moves = array_filter($moves, static fn(array $move): bool => !isset($toldFolders[$move['from']]) && !isset($toldFolders[$move['to']]));
+            }
             if ($kind === self::TOLD) {
                 $untold = array_diff_key($untold, array_flip($fields));
                 // The requests for those files are done with. A later file of the same folder
@@ -100,7 +138,7 @@ final class RemovalLedger
             }
         }
 
-        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent);
+        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves));
     }
 
     /** Nothing is owed any more. The file goes, and one that cannot is empty. */

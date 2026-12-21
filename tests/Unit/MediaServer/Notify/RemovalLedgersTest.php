@@ -86,6 +86,26 @@ final class RemovalLedgersTest extends TestCase
         $ledger->finish();
     }
 
+    /**
+     * A move is owed once from the title folders it leaves and goes to, until the run asks about
+     * either folder, and a move into a folder it asked about before is owed again.
+     */
+    public function testAMoveIsOwedUntilEitherOfItsTitleFoldersIsTold(): void
+    {
+        $ledger = $this->started();
+        $ledger->moving('/outside/One', '/media/One', true, true);
+        $ledger->moving('/media/Two', "/media/Two a name with\nevery % thing \xE9", false, false);
+        $ledger->moving('/media/Three', '/media/Four', false, true);
+        $ledger->movesTold(['/media/One']);
+        $ledger->movesTold(['/media/Four']);
+
+        self::assertSame([['from' => '/media/Two', 'to' => "/media/Two a name with\nevery % thing \xE9", 'arrived' => false, 'asksMediaManagers' => false]], $ledger->contents()->untoldMoves);
+        $ledger->moving('/outside/One', '/media/One', false, true);
+        self::assertContains(['from' => '/outside/One', 'to' => '/media/One', 'arrived' => false, 'asksMediaManagers' => true], $ledger->contents()->untoldMoves, 'a title moved into again after the run asked about it');
+        self::assertSame([], $ledger->contents()->untold, 'a move removes nothing');
+        $ledger->finish();
+    }
+
     /** A folder asked about for one batch is asked about again for the next one's files. */
     public function testARequestThatLeftCountsForTheFilesItWasSentFor(): void
     {

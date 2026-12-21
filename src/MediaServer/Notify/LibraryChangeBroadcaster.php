@@ -84,6 +84,15 @@ class LibraryChangeBroadcaster
     }
 
     /**
+     * Says whether the open run asks connections to rescan, which the engine reads from the run's
+     * option or its plan once {@see beginRun()} opened it.
+     */
+    public function runAsksConnections(bool $asks): void
+    {
+        $this->mediaServerNotifier->runAsksConnections($asks);
+    }
+
+    /**
      * Keeps a file the run is about to remove, so a run that is stopped still has the media servers
      * told. One that stays is named to {@see filePutBack()}.
      */

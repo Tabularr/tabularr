@@ -12,12 +12,15 @@ final readonly class RemovalLedgerContents
      * @param list<string> $told files removed that every server was asked about
      * @param list<array{connectionId: string, key: string}> $held requests that wait for the end of the run
      * @param array<string, true> $sent the requests that left for the untold files, by {@see requestKey()}
+     * @param list<array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $untoldMoves
+     *        the title folders files went from and to that no server was asked about, see {@see RemovalLedger::moving()}
      */
     public function __construct(
         public array $untold,
         public array $told,
         public array $held,
         public array $sent,
+        public array $untoldMoves = [],
     ) {}
 
     public static function requestKey(string $connectionId, string $key): string
