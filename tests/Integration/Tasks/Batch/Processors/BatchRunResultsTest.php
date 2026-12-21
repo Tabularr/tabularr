@@ -553,9 +553,10 @@ final class BatchRunResultsTest extends TestCase
 
         self::assertGreaterThan($count, count($written), 'Each file was worked on.');
         // A group is written once it holds its count of files, or sooner once its first file has
-        // waited its time, which a slow machine reaches, so a row is never written later.
+        // waited its time, which a slow machine reaches and which starts the next group there, so
+        // no more than a group's count less one of the files before this one wait unwritten.
         foreach ($written as $index => $rows) {
-            self::assertGreaterThanOrEqual($index - $index % $group, $rows, 'The files before this one are written a group at a time as the run goes.');
+            self::assertGreaterThanOrEqual($index - $group + 1, $rows, 'The files before this one are written a group at a time as the run goes.');
             self::assertLessThanOrEqual($index, $rows);
         }
         self::assertLessThanOrEqual(1, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
