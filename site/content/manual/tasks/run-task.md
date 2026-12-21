@@ -78,6 +78,7 @@ The first label beside a task's name says what it does to your files. Every task
 | Adds files | Writes new files, such as extracted subtitles, and doesn't touch the files it reads |
 | Connected apps | Changes something in Sonarr, Radarr, Lidarr, or a media server, not your files |
 | Library data | Updates what Tabularr knows of your library, from your files or your connected apps, and changes none of your files |
+| Tabularr's files | Works on Tabularr's own files, such as its backups, its saves of watch history, and its exports, and changes none of your media files |
 | Renames | Changes file or folder names, not what is in the files |
 | Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](trash.md), an undo, or a restore in [File History](file-history.md) |
 | Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |

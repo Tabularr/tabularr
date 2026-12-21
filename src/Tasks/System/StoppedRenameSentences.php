@@ -29,9 +29,14 @@ final class StoppedRenameSentences
         $gone = [];
         $followed = [];
         $sentences = [];
+        $listed = [];
         foreach ($renames as $rename) {
             if ($rename->why !== null) {
                 $sentences[] = self::waiting($run, $rename);
+                continue;
+            }
+            if ($rename->isLibraryOnly) {
+                array_push($listed, ...array_map(basename(...), array_values($rename->videos)));
                 continue;
             }
             if (!$rename->isTrade) {
@@ -87,6 +92,12 @@ final class StoppedRenameSentences
             );
         }
 
+        if ($listed !== []) {
+            $sentences[] = count($listed) === 1
+                ? sprintf('%s ended before the library had the new file name of one file. The library has it now: %s.', $run, $listed[0])
+                : sprintf('%s ended before the library had the new file names of %s. The library has them now: %s.', $run, CountFormatter::withNoun(count($listed), 'file', 'files'), self::some($listed));
+        }
+
         return $sentences;
     }
 
@@ -105,6 +116,10 @@ final class StoppedRenameSentences
 
     private static function waiting(string $run, StoppedRename $rename): string
     {
+        if ($rename->isLibraryOnly) {
+            return sprintf('%s ended before the library had the new file names of its files, and the library still lists them by the old ones, because %s. Tabularr tries again by itself.', $run, rtrim((string) $rename->why, '.'));
+        }
+
         return sprintf(
             $rename->isTrade
                 ? '%s ended while files were trading file names, and the trade is not finished yet, because %s. Tabularr tries again by itself: %s.'

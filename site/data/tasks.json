@@ -902,9 +902,9 @@
             "category": "export",
             "labels": [
                 {
-                    "text": "Adds files",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Writes new files and leaves the files it reads as they are."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",
@@ -10868,9 +10868,9 @@
             "category": "system",
             "labels": [
                 {
-                    "text": "Modifies",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",
@@ -14426,6 +14426,10 @@
                 {
                     "reason": "No checksum is recorded for the file",
                     "when": "*Record File Checksums* has not read the file, or any earlier version of it under another name, yet."
+                },
+                {
+                    "reason": "Rewritten by {task} on {date}, after its checksum was recorded",
+                    "when": "A task of Tabularr, such as a remux or a track edit, rewrote the file after *Record File Checksums* read it, and nothing else changed it since, so no checksum describes its bytes until *Record File Checksums* reads it again."
                 },
                 {
                     "reason": "A check found it intact on {date}",
@@ -24323,9 +24327,9 @@
             "category": "system",
             "labels": [
                 {
-                    "text": "Adds files",
+                    "text": "Tabularr's files",
                     "tone": "neutral",
-                    "title": "Writes new files and leaves the files it reads as they are."
+                    "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
             "scope": "system",

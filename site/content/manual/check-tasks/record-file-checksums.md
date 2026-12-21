@@ -38,7 +38,7 @@ A file renamed or moved, by Tabularr or another program, keeps its checksum, bec
 
 ### When a task changes a file
 
-A task of Tabularr that rewrites a file, such as *Remux* or *Edit Tracks*, gives it a new size and modified time. *Check Files Against Checksums* then lists the file as *Changed*, not *Damaged*, and the next run of this task records its new checksum.
+A task of Tabularr that rewrites a file, such as *Remux* or *Edit Tracks*, gives it a new size and modified time. *Check Files Against Checksums* then leaves the file with "Rewritten by", the task, and the date, rather than listing it as *Changed* or *Damaged*, and the next run of this task records its new checksum.
 
 ### Undo
 
