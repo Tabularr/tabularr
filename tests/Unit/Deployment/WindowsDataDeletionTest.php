@@ -200,6 +200,33 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertDirectoryDoesNotExist($root . '\\runtime\\sessions');
     }
 
+    /**
+     * The names of Caddy's folders and of the mark of an upload's folder reach only what Caddy and
+     * Tabularr write there, as on Linux: another program's folder in `.config` or `.local\\share`, a
+     * file of a person's own in Caddy's folder, and a file beside an upload stay, and an `.ignore` file
+     * outside an upload's folder is not Tabularr's.
+     */
+    public function testTheAccountsHomeFoldersAndAnUploadsMarkReachOnlyTheirOwnNames(): void
+    {
+        $root = $this->filledRoot('home-names');
+        $upload = 'runtime\\subtitle-received\\0123456789abcdef0123456789abcdef\\.tmp';
+        $mine = ['.config\\my-editor\\settings.ini', '.config\\caddy\\my-site.caddy', '.local\\share\\other-app\\data.db', '.local\\notes.txt', $upload . '\\my-subtitle.srt', 'temp\\.ignore', 'backups\\.ignore'];
+        foreach ($mine as $file) {
+            $this->file($root . '\\' . $file, "mine\n");
+        }
+        $this->file($root . '\\' . $upload . '\\.ignore', '');
+
+        [$code, $left] = $this->deleteInItsOwnProcess($root);
+
+        $expected = array_map(static fn(string $file): string => $root . '\\' . $file, ['.config\\caddy\\my-site.caddy', '.config\\my-editor', '.local\\notes.txt', '.local\\share\\other-app', $upload . '\\my-subtitle.srt', 'backups\\.ignore', 'temp\\.ignore']);
+        sort($expected);
+        $lines = explode("\n", $left);
+        sort($lines);
+        self::assertSame([3, $expected], [$code, $lines]);
+        self::assertFileDoesNotExist($root . '\\' . $upload . '\\.ignore');
+        self::assertFileDoesNotExist($root . '\\.config\\caddy\\autosave.json');
+    }
+
     /** A folder that keeps many files of somebody else's is named once. */
     public function testManyFilesLeftInOneFolderAreNamedByTheFolder(): void
     {

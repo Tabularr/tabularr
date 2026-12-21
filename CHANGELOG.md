@@ -716,6 +716,13 @@ All notable changes to this project are documented here. The format follows
   which deleted the whole folder. The command deletes your library database, settings, logs, backups,
   and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
   `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+  It also lists each folder where your settings had Tabularr keep its database, backups, logs, or other
+  data outside `/var/lib/tabularr`, and deletes nothing in it.
+- **Deploy — Removing Tabularr from a Mac deletes only what Tabularr made.** The Mac guide's and the
+  Homebrew guide's steps to remove everything ran `rm -rf` on `~/Library/Application Support/Tabularr`,
+  which deleted the files you put there yourself too. They now run the command the Linux packages name,
+  from the app or from Homebrew's server before either is removed, which keeps and lists your own files.
+  Homebrew's message after the install names the backups and that command.
 - **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
   removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
   backups too, as it always did.
@@ -1560,6 +1567,15 @@ All notable changes to this project are documented here. The format follows
   the ones Tabularr has them on.", and Reorder Files compared each file name with TMDB's title alone, so they
   counted the files the rename had just named right. Both now count a file only where its name gives neither
   title, and they never disagree.
+- **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
+  canceled a run that works a season or a title at a time while it worked on one, the files of that
+  season after the one in work read as checked with nothing to change and counted as checked, and a
+  later run with Skip Processed Files on left them out. Now they read "Not reached before the run was
+  canceled", as the files of the seasons the run never started do, and a later run checks them.
+- **Tasks — Embed Subtitles and Edit Tracks name the languages they looked for.** A video with no
+  subtitle file in the languages asked for read "No subtitle file beside the video is named for en,
+  und", and now reads "... is named for English or undetermined", and a Default Track language with
+  no two-letter code, such as Middle English, is named in the note that says no track is in it.
 - **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
   a move wrote each subtitle that followed a video into its list for Undo only after the video's step
   ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
@@ -1652,6 +1668,16 @@ All notable changes to this project are documented here. The format follows
   with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
   Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
   did not write down before it stopped.
+
+- **Library — A rename task stopped after it renamed a title folder, or while the share of a library was not
+  connected, has the library follow its files.** When Rename from Template or Shorten Long Paths for
+  Windows was stopped after a title folder had its new name and before the library had it, the library kept
+  the title and its files in the old folder, which was gone, until the next library scan. Finish Stopped
+  Renames now has the library list the title and its files in the renamed folder, each file by its new
+  name. When the share that holds a library was not connected while Finish Stopped Renames ran, it took the
+  empty folder the share leaves behind for the library folder, found none of the renamed files, and left
+  them to the next library scan. It now waits until the share is connected again, and Settings, Status
+  says why the files wait.
 
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a

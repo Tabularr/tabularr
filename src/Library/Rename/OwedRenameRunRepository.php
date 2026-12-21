@@ -50,15 +50,17 @@ final class OwedRenameRunRepository
     }
 
     /**
-     * Writes down that the run of job `$jobId`, by the process `$writer`, may rename files from here on, and
-     * gives the row's id.
+     * Writes down that the run of job `$jobId`, by the process `$writer`, may rename files from here on, with
+     * the volume each of the library folders `$libraryFolders` is on, and gives the row's id. A library
+     * folder that is the empty mount point of a share later is on another volume than the one kept here.
      *
+     * @param list<string> $libraryFolders
      * @return Result<int>
      */
-    public function write(int $jobId, ProcessIdentity $writer, int $now): Result
+    public function write(int $jobId, ProcessIdentity $writer, int $now, array $libraryFolders = []): Result
     {
         $category = LogCategory::forClass(self::class);
-        $note = Json::encodeStored(['job_id' => $jobId] + $this->rows->noteOf([])->stored());
+        $note = Json::encodeStored(['job_id' => $jobId] + $this->rows->noteOf($libraryFolders)->stored());
         if ($note === null) {
             return Result::invalidJsonFailure('The run could not be written as JSON: ' . json_last_error_msg())->withCategory($category);
         }

@@ -28,7 +28,7 @@ A rename takes more than one step. A video gets its new name first, and its subt
 1. It looks at each rename that a task wrote down and did not finish, once that task is over.
 2. It reads from the disk how far the rename came. When no file of a trade had its new name yet, each gets its old name back. Otherwise every file gets its new name.
 3. The subtitles and other files beside a video that has its new name get that name too.
-4. It changes the names in Tabularr's library, so each file keeps its media information, its matches, and its checked subtitles, and the next library scan has nothing to correct.
+4. It changes the names in Tabularr's library, and the name of a title folder that the stopped task renamed, so each file keeps its media information, its matches, and its checked subtitles, and the next library scan has nothing to correct.
 5. When the stopped task had *Ask Connections to Rescan* on, Sonarr or Radarr and the media servers are asked for a library scan of the title, as after a finished rename.
 6. It gives Sonarr, Radarr, or Lidarr the details of each renamed file again, such as its quality, languages, and release group, when the stopped task could not.
 
@@ -36,7 +36,7 @@ It never deletes a file and never writes over one. A subtitle whose new name ano
 
 ### Files that cannot be renamed yet
 
-A file waits while its disk or network share is away, while another program holds it open, while Tabularr cannot write to its folder, and while Sonarr or Radarr may still make the rename itself. Tabularr tries again by itself, after 30 seconds at first and after 15 minutes at most, for as long as it takes. Until then {page:Settings.Status} names the file, the hidden folder it waits in, the reason, and what to check: the disk, the folder, and other programs, or Sonarr or Radarr when the file waits for its rename there. The line goes by itself once the file has its name.
+A file waits while its disk or network share is away, also when the folder that the share is connected to is there but empty, while another program holds it open, while Tabularr cannot write to its folder, and while Sonarr or Radarr may still make the rename itself. Tabularr tries again by itself, after 30 seconds at first and after 15 minutes at most, for as long as it takes. Until then {page:Settings.Status} names the file, the hidden folder it waits in, the reason, and what to check: the disk, the folder, and other programs, or Sonarr or Radarr when the file waits for its rename there. The line goes by itself once the file has its name.
 
 You can also put the file right by hand: take it out of the hidden folder and give it the name you want. Tabularr then finds nothing left to rename and leaves your files as they are.
 

@@ -1,0 +1,127 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration\Library\Scanner;
+
+use App\Config\Config;
+use App\Core\Database\MainDatabase;
+use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Logging\LoggerInterface;
+use App\Core\Utils\PathNormalizer;
+use App\Core\Utils\RowCast;
+use App\Library\Files\LiveFileSnapshotRepository;
+use App\Library\Scanner\LibraryScanner;
+use App\Library\Scanner\LiveFileSnapshot;
+use App\Library\ValueObjects\ScanGates;
+use App\Library\ValueObjects\ScanStart;
+
+use function DI\factory;
+
+use Tests\Support\Library\EpisodeLibraryTest;
+
+/**
+ * A library scan gives a new version of an episode the line of the file it replaced when the old file
+ * lies in a part of the title's folder the scan reads later, or in a part a scan narrowed to one folder
+ * never reads, because the scan writes the new files of a title it has not read whole only after its
+ * last piece. A copy beside a file that stays still starts a line of its own.
+ *
+ * The live file counts here make the scan split the series library into a piece for each folder of the
+ * title's seasons, as it does for a folder that holds more files than one piece takes, so `Season 01` is
+ * read before `Season 1`.
+ */
+final class ReplacedFileKeepsItsLineAtTheScansEndTest extends EpisodeLibraryTest
+{
+    public function testANewVersionReadBeforeThePieceThatFindsTheOldFileGoneContinuesItsLine(): void
+    {
+        $this->write($this->season('Season 01') . '/Goedam - S01E03 - A.mkv', str_repeat('e', 4200));
+        $old = $this->write($this->season('Season 1') . '/Goedam - S01E01 - 720p.mkv', str_repeat('a', 4000));
+        $this->write($this->season . '/Goedam - S01E02 - A.mkv', str_repeat('b', 4100));
+        $this->scanFolders([$this->series]);
+        $line = $this->item('Goedam - S01E01 - 720p.mkv');
+        $otherLine = $this->item('Goedam - S01E02 - A.mkv');
+
+        self::assertTrue(unlink($old));
+        $this->write($this->season('Season 01') . '/Goedam - S01E01 - 1080p.mkv', str_repeat('c', 5000));
+        $this->write($this->season . '/Goedam - S01E02 - B.mkv', str_repeat('d', 5100));
+        $this->scanFolders([$this->series]);
+
+        $snapshots = $this->container()->get(LiveFileSnapshotRepository::class);
+        self::assertInstanceOf(LiveFileSnapshotRepository::class, $snapshots);
+        self::assertTrue(property_exists($snapshots, 'newVersionRowsAtTheLaterPiece'));
+        self::assertSame([0, 0], $snapshots->newVersionRowsAtTheLaterPiece, 'The scans read Season 1 after Season 01, and the new version had no row while the second one read it.');
+        self::assertSame($line, $this->item('Goedam - S01E01 - 1080p.mkv'), 'The new version continues the line of the file a later piece found gone.');
+        self::assertSame($otherLine, $this->item('Goedam - S01E02 - A.mkv'), 'The copy that stays keeps its line.');
+        self::assertNotSame($otherLine, $this->item('Goedam - S01E02 - B.mkv'), 'A second copy beside a file that stays starts a line of its own.');
+        self::assertSame(0, $this->number("SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL AND filename = 'Goedam - S01E01 - 720p.mkv'"), 'The file the later piece found gone is marked gone.');
+    }
+
+    public function testANewVersionInTheFolderOfANarrowedScanContinuesTheLineOfAFileOutsideItThatIsGone(): void
+    {
+        $old = $this->write($this->season('Season 01') . '/Goedam - S01E01 - 720p.mkv', str_repeat('a', 4000));
+        $this->write($this->season . '/Goedam - S01E02 - A.mkv', str_repeat('b', 4100));
+        $this->scan();
+        $line = $this->item('Goedam - S01E01 - 720p.mkv');
+        $otherLine = $this->item('Goedam - S01E02 - A.mkv');
+
+        self::assertTrue(unlink($old));
+        $this->write($this->season('Season 1') . '/Goedam - S01E01 - 1080p.mkv', str_repeat('c', 5000));
+        $this->write($this->season . '/Goedam - S01E02 - B.mkv', str_repeat('d', 5100));
+        $this->scanFolders([$this->season]);
+
+        self::assertSame($line, $this->item('Goedam - S01E01 - 1080p.mkv'), 'The new version continues the line of the file outside the scan that is gone from the disk.');
+        self::assertSame($otherLine, $this->item('Goedam - S01E02 - A.mkv'), 'The copy outside the scan keeps its line.');
+        self::assertNotSame($otherLine, $this->item('Goedam - S01E02 - B.mkv'), 'A second copy beside a file outside the scan that stays starts a line of its own.');
+    }
+
+    /** @param list<string> $folders */
+    private function scanFolders(array $folders): void
+    {
+        $config = $this->container()->get(Config::class);
+        self::assertInstanceOf(Config::class, $config);
+        $config->runOptions()->beginRun(['directories' => $folders, 'files' => [], 'run_all' => false]);
+        $scanner = $this->container()->get(LibraryScanner::class);
+        self::assertInstanceOf(LibraryScanner::class, $scanner);
+        $result = $scanner->scan(new ScanGates(reconcileFiles: true, populateMediaInfo: false), ScanStart::Person);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+    }
+
+    protected function definitions(): array
+    {
+        $title = PathNormalizer::normalize($this->series . '/Goedam (2020)');
+        $series = PathNormalizer::normalize($this->series);
+
+        return [
+            LiveFileSnapshotRepository::class => factory(static fn(MainDatabase $main, LoggerInterface $logger, SqliteRunnerFactory $runners): LiveFileSnapshotRepository => new class ($main, $logger, $runners, $series, $title) extends LiveFileSnapshotRepository {
+                /** @var list<int> How many rows of the new version the database held each time the walk read `Season 1`. */
+                public array $newVersionRowsAtTheLaterPiece = [];
+
+                public function __construct(private readonly MainDatabase $main, LoggerInterface $logger, SqliteRunnerFactory $runners, private readonly string $series, private readonly string $title)
+                {
+                    parent::__construct($main, $logger, $runners);
+                }
+
+                /** The series library and the title hold more files than a piece takes, and each folder of the title more than half of that. */
+                public function countLiveFilesUnderDirectory(string $directory): int
+                {
+                    $directory = PathNormalizer::normalize($directory);
+
+                    return match (true) {
+                        $directory === $this->series, $directory === $this->title => 60001,
+                        str_starts_with($directory, $this->title . '/') => 30000,
+                        default => parent::countLiveFilesUnderDirectory($directory),
+                    };
+                }
+
+                public function getLiveFileSnapshotForScope(array $directories, array $files): LiveFileSnapshot
+                {
+                    if ($directories === [$this->title . '/Season 1']) {
+                        $this->newVersionRowsAtTheLaterPiece[] = RowCast::int($this->main->getDb()->querySingle("SELECT COUNT(*) FROM media_files WHERE filename = 'Goedam - S01E01 - 1080p.mkv'"));
+                    }
+
+                    return parent::getLiveFileSnapshotForScope($directories, $files);
+                }
+            }),
+        ];
+    }
+}
