@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaServer\Notify;
 
 use App\Config\Config;
 use App\Core\Models\LogLevel;
+use App\MediaManager\MediaManagerChangeSink;
 use App\MediaServer\Notify\MediaServerNotifier;
 use App\MediaServer\Notify\OwedRequest;
 use App\MediaServer\Notify\OwedRequests;
@@ -39,8 +40,20 @@ final class OwedScanDutyTest extends TestCase
 
     private bool $serverAnswers = true;
 
+    /** @var list<string> The title folders Sonarr and Radarr were asked to rescan. */
+    private array $rescanned = [];
+
+    private MediaManagerChangeSink $mediaManagers;
+
     protected function setUp(): void
     {
+        $sink = self::createStub(MediaManagerChangeSink::class);
+        $sink->method('afterInPlaceChange')->willReturnCallback(function (array $paths): void {
+            foreach ($paths as $path) {
+                $this->rescanned[] = \App\Core\Utils\Cast::toString($path);
+            }
+        });
+        $this->mediaManagers = $sink;
         $this->directory = $this->createTemporaryDirectory('owed-scans');
         $this->logger = new SpyLogger();
         $this->sleeper = new RecordingSleeper();
@@ -83,7 +96,7 @@ final class OwedScanDutyTest extends TestCase
         $config = self::createStub(Config::class);
         $config->method('settingInt')->willReturn($gapMs);
 
-        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger);
+        return new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger, $this->sleeper->now(...), $this->sleeper->sleep(...)), $config, $this->clock, $this->logger, $this->mediaManagers);
     }
 
     private static function pass(OwedScanDuty $duty): void
@@ -156,7 +169,7 @@ final class OwedScanDutyTest extends TestCase
         $this->stoppedRun('section 7');
         $notifier = self::createStub(MediaServerNotifier::class);
         $notifier->method('requestsOwedBy')->willThrowException(new \RuntimeException('unreadable'));
-        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger);
+        $duty = new OwedScanDuty($this->ledgers(), $notifier, new RequestPacer($this->directory . '/pacing', $this->logger), self::createStub(Config::class), $this->clock, $this->logger, $this->mediaManagers);
 
         self::pass($duty);
 
@@ -202,6 +215,130 @@ final class OwedScanDutyTest extends TestCase
 
         self::assertSame(['section 7'], $this->sent);
         self::assertSame([], $this->files());
+    }
+
+    /** A title folder that holds a file, as one does that a stopped run moved only part of. */
+    private function holdingAFile(string $name): string
+    {
+        $folder = $this->directory . '/media/' . $name;
+        mkdir($folder . '/Season 01', 0777, true);
+        file_put_contents($folder . '/Season 01/e2.mkv', '');
+
+        return $folder;
+    }
+
+    /** Leaves the ledger of a stopped run that wrote down these moves, and runs the duty over it. */
+    private function rescansOf(callable $write): void
+    {
+        $ledger = $this->ledgers()->start();
+        self::assertInstanceOf(RemovalLedger::class, $ledger);
+        $write($ledger);
+        $ledger->release();
+        foreach ($this->files() as $file) {
+            touch($file, time() - 60);
+        }
+        $duty = $this->duty(0);
+        for ($pass = 0; $pass < 3; $pass++) {
+            self::pass($duty);
+        }
+        self::assertSame([], $this->files());
+    }
+
+    /**
+     * Sonarr or Radarr is asked to rescan each title folder a stopped run moved part of a title out
+     * of, and the folder the files went to, once each, and not for a move Sonarr or Radarr made, as
+     * the finished run asks them.
+     */
+    public function testSonarrAndRadarrRescanTheTitlesAStoppedRunMovedFilesOutOfAndInto(): void
+    {
+        $outside = $this->holdingAFile('outside/One');
+        $two = $this->holdingAFile('tv/Two');
+        $three = $this->holdingAFile('tv/Three');
+        $one = $this->directory . '/media/tv/One';
+
+        $this->rescansOf(static function (RemovalLedger $ledger) use ($outside, $two, $three, $one): void {
+            $ledger->moving($outside, $one, true, true);
+            $ledger->moving($two, $one, false, true);
+            $ledger->moving($three, $one . 'Four', false, false);
+        });
+
+        // A title moved in part keeps its old path in Sonarr, so it is rescanned there and sees
+        // its files gone.
+        self::assertSame([$outside, $one, $two], $this->rescanned);
+    }
+
+    /**
+     * A title folder a stopped run moved every file out of is told through its new folder, as
+     * {@see \App\Tasks\System\StoppedMoveTitles} tells it, so the duty asks for no rescan of it,
+     * and none of the folder Sonarr would read as empty.
+     */
+    public function testATitleAStoppedRunMovedWholeIsNotRescanned(): void
+    {
+        $left = $this->directory . '/media/tv/Left';
+        mkdir($left . '/Season 01', 0777, true);
+
+        $this->rescansOf(fn(RemovalLedger $ledger) => $ledger->moving($left, $this->directory . '/media/foreign/Left', true, true));
+
+        self::assertSame([], $this->rescanned);
+    }
+
+    /**
+     * A run killed in the middle of a batch wrote the title folders of the whole batch down, and a title
+     * none of whose files left its folder was not changed, so it is asked about nowhere, while a title one
+     * of whose files moved is.
+     */
+    public function testATitleABatchWroteDownButNeverMovedIsNotRescanned(): void
+    {
+        $moved = $this->holdingAFile('tv/Moved');
+        $stayed = $this->holdingAFile('tv/Stayed');
+        $movedTo = $this->directory . '/media/foreign/Moved';
+        mkdir($movedTo . '/Season 01', 0777, true);
+        file_put_contents($moved . '/Season 01/e1.mkv', '');
+
+        $this->rescansOf(function (RemovalLedger $ledger) use ($moved, $stayed, $movedTo): void {
+            $ledger->planned([
+                ['from' => $moved, 'to' => $movedTo, 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$moved/Season 01/e1.mkv", "$movedTo/Season 01/e1.mkv"], ["$moved/Season 01/e2.mkv", "$movedTo/Season 01/e2.mkv"]]],
+                ['from' => $stayed, 'to' => $this->directory . '/media/foreign/Stayed', 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$stayed/Season 01/e2.mkv", $this->directory . '/media/foreign/Stayed/Season 01/e2.mkv']]],
+            ]);
+            self::assertTrue(rename("$moved/Season 01/e1.mkv", "$movedTo/Season 01/e1.mkv"));
+        });
+
+        self::assertSame([$moved, $movedTo], $this->rescanned);
+    }
+
+    /**
+     * A title folder whose file records the run kept is rescanned by Finish Stopped Renames before it
+     * gives them back, so the duty asks only for the folder a title moved in part left.
+     */
+    public function testATitleFolderFinishStoppedRenamesRescansIsNotRescannedAgain(): void
+    {
+        $renamed = $this->holdingAFile('tv/Renamed');
+        $left = $this->holdingAFile('tv/Left');
+        $held = $this->holdingAFile('tv/Held');
+
+        $this->rescansOf(static function (RemovalLedger $ledger) use ($renamed, $left, $held): void {
+            $ledger->recordsKept($renamed);
+            $ledger->moving($renamed, $renamed, false, true);
+            $ledger->recordsKept($held);
+            $ledger->moving($left, $held, false, true);
+        });
+
+        self::assertSame([$left], $this->rescanned);
+    }
+
+    /** A title the run told Sonarr and Radarr of before it was stopped is not rescanned again. */
+    public function testATitleTheRunToldSonarrAndRadarrOfIsNotRescannedAgain(): void
+    {
+        $one = $this->holdingAFile('tv/One');
+        $two = $this->holdingAFile('tv/Two');
+
+        $this->rescansOf(function (RemovalLedger $ledger) use ($one, $two): void {
+            $ledger->moving($one, $this->directory . '/media/foreign/One', false, true);
+            $ledger->moving($two, $this->directory . '/media/foreign/Two', false, true);
+            $ledger->mediaManagersTold([$one]);
+        });
+
+        self::assertSame([$two, $this->directory . '/media/foreign/Two'], $this->rescanned);
     }
 
     public function testARunThatOwedNothingLeavesNothing(): void

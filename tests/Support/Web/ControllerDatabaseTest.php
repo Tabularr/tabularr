@@ -25,6 +25,7 @@ use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
@@ -141,6 +142,7 @@ abstract class ControllerDatabaseTest extends TestCase
         }
         if (isset($this->db)) {
             $this->db->setAuthorizer(null);
+            LiveFileCounts::assertKeptWhereCounted($this->db);
             $this->db->close();
         }
         unset($this->runtime);

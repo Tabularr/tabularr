@@ -131,7 +131,9 @@ changes nothing:
 
 - `LibrariesAndConnectionsStart::importCopyIntoNewDatabase()` imports it into a database that holds
   no library and no connection, not even a removed one, as after Start New Database or a lost
-  database.
+  database. It reads the database again and imports with the copy's lock held, so of the web
+  workers, the background runner, and a command-line run that start together on a new database,
+  one imports the copy and every other one waits for it and then finds the libraries there.
 - `deploy/windows/installer/list-library-paths.ps1`, `lock-data-root.ps1`, and
   `grant-library-folders.ps1` read the library paths from it, or from config.json while no copy
   exists yet.
@@ -145,6 +147,13 @@ it was for the next start. When the import would take more files out of the Medi
 bulk deletion guard allows, the tables keep their libraries, config.json as it was goes to
 `config.before-one-store.json`, and Settings, Status says so, see
 [LIBRARY_BULK_DELETION_GUARD.md](LIBRARY_BULK_DELETION_GUARD.md#when-the-updates-import-trips-it).
+
+Both imports run through `LibrariesAndConnectionsCopy::import()`, which holds the copy's lock, so a
+save in another process waits for the import. While it runs, the importing process writes no copy,
+and it writes the copy once when the import ends. When the database holds no library and no
+connection after the import, as blocks that name none leave a new database, the copy is left as it
+is, because a copy written from that database would erase the libraries and the connections the
+new database then takes from it.
 
 `temp/` is the app's scratch and nothing else: mediainfo and ffprobe list files, command
 wrappers, the small things nothing installs anywhere. A task's media output does not go

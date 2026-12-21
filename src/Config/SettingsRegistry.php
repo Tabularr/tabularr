@@ -2863,8 +2863,17 @@ final class SettingsRegistry
     public const int WATCH_HISTORY_RESTORE_RUN_TIME_LIMIT_SECONDS = 43200;
     /** Marks of one account a restore looks up and compares together. */
     public const int WATCH_HISTORY_RESTORE_BATCH_SIZE = 400;
-    /** How long a restore waits before it reads the marks of an account that differ from what it wrote once more. */
+    /**
+     * How long a restore waits, once it wrote every account's marks, before it reads the marks that
+     * differ from what it wrote again. Each later read waits twice as long as the one before.
+     */
     public const int WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS = 2000;
+    /**
+     * How long a restore reads again the marks that differ, in all, before it says the server did not
+     * take them: reads after 2, 4, 8, 16, and 32 seconds, because a server can take a mark seconds after
+     * it answered the write, and a server that keeps none costs a run this once.
+     */
+    public const int WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS = 62000;
     /** Values of one `IN` list when a watch history is matched to the library. */
     public const int WATCH_HISTORY_LOOKUP_BATCH_SIZE = 500;
     /** How long Restore Watch History After Renames waits for a media server to list the files a run renamed, in seconds. */
@@ -5516,6 +5525,15 @@ final class SettingsRegistry
      * Each run walks all of memory, and running it per file cost 35% of a task's time.
      */
     public const int TASK_GC_EVERY_N_BATCHES = 25;
+
+    /**
+     * How many files a task that knows where its files go writes down ahead together, with one sync of
+     * the disk for the Undo list, one for the Sonarr and Radarr records, and one for the media servers'
+     * ledger, before the first of them moves. A sync took about 13 ms on a lab guest's disk, two for each
+     * file of a move before this, and a run stopped in the middle of a batch leaves at most this many
+     * moves written down that it did not make, which the next start settles.
+     */
+    public const int MOVES_WRITTEN_AHEAD_PER_SYNC = 64;
 
     /**
      * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also writes the group that waits,

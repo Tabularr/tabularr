@@ -43,6 +43,10 @@ final class OcrMisreadingsTest extends TestCase
         yield 'No read with the dialogue dash as a 2 or an a' => ["2 \\[e}\na \\[o}", "- No.\n- No.", FixRule::NoReadAsBackslash];
         yield 'No read with its closing bracket before an exclamation mark' => ['Sl \\[o]!', '- No!', FixRule::NoReadAsBackslash];
         yield 'No read without a dash before it' => ["I said \\'[e}", 'I said No.', FixRule::NoReadAsBackslash];
+        yield 'No read as a backslash and a bracket before a word in lower case, which takes a comma' => ['= \\[e} sir, I know.', '- No, sir, I know.', FixRule::NoReadAsBackslash];
+        yield 'No read as a backslash and a bracket before a word with a capital, which takes a full stop' => ['= \\[o} I know.', '- No. I know.', FixRule::NoReadAsBackslash];
+        yield 'No read with a closing bracket at the end of the line, which was a comma' => ["= \\[e]\n- Yes, sir.", "- No,\n- Yes, sir.", FixRule::NoReadAsBackslash];
+        yield 'No read with its brace before an exclamation or a question mark, which stays' => ["= \\[e}!\n2 \\[o}?", "- No!\n- No?", FixRule::NoReadAsBackslash];
         yield 'a closing bracket read as I before a colon' => ['ROSEANNE [ON TVI: Hello.', 'ROSEANNE [ON TV]: Hello.', FixRule::BracketReadAsLetter];
         yield "'ll read with a third l" => ["I'lll make sure you are held liable.", "I'll make sure you are held liable.", FixRule::DoubleLMisread];
         yield "'ll read with one l" => ["I'l tell you.", "I'll tell you.", FixRule::DoubleLMisread];
@@ -183,6 +187,8 @@ final class OcrMisreadingsTest extends TestCase
         yield 'French No read as a backslash and a bracket' => ['fra', "= \\[e}\n- Oui, monsieur.", "- No.\n- Oui, monsieur.", FixRule::NoReadAsBackslash];
         yield 'Swedish No read as a backslash and a bracket' => ['swe', '= \\\\[e}', '- No.', FixRule::NoReadAsBackslash];
         yield 'Spanish No read as a backslash and a bracket' => ['spa', "a \\[o}\n- Lo sé.", "- No.\n- Lo sé.", FixRule::NoReadAsBackslash];
+        yield 'Spanish No before a word in lower case' => ['spa', 'a \\[e} señor.', '- No, señor.', FixRule::NoReadAsBackslash];
+        yield 'French No before a word in lower case' => ['fra', '= \\[e} monsieur.', '- No, monsieur.', FixRule::NoReadAsBackslash];
         yield 'French Il read as two small L' => ['fra', 'll est là.', 'Il est là.', FixRule::FrenchIlMisread];
         yield 'French Il read as a capital I and a one' => ['fra', 'I1 fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];
         yield 'French Il read as a pipe and an exclamation mark' => ['fra', '|! fait froid.', 'Il fait froid.', FixRule::FrenchIlMisread];

@@ -113,9 +113,9 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
     }
 
     /**
-     * The run writes down each episode's move and its subtitle's, and the season folder it made, so
-     * its Undo moves them back and removes only that folder. A season folder that was there is not
-     * written down as made.
+     * The run writes down each episode's move and its subtitle's, the subtitle's before the episode's in
+     * the same write, and the season folder it made, so its Undo moves them back and removes only that
+     * folder. A season folder that was there is not written down as made.
      */
     public function testTheRunWritesDownItsMovesAndTheFoldersItMadeForUndo(): void
     {
@@ -131,9 +131,9 @@ final class MoveEpisodesIntoSeasonFoldersTest extends TestCase
         $folder = $this->series . '/Firefly (2002)';
         self::assertSame([
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
+            [RenameMoveList::LIST_KEY, ['old_path' => $folder . '/Firefly (2002) - S01E01.en.srt', 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.en.srt', RenameMoveList::SIDECAR_OF_KEY => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
             [RenameMoveList::LIST_KEY, ['old_path' => $video, 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
             [RenameMoveList::MADE_FOLDERS_KEY, ['path' => $folder . '/Season 01']],
-            [RenameMoveList::LIST_KEY, ['old_path' => $folder . '/Firefly (2002) - S01E01.en.srt', 'new_path' => $folder . '/Season 01/Firefly (2002) - S01E01.en.srt', RenameMoveList::SIDECAR_OF_KEY => $folder . '/Season 01/Firefly (2002) - S01E01.mkv']],
             [RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
             [RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $folder . '/Season 02/Firefly (2002) - S02E01.mkv']],
         ], array_map(static fn(array $append): array => [$append[1], $append[2]], $this->appended));

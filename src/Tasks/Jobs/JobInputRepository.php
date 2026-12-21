@@ -101,6 +101,29 @@ final readonly class JobInputRepository
     }
 
     /**
+     * Gives a run the plan it made when it started, in place of the one it was launched with, so what
+     * reads the run's plan later, such as what a stopped run still owes, reads every entry.
+     *
+     * @param array<string, mixed> $plan
+     * @return Result<int>
+     */
+    public function replacePlan(int $jobId, array $plan): Result
+    {
+        $json = Json::encodeStored($plan);
+        if ($json === null) {
+            return Result::invalidJsonFailure('Could not encode job_inputs.plan_json as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->runner->execute(
+            'INSERT INTO job_inputs (job_id, plan_json) VALUES (:id, :plan)
+             ON CONFLICT(job_id) DO UPDATE SET plan_json = excluded.plan_json',
+            [':id' => [$jobId, SQLITE3_INTEGER], ':plan' => [$json, SQLITE3_TEXT]],
+            'replace job plan',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * Gives an ended scan the folders that were read for it, inside the caller's transaction, unless it
      * holds a list of its own.
      *
