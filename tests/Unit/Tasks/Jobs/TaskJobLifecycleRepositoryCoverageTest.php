@@ -124,7 +124,8 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
 
     /**
      * Finalization sweeps only the queued and processing files of the selected job, and a
-     * canceled run gives them the reason they were not reached.
+     * canceled run gives a queued file the reason it was not reached and a processing file the
+     * reason that the run was canceled while it worked on it.
      */
     #[DataProvider('terminalStatuses')]
     public function testUnresolvedFilesFinalizeWithoutOverwritingResults(string $terminal, ?string $reason): void
@@ -139,7 +140,7 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
             $this->db->querySingle('SELECT group_concat(state) FROM (SELECT state FROM runtime.job_listed_files WHERE job_id = 1 ORDER BY media_file_id)'),
             $this->db->querySingle('SELECT state FROM runtime.job_listed_files WHERE job_id = 2'),
             $this->db->querySingle('SELECT COUNT(*) FROM runtime.job_listed_files WHERE job_id = 1 AND reason_id IS NOT NULL'),
-            $this->db->querySingle('SELECT summary FROM runtime.job_file_reasons WHERE job_id = 1'),
+            $this->db->querySingle('SELECT group_concat(r.summary, \' | \') FROM (SELECT reason_id FROM runtime.job_listed_files WHERE job_id = 1 AND reason_id IS NOT NULL ORDER BY media_file_id) l JOIN runtime.job_file_reasons r ON r.job_id = 1 AND r.reason_id = l.reason_id'),
             $this->outcome($this->repo->finalizeUnresolvedJobFiles(1, $terminal)),
         ]);
     }
@@ -150,7 +151,8 @@ final class TaskJobLifecycleRepositoryCoverageTest extends TestCase
         return [
             'completed' => ['completed', null],
             'failed' => ['failed', null],
-            'canceled' => ['canceled', JobListedFileRepository::CANCELED_REASON],
+            // The queued file was never reached, and the three a claim marked processing were in work.
+            'canceled' => ['canceled', implode(' | ', [JobListedFileRepository::CANCELED_REASON, ...array_fill(0, 3, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON)])],
         ];
     }
 

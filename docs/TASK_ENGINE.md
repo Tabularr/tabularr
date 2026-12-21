@@ -1022,8 +1022,12 @@ it between two files through `TaskDeadline::stopAsked()`, so the flag alone stop
 worker no signal ended. `BatchProcessor::run()` asks before each batch, `BatchItemProcessor`
 before each path of a batch, and `AbstractBatchProcessor::processBatch()` before each file. The
 file in work is finished and no other is started, and the files that were not reached are
-recorded as "Not reached before the run was canceled". The job's row is read at most once a
-second, because a run over a whole library asks between every two of its files.
+recorded as "Not reached before the run was canceled". A file the run had not finished when it
+ended, because a signal or a dead worker ended it mid-file, is recorded as "Canceled while the run
+was working on it": the file the job's last progress write named in `current_media_file_id`, which
+every write that ends a canceled job reads before it clears it, and any file the run held a claim
+on. The job's row is read at most once a second, because a run over a whole library asks between
+every two of its files.
 
 A worker the signal ended never cleans up after the file it was writing, so its unfinished output
 stays in the hidden `.tmp/` folder beside that file. Cancel therefore asks `EndedOutputTemps` to

@@ -149,6 +149,29 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringContainsString('tm-outcome--skipped" style="width: 1%"', $html);
     }
 
+    /**
+     * The file a canceled run was working on is neither done nor unreached, so the header leaves it
+     * out of the files done and names it apart, and a run canceled between two files names none.
+     */
+    public function testACanceledRunNamesTheFileItWasWorkingOnApart(): void
+    {
+        $render = fn(int $working): string => (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('canceled'),
+            'tabCounts' => ['all' => 9 + $working, 'changed' => 3, 'skipped' => 6 + $working],
+            'notReached' => 6,
+            'canceledWhileWorking' => $working,
+        ]);
+
+        $html = $render(1);
+        self::assertStringContainsString('aria-label="3 of 10 files done"', $html);
+        self::assertStringContainsString('6 files were not reached before the run was canceled', $html);
+        self::assertStringContainsString('1 file was canceled while the run was working on it', $html);
+        self::assertStringNotContainsString('tm-outcome--skipped', $html, 'no skipped file is left to fill the bar');
+        self::assertStringContainsString('2 files were canceled while the run was working on them', $render(2));
+        self::assertStringNotContainsString('while the run was working', $render(0));
+    }
+
     public function testSystemTasksUseTheNarrowMonitorWidth(): void
     {
         $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);

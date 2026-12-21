@@ -670,8 +670,10 @@ class TaskWorkerService
 
         $cancelCheckAfter = $this->taskJobLifecycleRepository->isCancelRequested($jobId)->log($this->resultHandler, __METHOD__);
         if ($cancelCheckAfter->isSuccess() && $cancelCheckAfter->getValue()) {
-            $taskProgressReporter->emit('canceled', 100, 'The task is canceled by the user.', $context->getPrimaryPath(), 'info');
+            // The sweep comes before the canceled write, which clears the file the run was working
+            // on, so that file says the run was canceled while it worked on it.
             $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, 'canceled')->log($this->resultHandler, __METHOD__);
+            $taskProgressReporter->emit('canceled', 100, 'The task is canceled by the user.', $context->getPrimaryPath(), 'info');
             $this->taskJobLifecycleRepository->markFinished($jobId, 'canceled', 'Canceled by user.')->log($this->resultHandler, __METHOD__);
             $this->runEvents->finished(
                 $job->id,

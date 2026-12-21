@@ -1120,6 +1120,7 @@ class TaskPartialsController
             $data['tabCounts'] = $job !== null ? $this->countsAfterRetention($job, $tabCounts)[0] : $tabCounts;
         }
         $data['notReached'] = $this->notReachedOf($job);
+        $data['canceledWhileWorking'] = $this->canceledWhileWorkingOf($job);
 
         return Response::html($this->viewRenderer->render('partials/task-monitor-modal.php', $data));
     }
@@ -1264,6 +1265,7 @@ class TaskPartialsController
             'scanSources'   => $this->scanSourcesOf([$job])[$job->id] ?? '',
             'noopsClearedDays' => $noopsClearedDays,
             'notReached'    => $this->notReachedOf($job),
+            'canceledWhileWorking' => $this->canceledWhileWorkingOf($job),
             'findingFiles'  => $findingFiles,
         ]);
 
@@ -1421,6 +1423,26 @@ class TaskPartialsController
         $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
             ? $this->reportUnits->notReachedCount($job->id)->log($this->resultHandler, __METHOD__)
             : $this->taskFileHistoryRepository->notReachedCountForJob($job->id)->log($this->resultHandler, __METHOD__);
+
+        return $count->isSuccess() ? $count->getValue() : 0;
+    }
+
+    /**
+     * How many files a canceled run was working on when it was canceled, or seasons or titles in a
+     * run that reports by them, which the progress band leaves out of what it counts as done and
+     * names apart from those the run never reached. Any other run, and a failed read, count none.
+     */
+    private function canceledWhileWorkingOf(?TaskJob $job): int
+    {
+        if ($job === null || $job->status !== JobLifecycle::Canceled->value) {
+            return 0;
+        }
+        if ($job->reportUnit->groupsFiles() && $this->reportUnits === null) {
+            return 0;
+        }
+        $count = $job->reportUnit->groupsFiles() && $this->reportUnits !== null
+            ? $this->reportUnits->canceledWhileWorkingCount($job->id)->log($this->resultHandler, __METHOD__)
+            : $this->taskFileHistoryRepository->canceledWhileWorkingCountForJob($job->id)->log($this->resultHandler, __METHOD__);
 
         return $count->isSuccess() ? $count->getValue() : 0;
     }

@@ -33,6 +33,12 @@ class JobListedFileRepository
     /** The reason a canceled run gives a file it never reached, docs/TASK_FILE_REPORTS.md "The run's file list". */
     public const string CANCELED_REASON = 'Not reached before the run was canceled';
 
+    /**
+     * The reason a canceled run gives the file it was working on, a season or a title included,
+     * because "not reached" would be untrue of it. It names no noun, so it reads on every row.
+     */
+    public const string CANCELED_WHILE_WORKING_REASON = 'Canceled while the run was working on it';
+
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $runner;
     private readonly SqliteTransactionRunner $transactions;
@@ -388,26 +394,32 @@ class JobListedFileRepository
 
     /**
      * Marks every file a finished run never reached as skipped, with `$reason` when one is
-     * given. A file's `job_files` row, when it has one, says skipped too. A row that only a claim
-     * listed, such as the title folder a run held when it was canceled, leaves the list, because
-     * the run was never given that file.
+     * given. When `$workingReason` is given too, the file the run was working on, which is
+     * `$inFlightMediaFileId` or a file it held a claim on, takes that reason instead. A file's
+     * `job_files` row, when it has one, says skipped too. A row that only a claim listed, such as
+     * the title folder a run held when it was canceled, leaves the list, because the run was never
+     * given that file.
      *
      * @return Result<int> How many files were swept.
      */
-    public function resolveUnreached(int $jobId, ?string $reason): Result
+    public function resolveUnreached(int $jobId, ?string $reason, ?string $workingReason = null, int $inFlightMediaFileId = 0): Result
     {
         $failure = null;
-        $swept = $this->inTransaction(function () use ($jobId, $reason, &$failure): int|false {
-            $reasonId = null;
-            if ($reason !== null) {
-                $reasons = [];
-                $interned = $this->reasonId($jobId, $reason, $reasons);
+        $swept = $this->inTransaction(function () use ($jobId, $reason, $workingReason, $inFlightMediaFileId, &$failure): int|false {
+            $ids = ['reason' => null, 'working' => null];
+            $reasons = [];
+            foreach (['reason' => $reason, 'working' => $workingReason] as $which => $summary) {
+                if ($summary === null) {
+                    continue;
+                }
+                $interned = $this->reasonId($jobId, $summary, $reasons);
                 if ($interned->isFailure()) {
                     $failure = $interned;
                     return false;
                 }
-                $reasonId = $interned->getValue();
+                $ids[$which] = $interned->getValue();
             }
+            ['reason' => $reasonId, 'working' => $workingId] = $ids;
 
             foreach ([
                 'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
@@ -441,12 +453,17 @@ class JobListedFileRepository
             }
 
             $listed = $this->runner->execute(
-                'UPDATE "runtime"."job_listed_files" SET state = :skipped, reason_id = :reason_id
+                'UPDATE "runtime"."job_listed_files"
+                 SET state = :skipped,
+                     reason_id = CASE WHEN :working_id IS NOT NULL AND (state = :processing OR media_file_id = :in_flight) THEN :working_id ELSE :reason_id END
                  WHERE job_id = :job_id AND state IN (0, 1)',
                 [
-                    ':skipped'   => [JobFileState::Skipped->value, SQLITE3_INTEGER],
-                    ':reason_id' => [$reasonId, $reasonId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
-                    ':job_id'    => [$jobId, SQLITE3_INTEGER],
+                    ':skipped'    => [JobFileState::Skipped->value, SQLITE3_INTEGER],
+                    ':processing' => [JobFileState::Processing->value, SQLITE3_INTEGER],
+                    ':working_id' => [$workingId, $workingId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                    ':in_flight'  => [max(0, $inFlightMediaFileId) ?: -1, SQLITE3_INTEGER],
+                    ':reason_id'  => [$reasonId, $reasonId === null ? SQLITE3_NULL : SQLITE3_INTEGER],
+                    ':job_id'     => [$jobId, SQLITE3_INTEGER],
                 ],
                 'resolveUnreached list',
                 LogCategory::forClass(self::class),

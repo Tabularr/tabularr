@@ -226,6 +226,34 @@ final class JobListedFileRepositoryTest extends TestCase
         self::assertSame(0, self::assertSucceeded($history->notReachedCountForJob(8)));
     }
 
+    /**
+     * A canceled run says of the file it was working on, the one in flight and any it held a claim
+     * on, that it was canceled while it worked on it, and of the files it never reached that it
+     * never reached them. The header counts each apart, and a run from before the second reason,
+     * which gave every file the first, still counts its files as not reached.
+     */
+    public function testAFileACanceledRunWasWorkingOnSaysSo(): void
+    {
+        self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 10, 'path' => ''], ['mediaFileId' => 11, 'path' => ''], ['mediaFileId' => 12, 'path' => ''], ['mediaFileId' => 13, 'path' => ''], ['mediaFileId' => 14, 'path' => '']]));
+        self::assertSucceeded($this->list->resolve(7, new JobFileResult(10, 'evaluated', JobFileEffect::Changed)));
+        $this->db->exec('UPDATE runtime.job_listed_files SET state = 1 WHERE job_id = 7 AND media_file_id = 12');
+
+        self::assertSame(4, self::assertSucceeded($this->list->resolveUnreached(7, JobListedFileRepository::CANCELED_REASON, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, 11)));
+
+        self::assertSame(
+            [[10, null], [11, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON], [12, JobListedFileRepository::CANCELED_WHILE_WORKING_REASON], [13, JobListedFileRepository::CANCELED_REASON], [14, JobListedFileRepository::CANCELED_REASON]],
+            $this->rows('SELECT l.media_file_id, r.summary FROM runtime.job_listed_files l LEFT JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = 7 ORDER BY l.seq'),
+        );
+        $history = new TaskFileHistoryRepository($this->main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
+        self::assertSame(2, self::assertSucceeded($history->notReachedCountForJob(7)));
+        self::assertSame(2, self::assertSucceeded($history->canceledWhileWorkingCountForJob(7)));
+
+        self::assertSucceeded($this->list->seed(8, [['mediaFileId' => 10, 'path' => ''], ['mediaFileId' => 11, 'path' => '']]));
+        self::assertSucceeded($this->list->resolveUnreached(8, JobListedFileRepository::CANCELED_REASON));
+        self::assertSame(2, self::assertSucceeded($history->notReachedCountForJob(8)));
+        self::assertSame(0, self::assertSucceeded($history->canceledWhileWorkingCountForJob(8)));
+    }
+
     public function testAPathTakesItsRegisteredIdUnlessTheRunListsThatIdAlready(): void
     {
         self::assertSucceeded($this->list->seed(7, [['mediaFileId' => 0, 'path' => '/tv/a.mkv'], ['mediaFileId' => 0, 'path' => '/tv/b.mkv'], ['mediaFileId' => 20, 'path' => '']]));

@@ -1454,6 +1454,19 @@ All notable changes to this project are documented here. The format follows
   skipped on later runs" while the task passes over the file, and only "Rejected in Staged Files" on
   every open page once Allow Again or Return to Staged Files lets the task process it again. A row
   you accepted or rejected no longer says that its output waits in Staged Files.
+- **Processing — A split's cut far from where it was expected names the time it was expected at.**
+  The row says "Cut at 4:50, at a black screen 0:39 before the expected 5:29." in place of "0:39 from
+  where the cut was expected", so the distance can be checked, and a cut later than expected says
+  "after". The Staged Files row of such a cut gives the distance once, in its reason.
+- **Processing — A cut you set reads as you set it.** A cut set to 5:10.00 in Adjust Cuts read "Cut
+  at 5:09.9, where you set the cut." on its row, and now reads 5:10.0.
+- **Notifications — The message of a split names the file that was split.** File Changed by Task
+  said "split Show - S01E25 - Title.mkv", the first part, and now names the file the parts replaced,
+  such as "split Show - S01E25-E26 - Title.mkv", in a webhook, a script, and a chat message.
+- **Tasks — A file a canceled run was working on says so.** Its row said "Not reached before the
+  run was canceled", and now says "Canceled while the run was working on it", for a file, a season,
+  or a title in every task. The Task Monitor counts it apart, in a line such as "1 file was canceled
+  while the run was working on it", and the files the run never reached keep their own line.
 - **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
   file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
   Sonarr and Radarr made the new file a record of their own at their next library scan, and its
