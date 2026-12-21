@@ -255,6 +255,7 @@ final class RenameFromTemplateTest extends TestCase
         $folders->expects(self::once())->method('move')->willReturnCallback(static function (TitleFolderTemplatePlan $moving): never {
             $moving->moved = true;
 
+            // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed after the folder moved)
             throw new \RuntimeException('The worker is killed after the folder moved.');
         });
         $task = $this->task(['template' => '{Series Title}', RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS => true], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], folders: $folders);
@@ -265,7 +266,9 @@ final class RenameFromTemplateTest extends TestCase
         try {
             $task->processBatch($batch);
             self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
         } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
         }
 
         self::assertSame([['old_path' => $this->tmp, 'new_path' => $plan->newTitlePath()]], $this->undoListItems(RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY));

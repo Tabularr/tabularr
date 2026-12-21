@@ -254,6 +254,7 @@ final class ShortenTitleFolderTest extends TestCase
         });
         $renamer->method('awaitTitleFolderMove')->willReturnCallback(static function () use ($does): Result {
             if ($does === 'killed after it moved') {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed while it waits)
                 throw new \RuntimeException('The worker is killed after the media manager moved the folder.');
             }
 
@@ -494,7 +495,9 @@ final class ShortenTitleFolderTest extends TestCase
         try {
             $this->runTask($batch, false, ['shorten_title_folder' => true], 'killed after it moved');
             self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
         } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
         }
 
         self::assertDirectoryExists($this->root . '/' . self::SHORTER);

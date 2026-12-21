@@ -16,7 +16,7 @@ use App\Tasks\Results\TaskResultRepository;
  */
 trait RecordedUndoList
 {
-    /** @var array<string, array<string, array<int, array<string, mixed>>>> Each list's items by their position, by group and list. */
+    /** @var array<string, array<string, array<int, array<array-key, mixed>>>> Each list's items by their position, by group and list. */
     private array $undoLists = [];
 
     /** The recorder of the run of job `$jobId`, which writes into {@see $undoLists}. */
@@ -54,7 +54,7 @@ trait RecordedUndoList
     /**
      * The items of one list of the group, oldest first.
      *
-     * @return list<array<string, mixed>>
+     * @return list<array<array-key, mixed>>
      */
     private function undoListItems(string $group, string $list): array
     {
