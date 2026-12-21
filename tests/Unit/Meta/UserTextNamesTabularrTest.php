@@ -106,6 +106,7 @@ final class UserTextNamesTabularrTest extends TestCase
         'deploy/arch/tabularr.install' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
         'deploy/rpm/tabularr.spec' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
         'deploy/linux/tabularr-claim.sh' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
+        'deploy/delete-data-root.sh' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
         'deploy/linux/tabularr-service.sh' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
         'deploy/linux/tabularr-ui.sh' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],
         'deploy/docker/entrypoint.sh' => ['extensions' => [], 'floor' => 1, 'comments' => ['#'], 'quoted' => true],

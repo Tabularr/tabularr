@@ -71,7 +71,7 @@ $stepList = static function (string $field, array $options, string $label, bool 
         </div>
     <?php endif; ?>
     <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::SubtitlesUploadSelect)): ?>
-        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, extra: 'sm-upload-hint', tip: HelpTip::SubtitlesUploadSelect) ?><span><?= ViewEscape::escape(CommandKey::current()->label()) ?>-click or Shift-click selects several rows.</span><?= Callout::close() ?>
+        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, extra: 'sm-upload-hint', tip: HelpTip::SubtitlesUploadSelect) ?><span><?= ViewEscape::escape(CommandKey::current()->label()) ?>+click or Shift+click selects several rows.</span><?= Callout::close() ?>
     <?php endif; ?>
 </div>
 <?php endif; ?>

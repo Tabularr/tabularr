@@ -2188,7 +2188,7 @@ either word itself. `App\Web\Config\CommandKey` decides the key from the compute
 runs on, whatever computer Tabularr runs on, and the layout writes it on the page's root element.
 
 - A view writes `<?= ViewEscape::escape(CommandKey::current()->label()) ?>` where the key stands,
-  as in "Ctrl-click a row", and a script writes `${commandKey()}` from `app/key-caps`.
+  as in "Ctrl+click a row", and a script writes `${commandKey()}` from `app/key-caps`.
 - A chord, such as `Ctrl+A`, is written through `KeyCaps::html()` or `KeyboardChord::display()`, and
   through `chordText()` in a script. The saved chord keeps `Ctrl` on every computer.
 - `aria-keyshortcuts` takes the key from `CommandKey::current()->aria()`, or from

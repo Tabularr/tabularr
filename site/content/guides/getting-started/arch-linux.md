@@ -176,8 +176,10 @@ Nothing failed. Tabularr gives an open page 5 seconds before it stops and then c
 
 ## Remove it
 
-`sudo pacman -R tabularr` removes Tabularr, and `sudo pacman -Rns tabularr` removes the dependencies nothing else needs as well. Both keep `/var/lib/tabularr`, because it holds your library database, settings, logs, and the tools Tabularr downloaded, and a later install picks it up again. Your library files are never touched.
+`sudo pacman -R tabularr` removes Tabularr, and `sudo pacman -Rns tabularr` removes the dependencies nothing else needs as well. Both keep `/var/lib/tabularr`, because it holds your library database, settings, logs, backups, and the tools Tabularr downloaded, and a later install picks it up again. Your library files are never touched.
+
+After the removal, the command below deletes your library database, settings, logs, backups, and the tools Tabularr downloaded as well, which cannot be undone. It deletes only what Tabularr made in `/var/lib/tabularr`, and the folder itself once nothing else is left in it, so a file you put there yourself stays, and the command lists each one it left.
 
 ```console title="Delete the data as well"
-$ sudo rm -r /var/lib/tabularr
+$ sudo bash /var/lib/tabularr-removed/delete-data-root.sh
 ```

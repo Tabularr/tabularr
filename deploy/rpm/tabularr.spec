@@ -165,8 +165,8 @@ then opens your browser. ffmpeg, which converts files, comes from RPM Fusion on 
 Rocky, and RHEL and from Packman on openSUSE, and the install ends with the
 commands that add it.
 
-Your database, settings, logs, and the tools Tabularr downloaded are in
-/var/lib/tabularr. Upgrading or removing the package keeps that folder.
+Your database, settings, logs, backups, and the tools Tabularr downloaded
+are in /var/lib/tabularr. Upgrading or removing the package keeps that folder.
 
 %prep
 # Nothing to unpack, because the payload is staged before rpmbuild is invoked.
@@ -280,6 +280,10 @@ export PHPRC="$APP_DIR/deploy/php.posix.ini"
 STATE_DIR=/var/lib/rpm-state/tabularr
 
 log() { echo "[tabularr] $*"; }
+
+# The copy of the deletion script that an earlier erase left, which belongs to no install that is
+# there, so a later erase makes its own.
+rm -rf /var/lib/tabularr-removed
 
 # Says that the install is not set up, until the last step below succeeds. %%posttrans runs after
 # a failed %%post too, and its report has to say so rather than name an address.
@@ -562,6 +566,12 @@ if [ -d /run/systemd/system ]; then
     systemctl --no-reload disable --now tabularr.service >/dev/null 2>&1 || true
     systemctl --no-reload disable --now tabularr-update.path >/dev/null 2>&1 || true
 fi
+# The script that deletes what Tabularr stored in the data root, copied out of the program folder
+# before its files go, because the command %%postun names runs it from there.
+if [ -f /opt/tabularr/deploy/delete-data-root.sh ]; then
+    install -d -m 0755 /var/lib/tabularr-removed
+    install -m 0644 /opt/tabularr/deploy/delete-data-root.sh /var/lib/tabularr-removed/delete-data-root.sh || true
+fi
 exit 0
 
 %postun
@@ -574,6 +584,8 @@ exit 0
 # It carries the same guard as %%preun, for the same reason: on an upgrade this is the old
 # package's scriptlet running after the new one is installed and started.
 DATA_ROOT=/var/lib/tabularr
+# The copy of deploy/delete-data-root.sh that %%preun made before the program files went.
+DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 
 if [ "$1" -ge 1 ]; then
     # Upgrade, where the unit file was just replaced by the new package's copy.
@@ -603,12 +615,15 @@ rmdir /opt/tabularr 2>/dev/null || true
 # The tabularr account is left in place. Deleting it would orphan every file under the
 # data root, and a later reinstall would hand those files to whatever uid the name gets next.
 if [ -d "$DATA_ROOT" ]; then
-    echo "Tabularr was removed. Your library database, settings, logs, and the tools"
-    echo "Tabularr downloaded are still in $DATA_ROOT, so a later install picks"
-    echo "them up again. Your media files were not touched."
-    echo "To delete the database, settings, logs, and the tools Tabularr downloaded as well,"
-    echo "which cannot be undone:"
-    echo "    sudo rm -r $DATA_ROOT"
+    echo "Tabularr was removed. Your library database, settings, logs, backups, and the"
+    echo "tools Tabularr downloaded are still in $DATA_ROOT, so a later install"
+    echo "picks them up again. Your media files were not touched."
+    if [ -f "$DELETE_SCRIPT" ]; then
+        echo "To delete the database, settings, logs, backups, and the tools Tabularr"
+        echo "downloaded as well, which cannot be undone, run the command below. It deletes"
+        echo "only what Tabularr made, so files you put in $DATA_ROOT yourself stay:"
+        echo "    sudo bash $DELETE_SCRIPT"
+    fi
 fi
 exit 0
 
