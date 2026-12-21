@@ -121,7 +121,7 @@ When every cue of one track scores as an advertisement, the cleaning would leave
 
 ### The library database lists videos Subtitle Formats to Clean leaves out
 
-A run that reads the library database finds every video with an SRT, ASS, or MP4 timed text track, whatever *Subtitle Formats to Clean* lists, and reads its tracks. A video whose only text track is of a type outside the list is then left with "No English SRT subtitle to clean", which names the languages and types of the run.
+A run that reads the library database finds every video with an SRT, ASS, or MP4 timed text track, whatever *Subtitle Formats to Clean* lists, and reads its tracks. A video whose only text track is of a type outside the list is then left with "No English or undetermined SRT subtitle to clean" under the default languages, which names the languages and types of the run.
 
 ### The whole video is written again
 
