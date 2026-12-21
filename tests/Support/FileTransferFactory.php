@@ -209,6 +209,48 @@ final class FileTransferFactory
     }
 
     /**
+     * The plain engine on one device that lets `$moves` moves, renames, and folder renames through and fails the
+     * next one, as a file another program holds open fails, before it touches anything. With `$staysAway` every
+     * later one fails too, as a share that went away does.
+     */
+    public static function failingAfterMoves(int $moves, bool $staysAway = false): FileTransfer
+    {
+        return new class ($moves, $staysAway, self::device(true), self::config(), self::tempFiles(), self::inheritedPermissions()) extends FileTransfer {
+            private int $made = 0;
+
+            public function __construct(private readonly int $moves, private readonly bool $staysAway, DeviceIdentity $device, Config $config, TempFileRegistry $tempFiles, InheritedPermissions $permissions)
+            {
+                parent::__construct($device, new FrozenClock(), FileTransferFactory::silentLogger(), $config, $tempFiles, FixedWritePolicy::readAndWrite(), $permissions, new DirectoryMaker());
+            }
+
+            #[\Override]
+            public function move(string $source, string $destination, TransferOptions $options): Result
+            {
+                return $this->fails() ? Result::fileSystemFailure('another program has it open') : parent::move($source, $destination, $options);
+            }
+
+            #[\Override]
+            public function rename(string $source, string $destination): Result
+            {
+                return $this->fails() ? Result::fileSystemFailure('another program has it open') : parent::rename($source, $destination);
+            }
+
+            #[\Override]
+            public function renameFolder(string $folder, string $destination): Result
+            {
+                return $this->fails() ? Result::fileSystemFailure('another program has it open') : parent::renameFolder($folder, $destination);
+            }
+
+            private function fails(): bool
+            {
+                $this->made++;
+
+                return $this->made === $this->moves + 1 || ($this->staysAway && $this->made > $this->moves);
+            }
+        };
+    }
+
+    /**
      * The plain engine on one device while Allow Tabularr to Write NFO Files is off, so every change
      * to the bytes of an NFO file is refused.
      */
