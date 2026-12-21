@@ -100,6 +100,7 @@ check "Mercure is 1.x" mercure_one
 check "extensions, with every suggested one" php_cli "$ROOT/deploy/check-runtime-extensions.php" --with-suggested=all
 check "update feed keys and signature check" php_cli "$ROOT/deploy/check-update-keys.php"
 check "php-cli passes a script its arguments in place" php_cli "$ROOT/deploy/linux/check-php-cli-argv.php" first second
+check "a php-cli signal handler survives SIGINT and SIGTERM" php_cli "$ROOT/deploy/linux/check-php-cli-signals.php" "$FRANKENPHP"
 if [ "$(uname -s)" = Linux ]; then
     check "FFI binds malloc_trim" php_cli "$ROOT/deploy/linux/check-ffi.php"
 fi
