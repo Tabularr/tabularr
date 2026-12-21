@@ -447,7 +447,8 @@ $TabularrDataKinds = @{
             '|notification-worker\.log|notifications\.lock|script-task-probe\.(log|lock|request)|setup-webhook-job\.log|waveform-read\.log|setup-webhooks-(save|move)\.json|process-table\.json|tool-identity\.json' +
             '|web-activity\.stamp|runner-release\.request|runner-first-start\.json|background-task-turns\.json|runner-launch\.json|restore-report\.json|background-restore\.(json|log|lock|claim)|media-location-move\.json|changed-folder-scan\.lock|webhook-port-move\.lock|cli-viewer\.lock|online-presets\.lock' +
             '|port-changed\.json|webhook-saves-unconfirmed\.json|(loopback-relay|plain-http-visitor|refused-host-names|untrusted-proxy)\.json' +
-            '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock)' +
+            '|startup-issue\.txt|mercure-history\.db|earlier-hub-history\.txt|backup-run\.lock|restore\.lock|poster-fetch\.lock|library-draw\.lock|library-edit\.lock' +
+            '|folder-count-\d+\.lock|task-definitions-[0-9a-f]{12}\.ser)' +
             '(\.[A-Za-z0-9.-]+\.tmp|\.\d+)?|detached-spawn-[0-9a-f]{16}\.ps1'
         Own = @{
             background = 'runtimelog'; scheduler = 'runtimelog'; watcher = 'runtimelog'; 'task-worker' = 'runtimelog'
@@ -456,11 +457,14 @@ $TabularrDataKinds = @{
             updates = 'updates'; hls = 'hls'; caddy = 'caddy'; 'title-sorts' = 'sorts'; 'series-writers' = 'claims'
             'media-server-owed' = 'ledgers'; 'nfo-reads-owed' = 'ledgers'; 'watch-history-owed' = 'ledgers'; 'poster-saves-owed' = 'ledgers'
             'download-tickets-used' = 'ticketmarks'; 'metadata-provider-turns' = 'turns'
+            'scan-walks' = 'scanwalks'; 'shared-sets' = 'sharedsets'
             'address-check-receipts' = 'receipts'; 'waveform-locks' = 'waveformlocks'; 'waveform-reads' = 'waveformreads'
         }
     }
     runtimelog = @{ Files = '(background-runner|scheduler|library-watcher|worker-\d+)\.log(\.\d+)?' }
     waveformlocks = @{ Files = '\d+-\d+\.lock' }
+    scanwalks = @{ Files = '\d+\.json' }
+    sharedsets = @{ Files = 'folder-count-\d+\.lock' }
     waveformreads = @{ Files = '\.lock|\d+\.json' }
     live = @{ Files = 'job-\d+\.(log(\.1)?|watch|children\.log)' }
     hashes = @{ Files = '[0-9a-f]{40}(\.(lock|json))?(\.[A-Za-z0-9.]+\.tmp)?' }
@@ -478,7 +482,12 @@ $TabularrDataKinds = @{
     uploads = @{ Files = 'upload-[0-9a-f]{32}-\d+\.upload(\.complete)?' }
     texts = @{ Dirs = @(, @('\d+-\d+-\d+', 'text')) }
     text = @{ Files = '\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?' }
-    updates = @{ Files = 'Tabularr-[A-Za-z0-9._-]+-setup\.exe(\.part)?|setup\.log|setup-outcome-[A-Za-z0-9._-]+\.txt(\.new)?' }
+    updates = @{
+        Files = 'Tabularr-[A-Za-z0-9._-]+-setup\.exe(\.part)?|setup\.log|setup-outcome-[A-Za-z0-9._-]+\.txt(\.new)?'
+        Own = @{ tray = 'tray' }
+    }
+    # The request the service leaves for the tray icons, the claim of the tray that asks, and each tray's answer.
+    tray = @{ Files = 'request\.txt(\.new)?|claim-[0-9a-f]{32}\.txt|answer-[0-9a-f]{32}-\d+-S-[0-9-]+\.txt' }
     caddy = @{ Files = 'autosave\.json|instance\.uuid|last_clean\.json|mercure\.db(\.lock)?'; Own = @{ locks = 'caddylocks' } }
     caddylocks = @{ Files = '[A-Za-z0-9._-]+\.lock' }
 }

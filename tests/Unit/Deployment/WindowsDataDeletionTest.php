@@ -29,6 +29,7 @@ use App\Core\Lifecycle\StopRecord;
 use App\Core\Logging\LogOrigin;
 use App\ImageCache\PosterFetchLane;
 use App\Library\Libraries\Location\MediaLocationMoveJournal;
+use App\Library\Scanner\ScanWalkRecord;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
 use App\MediaTable\OnlinePresets\OnlinePresetTurn;
 use App\Notifications\NotificationSenderLock;
@@ -38,6 +39,7 @@ use App\Tools\Provisioning\ManagedToolPaths;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\ToolPackage;
+use App\Updates\WindowsTrayUpdate;
 use App\Web\PresetBrowser\LibraryDrawTurn;
 use App\Web\Security\ApiTokenFingerprint;
 use App\Web\Security\KnownBrowser;
@@ -113,6 +115,32 @@ final class WindowsDataDeletionTest extends TestCase
             $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . basename($model->download()->package->value) . '-' . $model->download()->sha256 . '.part', 'x');
         }
         $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . basename(OcrModels::directory()) . '-0a1b2c3d4e5f\\eng.traineddata', 'x');
+
+        self::assertSame([0, ''], $this->delete($root));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * The runtime files whose names no `FILE_NAME` constant holds go too: the folder count locks in
+     * the runtime folder and in its shared sets, the scan walk records, the cache of the task
+     * definitions, and the files the service and the tray icons trade an update through.
+     */
+    public function testTheLocksTheRecordsTheCacheAndTheTrayFilesOfTheRuntimeFolderGo(): void
+    {
+        $root = $this->folder('runtime-names') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $runtime = $root . '\\runtime';
+        $token = str_repeat('ab', 16);
+        $tray = $runtime . '\\updates\\' . WindowsTrayUpdate::FOLDER;
+        foreach ([
+            $runtime . '\\folder-count-71.lock', $runtime . '\\shared-sets\\folder-count-246.lock',
+            $runtime . '\\' . ScanWalkRecord::DIRECTORY . '\\4120.json',
+            $runtime . '\\task-definitions-45808be219ed.ser', $runtime . '\\task-definitions-45808be219ed.ser.0a1b2c3d.tmp',
+            $tray . '\\' . WindowsTrayUpdate::REQUEST, $tray . '\\' . WindowsTrayUpdate::REQUEST . '.new',
+            $tray . '\\claim-' . $token . '.txt', $tray . '\\answer-' . $token . '-1-S-1-5-21-1004336348-1177238915-682003330-1001.txt',
+        ] as $path) {
+            $this->file($path, 'x');
+        }
 
         self::assertSame([0, ''], $this->delete($root));
         self::assertDirectoryDoesNotExist($root);

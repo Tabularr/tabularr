@@ -1481,8 +1481,10 @@ All notable changes to this project are documented here. The format follows
 - **Deploy — Deleting the data on Windows leaves no tool folder.** When the uninstaller deleted
   Tabularr's data, it left the folders of the Dolby Vision tool, Tesseract and its language models,
   and the Speech Language Model, a download Tabularr kept to go on with later, and the folder of
-  any tool a later version adds. It now deletes every tool and download Tabularr put there, and
-  still leaves a folder Tabularr did not install.
+  any tool a later version adds. It also left four entries of the runtime folder: the locks of the
+  folder counts, the records of the scans under way, the saved list of tasks, and the folder the
+  service and the tray icon pass an update through. It now deletes every tool, download, and runtime
+  file Tabularr put there, and still leaves a folder Tabularr did not install.
 - **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
   second time while the first ran installed the same version again once the first had finished,
   which closed the window that had just opened again, and macOS could then ask whether to open
