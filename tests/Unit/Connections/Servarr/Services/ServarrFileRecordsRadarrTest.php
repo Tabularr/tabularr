@@ -151,7 +151,7 @@ final class ServarrFileRecordsRadarrTest extends TestCase
         $owed = match ($case) {
             'stated' => $this->written([self::MAIN => self::CUT, self::CUT => self::MAIN]),
             'assumed' => $this->written([self::MAIN => 'Movie (2010).mkv'], isLate: true),
-            default => [new OwedFileRecord(1, Radarr::FOLDER, Radarr::FOLDER . '/Movie (2010) - Third.mkv', Radarr::FOLDER . '/' . self::CUT, RenamedFilePlace::Named, 5, Radarr::MOVIE, ['size' => 1, 'mtime' => 1, 'inode' => 1], null), ...$this->written([self::CUT => 'Movie (2010) - Fourth.mkv'])],
+            default => [new OwedFileRecord(1, Radarr::FOLDER, Radarr::FOLDER . '/Movie (2010) - Third.mkv', Radarr::FOLDER . '/' . self::CUT, RenamedFilePlace::Named, 5, Radarr::MOVIE, ['size' => 1, 'mtime' => 1, 'inode' => 1], null, former: $this->records()->read(Radarr::FOLDER)->getValue()->at(Radarr::FOLDER . '/' . self::CUT)), ...$this->written([self::CUT => 'Movie (2010).mkv'])],
         };
         if ($case === 'assumed') {
             $this->radarr->scan(['Movie (2010).mkv', self::CUT]);

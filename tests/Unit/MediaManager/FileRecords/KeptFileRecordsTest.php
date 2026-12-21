@@ -543,9 +543,9 @@ final class KeptFileRecordsTest extends TestCase
      */
     public function testEveryFileOfASeasonFolderIsWrittenDownFromTheDiskWhenTheMediaManagerDoesNotAnswer(): void
     {
-        mkdir($this->title . '/Season 1/Extras', 0o777, true);
-        $one = $this->file('Season 1/E01.mkv', 1);
-        $extra = $this->file('Season 1/Extras/Behind the Scenes.mkv');
+        mkdir($this->title . '/Season 1/Disc 1', 0o777, true);
+        $one = $this->file('Season 1/Disc 1/E01.mkv', 1);
+        $extra = $this->file('Season 1/Behind the Scenes.mkv');
         $this->manager->silent = 'Lab Sonarr did not answer';
         $this->satellites = self::createStub(MediaManagerSatelliteRepository::class);
         $this->satellites->method('findMediaFileIdByPath')->willReturnCallback(static fn(string $path): Result => Result::successWithInt($path === $one ? 31 : 0));
@@ -557,7 +557,7 @@ final class KeptFileRecordsTest extends TestCase
 
         $written = array_map(static fn(OwedFileRecord $row): array => [$row->oldPath, $row->newPath], $this->owed->repository->all()->getValue());
         usort($written, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
-        self::assertSame([[$one, $this->title . '/Season 01/E01.mkv']], $written, 'a file whose record nobody read either is left out');
+        self::assertSame([[$one, $this->title . '/Season 01/Disc 1/E01.mkv']], $written, 'a file in a folder below is found, and one whose record nobody read either is left out');
         self::assertFileExists($extra);
     }
 
