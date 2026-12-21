@@ -1487,9 +1487,10 @@ All notable changes to this project are documented here. The format follows
   shows each file it finished with that file's own result, the file it was working on as "Canceled
   while the run was working on it", and the files it never reached as "Not reached before the run was
   canceled", and its counts add up to its files. A finished file of a run that checks files quickly,
-  such as Check Video Integrity, read "Not reached before the run was canceled" before. A run whose
-  worker ended without a cancel keeps every result it wrote, and a run writes the results of its
-  quick files at least once a second. Runs from before the update read as they did.
+  such as Check Video Integrity, read "Not reached before the run was canceled" before. A run started
+  on the command line keeps them too when Cancel on the Tasks page stops it. A run whose worker ended
+  without a cancel keeps every result it wrote, and a run writes the results of its quick files at
+  least once a second. Runs from before the update read as they did.
 - **Tasks — A run that a stop of Tabularr's service ends reads as stopped.** When the service was
   stopped on Linux while a task ran, as a package update stops it, the run could read "The task
   stopped unexpectedly. Its worker process is no longer running." and the files it never reached as
