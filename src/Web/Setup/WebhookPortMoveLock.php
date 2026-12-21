@@ -22,7 +22,7 @@ use App\Core\Files\PrivateDataFile;
 final readonly class WebhookPortMoveLock
 {
     /** The file name inside the runtime folder. */
-    public const string FILE_NAME = 'webhook-port-move.lock';
+    public const string FILE_NAME = AppDataRoot::WEBHOOK_PORT_MOVE_LOCK;
 
     public function __construct(private string $path) {}
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
+
 /**
  * The file in the runtime directory that says this data root has opened a main database before.
  *
@@ -14,7 +16,7 @@ namespace App\Core\Database;
 final readonly class DatabaseOpenedRecord
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'database-opened';
+    public const string FILE_NAME = AppDataRoot::DATABASE_OPENED;
 
     public function __construct(private string $path) {}
 

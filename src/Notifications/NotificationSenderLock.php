@@ -17,7 +17,7 @@ use App\Config\AppDataRoot;
  */
 class NotificationSenderLock
 {
-    public const string FILE_NAME = 'notifications.lock';
+    public const string FILE_NAME = AppDataRoot::NOTIFICATIONS_LOCK;
 
     /** @var resource|null Held while this process is the sender. */
     private $handle = null;

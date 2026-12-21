@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -20,7 +21,7 @@ use App\Core\Utils\Json;
 final readonly class RefusedHostNames
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'refused-host-names.json';
+    public const string FILE_NAME = AppDataRoot::REFUSED_HOST_NAMES;
 
     public function __construct(
         private string $path,

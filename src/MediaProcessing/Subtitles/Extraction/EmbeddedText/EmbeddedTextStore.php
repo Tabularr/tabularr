@@ -22,12 +22,12 @@ use App\Core\Utils\StoredJsonProblem;
  */
 final class EmbeddedTextStore
 {
-    public const string DIRECTORY_NAME = 'embedded-text';
+    public const string DIRECTORY_NAME = AppDataRoot::EMBEDDED_TEXT_FOLDER;
 
     private const string MANIFEST_FILE = 'manifest.json';
     private const string REQUEST_FILE = 'request.json';
     private const string FAILURE_FILE = 'failure.json';
-    private const string LOCK_FILE = '.lock';
+    private const string LOCK_FILE = AppDataRoot::LOCK_SUFFIX;
 
     /** @param string $root The cache directory. Empty means `<runtime>/embedded-text`, and tests pass their own. */
     public function __construct(

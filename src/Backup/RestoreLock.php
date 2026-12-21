@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Config\AppDataRoot;
 use App\Core\Files\PrivateDataFile;
 
 /**
@@ -16,7 +17,7 @@ use App\Core\Files\PrivateDataFile;
 final readonly class RestoreLock
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'restore.lock';
+    public const string FILE_NAME = AppDataRoot::RESTORE_LOCK;
 
     public function __construct(private string $path) {}
 

@@ -40,12 +40,12 @@ final class ManagedToolPaths
      * from an installer checkbox, a button and a command line without coordinating between
      * them.
      */
-    public const string MARKER_FILE = '.installed.json';
+    public const string MARKER_FILE = AppDataRoot::TOOL_RECORD_FILE;
 
     /** The root of every managed tool install. */
     public static function root(): string
     {
-        return AppDataRoot::resolve() . DIRECTORY_SEPARATOR . 'tools';
+        return AppDataRoot::resolve() . DIRECTORY_SEPARATOR . AppDataRoot::TOOLS_FOLDER;
     }
 
     /** The activated directory for one package. */
@@ -63,13 +63,13 @@ final class ManagedToolPaths
     /** The parent of all in-flight extractions. */
     public static function stagingRoot(): string
     {
-        return self::root() . DIRECTORY_SEPARATOR . '.staging';
+        return self::root() . DIRECTORY_SEPARATOR . AppDataRoot::TOOL_STAGING_FOLDER;
     }
 
     /** Where {@see UnfinishedDownloads} keeps what an install has not finished yet. */
     public static function downloadsRoot(): string
     {
-        return self::root() . DIRECTORY_SEPARATOR . '.downloads';
+        return self::root() . DIRECTORY_SEPARATOR . AppDataRoot::TOOL_DOWNLOADS_FOLDER;
     }
 
     /**

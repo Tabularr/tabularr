@@ -23,7 +23,7 @@ use App\Core\Utils\Json;
 class RunnerLaunchRecord
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'runner-launch.json';
+    public const string FILE_NAME = AppDataRoot::RUNNER_LAUNCH;
 
     /** How much of the end of the runner's log is read for the reason a start failed. */
     private const int LOG_TAIL_BYTES = 16384;

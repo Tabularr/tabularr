@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\PlexProvider;
 
+use App\Config\AppDataRoot;
 use App\Core\Net\ThisMachineNames;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
@@ -23,7 +24,7 @@ use App\Core\Utils\MonotonicClock;
  */
 final class PlexProviderHostAddresses
 {
-    public const string FILE_NAME = 'plex-provider-hosts.json';
+    public const string FILE_NAME = AppDataRoot::PLEX_PROVIDER_HOSTS;
 
     /** How long one reading of the file is used before the file is read again. */
     private const float READ_SECONDS = 5.0;

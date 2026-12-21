@@ -40,7 +40,7 @@ final class JobChildLog
 
     public function path(int $jobId): string
     {
-        return ($this->directory ??= AppDataRoot::runtimeDir() . '/live') . '/' . self::fileName($jobId);
+        return ($this->directory ??= AppDataRoot::runtimeDir() . '/' . AppDataRoot::LIVE_LOGS_FOLDER) . '/' . self::fileName($jobId);
     }
 
     /** The file's name in the live directory, which {@see LiveLogSink::end()} removes with the rest. */

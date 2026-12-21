@@ -290,7 +290,7 @@ final class DatabaseDirectoryPreflight
         $global = is_array($document['global_config'] ?? null) ? $document['global_config'] : [];
         $configured = is_string($global['db_dir'] ?? null) ? trim($global['db_dir']) : '';
 
-        return $configured !== '' ? $configured : AppDataRoot::resolve() . '/databases';
+        return $configured !== '' ? $configured : AppDataRoot::resolve() . '/' . AppDataRoot::DATABASES_FOLDER;
     }
 
     /**

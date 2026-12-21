@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
 use App\Core\Database\Migration\MigrationLock;
 use App\Core\Database\Migration\RuntimeSchemaMigrator;
 use App\Core\Logging\LogCategory;
@@ -46,7 +47,7 @@ use App\Core\Models\Result;
  */
 class RuntimeDatabase
 {
-    public const string DB_FILE_NAME = 'runtime.db';
+    public const string DB_FILE_NAME = AppDataRoot::RUNTIME_DATABASE;
 
     public const string SCHEMA_ALIAS = 'runtime';
 

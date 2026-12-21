@@ -35,7 +35,7 @@ class NotificationSenderLauncher
     public const string SCRIPT_NAME = 'notification-worker';
 
     /** The sender's raw stdout, under the runtime directory, capped by the log housekeeping. */
-    public const string LOG_FILE = 'notification-worker.log';
+    public const string LOG_FILE = AppDataRoot::NOTIFICATION_WORKER_LOG;
 
     public function __construct(
         private readonly NotificationSenderLock $lock,

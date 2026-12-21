@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Files;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Json;
 use App\Core\Utils\ProcessUtils;
 
@@ -29,7 +30,7 @@ use App\Core\Utils\ProcessUtils;
 class SilentShares
 {
     /** The folder under the data root's runtime directory that holds the records. */
-    public const string DIRECTORY = 'silent-shares';
+    public const string DIRECTORY = AppDataRoot::SILENT_SHARES_FOLDER;
 
     /**
      * @param string $directory Where the records live, under the data root's runtime directory.

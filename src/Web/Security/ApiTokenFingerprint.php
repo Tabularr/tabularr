@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
+
 /**
  * The fingerprint a refused API token is counted by, which lets {@see LoginRateLimiter} refuse
  * one stale token without refusing every other caller at its address.
@@ -17,7 +19,7 @@ namespace App\Web\Security;
 class ApiTokenFingerprint
 {
     /** The file name of the key under the runtime directory. */
-    public const string KEY_FILE = 'api-token-fingerprint.key';
+    public const string KEY_FILE = AppDataRoot::API_TOKEN_FINGERPRINT_KEY;
 
     /** What a token's bucket in `login_attempts` starts with, so it never reads as an address. */
     public const string BUCKET_PREFIX = 'token:';

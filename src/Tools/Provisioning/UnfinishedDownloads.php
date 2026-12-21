@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Files\FolderListing;
 use App\Core\Models\LogLevel;
@@ -28,7 +29,7 @@ use App\Core\Utils\CountFormatter;
  */
 final class UnfinishedDownloads
 {
-    private const string LOCK_FILE = '.lock';
+    private const string LOCK_FILE = AppDataRoot::LOCK_SUFFIX;
 
     private const string PART = '.part';
 

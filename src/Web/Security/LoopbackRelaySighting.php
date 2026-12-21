@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
 
@@ -19,7 +20,7 @@ use App\Core\Utils\Json;
 final readonly class LoopbackRelaySighting
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'loopback-relay.json';
+    public const string FILE_NAME = AppDataRoot::LOOPBACK_RELAY;
 
     public function __construct(
         private string $path,

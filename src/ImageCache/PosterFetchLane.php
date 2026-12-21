@@ -18,7 +18,7 @@ use App\Config\AppDataRoot;
 class PosterFetchLane
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'poster-fetch.lock';
+    public const string FILE_NAME = AppDataRoot::POSTER_FETCH_LOCK;
 
     public function __construct(private readonly string $path) {}
 

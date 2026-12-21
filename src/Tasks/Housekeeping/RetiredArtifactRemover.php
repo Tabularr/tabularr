@@ -42,10 +42,10 @@ use Closure;
 class RetiredArtifactRemover
 {
     /** Directories under the runtime root that belonged to retired processes. */
-    private const array RETIRED_RUNTIME_DIRS = ['scheduler', 'watcher'];
+    private const array RETIRED_RUNTIME_DIRS = [AppDataRoot::RETIRED_SCHEDULER_FOLDER, AppDataRoot::RETIRED_WATCHER_FOLDER];
 
     /** Per-script logs of retired processes, relative to the log directory. */
-    private const array RETIRED_LOGS = ['scheduler.log', 'library-watcher.log'];
+    private const array RETIRED_LOGS = AppDataRoot::RETIRED_LOGS;
 
     /** @var Closure(): int */
     private readonly Closure $now;

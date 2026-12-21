@@ -92,7 +92,7 @@ class MigrationRunnerLauncher
         if (!is_dir($runtimeDir) && !@mkdir($runtimeDir, 0o775, true) && !is_dir($runtimeDir)) {
             return Result::fileSystemFailure('Cannot create runtime directory: ' . LogText::path($runtimeDir))->withCategory(LogCategory::forClass(self::class));
         }
-        $logFile = $runtimeDir . DIRECTORY_SEPARATOR . 'migrate.log';
+        $logFile = $runtimeDir . DIRECTORY_SEPARATOR . AppDataRoot::MIGRATE_LOG;
 
         $this->logger->info('Starting the database migration runner.', LogCategory::forClass(self::class));
 

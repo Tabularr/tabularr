@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Config\AppDataRoot;
+
 /**
  * The two places that write the webhooks Setup adds in Sonarr, Radarr, Lidarr, and Bazarr, each of
  * which runs one background job for each app, so no request waits for an app.
@@ -19,6 +21,6 @@ enum SetupWebhookJobKind: string
     /** The file of the runtime folder that holds the record of this kind's last run. */
     public function fileName(): string
     {
-        return 'setup-webhooks-' . $this->value . '.json';
+        return AppDataRoot::name(AppDataRoot::SETUP_WEBHOOK_JOB_FILE, $this->value);
     }
 }

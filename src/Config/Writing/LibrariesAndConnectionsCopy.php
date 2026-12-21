@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Config\Writing;
 
+use App\Config\AppDataRoot;
 use App\Config\Config;
 use App\Connections\Registry\StoredLibrariesAndConnections;
 use App\Core\Files\FolderListing;
@@ -35,7 +36,7 @@ use App\Core\Utils\Json;
  */
 final class LibrariesAndConnectionsCopy
 {
-    public const string FILE_NAME = 'libraries-and-connections.json';
+    public const string FILE_NAME = AppDataRoot::LIBRARIES_AND_CONNECTIONS_FILE;
 
     /** The copy's own format, which a later version that changes the shape raises. */
     public const int FORMAT = 1;

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -31,7 +32,7 @@ use Closure;
 class BackgroundTaskTurns
 {
     /** The file's name under the data root's runtime directory. */
-    public const string FILE_NAME = 'background-task-turns.json';
+    public const string FILE_NAME = AppDataRoot::BACKGROUND_TASK_TURNS;
 
     /**
      * @param string $path Where the file lives, under the data root's runtime directory.

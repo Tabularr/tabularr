@@ -1493,6 +1493,13 @@ All notable changes to this project are documented here. The format follows
   folder counts, the records of the scans under way, the saved list of tasks, and the folder the
   service and the tray icon pass an update through. It now deletes every tool, download, and runtime
   file Tabularr put there, and still leaves a folder Tabularr did not install.
+- **Deploy — Deleting the data on Windows leaves no file Tabularr wrote.** The uninstaller left the
+  pages' read markers and the records of shares that refused a scan in the runtime folder, the sound
+  a spoken language check had cut out when it stopped, and the notes of what Tabularr wrote to each
+  media server in the watch history folder. Every name Tabularr writes in its data folder now comes
+  from one list, which the uninstaller deletes by. Its data page, its other messages, and the removal
+  messages of the Linux packages and Homebrew now say that the tools Tabularr downloaded go with the
+  database, the settings, and the logs.
 - **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
   second time while the first ran installed the same version again once the first had finished,
   which closed the window that had just opened again, and macOS could then ask whether to open

@@ -1,0 +1,186 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Config;
+
+use App\Config\AppDataRoot;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+use Tests\Support\ReadsFolders;
+
+/**
+ * The list of the data root's names, {@see AppDataRoot::NAMES}, holds every name a writer gives a
+ * file or a folder there, and every writer takes its name from it.
+ *
+ * Deleting the data deletes only the names the list holds, so a writer whose name is not in it
+ * leaves its file behind. A writer that builds a path in the data root from a name of its own fails
+ * here, and so does a name constant of AppDataRoot that the list leaves out.
+ */
+#[ReadsFolders('src', 'bin', 'web')]
+final class DataRootNamesTest extends TestCase
+{
+    /** The folder getters of AppDataRoot whose paths are in the data root. */
+    private const string DATA_ROOT_FOLDERS = 'resolve|runtimeDir|tasksDir|scriptsDir|supportExportDir|exportsDir|libraryListDir|watchHistoryDir';
+
+    /** The public constants of AppDataRoot that name no file or folder Tabularr writes in the data root. */
+    private const array NOT_NAMES = ['ENV_VAR', 'FOLDER_NAME', 'MACOS_HOME_PATH'];
+
+    public function testEveryNameConstantIsInTheList(): void
+    {
+        $missing = [];
+        foreach ((new \ReflectionClass(AppDataRoot::class))->getReflectionConstants(\ReflectionClassConstant::IS_PUBLIC) as $constant) {
+            $value = $constant->getValue();
+            if (!is_string($value) || in_array($constant->getName(), self::NOT_NAMES, true)) {
+                continue;
+            }
+            if (!$this->listHolds($value)) {
+                $missing[] = $constant->getName() . ' (' . $value . ')';
+            }
+        }
+
+        self::assertSame([], $missing, 'Add each name to the kind of the folder it is written in, in AppDataRoot::NAMES.');
+    }
+
+    /**
+     * A path built from a data root folder of AppDataRoot takes the name it adds from the list, as a
+     * constant of AppDataRoot or of a writer whose constant is one of AppDataRoot's.
+     */
+    public function testEveryWriterTakesItsNameFromTheList(): void
+    {
+        $root = dirname(__DIR__, 3);
+        $wrong = [];
+        foreach (['src', 'bin', 'web'] as $folder) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $folder, \FilesystemIterator::SKIP_DOTS)) as $file) {
+                if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $relative = $folder . '/' . str_replace('\\', '/', substr($file->getPathname(), strlen($root . '/' . $folder) + 1));
+                $source = (string) file_get_contents($file->getPathname());
+                if ($relative !== 'src/Config/AppDataRoot.php') {
+                    foreach (self::namesAdded($source) as $name) {
+                        $wrong[] = $relative . ': ' . $name;
+                    }
+                }
+            }
+        }
+
+        self::assertSame([], $wrong, 'Take the name from a constant of AppDataRoot, and add it to AppDataRoot::NAMES.');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function filledNames(): iterable
+    {
+        yield 'a counted lock' => [AppDataRoot::FOLDER_COUNT_LOCK, 'folder-count-7.lock'];
+        yield 'two hashes' => [AppDataRoot::WATCH_HISTORY_WRITTEN, 'written-0123456789abcdef-fedcba9876543210.jsonl'];
+        yield 'a name without parts' => [AppDataRoot::POWER_INTENT, 'power-intent'];
+    }
+
+    #[DataProvider('filledNames')]
+    public function testANameFillsThePartsInBracesInTurn(string $pattern, string $expected): void
+    {
+        $parts = match ($pattern) {
+            AppDataRoot::FOLDER_COUNT_LOCK => [7],
+            AppDataRoot::WATCH_HISTORY_WRITTEN => ['0123456789abcdef', 'fedcba9876543210'],
+            default => [],
+        };
+
+        self::assertSame($expected, AppDataRoot::name($pattern, ...$parts));
+        self::assertMatchesRegularExpression('~^' . AppDataRoot::regexOf($pattern) . '$~', $expected);
+    }
+
+    /** @return iterable<string, array{string, string, bool}> */
+    public static function patterns(): iterable
+    {
+        yield 'an optional part left out' => ['config.json[.lock|.{number}.tmp]', 'config.json', true];
+        yield 'an optional part taken' => ['config.json[.lock|.{number}.tmp]', 'config.json.4120.tmp', true];
+        yield 'another ending' => ['config.json[.lock|.{number}.tmp]', 'config.json.mine', false];
+        yield 'a count of digits' => ['{number:1-12}.{hex:32}', '1796275918.' . str_repeat('ab', 16), true];
+        yield 'too many digits' => ['{number:1-12}.{hex:32}', '1234567890123.' . str_repeat('ab', 16), false];
+        yield 'a plain square bracket' => ['.{any}_[audio_]track{number}_\[{any}\].{alnum}', '.Show - S01E01_track2_[eng].srt', true];
+        yield 'a dot is a dot' => ['tabularr.db', 'tabularrxdb', false];
+    }
+
+    #[DataProvider('patterns')]
+    public function testAPatternMatchesWhatItNames(string $pattern, string $name, bool $matches): void
+    {
+        self::assertSame($matches, preg_match('~^' . AppDataRoot::regexOf($pattern) . '$~', $name) === 1);
+    }
+
+    /** Whether a name, or a pattern given as one, is a file or a folder of a kind in the list, or a sibling a writer adds. */
+    private function listHolds(string $name): bool
+    {
+        foreach (AppDataRoot::NAMES as $rule) {
+            foreach ([...$rule['files'] ?? [], ...$rule['siblings'] ?? [], ...array_keys($rule['folders'] ?? [])] as $pattern) {
+                if ($pattern === $name || str_contains($pattern, $name) || preg_match('~^' . AppDataRoot::regexOf($pattern) . '$~', $name) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The names a file adds to a data root folder of AppDataRoot as text of its own, which no
+     * constant of AppDataRoot holds.
+     *
+     * @return list<string>
+     */
+    private static function namesAdded(string $source): array
+    {
+        preg_match_all(
+            "~AppDataRoot::(?:" . self::DATA_ROOT_FOLDERS . ")\(\)\s*\.\s*(?:(?:DIRECTORY_SEPARATOR|'/')\s*\.\s*)?(?:'/?([A-Za-z0-9._-][^']*)'|((?:\\\\?[A-Za-z_][A-Za-z0-9_\\\\]*|self|static)::[A-Z][A-Z0-9_]*))~",
+            $source,
+            $matches,
+            PREG_SET_ORDER,
+        );
+        $names = [];
+        foreach ($matches as $match) {
+            if (($match[1] ?? '') !== '') {
+                $names[] = "'" . $match[1] . "'";
+            } elseif (isset($match[2]) && !str_starts_with($match[2], 'AppDataRoot::') && !self::takenFromTheList($source, $match[2])) {
+                $names[] = $match[2];
+            }
+        }
+
+        return $names;
+    }
+
+    /** Whether a constant a file names is declared, in that file, from a constant of AppDataRoot. */
+    private static function takenFromTheList(string $source, string $constant): bool
+    {
+        $name = substr($constant, (int) strrpos($constant, ':') + 1);
+
+        return preg_match('~const string ' . $name . ' = AppDataRoot::[A-Z][A-Z0-9_]*;~', $source) === 1
+            || (!str_starts_with($constant, 'self::') && !str_starts_with($constant, 'static::') && self::declaredFromTheList(self::fullName($source, $constant)));
+    }
+
+    /** A constant's class by its full name, through the file's own `use` lines. */
+    private static function fullName(string $source, string $constant): string
+    {
+        $constant = ltrim($constant, '\\');
+        $short = strstr($constant, '::', true);
+        if ($short === false || str_contains($short, '\\')) {
+            return $constant;
+        }
+        if (preg_match('~^use ([A-Za-z0-9_\\\\]+\\\\' . $short . ');$~m', $source, $use) === 1) {
+            return $use[1] . substr($constant, strlen($short));
+        }
+        preg_match('~^namespace ([A-Za-z0-9_\\\\]+);$~m', $source, $namespace);
+
+        return ($namespace[1] ?? '') . '\\' . $constant;
+    }
+
+    /** Whether a constant of another class is declared from a constant of AppDataRoot. */
+    private static function declaredFromTheList(string $constant): bool
+    {
+        [$class, $name] = explode('::', ltrim($constant, '\\'), 2);
+        if (!str_contains($class, '\\')) {
+            return false;
+        }
+        $file = dirname(__DIR__, 3) . '/src/' . str_replace('\\', '/', substr($class, strlen('App\\'))) . '.php';
+
+        return is_file($file) && preg_match('~const string ' . $name . ' = AppDataRoot::[A-Z][A-Z0-9_]*;~', (string) file_get_contents($file)) === 1;
+    }
+}

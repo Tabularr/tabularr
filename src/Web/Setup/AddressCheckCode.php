@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Setup;
 
+use App\Config\AppDataRoot;
 use App\Web\Security\RuntimeKeyFile;
 
 /**
@@ -21,10 +22,10 @@ use App\Web\Security\RuntimeKeyFile;
 class AddressCheckCode
 {
     /** The file name of the signing key under the runtime directory. */
-    public const string KEY_FILE = 'address-check.key';
+    public const string KEY_FILE = AppDataRoot::ADDRESS_CHECK_KEY;
 
     /** The folder beside the key that holds a receipt for each code the hook accepted. */
-    public const string RECEIPT_DIR = 'address-check-receipts';
+    public const string RECEIPT_DIR = AppDataRoot::ADDRESS_CHECK_RECEIPTS_FOLDER;
 
     /** How long a code is accepted, in seconds. */
     public const int LIFETIME_SECONDS = 300;

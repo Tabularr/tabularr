@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Background;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -38,7 +39,7 @@ use App\Core\Utils\MonotonicClock;
 final class RunnerStartupWait
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'runner-first-start.json';
+    public const string FILE_NAME = AppDataRoot::RUNNER_FIRST_START;
 
     /** The first start this process recorded or read for its launch, on the monotonic clock. */
     private ?float $firstStart = null;
