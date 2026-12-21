@@ -159,16 +159,33 @@ power keeps both. The sidecars that follow the file, as the sidecar row the task
 them, go into the list in the same write, before the file's move, so a run stopped after a file and its
 subtitle moved leaves Undo knowing both, even where Replace Special Characters cleaned the subtitle's own
 ending and its old name cannot be read from the new one. A sidecar that did not move leaves the list again
-once the file's step ends. A task that knows where its files go before it works on them, as Move Files and Undo
-Move know from their plan, takes `WritesMovesAheadInterface` and says so through `movesAheadOf()`. The
-batch processor then has it write down the moves of the next files together before the first of them
-moves, `SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC` files at a time and never part of a batch: the
+once the file's step ends. Rename Files, Rename from Template, and Rename
+to Episode Order write their list themselves and their sidecars the same way, each sidecar before its
+file's move and in the same write, and the files of a trade of names go into the list with their sidecars
+before the first of them is renamed. A sidecar Sonarr or Radarr renames for Rename Files in Media Manager
+goes into the list by the name its row expects, and a name of Sonarr's own format replaces it once the
+file's step finds it. Every run whose Undo puts files back writes down before its first file whether it
+asks connections to rescan, Scan Requests included, because a run that took the choice from its option
+tiers stores it nowhere else, so its Undo asks the same servers as the run did.
+
+A task that knows where its files go before it works on them takes `WritesMovesAheadInterface` and says so
+through `movesAheadOf()`: Move Files and Undo Move from their plan, Import Files from the plan of a moving
+import, and Rename Subtitle Files from the plan of its dialog. The batch processor then has it write down
+the moves of the next files together before the first of them moves, `SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC` files at a time and never part of a batch: the
 title folders the media servers are owed for, the Sonarr and Radarr records, and the list for Undo, with
 one sync of each where each file took two. Each file's own step then writes only what differs, as for a
 file that got another name at its new folder, whose earlier move and record go. A move written down that
 its file did not make leaves the list before the next files are written down and at the end of the run,
 and a run killed in the middle leaves it to the next start, which finds the file at its old path, as it
-finds one whose move was written down right before a kill.
+finds one whose move was written down right before a kill. Rename Files in Media Manager makes its plan
+for each title from what Sonarr or Radarr suggests, so it writes the moves of a title's files down the
+same way at the end of its `beforeBatch()`, through `writeMovesAheadOfBatch()` and its own
+`movesAheadOf()`, and the batch takes the moves it did not make out at its end. The other rename tasks
+find each new name in the file's own step and write each move as it comes: Rename from Template renders
+the name from the file's MediaInfo, which may wait for its Detailed MediaInfo, Rename from MediaInfo reads
+it, Shorten Long Paths for Windows fits it to the names its folder holds then, Replace Special Characters
+in Filenames and Move Episodes into Season Folders work it out from the file and its folder, and Set
+Languages of Undetermined Subtitle Files reads the language from the subtitle itself.
 
 A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
 folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library

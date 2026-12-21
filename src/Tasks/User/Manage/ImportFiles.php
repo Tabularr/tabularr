@@ -26,6 +26,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReportDetail;
@@ -125,7 +126,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     acceptsOutsideLibraryPaths: true,
     movesFiles: true,
 )]
-class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface
+class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, WritesMovesAheadInterface
 {
     #[SkipReason(when: 'The run\'s import list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -250,6 +251,50 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
             $this->fileTransfer->putBackSetAsideSource($path, $this->transferOptions('import-move', $path, preserveMtime: true))
                 ->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /**
+     * Where each file of a moving import goes, by its plan entry with the name fitted as its step fits it,
+     * for the moves a batch writes down before its first file moves. A copying import moves nothing. A link,
+     * a file not on the disk, and one whose destination holds a file, as a stopped move's copy, are left to
+     * their own step, which writes what it moves as it moves it, and a move the step does not make leaves
+     * the list again.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof ImportPlan || !$plan->isMove()) {
+            return [];
+        }
+        $destinations = ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan);
+        $moves = [];
+        foreach ($paths as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            if (!$entry instanceof ImportEntry || PathNormalizer::equalsOnDisk($path, $entry->newPath)) {
+                continue;
+            }
+            $fitted = $this->namePlanner->fit($entry->newPath, $destinations, $path);
+            if ($fitted->isFailure() || is_link(WindowsLongPath::forPhp($path)) || !is_file(WindowsLongPath::forPhp($path)) || file_exists(WindowsLongPath::forPhp($fitted->getValue()))) {
+                continue;
+            }
+            $moves[$path] = $fitted->getValue();
+        }
+
+        return $moves;
+    }
+
+    /** A file that comes from another library keeps what its media manager records for it, as its own step writes it. */
+    #[\Override]
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        return $this->fileRecords->keep($moves, RenamedFilePlace::Held);
+    }
+
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead($moves);
     }
 
     #[\Override]

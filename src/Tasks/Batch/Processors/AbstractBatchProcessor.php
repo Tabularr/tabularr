@@ -108,6 +108,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     /** @var array<string, list<array{string, string, string}>> The old and the new path of each sidecar whose move {@see writeMovesForUndo()} wrote down before its video moved, with the video's new path, by the video's normalized old path. */
     private array $writtenSidecars = [];
 
+    /** Whether the batch in work wrote its moves down ahead itself, see {@see writeMovesAheadOfBatch()}, so its end takes out the moves it did not make. */
+    private bool $batchWroteAhead = false;
+
     /** The run's results, which {@see settleMovesAhead()} takes the moves its files did not make out of between two batches. */
     private ?TaskResultRecorder $aheadRecorder = null;
 
@@ -170,6 +173,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $this->beforeBatch($batch);
         if (!$batch->shouldContinueBatch()) {
             $this->logger->debug('processBatch: batch stopped after beforeBatch', LogCategory::forClass(self::class));
+            $this->settleBatchAhead();
             return;
         }
 
@@ -410,8 +414,37 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             $this->processItemCleanup($taskRunFile);
         }
 
+        $this->settleBatchAhead();
         $this->afterBatch($batch);
         $this->currentBatch = null;
+    }
+
+    /**
+     * Writes down the moves of the batch's files before the first of them moves, for a task whose plan of its
+     * renames is made for each batch, as Rename Files in Media Manager makes it from what Sonarr or Radarr
+     * suggests for a title, through {@see writeMovesAhead()} and the task's own {@see movesAheadOf()}. A task
+     * whose run has its plan from its start takes {@see \App\Tasks\Batch\Contracts\WritesMovesAheadInterface}
+     * instead, whose batches the batch processor writes down. The moves the batch's files did not make leave
+     * the list when the batch ends.
+     */
+    protected function writeMovesAheadOfBatch(BatchContext $batch): void
+    {
+        $recorder = $this->getResultRecorder();
+        if ($recorder === null || $this instanceof \App\Tasks\Batch\Contracts\WritesMovesAheadInterface) {
+            return;
+        }
+        $this->writeMovesAhead(array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles())), $recorder)
+            ->log($this->resultHandler, __METHOD__);
+        $this->batchWroteAhead = true;
+    }
+
+    /** Takes out of the list each move {@see writeMovesAheadOfBatch()} wrote down that its file did not make. */
+    private function settleBatchAhead(): void
+    {
+        if ($this->batchWroteAhead) {
+            $this->batchWroteAhead = false;
+            $this->settleMovesAhead();
+        }
     }
 
     /**

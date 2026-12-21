@@ -321,6 +321,49 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             $this->partGroups($files),
         );
         $this->takeTurns($batch, $files);
+        $this->writeMovesAheadOfBatch($batch);
+    }
+
+    /**
+     * The new path of each file of the batch that the run renames on its own, in Sonarr or Radarr or in the
+     * app, as the batch's plan says, for the moves the batch writes down before the first of them. A file
+     * of a ring is in the list of its trade, and a file that keeps its name, is skipped, or whose new name
+     * another file has is left to its own step, which writes nothing for it.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        $moves = [];
+        foreach ($paths as $path) {
+            $planned = $this->planned[$path] ?? null;
+            if ($planned === null || !$planned->isMade() || $planned->kept !== null || $planned->rename->skipReason !== null
+                || $planned->fitted?->isFailure() === true || $planned->rename->newPath === $planned->rename->oldPath
+                || isset($this->rings[$path]) || $this->isNameTaken($planned->rename)) {
+                continue;
+            }
+            $moves[$path] = $planned->rename->newPath;
+        }
+
+        return $moves;
+    }
+
+    /** What Sonarr and Radarr record for each file the app renames itself, as its own step keeps it. */
+    #[\Override]
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        $byApp = array_filter($moves, fn(string $newPath, string $oldPath): bool => $this->planned[$oldPath]->byApp ?? false, ARRAY_FILTER_USE_BOTH);
+
+        return $byApp === [] ? null : $this->fileRecords->keep($byApp, RenamedFilePlace::Held);
+    }
+
+    /**
+     * The title folders of the files the app renames itself, for the media servers. A rename Sonarr or
+     * Radarr makes is told as each one is asked for, because Tabularr asks the media manager about none.
+     */
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead(array_values(array_filter($moves, fn(array $move): bool => $this->planned[$move[0]]->byApp ?? false)));
     }
 
     /**

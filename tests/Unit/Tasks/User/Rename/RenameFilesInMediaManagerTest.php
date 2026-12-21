@@ -86,6 +86,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
     /** @var ?list<array<array-key, mixed>> The run's list for Undo, in the order it was written, when the run writes one. */
     private ?array $undoList = null;
 
+    /** How many writes of {@see $undoList} were synced to the disk. */
+    private int $undoSyncs = 0;
+
     private string $titlePath = '';
     private ServarrContext $context;
     private ServarrProcessor&Stub $servarrProcessor;
@@ -368,9 +371,43 @@ final class RenameFilesInMediaManagerTest extends TestCase
     }
 
     /**
+     * The run plans a title's renames from what Sonarr suggests before the first of them, so it writes the
+     * moves of the title's files down with one sync before Sonarr is asked to rename any, which a worker
+     * killed at any point then leaves in the list for Undo, and each file's own step writes no move again.
+     */
+    public function testATitlesRenamesAreWrittenDownWithOneSyncBeforeTheFirstIsAsked(): void
+    {
+        $one = $this->episode('E01 Old.mkv');
+        $two = $this->episode('E02 Old.mkv');
+        $plan = [
+            $one->getRealPath() => MediaManagerFileRename::rename(1329, $one->getRealPath(), $this->titlePath . '/Season 01/E01 New.mkv'),
+            $two->getRealPath() => MediaManagerFileRename::rename(1330, $two->getRealPath(), $this->titlePath . '/Season 01/E02 New.mkv'),
+        ];
+        $this->plan($plan);
+        $this->undoList = [];
+        $seen = null;
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(function (ServarrContext $context, int $itemId, array $fileIds) use ($plan, &$seen): Result {
+            $seen ??= [array_column($this->undoList ?? [], 'old_path'), $this->undoSyncs];
+            foreach ($plan as $rename) {
+                if ($fileIds === [$rename->fileId]) {
+                    rename($rename->oldPath, $rename->newPath);
+                }
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+
+        $this->runBatch([$one, $two]);
+
+        self::assertSame([[$one->getRealPath(), $two->getRealPath()], 1], $seen, 'both moves are on the disk, with one sync, before Sonarr renames the first');
+        self::assertSame([$one->getRealPath(), $two->getRealPath()], array_column($this->undoList, 'old_path'), 'each file\'s own step writes no move again');
+        self::assertSame(1, $this->undoSyncs);
+    }
+
+    /**
      * The subtitle Sonarr renames with its video is in the run's list for Undo before Sonarr is asked to
-     * rename the video, in the same write as the video's move, so a worker killed while Sonarr renames
-     * leaves Undo knowing the subtitle, and the run writes it down once.
+     * rename the video, so a worker killed while Sonarr renames leaves Undo knowing the subtitle, and the
+     * run writes it down once.
      */
     public function testASidecarSonarrRenamesIsWrittenDownWithItsVideoBeforeSonarrIsAsked(): void
     {
@@ -392,10 +429,10 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
         $this->runBatch([$file]);
 
-        self::assertSame([$old . '.en.srt', $old . '.mkv'], $seen, 'the subtitle is in the list before Sonarr renames');
+        self::assertSame([$old . '.mkv', $old . '.en.srt'], $seen, 'the subtitle is in the list before Sonarr renames, after the video the title\'s plan wrote down ahead');
         self::assertSame([
-            ['old_path' => $old . '.en.srt', 'new_path' => $new . '.en.srt', RenameMoveList::SIDECAR_OF_KEY => $new . '.mkv'],
             ['old_path' => $old . '.mkv', 'new_path' => $new . '.mkv'],
+            ['old_path' => $old . '.en.srt', 'new_path' => $new . '.en.srt', RenameMoveList::SIDECAR_OF_KEY => $new . '.mkv'],
         ], $this->undoList, 'each move is in the list once');
     }
 
@@ -1244,9 +1281,10 @@ final class RenameFilesInMediaManagerTest extends TestCase
     private function undoListRecorder(): \App\Tasks\Results\TaskResultRecorder
     {
         $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
-        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item): Result {
+        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item, bool $isSynced = false): Result {
             if ($list === RenameMoveList::LIST_KEY) {
                 $this->undoList[] = $item;
+                $this->undoSyncs += $isSynced ? 1 : 0;
             }
 
             return Result::successWithInt(1);
