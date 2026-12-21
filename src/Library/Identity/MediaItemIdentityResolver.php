@@ -614,15 +614,16 @@ class MediaItemIdentityResolver
      * for a file whose media manager moved it to other episodes while its name kept the old numbers.
      *
      * @param non-empty-list<int> $entryNumbers
+     * @param list<int> $absoluteNumbers The absolute number of each, given to an entry that has none, or none.
      * @return Result<non-empty-list<int>>
      */
-    public function entriesNumbered(int $mediaItemId, int $volumeNumber, array $entryNumbers, string $now): Result
+    public function entriesNumbered(int $mediaItemId, int $volumeNumber, array $entryNumbers, string $now, array $absoluteNumbers = []): Result
     {
         $titleRead = $this->titleIdOfItem($mediaItemId);
         if ($titleRead->isFailure()) {
             return $titleRead;
         }
-        $entryIds = $titleRead->getValue() < 1 ? [] : $this->findOrCreateEntries($titleRead->getValue(), $volumeNumber, $entryNumbers, [], $now);
+        $entryIds = $titleRead->getValue() < 1 ? [] : $this->findOrCreateEntries($titleRead->getValue(), $volumeNumber, $entryNumbers, $absoluteNumbers, $now);
 
         return $entryIds === []
             ? Result::databaseFailure('The episodes the file moved to could not be stored.')->withCategory(LogCategory::forClass(self::class))

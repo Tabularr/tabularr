@@ -42,6 +42,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleFilePlan;
 use App\Tasks\Staging\StagedFile;
@@ -72,7 +73,7 @@ use DI\NotFoundException;
     // is queued rather than dropped.
     allowDuplicateWhileRunning: true,
     defaults                  : [
-        'include_extensions'          => ['srt', 'ass'],
+        'include_extensions'          => ['srt', 'ass', 'ssa'],
         'skip_processed'        => false,
         'purge_threshold'       => SubtitleCleaningOptions::DEFAULT_PURGE_THRESHOLD,
         'ad_block_gap_seconds'  => SubtitleCleaningOptions::DEFAULT_AD_BLOCK_GAP_SECONDS,
@@ -82,9 +83,15 @@ use DI\NotFoundException;
         ...SubtitleCleaningOptions::ADVERTISEMENT_DEFAULTS,
         ...SubtitleCleaningOptions::REGEX_CATEGORY_DEFAULTS,
     ],
+    // Required Extensions was srt and ass before version 2, when the cleaner took SSA. A preset or
+    // schedule saved before then holds srt and ass because the Run Task panel saves every value it
+    // shows, so it takes SSA too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['srt', 'ass'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     // Sonarr and Radarr expose the imported video path alone, which these subtitle
     // extensions reject. Opting into sidecar resolution expands a video target to its
-    // adjacent .srt and .ass files, and include_extensions then selects them.
+    // adjacent .srt, .ass, and .ssa files, and include_extensions then selects them.
     resolvesSidecars          : true,
     // Edit Subtitles narrows a run to the files it previewed, with their Keep and Remove
     // choices. A run without a plan cleans every file its targets select.

@@ -17,16 +17,13 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
-use App\Library\Files\MediaFileRepository;
 use App\Library\Files\MediaWriteTransaction;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Identity\RenumberedItems;
 use App\Library\Scanner\CompanionItemReclaimer;
 use App\MediaServer\Repositories\MediaServerEntryRepository;
 use App\MetadataProvider\EpisodeMap\RenumberedFileAnswers;
-use App\Nfo\Scan\NfoRole;
-use App\Nfo\Storage\NfoFileRepository;
-use App\Nfo\Storage\NfoJoin;
+use App\Nfo\Storage\VideoNfoRejoin;
 
 /**
  * Puts each file of a series on the episode Sonarr has it on, whatever the file's name says, so the
@@ -52,12 +49,10 @@ class SonarrFilePlacer
         private readonly MediaWriteTransaction $transaction,
         private readonly RenumberedItems $items,
         private readonly MediaIdentityRepository $identity,
-        private readonly MediaFileRepository $files,
         private readonly CompanionItemReclaimer $companions,
         private readonly RenumberedFileAnswers $answers,
         private readonly MediaServerEntryRepository $serverEntries,
-        private readonly NfoFileRepository $nfoFiles,
-        private readonly NfoJoin $nfoJoin,
+        private readonly VideoNfoRejoin $nfo,
     ) {
         $this->runner = $sqliteRunnerFactory->createStatementRunner($mainDatabase->getDb(), $logger, SqliteRetryPolicy::defaultWrite());
     }
@@ -170,7 +165,7 @@ class SonarrFilePlacer
                 return $followed;
             }
         }
-        foreach ([$this->companions->reclaim([$titlePath]), $this->joinNfoFiles($titlePath, array_keys($moves)), $this->answers->carryPlaced($titleId, $moves)] as $step) {
+        foreach ([$this->companions->reclaim([$titlePath]), $this->nfo->rejoin($titlePath, array_keys($moves)), $this->answers->carryPlaced($titleId, $moves)] as $step) {
             if ($step->isFailure()) {
                 return $step;
             }
@@ -182,37 +177,6 @@ class SonarrFilePlacer
         ), LogCategory::forClass(self::class));
 
         return self::placed(array_keys($moves), array_values(array_unique(array_merge(...array_map(static fn(array $move): array => [...$move['before'], ...$move['after']], array_values($moves))))));
-    }
-
-    /**
-     * Gives what the NFO file beside each video says to the episodes the video is on now. It opens no file.
-     *
-     * @param list<int> $fileIds
-     * @return Result<null>
-     */
-    private function joinNfoFiles(string $titlePath, array $fileIds): Result
-    {
-        $videos = $this->files->findLiveFilePathsByIds($fileIds);
-        if ($videos->isFailure()) {
-            return Result::databaseFailure($videos->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-        $paths = array_values(array_map(NfoRole::pathNamedAfter(...), $videos->getValue()));
-        $rows = $paths === [] ? Result::successWithArray([], '', LogLevel::Debug) : $this->nfoFiles->rowsInScope([], $paths);
-        if ($rows->isFailure()) {
-            return Result::databaseFailure($rows->getMessage())->withCategory(LogCategory::forClass(self::class));
-        }
-        foreach ($rows->getValue() as $row) {
-            // A file that owes a read is joined when it is read.
-            if ($row->deleted || $row->owed || $row->role === null) {
-                continue;
-            }
-            $joined = $this->nfoJoin->join($row->id, $row->path, $row->role, $titlePath);
-            if ($joined->isFailure()) {
-                return $joined;
-            }
-        }
-
-        return Result::success('The NFO files speak of the episodes of their videos.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

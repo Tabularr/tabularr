@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Pipeline\Services;
 
 use App\Core\Utils\NameMark;
+use App\MediaProcessing\Formats\VideoContainers;
 
-/** Identifies default dispositions that the MP4 muxer cannot preserve. */
+/** Identifies default dispositions that the muxers of the MP4 family cannot preserve. */
 final class Mp4TrackDefaults
 {
     public const string WARNING = 'MP4 requires a default track of each retained type; convert to MKV to clear every default of a type.';
@@ -20,14 +21,15 @@ final class Mp4TrackDefaults
     }
 
     /**
-     * The first kind of track, as audio, video or subtitle, that an MP4 edit would leave
-     * with no Default track, or null when every kind keeps one or the file is not MP4.
+     * The first kind of track, as audio, video or subtitle, that an edit of a video of the MP4 family
+     * would leave with no Default track, or null when every kind keeps one or the file is not of the
+     * family. FFmpeg's MP4 and MOV muxers each mark a track of a kind Default when none is.
      *
      * @param list<array{kind:string,default:?bool}> $streams
      */
     public static function refusedKind(string $container, array $streams): ?string
     {
-        if (!in_array(strtolower($container), ['mp4', 'm4v'], true)) {
+        if (!VideoContainers::has(VideoContainers::MP4_FAMILY, $container)) {
             return null;
         }
         $byKind = [];

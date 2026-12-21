@@ -896,7 +896,7 @@ class SubtitlesWorkflow
         }
 
         if (!SubtitleFormat::fromExtension($subtitleFile->getExtension())->canClean()) {
-            return Result::invalidFileExtensionFailure('File is not an SRT or ASS file.');
+            return Result::invalidFileExtensionFailure('File is not an ' . SubtitleFormat::cleanableNames('or') . ' file.');
         }
 
         // The cleaner refuses a non-English subtitle on its own. This check skips the

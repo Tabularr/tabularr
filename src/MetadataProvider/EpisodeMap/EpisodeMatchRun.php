@@ -166,6 +166,13 @@ final class EpisodeMatchRun
     /** @var list<EpisodeName> Each file's own title, the words its file name gives after its number. */
     private readonly array $titles;
 
+    /**
+     * @var array<int, true> Entries whose file is named by an air date that two or more episodes of the
+     *   order share, see {@see dateOfName()}, so its number is no proof and a person chooses its episode
+     *   where no title in its name tells which.
+     */
+    private readonly array $sharedDay;
+
     /** @var array<int, int|null> Entry index to the one target its own title names, see {@see titleTarget()}. */
     private array $titled = [];
 
@@ -254,7 +261,38 @@ final class EpisodeMatchRun
         $this->titles = self::names(array_map(static fn(FileEpisode $file): string => $file->managed ? '' : self::titleText($file->fileName), $files), $seriesNames);
         [$this->files, $this->overruled, $this->disputed] = $this->overrule($files, $seriesNames);
         $this->fileNames = self::names(array_map(static fn(FileEpisode $file): string => $file->name, $this->files), $seriesNames);
-        $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date), $this->files);
+        $this->fileDays = array_map(static fn(FileEpisode $file): ?int => self::day($file->date ?? self::dateOfName($file)), $this->files);
+        $sharedDay = [];
+        foreach ($this->files as $e => $file) {
+            if ($this->onSharedDay($file)) {
+                $sharedDay[$e] = true;
+            }
+        }
+        $this->sharedDay = $sharedDay;
+    }
+
+    /**
+     * The air date a file's name gives where the name holds no season and episode number and no media
+     * manager has the file, as `Show - 2024-03-06 - Title.mkv` of a daily series no Sonarr manages,
+     * or null. Such a file stands on the episode its date gives in the order Tabularr numbers the
+     * series by, {@see AirDateFilePlacer}, so its date is its proof.
+     */
+    public static function dateOfName(FileEpisode $file): ?string
+    {
+        if ($file->managed || $file->sonarrNumber !== null || $file->fileName === '' || preg_match('/s\d{1,4}e\d{1,4}/i', $file->fileName) === 1) {
+            return null;
+        }
+        $date = AirDateName::of($file->fileName);
+
+        return $date === '' ? null : $date;
+    }
+
+    /** Whether the file is named by an air date two or more episodes of the order share. */
+    private function onSharedDay(FileEpisode $file): bool
+    {
+        $day = self::day(self::dateOfName($file));
+
+        return $day !== null && count($this->onDay[$day] ?? []) > 1;
     }
 
     /** @return array<int, EpisodeMatch> Keyed by entry id. */
@@ -1424,6 +1462,7 @@ final class EpisodeMatchRun
             }
             $this->byOrderOnDay($es, $ts);
         }
+        $this->byDayForAPerson();
     }
 
     /**
@@ -1461,7 +1500,28 @@ final class EpisodeMatchRun
             }
         }
         foreach ($pairs as $e => $t) {
-            $this->choose($e, [$t], EpisodeProof::Date->value);
+            $this->choose($e, [$t], EpisodeProof::Date->value, !isset($this->sharedDay[$e]));
+        }
+    }
+
+    /**
+     * Each file named by an air date several episodes share that no name and no pairing gave an
+     * episode is offered the one of that day it stands on, else the first of that day no other file
+     * holds, for a person to choose.
+     */
+    private function byDayForAPerson(): void
+    {
+        foreach (array_keys($this->sharedDay) as $e) {
+            if (isset($this->chosen[$e])) {
+                continue;
+            }
+            $file = $this->files[$e];
+            $own = $this->byNumber[$file->seasonNumber . ':' . $file->number] ?? null;
+            $free = array_values(array_filter($this->onDay[$this->fileDays[$e] ?? -1] ?? [], fn(int $t): bool => !isset($this->holders[$t])));
+            $t = $own !== null && in_array($own, $free, true) ? $own : $free[0] ?? null;
+            if ($t !== null) {
+                $this->choose($e, [$t], EpisodeProof::Date->value, false);
+            }
         }
     }
 
@@ -1779,7 +1839,9 @@ final class EpisodeMatchRun
         // Dates that differ speak against a name, and so does a server that shows another episode.
         $named = isset($this->named[$e]) && ($gap === null || $gap <= self::CONFLICT_DAYS) && $this->noServerElsewhere($e, $ts);
         $identified = ($mask & ($name | EpisodeProof::Date->value | EpisodeProof::ConvertedId->value)) !== 0;
-        $sure = ($named || (EpisodeProof::agreeing($mask) >= 2 && $identified)) && !isset($this->unsure[$e]) && !EpisodeProof::Conflict->in($mask);
+        // A file named by an air date alone holds the one episode of that date, as a file named S01E02 holds the episode of its number.
+        $dated = count($ts) === 1 && $day !== null && $this->days[$first] === $day && !isset($this->sharedDay[$e]) && self::dateOfName($this->files[$e]) !== null;
+        $sure = ($named || $dated || (EpisodeProof::agreeing($mask) >= 2 && $identified)) && !isset($this->unsure[$e]) && !EpisodeProof::Conflict->in($mask);
         $numbered = $numbersFit && !$this->comparableWith($e, $first) && EpisodeProof::Number->in($mask) && !EpisodeProof::Conflict->in($mask) && $this->noServerElsewhere($e, $ts);
 
         // A file whose own name and Sonarr's name name different episodes waits for a person, see {@see overrule()}.
@@ -2092,11 +2154,12 @@ final class EpisodeMatchRun
     /**
      * The target the file's own number names in this order, or null where the order lists none there. A
      * file Sonarr has on another episode than its name numbers has no number of its own, because the
-     * number in its name is not its episode's in any order.
+     * number in its name is not its episode's in any order, and neither has a file named by an air date
+     * that several episodes share, because its number is that of the one of them it was put on.
      */
     private function atNumberOf(FileEpisode $file): ?int
     {
-        if ($file->sonarrNumber !== null) {
+        if ($file->sonarrNumber !== null || $this->onSharedDay($file)) {
             return null;
         }
         $number = $this->absolute ? $file->absoluteNumber : ($file->seasonNumber === null ? null : $file->seasonNumber . ':' . $file->number);

@@ -26,5 +26,5 @@ Description: Library manager for movies, series, and music
  way to start and stop it from them. Tabularr runs without any of them,
  and the menu entry then opens your browser.
  .
- Your database, settings, logs, and the tools Tabularr downloaded are in
- /var/lib/tabularr. Removing or purging the package keeps that folder.
+ Your database, settings, logs, backups, and the tools Tabularr downloaded
+ are in /var/lib/tabularr. Removing or purging the package keeps that folder.
