@@ -33,7 +33,7 @@ final class RecordedTradesTest extends TestCase
     private const string ONE = '/media/Show/Show - S01E01.mkv';
     private const string TWO = '/media/Show/Show - S01E02.mkv';
 
-    /** @var list<array<string, mixed>> What the run's list holds, as Undo reads it. */
+    /** @var list<array<mixed>> What the run's list holds, as Undo reads it. */
     private array $written = [];
 
     /** How many items the list takes before it stops answering. */
@@ -91,6 +91,7 @@ final class RecordedTradesTest extends TestCase
             $at = $now;
         });
 
+        self::assertTrue($traded->isSuccess());
         self::assertSame('', $traded->getValue());
         self::assertSame([self::ONE => $waiting, self::TWO => self::TWO], $at);
         self::assertSame([['old_path' => self::ONE, 'new_path' => $waiting]], $this->written);
@@ -104,6 +105,7 @@ final class RecordedTradesTest extends TestCase
 
         $traded = $this->trades($trades)->carryOut($this->ring(), self::renamed(...), $this->recorder(), null, self::landed(...));
 
+        self::assertTrue($traded->isSuccess());
         self::assertSame('the share went away', $traded->getValue());
         self::assertCount(2, $this->written);
     }

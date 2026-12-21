@@ -143,10 +143,10 @@ final class WatchPutBackLedgerTradeTest extends TestCase
             return $unfinished;
         });
 
-        self::assertSame([], $ledgers->waiting(), 'a ledger touched a moment ago');
+        self::assertCount(0, $ledgers->waiting(), 'a ledger touched a moment ago');
         touch($ledger->path, time() - 60);
         $unfinished = [$this->one . TempDirectoryNames::TRADING_NAMES_SUFFIX];
-        self::assertSame([], $ledgers->waiting(), 'a title with a file in the middle of a trade');
+        self::assertCount(0, $ledgers->waiting(), 'a title with a file in the middle of a trade');
         $unfinished = [];
         $waiting = $ledgers->waiting();
         self::assertSame([$ledger->path], array_map(static fn(WatchPutBackLedger $one): string => $one->path, $waiting));
