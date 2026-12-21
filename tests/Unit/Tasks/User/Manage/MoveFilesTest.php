@@ -978,6 +978,122 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * A run killed before its batch is written down, between that write and the first move, at every move of
+     * the batch, and after it, leaves on the disk an Undo list in which every video and subtitle that moved has
+     * its move, and every move of a file that did not move is one Undo Move reads as never made and moves
+     * nothing for. What Sonarr and Radarr record for each video that moved was written down before it moved,
+     * and a subtitle that has not followed its moved video yet is written down for the next start to move.
+     * The list on the disk is every write up to the last synced one, because a kill loses what was not synced.
+     */
+    public function testARunKilledAtEachPointOfItsBatchLeavesUndoKnowingOnlyTheFilesThatMoved(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $destination = $root . '/kids/show/Season 01';
+        $videos = [];
+        $moves = [];
+        foreach ([1, 2, 3] as $number) {
+            $video = PathNormalizer::normalize($this->makeFile("show/Season 01/ep$number.mkv"));
+            $subtitle = PathNormalizer::normalize($this->makeFile("show/Season 01/ep$number.en.srt"));
+            $videos[] = $video;
+            $moves[$video] = "$destination/ep$number.mkv";
+            $moves[$subtitle] = "$destination/ep$number.en.srt";
+        }
+        $entries = array_map(static fn(string $video, int $index): array => ['media_file_id' => $index + 1, 'path' => $video, 'new_path' => $moves[$video]], $videos, array_keys($videos));
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $destination, 'take_sidecars' => true, 'entries' => $entries])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        $owed = new \Tests\Support\Library\OwedSidecarMovesFactory();
+        $this->fileRecords = new RecordingFileRecords();
+
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(/** @param array<string, mixed> $item */ static function (int $jobId, string $group, string $list, array $item, bool $isSynced = false) use (&$appended): Result {
+            $appended[] = [$list, $item, $isSynced];
+
+            return Result::success();
+        });
+        $results->method('groupListItemsStartingWith')->willReturnCallback(static function (string $group, string $list, string $field, string $prefix) use (&$appended): Result {
+            $rows = [];
+            foreach ($appended as $index => [$of, $item]) {
+                if ($of === $list && ($item[$field] ?? '') === $prefix) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item, 'since' => null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $results->method('rewriteGroupListItem')->willReturnCallback(static function (int $jobId, string $group, string $list, int $position) use (&$appended): Result {
+            unset($appended[$position]);
+
+            return Result::successWithInt(1);
+        });
+        $recorder = new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+
+        $killedHere = function (string $point) use (&$appended, $moves, $videos, $owed): void {
+            // What a kill leaves of the list: every write up to the last synced one.
+            $onDisk = [];
+            $pending = [];
+            foreach ($appended as [$list, $item, $isSynced]) {
+                if ($list !== \App\Tasks\User\Rename\RenameMoveList::LIST_KEY) {
+                    continue;
+                }
+                $pending[] = [(string) $item['old_path'], (string) $item['new_path']];
+                if ($isSynced) {
+                    array_push($onDisk, ...$pending);
+                    $pending = [];
+                }
+            }
+            clearstatcache();
+            foreach ($moves as $old => $new) {
+                if (!file_exists($old)) {
+                    self::assertContains([$old, $new], $onDisk, basename($old) . ' moved and Undo knows it, killed ' . $point);
+                }
+            }
+            foreach ($onDisk as [$old, $new]) {
+                $made = !file_exists($old) && file_exists($new);
+                self::assertTrue($made || \App\Tasks\User\Rename\MoveBackPlan::neverHappened($old, $new), 'Undo moves nothing for ' . basename($old) . ', which did not move, killed ' . $point);
+            }
+            $kept = array_merge(...array_map(static fn(array $call): array => array_keys($call['moves']), $this->fileRecords()->kept), ...[[]]);
+            foreach ($videos as $video) {
+                if (!file_exists($video)) {
+                    self::assertContains($video, $kept, 'what Sonarr records for ' . basename($video) . ' was written down before it moved, killed ' . $point);
+                    $subtitle = substr($video, 0, -4) . '.en.srt';
+                    if (file_exists($subtitle)) {
+                        self::assertGreaterThan(0, $owed->count(), basename($subtitle) . ' is written down for the next start to move after its video, killed ' . $point);
+                    }
+                }
+            }
+        };
+        $points = 0;
+        $transfer = FileTransferFactory::recordingMoves(static function (string $source) use ($killedHere, &$points): void {
+            $killedHere('before ' . basename($source) . ' moved');
+            $points++;
+        });
+        $task = $this->task(transfer: $transfer, owedSidecars: $owed->repository);
+
+        $killedHere('before the batch was written down');
+        self::assertTrue($task->writeMovesAhead($videos, $recorder)->isSuccess());
+        $killedHere('between the batch\'s write and its first move');
+        $files = array_map(static function (string $path): TaskRunFile {
+            $file = new TaskRunFile($path);
+            $file->setDbIdentityResolver(static fn(): array => ['media_file_id' => 7, 'media_entry_ids' => [], 'library_id' => null, 'title_path' => null]);
+
+            return $file;
+        }, $videos);
+        $batch = new \App\Tasks\Batch\Models\BatchContext($files);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+        $killedHere('after the batch');
+        $task->settleMovesAhead();
+        $killedHere('after the batch was settled');
+
+        self::assertSame(6, $points, 'each video and each subtitle moved once, and each move was a point to kill the run at');
+        foreach ($moves as $old => $new) {
+            self::assertFileExists($new);
+        }
+    }
+
+    /**
      * @param list<string> $paths
      * @param list<array{0: string, 1: string, 2: array<string, mixed>}> $appended What the run wrote down, by group, list, and item.
      */
@@ -1812,7 +1928,7 @@ final class MoveFilesTest extends TestCase
     }
 
     /** @param list<\App\Config\Model\Library> $configuredLibraries */
-    private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null, ?\App\Tasks\System\StoppedMoveTitles $stoppedMoves = null): MoveFiles
+    private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null, ?\App\Tasks\System\StoppedMoveTitles $stoppedMoves = null, ?\App\Library\Rename\OwedSidecarMoveRepository $owedSidecars = null): MoveFiles
     {
         if ($followedLinkRecord === null) {
             $followedLinkRecord = self::createStub(\App\Library\Scanner\FollowedLinkRecord::class);
@@ -1852,7 +1968,7 @@ final class MoveFilesTest extends TestCase
             namePlanner: new \App\Tasks\Plans\FileOperationNamePlanner($policy ?? \Tests\Support\Config\FixedLongNameConfig::policy(), self::createStub(\App\Core\Utils\ResultHandler::class)),
             libraryRegistry: $libraryRegistry,
             followedLinkRecord: $followedLinkRecord,
-            followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
+            followingSidecars: new \App\Tasks\User\Manage\FollowingSidecars(new \App\Library\Rename\SidecarFiles($fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy(), $owedSidecars ?? \Tests\Support\Library\OwedSidecarMovesFactory::repository()), $fileTransfer, self::createStub(ResultHandler::class), \Tests\Support\Config\FixedLongNameConfig::policy()),
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
             returningFiles: (new \ReflectionClass(\App\Library\Services\ReturningFiles::class))->newInstanceWithoutConstructor(),
             fileRecords: $this->fileRecords(),

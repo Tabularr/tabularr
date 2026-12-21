@@ -1544,11 +1544,13 @@ All notable changes to this project are documented here. The format follows
   and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
   to rescan sends nothing.
 - **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
-  that was deleted while the folder it was in still opened counted as a drive that stopped
-  answering, so a move into it was refused with "Cannot continue: the drive that holds these
-  destinations is not answering". It now counts as gone, and the move makes its folders again. A
-  work folder that still holds files Tabularr lists, or whose drive truly stops answering, is still
-  treated as a drive that does not answer.
+  that was deleted while the folder it was in still opened and held other folders or files counted
+  as a drive that stopped answering, so a move into it was refused with "Cannot continue: the drive
+  that holds these destinations is not answering". It now counts as gone, and the move makes its
+  folders again. A work folder that still holds files Tabularr lists, one whose nearest folder that
+  is there is empty, as the mount point of a network share that is not mounted is, or one whose
+  drive truly stops answering, is still treated as a drive that does not answer, so a move never
+  copies its files onto the computer's own disk under the mount point of a share.
 - **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
   Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
   had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a
