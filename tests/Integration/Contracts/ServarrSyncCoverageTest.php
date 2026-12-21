@@ -22,6 +22,7 @@ use App\Connections\Servarr\Resolution\LidarrArtistResolver;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrRootFolderRecorder;
 use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Sync\ServarrFileSync;
 use App\Connections\Servarr\Updates\ServarrOwedPathSender;
 use App\Core\Cache\VersionedCache;
 use App\Core\Database\SqliteRunnerFactory;
@@ -34,11 +35,11 @@ use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Merge\MetadataMergeService;
 use App\Library\Scanner\ScanFence;
 use App\Library\TitleNames\TitleNameRepository;
-use App\MediaManager\MediaManagerSyncStats;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Connections\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 
 /** Pins scan scope and retry behavior through recorded Servarr responses. */
@@ -129,10 +130,12 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
         $meta = ServarrTypeMeta::forType($product);
         self::assertNotNull($meta);
         $context = new ServarrContext($meta, $this->titlePath, 'http://' . $product . '.fixture', 'fixture-token', 1, $product);
-        $stats = new MediaManagerSyncStats();
+        $pass = ServarrSyncGraph::passOf($service);
+        $stats = $pass->stats;
         $before = $this->writes();
+        $files = ServarrSyncGraph::partOf($service, ServarrFilesClient::class);
 
-        (new \ReflectionMethod(ServarrSyncService::class, 'syncFiles'))->invoke($service, $context, 1, $stats);
+        ServarrSyncGraph::partOf($service, ServarrFileSync::class)->syncFiles($pass, $context, static fn(): array => $files->getFiles($context, 1));
 
         self::assertSame(0, $this->writes() - $before);
         self::assertSame(0, $this->db->querySingle('SELECT count(*) FROM mediamanager_files'));
@@ -349,7 +352,7 @@ final class ServarrSyncCoverageTest extends RecordedSyncDatabaseTest
 
         $itemClient = new ServarrItemClient($this->logger, $http, $failures);
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $this->logger,
             $contexts,
             new ServarrBulkClient($this->logger, $http, $failures),
