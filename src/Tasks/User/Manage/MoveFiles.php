@@ -39,6 +39,7 @@ use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\OutputFileReconciler;
@@ -117,7 +118,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     acceptedSharedOptions: ['check_file_use'],
     movesFiles: true,
 )]
-class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface, ReadsItsPlanAtRunStartInterface
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface, ReadsItsPlanAtRunStartInterface, WritesMovesAheadInterface
 {
     #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -270,6 +271,51 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             array_values($plan->pruneRoots),
             $plan->askConnections,
         );
+    }
+
+    /**
+     * Where each file of the plan goes, by the entry the plan holds for it, for the moves a batch writes down
+     * before its first file moves. A file in a folder the plan renames whole, a link, a file not on the disk,
+     * and one whose place is taken are left to their own step, which writes what it moves as it moves it.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof MovePlan) {
+            return [];
+        }
+        $wholeRenames = array_keys($this->wholeRenamesOf($plan));
+        $moves = [];
+        foreach ($paths as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            if (!$entry instanceof FileOpEntry) {
+                continue;
+            }
+            $newPath = $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($path));
+            $normalized = PathNormalizer::normalize($path);
+            if (PathNormalizer::equalsOnDisk($path, $newPath) || array_any($wholeRenames, static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, $normalized))) {
+                continue;
+            }
+            if (is_link(WindowsLongPath::forPhp($path)) || !is_file(WindowsLongPath::forPhp($path)) || file_exists(WindowsLongPath::forPhp($newPath))) {
+                continue;
+            }
+            $moves[$path] = $newPath;
+        }
+
+        return $moves;
+    }
+
+    #[\Override]
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        return $this->fileRecords->keep($moves, RenamedFilePlace::Held);
+    }
+
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead($moves);
     }
 
     #[\Override]

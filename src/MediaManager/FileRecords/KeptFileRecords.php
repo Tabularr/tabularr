@@ -46,6 +46,9 @@ class KeptFileRecords
     /** @var array<string, string> Why the records of a title folder could not be given back. */
     private array $whyNot = [];
 
+    /** @var array<string, string> The new path of each file whose record this run wrote down, by its old path, which a batch writes for its files before the first of them moves. */
+    private array $written = [];
+
     private ?ProcessIdentity $self = null;
 
     /**
@@ -143,6 +146,15 @@ class KeptFileRecords
             if ($oldPath === $newPath) {
                 continue;
             }
+            // A batch wrote the record of this move down before its first file moved, and it is still there.
+            $writtenTo = $isInPlace ? null : $this->written[$oldPath] ?? null;
+            if ($writtenTo !== null && $this->stillWritten($oldPath, $writtenTo)) {
+                if ($writtenTo === $newPath) {
+                    continue;
+                }
+                // The file gets another name than the one written down ahead, so that record goes.
+                $this->owed->rows->delete($this->owed->at($writtenTo)->log($this->resultHandler, __METHOD__)->getValue()->id ?? 0)->log($this->resultHandler, __METHOD__);
+            }
             $earlier = $this->owed->at($oldPath)->log($this->resultHandler, __METHOD__);
             if ($earlier->isFailure()) {
                 return $earlier;
@@ -187,6 +199,9 @@ class KeptFileRecords
             return Result::databaseFailure('What the media manager records for the files could not be written down, so no file was renamed')->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
         $this->open += $titles;
+        foreach ($rows as $row) {
+            $this->written[$row->oldPath] = $row->newPath;
+        }
         // A stop of the run leaves each title's rescan to Finish Stopped Renames, which asks for it first.
         foreach (array_keys($titles) as $titlePath) {
             $this->notifier?->recordsKept((string) $titlePath);
@@ -502,7 +517,17 @@ class KeptFileRecords
     {
         $this->read = [];
         $this->whyNot = [];
+        $this->written = [];
     }
+
+    /** Whether the record of the move this run wrote down is still the one at the new path. */
+    private function stillWritten(string $oldPath, string $newPath): bool
+    {
+        $row = $this->owed->at($newPath)->log($this->resultHandler, __METHOD__);
+
+        return $row->isSuccess() && $row->getValue()?->oldPath === $oldPath;
+    }
+
 
     /**
      * Gives back what the run has not given back yet, as for a title whose media manager was not asked to
@@ -519,6 +544,7 @@ class KeptFileRecords
         $this->read = [];
         $this->open = [];
         $this->whyNot = [];
+        $this->written = [];
     }
 
     /** Leaves the title's rows to a later attempt, which says why this one could not give the records back. */

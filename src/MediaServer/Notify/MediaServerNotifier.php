@@ -218,6 +218,44 @@ class MediaServerNotifier
     }
 
     /**
+     * Writes down the title folders that the files of a batch go between, with the files themselves, before
+     * the first of them moves and on the disk, as {@see movingFiles()} writes the folders of each file as it
+     * moves. A pair of folders written down already is left as it is, and each file that moves later finds
+     * its pair written down.
+     *
+     * @param list<array{string, string}> $moves each file's path and the one it gets
+     */
+    public function movingFilesAhead(array $moves): void
+    {
+        if (!$this->runIsOpen || !$this->runAsksConnections || $this->runOptions->isDryRun()) {
+            return;
+        }
+        $planned = [];
+        foreach ($moves as [$source, $destination]) {
+            $source = PathNormalizer::normalize($source);
+            $destination = PathNormalizer::normalize($destination);
+            if ($source === '' || $destination === '') {
+                continue;
+            }
+            $from = $this->titleFolderOf(dirname($source));
+            $to = $this->titleFolderOf(dirname($destination));
+            $key = $from . "\0" . $to;
+            if (isset($this->movesWritten[$key])) {
+                continue;
+            }
+            $planned[$key] ??= ['from' => $from, 'to' => $to, 'arrived' => !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to), 'asksMediaManagers' => true, 'files' => []];
+            $planned[$key]['files'][] = [$source, $destination];
+        }
+        if ($planned === [] || $this->openLedger() === null) {
+            return;
+        }
+        $this->ledger?->planned(array_values($planned));
+        foreach ($planned as $key => $move) {
+            $this->movesWritten[$key] = ['from' => $move['from'], 'to' => $move['to'], 'managersTold' => false];
+        }
+    }
+
+    /**
      * The run told Sonarr and Radarr of the moves out of or into the title folders that hold these
      * paths, so a stop of the run owes them to the media servers alone.
      *

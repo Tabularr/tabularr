@@ -33,6 +33,7 @@ use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Models\BatchMode;
@@ -50,6 +51,7 @@ use App\Tasks\Batch\Results\ItemResolution;
 use App\Tasks\Batch\Results\MediaMutationFact;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\SettledFile;
+use App\Tasks\Contracts\Task;
 use App\Tasks\Execution\History\TaskRunHistory;
 use App\Tasks\Execution\TaskDeadline;
 use App\Tasks\Execution\TaskPacing;
@@ -129,6 +131,19 @@ final class BatchItemProcessorLifecycleTest extends TestCase
     }
 
     /** A task that asks for it has an item written to the library with its rename, once, and before its claim goes. */
+    /** A task that knows where its files go is asked to write their moves down ahead with the run's results. */
+    public function testTheMovesOfFilesAreWrittenDownAheadWithTheRunsResults(): void
+    {
+        $task = new AheadWritingFixtureProcessor(self::createStub(Config::class), self::createStub(LoggerInterface::class), new ResultHandler(self::createStub(LoggerInterface::class)));
+        $recorder = new TaskResultRecorder(self::createStub(TaskResultRepository::class), self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 9);
+
+        $this->processor('evaluated', settling: $task, recorder: $recorder)->writeMovesAhead(['/library/Title/1.mkv', '/library/Title/2.mkv']);
+        $this->processor('evaluated', recorder: $recorder)->writeMovesAhead(['/library/Title/3.mkv']);
+
+        self::assertSame(['written 2 from 1.mkv'], $task->events);
+        self::assertSame([$recorder], $task->recorders);
+    }
+
     public function testAnItemReconciledAtOnceIsNotReconciledAgainWithItsBatch(): void
     {
         $this->processor('changedAtOnce')->processBatchPaths([__FILE__], BatchMode::SINGLE, 'one file');
@@ -606,6 +621,31 @@ final class LifecycleFixtureProcessor extends AbstractBatchProcessor
             $batch->reconcileItem($taskRunFile);
             $batch->reconcileItem($taskRunFile);
         }
+    }
+}
+
+/** Writes nothing, and says each time it is asked to write the moves of files down ahead. */
+#[Task(key: 'fixture-ahead-writing', label: 'Ahead Writing', writesFiles: false, mutatesFiles: false)]
+final class AheadWritingFixtureProcessor extends AbstractBatchProcessor implements WritesMovesAheadInterface
+{
+    /** @var list<string> */
+    public array $events = [];
+
+    /** @var list<?TaskResultRecorder> */
+    public array $recorders = [];
+
+    #[\Override]
+    public function writeMovesAhead(array $paths, ?TaskResultRecorder $recorder): Result
+    {
+        $this->events[] = 'written ' . count($paths) . ' from ' . basename($paths[0]);
+        $this->recorders[] = $recorder;
+
+        return Result::success();
+    }
+
+    public function processItem(TaskRunFile $taskRunFile): Result
+    {
+        return Result::noOp();
     }
 }
 

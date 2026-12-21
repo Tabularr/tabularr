@@ -936,6 +936,47 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * A run of a plan knows where each file goes before it works on it, so a batch writes the moves of its
+     * files down together before the first of them moves, and each file's own step writes nothing more. A
+     * file whose place is taken is left to its own step, which skips it.
+     */
+    public function testABatchWritesTheMovesOfItsFilesDownBeforeTheFirstOfThemMoves(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $one = PathNormalizer::normalize($this->makeFile('show/Season 01/ep1.mkv'));
+        $two = PathNormalizer::normalize($this->makeFile('show/Season 01/ep2.mkv'));
+        $taken = PathNormalizer::normalize($this->makeFile('show/Season 01/ep3.mkv'));
+        mkdir($root . '/kids/show/Season 01', 0777, true);
+        file_put_contents($root . '/kids/show/Season 01/ep3.mkv', 'there already');
+        $entries = [];
+        foreach ([$one, $two, $taken] as $number => $path) {
+            $entries[] = ['media_file_id' => $number + 1, 'path' => $path, 'new_path' => $root . '/kids/show/Season 01/' . basename($path)];
+        }
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $root . '/kids', 'entries' => $entries])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, array_combine([$one, $two, $taken], $plan->entries()));
+        $task = $this->task();
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(/** @param array<string, mixed> $item */ static function (int $jobId, string $group, string $list, array $item) use (&$appended): Result {
+            $appended[] = [$group, $list, $item];
+
+            return Result::success();
+        });
+
+        self::assertTrue($task->writeMovesAhead([$one, $two, $taken], new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7))->isSuccess());
+        $ahead = array_values(array_filter($appended, static fn(array $append): bool => $append[1] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY));
+        self::assertSame([[$one, $root . '/kids/show/Season 01/ep1.mkv'], [$two, $root . '/kids/show/Season 01/ep2.mkv']], array_map(static fn(array $append): array => [$append[2]['old_path'], $append[2]['new_path']], $ahead));
+
+        $later = [];
+        $this->runBatch($task, [$one, $two], $later);
+
+        self::assertFileExists($root . '/kids/show/Season 01/ep1.mkv');
+        self::assertFileExists($root . '/kids/show/Season 01/ep2.mkv');
+        self::assertSame([], array_filter($later, static fn(array $append): bool => $append[1] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY), 'each file writes nothing more');
+    }
+
+    /**
      * @param list<string> $paths
      * @param list<array{0: string, 1: string, 2: array<string, mixed>}> $appended What the run wrote down, by group, list, and item.
      */

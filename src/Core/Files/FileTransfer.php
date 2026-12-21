@@ -184,6 +184,19 @@ class FileTransfer
     }
 
     /**
+     * Tells {@see MoveNotice} of the files of a batch that a task is about to move, each from its path to the
+     * one it gets, before the first of them moves. {@see move()} still tells it of each one as it moves.
+     *
+     * @param list<array{string, string}> $moves
+     */
+    public function announceMovesAhead(array $moves): void
+    {
+        if ($moves !== []) {
+            $this->moveNotice?->beforeFileMovesAhead($moves);
+        }
+    }
+
+    /**
      * Move one file: afterwards the source does not exist, the destination is complete,
      * or the `Result` says why neither happened.
      *

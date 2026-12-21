@@ -45,6 +45,7 @@ use App\Tasks\Batch\Contracts\SettlesFoundPathsInterface;
 use App\Tasks\Batch\Contracts\SettlesLibraryFilesInterface;
 use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
 use App\Tasks\Batch\Contracts\TakesFilesOutsideLibrariesInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\DetailedMediaInfoCheck;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\BatchContext;
@@ -270,6 +271,29 @@ class BatchItemProcessor
         $this->outputIsProcessed = $task->outputIsProcessed ?? false;
         $this->acceptsOutsideLibraryPaths = $task->acceptsOutsideLibraryPaths ?? false;
         $this->taskEvaluatesFilters = $task->evaluatesFilters ?? false;
+    }
+
+    /**
+     * Has a task that knows where its files go write the moves of these files down together before the
+     * first of them moves, with the run's results, which {@see MovesAheadChunks} asks for a batch at a time.
+     *
+     * @param list<string> $paths
+     */
+    public function writeMovesAhead(array $paths): void
+    {
+        if ($this->processorInterface instanceof WritesMovesAheadInterface) {
+            $perfMark = PerfTrace::mark();
+            $this->processorInterface->writeMovesAhead($paths, $this->resultRecorder)->log($this->resultHandler, __METHOD__);
+            PerfTrace::add('moves_written_ahead', $perfMark);
+        }
+    }
+
+    /** Takes the moves written down ahead that their files did not make out of the Undo list again, at the end of a run. */
+    public function settleMovesAhead(): void
+    {
+        if ($this->processorInterface instanceof WritesMovesAheadInterface) {
+            $this->processorInterface->settleMovesAhead();
+        }
     }
 
     /**

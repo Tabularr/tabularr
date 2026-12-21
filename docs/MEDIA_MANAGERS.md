@@ -804,7 +804,10 @@ none of this, with the reason.
 
 `keep()` runs right before the rename. It reads the records of the title once for each run and writes what
 each file has, and what its new path has, into a `file-record` row of the owed work ledger, synced to the
-disk. A row that cannot be written stops the rename of that file. `settle()` runs once for each title, after
+disk. A row that cannot be written stops the rename of that file. A task that knows where its files go
+writes the rows of a batch of files with one sync before the first of them moves, see TASK_ENGINE.md, and
+`keep()` of each file then writes nothing for a row that is still there, and replaces it where the file got
+another new path. `settle()` runs once for each title, after
 the library scan that the task asked for and before Tabularr reads the title again, and it writes back
 only what differs. A run with Ask Connections to Rescan off sends no library scan, and `settle()` then
 gives each path its record at once, so the next library scan that the manager makes of its own finds every

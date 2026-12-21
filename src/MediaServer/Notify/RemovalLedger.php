@@ -16,6 +16,8 @@ namespace App\MediaServer\Notify;
  * A path is owed from {@see removed()}, written before the file moves, until {@see told()} or
  * {@see putBack()}. A move is owed from {@see moving()}, written before its first file moves, as the
  * title folder the file leaves and the one it goes to, until {@see movesTold()} names either folder.
+ * {@see planned()} writes the moves of a batch of files before the first of them moves, each with the
+ * files that go with it, so a move none of whose files left its old path is owed nothing.
  * A request is written down as sent once it left. What a run was stopped in the middle of is
  * therefore asked for again, because a library scan asked for twice changes nothing and one never
  * asked for leaves what was removed or moved listed where it was.
@@ -31,6 +33,8 @@ final class RemovalLedger
     private const string MOVES_TOLD = 'N';
     private const string MANAGERS_TOLD = 'K';
     private const string RECORDS_KEPT = 'F';
+    private const string PLANNED = 'P';
+    private const string PLANNED_FILE = 'W';
     private const string YES = '1';
 
     /** @param resource $handle open for reading and writing, and locked by this process */
@@ -67,6 +71,26 @@ final class RemovalLedger
     public function moving(string $from, string $to, bool $arrived, bool $asksMediaManagers): void
     {
         $this->append(self::MOVING, [$from, $to, $arrived ? self::YES : '0', $asksMediaManagers ? self::YES : '0']);
+    }
+
+    /**
+     * The files of a batch are about to go between these title folders, written down together before
+     * the first of them moves, and on the disk when this returns. Each move lists its files, by the path
+     * each one has and the one it gets, so a run stopped before any of them left owes nothing for it.
+     *
+     * @param list<array{from: string, to: string, arrived: bool, asksMediaManagers: bool, files: list<array{string, string}>}> $moves
+     */
+    public function planned(array $moves): void
+    {
+        $lines = '';
+        foreach ($moves as $move) {
+            $lines .= self::line(self::PLANNED, [$move['from'], $move['to'], $move['arrived'] ? self::YES : '0', $move['asksMediaManagers'] ? self::YES : '0']);
+            foreach ($move['files'] as [$oldPath, $newPath]) {
+                $lines .= self::line(self::PLANNED_FILE, [$oldPath, $newPath]);
+            }
+        }
+        $this->write($lines);
+        @fsync($this->handle);
     }
 
     /**
@@ -124,6 +148,9 @@ final class RemovalLedger
         $rescannedElsewhere = [];
         /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $moves */
         $moves = [];
+        /** @var array<string, list<array{string, string}>> $plannedFiles The files of each move only {@see planned()} wrote down. */
+        $plannedFiles = [];
+        $planned = null;
         rewind($this->handle);
         while (($line = fgets($this->handle)) !== false) {
             // A line the process was stopped in the middle of says nothing.
@@ -140,9 +167,24 @@ final class RemovalLedger
                 self::SENT => $sent[self::requestKey($fields)] = true,
                 default => null,
             };
-            if ($kind === self::MOVING && count($fields) === 4) {
+            // The files of a planned move follow its line.
+            if ($kind === self::PLANNED_FILE) {
+                if ($planned !== null && count($fields) === 2) {
+                    $plannedFiles[$planned][] = [$fields[0], $fields[1]];
+                }
+                continue;
+            }
+            $planned = null;
+            if (($kind === self::MOVING || $kind === self::PLANNED) && count($fields) === 4) {
                 $move = ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES];
                 $key = $fields[0] . "\0" . $fields[1];
+                // A move written as it was made needs no file of it to have left.
+                if ($kind === self::MOVING) {
+                    unset($plannedFiles[$key]);
+                } elseif (!isset($moves[$key]) || isset($plannedFiles[$key])) {
+                    $plannedFiles[$key] ??= [];
+                    $planned = $key;
+                }
                 // A file the run moved after it told Sonarr and Radarr of the title is owed to them again.
                 if (isset($moves[$key])) {
                     $moves[$key]['asksMediaManagers'] = $moves[$key]['asksMediaManagers'] || $move['asksMediaManagers'];
@@ -181,7 +223,7 @@ final class RemovalLedger
             }
         }
 
-        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves), $rescannedElsewhere);
+        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves), $rescannedElsewhere, $plannedFiles);
     }
 
     /** Nothing is owed any more. The file goes, and one that cannot is empty. */
@@ -207,7 +249,17 @@ final class RemovalLedger
     /** @param list<string> $fields */
     private function append(string $kind, array $fields): void
     {
-        $line = implode(' ', [$kind, ...array_map(rawurlencode(...), $fields)]) . "\n";
+        $this->write(self::line($kind, $fields));
+    }
+
+    /** @param list<string> $fields */
+    private static function line(string $kind, array $fields): string
+    {
+        return implode(' ', [$kind, ...array_map(rawurlencode(...), $fields)]) . "\n";
+    }
+
+    private function write(string $line): void
+    {
         $end = ftell($this->handle);
         // A disk that takes nothing more costs the ledger, and never the run. Half a line would
         // take the next one with it.

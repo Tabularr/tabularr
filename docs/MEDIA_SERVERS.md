@@ -1374,7 +1374,11 @@ reader, which hold it for the end of a run.
   while the pacing holds a request back still owes the move. A `mediaManagersTold()` line follows once
   the run has told Sonarr and Radarr of the move, before the media servers' requests. `MoveNotice` brings
   every move of `FileTransfer` and every folder `MovedTitleFolder` moves whole to the ledger through
-  `RunFolderHold`, so each task that moves or renames files is covered. A run canceled or stopped before
+  `RunFolderHold`, so each task that moves or renames files is covered. A task that knows where its files
+  go writes the title folders of a batch of files down before the first of them moves, as
+  `RemovalLedger::planned()` lines that list each file, with one sync of the ledger, and
+  `RemovalLedgerContents::withMovesMade()` leaves out a planned move none of whose files left its old
+  path, so a run killed before it reached a title asks nothing about that title. A run canceled or stopped before
   it told a move leaves it owed, and `OwedScanDuty` sends each server the library scans the finished
   run would have sent for it, made by the same client from the same folders: a library scan of each
   title folder, of a library's own folder, or of the whole library past 25 folders, never a metadata

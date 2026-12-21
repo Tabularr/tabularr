@@ -283,6 +283,30 @@ final class OwedScanDutyTest extends TestCase
     }
 
     /**
+     * A run killed in the middle of a batch wrote the title folders of the whole batch down, and a title
+     * none of whose files left its folder was not changed, so it is asked about nowhere, while a title one
+     * of whose files moved is.
+     */
+    public function testATitleABatchWroteDownButNeverMovedIsNotRescanned(): void
+    {
+        $moved = $this->holdingAFile('tv/Moved');
+        $stayed = $this->holdingAFile('tv/Stayed');
+        $movedTo = $this->directory . '/media/foreign/Moved';
+        mkdir($movedTo . '/Season 01', 0777, true);
+        file_put_contents($moved . '/Season 01/e1.mkv', '');
+
+        $this->rescansOf(function (RemovalLedger $ledger) use ($moved, $stayed, $movedTo): void {
+            $ledger->planned([
+                ['from' => $moved, 'to' => $movedTo, 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$moved/Season 01/e1.mkv", "$movedTo/Season 01/e1.mkv"], ["$moved/Season 01/e2.mkv", "$movedTo/Season 01/e2.mkv"]]],
+                ['from' => $stayed, 'to' => $this->directory . '/media/foreign/Stayed', 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$stayed/Season 01/e2.mkv", $this->directory . '/media/foreign/Stayed/Season 01/e2.mkv']]],
+            ]);
+            self::assertTrue(rename("$moved/Season 01/e1.mkv", "$movedTo/Season 01/e1.mkv"));
+        });
+
+        self::assertSame([$moved, $movedTo], $this->rescanned);
+    }
+
+    /**
      * A title folder whose file records the run kept is rescanned by Finish Stopped Renames before it
      * gives them back, so the duty asks only for the folder a title moved in part left.
      */

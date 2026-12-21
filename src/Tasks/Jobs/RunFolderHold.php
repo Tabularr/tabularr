@@ -103,6 +103,19 @@ class RunFolderHold implements MoveNotice
         }
     }
 
+    /**
+     * Writes the title folders of a batch's moves down for the media servers before the first file moves. The
+     * folders are held as each file moves, as {@see beforeFileMove()} holds them, so a file the batch does
+     * not reach holds nothing.
+     */
+    #[\Override]
+    public function beforeFileMovesAhead(array $moves): void
+    {
+        if ($this->jobId > 0 && $this->tellsMoves) {
+            $this->notifier?->movingFilesAhead($moves);
+        }
+    }
+
     /** Holds the title folder at or above `$folder`, or the folder itself where it holds titles. */
     public function holdTitle(string $folder): void
     {

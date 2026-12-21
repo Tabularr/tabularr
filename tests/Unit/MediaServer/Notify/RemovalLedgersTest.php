@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Notify;
 
+use App\Core\Utils\PathNormalizer;
 use App\MediaServer\Notify\RemovalLedger;
 use App\MediaServer\Notify\RemovalLedgerContents;
 use App\MediaServer\Notify\RemovalLedgers;
@@ -123,6 +124,51 @@ final class RemovalLedgersTest extends TestCase
         ], $ledger->contents()->untoldMoves);
         $ledger->moving('/media/One', '/foreign/One', false, true);
         self::assertTrue($ledger->contents()->untoldMoves[0]['asksMediaManagers'], 'a file of the title moved after the run told them');
+        $ledger->finish();
+    }
+
+    /**
+     * The moves a batch wrote down ahead are on the disk with their files, and a run killed before any
+     * file of a move left owes nothing for that title, while a move one of whose files left is owed. A
+     * file that got another name at its new folder counts as gone, because it left its old path.
+     */
+    public function testAMoveABatchWroteDownAheadIsOwedOnlyOnceAFileOfItLeft(): void
+    {
+        $root = PathNormalizer::normalize($this->createTemporaryDirectory('planned-moves'));
+        foreach (['One/a.mkv', 'One/b.mkv', 'Two/c.mkv', 'Three/d.mkv'] as $file) {
+            @mkdir(dirname("$root/media/$file"), 0777, true);
+            file_put_contents("$root/media/$file", $file);
+        }
+        $ledger = $this->started();
+        $ledger->planned([
+            ['from' => "$root/media/One", 'to' => "$root/foreign/One", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/One/a.mkv", "$root/foreign/One/a.mkv"], ["$root/media/One/b.mkv", "$root/foreign/One/b.mkv"]]],
+            ['from' => "$root/media/Two", 'to' => "$root/foreign/Two", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/Two/c.mkv", "$root/foreign/Two/c.mkv"]]],
+            ['from' => "$root/media/Three", 'to' => "$root/foreign/Three", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/Three/d.mkv", "$root/foreign/Three/d.mkv"]]],
+        ]);
+        @mkdir("$root/foreign/One", 0777, true);
+        self::assertTrue(rename("$root/media/One/b.mkv", "$root/foreign/One/b.mkv"));
+        @mkdir("$root/foreign/Three", 0777, true);
+        self::assertTrue(rename("$root/media/Three/d.mkv", "$root/foreign/Three/d (1).mkv"));
+        $ledger->release();
+        $this->settle();
+
+        [$found] = $this->ledgers()->abandoned();
+        $all = $found->contents();
+        self::assertCount(3, $all->untoldMoves, 'each move the batch planned is on the disk');
+        self::assertSame([["$root/media/One/a.mkv", "$root/foreign/One/a.mkv"], ["$root/media/One/b.mkv", "$root/foreign/One/b.mkv"]], $all->plannedFiles["$root/media/One\0$root/foreign/One"]);
+        self::assertSame(["$root/foreign/One", "$root/foreign/Three"], array_column($all->withMovesMade()->untoldMoves, 'to'), 'Two lost nothing, so it is owed nothing');
+        $found->finish();
+    }
+
+    /** A move written down as its file moved is owed whether or not a batch planned it, because its file was leaving. */
+    public function testAMoveWrittenAsItsFileMovedIsOwedWhateverABatchPlanned(): void
+    {
+        $ledger = $this->started();
+        $ledger->planned([['from' => '/nowhere/One', 'to' => '/elsewhere/One', 'arrived' => true, 'asksMediaManagers' => true, 'files' => [['/nowhere/One/a.mkv', '/elsewhere/One/a.mkv']]]]);
+        $ledger->moving('/nowhere/One', '/elsewhere/One', true, true);
+
+        self::assertSame([], $ledger->contents()->plannedFiles);
+        self::assertCount(1, $ledger->contents()->withMovesMade()->untoldMoves);
         $ledger->finish();
     }
 

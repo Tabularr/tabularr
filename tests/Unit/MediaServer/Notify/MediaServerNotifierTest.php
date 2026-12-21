@@ -1629,6 +1629,35 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([], $this->ledgerFiles());
     }
 
+    /**
+     * A batch writes the title folders its files go between down once, with the files of each, before the
+     * first of them moves, and a file that moves later finds its folders written and writes nothing more.
+     */
+    public function testABatchWritesItsTitleFoldersDownOnceBeforeItsFilesMove(): void
+    {
+        $sent = [];
+        $asks = $this->plexNotifier([], $sent);
+        $asks->beginRun();
+        $asks->runAsksConnections(true);
+        $asks->movingFilesAhead([['C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv'], ['C:/media/A/One/e2.mkv', 'C:/media/B/One/e2.mkv'], ['C:/media/A/Two/e1.mkv', 'C:/media/B/Two/e1.mkv']]);
+        $asks->movingFiles('C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv', false, false);
+        $asks->movingFilesAhead([['C:/media/A/One/e3.mkv', 'C:/media/B/One/e3.mkv']]);
+        unset($asks);
+        $lines = explode("\n", trim((string) file_get_contents($this->ledgerFiles()[0] ?? '')));
+
+        self::assertSame(['P', 'W', 'W', 'P', 'W'], array_map(static fn(string $line): string => explode(' ', $line)[0], $lines));
+        self::assertStringStartsWith('P ' . rawurlencode('C:/media/A/One') . ' ' . rawurlencode('C:/media/B/One') . ' ', $lines[0]);
+        foreach ($this->ledgerFiles() as $left) {
+            unlink($left);
+        }
+
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->movingFilesAhead([['C:/media/A/One/e1.mkv', 'C:/media/B/One/e1.mkv']]);
+        self::assertSame([], $this->ledgerFiles());
+    }
+
     /** A run that does not ask connections to rescan, and a dry run, write no move down, so a stop of either sends nothing. */
     public function testAStoppedRunThatAsksNoConnectionOrIsDrySendsNothingForItsMoves(): void
     {

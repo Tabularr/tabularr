@@ -9,6 +9,7 @@ use App\Core\Process\ProcessIdentity;
 use App\Core\Process\ProcessPresence;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
+use App\Core\Utils\RowCast;
 use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\NameTradeMember;
 use App\MediaManager\FileRecords\KeptFileRecords;
@@ -218,6 +219,48 @@ final class KeptFileRecordsTest extends TestCase
         self::assertCount(1, $this->manager->putBack);
         self::assertCount(4, $this->manager->putBack[0][1]);
         self::assertSame(0, $this->owed->count());
+    }
+
+    /**
+     * A batch writes the records of its files down together before the first of them moves, with one sync,
+     * so each file's own step finds its record written and writes it again only for another new path, as a
+     * file that got another name at its new folder has.
+     */
+    public function testARecordABatchWroteDownAheadIsNotWrittenAgainForItsFile(): void
+    {
+        $files = array_map(fn(int $number): string => $this->file('E0' . $number . '.mkv', $number), [1 => 1, 2, 3]);
+        $moves = [];
+        foreach ($files as $number => $old) {
+            $moves[$old] = $this->title . '/N' . $number . '.mkv';
+        }
+        $records = $this->records();
+        $records->beginRun();
+        self::assertTrue($records->keep($moves, RenamedFilePlace::Held)->isSuccess());
+        $ahead = $this->rows();
+        self::assertCount(3, $ahead);
+
+        self::assertTrue($records->keep([$files[1] => $this->title . '/N1.mkv'], RenamedFilePlace::Held)->isSuccess());
+        self::assertSame($ahead, $this->rows(), 'the record of the first file is not written again');
+        self::assertTrue($records->keep([$files[2] => $this->title . '/N2 (1).mkv'], RenamedFilePlace::Held)->isSuccess());
+        self::assertContains($this->title . '/N2 (1).mkv', $this->rows(), 'the second file is written down at the path it gets');
+        self::assertNotContains($this->title . '/N2.mkv', $this->rows());
+        $records->endRun();
+
+        $records->beginRun();
+        self::assertTrue($records->keep([$files[3] => $this->title . '/N3.mkv'], RenamedFilePlace::Held)->isSuccess());
+        self::assertContains($this->title . '/N3.mkv', $this->rows(), 'a later run writes its own');
+    }
+
+    /** @return array<int, string> The new path of each written record, by its row. */
+    private function rows(): array
+    {
+        $rows = [];
+        $found = $this->owed->db->query('SELECT id, subject_path FROM scan_owed_work_items ORDER BY id');
+        while ($found !== false && ($row = $found->fetchArray(SQLITE3_ASSOC)) !== false) {
+            $rows[RowCast::int($row['id'] ?? null)] = RowCast::string($row['subject_path'] ?? null);
+        }
+
+        return $rows;
     }
 
     public function testFilesThatTradeNamesEachKeepTheRecordTheyHadBeforeAndTheOneThatWasAtTheirNewPath(): void

@@ -124,7 +124,7 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
                 continue;
             }
             try {
-                $contents = $ledger->contents();
+                $contents = $ledger->contents()->withMovesMade();
                 $owed = $this->notifier->requestsOwedBy($contents);
                 $owed = new OwedRequests([...$owed->requests, ...$this->rescansOwedBy($contents)], $owed->isComplete);
             } catch (Throwable $e) {

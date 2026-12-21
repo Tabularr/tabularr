@@ -31,6 +31,7 @@ use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\BatchMode;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Models\ReportUnit;
@@ -317,7 +318,7 @@ class BatchProcessor
                 $batches = $unitBatches
                     ? array_map(static fn(ReportUnitGroup $group): array => $group->batch($unit), $unitGroups)
                     : $this->keptTogether()->merged($this->fileDiscoverer->buildBatches($files, $effectiveMode));
-                foreach ($batches as $batch) {
+                foreach ($this->withMovesWrittenAhead($batches, $itemProcessor) as $batch) {
                     // Stop is asked between batches, because the signal that ends the worker can
                     // come late or never. The files not reached keep no outcome, and the worker
                     // records them as not reached before the run was canceled.
@@ -330,6 +331,7 @@ class BatchProcessor
             } finally {
                 PerfTrace::add('batch_loop', $perfMark);
                 $perfMark = PerfTrace::mark();
+                $itemProcessor->settleMovesAhead();
                 $itemProcessor->flushDeferredResolutions();
                 $unitTracker->finish();
                 if ($unitTracker->tracksUnits()) {
@@ -673,6 +675,7 @@ class BatchProcessor
             } finally {
                 PerfTrace::add('batch_loop', $perfMark);
                 $perfMark = PerfTrace::mark();
+                $itemProcessor->settleMovesAhead();
                 $itemProcessor->flushDeferredResolutions();
                 $unitTracker->finish();
                 if ($unitTracker->tracksUnits()) {
@@ -743,7 +746,7 @@ class BatchProcessor
         } else {
             $batches = $together->merged($this->fileDiscoverer->buildBatches($paths, $effectiveMode));
         }
-        foreach ($batches as $batch) {
+        foreach ($this->withMovesWrittenAhead($batches, $itemProcessor) as $batch) {
             if ($this->deadline->stopAsked()) {
                 return false;
             }
@@ -751,6 +754,20 @@ class BatchProcessor
         }
 
         return true;
+    }
+
+    /**
+     * The batches, which a task that knows where its files go has written down ahead, see {@see MovesAheadChunks}.
+     *
+     * @template TBatch of array{paths: array<int, string>, mode: string, label: string, meta: array<string, string|null>}
+     * @param iterable<int, TBatch> $batches
+     * @return iterable<int, TBatch>
+     */
+    private function withMovesWrittenAhead(iterable $batches, BatchItemProcessor $itemProcessor): iterable
+    {
+        return $this->processorInterface instanceof WritesMovesAheadInterface
+            ? MovesAheadChunks::of($batches, SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC, $itemProcessor->writeMovesAhead(...))
+            : $batches;
     }
 
     /**

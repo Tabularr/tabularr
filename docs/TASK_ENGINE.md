@@ -153,6 +153,19 @@ changes a file. Undo reads neither, because it takes the moves the run recorded 
 Rename through `RenameUndoLauncher`, and Undo Move in its own run, which `MoveBackPlan` gives the moves
 at its start in pages of 2,000, so a damaged list or plan leaves Undo as it was.
 
+A task that moves or renames files writes each move into that list, synced to the disk, before the file
+moves, and writes what Sonarr or Radarr records for the file, synced too, so a computer that loses its
+power keeps both. A task that knows where its files go before it works on them, as Move Files and Undo
+Move know from their plan, takes `WritesMovesAheadInterface` and says so through `movesAheadOf()`. The
+batch processor then has it write down the moves of the next files together before the first of them
+moves, `SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC` files at a time and never part of a batch: the
+title folders the media servers are owed for, the Sonarr and Radarr records, and the list for Undo, with
+one sync of each where each file took two. Each file's own step then writes only what differs, as for a
+file that got another name at its new folder, whose earlier move and record go. A move written down that
+its file did not make leaves the list before the next files are written down and at the end of the run,
+and a run killed in the middle leaves it to the next start, which finds the file at its old path, as it
+finds one whose move was written down right before a kill.
+
 A run of a task that moves files, which `TaskDefinition::movesFiles()` says, also writes down each title
 folder it takes files from or puts files into before it touches it, in `job_held_folders`, so a library
 scan that runs beside it leaves those folders to it. LIBRARY_SCAN_CONTRACT.md
