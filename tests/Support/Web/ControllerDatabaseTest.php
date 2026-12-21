@@ -25,10 +25,10 @@ use DI\Container;
 use DI\ContainerBuilder;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\Library\LiveFileCounts;
 
 /** Builds controller collaborators over a migrated library and the application views. */
 abstract class ControllerDatabaseTest extends TestCase

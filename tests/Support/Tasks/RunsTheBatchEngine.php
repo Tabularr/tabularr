@@ -33,10 +33,10 @@ use App\Tasks\Execution\Support\WorkerBatchProgressListenerFactory;
 use DI\Container;
 use DI\ContainerBuilder;
 use Tests\Support\Config\FixedLibraryRegistry;
+use Tests\Support\Library\LiveFileCounts;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\Library\LiveFileCounts;
 
 /**
  * Runs a task through the batch engine over the application's container, a migrated database, and real
