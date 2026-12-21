@@ -438,11 +438,36 @@ final class StagedFilesPresenter
         $notes = [];
         foreach ($row->report === null ? [] : $row->report->details as $detail) {
             if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && !$detail->sizes && $detail->text !== $row->reviewReason) {
-                $notes[] = $detail->text;
+                $text = self::withoutTheFarCutsLine($detail->text, $row->reviewReason);
+                if ($text !== '') {
+                    $notes[] = $text;
+                }
             }
         }
 
         return $notes;
+    }
+
+    /**
+     * The note without its cut line when the row's reason already says how far that one cut lies
+     * from where it was expected, such as "Cut at 4:50, at a black screen 0:39 before the expected
+     * 5:29." under the reason "The cut at 4:50 lies 0:39 before the expected 5:29.". A line that
+     * names several cuts stays, because it also says where the other cuts are.
+     */
+    private static function withoutTheFarCutsLine(string $note, ?string $reviewReason): string
+    {
+        if ($reviewReason === null || !str_starts_with($note, 'Cut at ')) {
+            return $note;
+        }
+        $end = strpos($note, '. ');
+        $line = $end === false ? $note : substr($note, 0, $end + 1);
+        if (preg_match('/^Cut at [0-9:.]+, at [^;]* ([0-9:.]+ (?:before|after) the expected [0-9:.]+)\.$/', $line, $far) !== 1
+            || str_contains($line, ' and at ')
+            || !str_contains($reviewReason, ' lies ' . $far[1])) {
+            return $note;
+        }
+
+        return $end === false ? '' : ltrim(substr($note, $end + 1));
     }
 
     /**

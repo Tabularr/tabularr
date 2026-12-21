@@ -61,8 +61,8 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
 
-    /** What the report says of the black screen at 19:21, which is 3:39 from the cut expected at 23:00. */
-    private const string FAR_CUT_NOTE = 'Cut at 19:21, at a black screen 3:39 from where the cut was expected.';
+    /** What the report says of the black screen at 19:21, which is 3:39 before the cut expected at 23:00. */
+    private const string FAR_CUT_NOTE = 'Cut at 19:21, at a black screen 3:39 before the expected 23:00.';
 
     private const string EVEN_NOTE = 'Cut at 22:30, at half of the file\'s length.';
 
@@ -607,7 +607,7 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         $outcome = $this->split(autoAccept: true, installer: $installer, splitEvenly: false, black: 'black_start:50 black_end:52 black_duration:2');
 
         self::assertTrue($outcome->isStaged());
-        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 19:21 lies 3:39 from where it was expected, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
+        self::assertSame(NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the cut at 19:21 lies 3:39 before the expected 23:00, so the parts wait in *Staged Files*.'), $outcome->reviewReason);
     }
 
     /** Wait When Unsure keeps the parts of a file that was split evenly. */

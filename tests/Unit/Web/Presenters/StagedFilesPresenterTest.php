@@ -264,6 +264,33 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * A far cut's reason already says how far the cut is from where it was expected, so the row
+     * leaves out the cut line that says it again and keeps the report's other sentences, while a
+     * row whose reason is another doubt keeps its cut line.
+     */
+    public function testAFarCutsRowSaysTheDistanceOnce(): void
+    {
+        $far = WaitWhenUnsureSentence::of('the cut at 4:50 lies 0:39 before the expected 5:29', 'the parts wait');
+        $dark = WaitWhenUnsureSentence::of('the cut at 4:50 can be in a dark scene', 'the parts wait');
+        $keyframes = 'The keyframes near a cut could not be read, so its part starts on the first keyframe after the whole second before the cut.';
+        $report = static fn(string $cut, string $reason): FileReport => FileReport::summary('Split into 2 parts, waiting in Staged Files')
+            ->withDetail(FileReportDetail::text($cut . ' ' . $keyframes))
+            ->withDetail(FileReportDetail::text($reason));
+        $row = static fn(int $id, string $cut, string $reason): StagedOutput => new StagedOutput($id, 12, TaskKeys::of(SplitMultiEpisodeFile::class), 40 + $id, '/tv/Show/a' . $id . '.mkv', 100, 1, [], 99, '2026-09-24 10:00:00', $report($cut, $reason), $reason);
+
+        $rows = $this->present($this->presenter(), [
+            $row(1, 'Cut at 4:50, at a black screen 0:39 before the expected 5:29.', $far),
+            $row(2, 'Cut at 4:50, at a nearly black screen.', $dark),
+        ], [])['rows'];
+
+        self::assertSame(
+            [2 => ['Cut at 4:50, at a nearly black screen. ' . $keyframes], 1 => [$keyframes]],
+            array_column($rows, 'notes', 'id'),
+        );
+        self::assertSame('The cut at 4:50 lies 0:39 before the expected 5:29.', $rows[1]['reviewReason']);
+    }
+
+    /**
      * A conversion's sentence about the sizes before and after repeats what the row's sizes show,
      * so the row leaves it out, while the task monitor, which shows no sizes, keeps it.
      */

@@ -71,15 +71,15 @@ The file's row in the task monitor says where the file was cut and at what, unle
 
 | The cut is at | What the row says |
 |---|---|
-| A black screen more than half the search window from the expected cut | "Cut at 19:21, at a black screen 3:39 from where the cut was expected." |
+| A black screen more than half the search window from the expected cut | "Cut at 19:21, at a black screen 3:39 before the expected 23:00." |
 | A chapter mark | "Cut at 12:20, at a chapter mark." |
-| A chapter mark more than half the search window from the expected cut | "Cut at 7:36, at a chapter mark 1:49 from where the cut was expected." |
+| A chapter mark more than half the search window from the expected cut | "Cut at 7:36, at a chapter mark 1:49 before the expected 9:25." |
 | A nearly black screen | "Cut at 11:19, at a nearly black screen." |
 | A scene change during a silence | "Cut at 12:06, at a scene change during a silence." |
 | The even share of the runtime | "Cut at 22:30, at half of the file's length." |
 | The place you set it at with *Adjust Cuts* or *Choose Where to Cut* | "Cut at 22:05.4, where you set the cut." |
 
-A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
+A cut far from where it was expected names the time it was expected at, the file's even share moved later by *Expected Intro Length*, and says whether the cut is before or after it. A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
 
 Play the part after such a cut from its start, and move a wrong cut with [Adjust Cuts](#adjust-the-cuts) while the parts wait.
 
