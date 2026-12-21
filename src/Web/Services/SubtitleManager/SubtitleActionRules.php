@@ -43,7 +43,7 @@ final class SubtitleActionRules
 
     public const string TRACK_EDIT_CONTAINER = SubtitleApplyGates::TRACK_EDIT_CONTAINER;
 
-    public const string CLEAN_FORMAT = 'Clean reads SRT and ASS subtitles only.';
+    public const string CLEAN_FORMAT = 'Clean reads SRT, ASS, and SSA subtitles only.';
 
     public const string FIX_FORMAT = 'Fix reads SRT and WebVTT files and SRT tracks only.';
 
@@ -60,7 +60,7 @@ final class SubtitleActionRules
 
     public const string CONVERT_EMBEDDED_SRT = 'An embedded SRT track has no other format to convert to.';
 
-    public const string CONVERT_FORMAT = 'Convert reads SRT, ASS, and WebVTT files and ASS, SSA, and WebVTT tracks only.';
+    public const string CONVERT_FORMAT = 'Convert reads SRT, ASS, SSA, and WebVTT files and ASS, SSA, and WebVTT tracks only.';
 
     public const string COVER_FORMAT = 'Cover reads SRT files only.';
 
@@ -74,7 +74,7 @@ final class SubtitleActionRules
 
     public const string EMBED_FORMAT = 'Embed reads SRT, ASS, SSA, WebVTT, PGS, and VobSub subtitles only.';
 
-    public const string EMBED_CONTAINER = 'Its video is not MKV or MP4, so nothing can be embedded into it.';
+    public const string EMBED_CONTAINER = 'Its video is not MKV, MP4, or M4V, so nothing can be embedded into it.';
 
 
 
@@ -161,7 +161,7 @@ final class SubtitleActionRules
     /** Whether a video holds the subtitle only as an MKV: no container but MKV and MP4 takes one, and an MP4 takes text alone. */
     private static function embedNeedsMkv(SubtitleFormat $format, string $container): bool
     {
-        return !VideoContainers::has(VideoContainers::EMBED_INTO, $container) || ($container === 'mp4' && !$format->canEmbedInMp4());
+        return !VideoContainers::has(VideoContainers::EMBED_INTO, $container) || (VideoContainers::has(VideoContainers::MP4_FAMILY, $container) && !$format->canEmbedInMp4());
     }
 
     /**

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Naming;
 
 use App\Core\Utils\PathNormalizer;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
 
@@ -97,14 +98,14 @@ final readonly class NameAndLanguagePreview
     }
 
     /**
-     * An embedded track's properties after the change. An MP4 cannot hold the original flag,
+     * An embedded track's properties after the change. A video of the MP4 family cannot hold the original flag,
      * which ffmpeg drops on the remux.
      */
     private static function embedded(SubtitleSource $source, SubtitleNameChange $change): SubtitleNameOutcome
     {
         $now = self::stateOf($source);
         $after = self::applied($now, $change);
-        $mp4 = in_array(strtolower(pathinfo($source->path, PATHINFO_EXTENSION)), ['mp4', 'm4v'], true);
+        $mp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, pathinfo($source->path, PATHINFO_EXTENSION));
         $dropped = $mp4 && $change->original === SubtitleFlagChoice::On ? [SubtitleDroppedProperty::Original] : [];
 
         return new SubtitleNameOutcome($source->key(), $change, false, $now, $after, '', '', !$now->equals($after), false, '', $dropped);

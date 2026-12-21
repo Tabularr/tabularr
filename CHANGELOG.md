@@ -697,6 +697,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
+  take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
+  keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
+  SRT, as an upload already did. Clean Subtitle Files and Clean in Edit Subtitles clean an SSA file
+  and write it back as SSA, and the New Subtitles page counts what Clean would remove from one. A
+  preset or schedule of these tasks that holds the old *Required Extensions* takes the new one, and
+  one whose list you changed keeps it.
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
   five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
   such as a daily library scan's, started that task at once, in the minutes when the first pages load. The

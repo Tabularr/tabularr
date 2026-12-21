@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Formatting;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 
 class SubtitleFormatter implements SubtitleFormattingPolicy
@@ -32,11 +33,12 @@ class SubtitleFormatter implements SubtitleFormattingPolicy
     public function formatToTarget(SubtitleFile $subtitleFile): Result
     {
         $extension = $subtitleFile->getExtension();
-        if (!isset($this->formatters[$extension])) {
+        // An SSA is written by the ASS writer, which keeps the file's own header and event format.
+        $formatter = $this->formatters[SubtitleFormat::fromExtension($extension)->parsedAs()] ?? null;
+        if ($formatter === null) {
             return Result::invalidFileExtensionFailure("Unsupported file extension: $extension");
         }
 
-        $formatter = $this->formatters[$extension];
         $formatResult = $formatter->formatToTarget($subtitleFile)->log($this->resultHandler, __METHOD__);
         if ($formatResult->isFailure()) {
             return $formatResult;

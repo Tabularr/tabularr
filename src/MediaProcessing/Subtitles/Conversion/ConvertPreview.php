@@ -12,6 +12,7 @@ use App\MediaProcessing\Subtitles\Cleaning\CueTextCorrector;
 use App\MediaProcessing\Subtitles\Cues\CueList;
 use App\MediaProcessing\Subtitles\Cues\CueListAdapter;
 use App\MediaProcessing\Subtitles\Formatting\SrtFormattingPolicy;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Parsing\SubtitleParser;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 use App\MediaProcessing\Subtitles\SubtitleTextNormalizer;
@@ -42,11 +43,12 @@ final readonly class ConvertPreview
      */
     public function fromText(string $text, string $name, string $target, array $styleOptions = []): Result
     {
-        $source = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $target = strtolower($target);
-        if (!in_array($source . ':' . $target, ['ass:srt', 'vtt:srt', 'srt:ass'], true)) {
+        if (!self::converts(pathinfo($name, PATHINFO_EXTENSION), $target)) {
             return Result::invalidArgumentFailure('This subtitle format conversion is not supported.');
         }
+        // An SSA is read, converted, and described by the ASS rules.
+        $source = SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->parsedAs();
         if (strlen($text) <= 4) {
             return Result::parsingFailure('The subtitle is empty.');
         }
@@ -113,6 +115,15 @@ final readonly class ConvertPreview
                 default => ['Cue positioning', 'Regions'],
             },
         ]);
+    }
+
+    /**
+     * Whether Convert Subtitle Files writes a file with the extension `$from` to the format `$to`, as
+     * {@see SubtitleFormat::convertsTo()} lists it.
+     */
+    public static function converts(string $from, string $to): bool
+    {
+        return in_array(SubtitleFormat::fromExtension($to), SubtitleFormat::fromExtension($from)->convertsTo(), true);
     }
 
     /**

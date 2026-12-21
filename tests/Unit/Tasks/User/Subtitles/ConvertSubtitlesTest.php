@@ -95,6 +95,22 @@ final class ConvertSubtitlesTest extends TestCase
             }
         }
         self::assertSame([['value' => 'srt', 'label' => 'SRT'], ['value' => 'ass', 'label' => 'ASS']], $options);
+        self::assertSame(['srt', 'ass', 'ssa', 'vtt'], $attribute->defaults['include_extensions']);
+    }
+
+    /** An SSA converts to SRT as an ASS does, because the converter reads it by the ASS rules. */
+    public function testAnSsaConvertsToSrt(): void
+    {
+        $folder = $this->createTemporaryDirectory(TaskKeys::of(ConvertSubtitles::class));
+        $source = $folder . '/Episode.en.ssa';
+        file_put_contents($source, "[Script Info]\nScriptType: v4.00\n\n[V4 Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding\nStyle: Default,Arial,20,16777215,65535,65535,0,0,0,1,2,0,2,10,10,10,0,1\n\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\nDialogue: Marked=0,0:00:01.00,0:00:02.00,Default,,0000,0000,0000,,{\\i1}Hello{\\i0} there\n");
+
+        $result = $this->task($folder, ['target_format' => 'srt', 'keep_original' => true])->processItem(new TaskRunFile($source));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertTrue($result->getValue()->changed);
+        self::assertSame("1\n00:00:01,000 --> 00:00:02,000\n<i>Hello</i> there\n", str_replace("\r\n", "\n", (string) file_get_contents($folder . '/Episode.en.srt')));
+        self::assertSame('Converted SSA to SRT', $result->getValue()->report?->summary);
     }
 
     public function testEachDirectionWritesExactlyThePreviewedBytesWhenTheOriginalIsKept(): void

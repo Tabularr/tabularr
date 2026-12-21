@@ -187,7 +187,7 @@ final readonly class SubtitleFileActionStep
         }
         $container = strtolower(pathinfo($video->path, PATHINFO_EXTENSION));
         $needsMkv = !VideoContainers::has(VideoContainers::EMBED_INTO, $container)
-            || ($container === 'mp4' && array_any($sources, static fn(SubtitleSource $source): bool => !$source->format->canEmbedInMp4()));
+            || (VideoContainers::has(VideoContainers::MP4_FAMILY, $container) && array_any($sources, static fn(SubtitleSource $source): bool => !$source->format->canEmbedInMp4()));
         $toMkv = self::flag($options, 'convert_to_mkv', EmbedSubtitles::DEFAULT_CONVERT_TO_MKV)
             && $container !== 'mkv'
             && ($needsMkv || !self::flag($options, SubtitleApplyRouter::CONVERT_ONLY_NEEDED, false));
