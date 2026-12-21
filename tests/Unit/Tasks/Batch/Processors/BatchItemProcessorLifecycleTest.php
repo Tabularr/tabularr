@@ -114,15 +114,14 @@ final class BatchItemProcessorLifecycleTest extends TestCase
             $processor->flushDeferredResolutions();
         }
 
-        // A buffered file is written where any other is, and only its status message waits.
         $route = $buffered
-            ? [['buffer', 101, $status, $status === 'evaluated']]
+            ? [['buffer', 101, $status, $status === 'evaluated'], ['emitBatch', $status, [101]]]
             : [['history', $status, 201, 101], ['emit', $status, 101]];
         $oneBatch = array_merge(
             [['claim', 9, 101, __FILE__], ['release', 9, 101, __FILE__], ['reconcile', 101]],
-            $route,
+            $buffered ? [] : $route,
             [['repopulate', [201]], ['notify', 9, $kind === 'changed' ? ['content_replaced'] : []], ['groupDone', $kind === 'changed']],
-            $buffered ? [['emitBatch', $status, [101]]] : [],
+            $buffered ? $route : [],
         );
         self::assertSame(array_merge($oneBatch, $oneBatch), $this->events);
         self::assertSame($counts, $this->counts());
@@ -279,11 +278,11 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         self::assertSame([], $task->processed);
         self::assertSame([
             ['groupDone', false], ['groupDone', false], ['groupDone', false],
-            ['buffer', 41, 'evaluated', false],
             ['status', 42, 'evaluated', true],
             ['emit', 'evaluated', 42],
             ['values', 42, ['why' => 'Gone from disk']],
             ['status by path', '/library/Nameless.mkv', 'evaluated'],
+            ['buffer', 41, 'evaluated', false],
             ['emitBatch', 'evaluated', [41]],
         ], array_values(array_filter($this->events, static fn(array $event): bool => $event[0] !== 'history')));
         self::assertSame([3, 0, 0, 0, 1, 0], $this->counts());

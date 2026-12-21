@@ -1780,8 +1780,8 @@ class TaskRegistry implements TaskLabels
             fixedTarget: 'every backup made before an update',
             triggerable: Triggerable::WorksOnAFixedTarget,
             // Each backup is replaced by its archive, which holds the same data and restores the
-            // same, so Run Task labels it as a task that changes its files and keeps a way back.
-            systemEffect: TaskEffect::Modifies,
+            // same, and no media file is touched, so Run Task labels it as a task on Tabularr's files.
+            systemEffect: TaskEffect::TabularrFiles,
         );
 
         // The shareable counterpart to the backup above: the same copy without any
@@ -1882,7 +1882,7 @@ class TaskRegistry implements TaskLabels
             'fa-floppy-disk',
             'system',
             showInTaskPicker: true,
-            systemEffect: TaskEffect::AddsFiles,
+            systemEffect: TaskEffect::TabularrFiles,
             writesFiles: false,
             schedulable: Schedulable::Yes,
             triggerable: Triggerable::WorksOnAFixedTarget,
@@ -2169,7 +2169,7 @@ class TaskRegistry implements TaskLabels
             false,  // offersUndo
             mutatesFiles: false,
             showInTaskPicker: true,
-            systemEffect: TaskEffect::AddsFiles,
+            systemEffect: TaskEffect::TabularrFiles,
             writesFiles: false,
             schedulable: Schedulable::NeedsItsDialog,
             triggerable: Triggerable::NeedsItsDialog,

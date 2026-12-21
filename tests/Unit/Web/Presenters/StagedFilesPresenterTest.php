@@ -78,6 +78,36 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * The Outputs panel writes a split's cuts and its parts' starts to the tenth, as the Task
+     * Monitor and the row's note write a cut a person set, so a cut sent as 69.999 s reads 1:10.0
+     * on the strip and as part 2's start rather than 1:10.
+     */
+    public function testTheOutputsPanelWritesCutsAndPartStartsToTheTenth(): void
+    {
+        $row = new StagedOutput(
+            id: 1,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Season 01/Show S01E01-E02.mkv',
+            sourceSize: 2_000_000_000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile('/tv/Show/Season 01/.tmp/p1.mkv', '/tv/Show/Season 01/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 69.999),
+                new StagedFile('/tv/Show/Season 01/.tmp/p2.mkv', '/tv/Show/Season 01/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 69.999, 1281.46),
+            ],
+            bytes: 1_999_000_000,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $presented = $this->present($this->presenter(), [$row], [])['rows'][0];
+
+        self::assertSame(['0:00.0', '1:10.0'], array_column($presented['outputs'], 'start'));
+        self::assertSame(['0:00.0', '1:10.0'], array_column($presented['cuts'], 'at'));
+        self::assertSame(['1:09', '21:21'], array_column($presented['outputs'], 'length'), 'the length of a part keeps whole seconds, as a player shows it');
+    }
+
+    /**
      * A split's parts each have a start and a length, the timeline puts each cut at its share
      * of the whole, and the archive entry, which names the original, is not an output.
      */
@@ -89,11 +119,11 @@ final class StagedFilesPresenterTest extends TestCase
 
         self::assertTrue($presented['isSplit']);
         self::assertSame([['text' => '2 parts', 'kind' => 'split']], $presented['tags']);
-        self::assertSame(['0:00', '22:31'], array_column($presented['outputs'], 'start'));
+        self::assertSame(['0:00.0', '22:31.0'], array_column($presented['outputs'], 'start'));
         self::assertSame(['22:31', '22:29'], array_column($presented['outputs'], 'length'));
         self::assertSame([0, 1], array_column($presented['outputs'], 'index'));
         self::assertEqualsWithDelta(50.04, $presented['cuts'][1]['share'], 0.01);
-        self::assertSame('22:31', $presented['cuts'][1]['at']);
+        self::assertSame('22:31.0', $presented['cuts'][1]['at']);
         self::assertSame('same', $presented['size']['state'], 'within half a percent reads as the same size');
     }
 
@@ -739,9 +769,9 @@ final class StagedFilesPresenterTest extends TestCase
         self::assertSame([1.0, 2.0, 4.0], array_column($view['outputs'], 'lengthSeconds'));
         self::assertSame([true, true, true], array_column($view['outputs'], 'missing'));
         self::assertSame([
-            ['at' => '0:00', 'share' => 0.0, 'width' => 14.29, 'label' => 'Part 1 (S01E01)'],
-            ['at' => '0:01', 'share' => 14.29, 'width' => 28.57, 'label' => 'Part 2 (S01E02)'],
-            ['at' => '0:03', 'share' => 42.86, 'width' => 57.14, 'label' => 'Part 3'],
+            ['at' => '0:00.0', 'share' => 0.0, 'width' => 14.29, 'label' => 'Part 1 (S01E01)'],
+            ['at' => '0:01.0', 'share' => 14.29, 'width' => 28.57, 'label' => 'Part 2 (S01E02)'],
+            ['at' => '0:03.0', 'share' => 42.86, 'width' => 57.14, 'label' => 'Part 3'],
         ], $view['cuts']);
         self::assertSame(1, (new StagedFilesQuery())->page);
         $empty = [$this->named(1, 'empty1', 0, 1, ''), $this->named(2, 'empty2', 0, 2, ''), $this->named(3, 'full', 100, 50, '')];

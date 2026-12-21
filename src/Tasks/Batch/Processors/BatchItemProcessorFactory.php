@@ -27,6 +27,7 @@ use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Progress\DeferredResolutionBuffer;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Batch\Progress\TaskFileChangeNotifier;
 use App\Tasks\Batch\Progress\TaskRowMutationDispatcher;
 use App\Tasks\Contracts\Task;
@@ -90,6 +91,7 @@ class BatchItemProcessorFactory
         private readonly ScanExclusionPolicyFactory $exclusionPolicyFactory,
         private readonly TaskPlanRegistry         $taskPlanRegistry,
         private readonly TrashedWithMoves         $trashedWithMoves,
+        private readonly RunStopWrites            $runStopWrites,
     ) {}
 
     /**
@@ -136,6 +138,7 @@ class BatchItemProcessorFactory
             SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_ITEMS,
             SettingsRegistry::TASK_DEFERRED_FLUSH_MAX_AGE_SECONDS,
             $this->monotonicClock->now(...),
+            $this->runStopWrites,
         );
 
         $attributes = (new \ReflectionClass($processorInterface))->getAttributes(Task::class);
