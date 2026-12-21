@@ -59,6 +59,7 @@ import {withMovedTimes, writtenText} from "app/subtitle-cue-text";
 import {editedEventFile, plainText, readEventFile, withoutAttachments} from "app/subtitle-ass-file";
 import {parseVttCues} from "app/player-mount";
 import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, paintWavePlaying, paintWaveSelection, showCue} from "app/subtitle-step-waveform";
+import {addsToSelection, opensTheMenu} from "app/key-caps";
 
 /**
  * A cue of the file as the server reads it, with the key the task that writes it finds it by.
@@ -2181,9 +2182,16 @@ document.addEventListener("click", (event) => {
     if (!box && target.closest("input, textarea, button, select, a, label") !== null) {
         return;
     }
+    // A Ctrl+click on a Mac is a right-click, which checks nothing, the row's checkbox included.
+    if (opensTheMenu(event)) {
+        if (box) {
+            event.preventDefault();
+        }
+        return;
+    }
     const {at, index} = found;
     const order = at.cues.map((_, position) => position);
-    const modifiers = box ? {ctrl: !event.shiftKey, shift: event.shiftKey} : {ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey};
+    const modifiers = box ? {ctrl: !event.shiftKey, shift: event.shiftKey} : {ctrl: addsToSelection(event), shift: event.shiftKey};
     at.model.anchor = clickSelection(at.model.checked, at.model.anchor, index, modifiers, order);
     at.model.current = index;
     paintSelection(at.root, at.model);

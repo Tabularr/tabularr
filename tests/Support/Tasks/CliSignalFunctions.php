@@ -55,7 +55,18 @@ namespace App\Tasks\Cli {
     }
 }
 
+namespace App\Tasks\Execution {
+    /** Makes the stop signal available where pcntl and posix are missing, as on Windows. */
+    function function_exists(string $function): bool
+    {
+        return $function === 'posix_kill' || \function_exists($function);
+    }
+}
+
 namespace {
+    if (!defined('SIGUSR1')) {
+        define('SIGUSR1', 10);
+    }
     if (!defined('SIGINT')) {
         define('SIGINT', 2);
     }

@@ -1219,11 +1219,38 @@ failed_start() {
     failed_start_wait=$((failed_start_wait * 2))
 }
 
+# Sets the variable named $2 to the UTC time of the Unix time $1, as 2026-12-21T11:15:27Z, with
+# no process of its own. The date comes from the count of days, by the civil calendar's rules.
+utc_stamp() {
+    local days=$(($1 / 86400 + 719468)) secs=$(($1 % 86400)) era doe yoe doy mp day month year
+    era=$((days / 146097))
+    doe=$((days - era * 146097))
+    yoe=$(((doe - doe / 1460 + doe / 36524 - doe / 146096) / 365))
+    doy=$((doe - (365 * yoe + yoe / 4 - yoe / 100)))
+    mp=$(((5 * doy + 2) / 153))
+    day=$((doy - (153 * mp + 2) / 5 + 1))
+    month=$((mp < 10 ? mp + 3 : mp - 9))
+    year=$((yoe + era * 400 + (month <= 2 ? 1 : 0)))
+    printf -v "$2" '%04d-%02d-%02dT%02d:%02d:%02dZ' "$year" "$month" "$day" $((secs / 3600)) $((secs % 3600 / 60)) $((secs % 60))
+}
+
 # Written before the server is stopped. Under systemd's control-group kill the task workers
 # get the same signal at the same moment, so the record has to exist before anything reads
-# their rows.
+# their rows. The kill also ends a process this function starts while systemd sends it, and a
+# `date` ended that way left the record empty, so a run the stop ended read as a crash. Bash 4.2
+# and newer read the clock themselves, and an older bash, such as the one macOS has, starts
+# `date` again until one writes the time.
 record_stop() {
-    date -u '+%Y-%m-%dT%H:%M:%SZ' > "$STOP_RECORD" 2>/dev/null || true
+    local now='' tries=0
+    if printf -v now '%(%s)T' -1 2>/dev/null && [[ $now =~ ^[0-9]+$ ]]; then
+        utc_stamp "$now" now
+        printf '%s\n' "$now" > "$STOP_RECORD" 2>/dev/null || true
+        return 0
+    fi
+    until date -u '+%Y-%m-%dT%H:%M:%SZ' > "$STOP_RECORD" 2>/dev/null; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 20 ] || return 0
+    done
 }
 
 # Waits for the process WAIT_PID names, which on_stop_signal has sent SIGTERM, so it never

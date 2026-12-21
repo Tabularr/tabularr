@@ -185,6 +185,7 @@ final class TasksDefinitions
                 ->constructorParameter('fileRecords', get(\App\MediaManager\FileRecords\KeptFileRecords::class)),
             DiscoveredFilesRecorder::class                    => autowire(),
             BatchProgressBridge::class                        => autowire(),
+            \App\Tasks\Batch\Progress\RunStopWrites::class   => autowire(),
             WorkerBatchProgressListenerFactory::class         => autowire(),
             BatchTaskFinalizer::class                         => autowire(),
             SystemTaskCliExecutor::class                      => autowire(),
@@ -209,6 +210,9 @@ final class TasksDefinitions
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Tasks\Facts\MediaManagerFiles::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            // Install Update queues itself again behind a Mac app update that is underway.
+            \App\Tasks\System\InstallUpdateSystemTask::class => autowire()
+                ->constructorParameter('taskHandler', get(TaskHandler::class)),
             \App\Tasks\System\LibraryScanSystemTask::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
                 ->constructorParameter('stillWrittenScans', get(\App\Tasks\System\StillWrittenScanLauncher::class)),

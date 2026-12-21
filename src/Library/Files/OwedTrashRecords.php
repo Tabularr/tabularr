@@ -51,6 +51,14 @@ class OwedTrashRecords implements TrashMoveRecords
     /** @var array{0: int, 1: string}|null This process's id and start mark, read once. */
     private ?array $owner = null;
 
+    /**
+     * Whether this process may hold a move of a file that went to the trash with another, which
+     * {@see movedWithHere()} has not found yet. Such a move is written through this one object,
+     * the container's, by {@see owe()}, or let go by {@see releaseTitle()}, so a batch that asks
+     * as each of its files ends reads the database only after one of them, rather than once a file.
+     */
+    private bool $mayHoldMovesWith = false;
+
     public function __construct(
         MainDatabase $mainDatabase,
         SqliteRunnerFactory $sqliteRunnerFactory,
@@ -104,6 +112,9 @@ class OwedTrashRecords implements TrashMoveRecords
         ), 'owe trash record'));
         if ($written->isFailure()) {
             return $written;
+        }
+        if ($hint->role === TrashCopyRole::TRASHED_WITH) {
+            $this->mayHoldMovesWith = true;
         }
 
         return Result::successWithInt(RowCast::int($written->getValue()[0]['id'] ?? 0), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
@@ -173,6 +184,8 @@ class OwedTrashRecords implements TrashMoveRecords
     #[Override]
     public function releaseTitle(int $jobId, string $titlePath): Result
     {
+        $this->mayHoldMovesWith = true;
+
         return $this->ledger->write(fn(int $seq): Result => $this->runner->execute(
             "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.held_title_path', NULL), written_seq = :seq
               WHERE reason = :reason AND source = :job AND json_extract(detail, '$.held_title_path') = :title",
@@ -217,12 +230,16 @@ class OwedTrashRecords implements TrashMoveRecords
      * The rows of the moves this process made of files that went to the trash with another file,
      * such as a video's NFO files, oldest first, leaving out a move a Delete Title run holds for
      * its title until the title leaves its media manager. The reason holds only moves no ledger of
-     * the trash records yet, so it is small and read whole.
+     * the trash records yet, so it is small and read whole. A process that made no such move since
+     * the last read found none reads nothing.
      *
      * @return Result<list<OwedTrashRecord>>
      */
     public function movedWithHere(): Result
     {
+        if (!$this->mayHoldMovesWith) {
+            return Result::successWithArray([], '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
         [$pid, $start] = $this->owner();
         $fetched = $this->runner->fetchAll(
             'SELECT ' . self::COLUMNS_OF_O . ", j.status AS run_status, COALESCE(j.task_key, '') AS run_task_key
@@ -240,6 +257,7 @@ class OwedTrashRecords implements TrashMoveRecords
         if ($fetched->isFailure()) {
             return $fetched;
         }
+        $this->mayHoldMovesWith = $fetched->getValue() !== [];
 
         return Result::successWithArray(
             array_map(static fn(array $row): OwedTrashRecord => OwedTrashRecord::fromRow($row), $fetched->getValue()),

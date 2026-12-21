@@ -102,7 +102,7 @@ $collapsed = $viewState['preview_collapsed'];
                 <div class="sm-received" data-subtitle-received hidden></div>
                 <div class="sm-select-bar">
                     <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::SubtitlesSelect)): ?>
-                        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, attributes: ['data-subtitle-select-hint' => true], extra: 'sm-select-hint', tip: HelpTip::SubtitlesSelect) ?> <span>To use an action, select a subtitle with its checkbox or a language chip beside a video. <?= ViewEscape::escape(CommandKey::current()->label()) ?>-click a track row to select it.</span><?= Callout::close() ?>
+                        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, attributes: ['data-subtitle-select-hint' => true], extra: 'sm-select-hint', tip: HelpTip::SubtitlesSelect) ?> <span>To use an action, select a subtitle with its checkbox or a language chip beside a video. <?= ViewEscape::escape(CommandKey::current()->label()) ?>+click a track row to select it.</span><?= Callout::close() ?>
                     <?php endif; ?>
                     <div class="sm-select-actions">
                         <span class="sm-sum" data-subtitle-sum>Nothing selected</span>
