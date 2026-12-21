@@ -27,6 +27,7 @@ import {extractErrorMessage, isolate, isolatePath} from "app/core";
 import {countText} from "app/count-formatter";
 import {confirmAsk} from "app/confirm";
 import {postJson} from "app/csrf";
+import {detailWithRows, TRIGGER_BODY_HEADER} from "app/htmx-json-body";
 import {forDisplay} from "app/client-paths";
 import {refreshMediaTable} from "app/filters";
 // A drop belongs to the window it landed on and to no other. The listener below covers it.
@@ -964,7 +965,7 @@ export function pasteRowsInto(mark, destinationPath, prefer, doc = document) {
 /**
  * Posts to a move or copy dialog endpoint and reads its two answers.
  *
- * Success is an empty body with a header and a refusal is HTML with a 200. These endpoints
+ * Success is a header, with the moved files in a JSON body, and a refusal is HTML with a 200. These endpoints
  * were built for HTMX, which reads `HX-Trigger-After-Swap` on success and swaps the returned
  * dialog markup on a failure, so a plain `response.ok` check would read every refusal as a
  * success and leave someone watching for files that were never going to move.
@@ -999,9 +1000,12 @@ async function submitInternal(url, launch, destinationPath) {
             // row refresh rather than the operation, which has already been launched.
         }
 
-        const detail = parsed
-            ? (parsed["ctx:pathMoved"] ?? parsed["ctx:pathCopied"] ?? {})
-            : {};
+        const event = parsed?.["ctx:pathMoved"] ? "ctx:pathMoved" : "ctx:pathCopied";
+        const run = parsed?.[event] ?? {};
+        // The files and folders a move acts on come in the body, which app/htmx-json-body
+        // describes.
+        const names = response.headers.get(TRIGGER_BODY_HEADER);
+        const detail = names ? detailWithRows(event, run, names, await response.text()) : run;
 
         return {ok: true, error: "", detail};
     }

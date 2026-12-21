@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Updates;
 
+use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Models\ServarrTypeMeta;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Connections\Servarr\Updates\ServarrProcessor;
 use App\Connections\Servarr\Updates\ServarrRefreshPassGuard;
@@ -365,5 +368,55 @@ final class ServarrSyncCoordinatorTest extends TestCase
         $coordinator->afterMoveOrRename([['kind' => 'folder', 'oldPath' => '/media/Show', 'newPath' => '/media/New Show']], updateMediaManager: false);
 
         self::assertContains('folder /media/Show > /media/New Show', $records->calls);
+    }
+
+    /**
+     * A run keeps what Sonarr answered about each title only while it is open, so the next run asks
+     * again and never takes a series a person changed between the two.
+     */
+    public function testARunKeepsItsReadsOnlyWhileItIsOpen(): void
+    {
+        $reads = new ServarrRunTitleReads();
+        $coordinator = new ServarrSyncCoordinator(self::createStub(ServarrProcessor::class), self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords(), $reads);
+
+        $coordinator->beginRun();
+        $reads->remember(self::sonarr(), '/tv/Show', ['id' => 4]);
+        self::assertSame(['id' => 4], $reads->recall(self::sonarr(), '/tv/Show'), 'the run keeps what it read');
+        $coordinator->endRun();
+
+        self::assertNull($reads->recall(self::sonarr(), '/tv/Show'), 'the end of the run forgets it');
+        $reads->remember(self::sonarr(), '/tv/Show', ['id' => 4]);
+        self::assertNull($reads->recall(self::sonarr(), '/tv/Show'), 'nothing is kept outside a run');
+    }
+
+    /**
+     * A library scan gives renamed files new IDs, so the read after the scan asks Sonarr again
+     * rather than take what the run read before the files moved.
+     */
+    public function testALibraryScanOfATitleForgetsWhatTheRunReadOfIt(): void
+    {
+        $reads = new ServarrRunTitleReads();
+        $processor = self::createStub(ServarrProcessor::class);
+        $processor->method('rescan')->willReturn(true);
+        $processor->method('runIsOpen')->willReturn(true);
+        $processor->method('rescanScope')->willReturnArgument(0);
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), self::createStub(ServarrSyncService::class), new RecordingFileRecords(), $reads);
+        $coordinator->beginRun();
+        $reads->remember(self::sonarr(), '/tv/Show', ['id' => 4]);
+        $reads->remember(self::sonarr(), '/tv/Other', ['id' => 5]);
+
+        $coordinator->afterInPlaceChange(['/tv/Show']);
+
+        self::assertNull($reads->recall(self::sonarr(), '/tv/Show'));
+        self::assertSame(['id' => 5], $reads->recall(self::sonarr(), '/tv/Other'), 'a title the run did not scan keeps its read');
+        $coordinator->endRun();
+    }
+
+    private static function sonarr(): ServarrContext
+    {
+        $meta = ServarrTypeMeta::forType('sonarr');
+        self::assertNotNull($meta);
+
+        return new ServarrContext($meta, '/tv', 'http://sonarr', 'key', 3, 'Sonarr');
     }
 }

@@ -38,6 +38,8 @@ A Linux package is installed by root, and Tabularr itself runs under its own `ta
 4. It starts the install, which checks this computer first. If the install refuses, the task fails with its reason, Tabularr keeps running, and {page:Settings.Status} shows the reason. An update never installs an older version than the one installed.
 5. The install then stops Tabularr, and Tabularr starts again on the new version. On Windows Desktop, Tabularr's tray icon comes back too.
 
+On the Mac app, the old Tabularr keeps running until the new one has started. If you choose *Install Update* again in that time, the second run installs nothing when the release is the one being installed. When a newer release came out in the meantime, the second run starts again a minute later and installs it on the new Tabularr.
+
 ### Undo
 
 It changes Tabularr, not your media files. To go back, install the older release.

@@ -1496,6 +1496,26 @@ All notable changes to this project are documented here. The format follows
   stopped unexpectedly. Its worker process is no longer running." and the files it never reached as
   skipped. It now reads "The task stopped when Tabularr was stopped. Run it again to finish it.", with
   those files "Not reached before the run was canceled".
+- **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
+  proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
+  files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
+  browser's own limit. The run still started, but the dialog stayed open and the table never showed the new
+  names or places. The files now come in the answer's body, so its headers stay the same size for any
+  number of files, and Save in the Metadata Choices dialog answers the same way.
+- **UI — A refused Bulk Rename keeps its reason in view.** When the server refused to start a Bulk
+  Rename, the dialog's next preview wrote its count over the reason, so the reason stayed only until the
+  preview came back. The reason now stays until you change the rules.
+- **Performance — Reorder Files opens quickly for a long series.** Each file's list held its own copy of
+  every episode of the series, so a series of 1,417 files drew a dialog of 178 MB. The lists now read one
+  shared list of episodes, which made that dialog 2.9 MB and its first open more than twice as fast. Each
+  list still opens on the episode the file is on now.
+- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled, or
+  stopped when its worker or the machine stopped, now shows each file it finished with that file's own
+  result. A canceled run shows the file it was working on as "Canceled while the run was working on
+  it" and the files it never reached as "Not reached before the run was canceled", and its counts add
+  up to its files. A finished file of a run that checks files quickly, such as Check
+  Video Integrity, read "Not reached before the run was canceled" before. Runs from before the update
+  read as they did.
 - **Tasks — Staged Files stays quick while a fast run stages files.** Each time a run stages,
   accepts, or rejects a file, the Staged Files page reads only the rows that changed and the counts,
   rather than its whole list, so at four files a second the page is held up for about 1.2 seconds
@@ -1522,6 +1542,25 @@ All notable changes to this project are documented here. The format follows
   from one list, which the uninstaller deletes by. Its data page, its other messages, and the removal
   messages of the Linux packages and Homebrew now say that the tools Tabularr downloaded go with the
   database, the settings, and the logs.
+- **Deploy — Deleting the data on Windows also deletes the backups from before an update.** The
+  uninstaller left the backups an update makes before it starts, with their copies of the settings,
+  the working folder beside the database, the scratch folder each process and each scan keeps, six
+  files of a stream, the output a Windows port check writes beside a log, and the record of an
+  update on a Mac, because the list it deletes by did not name them. The list now names every file
+  and folder Tabularr writes in its data folder, and a folder in the temp folder named by digits
+  alone is no longer taken for Tabularr's own.
+- **Desktop — A second Install Update on a Mac waits for the first.** Install Update chosen again
+  while the first one still put the new version in place downloaded it a second time and started a
+  second update, which macOS refused, and the run ended as stopped. It now says that the version is
+  installed already and starts in a moment, and the app that came back keeps running. When a newer
+  release came out meanwhile, Install Update runs again a minute after Tabularr has started on the
+  first one and installs the newer release.
+- **UI — On a Mac a Ctrl+click on a row opens the row's menu, as a right-click does.** A Ctrl+click
+  on a row of the media table, Edit Subtitles, or another list whose rows are checked checked the
+  row, and the menu macOS opens for a Ctrl+click closed as soon as it opened. The menu now stays open
+  and no row is checked, while a Cmd+click adds a row to the checked ones, as a Ctrl+click does on
+  Windows and Linux. Edit Subtitles writes Cmd+click and Ctrl+click with a plus sign, as the rest of
+  Tabularr does.
 - **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
   second time while the first ran installed the same version again once the first had finished,
   which closed the window that had just opened again, and macOS could then ask whether to open

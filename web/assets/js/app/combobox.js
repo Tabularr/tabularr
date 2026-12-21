@@ -2408,7 +2408,41 @@ export function upsertComboboxOption(combo, option, opts = {}) {
 // Automatic initialization from the data attributes.
 
 /**
+ * The options several comboboxes share, keyed by the element that holds them in its
+ * `data-combo-options`, so a dialog that offers one long list in each of its rows draws the list
+ * once and reads it once.
+ * @type {WeakMap<Element, ComboboxOption[]>}
+ */
+const sharedOptionsByHolder = new WeakMap();
+
+/**
+ * The options of the element with this id, or null when there is no such element.
+ * @param {string} id
+ * @returns {ComboboxOption[]|null}
+ */
+function sharedOptions(id) {
+    const holder = document.getElementById(id);
+    if (!holder) {
+        return null;
+    }
+    let options = sharedOptionsByHolder.get(holder);
+    if (options === undefined) {
+        try {
+            const parsed = JSON.parse(holder.getAttribute("data-combo-options") || "[]");
+            options = Array.isArray(parsed) ? parsed : [];
+        } catch {
+            options = [];
+        }
+        sharedOptionsByHolder.set(holder, options);
+    }
+    return options;
+}
+
+/**
  * Initializes every [data-combo] element that does not hold its combobox yet.
+ *
+ * A config names its options in `options`, or in `optionsFrom` the id of an element whose
+ * `data-combo-options` holds them for every combobox that names it.
  *
  * The built combobox is the guard, not the `.combo-initialized` class. HTMX gives a swapped
  * element with a matching id the old element's class until it settles, so at `afterSwap` a
@@ -2452,12 +2486,16 @@ export function initComboboxAuto() {
          *   changeEvent?: boolean,
          *   disabled?: boolean,
          *   form?: string,
+         *   optionsFrom?: string,
          * }} */
         let cfg;
         try {
             cfg = JSON.parse(raw);
         } catch {
             return;
+        }
+        if (!cfg.options && cfg.optionsFrom) {
+            cfg.options = sharedOptions(cfg.optionsFrom) ?? undefined;
         }
         if (!cfg.options) {
             return;

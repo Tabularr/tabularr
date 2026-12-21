@@ -320,6 +320,7 @@ final class SelectionTrashController
      * Fires `ctx:selectionTrashed`, which drops the selection and marks the rows as leaving.
      * `fileIds` and `folderPaths` are the rows that leave, and `selectedFolders` the checked
      * folders the selection drops, which stay on the table when the filters hide files of them.
+     * The three lists go in the body, so the header stays one size for any selection.
      *
      * @param array{files: list<int>, folders: list<string>, titles: list<int>} $selection
      * @param list<int> $fileIds
@@ -327,17 +328,16 @@ final class SelectionTrashController
      */
     private function success(string $mode, array $selection, array $fileIds, array $folderPaths, int $fileCount, int $jobId, int $titleCount = 0): Response
     {
-        return JsonResponseHeader::apply(Response::html(''), [
-            'ctx:selectionTrashed' => [
-                'mode' => $mode,
-                'fileIds' => $fileIds,
-                'folderPaths' => array_values(array_filter($folderPaths, static fn(string $path): bool => $path !== '')),
-                'selectedFolders' => $selection['folders'],
-                'fileCount' => $fileCount,
-                'titleCount' => $titleCount,
-                'jobId' => $jobId,
-            ],
-        ], $this->logger, 'HX-Trigger-After-Swap');
+        return JsonResponseHeader::withRowsInBody('ctx:selectionTrashed', [
+            'mode' => $mode,
+            'fileCount' => $fileCount,
+            'titleCount' => $titleCount,
+            'jobId' => $jobId,
+        ], [
+            'fileIds' => $fileIds,
+            'folderPaths' => array_values(array_filter($folderPaths, static fn(string $path): bool => $path !== '')),
+            'selectedFolders' => $selection['folders'],
+        ], $this->logger);
     }
 
     /** @return array<string, bool> */

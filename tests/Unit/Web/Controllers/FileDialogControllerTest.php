@@ -57,6 +57,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /**
  * The bulk-rename dialog boundary. Two things matter here and both are pinned by
@@ -74,6 +75,8 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class FileDialogControllerTest extends TestCase
 {
+    use ReadsTriggerRows;
+
     use CreatesTemporaryDirectories;
     use UnreadableMediaFiles;
     /** The titles the test holds back as matched only by search, or null for none. */
@@ -250,18 +253,14 @@ final class FileDialogControllerTest extends TestCase
     }
 
     /**
-     * Decode the `ctx:filesRenamed` payload off the HX-Trigger-After-Swap header.
+     * Decode the `ctx:filesRenamed` payload, the run from the HX-Trigger-After-Swap header and
+     * the renamed files from the body.
      *
      * @return list<array<string, mixed>>
      */
     private function renamedFromTrigger(Response $response): array
     {
-        $trigger = $response->getHeaders()['HX-Trigger-After-Swap'] ?? null;
-        self::assertIsString($trigger);
-        $decoded = json_decode($trigger, true);
-        self::assertIsArray($decoded);
-        $event = $decoded['ctx:filesRenamed'] ?? null;
-        self::assertIsArray($event);
+        $event = self::triggerDetail($response, 'ctx:filesRenamed', ['renamed', 'fileIds']);
         $renamed = $event['renamed'] ?? null;
         self::assertIsArray($renamed);
         $out = [];

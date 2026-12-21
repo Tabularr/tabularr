@@ -101,14 +101,18 @@ final class MetadataChoicesController
             $this->mercurePublisher->publishEvent(MercureTopics::titleTags(), TitleTagsChangedEvent::forTitles($result->titleIds))->log($this->resultHandler, __METHOD__);
         }
 
-        return JsonResponseHeader::apply(Response::html(''), [
+        // The titles go in the body, because a selection of a few thousand titles would pass the
+        // header buffer of a proxy in front of Tabularr.
+        return JsonResponseHeader::eventsWithRowsInBody([
             'metadataChoicesSaved' => [
-                'titleIds' => $result->titleIds,
                 'artwork'  => $result->artwork,
                 'message'  => $result->message,
                 'warns'    => $result->warns,
             ],
-            'titleTagsChanged' => ['media_title_ids' => $result->titleIds, 'catalog_changed' => false],
+            'titleTagsChanged' => ['catalog_changed' => false],
+        ], [
+            'metadataChoicesSaved' => ['titleIds' => $result->titleIds],
+            'titleTagsChanged' => ['media_title_ids' => $result->titleIds],
         ], $this->logger);
     }
 

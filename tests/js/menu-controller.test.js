@@ -17,10 +17,11 @@ import {resetEscapeLayersForTests} from "app/escape-layers";
  * Presses and clicks an element, as a mouse does.
  *
  * @param {Element} element
+ * @param {MouseEventInit} [keys] the keys held, such as `{ctrlKey: true}`
  */
-function click(element) {
-    element.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true}));
-    element.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, detail: 1}));
+function click(element, keys = {}) {
+    element.dispatchEvent(new MouseEvent("pointerdown", {bubbles: true, ...keys}));
+    element.dispatchEvent(new MouseEvent("click", {bubbles: true, cancelable: true, detail: 1, ...keys}));
 }
 
 /** Presses Escape where focus is, as a real keypress arrives. */
@@ -72,6 +73,7 @@ afterEach(() => {
     resetMenusForTests();
     resetEscapeLayersForTests();
     document.body.innerHTML = "";
+    delete document.documentElement.dataset.commandKey;
 });
 
 describe("one menu at a time", () => {
@@ -149,6 +151,32 @@ describe("closing", () => {
         click(elsewhere);
         expect(only.menu.hidden).toBe(true);
         expect(hasOpenMenu()).toBe(false);
+    });
+
+    // On a Mac a Ctrl+click is a right-click: its context menu opens, and then WebKit sends a
+    // click with Ctrl held, which closed that menu the moment it opened.
+    it("leaves the menu open on a Mac for the click that follows a Ctrl+click, and closes it on a Cmd+click", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        const only = menuWithButton("only");
+        const elsewhere = document.createElement("p");
+        document.body.append(elsewhere);
+
+        click(only.button);
+        click(elsewhere, {ctrlKey: true});
+        expect(only.menu.hidden).toBe(false);
+
+        click(elsewhere, {metaKey: true});
+        expect(only.menu.hidden).toBe(true);
+    });
+
+    it("closes the menu on Windows and Linux for a Ctrl+click outside, which is an ordinary click there", () => {
+        const only = menuWithButton("only");
+        const elsewhere = document.createElement("p");
+        document.body.append(elsewhere);
+
+        click(only.button);
+        click(elsewhere, {ctrlKey: true});
+        expect(only.menu.hidden).toBe(true);
     });
 
     it("leaves the menu open under a dialog raised over it", () => {
