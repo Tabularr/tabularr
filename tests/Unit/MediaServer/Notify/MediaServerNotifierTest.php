@@ -1553,6 +1553,46 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A run that changes files in place and is stopped before it asked about a title, as one stopped between
+     * two seasons of a series is, has each server sent the library scan of that title folder that the run
+     * sends for a change in place, and never a metadata refresh. A title the run asked about before the stop
+     * is not sent again, and a run that asks no connection writes nothing down.
+     */
+    public function testATitleAStoppedRunChangedInPlaceIsSentWhatTheRunSendsForIt(): void
+    {
+        $finished = [];
+        $run = $this->plexNotifier([], $finished);
+        $run->beginRun();
+        $run->runAsksConnections(true);
+        $run->changingInPlace('C:/media/A/One/S01/e1.mkv');
+        $run->afterInPlaceChange(['C:/media/A/One/S01/e1.mkv']);
+        $run->endRun();
+        self::assertNotSame([], $finished);
+
+        $sent = [];
+        $stopped = $this->plexNotifier([], $sent);
+        $stopped->beginRun();
+        $stopped->runAsksConnections(true);
+        $stopped->changingInPlace('C:/media/A/Two/S01/e1.mkv');
+        $stopped->afterInPlaceChange(['C:/media/A/Two/S01/e1.mkv']);
+        $told = $sent;
+        $stopped->changingInPlace('C:/media/A/One/S01/e1.mkv');
+        $stopped->changingInPlace('C:/media/A/One/S01/e2.mkv');
+        unset($stopped);
+        self::assertCount(1, $told, 'the title asked about before the stop');
+
+        $this->sendWhatStoppedRunsOwed($this->plexNotifier([], $sent));
+        self::assertSame([...$told, ...$finished], $sent, 'the title left unfinished gets what the finished run sends for it, once');
+        self::assertSame([], $this->ledgerFiles());
+
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->changingInPlace('C:/media/A/One/S01/e1.mkv');
+        self::assertCount(0, glob($this->pacingDirectory . '-owed/*') ?: [], 'a run that asks no connection writes nothing down');
+    }
+
+    /**
      * A run stopped while it sends the requests for a move it made has not told the servers of
      * it, so the move is sent from outside the run as the finished run sends it.
      */

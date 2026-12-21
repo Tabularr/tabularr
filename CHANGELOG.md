@@ -1558,6 +1558,12 @@ All notable changes to this project are documented here. The format follows
   run ends it sends the same library scans of those folders that the finished run would have sent,
   and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
   to rescan sends nothing.
+- **Connections — A canceled run tells the apps about a series it changed but did not finish.** A run
+  that changes files in place, such as a conversion or Fix Subtitle Files, asks Sonarr, Radarr, and the
+  media servers to rescan a series only once it is done with all of its files, so a run canceled or
+  stopped between two seasons of a series asked nothing about the season it had changed. Tabularr now
+  sends each app the library scan of that series' folder that the finished run would have sent, under
+  each connection's Scan Requests, and asks nothing about a series the run changed nothing in.
 - **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
   that was deleted while the folder it was in still opened and held other folders or files counted
   as a drive that stopped answering, so a move into it was refused with "Cannot continue: the drive
