@@ -71,6 +71,7 @@ final class FindUnrecordedTrashSystemTaskTest extends TestCase
      */
     public function testATimeLimitCancelsARecordingRunAndFailsAListing(): void
     {
+        /** @param array<string, mixed> $config */
         $run = static function (array $config): Result {
             $clock = new SettableMonotonicClock();
             $deadline = new TaskDeadline($clock);
