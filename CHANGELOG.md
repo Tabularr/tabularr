@@ -1554,7 +1554,7 @@ All notable changes to this project are documented here. The format follows
   folder, so Emby stops listing a copy it listed before the update. The scan waits because Windows can go on
   reading a folder on a Samba share as it was for a few minutes after a change made on the server. A later
   start sends nothing.
-- **Media Servers — A library scan of one title on a Windows share reaches only that title in Emby.**
+- **Connections — A library scan of one title on a Windows share reaches only that title in Emby.**
   Tabularr named the folder to Emby and Jellyfin on Windows with forward slashes, such as
   `//nas/media/Shows/Show`, and Emby for Windows took that for no folder it holds and scanned its whole
   library instead. Tabularr now names it as Windows does, `\\nas\media\Shows\Show`, so Emby scans the one
