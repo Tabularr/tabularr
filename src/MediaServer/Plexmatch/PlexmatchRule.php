@@ -6,7 +6,8 @@ namespace App\MediaServer\Plexmatch;
 
 /**
  * Why a series gets no `.plexmatch`, in the order {@see PlexmatchDecider} asks: no Plex library
- * holds it, a library reads NFO files, the libraries show it in different orders, the order Plex
+ * holds it or, for a series no Plex server lists yet, has a folder that holds its folder, a library
+ * reads NFO files, the libraries show it in different orders, the order Plex
  * shows it in has every file at its own number and Plex shows every file right, the order is not
  * TMDB's, or an order is not counted. Another order Plex lists that has every file at its own
  * number is no reason, because the hints are written for the order Plex shows the series in. The

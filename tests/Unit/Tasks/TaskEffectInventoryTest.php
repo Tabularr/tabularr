@@ -104,7 +104,7 @@ final class TaskEffectInventoryTest extends TestCase
         'RemoveImageTracks'               => 'modifies',
         'RemoveNonEnglishAudio'           => 'modifies',
         'RemoveNonEnglishSubtitles'       => 'modifies',
-        'RemovePlexmatchFiles'            => 'modifies',
+        'RemovePlexmatchFiles'            => 'adds-files',
         'RemoveReleaseLeftoverFiles'      => 'modifies',
         'RemoveSubtitleTracks'            => 'modifies',
         'RenameFromMediaInfo'             => 'renames',

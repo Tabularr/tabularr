@@ -281,6 +281,25 @@ final class FileReportTest extends TestCase
         self::assertSame('Already processed by this task', FileReport::summary(FileReport::REASON_PROCESSED)->toLogLine());
     }
 
+    /**
+     * A part that ends a sentence is followed by a space, as sentences are, and a semicolon still
+     * joins a part that ends no sentence to the next.
+     */
+    public function testTheLogLineJoinsWholeSentencesWithASpace(): void
+    {
+        $report = FileReport::summary('Wrote 12 lines for 24 files')
+            ->withDetail(FileReportDetail::text('12 files are right by their names.'))
+            ->withDetail(FileReportDetail::text('12 files move to another season or number in Plex.'))
+            ->withDetail(FileReportDetail::tags('Languages', [['text' => 'English'], ['text' => 'French']], FileReportTagTone::Changed))
+            ->withDetail(FileReportDetail::text('Is that right?'))
+            ->withDetail(FileReportDetail::text('Watch history: every mark is as it was.'));
+
+        self::assertSame(
+            'Wrote 12 lines for 24 files (12 files are right by their names. 12 files move to another season or number in Plex. Languages: English, French; Is that right? Watch history: every mark is as it was.)',
+            $report->toLogLine(),
+        );
+    }
+
     /** A report changes no accounting, so it rides on any outcome without moving its effects. */
     public function testAReportLeavesTheOutcomeAsItWas(): void
     {
