@@ -197,7 +197,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
 
         $counts = self::assertSucceeded($this->repo()->getTabCountsForJob(1));
 
-        self::assertSame(['all' => 4, 'changed' => 0, 'unchanged' => 1, 'related' => 0, 'staged' => 0, 'skipped' => 2, 'deferred' => 0, 'blocked' => 0, 'failed' => 0], $counts);
+        self::assertSame(['all' => 4, 'changed' => 0, 'related' => 0, 'unchanged' => 1, 'staged' => 0, 'skipped' => 2, 'deferred' => 0, 'blocked' => 0, 'failed' => 0], $counts);
     }
 
     /** A run that skipped every file counts them all under Skipped. */
@@ -333,7 +333,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         self::assertSame([703], $ids(TaskMonitorTab::Unchanged));
         self::assertSame([701], $ids(TaskMonitorTab::Changed));
         self::assertSame(
-            ['all' => 7, 'changed' => 1, 'unchanged' => 1, 'related' => 0, 'staged' => 0, 'skipped' => 2, 'deferred' => 0, 'blocked' => 3, 'failed' => 0],
+            ['all' => 7, 'changed' => 1, 'related' => 0, 'unchanged' => 1, 'staged' => 0, 'skipped' => 2, 'deferred' => 0, 'blocked' => 3, 'failed' => 0],
             self::assertSucceeded($repo->getTabCountsForJob(1, $task)),
         );
         $counts = self::assertSucceeded($repo->blockedCountsForJobs([1, 2, 3], $task));
@@ -364,7 +364,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         self::assertSame([803], $ids(TaskMonitorTab::Skipped));
         self::assertSame([], $ids(TaskMonitorTab::Blocked));
         self::assertSame(
-            ['all' => 4, 'changed' => 0, 'unchanged' => 1, 'related' => 0, 'staged' => 0, 'skipped' => 1, 'deferred' => 2, 'blocked' => 0, 'failed' => 0],
+            ['all' => 4, 'changed' => 0, 'related' => 0, 'unchanged' => 1, 'staged' => 0, 'skipped' => 1, 'deferred' => 2, 'blocked' => 0, 'failed' => 0],
             self::assertSucceeded($repo->getTabCountsForJob(1)),
         );
     }
@@ -392,11 +392,11 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         self::assertSame([901], $ids(TaskMonitorTab::Changed, true));
         self::assertSame([902, 903, 904], $ids(TaskMonitorTab::Unchanged, false));
         self::assertSame(
-            ['all' => 5, 'changed' => 1, 'unchanged' => 2, 'related' => 1, 'staged' => 0, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 0],
+            ['all' => 5, 'changed' => 1, 'related' => 1, 'unchanged' => 2, 'staged' => 0, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 0],
             self::assertSucceeded($repo->getTabCountsForJob(1, '', true)),
         );
         self::assertSame(
-            ['all' => 5, 'changed' => 1, 'unchanged' => 3, 'related' => 0, 'staged' => 0, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 0],
+            ['all' => 5, 'changed' => 1, 'related' => 0, 'unchanged' => 3, 'staged' => 0, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 0],
             self::assertSucceeded($repo->getTabCountsForJob(1)),
         );
     }
@@ -421,7 +421,7 @@ final class TaskFileHistoryRepositoryTest extends TestCase
         $counts = $this->repo()->getTabCountsForJob(1);
         $this->assertTrue($counts->isSuccess());
         $this->assertSame(
-            ['all' => 7, 'changed' => 1, 'unchanged' => 2, 'related' => 0, 'staged' => 1, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 1],
+            ['all' => 7, 'changed' => 1, 'related' => 0, 'unchanged' => 2, 'staged' => 1, 'skipped' => 1, 'deferred' => 0, 'blocked' => 0, 'failed' => 1],
             $counts->getValue(),
         );
 

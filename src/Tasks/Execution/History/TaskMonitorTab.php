@@ -22,8 +22,8 @@ enum TaskMonitorTab: string
 {
     case All = 'all';
     case Changed = 'changed';
-    case Unchanged = 'unchanged';
     case Related = 'related';
+    case Unchanged = 'unchanged';
     case Staged = 'staged';
     case Skipped = 'skipped';
     case Deferred = 'deferred';
