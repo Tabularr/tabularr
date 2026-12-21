@@ -69,6 +69,9 @@ final class OcrRepairsTest extends TestCase
         foreach (['eng', 'spa', 'fra', 'deu', 'ita', 'por', 'nld', 'swe', 'pol', 'rus', 'ell', 'kor'] as $language) {
             yield "No in {$language}" => [$language, "= \\[e}\n- Ja.", "- No.\n- Ja."];
             yield "No with two backslashes in {$language}" => [$language, '2 \\\\[o}', '- No.'];
+            yield "No before a word in lower case in {$language}" => [$language, '= \\[e} sir.', '- No, sir.'];
+            yield "No before a word with a capital in {$language}" => [$language, '= \\[e} Ja.', '- No. Ja.'];
+            yield "No before an exclamation mark in {$language}" => [$language, '= \\[o}!', '- No!'];
             yield "an equals sign for the dialogue dash in {$language}" => [$language, "= Ja.\n= Nee.", "- Ja.\n- Nee."];
             yield "a lyric between two equals signs in {$language}" => [$language, '= La la la =', '= La la la ='];
             yield "a lyric between equals signs over two lines in {$language}" => [$language, "= La la la\nla la = la", "= La la la\nla la = la"];
