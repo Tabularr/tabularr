@@ -72,6 +72,14 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
      */
     private array $steps = [];
 
+    /**
+     * {@see steps()} as it stands, kept between calls because the bar asks for it several times a
+     * publish, and dropped when a step is made or the plan leaves one out.
+     *
+     * @var list<ScanStep>|null
+     */
+    private ?array $orderedSteps = null;
+
     private readonly ScanWork $work;
 
     private readonly ScanTimeline $timeline;
@@ -165,6 +173,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             $step = $this->catalog->stepFor($phase);
             $step->attach($this);
             $this->steps[$phase->value] = $step;
+            $this->orderedSteps = null;
         }
 
         return $step;
@@ -173,6 +182,9 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
     #[Override]
     public function steps(): array
     {
+        if ($this->orderedSteps !== null) {
+            return $this->orderedSteps;
+        }
         $steps = [];
         foreach ($this->plan->phases as $phase) {
             $steps[$phase->value] = $this->step($phase);
@@ -180,8 +192,9 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
         foreach ($this->steps as $key => $step) {
             $steps[$key] ??= $step;
         }
+        $this->orderedSteps = array_values($steps);
 
-        return array_values($steps);
+        return $this->orderedSteps;
     }
 
     #[Override]
@@ -259,6 +272,7 @@ final class ScanProgressReporter implements WorkProgressListener, ChangeCountLis
             return;
         }
         $this->plan = $this->plan->without($leftOut);
+        $this->orderedSteps = null;
         foreach ($leftOut as $phase) {
             ($this->steps[$phase->value] ?? null)?->leaveOut();
         }
