@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Rename\OwedRenameNote;
 use App\Library\Rename\SidecarMove;
@@ -79,6 +80,25 @@ class StoppedRunRecord
         $job = $jobId < 1 ? null : $this->jobs->getById($jobId);
         if ($job !== null && $job->isSuccess() && in_array($this->tasks->get($job->getValue()->taskKey)?->getClassName(), RenameMoveList::TASK_CLASSES, true)) {
             $this->writeForUndo($jobId, $note, $videos, $beside);
+        }
+    }
+
+    /**
+     * Takes the move of a title folder from `$oldFolder` to `$newFolder` out of the list for Undo of the run
+     * of job `$jobId`, which wrote it down before the folder moved and was stopped before the folder moved,
+     * so Undo looks for the files in the folder they are in.
+     */
+    public function takeBackFolder(int $jobId, string $oldFolder, string $newFolder): void
+    {
+        $written = $this->results->groupListItemsStartingWith(RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY, 'old_path', $oldFolder)->log($this->resultHandler, __METHOD__);
+        if ($written->isFailure()) {
+            return;
+        }
+        $row = array_find(array_reverse($written->getValue()), static fn(array $row): bool => $row['job_id'] === $jobId
+            && PathNormalizer::normalize(Cast::toString($row['item']['old_path'] ?? '')) === $oldFolder
+            && PathNormalizer::normalize(Cast::toString($row['item']['new_path'] ?? '')) === $newFolder);
+        if ($row !== null) {
+            $this->results->rewriteGroupListItem($jobId, RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY, $row['index'], null)->log($this->resultHandler, __METHOD__);
         }
     }
 

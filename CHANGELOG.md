@@ -1654,6 +1654,16 @@ All notable changes to this project are documented here. The format follows
   Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
   did not write down before it stopped.
 
+- **Library — A rename task stopped after it renamed a title folder, or while the share of a library was not
+  connected, has the library follow its files.** When Rename from Template or Shorten Long Paths for
+  Windows was stopped after a title folder had its new name and before the library had it, the library kept
+  the title and its files in the old folder, which was gone, until the next library scan. Finish Stopped
+  Renames now has the library list the title and its files in the renamed folder, each file by its new
+  name. When the share that holds a library was not connected while Finish Stopped Renames ran, it took the
+  empty folder the share leaves behind for the library folder, found none of the renamed files, and left
+  them to the next library scan. It now waits until the share is connected again, and Settings, Status
+  says why the files wait.
+
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
   file showed two lines in the file's File History, the change, such as "Checksum recorded", and
