@@ -1532,8 +1532,10 @@ an SMB client answers the open from its cache, gets
 task is never called waiting. "Every folder answered. The task goes on." follows when the
 folder answers before the worker writes again, and the worker's next write replaces either
 line. The duty never touches `updated_at`, which stays the worker's last write. It reads a job's list a
-path at a time through `TaskJob::eachTargetPath()`, so a list as long as a move of 200,000 files never
-passes whole through the runner's 128 MB, which it once used up at each start beside such a move.
+path at a time through `TaskJob::eachTargetPath()`, out of slices of 1 MB of the stored text, so a list as
+long as a move of 200,000 files never passes whole through the runner's 128 MB, which it once used up at
+each start beside such a move. SQLite's `json_each()` is not used there, because it parses the whole list
+first, which took the runner to 234 MB.
 
 A run's card on the Task Dashboard tells a working run from a stuck one through
 `RunWorkerPulseDuty`, which reads every running job each `RUN_WORKER_PULSE_SECONDS` and

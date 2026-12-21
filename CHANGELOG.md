@@ -1534,13 +1534,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Tasks — A move of 200,000 files starts and finishes on a server with 1 GB of memory.** The
-  Move to Folder dialog built the plan of a move of whole folders in the request, so a move of
-  200,000 videos and 20,000 subtitles ran out of memory before it started, and the run and its Undo
-  held the whole plan while they worked, so Linux ended the Undo's run. The dialog now writes the
-  plan a page at a time, and the run and its Undo read it a page at a time, so their memory stays
-  the same for a move of any size. The run of such a move lists the folders it moves rather than
-  every file in them, on the Task Monitor's *Scope* too.
+- **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
+  whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
+  in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it
+  started on a server with 1 GB, and the run and its Undo held the whole plan while they worked, so
+  Linux ended the Undo's run. The dialog now writes the plan a page at a time, and the run and its
+  Undo read it a page at a time. The run of such a move lists the folders it moves rather than every
+  file in them, on the Task Monitor's *Scope* too.
 - **Tasks — The background runner keeps running beside a large move.** It read the whole list of
   files of a running move each time it started, so beside a move of 200,000 files it ran out of its
   memory at every start, and no schedule ran and no folder was watched while the move lasted. It now
