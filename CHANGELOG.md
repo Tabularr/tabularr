@@ -697,6 +697,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
+  take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
+  keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
+  SRT, as an upload already did. Clean Subtitle Files and Clean in Edit Subtitles clean an SSA file
+  and write it back as SSA, and the New Subtitles page counts what Clean would remove from one. A
+  preset or schedule of these tasks that holds the old *Required Extensions* takes the new one, and
+  one whose list you changed keeps it.
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
   five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
   such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
@@ -1519,6 +1526,19 @@ All notable changes to this project are documented here. The format follows
   deleted it. Now its message says only that Tabularr was removed, and the message right after it says
   that your data was deleted, lists what it kept, or says where the data you kept is.
 
+- **Tasks — The count at the top of the Task Monitor counts each file once.** A run that checks
+  files whose reason says the task could not do its work, such as Find Abnormal Episode Size on files
+  with no size, counted each of them twice, so a canceled run read "5,000 of 5,000 files" with 35
+  more files not reached. It now reads "4,965 of 5,000 files" beside the 35.
+- **Processing — A note that lists a run's languages names undetermined tracks.** A file that a run
+  limited to English and undetermined tracks left out read "because the run works only on English or
+  und tracks.", and "No English SRT subtitle" left the undetermined tracks out. They now read "English
+  or undetermined".
+- **Processing — The note of a split whose cut you set says where the file was cut.** A cut set at
+  1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
+  the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
+  1:00.4, where you set the cut.", and the Outputs panel's strip names each cut where its part
+  starts, as the Starts column does, where it could read a tenth earlier.
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
   renamed a file and before the library had the new name, the library kept the old name, which pointed at

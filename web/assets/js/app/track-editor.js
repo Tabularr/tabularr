@@ -11,6 +11,7 @@
  * The plan's shape mirrors App\Tasks\Plans\TrackEditPlan, where a track absent from a file's
  * kept list is dropped by the task.
  */
+import {appState} from "app/state";
 import {queueAffectedRowsForTask} from "app/row-status";
 import {setCalloutText} from "app/callout";
 import {taskKey as roleKey} from "app/dom";
@@ -239,7 +240,7 @@ function clientIssuesForFile(file) {
  * @returns {string}
  */
 function missingMp4Default(file) {
-    if (!["mp4", "m4v"].includes(file.container)) {
+    if (!appState.editedByFfmpeg.includes(file.container)) {
         return "";
     }
     const kinds = new Map();

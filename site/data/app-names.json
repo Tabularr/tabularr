@@ -1719,7 +1719,7 @@
         },
         "22da6dcb": {
             "label": "Embed Subtitles",
-            "description": "Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
+            "description": "Subtitle files beside an MKV, MP4, or M4V video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.",
             "icon": "fa-right-to-bracket"
         },
         "24498c2a": {

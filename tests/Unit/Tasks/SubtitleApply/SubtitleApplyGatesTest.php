@@ -106,7 +106,7 @@ final class SubtitleApplyGatesTest extends TestCase
 
     public function testAFileTheTasksExtensionsExcludeIsRefusedWithTheList(): void
     {
-        self::assertSame('Clean Subtitle Files works on SRT and ASS files.', $this->clean(self::external('/tv/Show/Show - S01E04.en.vtt', SubtitleFormat::WebVtt)));
+        self::assertSame('Clean Subtitle Files works on SRT, ASS, and SSA files.', $this->clean(self::external('/tv/Show/Show - S01E04.en.vtt', SubtitleFormat::WebVtt)));
         self::assertSame('Fix Subtitle Files works on SRT and WebVTT files.', $this->fix(self::external('/tv/Show/Show - S01E04.en.ass', SubtitleFormat::Ass)));
         self::assertNull($this->fix(self::external('/tv/Show/Show - S01E04.en.srt')));
         self::assertSame(
@@ -228,9 +228,9 @@ final class SubtitleApplyGatesTest extends TestCase
             'Only an SRT file converts to ASS.',
             $this->gates->refusal(SubtitleApplyAction::Convert, self::external('/tv/Show.en.vtt', SubtitleFormat::WebVtt), $external, ['target_format' => 'ass']),
         );
-        self::assertSame(
-            'Only ASS and WebVTT files convert to SRT.',
+        self::assertNull(
             $this->gates->refusal(SubtitleApplyAction::Convert, self::external('/tv/Show.en.ssa', SubtitleFormat::Ssa), $external, ['target_format' => 'srt']),
+            'An SSA converts to SRT, as an upload converts it.',
         );
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, self::embedded(SubtitleFormat::Ass, 'en'), $assVideo, ['target_format' => 'srt']));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Convert, self::embedded(SubtitleFormat::WebVtt, 'en'), $vttVideo, ['target_format' => 'srt']));
@@ -364,7 +364,7 @@ final class SubtitleApplyGatesTest extends TestCase
         self::assertSame(SubtitleApplyGates::EMBED_MP4_IMAGE, $this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, [], $mp4));
         self::assertNull($this->gates->refusal(SubtitleApplyAction::Embed, $sup, $embed, ['convert_to_mkv' => true], $mp4), 'Convert to MKV takes an image file.');
         self::assertSame(
-            NameMark::fromStars('Only MKV and MP4 keep their container. Turn on *Convert Video to MKV* to embed into this video.'),
+            NameMark::fromStars('Only MKV, MP4, and M4V keep their container. Turn on *Convert Video to MKV* to embed into this video.'),
             $this->gates->refusal(SubtitleApplyAction::Embed, self::external('/tv/Show/Show - S01E04.en.srt'), $embed, [], '/tv/Show/Show - S01E04.avi'),
         );
         self::assertNull(

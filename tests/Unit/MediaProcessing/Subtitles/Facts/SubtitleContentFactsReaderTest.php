@@ -32,6 +32,14 @@ final class SubtitleContentFactsReaderTest extends TestCase
         . "Dialogue: 0,0:00:10.00,0:00:11.00,Default,,0,0,0,,www.opensubtitles.org\n"
         . "Dialogue: 0,0:00:50.00,0:00:51.00,Default,,0,0,0,,A normal dialogue line.\n";
 
+    /** A SubStation Alpha file as SSA writes it: version 4 styles and a Marked field in place of Layer. */
+    private const string SSA = "[Script Info]\nTitle: Fixture\nScriptType: v4.00\n\n[V4 Styles]\n"
+        . "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding\n"
+        . "Style: Default,Arial,20,16777215,65535,65535,0,0,0,1,2,0,2,10,10,10,0,1\n\n[Events]\n"
+        . "Format: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
+        . "Dialogue: Marked=0,0:00:10.00,0:00:11.00,Default,,0000,0000,0000,,www.opensubtitles.org\n"
+        . "Dialogue: Marked=0,0:00:50.00,0:00:51.00,Default,,0000,0000,0000,,A normal dialogue line.\n";
+
     private function reader(?string $appDir = null): SubtitleContentFactsReader
     {
         $config = self::createStub(Config::class);
@@ -326,15 +334,16 @@ Subtitling: Example Media Group
 
     /**
      * The count follows SubtitleFormat::canClean(), which Clean in Edit Subtitles and Clean Subtitle
-     * Files ask too, so a row never promises a clean that no Clean action runs on its subtitle.
+     * Files ask too, and the cleaner reads an SSA by the ASS rules, so an SSA row counts what Clean
+     * removes from it.
      */
-    public function testAnSsaHasNoCleanCountBecauseNoCleanTakesIt(): void
+    public function testAnSsaIsCountedAsTheCleanerReadsIt(): void
     {
-        $facts = $this->reader()->read(self::ASS, 'ssa');
+        $facts = $this->reader()->read(self::SSA, 'ssa');
 
         self::assertSame(2, $facts->cueCount);
-        self::assertNull($facts->cleanRemovals);
-        self::assertSame('The cleaner works on SRT and ASS subtitles, so it was not run on this SSA subtitle.', $facts->cleanSentence());
+        self::assertSame(1, $facts->cleanRemovals);
+        self::assertSame('The cleaner would remove 1 cue as an advertisement, such as "www.opensubtitles.org". Clean in Edit Subtitles removes it.', $facts->cleanSentence());
     }
 
     public function testACleanSubtitleSaysNoCues(): void
@@ -352,7 +361,7 @@ Subtitling: Example Media Group
 
         self::assertSame(1, $facts->cueCount);
         self::assertNull($facts->cleanRemovals);
-        self::assertSame('The cleaner works on SRT and ASS subtitles, so it was not run on this WebVTT subtitle.', $facts->cleanSentence());
+        self::assertSame('The cleaner works on SRT, ASS, and SSA subtitles, so it was not run on this WebVTT subtitle.', $facts->cleanSentence());
     }
 
     public function testAPictureSubtitleSaysWhyItsCuesCannotBeRead(): void

@@ -152,14 +152,15 @@ final class TrackSelector
     }
 
     /**
-     * The languages of a run's list as a note names them, as in "English or Japanese", with the
-     * English default named English, as {@see LanguageUtils::listedLanguages()} says.
+     * The languages of a run's list as a note names them, as in "English or undetermined", with the
+     * English default named English, as {@see LanguageUtils::listedLanguages()} says, and each code
+     * named as {@see LanguageUtils::listedName()} names it.
      *
      * @param list<string> $codes
      */
     private function languageList(array $codes): string
     {
-        $names = array_map(fn(string $code): string => $this->languageName($code) !== '' ? $this->languageName($code) : $code, $this->languageNames->listedLanguages($codes));
+        $names = array_filter(array_map($this->languageNames->listedName(...), $this->languageNames->listedLanguages($codes)), static fn(string $name): bool => $name !== '');
 
         return ListWords::joined(array_values(array_unique($names)), 'or');
     }

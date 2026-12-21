@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Display;
 
+use App\MediaProcessing\Formats\VideoContainers;
+
 /**
  * Maps a MediaInfo ServiceKind abbreviation to its expanded label.
  *
@@ -36,8 +38,8 @@ final class ServiceKind
 
     /**
      * Whether a record's service kinds report the track flags, so a missing abbreviation
-     * means the flag is off. MediaInfo reports them for MP4 in every version and for
-     * Matroska from 26.05. A record ffprobe wrote, or one with no version, reports none.
+     * means the flag is off. MediaInfo reports them for the MP4 family, a MOV among it, in every
+     * version and for Matroska from 26.05. A record ffprobe wrote, or one with no version, reports none.
      */
     public static function reportsTrackFlags(?string $mediainfoVersion, string $container): bool
     {
@@ -45,7 +47,7 @@ final class ServiceKind
         if (preg_match('/^\d+\.\d+(?:\.\d+)*$/', $version) !== 1) {
             return false;
         }
-        if (in_array(strtolower(trim($container)), ['mp4', 'm4v'], true)) {
+        if (VideoContainers::has(VideoContainers::MP4_FAMILY, $container)) {
             return true;
         }
 

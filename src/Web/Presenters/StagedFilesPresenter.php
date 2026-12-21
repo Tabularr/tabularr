@@ -668,7 +668,9 @@ final class StagedFilesPresenter
     }
 
     /**
-     * The cut points between parts, each as a share of the whole for the timeline.
+     * The cut points between parts, each as a share of the whole for the timeline, and named where
+     * its part starts when the segment list says so, because the list can end a part a frame before
+     * the next one starts, so the strip, the part's Starts column, and the row's note name one time.
      *
      * @param list<StagedOutputView> $outputs
      * @return list<array{at: string, share: float, width: float, label: string}>
@@ -691,7 +693,7 @@ final class StagedFilesPresenter
             $length = $output['lengthSeconds'] ?? 0.0;
             $episode = preg_match('/S\d+E\d+/i', $output['name'], $match) === 1 ? ' (' . strtoupper($match[0]) . ')' : '';
             $segments[] = [
-                'at'    => DurationFormatter::cutTenths($position),
+                'at'    => DurationFormatter::cutTenths($output['startSeconds'] ?? $position),
                 'share' => round($position / $total * 100, 2),
                 'width' => round($length / $total * 100, 2),
                 'label' => 'Part ' . (count($segments) + 1) . $episode,
