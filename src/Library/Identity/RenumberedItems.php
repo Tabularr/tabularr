@@ -48,12 +48,13 @@ readonly class RenumberedItems
 
     /**
      * Puts the file on these episodes, for a file its media manager moved to other episodes, whose name
-     * may keep the old numbers, see {@see putOn()}.
+     * may keep the old numbers, or a file whose name gives the air date of an episode, see {@see putOn()}.
      *
      * @param non-empty-list<int> $episodes
+     * @param list<int> $absoluteNumbers The absolute number of each episode, given to an episode that has none, or none.
      * @return Result<list<int>> The entries the file is on now.
      */
-    public function place(int $mediaFileId, int $season, array $episodes): Result
+    public function place(int $mediaFileId, int $season, array $episodes, array $absoluteNumbers = []): Result
     {
         $item = $this->itemOf($mediaFileId);
         if ($item->isFailure()) {
@@ -62,9 +63,9 @@ readonly class RenumberedItems
         if ($item->getValue() < 1) {
             return Result::databaseFailure('The moved file has no item in the library.', LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
-        $placed = $this->transaction->run(function () use ($mediaFileId, $item, $season, $episodes): Result {
+        $placed = $this->transaction->run(function () use ($mediaFileId, $item, $season, $episodes, $absoluteNumbers): Result {
             $now = DbClock::now();
-            $entries = $this->resolver->entriesNumbered($item->getValue(), $season, $episodes, $now);
+            $entries = $this->resolver->entriesNumbered($item->getValue(), $season, $episodes, $now, $absoluteNumbers);
             if ($entries->isFailure()) {
                 return $entries;
             }
