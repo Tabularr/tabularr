@@ -1892,7 +1892,6 @@ final class MoveFilesTest extends TestCase
         (new \ReflectionProperty(\App\Tasks\Batch\Processors\AbstractBatchProcessor::class, 'currentBatch'))->setValue($task, $batch);
     }
 
-    /** @param list<\App\Config\Model\Library> $configuredLibraries */
     /**
      * The changed files a run gives the broadcaster a page at a time, as one list.
      *
@@ -1937,6 +1936,7 @@ final class MoveFilesTest extends TestCase
         return $db;
     }
 
+    /** @param list<\App\Config\Model\Library> $configuredLibraries */
     private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null, ?\App\Tasks\System\StoppedMoveTitles $stoppedMoves = null): MoveFiles
     {
         if ($followedLinkRecord === null) {

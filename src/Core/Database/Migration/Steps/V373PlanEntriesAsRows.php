@@ -8,6 +8,7 @@ use App\Core\Database\Migration\MigrationStep;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
+use App\Core\Database\SqliteStatementRunner;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -70,7 +71,7 @@ final class V373PlanEntriesAsRows implements MigrationStep
             }
             [$id, $taskKey] = explode(' ', $next . ' ', 2);
             $after = Cast::toInt($id);
-            if (!$this->move($db, $after, in_array(trim($taskKey), self::TASKS_WITH_FOLDERS, true))) {
+            if (!$this->move($db, $logger, $after, in_array(trim($taskKey), self::TASKS_WITH_FOLDERS, true))) {
                 $db->exec('ROLLBACK');
 
                 return $this->failed($db, 'Could not move the entries of the plan of run #' . $after);
@@ -81,43 +82,46 @@ final class V373PlanEntriesAsRows implements MigrationStep
     }
 
     /** Moves the entries of one run's plan in one transaction. */
-    private function move(SqliteConnection $db, int $jobId, bool $toFolders): bool
+    private function move(SqliteConnection $db, LoggerInterface $logger, int $jobId, bool $toFolders): bool
     {
         if (!$db->exec('BEGIN IMMEDIATE')) {
             return false;
         }
+        $runner = new SqliteStatementRunner($db, $logger);
+        $category = LogCategory::forClass(self::class);
         $destination = $toFolders ? $db->querySingle("SELECT json_extract(plan_json, '$.destination_dir') FROM job_inputs WHERE job_id = " . $jobId) : null;
         $destination = is_string($destination) ? trim($destination) : '';
-        $read = $db->prepare("SELECT e.key AS seq, e.value AS entry FROM job_inputs i, json_each(i.plan_json, '$.entries') e WHERE i.job_id = :id ORDER BY e.key");
-        $write = $db->prepare('INSERT INTO job_plan_entries (job_id, seq, path_key, to_folder_key, entry_json) VALUES (:id, :seq, :path, :to, :entry)');
-        if ($read === false || $write === false || !$read->bindValue(':id', $jobId, SQLITE3_INTEGER)) {
-            return false;
-        }
-        $rows = $read->execute();
-        if ($rows === false) {
-            return false;
-        }
-        while (($row = $rows->fetchArray(SQLITE3_ASSOC)) !== false) {
-            $text = Cast::toString($row['entry'] ?? '');
-            $entry = Json::decodeArrayOrEmpty($text);
-            $path = Cast::toString($entry['path'] ?? '');
-            $newPath = Cast::toString($entry['new_path'] ?? '');
-            $to = !$toFolders ? null : (!PathNormalizer::isBlank($newPath) ? dirname($newPath) : ($destination !== '' ? $destination : null));
-            $write->bindValue(':id', $jobId, SQLITE3_INTEGER);
-            $write->bindValue(':seq', Cast::toInt($row['seq'] ?? 0), SQLITE3_INTEGER);
-            $write->bindValue(':path', PathNormalizer::onDiskKey($path), SQLITE3_TEXT);
-            $write->bindValue(':to', $to === null ? null : PathNormalizer::onDiskKey($to), $to === null ? SQLITE3_NULL : SQLITE3_TEXT);
-            $write->bindValue(':entry', $text, SQLITE3_TEXT);
-            $done = $write->execute();
-            if ($done === false) {
-                return false;
-            }
-            $done->finalize();
-            $write->reset();
-        }
-        $rows->finalize();
+        $written = true;
+        $read = $runner->fetchUntil(
+            "SELECT e.key AS seq, e.value AS entry FROM job_inputs i, json_each(i.plan_json, '$.entries') e WHERE i.job_id = :id ORDER BY e.key",
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'read plan entries to move',
+            static function (array $row) use ($runner, $jobId, $toFolders, $destination, $category, &$written): bool {
+                $text = Cast::toString($row['entry'] ?? '');
+                $entry = Json::decodeArrayOrEmpty($text);
+                $path = Cast::toString($entry['path'] ?? '');
+                $newPath = Cast::toString($entry['new_path'] ?? '');
+                $to = !$toFolders ? null : (!PathNormalizer::isBlank($newPath) ? dirname($newPath) : ($destination !== '' ? $destination : null));
+                $written = $runner->execute(
+                    'INSERT INTO job_plan_entries (job_id, seq, path_key, to_folder_key, entry_json) VALUES (:id, :seq, :path, :to, :entry)',
+                    [
+                        ':id' => [$jobId, SQLITE3_INTEGER],
+                        ':seq' => [Cast::toInt($row['seq'] ?? 0), SQLITE3_INTEGER],
+                        ':path' => [PathNormalizer::onDiskKey($path), SQLITE3_TEXT],
+                        ':to' => $to === null ? [null, SQLITE3_NULL] : [PathNormalizer::onDiskKey($to), SQLITE3_TEXT],
+                        ':entry' => [$text, SQLITE3_TEXT],
+                    ],
+                    'move a plan entry into its row',
+                    $category,
+                )->isSuccess();
 
-        return $db->exec("UPDATE job_inputs SET plan_json = json_remove(plan_json, '$.entries') WHERE job_id = " . $jobId)
+                return $written;
+            },
+            $category,
+        );
+
+        return $read->isSuccess() && $written
+            && $db->exec("UPDATE job_inputs SET plan_json = json_remove(plan_json, '$.entries') WHERE job_id = " . $jobId)
             && $db->exec('COMMIT');
     }
 

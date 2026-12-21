@@ -97,7 +97,7 @@ final class JobInputRepositoryTest extends TestCase
         $id = self::assertSucceeded($this->lifecycle->createJob([
             'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_paths' => ['/m'],
             'plan' => ['version' => 1, 'destination_dir' => '/d', 'entries' => $entries],
-            'plan_entry_folder' => static fn(array $entry): ?string => \App\Tasks\Plans\MovePlan::folderOfEntry(['destination_dir' => '/d'], $entry),
+            'plan_entry_folder' => static fn(array $entry): ?string => \App\Tasks\Plans\MovePlan::folderOfEntry(['destination_dir' => '/d'], \App\Core\Utils\Cast::toStringKeyedArray($entry)),
         ]));
 
         self::assertSame('{"version":1,"destination_dir":"/d"}', $this->db->querySingle('SELECT plan_json FROM job_inputs'));
@@ -129,7 +129,7 @@ final class JobInputRepositoryTest extends TestCase
     }
 
     /**
-     * @return list<list<int|string|null>>
+     * @return list<list<mixed>>
      */
     private static function rowsOf(SqliteConnection $db, int $id, string $columns, bool $withSeq): array
     {

@@ -364,7 +364,7 @@ services:
                 # builds FileLineageSplitPages with that runner for an item too large to read whole.
                 - App\Core\Database\Migration\FileLineageSplit
                 # Migration steps receive their connection at apply time, outside DI.
-                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, V306, V324, V348, and V349 build their runner and handler for that connection only.
+                # V148, V151, V159, V161, V193, V196, V200, V207, V238, V251, V256, V260, V263, V265, V275, V277, V302, V304, V305, V306, V324, V348, V349, and V373 build their runner and handler for that connection only.
                 - App\Core\Database\Migration\Steps\V148UniqueTaskPresetNames
                 - App\Core\Database\Migration\Steps\V151RottenTomatoesPercent
                 - App\Core\Database\Migration\Steps\V159ApiTokenScopes
@@ -401,6 +401,7 @@ services:
                 - App\Core\Database\Migration\Steps\V343FinishedOutputValues
                 - App\Core\Database\Migration\Steps\V348GeneratedNamesAndOptionVersions
                 - App\Core\Database\Migration\Steps\V349TemplateCopiesFollowTheirTemplate
+                - App\Core\Database\Migration\Steps\V373PlanEntriesAsRows
                 - App\Core\Database\Migration\Steps\V352TrackAndStarterCopiesFollowTheirTemplate
                 - App\Core\Database\Migration\Steps\V355FileLineages
                 - App\Core\Database\Migration\Steps\V356TitleExtras
@@ -417,8 +418,10 @@ services:
                 - App\Tasks\Jobs\JobInputs
                 # The entries of a plan read in pages are read on the plan entry repository of the
                 # repository that asks for them, for the one run and the plan class it names, so
-                # PlanEntriesInRows::of() makes the index of each.
+                # PlanEntriesInRows::of() makes the index of each, and JobPlanEntryRepository::on() takes the runner
+                # as JobInputRepository::on() does.
                 - App\Tasks\Jobs\PlanEntriesInRows
+                - App\Tasks\Jobs\JobPlanEntryRepository
                 # Per-domain DI definition providers — composition-root data that
                 # Bootstrap merges. Building products is their job, exactly like the
                 # Bootstrap closures they were split out of. See

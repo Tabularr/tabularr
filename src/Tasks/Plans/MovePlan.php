@@ -124,9 +124,18 @@ final readonly class MovePlan implements PlanReadInPagesInterface, WritesIntoFol
         }
 
         $readsMovesAtStart = self::readsMovesAtStart($raw);
-        $entriesResult = $readsMovesAtStart || !$withEntries ? PlanValidation::requireVersion($raw) : PlanValidation::parseFileOpEntries($raw);
-        if ($entriesResult->isFailure()) {
-            return Result::invalidArgumentFailure($entriesResult->getMessage(), LogLevel::Notice);
+        $entries = [];
+        if ($withEntries && !$readsMovesAtStart) {
+            $entriesResult = PlanValidation::parseFileOpEntries($raw);
+            if ($entriesResult->isFailure()) {
+                return Result::invalidArgumentFailure($entriesResult->getMessage(), LogLevel::Notice);
+            }
+            $entries = $entriesResult->getValue();
+        } elseif (!$withEntries) {
+            $version = PlanValidation::requireVersion($raw);
+            if ($version->isFailure()) {
+                return Result::invalidArgumentFailure($version->getMessage(), LogLevel::Notice);
+            }
         }
 
         $pruneRoots = [];
@@ -147,7 +156,7 @@ final readonly class MovePlan implements PlanReadInPagesInterface, WritesIntoFol
                 Cast::toBool($raw['ask_connections_to_rescan'] ?? false),
                 Cast::toBool($raw['take_sidecars'] ?? true),
                 $pruneRoots,
-                $readsMovesAtStart || !$withEntries ? [] : $entriesResult->getValue(),
+                $entries,
                 $undoOf,
                 $undoOf > 0
                     ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), is_array($raw['made_folders'] ?? null) ? $raw['made_folders'] : []), static fn(string $folder): bool => !PathNormalizer::isBlank($folder)))

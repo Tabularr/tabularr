@@ -46,7 +46,7 @@ final class PlanEntriesAsRowsMigrationTest extends TestCase
         self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess());
         self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess(), 'A second start finds nothing left to move.');
 
-        self::assertSame(['version' => 1, 'destination_dir' => '/d', 'prune_roots' => ['/m']], Json::decodeArrayOrEmpty((string) $db->querySingle('SELECT plan_json FROM job_inputs WHERE job_id = 1')));
+        self::assertSame(['version' => 1, 'destination_dir' => '/d', 'prune_roots' => ['/m']], Json::decodeArrayOrEmpty(\App\Core\Utils\Cast::toString($db->querySingle('SELECT plan_json FROM job_inputs WHERE job_id = 1'))));
         self::assertSame(
             [[1, 0, '/m/s/b.mkv', '/n/s', '{"media_file_id":1,"path":"/m/s/b.mkv","new_path":"/n/s/b.mkv"}'], [1, 1, '/m/a.mkv', '/d', '{"media_file_id":2,"path":"/m/a.mkv"}'], [2, 0, '/x/c.mkv', null, '{"media_file_id":3,"path":"/x/c.mkv"}']],
             self::rows($db),
@@ -56,7 +56,7 @@ final class PlanEntriesAsRowsMigrationTest extends TestCase
         $db->close();
     }
 
-    /** @return list<list<int|string|null>> */
+    /** @return list<list<mixed>> */
     private static function rows(SqliteConnection $db): array
     {
         $read = $db->query('SELECT job_id, seq, path_key, to_folder_key, entry_json FROM job_plan_entries ORDER BY job_id, seq');

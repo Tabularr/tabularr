@@ -267,6 +267,7 @@ final readonly class JobPlanEntryRepository
      */
     private function entries(string $sql, array $bindings, string $context): Result
     {
+        /* sql-identifier: every caller of this method passes one of the literal statements of this class */
         $rows = $this->runner->fetchAll($sql, $bindings, $context, LogCategory::forClass(self::class));
         if ($rows->isFailure()) {
             return $rows;
