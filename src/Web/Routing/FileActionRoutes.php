@@ -57,14 +57,15 @@ final class FileActionRoutes
 
         // The ctx-dialog HTMX partials for move, copy and rename, over files, a folder or
         // a mix of both. Each dialog that takes a selection also opens from a POST to its
-        // `/open` address, which carries a selection too long for an address in its body.
-        $router->getWithPostedQuery('/partials/ctx-dialog/move', fn(Request $request): Response => $pathActionController->moveDialogPartial($request), '/partials/ctx-dialog/move/open');
-        $router->post('/partials/ctx-dialog/move', fn(Request $request): Response => $pathActionController->moveDialogPost($request));
-        $router->getWithPostedQuery('/partials/ctx-dialog/copy', fn(Request $request): Response => $pathActionController->copyDialogPartial($request), '/partials/ctx-dialog/copy/open');
-        $router->post('/partials/ctx-dialog/copy', fn(Request $request): Response => $pathActionController->copyDialogPost($request));
+        // `/open` address, which carries a selection too long for an address in its body. A
+        // dialog and what it starts act on the file that took the place of one a run replaced.
+        $router->getWithPostedQuery('/partials/ctx-dialog/move', fn(Request $request): Response => $pathActionController->moveDialogPartial($current->selected($request)), '/partials/ctx-dialog/move/open');
+        $router->post('/partials/ctx-dialog/move', fn(Request $request): Response => $pathActionController->moveDialogPost($current->posted($request)));
+        $router->getWithPostedQuery('/partials/ctx-dialog/copy', fn(Request $request): Response => $pathActionController->copyDialogPartial($current->selected($request)), '/partials/ctx-dialog/copy/open');
+        $router->post('/partials/ctx-dialog/copy', fn(Request $request): Response => $pathActionController->copyDialogPost($current->posted($request)));
         $router->post('/partials/ctx-dialog/path-operation/fitted-name', fn(Request $request): Response => $pathActionController->fittedDestinationName($request));
-        $router->get('/partials/ctx-dialog/rename', fn(Request $request): Response => $pathActionController->renameDialogPartial($request));
-        $router->post('/partials/ctx-dialog/rename', fn(Request $request): Response => $pathActionController->renameDialogPost($request));
+        $router->get('/partials/ctx-dialog/rename', fn(Request $request): Response => $pathActionController->renameDialogPartial($current->named($request)));
+        $router->post('/partials/ctx-dialog/rename', fn(Request $request): Response => $pathActionController->renameDialogPost($current->named($request)));
         // Edit Title from the detail panel's kebab menu. Move Title, Delete Title and Run Task
         // on Title reuse the selection dialogs and the task picker.
         $router->get('/partials/title/{id}/edit', fn(Request $request): Response => $titleActionController->editDialogPartial($request));
@@ -72,8 +73,8 @@ final class FileActionRoutes
 
         // The ctx-dialog HTMX partials for bulk rename, which the rule engine drives and
         // which is separate from the plain rename above.
-        $router->getWithPostedQuery('/partials/ctx-dialog/bulk-rename', fn(Request $request): Response => $dialogController->bulkRenameDialogPartial($request), '/partials/ctx-dialog/bulk-rename/open');
-        $router->post('/partials/ctx-dialog/bulk-rename', fn(Request $request): Response => $dialogController->bulkRenameDialogPost($request));
+        $router->getWithPostedQuery('/partials/ctx-dialog/bulk-rename', fn(Request $request): Response => $dialogController->bulkRenameDialogPartial($current->selected($request)), '/partials/ctx-dialog/bulk-rename/open');
+        $router->post('/partials/ctx-dialog/bulk-rename', fn(Request $request): Response => $dialogController->bulkRenameDialogPost($current->posted($current->posted($request), 'ordered_file_ids')));
         $router->get('/partials/ctx-dialog/bulk-rename/folder-count', fn(Request $request): Response => $dialogController->folderFileCount($request));
         $router->post('/partials/ctx-dialog/bulk-rename/fitted-names', fn(Request $request): Response => $dialogController->bulkRenameFittedNames($request));
         $router->post('/partials/ctx-dialog/bulk-rename/field-values', fn(Request $request): Response => $dialogController->bulkRenameFieldValues($request));
@@ -103,8 +104,8 @@ final class FileActionRoutes
         $router->delete('/partials/ctx-dialog/edit-tracks/presets/{id}', fn(Request $request): Response => $trackPresetController->delete($request));
         $router->post('/partials/ctx-dialog/edit-tracks/presets/{id}/duplicate', fn(Request $request): Response => $trackPresetController->duplicate($request));
 
-        $router->getWithPostedQuery('/partials/ctx-dialog/release-info', fn(Request $request): Response => $releaseInfoController->dialogPartial($request), '/partials/ctx-dialog/release-info/open');
-        $router->post('/partials/ctx-dialog/release-info', fn(Request $request): Response => $releaseInfoController->dialogPost($request));
+        $router->getWithPostedQuery('/partials/ctx-dialog/release-info', fn(Request $request): Response => $releaseInfoController->dialogPartial($current->selected($request)), '/partials/ctx-dialog/release-info/open');
+        $router->post('/partials/ctx-dialog/release-info', fn(Request $request): Response => $releaseInfoController->dialogPost($current->posted($request)));
 
         // Reusable folder-selection screen with server-owned filesystem scopes.
         $router->get('/partials/folder-picker', fn(Request $request): Response => $folderPickerController->shellPartial($request));

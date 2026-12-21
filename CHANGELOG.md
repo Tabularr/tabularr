@@ -1484,6 +1484,19 @@ All notable changes to this project are documented here. The format follows
 - **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
   space the update needs and the space that is free, also when it fills up during the download, and a
   folder this account may not write to is named with what you can do about it.
+- **UI — Edit Subtitles offers Fix for a WebVTT file, and the Fix step previews it.** Fix Subtitle Files
+  fixes WebVTT files, but Edit Subtitles turned Fix off for one, saying "Fix reads SRT subtitles only.", and
+  the Fix step said "The subtitle must be an SRT file." when an address opened it on one. The step now
+  shows the fix as the task writes it, in WebVTT with the file's header, notes, and cue settings, and Fix
+  writes what it shows.
+- **Tasks — Fix Subtitle Files can leave the fix of a WebVTT file to wait in Staged Files.** With Finished
+  Output set to Always Wait, the run failed on a WebVTT file with "Could not write the staged subtitle".
+- **UI — The Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs act on the file that took
+  the place of a replaced one.** When a task replaced a file while one of these dialogs was open, Rename
+  said "The file is no longer in the library.", Release Info said "None of the selected files is in the
+  library.", Move and Copy said "The library holds no file of this selection.", Bulk Rename found no files
+  to rename, and Delete said "There is nothing to delete." They now change the new file, and a task you
+  start from such a dialog names the new file too.
 - **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
   file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
   Sonarr and Radarr made the new file a record of their own at their next library scan, and its
