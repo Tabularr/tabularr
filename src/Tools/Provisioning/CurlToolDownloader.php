@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Config\SettingsRegistry;
 use App\Core\Http\CurlErrno;
 use App\Core\Http\OutboundDestinationPolicy;
 use App\Core\Http\SystemCertificateStore;
@@ -54,16 +55,6 @@ final class CurlToolDownloader implements ToolDownloader
     /** What a person does when the certificate of a download server could not be checked. */
     public const string CERTIFICATE_ADVICE = 'Update the list of certificate authorities on this computer, then press ' . NameMark::OPEN . 'Install' . NameMark::CLOSE . ' again.';
 
-    /**
-     * The stall threshold. There is no total timeout.
-     *
-     * A 34 MB download on a slow connection is legitimately slow, and a wall-clock limit
-     * would fail the users who most need the feature to work. A transfer that has stopped
-     * moving is what this detects.
-     */
-    private const int LOW_SPEED_BYTES_PER_SECOND = 1024;
-
-    private const int LOW_SPEED_STALL_SECONDS = 60;
 
     public function __construct(private readonly LoggerInterface $logger) {}
 
@@ -138,8 +129,10 @@ final class CurlToolDownloader implements ToolDownloader
             CURLOPT_CONNECTTIMEOUT => self::CONNECT_TIMEOUT_SECONDS,
             // The authorities Windows trusts, beside the bundle the ini names.
             CURLOPT_SSL_OPTIONS    => SystemCertificateStore::sslOptions(),
-            CURLOPT_LOW_SPEED_LIMIT => self::LOW_SPEED_BYTES_PER_SECOND,
-            CURLOPT_LOW_SPEED_TIME  => self::LOW_SPEED_STALL_SECONDS,
+            // There is no time limit as a whole, because a download over a slow connection is
+            // long and still moves, and one that stands still is given up.
+            CURLOPT_LOW_SPEED_LIMIT => SettingsRegistry::DOWNLOAD_STALL_BYTES_PER_SECOND,
+            CURLOPT_LOW_SPEED_TIME  => SettingsRegistry::DOWNLOAD_STALL_SECONDS,
             CURLOPT_FAILONERROR    => true,
             CURLOPT_USERAGENT      => 'tabularr-tool-installer',
             CURLOPT_PREREQFUNCTION => OutboundDestinationPolicy::alwaysRefusedHook($refusal),
@@ -225,7 +218,7 @@ final class CurlToolDownloader implements ToolDownloader
         ), LogCategory::forClass(self::class));
 
         $message = self::failureMessage($download->package, $errorNumber, $status);
-        if (CurlErrno::meansUnreached($errorNumber)) {
+        if (CurlErrno::meansUnreached($errorNumber) && !self::stoodStill($errorNumber, $status)) {
             return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(FailureCause::Internet);
         }
         if (CurlErrno::meansCertificateRefused($errorNumber)) {
@@ -233,6 +226,15 @@ final class CurlToolDownloader implements ToolDownloader
         }
 
         return Result::commandFailure($message, LogLevel::Notice);
+    }
+
+    /**
+     * Whether the download stood still for {@see SettingsRegistry::DOWNLOAD_STALL_SECONDS} after the
+     * server answered, which cURL reports as a time out, as it does a server that never answered.
+     */
+    private static function stoodStill(int $errorNumber, int $status): bool
+    {
+        return $errorNumber === CURLE_OPERATION_TIMEDOUT && $status > 0;
     }
 
     /**
@@ -257,6 +259,7 @@ final class CurlToolDownloader implements ToolDownloader
                 . self::CERTIFICATE_ADVICE;
         }
         $reason = match (true) {
+            self::stoodStill($errorNumber, $status) => 'its download stood still for a minute',
             CurlErrno::meansUnreached($errorNumber) => 'the download server cannot be reached',
             $errorNumber === CURLE_HTTP_RETURNED_ERROR || $status >= 400 => 'the download server returns an error',
             default => 'the download fails',

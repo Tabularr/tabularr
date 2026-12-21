@@ -301,7 +301,9 @@ class UpdateInstaller
         $this->logger->verbose('downloading ' . UrlRedactor::redact($artifact->url), LogCategory::forClass(self::class));
 
         $response = $this->httpClient->getToStream($artifact->url, $handle, [], [
-            'timeout'         => SettingsRegistry::UPDATE_DOWNLOAD_TIMEOUT_SECONDS,
+            // No time limit as a whole, because a slow connection makes the download long and it
+            // still moves, and a minute standing still ends it.
+            'stall_seconds'   => SettingsRegistry::DOWNLOAD_STALL_SECONDS,
             'follow_location' => true,
             // Verified regardless of the Settings, Security relaxation, and pinned to HTTPS
             // for every redirect hop. A release asset URL that bounces to plain HTTP is not
@@ -317,6 +319,12 @@ class UpdateInstaller
             @unlink($partial);
             if ($fullDisk !== null) {
                 return Result::fileSystemFailure($fullDisk)->withCategory(LogCategory::forClass(self::class));
+            }
+            if (($response['errno'] ?? CURLE_OK) === CURLE_OPERATION_TIMEDOUT && $response['status'] > 0) {
+                return Result::commandFailure(
+                    'The download of ' . AppVersion::NAME . ' ' . $release->version . ' stood still for a minute, so it was stopped and nothing was installed. '
+                    . NameMark::fromStars('Check the connection of this computer to the internet, and then choose *Install Update* again.'),
+                )->withCategory(LogCategory::forClass(self::class));
             }
             // The transport follows a redirect to HTTPS alone, and cURL's text for the refusal
             // names a protocol and a redirect, which says nothing to the person reading the card.

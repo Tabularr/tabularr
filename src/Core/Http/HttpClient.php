@@ -41,7 +41,7 @@ use JsonException;
  * and only {@see \App\Web\Controllers\IconProxyController} sets that, for the two fixed public
  * hosts its icons come from.
  *
- * @phpstan-type HttpOptions array{connect_timeout?: int, timeout?: int, follow_location?: bool, max_bytes?: int, progress?: null|callable(int, int): void, secure_transport?: bool, log_failure?: bool, this_app?: bool, public_catalog?: bool}
+ * @phpstan-type HttpOptions array{connect_timeout?: int, timeout?: int, stall_seconds?: int, follow_location?: bool, max_bytes?: int, progress?: null|callable(int, int): void, secure_transport?: bool, log_failure?: bool, this_app?: bool, public_catalog?: bool}
  * @phpstan-type HttpResponse array{ok: bool, status: int, body: string, error: ?string, errno: int, content_type: string, headers?: array<string, string>, duration_ms?: int, connected?: bool}
  */
 class HttpClient
@@ -914,9 +914,12 @@ class HttpClient
      * every other call here: this is a different destination for the body and not a second
      * transport.
      *
-     * One option applies only here, because it makes sense only for a body worth watching:
+     * Two options apply only here, because they make sense only for a body worth watching:
      * `progress` is called as `(received, expected)` while bytes arrive. It fires once per
-     * buffer, so throttling is the caller's business rather than this one's. `max_bytes`
+     * buffer, so throttling is the caller's business rather than this one's. `stall_seconds`
+     * gives the download no time limit as a whole and ends it once it stands still that long, at
+     * under {@see SettingsRegistry::DOWNLOAD_STALL_BYTES_PER_SECOND}, for a large file that a slow
+     * connection makes long and that still moves. `max_bytes`
      * belongs to every path that accepts `HttpOptions` and is installed by
      * {@see installByteCap()}, which both paths call.
      *
@@ -961,7 +964,14 @@ class HttpClient
         $this->setOption($ch, CURLOPT_CUSTOMREQUEST, 'GET');
         $this->setOption($ch, CURLOPT_FILE, $sink);
         $this->setOption($ch, CURLOPT_CONNECTTIMEOUT, $this->intOption($options, 'connect_timeout', SettingsRegistry::HTTP_CONNECT_TIMEOUT_SECONDS));
-        $this->setOption($ch, CURLOPT_TIMEOUT, $this->intOption($options, 'timeout', SettingsRegistry::HTTP_TIMEOUT_SECONDS));
+        $stall = $this->intOption($options, 'stall_seconds', 0);
+        if ($stall > 0) {
+            $this->setOption($ch, CURLOPT_TIMEOUT, 0);
+            $this->setOption($ch, CURLOPT_LOW_SPEED_LIMIT, SettingsRegistry::DOWNLOAD_STALL_BYTES_PER_SECOND);
+            $this->setOption($ch, CURLOPT_LOW_SPEED_TIME, $stall);
+        } else {
+            $this->setOption($ch, CURLOPT_TIMEOUT, $this->intOption($options, 'timeout', SettingsRegistry::HTTP_TIMEOUT_SECONDS));
+        }
         $this->bypassProxyForLoopback($ch, $url);
 
         if (($options['follow_location'] ?? false) === true) {

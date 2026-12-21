@@ -425,14 +425,19 @@ $TabularrDataKinds = @{
     hls = @{ Dirs = @(, @('[A-Za-z0-9._-]+', 'stream')) }
     stream = @{ Files = 'playlist\.m3u8|\.ffmpeg_out\.m3u8|\.hls\.(lock|canceled|limit)|\.segment_layout|\.restart_anchor|seg_\d+\.ts|(playlist\.m3u8|\.ffmpeg_out\.m3u8|seg_\d+\.ts)\.tmp' }
     support = @{ Alone = $true; Files = 'support-(export|logs)_[A-Za-z0-9._-]+\.(db|log)(\.gz)?(\.[0-9a-f]{8}\.tmp)?(-(wal|shm|journal))?' }
+    # A tool's folder, its staging folder, and the parts of its downloads carry its package's name,
+    # which is a word of lower-case letters, digits, and underscores, so a package a later version
+    # adds is deleted too. The tool kind's record keeps a folder Tabularr did not install.
     tools = @{
-        Own = @{ '.staging' = 'staging'; '.downloads' = 'downloads' }
-        Dirs = @(, @('ffmpeg|mediainfo|mkvtoolnix', 'tool'))
+        Own = @{ '.staging' = 'staging'; '.downloads' = 'downloads'; tessdata = 'models' }
+        Dirs = @(, @('[a-z][a-z0-9_]*', 'tool'))
     }
-    downloads = @{ Files = '\.lock|(ffmpeg|mediainfo|mkvtoolnix|dovi_tool|speech_language_model|tesseract)-[0-9a-f]{64}\.[a-z0-9.]+' }
-    staging = @{ Dirs = @(, @('(ffmpeg|mediainfo|mkvtoolnix)-.+', 'tree')) }
+    downloads = @{ Files = '\.lock|[a-z][a-z0-9_]*-[0-9a-f]{64}\.[a-z0-9.]+' }
+    staging = @{ Dirs = @(, @('[a-z][a-z0-9_]*-.+', 'tree')) }
     # A folder Tabularr unpacked a tool into holds its record. Another one is the user's.
     tool = @{ Files = '.+'; Dirs = @(, @('.+', 'tree')); Record = '.installed.json' }
+    # The language models of Tesseract, which Tabularr downloads into a folder of their own.
+    models = @{ Files = '[A-Za-z0-9_]+\.traineddata' }
     runtime = @{
         Files = '(admin\.sock|Caddyfile|power-intent|shutdown-intent|stop-requested|refused-start|supervisor\.lock' +
             '|provision-preflight\.(out|err)|admin-port\.json|boot-banner\.pid|boot-error\.log' +

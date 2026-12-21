@@ -24,6 +24,10 @@ use App\Core\Diagnostics\AppProcessTableCache;
 use App\Core\Diagnostics\DirectorySizeReport;
 use App\Core\Diagnostics\WebTierActivityStamp;
 use App\Core\Files\SilentShares;
+use App\Tools\Provisioning\ManagedToolPaths;
+use App\Tools\Provisioning\OcrModelCatalog;
+use App\Tools\Provisioning\OcrModels;
+use App\Tools\Provisioning\ToolPackage;
 use App\Core\Lifecycle\PowerIntentFile;
 use App\Core\Lifecycle\StopRecord;
 use App\Core\Logging\LogOrigin;
@@ -81,6 +85,54 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertSame('', $left);
         self::assertSame(0, $code);
         self::assertDirectoryDoesNotExist($root);
+    }
+
+    /**
+     * Every folder Tabularr keeps its tools in goes, with what an install left in staging and the
+     * parts of downloads that stopped, for every package and model Tabularr installs and for a
+     * package a later version adds, so a new tool is never left behind.
+     */
+    public function testEveryToolFolderAndKeptDownloadIsDeleted(): void
+    {
+        $root = $this->folder('tools') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $tools = $root . '\\' . basename(ManagedToolPaths::root());
+        $packages = [...array_map(static fn(ToolPackage $package): string => $package->value, ToolPackage::cases()), 'a_later_tool'];
+        foreach ($packages as $package) {
+            $this->file($tools . '\\' . $package . '\\' . ManagedToolPaths::MARKER_FILE, '{}');
+            $this->file($tools . '\\' . $package . '\\bin\\' . $package . '.exe', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . $package . '-0a1b2c3d4e5f\\unpacked\\file.bin', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . $package . '-replaced-0a1b2c3d4e5f\\.installed.json', '{}');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . $package . '-' . str_repeat('c3', 32) . '.part', 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . $package . '-' . str_repeat('d4', 32) . '.tar.xz', 'x');
+        }
+        $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\.lock', '');
+        $models = $tools . '\\' . basename(OcrModels::directory());
+        foreach ((new OcrModelCatalog())->all() as $model) {
+            $this->file($models . '\\' . $model->fileName(), 'x');
+            $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . basename($model->download()->package->value) . '-' . $model->download()->sha256 . '.part', 'x');
+        }
+        $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . basename(OcrModels::directory()) . '-0a1b2c3d4e5f\\eng.traineddata', 'x');
+
+        self::assertSame([0, ''], $this->delete($root));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
+    /** A folder of the tools folder without a record of Tabularr's install, and a file in the models folder of another kind, stay. */
+    public function testAToolFolderTabularrDidNotInstallStays(): void
+    {
+        $root = $this->folder('tools-foreign') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $this->file($root . '\\tools\\mine\\notes.txt', 'x');
+        $this->file($root . '\\tools\\tessdata\\notes.txt', 'x');
+
+        [$code, $left] = $this->delete($root);
+
+        self::assertSame(3, $code);
+        self::assertFileExists($root . '\\tools\\mine\\notes.txt');
+        self::assertFileExists($root . '\\tools\\tessdata\\notes.txt');
+        self::assertStringContainsString('tools\\mine', $left);
+        self::assertStringContainsString('tools\\tessdata', $left);
     }
 
     public function testADataRootThatDoesNotExistIsNothingLeft(): void

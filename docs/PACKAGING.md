@@ -2292,6 +2292,15 @@ check someone pressed for ends red.
 - Both requests pass `secure_transport` to `HttpClient`, which verifies the certificate
   whatever the TLS setting says and pins every redirect to HTTPS.
   `HttpClientSecureTransportTest` holds it.
+- The download of an update has no time limit as a whole, because the Mac's disk image is about
+  200 MB and a slow connection makes it long while it still moves, and Install Update has none
+  either. It is given up once less than 1 KB arrives in each second of a whole minute, which
+  `SettingsRegistry::DOWNLOAD_STALL_SECONDS` holds for the tool downloads too, and the card then
+  says that the download stood still for a minute. It starts over from the first byte, because
+  bytes nothing checked are not trusted. The root updater does the same for a Linux package, says
+  `started` with the time every 15 seconds while it downloads, and `LinuxRootUpdate` waits for it
+  as long as it does, giving it up only after 10 minutes without a word. `tabularr-update.service`
+  has no start time limit for the same reason.
 - The running-task census exists because the task worker is a detached process. A worker
   still executing from the program folder makes Windows defer the file replacement to a reboot
   that `/NORESTART` never asks for. A census that fails also refuses.

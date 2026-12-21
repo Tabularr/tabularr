@@ -50,8 +50,15 @@ final readonly class LinuxRootUpdate
     /** How long the updater has to write `started`. systemd starts it at once, so this is generous. */
     private const int START_WAIT_SECONDS = 60;
 
-    /** How long the updater has after `started` to download and check, which a slow connection makes long. */
-    private const int CHECK_WAIT_SECONDS = 5400;
+    /**
+     * How long the updater may say nothing after `started`. Its download has no time limit as a
+     * whole, because a slow connection makes it long, so the wait has none either while the
+     * updater says `started` again with the time, which it does every 15 seconds while it downloads. Reading the
+     * signed feed and asking the package manager which versions the repository offers come before
+     * that and say nothing, and a refresh of the repository's lists over a slow connection takes
+     * minutes.
+     */
+    private const int QUIET_SECONDS = 600;
 
     private const int POLL_MICROSECONDS = 250_000;
 
@@ -66,6 +73,7 @@ final readonly class LinuxRootUpdate
         private ?bool $linux = null,
         private int $startWaitSeconds = self::START_WAIT_SECONDS,
         private ?string $ownRequest = null,
+        private int $quietSeconds = self::QUIET_SECONDS,
     ) {}
 
     /** Whether this is a Linux package with the root updater's watch installed. */
@@ -110,6 +118,7 @@ final readonly class LinuxRootUpdate
     public function awaitOutcome(#[\SensitiveParameter] string $token): Result
     {
         $started = false;
+        $saidAt = null;
         $deadline = hrtime(true) + $this->startWaitSeconds * 1_000_000_000;
         do {
             $outcome = $this->outcome();
@@ -121,9 +130,12 @@ final readonly class LinuxRootUpdate
                 if ($outcome['state'] === 'refused' || $outcome['state'] === 'failed') {
                     return Result::commandFailure($outcome['detail'], LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
                 }
-                if (!$started) {
+                // Each `started` the updater writes while it downloads names the time it wrote it.
+                $said = $outcome['detail'];
+                if (!$started || $said !== $saidAt) {
                     $started = true;
-                    $deadline = hrtime(true) + self::CHECK_WAIT_SECONDS * 1_000_000_000;
+                    $saidAt = $said;
+                    $deadline = hrtime(true) + $this->quietSeconds * 1_000_000_000;
                 }
             }
             if (hrtime(true) >= $deadline) {
@@ -133,7 +145,8 @@ final readonly class LinuxRootUpdate
         } while (true);
 
         return Result::commandFailure($started
-            ? 'Tabularr\'s updater did not finish its checks within ' . intdiv(self::CHECK_WAIT_SECONDS, 60) . ' minutes, so Tabularr stopped waiting for it.'
+            ? 'Tabularr\'s updater has said nothing for ' . intdiv($this->quietSeconds, 60) . ' minutes while it downloaded and checked the update, so Tabularr stopped waiting for it.'
+                . ' What it last did is in its log, which journalctl -u tabularr-update shows.'
             : 'Tabularr\'s updater did not start within ' . $this->startWaitSeconds . ' seconds, so nothing was installed. Its watch may be turned off,'
                 . ' which sudo systemctl enable --now tabularr-update.path turns on.', LogLevel::Warning)
             ->withCategory(LogCategory::forClass(self::class));

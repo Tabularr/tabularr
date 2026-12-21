@@ -15450,7 +15450,7 @@
                     "label": "Time Limit Per Run",
                     "type": "number",
                     "description": "The task stops after this long. 0 means no limit.",
-                    "default": 3600,
+                    "default": 0,
                     "min": 0,
                     "unit": "seconds",
                     "zero_label": "No Limit"
