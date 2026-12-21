@@ -1455,4 +1455,33 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame([$first->getRealPath() => $second->getRealPath(), $second->getRealPath() => $first->getRealPath()], $this->fileRecords->kept[0]['moves']);
         self::assertSame(RenamedFilePlace::Held, $this->fileRecords->kept[0]['place']);
     }
+
+    /**
+     * What Sonarr records for the files cannot be written down, so no file is renamed: neither the files of a trade,
+     * which Tabularr renames in Sonarr's place, nor a file whose adjusted name Tabularr writes itself, and each says
+     * it could not be renamed.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testRecordsThatCannotBeWrittenDownRenameNoFile(bool $isTrade): void
+    {
+        $first = $this->episode('Show - S01E01.mkv');
+        $second = $this->episode('Show - S01E02.mkv');
+        foreach ([$first, $second] as $number => $file) {
+            file_put_contents($file->getRealPath(), 'video ' . $number);
+        }
+        $this->plan($isTrade ? [
+            $first->getRealPath()  => MediaManagerFileRename::rename(1, $first->getRealPath(), $second->getRealPath()),
+            $second->getRealPath() => MediaManagerFileRename::rename(2, $second->getRealPath(), $first->getRealPath()),
+        ] : [$first->getRealPath() => MediaManagerFileRename::rename(1, $first->getRealPath(), $this->titlePath . '/Season 01/Show (2020) - S01E01 (2020).mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+
+        $batch = $this->runBatch($isTrade ? [$first, $second] : [$first], ['rescan_first' => false, 'remove_repeated_year' => !$isTrade]);
+
+        self::assertSame(['video 0', 'video 1'], [file_get_contents($first->getRealPath()), file_get_contents($second->getRealPath())]);
+        $outcome = self::outcome($batch, $first);
+        self::assertFalse($outcome->changed);
+        self::assertStringContainsString('Could not rename the file', self::summary($outcome));
+    }
 }
