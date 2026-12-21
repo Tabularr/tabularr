@@ -24,6 +24,7 @@ use App\Tasks\Execution\Models\TaskOutcome;
 use App\Tasks\Execution\RunningTaskInspector;
 use App\Tasks\Execution\Support\TaskProgressReporter;
 use App\Tasks\Execution\TaskDeadline;
+use App\Tasks\Execution\TaskHandler;
 use App\Updates\Release;
 use App\Updates\UpdateInstaller;
 use App\Updates\UpdateRoute;
@@ -81,6 +82,18 @@ use Override;
  */
 class InstallUpdateSystemTask implements ExecutableTask
 {
+    /**
+     * How long Install Update waits when it queues itself again behind a Mac app update that is
+     * underway: long enough for the update script to put the new app in its place and for the new
+     * server to start, which took about 20 seconds on a rented Mac. A run that starts sooner finds
+     * the update still underway and queues itself again.
+     */
+    public const int AFTER_THE_UPDATE_SECONDS = 60;
+
+    /**
+     * @param ?TaskHandler $taskHandler Queues Install Update again behind a Mac app update that is
+     *        underway. PHP-DI skips the optional parameter, so the task's definition binds it.
+     */
     public function __construct(
         private readonly UpdateService       $updates,
         private readonly UpdateInstaller     $installer,
@@ -89,6 +102,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         private readonly ResultHandler       $resultHandler,
         private readonly RunningTaskInspector $runningTasks,
         private readonly TaskDeadline $deadline,
+        private readonly ?TaskHandler $taskHandler = null,
     ) {}
 
     /** @return Result<null> */
@@ -137,6 +151,13 @@ class InstallUpdateSystemTask implements ExecutableTask
             $reporter->emit('running', 100, $message, null, 'info');
 
             return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        // A newer release than the one the Mac app's update script still installs waits for the
+        // new server, because this one stops as soon as the new app is in its place.
+        $underway = $this->installer->updateUnderway();
+        if ($offered instanceof Release && $underway !== null) {
+            return $this->installAfter($underway, $offered, $reporter, $context);
         }
 
         // Deliberately after the feed re-read rather than before it. Both are refusals, and
@@ -248,6 +269,41 @@ class InstallUpdateSystemTask implements ExecutableTask
         $this->installer->pruneStaging($installerPath);
 
         return Result::successWithObject(new SystemTaskOutcome($summary), $summary)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Queues Install Update again for after the release underway has started, so the new server
+     * installs the newer release, and says so. A run that cannot be queued asks the person to
+     * choose Install Update again, and both end as a success, because nothing is wrong.
+     *
+     * @return Result<TaskOutcome|null>
+     */
+    private function installAfter(string $underway, Release $offered, TaskProgressReporter $reporter, TaskExecutionContext $context): Result
+    {
+        $queued = $this->taskHandler?->launchDelayed(
+            ['task_key' => $context->getTaskKey(), 'trigger_source' => $context->getTriggerSource()],
+            self::AFTER_THE_UPDATE_SECONDS,
+        )->log($this->resultHandler, __METHOD__);
+        $message = $queued !== null && $queued->isSuccess()
+            ? sprintf(
+                NameMark::fromStars('%s %s is being installed, so *Install Update* runs again in a minute and installs %s once %s has started on %s.'),
+                AppVersion::NAME,
+                $underway,
+                $offered->version,
+                AppVersion::NAME,
+                $underway,
+            )
+            : sprintf(
+                NameMark::fromStars('%s %s is being installed, so %s was not installed. Choose *Install Update* again once %s has started on %s.'),
+                AppVersion::NAME,
+                $underway,
+                $offered->version,
+                AppVersion::NAME,
+                $underway,
+            );
+        $reporter->emit('running', 100, $message, null, 'info');
+
+        return Result::successWithObject(new SystemTaskOutcome($message), $message)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

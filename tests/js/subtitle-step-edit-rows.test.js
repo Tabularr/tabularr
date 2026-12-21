@@ -257,6 +257,23 @@ describe('the table', () => {
         expect(checkedRows(root)).toEqual([0, 1, 2]);
     });
 
+    it('leaves a Ctrl-click on a Mac to the menu, as macOS sends it as a right-click, and adds a row with Cmd', () => {
+        document.documentElement.dataset.commandKey = 'Cmd';
+        try {
+            const root = panel(three);
+            click(row(root, 1).querySelector('[data-edit-measure="gap"]'));
+            click(row(root, 2).cells[0].nextElementSibling, {ctrlKey: true});
+            click(row(root, 0).querySelector('[data-edit-field="check"]'), {ctrlKey: true, cancelable: true});
+            expect(selectedRows(root)).toEqual([1]);
+            expect(checkedRows(root)).toEqual([1]);
+
+            click(row(root, 2).cells[0].nextElementSibling, {metaKey: true});
+            expect(selectedRows(root)).toEqual([1, 2]);
+        } finally {
+            delete document.documentElement.dataset.commandKey;
+        }
+    });
+
     it('selects a row by its checkbox as a Ctrl-click does', () => {
         const root = panel(three);
         click(row(root, 0).querySelector('[data-edit-measure="gap"]'));

@@ -136,6 +136,11 @@ optional.
 - A menu or a tooltip names one key of a command, which `namedChord()` picks: on a Mac the first
   chord held with Cmd, where the command has one, because a Mac's habit is Cmd+R and Cmd+Delete
   rather than F5 and Del, and elsewhere the first chord.
+- A click on a row of a list adds the row to the checked rows, or takes it away, with Cmd on a Mac and
+  with Ctrl elsewhere, which `addsToSelection()` in `app/key-caps` reads. A Ctrl+click on a Mac is the
+  right-click macOS sends, so the row's click handler leaves it to `opensTheMenu()` and the row's menu,
+  and it checks no row, as a right-click on Windows and Linux checks none. The four media views, the
+  Edit Subtitles track list, its step rows, the Edit step's rows, and the boxes of its waveform read it.
 
 ## Stored bindings
 

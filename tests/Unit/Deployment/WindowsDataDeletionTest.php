@@ -4,11 +4,18 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
+use App\Backup\BackupWorkingFolder;
+use App\Backup\Recovery\PreUpdateBackupName;
 use App\Config\AppDataRoot;
+use App\Core\Files\TempDirectoryNames;
+use App\Core\Process\NonInheritingSpawn;
+use App\MediaServer\WatchHistory\WatchHistoryStore;
+use App\Streaming\HlsSessionManager;
 use App\Tools\Provisioning\ManagedToolPaths;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\ToolPackage;
+use App\Web\PresetBrowser\LibraryDrawTurn;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Deployment\LocksDataRoots;
@@ -74,6 +81,50 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertDirectoryDoesNotExist($root);
     }
 
+    /**
+     * The names the writers themselves make go, with the data root: the backups from before an
+     * update and the working folder beside the database, a process's scratch folder and a scan's
+     * folder in the temp folder with names after a person's files, a stream's own files, the turn
+     * of a library drawing, a live log's mark, the last watch history save, the output a Windows
+     * spawn writes beside a log, the embedded subtitle text queue, and the Mac app's update.
+     */
+    public function testWhatTheWritersNameIsDeleted(): void
+    {
+        $root = $this->folder('writers') . '\\Tabularr';
+        $this->file($root . '\\config.json', '{}');
+        $this->file($root . '\\databases\\tabularr.db', 'x');
+        $stem = PreUpdateBackupName::stem('v0.2.0.26473-beta', 358, 1_766_300_000);
+        foreach (['.db', '.db.gz', '.db.gz.0a1b2c3d.tmp', PreUpdateBackupName::SETTINGS_SUFFIX] as $ending) {
+            $this->file($root . '\\backups\\' . $stem . $ending, 'x');
+        }
+        $working = str_replace('/', '\\', BackupWorkingFolder::besideDatabase($root . '\\databases\\tabularr.db'));
+        $this->file($working . '\\' . $stem . '.db', 'x');
+        $this->file($working . '\\0a1b2c3d4e5f\\' . $stem . '_2.db-journal', 'x');
+        $scratch = $root . '\\temp\\' . TempDirectoryNames::scratchDirectoryName('4120');
+        foreach (['statistics-writer-1.json', 'Holiday (2026).en.srt', '.Holiday (2026)_track3_[eng].srt', 'track-text-0123456789abcdef\\cues.txt', 'ocr-0123456789ab\\000.pgm'] as $name) {
+            $this->file($scratch . '\\' . $name, 'x');
+        }
+        $this->file($root . '\\temp\\' . TempDirectoryNames::LANES_PREFIX . '4120.65f0a1b2c3d4e.12345678\\lane_mediainfo_stderr.txt', 'x');
+        foreach (['runtime\\hls', 'transcode\\hls'] as $streams) {
+            foreach ([HlsSessionManager::DURATION_FILE, HlsSessionManager::ALIVE_FILE, HlsSessionManager::SERVED_PLAYLIST_FILE, HlsSessionManager::SOURCE_FILE, HlsSessionManager::SOURCE_PATH_FILE, HlsSessionManager::SOURCE_STAMP_FILE] as $name) {
+                $this->file($root . '\\' . $streams . '\\296296_0_mxals071qkhf4u-1_snone_bfull\\' . $name, 'x');
+            }
+        }
+        $this->file($root . '\\runtime\\' . LibraryDrawTurn::HOLDER_FILE_NAME, 'x');
+        $this->file($root . '\\runtime\\' . LibraryDrawTurn::DROPPED_FILE_NAME, 'x');
+        $this->file($root . '\\runtime\\live\\job-7.active', 'x');
+        $this->file($root . '\\watch-history\\' . WatchHistoryStore::LAST_NAME, 'x');
+        $this->file(NonInheritingSpawn::outputFileFor($root . '\\runtime\\task-worker\\worker-7.log'), 'x');
+        $this->file(NonInheritingSpawn::outputFileFor($root . '\\runtime\\' . AppDataRoot::MIGRATE_LOG), 'x');
+        $this->file($root . '\\runtime\\embedded-text\\' . AppDataRoot::EMBEDDED_TEXT_QUEUE_LOCK, 'x');
+        $this->file($root . '\\runtime\\embedded-text\\' . AppDataRoot::name(AppDataRoot::EMBEDDED_TEXT_WORKER_RESERVED, 2), 'x');
+        $this->file($root . '\\runtime\\updates\\' . AppDataRoot::UPDATE_DOWNLOAD_PREFIX . '0.2.0.26473-beta.dmg.part', 'x');
+        $this->file($root . '\\runtime\\updates\\' . AppDataRoot::UPDATE_MAC_APP_LOG, 'x');
+
+        self::assertSame([0, ''], $this->delete($root));
+        self::assertDirectoryDoesNotExist($root);
+    }
+
     /** A folder of the tools folder without a record of Tabularr's install, and a file in the models folder of another kind, stay. */
     public function testAToolFolderTabularrDidNotInstallStays(): void
     {
@@ -110,7 +161,6 @@ final class WindowsDataDeletionTest extends TestCase
             'backups\\family.db.gz',
             'cache\\mine.jpg',
             'cache\\artwork\\holiday.jpg',
-            'temp\\4120\\letter.txt',
             'temp\\holiday.srt',
             'exports\\budget.csv',
             'runtime\\my-script.ps1',
@@ -121,14 +171,16 @@ final class WindowsDataDeletionTest extends TestCase
         foreach ($foreign as $file) {
             $this->file($root . '\\' . $file, "mine\n");
         }
-        // A folder Tabularr unpacked no tool into, and one of the user's own.
+        // A folder Tabularr unpacked no tool into, one of the user's own, and a title folder in the
+        // temp folder, whose name of digits alone is no process's scratch folder.
         $this->file($root . '\\tools\\mkvtoolnix\\mkvmerge.exe', "mine\n");
         $this->file($root . '\\holiday\\2026\\beach.mkv', "mine\n");
+        $this->file($root . '\\temp\\1917\\letter.txt', "mine\n");
 
         [$code, $left] = $this->deleteInItsOwnProcess($root);
 
         self::assertSame(3, $code);
-        $expected = [...array_map(static fn(string $file): string => $root . '\\' . $file, $foreign), $root . '\\tools\\mkvtoolnix', $root . '\\holiday'];
+        $expected = [...array_map(static fn(string $file): string => $root . '\\' . $file, $foreign), $root . '\\tools\\mkvtoolnix', $root . '\\holiday', $root . '\\temp\\1917'];
         sort($expected);
         $lines = explode("\n", $left);
         sort($lines);
@@ -138,6 +190,7 @@ final class WindowsDataDeletionTest extends TestCase
         }
         self::assertFileExists($root . '\\holiday\\2026\\beach.mkv');
         self::assertFileExists($root . '\\tools\\mkvtoolnix\\mkvmerge.exe');
+        self::assertFileExists($root . '\\temp\\1917\\letter.txt');
         self::assertFileDoesNotExist($root . '\\config.json');
         self::assertFileDoesNotExist($root . '\\databases\\tabularr.db');
         self::assertFileDoesNotExist($root . '\\logs\\app.log');
@@ -209,7 +262,7 @@ final class WindowsDataDeletionTest extends TestCase
         $root = $this->filledRoot('planted');
         $victim = $this->filledRoot('planted-victim');
         $before = $this->targetState($victim);
-        $planted = [$root . '\\backups', $root . '\\stuff', $root . '\\temp\\4120\\deep', $root . '\\tools\\ffmpeg\\deep', $root . '\\runtime\\php\\opcache', $root . '\\scripts\\shared'];
+        $planted = [$root . '\\backups', $root . '\\stuff', $root . '\\temp\\scratch-4120\\deep', $root . '\\tools\\ffmpeg\\deep', $root . '\\runtime\\php\\opcache', $root . '\\scripts\\shared'];
         foreach (glob($root . '\\backups\\*') ?: [] as $backup) {
             unlink($backup);
         }
@@ -469,34 +522,34 @@ final class WindowsDataDeletionTest extends TestCase
      */
     private function fillKind(string $folder, string $kind, array $above): void
     {
-        $rule = AppDataRoot::NAMES[$kind];
+        $rule = AppDataRoot::kind($kind);
         if (!is_dir($folder)) {
             mkdir($folder, 0777, true);
         }
         $files = [];
-        foreach ($rule['files'] ?? [] as $pattern) {
+        foreach ($rule['files'] as $pattern) {
             array_push($files, ...self::samples($pattern));
         }
-        foreach ($rule['siblings'] ?? [] as $sibling) {
+        foreach ($rule['siblings'] as $sibling) {
             foreach (self::samples($sibling) as $ending) {
                 $files[] = ($files[0] ?? '') . $ending;
             }
         }
         // A tree of unpacked files names a file and a folder by the same pattern, so the folder keeps the name.
         $folders = [];
-        foreach (array_keys($rule['folders'] ?? []) as $pattern) {
+        foreach (array_keys($rule['folders']) as $pattern) {
             array_push($folders, ...self::samples($pattern));
         }
         foreach (array_unique($files) as $file) {
             $this->file($folder . '\\' . $file . (in_array($file, $folders, true) ? '.file' : ''), "tabularr\n");
         }
-        if (isset($rule['record'])) {
+        if ($rule['record'] !== '') {
             $this->file($folder . '\\' . $rule['record'], '{}');
         }
         if (in_array($kind, $above, true)) {
             return;
         }
-        foreach ($rule['folders'] ?? [] as $pattern => $folderKind) {
+        foreach ($rule['folders'] as $pattern => $folderKind) {
             foreach (self::samples($pattern) as $sample) {
                 $this->fillKind($folder . '\\' . $sample, $folderKind, [...$above, $kind]);
             }
