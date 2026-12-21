@@ -660,7 +660,7 @@ predict it. Measured from 2026-10-08:
 | `deploy/macos/build-frankenphp.sh`, 1.14.1, the runtime the Mac app pins, read 2026-12-03 | 1.1.7 | Yes |
 | `deploy/linux/build-frankenphp.sh`, 1.14.2, the runtime the Linux packages and the amd64 image pin, read 2026-12-17 | 1.1.9 | Yes |
 | GitHub release `frankenphp-windows-x86_64.zip`, 1.14.2, the bundle the Windows installer pins, read 2026-12-17 | 1.1.9 | Yes |
-| `deploy/linux/build-frankenphp.sh` on aarch64, 1.14.2, the runtime the arm64 image pins, read 2026-12-21 | 1.1.9 | Not run |
+| `deploy/linux/build-frankenphp.sh` on aarch64, 1.14.2, the runtime the arm64 image pins, read 2026-12-21 | 1.1.9 | Yes |
 | `deploy/macos/build-frankenphp.sh`, 1.14.2, the runtime the Mac app pins, read 2026-12-21 | 1.1.9 | Yes |
 
 The pinned 1.14.2 is the build the lab proves. An earlier 1.x passes the same rule and has
