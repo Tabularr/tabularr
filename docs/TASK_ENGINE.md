@@ -155,7 +155,11 @@ at its start in pages of 2,000, so a damaged list or plan leaves Undo as it was.
 
 A task that moves or renames files writes each move into that list, synced to the disk, before the file
 moves, and writes what Sonarr or Radarr records for the file, synced too, so a computer that loses its
-power keeps both. A task that knows where its files go before it works on them, as Move Files and Undo
+power keeps both. The sidecars that follow the file, as the sidecar row the task wrote down before holds
+them, go into the list in the same write, before the file's move, so a run stopped after a file and its
+subtitle moved leaves Undo knowing both, even where Replace Special Characters cleaned the subtitle's own
+ending and its old name cannot be read from the new one. A sidecar that did not move leaves the list again
+once the file's step ends. A task that knows where its files go before it works on them, as Move Files and Undo
 Move know from their plan, takes `WritesMovesAheadInterface` and says so through `movesAheadOf()`. The
 batch processor then has it write down the moves of the next files together before the first of them
 moves, `SettingsRegistry::MOVES_WRITTEN_AHEAD_PER_SYNC` files at a time and never part of a batch: the

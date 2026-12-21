@@ -1512,6 +1512,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
+  a move wrote each subtitle that followed a video into its list for Undo only after the video's step
+  ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
+  had cleaned the subtitle's own ending too, Finish Stopped Renames could not find it, its library row
+  waited for the next library scan, and Undo did not give it its old name. Each subtitle now goes into
+  the list with its video, before the video moves.
 - **Connections — A canceled move tells the media servers, Sonarr, and Radarr what it moved.** When a
   run that moves or renames files was canceled or stopped, Plex, Jellyfin, Emby, Sonarr, and Radarr
   were told nothing about the files it had already moved, so a media server went on listing them at

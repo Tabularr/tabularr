@@ -457,14 +457,6 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return $claim;
         }
 
-        // What the media manager records for the file is written down, so it has it again at the new path.
-        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
-        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
-            $this->fileTransfer->removeCreatedFolders($folder->getValue());
-
-            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
-        }
         // The sidecars are written down before the video moves, so a run stopped in between
         // leaves them for the next run to move rather than in a folder the video left.
         $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
@@ -472,6 +464,16 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
             return Result::fileSystemFailure('Could not move the file')->withCause($owed);
+        }
+        // The moves for Undo, the sidecars' with them, and what the media manager records for the file, so
+        // it has it again at the new path.
+        $noted = $this->writeMovesForUndo([$realPath => $newPath], $sidecars)->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->followingSidecars->settle($owed->getValue());
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
         }
         try {
 

@@ -858,7 +858,8 @@ final class MoveFilesTest extends TestCase
     /**
      * A run writes down each file's move, each subtitle that followed it, each folder it made, and
      * each folder it moved whole, so its Undo puts every file back and removes only the folders the
-     * run made. A folder that was there already is not written down as made.
+     * run made. A subtitle goes into the list before the file it follows, in the same write, and a folder
+     * that was there already is not written down as made.
      */
     public function testTheRunWritesDownItsMovesTheFoldersItMadeAndTheFoldersItMovedWhole(): void
     {
@@ -886,10 +887,10 @@ final class MoveFilesTest extends TestCase
 
         self::assertSame([
             [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show']],
             [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show/Season 01']],
-            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $root . '/Adults/show/Season 01/ep2.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::MOVED_FOLDERS_KEY, ['old_path' => $root . '/KIDS/show', 'new_path' => $root . '/Adults/show']],
         ], array_map(static fn(array $append): array => [$append[1], $append[2]], $appended));

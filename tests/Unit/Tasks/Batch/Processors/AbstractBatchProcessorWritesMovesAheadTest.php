@@ -11,6 +11,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
+use App\Library\Rename\SidecarMove;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -141,6 +142,32 @@ final class AbstractBatchProcessorWritesMovesAheadTest extends TestCase
         self::assertSame([RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => "{$this->folder}/a (1).moved"], true], end($this->appended));
     }
 
+    /**
+     * The sidecars a task wrote down to follow its video go into the list in the same write as the video's
+     * move, before the video's synced move, so a run killed after they moved knows them, and the batch does
+     * not write them again. A sidecar the step did not move leaves the list again.
+     */
+    public function testTheSidecarsGoIntoTheListInTheSameWriteAsTheirVideo(): void
+    {
+        file_put_contents("{$this->folder}/a.en.srt", 'a');
+        file_put_contents("{$this->folder}/a.nfo", 'a');
+        $task = $this->task();
+        $task->sidecars = [new SidecarMove("{$this->folder}/a.en.srt", "{$this->folder}/a.moved.en.srt"), new SidecarMove("{$this->folder}/a.nfo", "{$this->folder}/a.moved.nfo")];
+        $first = $this->paths()[0];
+        $this->process($task, $first, function () use ($first): void {
+            self::assertSame([
+                [RenameMoveList::LIST_KEY, ['old_path' => "{$this->folder}/a.en.srt", 'new_path' => "{$this->folder}/a.moved.en.srt", RenameMoveList::SIDECAR_OF_KEY => "{$this->folder}/a.moved"], false],
+                [RenameMoveList::LIST_KEY, ['old_path' => "{$this->folder}/a.nfo", 'new_path' => "{$this->folder}/a.moved.nfo", RenameMoveList::SIDECAR_OF_KEY => "{$this->folder}/a.moved"], false],
+                [RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => "{$this->folder}/a.moved"], true],
+            ], array_values(array_filter($this->appended, static fn(array $append): bool => $append[0] === RenameMoveList::LIST_KEY)), 'one synced write, the video last');
+            rename($first, "{$this->folder}/a.moved");
+            rename("{$this->folder}/a.en.srt", "{$this->folder}/a.moved.en.srt");
+        });
+
+        self::assertSame(["{$this->folder}/a.en.srt" => "{$this->folder}/a.moved.en.srt", $first => "{$this->folder}/a.moved"], $this->moves(), 'the subtitle that moved stays once, the NFO file that stayed leaves');
+        self::assertCount(2, array_filter($this->appended, static fn(array $append): bool => $append[0] === RenameMoveList::LIST_KEY));
+    }
+
     public function testADryRunAndATaskThatKnowsNothingAheadWriteNothing(): void
     {
         self::assertTrue($this->task(dryRun: true)->writeMovesAhead($this->paths(), $this->recorder)->isNoOp());
@@ -254,6 +281,9 @@ final class AheadFixtureTask extends AbstractBatchProcessor implements WritesMov
 
     public ?\Closure $move = null;
 
+    /** @var list<SidecarMove> The sidecars the step writes down to follow the video. */
+    public array $sidecars = [];
+
     #[\Override]
     protected function movesAheadOf(array $paths): array
     {
@@ -287,7 +317,7 @@ final class AheadFixtureTask extends AbstractBatchProcessor implements WritesMov
     {
         $path = $taskRunFile->getRealPath();
         $newPath = $this->renamedTo[$path] ?? substr($path, 0, -4) . '.moved';
-        $written = $this->writeMovesForUndo([$path => $newPath]);
+        $written = $this->writeMovesForUndo([$path => $newPath], $this->sidecars);
         if ($written->isFailure()) {
             return $written;
         }
@@ -296,6 +326,8 @@ final class AheadFixtureTask extends AbstractBatchProcessor implements WritesMov
             rename("{$path}-gone", $newPath);
         }
 
-        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->withOutput(new OutputFile($newPath, OutputKind::Move))->report(FileReport::summary('Moved'))->build());
+        $moved = array_values(array_filter($this->sidecars, static fn(SidecarMove $sidecar): bool => is_file($sidecar->newPath)));
+
+        return Result::successWithObject((new ProcessOutcomeBuilder())->markChanged()->withOutputs([new OutputFile($newPath, OutputKind::Move), ...OutputFile::movedSidecars($moved)])->report(FileReport::summary('Moved'))->build());
     }
 }

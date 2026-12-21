@@ -26,6 +26,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\FileUse\FileUseCause;
+use App\Library\Rename\SidecarMove;
 use App\Library\FileUse\FileUseInspector;
 use App\Library\FileUse\FileUseVerdict;
 use App\Library\TitleTags\TitleTagProtection;
@@ -102,6 +103,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
 
     /** @var array<string, array{string, string}> The old and the new path of each file whose move {@see writeMovesForUndo()} or {@see writeMovesAhead()} wrote down and that has no result yet, by its normalized old path. */
     private array $writtenMoves = [];
+
+    /** @var array<string, list<array{string, string, string}>> The old and the new path of each sidecar whose move {@see writeMovesForUndo()} wrote down before its video moved, with the video's new path, by the video's normalized old path. */
+    private array $writtenSidecars = [];
 
     /** The run's results, which {@see settleMovesAhead()} takes the moves its files did not make out of between two batches. */
     private ?TaskResultRecorder $aheadRecorder = null;
@@ -383,6 +387,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
             } finally {
                 $this->settleWrittenMove($taskRunFile->getRealPath(), []);
+                $this->settleWrittenSidecars($taskRunFile->getRealPath(), []);
                 // A file stopped at a limit is one that failed or threw with the limit passed.
                 // Work that succeeded keeps its outcome, even when its install finished late.
                 $this->afterItem($taskRunFile, $batch);
@@ -484,16 +489,21 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * not on the disk. The result of each file says whether its move was made, and takes one that was not
      * out of the list again. A failure means that Undo would not know the moves, so the caller makes none.
      *
+     * The sidecars that follow the file, as the sidecar row the task wrote down before holds them, go
+     * into the list in the same write, before the file's move, so a run stopped after the file and its
+     * sidecars moved leaves Undo knowing them all, and one that was not made leaves the list again too.
+     *
      * @param array<array-key, string> $moves
+     * @param list<SidecarMove> $sidecars the sidecars that follow the first file of `$moves`
      * @return Result<null>
      */
-    protected function writeMovesForUndo(array $moves): Result
+    protected function writeMovesForUndo(array $moves, array $sidecars = []): Result
     {
         $recorder = $this->getResultRecorder();
 
         return $recorder === null
             ? Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
-            : $this->writeMovesTo($recorder, $moves);
+            : $this->writeMovesTo($recorder, $moves, $sidecars);
     }
 
     /**
@@ -502,11 +512,13 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * with another new path, as for a file that got another name at its new folder, is taken out first.
      *
      * @param array<array-key, string> $moves
+     * @param list<SidecarMove> $sidecars the sidecars that follow the first file of `$moves`, written before it
      * @return Result<null>
      */
-    private function writeMovesTo(TaskResultRecorder $recorder, array $moves): Result
+    private function writeMovesTo(TaskResultRecorder $recorder, array $moves, array $sidecars = []): Result
     {
         $this->writeAskedConnections($recorder);
+        $video = array_key_first($moves);
         $unwritten = [];
         foreach ($moves as $oldPath => $newPath) {
             $written = $this->writtenMoves[PathNormalizer::normalize((string) $oldPath)] ?? null;
@@ -518,6 +530,12 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             }
             $unwritten[(string) $oldPath] = $newPath;
         }
+        if ($video !== null && $sidecars !== []) {
+            $written = $this->writeSidecarsTo($recorder, (string) $video, $moves[$video], $sidecars, $unwritten === []);
+            if ($written->isFailure()) {
+                return $written;
+            }
+        }
         $last = array_key_last($unwritten);
         foreach ($unwritten as $oldPath => $newPath) {
             // The write that is synced to the disk takes the ones before it along.
@@ -528,6 +546,61 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         }
 
         return Result::success('The moves are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Writes the sidecars of the video at `$videoPath`, which goes to `$newVideoPath`, into the list, the
+     * last of them synced where no move of the video follows them in the same write.
+     *
+     * @param list<SidecarMove> $sidecars
+     * @return Result<null>
+     */
+    private function writeSidecarsTo(TaskResultRecorder $recorder, string $videoPath, string $newVideoPath, array $sidecars, bool $syncLast): Result
+    {
+        $key = PathNormalizer::normalize($videoPath);
+        $last = array_key_last($sidecars);
+        foreach ($sidecars as $index => $sidecar) {
+            if (!RenameMoveList::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $newVideoPath, isSynced: $syncLast && $index === $last)) {
+                return Result::databaseFailure('The data folder took no note of the rename')->withCategory(LogCategory::forClass(self::class));
+            }
+            $this->writtenSidecars[$key][] = [$sidecar->oldPath, $sidecar->newPath, $newVideoPath];
+        }
+
+        return Result::success('The sidecars are written down.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Gives the sidecar moves of `$moved` that {@see writeMovesForUndo()} did not write down before the video
+     * at `$videoPath` moved, and takes each one it wrote down that was not made out of the list again.
+     *
+     * @param list<array{string, string}> $moved
+     * @return list<array{string, string}>
+     */
+    private function settleWrittenSidecars(string $videoPath, array $moved): array
+    {
+        $key = PathNormalizer::normalize($videoPath);
+        $written = $this->writtenSidecars[$key] ?? [];
+        unset($this->writtenSidecars[$key]);
+        if ($written === []) {
+            return $moved;
+        }
+        $pair = static fn(string $from, string $to): string => PathNormalizer::normalize($from) . "\0" . PathNormalizer::normalize($to);
+        $writtenPairs = [];
+        foreach ($written as [$from, $to]) {
+            $writtenPairs[$pair($from, $to)] = true;
+        }
+        $movedPairs = [];
+        foreach ($moved as [$from, $to]) {
+            $movedPairs[$pair($from, $to)] = true;
+        }
+        clearstatcache();
+        foreach ($written as [$from, $to, $newVideoPath]) {
+            if (!isset($movedPairs[$pair($from, $to)]) && (file_exists(WindowsLongPath::forPhp($from)) || !file_exists(WindowsLongPath::forPhp($to)))) {
+                RenameMoveList::takeBackSidecar($this->getResultRecorder() ?? $this->aheadRecorder, $from, $to, $newVideoPath);
+            }
+        }
+
+        return array_values(array_filter($moved, static fn(array $move): bool => !isset($writtenPairs[$pair($move[0], $move[1])])));
     }
 
     /**
@@ -568,6 +641,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     {
         foreach ($this->writtenMoves as [$oldPath]) {
             $this->settleWrittenMove($oldPath, []);
+        }
+        foreach (array_keys($this->writtenSidecars) as $videoPath) {
+            $this->settleWrittenSidecars((string) $videoPath, []);
         }
     }
 
@@ -677,6 +753,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 $sidecars[] = [$output->fromPath, $output->path];
             }
         }
+        $sidecars = $this->settleWrittenSidecars($oldPath, $sidecars);
         if ($moves === [] && $sidecars === []) {
             return;
         }
