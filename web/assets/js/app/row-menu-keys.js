@@ -8,7 +8,7 @@
  * one bound on Settings → Keyboard.
  */
 
-import {chordText} from "app/key-caps";
+import {chordText, namedChord} from "app/key-caps";
 import {shortcutChords} from "app/shortcuts";
 
 /**
@@ -37,7 +37,7 @@ export function showRowMenuKeys(menu) {
         return;
     }
     Object.entries(ROW_MENU_ITEMS).forEach(([command, actions]) => {
-        const chord = shortcutChords(command)[0];
+        const chord = namedChord(shortcutChords(command));
         const item = actions
             .map((action) => menu.querySelector(MENU_ITSELF_ONLY.has(command)
                 ? `:scope > .menu-item[data-action="${action}"]`

@@ -551,4 +551,32 @@ final class ProcessMemoryReaderTest extends TestCase
         self::assertSame([200], array_keys($this->reader()->discoverAppProcesses('/srv/app/bin', 100)));
     }
 
+
+    /**
+     * Where no `/proc` answers, the physical footprint that a Mac gives is the reading, for this
+     * process and for another, and a process it refuses stays unknown.
+     */
+    public function testAFootprintIsReadWhereNoProcAnswers(): void
+    {
+        $self = getmypid();
+        $asked = [];
+        $reader = new ProcessMemoryReader('/nonexistent', static function (int $pid) use (&$asked, $self): ?int {
+            $asked[] = $pid;
+
+            return [$self => 98 * 1048576, 4242 => 171 * 1048576][$pid] ?? null;
+        });
+
+        self::assertSame(['bytes' => 98 * 1048576, 'metric' => MemoryMetric::Footprint], $reader->readSelf());
+        self::assertSame(['bytes' => 171 * 1048576, 'metric' => MemoryMetric::Footprint], $reader->read(4242));
+        self::assertNull($reader->read(1), 'Another account\'s process is refused, so its memory is unknown.');
+        self::assertNull($reader->read(0));
+        self::assertSame([$self, 4242, 1], $asked, 'No process has the ID 0, so it is never asked about.');
+        self::assertFalse($reader->isSupported(), 'The processes themselves are still listed by a command.');
+    }
+
+    /** A reader pointed at a tree of its own never reads the machine it runs on. */
+    public function testAFixtureTreeNeverReadsTheHostsFootprint(): void
+    {
+        self::assertNull((new ProcessMemoryReader('/nonexistent'))->readSelf());
+    }
 }

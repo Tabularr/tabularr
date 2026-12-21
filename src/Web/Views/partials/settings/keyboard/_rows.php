@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Config\KeyboardChord;
 use App\Web\Config\KeyboardShortcut;
@@ -47,7 +48,7 @@ use App\Web\Presenters\ViewEscape;
             <button type="button" class="btn btn--sm btn--ghost" data-keyboard-change
                     aria-haspopup="dialog" aria-controls="keyboard-capture">Change</button>
             <?php if ($changed): ?>
-                <button type="button" class="btn btn--sm btn--ghost btn--icon" data-tooltip="Reset to <?= ViewEscape::escape($command->defaultChords() === [] ? 'No Key' : implode(' or ', array_map(KeyboardChord::display(...), $command->defaultChords()))) ?>"
+                <button type="button" class="btn btn--sm btn--ghost btn--icon" data-tooltip="Reset to <?= ViewEscape::escape($command->defaultChords() === [] ? 'No Key' : implode(' or ', array_map(static fn(string $chord): string => KeyboardChord::display($chord, CommandKey::current()), $command->defaultChords()))) ?>"
                         aria-label="Reset <?= ViewEscape::escape($command->label()) ?>"
                         hx-post="/settings/keyboard/bindings" hx-target="#keyboard-shortcuts" hx-swap="outerHTML"
                         hx-vals="<?= ViewEscape::jsonAttribute(['change' => 'reset', 'command' => $command->value]) ?>">

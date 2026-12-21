@@ -589,7 +589,9 @@ class BackgroundRunner
      * PHP memory limit when that is lower. The runner runs under PHP's default limit of 128 MB,
      * and a cap at the limit never fired, because PHP stops a process at its limit before the
      * pass ends, so the runner died without spawning its successor where it should have
-     * recycled.
+     * recycled. It is compared with PHP's heap alone on every system, because that is what the
+     * limit governs. The memory of the whole process is larger, 97 to 102 MB beside a heap of 75
+     * to 77 MB on a Mac, so a cap measured against it would recycle a healthy runner at every pass.
      */
     private function recycleAtBytes(): int
     {

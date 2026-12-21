@@ -142,6 +142,16 @@ describe('while the install runs', () => {
 });
 
 describe('finishing', () => {
+    it("says that a canceled install was stopped, and not the last line of its download", () => {
+        clickInstall();
+        swapStatus({jobId: '7'});
+
+        taskEvent({task_job_id: 7, task_key: TASK_KEYS.installExternalTools, status: 'canceled', message: 'Downloading FFmpeg: 12 MB of 33 MB.'});
+
+        expect(document.getElementById('managed-tools-status').textContent.trim()).toBe('The install was stopped.');
+        expect(buttonsDisabled()).toEqual([false, false, false]);
+    });
+
     it('re-arms the buttons and refreshes the card on completion', () => {
         let refreshes = 0;
         document.getElementById('managed-tools-list')
@@ -304,7 +314,7 @@ describe('an install whose terminal event never arrives', () => {
     it('supplies its own closing words when the job recorded none', async () => {
         clickInstall();
         swapStatus({jobId: '7'});
-        global.fetch.mockResolvedValue(jobResponse({status: 'canceled'}));
+        global.fetch.mockResolvedValue(jobResponse({status: 'failed'}));
 
         await vi.advanceTimersByTimeAsync(SILENCE_MS);
 

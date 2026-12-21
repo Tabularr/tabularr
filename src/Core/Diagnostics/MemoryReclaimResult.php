@@ -14,9 +14,9 @@ namespace App\Core\Diagnostics;
 final readonly class MemoryReclaimResult
 {
     public function __construct(
-        /** The process resident set before the release, or null when /proc is unavailable. */
+        /** The process's memory before the release, or null where {@see ProcessMemoryReader} cannot read it. */
         public ?int $beforeBytes,
-        /** The process resident set after the release, null under the same conditions. */
+        /** The process's memory after the release, null under the same conditions. */
         public ?int $afterBytes,
         /** Which reading the two figures are, so the caller can label them. */
         public ?MemoryMetric $metric,

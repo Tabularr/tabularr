@@ -74,6 +74,29 @@ final class SubtitleFixStepTest extends TestCase
         self::assertSame(false, $step['panel']['options']['values']['clean_first']);
     }
 
+    /** The step previews a WebVTT file as Fix Subtitle Files fixes it, and its After text is WebVTT. */
+    public function testAWebVttFileIsPreviewedAndStaysWebVtt(): void
+    {
+        $source = "WEBVTT\n\nNOTE Kept.\n\n00:00:01.000 --> 00:00:01.300 align:start\nok\n\n00:00:03.000 --> 00:00:04.000\nWorld.\n";
+        file_put_contents($this->season . '/Harbor Lights - S01E04 - The Tide Table.en.vtt', $source);
+        clearstatcache();
+        $key = $this->externalKey('.en.vtt');
+        $located = $this->locator()->locate($key);
+        self::assertTrue($located->isSuccess(), $located->getMessage());
+        $request = SubtitleApplyRequest::fromArray(['sources' => [['key' => $key]], 'options' => ['clean_first' => false, 'extend_short_lines' => true]]);
+        self::assertTrue($request->isSuccess(), $request->getMessage());
+        $inventory = new SubtitleInventory([$located->getValue()->video], [], [], false);
+        $routing = new SubtitleApplyRouting([new SubtitleApplyRoute(SubtitleOrigin::External, TaskKeys::of(FixSubtitleFiles::class), 'Fix Subtitle Files', [$key], 1, [])], [], inventory: $inventory);
+
+        $step = $this->step()->panel($request->getValue(), $routing, $inventory, [], $key, '');
+
+        self::assertSame('ready', $step['panel']['state'], $step['panel']['reason']);
+        self::assertSame($source, $step['panel']['beforeText']);
+        self::assertStringStartsWith("WEBVTT\n\nNOTE Kept.\n\n00:00:01.000 --> ", $step['panel']['afterText']);
+        self::assertStringContainsString(' align:start', $step['panel']['afterText']);
+        self::assertTrue($step['results'][$key]['changed']);
+    }
+
     public function testAFixThatLeavesNoCueShowsItsRefusalAndNoChanges(): void
     {
         $key = $this->externalKey('.en.srt');

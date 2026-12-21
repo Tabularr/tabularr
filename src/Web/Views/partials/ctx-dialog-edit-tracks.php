@@ -6,6 +6,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Tasks\TrackEdit\TrackEditConversion;
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpDialog;
 use App\Web\Help\HelpTip;
@@ -261,7 +262,7 @@ foreach ($files as $file) {
                 // of the standing hint, so its X hides both and checking a box never adds a line to the strip.?>
                 <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::EditTracksSelector)): ?>
                     <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, attributes: ['id' => 'et-selector-guide', 'hidden' => true], extra: 'et-selector-guide', tip: HelpTip::EditTracksSelector) ?>
-                        <span>Your checked rows no longer match a chip. Click a chip to start over, or Ctrl+click one to
+                        <span>Your checked rows no longer match a chip. Click a chip to start over, or <?= ViewEscape::escape(CommandKey::current()->label()) ?>+click one to
                             add its tracks.</span>
                     <?= Callout::close() ?>
                     <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, attributes: ['id' => 'et-selector-hint'], extra: 'et-selector-hint', tip: HelpTip::EditTracksSelector) ?>

@@ -13,6 +13,7 @@ use App\Web\Controllers\TaskPinsController;
 use App\Web\Controllers\TasksController;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\Files\CurrentFile;
 
 final class TaskRoutes
 {
@@ -27,13 +28,16 @@ final class TaskRoutes
         TaskPinsController $taskPinsController,
         MediaTitleFolderChoicesController $mediaTitleFolderChoicesController,
         MatcherCalibrationController $matcherCalibrationController,
+        CurrentFile $current,
     ): void {
         // The Task Dashboard.
         $router->get('/tasks', fn(Request $request): Response => $tasksController->dashboard($request));
 
-        // Task API endpoints
-        $router->post('/tasks/launch', fn(Request $request): Response => $tasksController->launch($request));
-        $router->post('/ui/tasks/launch', fn(Request $request): Response => $tasksController->launch($request));
+        // Task API endpoints. A run started on files a page names runs on the file that took the
+        // place of one a run replaced.
+        $launched = static fn(Request $request): Request => $current->named($current->posted($request, 'media_file_ids'), 'media_file_id');
+        $router->post('/tasks/launch', fn(Request $request): Response => $tasksController->launch($launched($request)));
+        $router->post('/ui/tasks/launch', fn(Request $request): Response => $tasksController->launch($launched($request)));
         $router->get('/ui/tasks', fn(Request $request): Response => $tasksController->list($request));
         $router->get('/ui/tasks/active-cards', fn(Request $request): Response => $taskPartialsController->activeCards($request));
         $router->get('/ui/tasks/scan-state', fn(Request $request): Response => $taskPartialsController->scanState($request));

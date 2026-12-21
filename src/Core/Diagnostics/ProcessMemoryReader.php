@@ -9,16 +9,18 @@ use App\Core\Files\FolderListing;
 use App\Core\Utils\Cast;
 
 /**
- * Reads process memory from the OS, through Linux `/proc`.
+ * Reads process memory from the OS, through Linux `/proc`, and on macOS, which has no `/proc`,
+ * through {@see MacOsProcessFootprint}.
  *
  * Everything here is best-effort. A missing or unreadable file means this process cannot be
  * measured from here, which is an expected outcome: a process can exit between the directory
  * listing and the read, `smaps_rollup` needs PTRACE_MODE_READ so a process owned by another
- * user yields RSS instead of PSS, and Windows has no `/proc`. Those are answers rather than
+ * user yields RSS instead of PSS, and Windows answers neither way. Those are answers rather than
  * failures to log, so the methods return null rather than a Result.
  *
  * `$procRoot` is a constructor parameter so the unit tests can point it at a fixture tree and
- * exercise the parsing on any OS. Production always uses `/proc`.
+ * exercise the parsing on any OS. Production always uses `/proc`. A reader pointed at a tree of
+ * its own reads no footprint of this machine, so a test on a Mac sees only its tree.
  *
  * @phpstan-type MappingEntry array{kind: string, file: string, size: int, pss: int}
  * @phpstan-type MappingTotals array{
@@ -58,13 +60,27 @@ final class ProcessMemoryReader
     private const int MALLOC_ARENA_ALIGNMENT = 64 * 1024 * 1024;
 
 
-    public function __construct(
-        private readonly string $procRoot = self::DEFAULT_PROC_ROOT,
-    ) {}
+    /** @var \Closure(int): ?int */
+    private readonly \Closure $footprint;
 
     /**
-     * Whether OS-level readings are available at all. It is false on Windows, where the caller
-     * falls back to PHP's own arena figure.
+     * @param ?\Closure(int): ?int $footprint The physical footprint of a process by its ID, which
+     *        {@see MacOsProcessFootprint::bytes()} gives by default and which is null on every
+     *        system but macOS.
+     */
+    public function __construct(
+        private readonly string $procRoot = self::DEFAULT_PROC_ROOT,
+        ?\Closure               $footprint = null,
+    ) {
+        $this->footprint = $footprint ?? ($procRoot === self::DEFAULT_PROC_ROOT
+            ? (new MacOsProcessFootprint())->bytes(...)
+            : static fn(int $pid): ?int => null);
+    }
+
+    /**
+     * Whether `/proc` can be read, which lists the processes as well as measuring them. It is
+     * false on Windows and macOS, where a {@see SpawnedProcessTable} lists them, although
+     * {@see read()} still measures a process of a Mac.
      */
     public function isSupported(): bool
     {
@@ -72,17 +88,18 @@ final class ProcessMemoryReader
     }
 
     /**
-     * This process's memory, preferring PSS. It returns null when `/proc` is unavailable.
+     * This process's memory, as PSS where it can be read and as the physical footprint on macOS.
+     * It returns null where neither answers.
      *
      * @return array{bytes: int, metric: MemoryMetric}|null
      */
     public function readSelf(): ?array
     {
-        return $this->readPath($this->procRoot . '/self');
+        return $this->readPath($this->procRoot . '/self') ?? $this->readFootprint((int) getmypid());
     }
 
     /**
-     * A named process's memory, preferring PSS.
+     * A named process's memory, as {@see readSelf()} gives this one's.
      *
      * @return array{bytes: int, metric: MemoryMetric}|null
      */
@@ -92,7 +109,7 @@ final class ProcessMemoryReader
             return null;
         }
 
-        return $this->readPath($this->procRoot . '/' . $pid);
+        return $this->readPath($this->procRoot . '/' . $pid) ?? $this->readFootprint($pid);
     }
 
     /**
@@ -350,6 +367,14 @@ final class ProcessMemoryReader
         }
 
         return null;
+    }
+
+    /** @return array{bytes: int, metric: MemoryMetric}|null */
+    private function readFootprint(int $pid): ?array
+    {
+        $bytes = ($this->footprint)($pid);
+
+        return $bytes === null ? null : ['bytes' => $bytes, 'metric' => MemoryMetric::Footprint];
     }
 
     /**

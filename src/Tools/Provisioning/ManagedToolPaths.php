@@ -21,8 +21,9 @@ use App\Core\Process\ExternalTool;
  *     <data root>/tools/<package>/            the activated install
  *     <data root>/tools/<package>/.installed.json
  *     <data root>/tools/.staging/<package>-<unique>/   in-flight, read by nothing
+ *     <data root>/tools/.downloads/<package>-<sha256>.part   what the next install goes on with
  *
- * Staging is a sibling of the activated directories rather than a child of one, so a
+ * Staging, as the unfinished downloads, is a sibling of the activated directories rather than a child of one, so a
  * half-extracted tree cannot be mistaken for an install. Discovery looks only at
  * `<package>/`, and an interrupted run leaves nothing there. The sibling placement also
  * guarantees staging and target share a volume, which makes activation a `rename()`, so a
@@ -63,6 +64,12 @@ final class ManagedToolPaths
     public static function stagingRoot(): string
     {
         return self::root() . DIRECTORY_SEPARATOR . '.staging';
+    }
+
+    /** Where {@see UnfinishedDownloads} keeps what an install has not finished yet. */
+    public static function downloadsRoot(): string
+    {
+        return self::root() . DIRECTORY_SEPARATOR . '.downloads';
     }
 
     /**

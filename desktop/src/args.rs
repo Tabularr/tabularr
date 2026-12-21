@@ -17,8 +17,9 @@
 //! before the ignored argument was found.
 //!
 //! What is accepted is `--selftest`, `--port=<1-65535>`, `--focus`, `--server-stopped`,
-//! `--server-restarting`, `--tray`, `--start-at-sign-in=on|off` and the one URI the
-//! still-running notification's button opens. Anything else earns a complaint naming what was
+//! `--server-restarting`, `--tray`, `--start-at-sign-in=on|off`,
+//! `--after-update=window|menu-bar|nothing` and the one URI the still-running notification's button
+//! opens. Anything else earns a complaint naming what was
 //! seen. The Start-menu and desktop shortcuts pass no arguments, the tray passes the four flags
 //! it uses, and Windows passes the URI, so strictness costs nothing and the developer aid stops
 //! misreporting which app it opened.
@@ -85,6 +86,23 @@ pub struct Launch {
     /// It turns the sign-in start on or off and opens no window, like the notification's URI.
     /// A running app's windows are told, so a settings page on screen shows the change.
     pub start_at_sign_in: Option<bool>,
+    /// `--after-update=window`, `=menu-bar` or `=nothing`: the first start after Install Update
+    /// replaced the Mac app, with what the old app had on the screen.
+    ///
+    /// `deploy/macos/update-app.sh` passes it. Every start sets up the Server this app carries, and
+    /// what follows differs: a window opens, the menu bar icon comes back alone, or nothing is
+    /// shown and the process ends. When the new Server does not come up, a window opens in all
+    /// three and says why. The script of one version starts the app of the next, so a later
+    /// version reads these three too.
+    pub after_update: Option<AfterUpdate>,
+}
+
+/// What the app had on the screen before Install Update replaced it, which the new one shows again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AfterUpdate {
+    Window,
+    MenuBar,
+    Nothing,
 }
 
 /// What to tell someone who got it wrong. Shown under every complaint.
@@ -96,7 +114,8 @@ pub const USAGE: &str = "Tabularr's window accepts:\n\n\
      \x20 --server-stopped  tell every open window that the server was stopped\n\
      \x20 --server-restarting  tell every open window that the server is restarting\n\
      \x20 --tray            start with the tray icon and no window\n\
-     \x20 --start-at-sign-in=on|off  turn starting at sign-in on or off\n\n\
+     \x20 --start-at-sign-in=on|off  turn starting at sign-in on or off\n\
+     \x20 --after-update=window|menu-bar|nothing  set up the server after an update of the Mac app\n\n\
     Launch it with no arguments to open the installed copy of Tabularr.";
 
 /// The spelling both halves agree on. This file parses it, and the single-instance callback
@@ -114,6 +133,9 @@ pub const TRAY_FLAG: &str = "--tray";
 
 /// The Windows tray icon's check item sends this spelling with `=on` or `=off`.
 pub const START_AT_SIGN_IN_FLAG: &str = "--start-at-sign-in";
+
+/// `deploy/macos/update-app.sh` sends this spelling with one of the values [`parse`] reads.
+pub const AFTER_UPDATE_FLAG: &str = "--after-update";
 
 /// What the still-running notification's button opens. It is the only URI accepted in the
 /// `tabularr-shell` scheme the installer registers for this exe, and the installer, the
@@ -158,6 +180,20 @@ pub fn parse<I: IntoIterator<Item = String>>(args: I) -> Result<Launch, String> 
                 "on" => Some(true),
                 "off" => Some(false),
                 _ => return Err(format!("\"{value}\" is not on or off. {START_AT_SIGN_IN_FLAG} takes =on or =off.")),
+            };
+            continue;
+        }
+
+        if let Some(value) = argument.strip_prefix(AFTER_UPDATE_FLAG).and_then(|rest| rest.strip_prefix('=')) {
+            launch.after_update = match value {
+                "window" => Some(AfterUpdate::Window),
+                "menu-bar" => Some(AfterUpdate::MenuBar),
+                "nothing" => Some(AfterUpdate::Nothing),
+                _ => {
+                    return Err(format!(
+                        "\"{value}\" is not window, menu-bar, or nothing. {AFTER_UPDATE_FLAG} takes one of the three."
+                    ))
+                }
             };
             continue;
         }
@@ -366,6 +402,21 @@ mod tests {
         }
     }
 
+    /// The Mac's update script starts the new app with one of three values, and the script of one
+    /// version starts the app of the next.
+    #[test]
+    fn the_update_flag_reads_the_three_values_the_mac_script_sends() {
+        let script = include_str!("../../deploy/macos/update-app.sh");
+        for (value, shown) in [("window", AfterUpdate::Window), ("menu-bar", AfterUpdate::MenuBar), ("nothing", AfterUpdate::Nothing)] {
+            let flag = format!("{AFTER_UPDATE_FLAG}={value}");
+            assert!(script.contains(&flag), "the script sends no {flag}");
+            assert_eq!(parse_args(&[&flag]), Ok(Launch { after_update: Some(shown), ..Launch::default() }));
+        }
+        for bad in ["--after-update", "--after-update=", "--after-update=tray"] {
+            assert!(parse_args(&[bad]).is_err(), "{bad} must be refused");
+        }
+    }
+
     #[test]
     fn the_notification_buttons_uri_is_accepted() {
         assert!(SILENCE_NOTICE_URI.starts_with("tabularr-shell:"));
@@ -439,6 +490,7 @@ mod tests {
         assert!(USAGE.contains(SERVER_RESTARTING_FLAG));
         assert!(USAGE.contains(TRAY_FLAG));
         assert!(USAGE.contains(START_AT_SIGN_IN_FLAG));
+        assert!(USAGE.contains(AFTER_UPDATE_FLAG));
         assert!(USAGE.contains("no arguments"));
     }
 

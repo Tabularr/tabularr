@@ -300,6 +300,32 @@ describe('the strip in the panel', () => {
         expect(root.querySelector('[data-edit-row="0"] [data-edit-field="end"]').value).toBe('0:00:02.200');
     });
 
+    it('names Cmd on a Mac and moves the start with it there, and leaves the Windows key alone elsewhere', async () => {
+        const move = async (dataset) => {
+            Object.assign(document.documentElement.dataset, dataset);
+            const root = panel(two);
+            await show(root);
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerdown', {clientX: 100});
+            pointer(root.querySelector('[data-wave-cue="0"]'), 'pointerup', {clientX: 100});
+            const view = root.querySelector('[data-wave-view]');
+            view.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowLeft', metaKey: true, bubbles: true}));
+            await redrawn(root);
+
+            return [
+                root.querySelector('[data-edit-row="0"] [data-edit-field="start"]').value,
+                view.getAttribute('aria-keyshortcuts').split(' ')[4],
+                root.querySelector('[data-step="1"]').dataset.tooltip,
+            ];
+        };
+
+        try {
+            expect(await move({commandKey: 'Cmd'})).toEqual(['0:00:00.900', 'Meta+ArrowLeft', 'Zoom out (the minus key, or Cmd and the mouse wheel)']);
+            expect(await move({commandKey: 'Ctrl'})).toEqual(['0:00:01.000', 'Control+ArrowLeft', 'Zoom out (the minus key, or Ctrl and the mouse wheel)']);
+        } finally {
+            delete document.documentElement.dataset.commandKey;
+        }
+    });
+
     it('moves the video to the time of a click on the sound', async () => {
         const root = panel(two);
         await show(root);

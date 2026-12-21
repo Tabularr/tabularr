@@ -44,6 +44,7 @@ beforeEach(() => {
 afterEach(() => {
     resetEscapeLayersForTests();
     vi.restoreAllMocks();
+    delete document.documentElement.dataset.commandKey;
 });
 
 describe("chordFromEvent", () => {
@@ -53,13 +54,25 @@ describe("chordFromEvent", () => {
     });
 
     it("reads Cmd as Ctrl on a Mac", () => {
-        vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+        document.documentElement.dataset.commandKey = "Cmd";
 
         expect(chordFromEvent(key({key: "c", metaKey: true}))).toBe("Ctrl+C");
     });
 
+    it("reads the physical key where Option types another character on a Mac", () => {
+        const press = {altKey: true};
+        document.documentElement.dataset.commandKey = "Cmd";
+
+        expect(chordFromEvent(key({key: "\u00ac", code: "KeyL", ...press}))).toBe("Alt+L");
+        expect(chordFromEvent(key({key: "Dead", code: "KeyU", ...press}))).toBe("Alt+U");
+        expect(chordFromEvent(key({key: "\u00a1", code: "Digit1", ...press}))).toBe("Alt+1");
+        expect(chordFromEvent(key({key: "\u00d2", code: "KeyL", shiftKey: true, ...press}))).toBe("Alt+Shift+L");
+        expect(chordFromEvent(key({key: "ArrowLeft", code: "ArrowLeft", ...press}))).toBe("Alt+ArrowLeft");
+        expect(chordFromEvent(key({key: "\u00a0", code: "Space", ...press}))).toBe("Alt+Space");
+    });
+
     it("spells no chord for the Windows or Super key with another key elsewhere", () => {
-        vi.spyOn(navigator, "platform", "get").mockReturnValue("Win32");
+        document.documentElement.dataset.commandKey = "Ctrl";
 
         expect(chordFromEvent(key({key: "c", metaKey: true}))).toBe("");
         expect(chordFromEvent(key({key: "c", ctrlKey: true, metaKey: true}))).toBe("");

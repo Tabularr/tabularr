@@ -10,6 +10,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardChord;
 use App\Web\Config\KeyboardKeyClaims;
 use App\Web\Config\KeyboardShortcut;
@@ -88,7 +89,7 @@ final class KeyboardShortcutBindings
         if ($chord === null) {
             return Result::invalidArgumentFailure('That key cannot be bound.', LogLevel::Notice);
         }
-        $refusal = KeyboardKeyClaims::refusal($chord, $command->surface());
+        $refusal = KeyboardKeyClaims::refusal($chord, $command->surface(), CommandKey::current());
         if ($refusal !== null) {
             return Result::invalidArgumentFailure($refusal, LogLevel::Notice);
         }

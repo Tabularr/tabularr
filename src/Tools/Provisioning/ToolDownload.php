@@ -69,6 +69,16 @@ final readonly class ToolDownload
         return $this->bytes + array_sum(array_map(static fn(ToolDownloadFile $file): int => $file->bytes, $this->files));
     }
 
+    /**
+     * Each file an install downloads, the archive first, as a download of its own.
+     *
+     * @return non-empty-list<self>
+     */
+    public function files(): array
+    {
+        return [$this, ...array_map($this->forFile(...), $this->files)];
+    }
+
     /** This package's download of one of its files, which the downloader fetches and the installer verifies as it does an archive. */
     public function forFile(ToolDownloadFile $file): self
     {

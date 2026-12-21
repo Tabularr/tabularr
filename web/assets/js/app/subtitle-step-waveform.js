@@ -39,6 +39,7 @@ import {watchDialogRemoval} from "app/dialog-removal";
 import {pushLayer} from "app/escape-layers";
 import {iconHtml} from "app/icons";
 import {requestJson} from "app/json-request";
+import {ariaCommandKey, commandHeld, commandKey} from "app/key-caps";
 import {addMercureTopicsFromUrl, onMercureEvent, onMercureOpen, removeMercureTopics} from "app/mercure-stream";
 import {payloadOf, readProgressText} from "app/subtitle-diff";
 import {glide, isFollowing, movedByPerson} from "app/subtitle-step-follow";
@@ -675,12 +676,13 @@ function build(host) {
         return;
     }
     host.dataset.waveBuilt = "";
+    const held = ariaCommandKey();
     host.innerHTML = "<div class=\"sm-wave-bar\"><span class=\"sm-wave-range\" data-wave-range></span>"
-        + `<span class="sm-wave-zoom"><button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.wave-zoom" data-step="1" aria-label="Zoom out" data-tooltip="Zoom out (the minus key, or Ctrl and the mouse wheel)">${iconHtml("zoom-out")}</button>`
+        + `<span class="sm-wave-zoom"><button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.wave-zoom" data-step="1" aria-label="Zoom out" data-tooltip="Zoom out (the minus key, or ${commandKey()} and the mouse wheel)">${iconHtml("zoom-out")}</button>`
         + "<span class=\"sm-wave-span\" data-wave-span></span>"
-        + `<button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.wave-zoom" data-step="-1" aria-label="Zoom in" data-tooltip="Zoom in (the plus key, or Ctrl and the mouse wheel)">${iconHtml("zoom-in")}</button></span></div>`
+        + `<button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.wave-zoom" data-step="-1" aria-label="Zoom in" data-tooltip="Zoom in (the plus key, or ${commandKey()} and the mouse wheel)">${iconHtml("zoom-in")}</button></span></div>`
         + "<div class=\"sm-wave-view\" data-wave-view tabindex=\"0\" role=\"group\" aria-label=\"Waveform of the video with a box for each cue\""
-        + " aria-keyshortcuts=\"ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Control+ArrowLeft Control+ArrowRight Control+Shift+ArrowLeft Control+Shift+ArrowRight Plus Minus\""
+        + ` aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight ${held}+ArrowLeft ${held}+ArrowRight ${held}+Shift+ArrowLeft ${held}+Shift+ArrowRight Plus Minus"`
         + " data-tooltip=\"Drag a cue's edge to change its start or end, or its middle to move it\">"
         + "<div class=\"sm-wave-track\" data-wave-track><canvas data-wave-canvas aria-hidden=\"true\"></canvas><div class=\"sm-wave-cues\" data-wave-cues></div></div>"
         + "<div class=\"sm-wave-playhead\" data-wave-playhead hidden></div><p class=\"sm-wave-note\" data-wave-note hidden></p></div>"
@@ -1373,22 +1375,24 @@ function listen(host) {
 /**
  * The strip's keys while it holds the focus: Left and Right scroll, Plus and Minus zoom, and
  * with one cue selected, Shift with an arrow moves it, Ctrl moves its start, and Ctrl and Shift
- * move its end, each by a tenth of a second and each as one change.
+ * move its end, each by a tenth of a second and each as one change. On a Mac Cmd does what Ctrl
+ * does, because macOS moves between its desktops with Ctrl and an arrow.
  *
  * @param {HTMLElement} host
  * @param {KeyboardEvent} event
  */
 function keys(host, event) {
     const strip = strips.get(host);
-    if (!strip || event.altKey || event.metaKey) {
+    if (!strip || event.altKey || (event.metaKey && !commandHeld(event))) {
         return;
     }
+    const held = commandHeld(event);
     const arrow = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
-    if (arrow !== 0 && (event.shiftKey || event.ctrlKey)) {
+    if (arrow !== 0 && (event.shiftKey || held)) {
         event.preventDefault();
         // The Edit step moves the cue from its own list, which holds every earlier press even
         // before the strip is drawn again, so no press of a held key is lost.
-        const edge = event.ctrlKey ? (event.shiftKey ? "end" : "start") : "";
+        const edge = held ? (event.shiftKey ? "end" : "start") : "";
         const levels = levelsOf(host);
         handlers?.nudge(strip.root, edge, arrow * NUDGE, levels ? levels.length * 1000 / RATE : Infinity);
         return;
@@ -1398,7 +1402,7 @@ function keys(host, event) {
         scroll(host, arrow / 10);
         return;
     }
-    if (!event.ctrlKey && (event.key === "+" || event.key === "=" || event.key === "-")) {
+    if (!held && (event.key === "+" || event.key === "=" || event.key === "-")) {
         event.preventDefault();
         zoom(host, event.key === "-" ? 1 : -1, null);
     }

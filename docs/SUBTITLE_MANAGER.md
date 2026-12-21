@@ -377,7 +377,9 @@ lines below it stay, and so do the `STYLE`, `REGION`, and `NOTE` blocks, a block
 before the cue that followed it by start time. A fixed cue takes the settings of the cue it overlaps
 most, and the identifier of a cue only when it kept that cue's times, so two halves of a split never
 share one. An ampersand and a `<` that opens no tag are written as references, and a `.vtt` file
-without the `WEBVTT` header gets it.
+without the `WEBVTT` header gets it. `FixPreview` reads a WebVTT file the same way, so the Fix step of
+Edit Subtitles shows Before and After as the cues of that SRT copy and the After text as the WebVTT
+the task writes, and `FixPreviewTest` holds the two to the same bytes.
 
 ## Cleaning options
 
@@ -604,7 +606,8 @@ times, and ends a fixed neighbor the run lengthened into a held cue where the he
 but never before the neighbor's own source started or after it ended. The cues of one left out
 change trace to every source cue of that change, so the preview shows the change as one row.
 `FixPreview` writes the result as `srtText`, and Fix Subtitle Files writes those bytes for a plan
-entry that holds a cue, so the file is the preview the person approved. Fix Embedded Subtitles
+entry that holds a cue, a WebVTT file's written back as WebVTT, so the file is the preview the person
+approved. Fix Embedded Subtitles
 runs through `FixPreview` already. Clean takes an edit as a Keep choice for its cue, so the
 cleaner never removes it, and gives the cue the person's text after the ad detection, with the
 reason `CuesEditedByHand`.
@@ -669,7 +672,13 @@ both, and its checkbox is the same selection, so every button that acts on check
 selected rows. Duration, Gap, and Chars/sec are measured in the page from each cue and the next, and
 a cell past a limit of Netflix's subtitle guide is tinted with the limit in its tooltip. One keydown
 listener on the document steps the unit of a time box under the caret, by one or, with Shift, by ten,
-and the stepped time reaches the undo history as one change when the box loses the focus. A guide
+and the stepped time reaches the undo history as one change when the box loses the focus. A
+time or a text a person types is in the list at once, through `takeLetters()`, so Save, its count,
+and the questions before the step is left or the dialog closes know of it while the box keeps the
+focus. The first letter of a visit to a box puts the list as it was on the undo history, the rest
+join it without a redraw or a sort, and `finishTyping()` ends the visit as one change when the box
+loses the focus, Enter is pressed, Undo or Redo runs, or Save runs, which Ctrl+S, Cmd+S on a Mac,
+presses from the box. A guide
 callout above the table, `HelpTip::SubtitlesEditTimes`, says so until a person hides it, and a low
 dialog with a Large or Hidden video leaves it out, because the list is at its least there. Set In and Set Out act on exactly one
 selected cue while the video shows. A double-click on a row, outside its boxes, plays the video from
@@ -796,8 +805,11 @@ read out of the new video first sends its event when it is ready. A video that p
 the trash until then.
 
 Every other page that names a file by its ID goes on in the same way: `CurrentFile` gives the routes of the
-file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place. The
-pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were given. The
+file's player, download, MediaInfo, subtitles, command-line view, and Edit Tracks the file that took the place, and
+so it does for the Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs, their forms included, and for
+a run started on the files of a page. `ReplacedFileRoutesTest` sends each of them the ID of a file a run replaced.
+The pages that show an old version on purpose, as File History, Compare, and the trash, keep the ID they were
+given, and so does a request about a run's own file, such as a row of the task monitor or of Staged Files. The
 detail panel asks `CurrentFile` only when the file it read is no longer live, because the panel is a request a person
 waits on, so the panel of a live file reads nothing more.
 

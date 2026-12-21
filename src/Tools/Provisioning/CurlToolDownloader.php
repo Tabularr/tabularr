@@ -33,9 +33,10 @@ use CurlHandle;
  * enormous is abandoned before it fills the data root. The precise size is verified by the
  * caller; this is a guard rail.
  *
- * The body is written to a `.part` file and renamed on success, so a dropped connection
- * cannot leave a truncated archive under the real name, where the caller's hash check
- * would report a mismatch that says nothing about the cause.
+ * A download that stops leaves what arrived, whatever stopped it, because each piece of the body
+ * is written to the disk as it comes. The next one asks for the rest with a range, and
+ * {@see DownloadedPart} decides whether the answer goes on with the file. Nothing trusts the bytes
+ * of the earlier try: the caller checks the size and the SHA-256 of the whole file.
  */
 final class CurlToolDownloader implements ToolDownloader
 {
@@ -83,26 +84,52 @@ final class CurlToolDownloader implements ToolDownloader
             return Result::commandFailure(ProcessSwitch::OutboundRequests->refusal(), LogLevel::Notice);
         }
 
-        $partialPath = $destinationPath . '.part';
-        $handle = @fopen($partialPath, 'wb');
-        if ($handle === false) {
-            return Result::fileSystemFailure("Could not open " . LogText::path($partialPath) . " for writing.");
+        $file = @fopen($destinationPath, 'c+b');
+        if ($file === false) {
+            return Result::fileSystemFailure("Could not open " . LogText::path($destinationPath) . " for writing.");
         }
+        try {
+            $offset = (int) (fstat($file)['size'] ?? 0);
+            $result = $this->transfer($download, $file, $offset, $onProgress);
+            if ($result === null) {
+                // The server does not go on with this file, so it gives the whole one.
+                $result = $this->transfer($download, $file, 0, $onProgress)
+                    ?? Result::commandFailure(self::failureMessage($download->package, CURLE_OK, 0), LogLevel::Notice);
+            }
 
+            return $result;
+        } finally {
+            $left = (int) (fstat($file)['size'] ?? 0);
+            fclose($file);
+            if ($left === 0) {
+                @unlink($destinationPath);
+            }
+        }
+    }
+
+    /**
+     * Makes one request for the bytes of the file from `$offset` on and writes the answer to it.
+     *
+     * @param resource $file
+     * @param null|callable(int, int): void $onProgress
+     * @return Result<bool|null>|null Success with true when the answer went on at `$offset`, or null
+     *         when the server does not go on with this file and the caller asks for the whole one.
+     */
+    private function transfer(ToolDownload $download, mixed $file, int $offset, ?callable $onProgress): ?Result
+    {
         $curl = curl_init();
         if (!$curl instanceof CurlHandle) {
-            fclose($handle);
-            @unlink($partialPath);
-
             return Result::runtimeFailure('Could not initialize cURL for the tool download.');
         }
 
         $limit = $download->bytes + self::SIZE_TOLERANCE_BYTES;
         $refusal = null;
+        $part = new DownloadedPart($file, $offset, $download->bytes);
 
         curl_setopt_array($curl, [
             CURLOPT_URL            => $download->url,
-            CURLOPT_FILE           => $handle,
+            CURLOPT_HEADERFUNCTION => static fn(CurlHandle $_curl, string $line): int => $part->header($line),
+            CURLOPT_WRITEFUNCTION  => static fn(CurlHandle $answering, string $chunk): int => $part->write((int) curl_getinfo($answering, CURLINFO_RESPONSE_CODE), $chunk),
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS      => 5,
             // Both the initial request and every redirect stay on HTTPS.
@@ -123,21 +150,30 @@ final class CurlToolDownloader implements ToolDownloader
                 int $received,
                 int $_expectedUpload,
                 int $_uploaded,
-            ) use ($limit, $onProgress, $download): int {
-                if ($received > $limit) {
+            ) use ($limit, $onProgress, $download, $part): int {
+                if ($received === 0) {
+                    return 0;
+                }
+                $arrived = $part->offset() + $received;
+                if ($arrived > $limit) {
                     // Non-zero aborts the transfer; cURL reports it as CURLE_ABORTED_BY_CALLBACK.
                     return 1;
                 }
 
-                if ($onProgress !== null && $received > 0) {
+                if ($onProgress !== null) {
                     // Prefer the pinned size over the server's claim, because the pinned
                     // number is the one the install insists on.
-                    $onProgress($received, $download->bytes > 0 ? $download->bytes : $expectedDownload);
+                    $onProgress($arrived, $download->bytes > 0 ? $download->bytes : $expectedDownload);
                 }
 
                 return 0;
             },
         ]);
+        if ($offset > 0) {
+            // A range rather than cURL's own resume, which fails on a server that answers with the
+            // whole file instead of writing it.
+            curl_setopt($curl, CURLOPT_RANGE, $offset . '-');
+        }
 
         $ok = curl_exec($curl);
         $errorNumber = curl_errno($curl);
@@ -148,52 +184,66 @@ final class CurlToolDownloader implements ToolDownloader
         // bootstrap promotes deprecations, so the call kills the task worker mid-download
         // while the identical code passes from the boot-free `bin/install-tool.php`, which
         // installs no handler.
-        fclose($handle);
 
-        if ($ok === false) {
-            @unlink($partialPath);
-
-            if ($refusal !== null) {
-                return Result::commandFailure(LogText::name($download->package->label()) . " cannot be installed because the download server redirects to an address Tabularr refuses. " . $refusal, LogLevel::Notice);
-            }
-
-            if ($errorNumber === CURLE_ABORTED_BY_CALLBACK) {
-                return Result::fileSizeFailure(
-                    "The download for " . LogText::name($download->package->label()) . " exceeded its expected size "
-                    . "({$download->bytes} bytes) and was abandoned.",
-                );
-            }
-
-            $detail = $errorMessage !== '' ? $errorMessage : "HTTP {$status}";
-
-            // Notice keeps transport detail in the log below the Events page's warning floor.
-            $this->logger->notice(sprintf(
-                'Downloading %s from %s failed: %s (cURL %d, HTTP %d)',
-                LogText::name($download->package->label()),
-                UrlRedactor::redact($download->url),
-                $detail,
-                $errorNumber,
-                $status,
-            ), LogCategory::forClass(self::class));
-
-            $message = self::failureMessage($download->package, $errorNumber, $status);
-            if (CurlErrno::meansUnreached($errorNumber)) {
-                return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(FailureCause::Internet);
-            }
-            if (CurlErrno::meansCertificateRefused($errorNumber)) {
-                return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(DownloadFailure::CertificateNotChecked);
-            }
-
-            return Result::commandFailure($message, LogLevel::Notice);
+        $arrived = (int) (fstat($file)['size'] ?? 0);
+        if ($ok !== false && ($arrived >= $download->bytes || curl_getinfo($curl, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T) >= 0)) {
+            return Result::successWithBool($part->offset() > 0, "Downloaded " . LogText::name($download->package->label()) . " " . $download->version);
         }
 
-        if (!@rename($partialPath, $destinationPath)) {
-            @unlink($partialPath);
-
-            return Result::fileSystemFailure("Could not move the completed download into " . LogText::path($destinationPath) . ".");
+        if ($refusal !== null) {
+            return Result::commandFailure(LogText::name($download->package->label()) . " cannot be installed because the download server redirects to an address Tabularr refuses. " . $refusal, LogLevel::Notice);
+        }
+        if ($offset > 0 && ($part->isOfAnotherFile() || $errorNumber === CURLE_ABORTED_BY_CALLBACK || self::refusesTheRange($status))) {
+            return null;
         }
 
-        return Result::success("Downloaded " . LogText::name($download->package->label()) . " " . $download->version);
+        if ($errorNumber === CURLE_ABORTED_BY_CALLBACK) {
+            ftruncate($file, 0);
+
+            return Result::fileSizeFailure(
+                "The download for " . LogText::name($download->package->label()) . " exceeded its expected size "
+                . "({$download->bytes} bytes) and was abandoned.",
+            );
+        }
+
+        $detail = match (true) {
+            $errorMessage !== '' => $errorMessage,
+            // An answer that names no length and ends early is a connection that was cut.
+            $ok !== false => "the answer ended after {$arrived} of {$download->bytes} bytes",
+            default => "HTTP {$status}",
+        };
+
+        // Notice keeps transport detail in the log below the Events page's warning floor.
+        $this->logger->notice(sprintf(
+            'Downloading %s from %s failed: %s (cURL %d, HTTP %d). %s',
+            LogText::name($download->package->label()),
+            UrlRedactor::redact($download->url),
+            $detail,
+            $errorNumber,
+            $status,
+            $arrived > 0 ? "The next install goes on from byte {$arrived} of {$download->bytes}." : 'Nothing arrived.',
+        ), LogCategory::forClass(self::class));
+
+        $message = self::failureMessage($download->package, $errorNumber, $status);
+        if (CurlErrno::meansUnreached($errorNumber)) {
+            return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(FailureCause::Internet);
+        }
+        if (CurlErrno::meansCertificateRefused($errorNumber)) {
+            return Result::commandFailure($message, LogLevel::Notice)->withFailureReason(DownloadFailure::CertificateNotChecked);
+        }
+
+        return Result::commandFailure($message, LogLevel::Notice);
+    }
+
+    /**
+     * Whether an error answers the range rather than the file: 416 for a range past the end of what
+     * the server has, 501 from one that knows no ranges, and the other client errors, which some
+     * servers and proxies give to a range they do not like. 429 is about the number of requests, so
+     * a second one at once would not help.
+     */
+    private static function refusesTheRange(int $status): bool
+    {
+        return ($status >= 400 && $status < 500 && $status !== 429) || $status === 501;
     }
 
     /**
