@@ -5721,8 +5721,8 @@ final class SettingsRegistry
     /**
      * How long Cancel waits, in microseconds, for a task worker it asked to stop with
      * {@see \App\Tasks\Execution\RunStopSignal} to write the results its run holds and end,
-     * before it ends the worker with SIGTERM. A worker writes a group of a hundred files in a few
-     * hundredths of a second, so this is a ceiling a worker under load still meets.
+     * before it ends the worker with SIGTERM. A worker on a lab guest wrote a group of a hundred
+     * files in about 2 ms, so this is a ceiling a worker under load still meets.
      */
     public const int TASK_TERMINATE_STOP_WRITE_GRACE_MICROS = 2000000;
 
