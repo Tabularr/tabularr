@@ -232,8 +232,10 @@ which Sonarr, Radarr, or Plex store as a name such as `Japanese`.
   Tracks to Keep whose list holds `original`, its Also Remove options and If None Match
   included, because the tracks it would remove may be the original ones. The result panel,
   Edit Tracks, and the launch say so.
-- Every language edit writes the two-letter code into a Matroska file and the three-letter code
-  into an MP4 or M4V file, because ffmpeg drops any other language in an MP4.
+- Every language edit writes the two-letter code into a Matroska file, the three-letter code
+  into an MP4 or M4V file, because ffmpeg drops any other language in an MP4, and the code of
+  QuickTime's own table into a MOV, such as `ger` for German, because ffmpeg's MOV muxer drops any
+  other code, as `QuickTimeLanguages` says.
 
 ## Evaluation order
 
@@ -270,9 +272,13 @@ Only a custom rule can empty the audio or video of a file, or leave its audio wi
 alone, because audio has no None and If None Match restores what Tracks to Keep removed. Subtitles have no minimum, because If None
 Match decides per preset what an empty result means.
 
-After step 11, an MP4 or M4V file whose kept tracks of one type are all known not to be the
+After step 11, an MP4, M4V, or MOV file whose kept tracks of one type are all known not to be the
 default is skipped, as "Skip the File" describes. An MP4 requires a default track of each
-type it keeps, so a plan that clears every default of a type cannot be written there.
+type it keeps, so a plan that clears every default of a type cannot be written there. A MOV is
+skipped as well when the presets set a language that QuickTime's own table does not hold, or turn
+on a Forced, Hearing Impaired, Visually Impaired, or Commentary flag, none of which a MOV holds, as
+`MovTrackLimits` says. With Convert Unsupported Videos to MKV on, either file becomes an MKV with
+the edit instead.
 
 The result panel compiles the posted form of one preset on one file with this compiler. The
 launch compiles every preset on every file with it. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) compiles its chosen presets
@@ -463,7 +469,7 @@ off only when the record's MediaInfo reports these flags, as
 
 | Record | A missing abbreviation reads as |
 |---|---|
-| MP4 or M4V, any MediaInfo version | Off |
+| MP4, M4V, or MOV, any MediaInfo version | Off |
 | Matroska, MediaInfo 26.05 or later | Off |
 | Matroska, MediaInfo before 26.05 | Unknown |
 | Written by ffprobe, or with no version | Unknown |
@@ -481,6 +487,7 @@ note whose code names the case, `file_skipped` or `mp4_without_default`, with th
 |---|---|---|
 | Tracks to Keep of a type with If None Match on Skip the File left no track of that type, or commentary alone | "No audio track matches Tracks to Keep, so the file is skipped." With commentary left, "No audio track but commentary matches Tracks to Keep, so the file is skipped." | "No audio track other than a commentary track matches Tracks to Keep, and the preset skips such a file, because its If None Match setting is Skip the File" |
 | An MP4 or M4V file's kept tracks of one type would all lose the default flag | "An MP4 cannot hold this edit, because it needs a Default subtitle track. Turn on Convert Unsupported Videos to MKV to edit it." | The same, without the closing period |
+| A MOV file's edit sets a language or turns on a flag a MOV cannot hold | "A MOV file cannot hold this edit, because it cannot hold the language Zulu. Turn on Convert Unsupported Videos to MKV to edit it." | The same, without the closing period |
 
 A skip shows before a run rather than in a log after it, so a preset that leaves files out
 says so where the user chooses it.
@@ -578,7 +585,7 @@ chooses the writer from the container and the plan.
 |---|---|---|
 | MKV | Same tracks in the same order, other properties changed | mkvpropedit in place |
 | MKV | A track removed or the order changed | mkvmerge remux |
-| MP4, M4V | Anything changed | ffmpeg remux |
+| MP4, M4V, MOV | Anything changed | ffmpeg remux |
 
 mkvpropedit names a track by its UID, as `track:=<uid>`, and a track with no UID, which an old
 or unusual muxer can write, by its position in the file, as `track:N`. One mkvpropedit command

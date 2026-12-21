@@ -713,6 +713,17 @@ All notable changes to this project are documented here. The format follows
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Edit Tracks edits a MOV.** Edit Tracks, Mark Commentary Tracks, Set Languages of
+  Undetermined Audio Tracks, Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set
+  Languages of Undetermined Subtitle Tracks take a MOV and keep it a MOV, and a MOV keeps the title,
+  the language, and the Default flag they set. A MOV holds only the languages of QuickTime's own list,
+  so Tabularr writes German as `ger` there, and holds no Forced, Hearing Impaired, Visually Impaired,
+  or Commentary flag. An edit that needs a language or a flag a MOV cannot hold makes an MKV while
+  Convert Unsupported Videos to MKV is on, and the MOV is skipped with the reason while it is off,
+  as an MP4 that would lose its Default track is. The Edit Tracks dialog says so as soon as you make
+  the edit. A copy of a MOV that another program wrote keeps a language that FFmpeg reads under its
+  other code, such as `deu` for German. A preset or schedule of these tasks that holds the old
+  *Required Extensions* takes MOV too, and one whose list you changed keeps it.
 - **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
   take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
   keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
