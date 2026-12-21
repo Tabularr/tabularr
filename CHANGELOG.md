@@ -1479,6 +1479,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A canceled run keeps the result of every file it finished.** A run canceled from its
+  page or the command line, or stopped when its worker or the machine stopped, now shows each file it
+  finished with that file's own result, the file it was working on as "Canceled while the run was
+  working on it", and the files it never reached as "Not reached before the run was canceled", and
+  its counts add up to its files. A finished file of a run that checks files quickly, such as Check
+  Video Integrity, read "Not reached before the run was canceled" before. Runs from before the update
+  read as they did.
+- **Tasks — Staged Files stays quick while a fast run stages files.** Each time a run stages,
+  accepts, or rejects a file, the Staged Files page reads only the rows that changed and the counts,
+  rather than its whole list, so at four files a second the page is held up for about half a second
+  in a minute rather than two. A tab that was hidden or lost its connection reads its whole list once
+  when it is shown again.
+- **Tasks — A note names the English default "English".** A task's note, report, or option that
+  names the languages it works on says "English" for the English default, rather than "English or
+  Middle English", as in "Tabularr picked subtitle 1 (English, ASS), because the run works on English
+  tracks in ASS." A list with Middle English and no English still names Middle English.
 - **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
   the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
   `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook

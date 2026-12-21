@@ -597,8 +597,9 @@ const stagedChange = {detail: null, ids: new Set(), whole: false, at: -Infinity,
  * message is passed on at once, the next ones wait for the second to be over, and the last one is
  * passed on when the messages stop, so the page shows each count within a second and never keeps
  * a list as it was while a long fast run goes on. While the person scrolls or types, a message
- * waits until half a second after their last wheel turn, scroll, or key, because drawing a list
- * of 500 rows then held up a wheel turn or a letter by a few hundred milliseconds. A hidden tab,
+ * waits until half a second after their last wheel turn, scroll, or key, because a read that lands
+ * between two of them holds up the next by 30 to 50 milliseconds, even when it draws only the rows
+ * that changed. A hidden tab,
  * which nobody sees, passes nothing on until it is shown, and then passes on the last message at once.
  *
  * The event names in `ids` every row the messages it passes on named, so the page reads only those
