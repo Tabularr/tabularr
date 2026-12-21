@@ -143,6 +143,33 @@ final class JobInputRepositoryTest extends TestCase
         return $rows;
     }
 
+    /**
+     * A run's list is handed over a path at a time from slices of the stored text, so a path that a slice
+     * cuts, and one with a quote, a backslash, or a letter outside ASCII, comes out as it went in.
+     */
+    public function testEachPathOfALongListIsHandedOverAsItWasGiven(): void
+    {
+        $paths = [];
+        for ($i = 0; $i < 70_000; $i++) {
+            $paths[] = match ($i % 4) {
+                0 => '/m/Show "Quoted" ' . $i . '/S01E01.mkv',
+                1 => 'C:\\Media\\Show ' . $i . '\\S01E01.mkv',
+                2 => '/m/Amélie ' . $i . ' – 東京/S01E01.mkv',
+                default => '/m/Plain ' . $i . '/S01E01.mkv',
+            };
+        }
+        $id = $this->launch($paths, []);
+        self::assertGreaterThan(1_048_576 * 2, $this->db->querySingle('SELECT length(CAST(target_paths_json AS BLOB)) FROM job_inputs'), 'The list spans several slices.');
+
+        $read = [];
+        $handed = self::assertSucceeded(\App\Tasks\Jobs\JobInputRepository::on((new SqliteRunnerFactory())->createStatementRunner($this->db, self::createStub(LoggerInterface::class)))->eachTargetPath($id, static function (string $path) use (&$read): void {
+            $read[] = $path;
+        }));
+
+        self::assertSame(70_000, $handed);
+        self::assertSame($paths, $read);
+    }
+
     public function testARunWithoutAListAndAPlanHasNoRow(): void
     {
         $job = $this->job($this->launch([], []));

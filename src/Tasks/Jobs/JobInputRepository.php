@@ -258,28 +258,115 @@ final readonly class JobInputRepository
         return Result::successWithArray($lists, 'Read the lists of the runs.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
+    /** Bytes of a stored list that {@see eachTargetPath()} reads at a time. */
+    private const int LIST_SLICE_BYTES = 1_048_576;
+
     /**
-     * Hands each path of one run's list to `$onPath`, in the order of the list, one row at a time, so
-     * the list never passes whole through PHP. A waiting scan's folders are read from
-     * `scan_owed_folders` as {@see targetPaths()} reads them. A list that is no JSON hands over none.
+     * Hands each path of one run's list to `$onPath`, in the order of the list, so the list never
+     * passes whole through the process that asks, which can be the background runner with 128 MB.
+     *
+     * The list is read a slice of {@see LIST_SLICE_BYTES} at a time, and each path is read out of the
+     * slices as the JSON string it is stored as, because SQLite's own `json_each()` parses the whole
+     * document first, which for a list of 220,000 files took the runner to 234 MB. A list that is no
+     * JSON array hands over none. A waiting scan's folders are read from `scan_owed_folders` as
+     * {@see targetPaths()} reads them.
      *
      * @param \Closure(string): void $onPath
      * @return Result<int> how many paths it handed over
      */
     public function eachTargetPath(int $jobId, \Closure $onPath): Result
     {
-        return $this->runner->fetchUntil(
-            "SELECT t.value AS path FROM json_each(COALESCE(
-                    (SELECT CASE WHEN json_valid(i.target_paths_json) THEN i.target_paths_json END FROM job_inputs i WHERE i.job_id = :id),
-                    (SELECT json_group_array(folder) FROM (SELECT o.folder FROM scan_owed_folders o WHERE o.job_id = :id ORDER BY o.id)),
-                    '[]')) AS t
-              WHERE t.type = 'text' ORDER BY t.key",
+        $size = $this->runner->fetchOne(
+            "SELECT length(CAST(target_paths_json AS BLOB)) AS bytes, substr(CAST(target_paths_json AS BLOB), 1, 1) AS first,
+                    substr(CAST(rtrim(target_paths_json, ' ' || char(9, 10, 13)) AS BLOB), -1, 1) AS last
+               FROM job_inputs WHERE job_id = :id AND target_paths_json IS NOT NULL",
             [':id' => [$jobId, SQLITE3_INTEGER]],
-            'read job target paths one at a time',
+            'size of a job list',
+            LogCategory::forClass(self::class),
+        );
+        if ($size->isFailure()) {
+            return $size;
+        }
+        $row = $size->getValue();
+        if (!is_array($row)) {
+            return $this->eachOwedFolder($jobId, $onPath);
+        }
+        $bytes = RowCast::int($row['bytes'] ?? null);
+        if (RowCast::string($row['first'] ?? null) !== '[' || RowCast::string($row['last'] ?? null) !== ']') {
+            return Result::successWithInt(0, 'The list of the run is no JSON array.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+        $handed = 0;
+        $carry = '';
+        for ($from = 1; $from <= $bytes; $from += self::LIST_SLICE_BYTES) {
+            $slice = $this->runner->fetchOne(
+                'SELECT substr(CAST(target_paths_json AS BLOB), :from, :length) AS slice FROM job_inputs WHERE job_id = :id',
+                [':id' => [$jobId, SQLITE3_INTEGER], ':from' => [$from, SQLITE3_INTEGER], ':length' => [self::LIST_SLICE_BYTES, SQLITE3_INTEGER]],
+                'slice of a job list',
+                LogCategory::forClass(self::class),
+            );
+            if ($slice->isFailure()) {
+                return $slice;
+            }
+            $value = $slice->getValue();
+            $carry = self::handPaths($carry . RowCast::string(is_array($value) ? ($value['slice'] ?? null) : null), $onPath, $handed);
+        }
+
+        return Result::successWithInt($handed, 'Read the list of the run a slice at a time.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Hands each whole JSON string of `$text` to `$onPath` as the path it holds, counting them in
+     * `$handed`, and gives back the text from the start of a string the slice cut, which the next
+     * slice goes on.
+     *
+     * @param \Closure(string): void $onPath
+     */
+    private static function handPaths(string $text, \Closure $onPath, int &$handed): string
+    {
+        $at = 0;
+        while (($open = strpos($text, '"', $at)) !== false) {
+            $close = $open + 1;
+            while (true) {
+                $close = strpos($text, '"', $close);
+                if ($close === false) {
+                    return substr($text, $open);
+                }
+                $backslashes = 0;
+                while ($text[$close - 1 - $backslashes] === '\\') {
+                    $backslashes++;
+                }
+                if ($backslashes % 2 === 0) {
+                    break;
+                }
+                $close++;
+            }
+            $path = Json::decodeValue(substr($text, $open, $close - $open + 1), $error);
+            if (is_string($path) && $path !== '') {
+                $onPath($path);
+                $handed++;
+            }
+            $at = $close + 1;
+        }
+
+        return '';
+    }
+
+    /**
+     * Hands each folder a waiting scan owes to `$onPath`, in the order they were asked for.
+     *
+     * @param \Closure(string): void $onPath
+     * @return Result<int>
+     */
+    private function eachOwedFolder(int $jobId, \Closure $onPath): Result
+    {
+        return $this->runner->fetchUntil(
+            'SELECT folder FROM scan_owed_folders WHERE job_id = :id ORDER BY id',
+            [':id' => [$jobId, SQLITE3_INTEGER]],
+            'read owed folders one at a time',
             static function (array $row) use ($onPath): bool {
-                $path = RowCast::string($row['path'] ?? null);
-                if ($path !== '') {
-                    $onPath($path);
+                $folder = RowCast::string($row['folder'] ?? null);
+                if ($folder !== '') {
+                    $onPath($folder);
                 }
 
                 return true;
