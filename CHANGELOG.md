@@ -677,6 +677,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Undo Move starts at once, however many files it brings back.** The Undo of Move
+  Files and Import Files looked up every moved file before its run was queued, which kept the page
+  waiting and the web server's memory growing with the files. The run now looks them up itself when
+  it starts, a few thousand at a time. What Undo Move brings back and what it refuses stay the same,
+  and a refusal that only the lookup finds ends the run with its reason on the Tasks page.
+
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1482,6 +1488,32 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Connections — A canceled move tells the media servers, Sonarr, and Radarr what it moved.** When a
+  run that moves or renames files was canceled or stopped, Plex, Jellyfin, Emby, Sonarr, and Radarr
+  were told nothing about the files it had already moved, so a media server went on listing them at
+  their old place. Tabularr now writes down each title folder before it moves a file, and after the
+  run ends it sends the same library scans of those folders that the finished run would have sent,
+  and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
+  to rescan sends nothing.
+- **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
+  that was deleted while the folder it was in still opened counted as a drive that stopped
+  answering, so a move into it was refused with "Cannot continue: the drive that holds these
+  destinations is not answering". It now counts as gone, and the move makes its folders again. A
+  work folder that still holds files Tabularr lists, or whose drive truly stops answering, is still
+  treated as a drive that does not answer.
+- **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
+  Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
+  had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a
+  picture in a way the DVB standard does not. It now reads every line.
+- **Processing — The lines of a DVB track keep their times.** When the track's first times came just
+  before its start, as in a track FFmpeg made, every line after them was timed 26.5 hours late in the
+  SRT file. Each line now keeps the time the track gives it.
+- **Processing — The word No that OCR misreads gets its comma.** Where Tesseract reads `- No,` or
+  `- No.` as `= \[e}`, the repair wrote `No.` before every word. It now writes `No,` before a word in
+  lower case and for a closing bracket at the end of the line, and keeps an exclamation or a question
+  mark that follows, in Convert Embedded Image-Based Subtitles to SRT Files and in Repair Text Errors
+  of Fix Subtitle Files.
 
 - **UI — Space works after a Ctrl+click.** After a Ctrl+click, a Cmd+click on a Mac, took the check
   off a row or checked a folder, Space and Ctrl+Space checked no row, or the row of an earlier click.
