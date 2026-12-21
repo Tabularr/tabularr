@@ -811,20 +811,23 @@ class SidecarFiles
      * The moves of the row `$owed` that are made already, read before the task renames any sidecar
      * itself: the sidecar is gone from its old name and is at its new one. Sonarr and Radarr rename
      * the files they know of with the video, so after a media manager's rename these are the
-     * sidecars it moved, whose library rows the task then has follow them. 0 names nothing, and a
-     * row the database did not give back has none.
+     * sidecars it moved, whose library rows the task then has follow them. A sidecar that the media
+     * manager gave a file name of its own is one of them too, found in its folder by what
+     * {@see filesBefore()} read of it, with the path it has now. 0 names nothing, and a row the
+     * database did not give back has none.
      *
+     * @param array{files: array<string, array{size: int, mtime: int, inode: int}>, names: array<string, list<string>>} $before
      * @return list<SidecarMove>
      */
-    public function madeElsewhere(int $owed): array
+    public function madeElsewhere(int $owed, array $before = ['files' => [], 'names' => []]): array
     {
-        $found = $owed > 0 ? $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__) : null;
-        $row = $found !== null && $found->isSuccess() ? $found->getValue() : null;
+        $row = $this->owedRow($owed);
         if ($row === null) {
             return [];
         }
         $listed = [];
         $made = [];
+        $unmatched = [];
         foreach ($row->moves as $move) {
             if ($move->isFolder) {
                 if (!self::isFolderAt($move->oldPath) && self::isFolderAt($move->newPath)) {
@@ -837,13 +840,101 @@ class SidecarFiles
             }
             $old = $listed[dirname($move->oldPath)];
             $new = $listed[dirname($move->newPath)];
+            if (!$old->isSuccess() || !$new->isSuccess() || in_array(basename($move->oldPath), $old->getValue(), true)) {
+                continue;
+            }
             // A name another case of it answers for does not count, so only the folder's own listing decides.
-            if ($old->isSuccess() && $new->isSuccess() && !in_array(basename($move->oldPath), $old->getValue(), true) && in_array(basename($move->newPath), $new->getValue(), true)) {
+            if (in_array(basename($move->newPath), $new->getValue(), true)) {
                 $made[] = $move;
+            } elseif (isset($before['files'][$move->oldPath])) {
+                $unmatched[] = $move;
+            }
+        }
+        $taken = array_fill_keys(array_map(static fn(SidecarMove $move): string => $move->newPath, $made), true);
+        foreach ($unmatched as $move) {
+            $folder = dirname($move->newPath);
+            $found = self::fileNamedAnew($folder, $listed[$folder]->getValue(), $before['names'][$folder] ?? [], $before['files'][$move->oldPath], $taken);
+            if ($found !== null) {
+                $made[] = new SidecarMove($move->oldPath, $found);
+                $taken[$found] = true;
             }
         }
 
         return $made;
+    }
+
+    /**
+     * What each file that the row moves is, by its size, its modified time, and its number in the file
+     * system, and the file names the folder each goes to holds, read before a media manager renames the
+     * video. Sonarr and Radarr rename the subtitles they know of to file names of their own format, such as
+     * `.2.en.srt` for the file Tabularr names `.en.2.srt`, so {@see madeElsewhere()} finds such a file by
+     * the file itself in its folder afterwards.
+     *
+     * @return array{files: array<string, array{size: int, mtime: int, inode: int}>, names: array<string, list<string>>}
+     */
+    public function filesBefore(int $owed): array
+    {
+        $row = $this->owedRow($owed);
+        $before = ['files' => [], 'names' => []];
+        foreach ($row === null ? [] : $row->moves as $move) {
+            $file = $move->isFolder ? null : self::fileAt($move->oldPath);
+            if ($file === null) {
+                continue;
+            }
+            $before['files'][$move->oldPath] = $file;
+            $folder = dirname($move->newPath);
+            if (!isset($before['names'][$folder])) {
+                $names = $this->folderNames($folder)->log($this->resultHandler, __METHOD__);
+                $before['names'][$folder] = $names->isSuccess() ? $names->getValue() : [];
+            }
+        }
+
+        return $before;
+    }
+
+    private function owedRow(int $owed): ?OwedSidecarMoves
+    {
+        $found = $owed > 0 ? $this->owedMoves->find($owed)->log($this->resultHandler, __METHOD__) : null;
+
+        return $found !== null && $found->isSuccess() ? $found->getValue() : null;
+    }
+
+    /**
+     * The path of the one file that came into the folder since `$names` were read and is the file
+     * `$file` describes, or null when there is none or more than one. Its number in the file system
+     * decides where both have one, and its size and modified time where one has none.
+     *
+     * @param list<string> $now
+     * @param list<string> $names
+     * @param array{size: int, mtime: int, inode: int} $file
+     * @param array<string, true> $taken
+     */
+    private static function fileNamedAnew(string $folder, array $now, array $names, array $file, array $taken): ?string
+    {
+        $found = [];
+        foreach (array_diff($now, $names) as $name) {
+            $path = $folder . '/' . $name;
+            $there = isset($taken[$path]) || self::isVideo($name) ? null : self::fileAt($path);
+            if ($there === null || $there['size'] !== $file['size']) {
+                continue;
+            }
+            $isSame = $there['inode'] > 0 && $file['inode'] > 0 ? $there['inode'] === $file['inode'] : $there['mtime'] === $file['mtime'];
+            if ($isSame) {
+                $found[] = $path;
+            }
+        }
+
+        return count($found) === 1 ? $found[0] : null;
+    }
+
+    /** @return array{size: int, mtime: int, inode: int}|null */
+    private static function fileAt(string $path): ?array
+    {
+        $native = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $native);
+        $stat = is_file($native) ? @stat($native) : false;
+
+        return $stat === false ? null : ['size' => (int) $stat['size'], 'mtime' => (int) $stat['mtime'], 'inode' => (int) $stat['ino']];
     }
 
     /** Whether a real folder, not a link to one, is at the path. */

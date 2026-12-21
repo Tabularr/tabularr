@@ -47,7 +47,10 @@ class KeptFileRecords
 
     private ?ProcessIdentity $self = null;
 
-    /** @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf Reads whether the process that wrote a row runs. */
+    /**
+     * @param ?\Closure(ProcessIdentity): ProcessPresence $presenceOf Reads whether the process that wrote a row runs.
+     * @param ?RenamedFileRecordJournal $journal Keeps each file's earlier record with the run, for Undo Rename. Optional for the tests that need none, and the container names it.
+     */
     public function __construct(
         private readonly OwedFileRecordRepository $owed,
         private readonly MediaManagerFileRecordPorts $ports,
@@ -58,6 +61,7 @@ class KeptFileRecords
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly ?\Closure $presenceOf = null,
+        private readonly ?RenamedFileRecordJournal $journal = null,
     ) {}
 
     /**
@@ -68,9 +72,39 @@ class KeptFileRecords
      * A failure means that nothing was written down, so the caller renames none of the files.
      *
      * @param array<array-key, string> $moves
+     * @param int $undoes The run whose renames these moves take back, or 0. Each file then gets back the record it
+     *     had before that run, while its record is still the one that run gave it.
      * @return Result<null>
      */
-    public function keep(array $moves, RenamedFilePlace $place): Result
+    public function keep(array $moves, RenamedFilePlace $place, int $undoes = 0): Result
+    {
+        return $this->keepAll($moves, $place, $undoes, false);
+    }
+
+    /**
+     * Does the same as {@see keep()} for a file that a task replaced with its output at another path, once the
+     * output is in place: Convert to MKV installs an MP4 as an MKV, a version tag gives a remuxed file a new file
+     * name, and Join Video Parts installs the first part as the joined file. The media manager still records the
+     * old path, and its next library scan would make the new file a record of its own from its name and its
+     * picture, so the new file gets the details and the episode, the movie, or the tracks of the file it replaced.
+     *
+     * @return Result<null>
+     */
+    public function keepReplaced(string $oldPath, string $newPath): Result
+    {
+        if (PathNormalizer::onDiskKey($oldPath) === PathNormalizer::onDiskKey($newPath)) {
+            return Result::noOp('A file replaced at its own path keeps its record.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->keepAll([$oldPath => $newPath], RenamedFilePlace::Held, 0, true);
+    }
+
+    /**
+     * @param array<array-key, string> $moves
+     * @param bool $isInPlace Whether each file is at its new path already, as a task's output that replaced it is, which is then the one written down.
+     * @return Result<null>
+     */
+    private function keepAll(array $moves, RenamedFilePlace $place, int $undoes, bool $isInPlace): Result
     {
         $rows = [];
         $titles = [];
@@ -89,7 +123,7 @@ class KeptFileRecords
             }
             $titlePath = $this->titlePaths->getTitlePath($newPath);
             $records = $titlePath === '' ? null : $this->recordsOf($titlePath);
-            $file = self::fileAt($oldPath);
+            $file = self::fileAt($isInPlace ? $newPath : $oldPath);
             if ($records === null || $records->isNoOp() || $file === null) {
                 // A file that goes where no media manager records it needs no earlier record either.
                 if ($row->id > 0) {
@@ -108,6 +142,7 @@ class KeptFileRecords
                 'former'    => $answered?->at($newPath),
                 'writer'    => $this->self(),
                 'note'      => $this->owed->rows->noteOf([]),
+                'undoes'    => $undoes > 0 ? $this->journal?->of($undoes, $oldPath) : null,
             ]);
             if ($answered?->changesTogether === true && !isset($this->open[$titlePath]) && !isset($titles[$titlePath])) {
                 $rows += $this->othersOf($titlePath, $answered, array_map(strval(...), array_keys($moves)));
@@ -350,6 +385,13 @@ class KeptFileRecords
         $done = $port?->putBack($titlePath, $files)->log($this->resultHandler, __METHOD__);
         if ($done?->isFailure() === true) {
             return rtrim($done->getMessage(), '.');
+        }
+        $kept = $done?->isSuccess() === true && is_array($done->getValue()) ? $done->getValue() : [];
+        foreach ($files as $file) {
+            $record = $kept[$file->newPath] ?? null;
+            if ($record instanceof RecordBeforeRename && $file->note->jobId > 0) {
+                $this->journal?->keep($file->note->jobId, $file->newPath, $record);
+            }
         }
         foreach ($files as $file) {
             $this->owed->rows->delete($file->id)->log($this->resultHandler, __METHOD__);

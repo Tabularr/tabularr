@@ -363,6 +363,43 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame([$new . '.mkv', $new . '.trickplay/0.jpg'], array_map(static fn($output): string => $output->path, $outcome->outputs));
     }
 
+    /**
+     * Sonarr gives a second subtitle of one language a file name of its own format, `.2.en.srt` where
+     * Tabularr has `.en.2.srt`, so the run finds it in the title's folder by the file itself, and its
+     * library row has the new file name when the run ends, with no library scan of the title.
+     */
+    public function testTheLibraryRowOfASubtitleSonarrNamedInItsOwnFormatFollowsIt(): void
+    {
+        $file = $this->episode('E01 [EN+JA].mkv');
+        $old = substr($file->getRealPath(), 0, -4);
+        $new = $this->titlePath . '/Season 01/E01 [JA]';
+        file_put_contents($old . '.en.srt', 'first');
+        file_put_contents($old . '.en.2.srt', 'second');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $new . '.mkv')]);
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(static function () use ($old, $new): Result {
+            rename($old . '.mkv', $new . '.mkv');
+            rename($old . '.en.srt', $new . '.en.srt');
+            rename($old . '.en.2.srt', $new . '.2.en.srt');
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+        $followed = [];
+        $this->libraryRows = self::createStub(\App\Tasks\Batch\Processors\StoppedMoveLibraryRows::class);
+        $this->libraryRows->method('follow')->willReturnCallback(static function (string $from, string $to) use (&$followed): ?\App\Tasks\Batch\Results\MediaMutationFact {
+            $followed[basename($from)] = basename($to);
+
+            return null;
+        });
+
+        $this->runBatch([$file]);
+
+        ksort($followed);
+        self::assertSame([
+            'E01 [EN+JA].en.2.srt' => 'E01 [JA].2.en.srt',
+            'E01 [EN+JA].en.srt' => 'E01 [JA].en.srt',
+        ], $followed);
+    }
+
     public function testARenameSonarrReportsCompleteButDidNotMakeIsAFailure(): void
     {
         $file = $this->episode('E01 [EN+JA].mkv');

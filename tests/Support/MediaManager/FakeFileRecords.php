@@ -9,6 +9,7 @@ use App\MediaManager\FileRecords\FileRecordDetails;
 use App\MediaManager\FileRecords\ManagedFileRecord;
 use App\MediaManager\FileRecords\MediaManagerFileRecords;
 use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RecordBeforeRename;
 use App\MediaManager\FileRecords\TitleFileRecords;
 
 /** A media manager that has the records a test gives it, and notes what it is asked. */
@@ -57,7 +58,18 @@ final class FakeFileRecords implements MediaManagerFileRecords
     public function putBack(string $titlePath, array $files): Result
     {
         $this->putBack[] = [$titlePath, $files];
+        if ($this->silent !== '') {
+            return Result::dependencyFailure($this->silent . '.');
+        }
+        // Each file has the details its earlier record gives it, and the group "given" in place of its own.
+        $kept = [];
+        foreach ($files as $file) {
+            $before = $file->undoes !== null ? $file->undoes->before : $file->own?->details;
+            if ($before !== null) {
+                $kept[$file->newPath] = new RecordBeforeRename($before, $file->undoes !== null ? $before : $before->with(['releaseGroup' => 'given']));
+            }
+        }
 
-        return $this->silent !== '' ? Result::dependencyFailure($this->silent . '.') : Result::success();
+        return Result::successWithArray($kept);
     }
 }
