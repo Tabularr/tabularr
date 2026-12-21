@@ -65,13 +65,13 @@ use App\Tools\Provisioning\HostPackageManager;
 class UpdateInstaller
 {
     /** The start of the name of the file Setup writes its outcome to, in {@see stagingDirectory()}. */
-    private const string OUTCOME_PREFIX = 'setup-outcome-';
+    private const string OUTCOME_PREFIX = AppDataRoot::UPDATE_OUTCOME_PREFIX;
 
     /** Setup's own log, in {@see stagingDirectory()}. */
-    private const string LOG_FILE = 'setup.log';
+    private const string LOG_FILE = AppDataRoot::UPDATE_SETUP_LOG;
 
     /** The Mac app update script's log, in {@see stagingDirectory()}. */
-    private const string MAC_LOG_FILE = 'update-app.log';
+    private const string MAC_LOG_FILE = AppDataRoot::UPDATE_MAC_APP_LOG;
 
     /** How long to wait for Setup's outcome. Its checks take seconds, or a minute over a very large data folder. */
     private const int OUTCOME_WAIT_SECONDS = 900;
@@ -298,7 +298,7 @@ class UpdateInstaller
         // Named for the release, so a directory left behind explains itself, and sanitized
         // because the version arrives from the feed and lands in a path.
         $safeVersion = (string) preg_replace('/[^A-Za-z0-9._-]/', '_', $release->version);
-        $target = $directory . DIRECTORY_SEPARATOR . 'Tabularr-' . $safeVersion
+        $target = $directory . DIRECTORY_SEPARATOR . AppDataRoot::UPDATE_DOWNLOAD_PREFIX . $safeVersion
             . ($this->route() === UpdateRoute::MacApp ? '.dmg' : '-setup.exe');
         $partial = $target . '.part';
 

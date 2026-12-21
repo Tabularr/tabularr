@@ -36,7 +36,7 @@ final class TempDirectoryNames
     public const string WRITE_PROBE_PREFIX = AppDataRoot::WRITE_PROBE_PREFIX;
 
     /** The start of a process's scratch folder in the Temp Directory, which its process token ends. */
-    public const string SCRATCH_PREFIX = 'scratch-';
+    public const string SCRATCH_PREFIX = AppDataRoot::SCRATCH_FOLDER_PREFIX;
 
     /**
      * The start of the folder a Tesseract read writes the pictures of its cues into, inside a
@@ -45,7 +45,7 @@ final class TempDirectoryNames
     public const string OCR_PICTURES_PREFIX = 'ocr-';
 
     /** The start of a running scan's folder in the Temp Directory, which its process id follows. */
-    public const string LANES_PREFIX = 'scan-enrich-lanes-';
+    public const string LANES_PREFIX = AppDataRoot::SCAN_LANES_FOLDER_PREFIX;
 
     /**
      * The end of the name a move's source holds beside its old name while the move finishes. The
