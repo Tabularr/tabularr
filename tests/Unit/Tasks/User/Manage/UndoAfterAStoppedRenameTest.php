@@ -254,6 +254,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             $this->runRecord(),
             self::stoppedFolders(),
             $this->sidecarFiles(),
+            self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
         ))->finish(5, dueOnly: true);
