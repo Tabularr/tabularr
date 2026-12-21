@@ -2035,7 +2035,7 @@ begin
   // The caption is set last, and everything below is anchored on the real Height AutoSize
   // then produces, which is the rule the maintenance page's notes follow: a longer data root
   // or a larger system font grows this label downwards.
-  Explain.Caption := 'Your library database, settings, logins, logs, backups, and the tools Tabularr downloaded are kept in'
+  Explain.Caption := 'Your library database, settings, logins, logs, backups, and the tools Tabularr downloaded are in'
     + #13#10 + DataRootPath() + #13#10 + #13#10
     + 'They stay unless you say otherwise, so a later reinstall picks them up again.';
 
