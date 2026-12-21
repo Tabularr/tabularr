@@ -858,7 +858,8 @@ final class MoveFilesTest extends TestCase
     /**
      * A run writes down each file's move, each subtitle that followed it, each folder it made, and
      * each folder it moved whole, so its Undo puts every file back and removes only the folders the
-     * run made. A folder that was there already is not written down as made.
+     * run made. A subtitle goes into the list before the file it follows, in the same write, and a folder
+     * that was there already is not written down as made.
      */
     public function testTheRunWritesDownItsMovesTheFoldersItMadeAndTheFoldersItMovedWhole(): void
     {
@@ -886,10 +887,10 @@ final class MoveFilesTest extends TestCase
 
         self::assertSame([
             [\App\Tasks\User\Rename\RenameMoveList::ASKED_CONNECTIONS_KEY, ['asked' => false]],
+            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show']],
             [\App\Tasks\User\Rename\RenameMoveList::MADE_FOLDERS_KEY, ['path' => $root . '/Adults/show/Season 01']],
-            [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $subtitle, 'new_path' => $root . '/Adults/show/Season 01/ep1.en.srt', \App\Tasks\User\Rename\RenameMoveList::SIDECAR_OF_KEY => $root . '/Adults/show/Season 01/ep1.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $second, 'new_path' => $root . '/Adults/show/Season 01/ep2.mkv']],
             [\App\Tasks\User\Rename\RenameMoveList::MOVED_FOLDERS_KEY, ['old_path' => $root . '/KIDS/show', 'new_path' => $root . '/Adults/show']],
         ], array_map(static fn(array $append): array => [$append[1], $append[2]], $appended));
@@ -933,6 +934,47 @@ final class MoveFilesTest extends TestCase
         self::assertDirectoryDoesNotExist($root . '/Adults/show/Season 01', 'The run made it.');
         self::assertDirectoryExists($root . '/Adults/show/Extras', 'The run did not make it.');
         self::assertDirectoryExists($root . '/Adults/show', 'The run did not make it.');
+    }
+
+    /**
+     * A run of a plan knows where each file goes before it works on it, so a batch writes the moves of its
+     * files down together before the first of them moves, and each file's own step writes nothing more. A
+     * file whose place is taken is left to its own step, which skips it.
+     */
+    public function testABatchWritesTheMovesOfItsFilesDownBeforeTheFirstOfThemMoves(): void
+    {
+        $root = PathNormalizer::normalize($this->tmp);
+        $one = PathNormalizer::normalize($this->makeFile('show/Season 01/ep1.mkv'));
+        $two = PathNormalizer::normalize($this->makeFile('show/Season 01/ep2.mkv'));
+        $taken = PathNormalizer::normalize($this->makeFile('show/Season 01/ep3.mkv'));
+        mkdir($root . '/kids/show/Season 01', 0777, true);
+        file_put_contents($root . '/kids/show/Season 01/ep3.mkv', 'there already');
+        $entries = [];
+        foreach ([$one, $two, $taken] as $number => $path) {
+            $entries[] = ['media_file_id' => $number + 1, 'path' => $path, 'new_path' => $root . '/kids/show/Season 01/' . basename($path)];
+        }
+        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $root . '/kids', 'entries' => $entries])->getValue();
+        self::assertInstanceOf(MovePlan::class, $plan);
+        $this->registry->initialize($plan, array_combine([$one, $two, $taken], $plan->entries()));
+        $task = $this->task();
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(/** @param array<string, mixed> $item */ static function (int $jobId, string $group, string $list, array $item) use (&$appended): Result {
+            $appended[] = [$group, $list, $item];
+
+            return Result::success();
+        });
+
+        self::assertTrue($task->writeMovesAhead([$one, $two, $taken], new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7))->isSuccess());
+        $ahead = array_values(array_filter($appended, static fn(array $append): bool => $append[1] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY));
+        self::assertSame([[$one, $root . '/kids/show/Season 01/ep1.mkv'], [$two, $root . '/kids/show/Season 01/ep2.mkv']], array_map(static fn(array $append): array => [$append[2]['old_path'], $append[2]['new_path']], $ahead));
+
+        $later = [];
+        $this->runBatch($task, [$one, $two], $later);
+
+        self::assertFileExists($root . '/kids/show/Season 01/ep1.mkv');
+        self::assertFileExists($root . '/kids/show/Season 01/ep2.mkv');
+        self::assertSame([], array_filter($later, static fn(array $append): bool => $append[1] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY), 'each file writes nothing more');
     }
 
     /**
@@ -1553,8 +1595,8 @@ final class MoveFilesTest extends TestCase
 
     /**
      * A run that moves folders notes before its first move that it may move titles whole, and takes the
-     * note back once it told Sonarr and Radarr at its end, so only a run stopped in between is told of
-     * by StoppedMoveTitles.
+     * note back once it told Sonarr and Radarr at its end, before the media servers' requests wait for
+     * their gap, so only a run stopped before it told Sonarr and Radarr is told of by StoppedMoveTitles.
      */
     public function testARunNotesItsTitleMovesBeforeTheFirstMoveAndTakesTheNoteBackAtItsEnd(): void
     {
@@ -1582,8 +1624,11 @@ final class MoveFilesTest extends TestCase
         });
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order): void {
-            $order[] = 'told';
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, array $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
+            $order[] = 'media managers told';
+            self::assertNotNull($told);
+            $told();
+            $order[] = 'media servers told';
         });
         $task = $this->task(broadcaster: $broadcaster, stoppedMoves: $notes);
         putenv('TASK_JOB_ID=73');
@@ -1595,7 +1640,7 @@ final class MoveFilesTest extends TestCase
             putenv('TASK_JOB_ID');
         }
 
-        self::assertSame(['open', 'told', 'close'], $order);
+        self::assertSame(['open', 'media managers told', 'close', 'media servers told'], $order);
     }
 
     /** A dry run waits for nothing, because it moves nothing. */

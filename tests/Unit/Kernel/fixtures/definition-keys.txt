@@ -448,6 +448,7 @@ App\Tasks\Execution\TaskWorkerLauncher
 App\Tasks\Execution\TaskWorkerRunner
 App\Tasks\Execution\WorkerMemoryLimit
 App\Tasks\Facts\MediaManagerFiles
+App\Tasks\Jobs\RunFolderHold
 App\Tasks\Jobs\TaskJobLifecycleRepository
 App\Tasks\Scripts\ScriptTaskLoader
 App\Tasks\Scripts\ScriptTaskProbeRun
@@ -465,6 +466,7 @@ App\Tasks\TrackEdit\TrackSnapshotService
 App\Tasks\Triggers\TriggerReceiptRepository
 App\Tasks\Triggers\TriggerRepository
 App\Tasks\User\Manage\AskConnectionsToRescan
+App\Tasks\User\Manage\MoveFiles
 App\Tasks\User\Manage\UpdateMediaManagerFileLanguages
 App\Tasks\User\Rename\MovedTitleFolder
 App\Tools\Provisioning\ArchiveExtractor

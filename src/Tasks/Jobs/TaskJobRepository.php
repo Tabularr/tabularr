@@ -297,6 +297,17 @@ class TaskJobRepository
     }
 
     /**
+     * Gives run `$jobId` the plan it made when it started, see {@see JobInputRepository::replacePlan()}.
+     *
+     * @param array<string, mixed> $plan
+     * @return Result<int>
+     */
+    public function replacePlan(int $jobId, array $plan): Result
+    {
+        return $this->inputs->replacePlan($jobId, $plan);
+    }
+
+    /**
      * The files a watcher's events named on the job, each once and in the order the events came. A
      * job without them names none. See {@see JobInputRepository::watchedFiles()}.
      *

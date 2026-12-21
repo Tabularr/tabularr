@@ -694,6 +694,18 @@ All notable changes to this project are documented here. The format follows
   or TMDB found by its name, and that has no ID of its own, now shows that provider's ID in the column and
   in the detail panel, as the Year column shows that provider's year. Filters and sorts on the two columns
   still read the title's own ID, and nothing a person did not confirm reaches a rename or an app.
+- **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
+  it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
+  for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one
+  wait each, and the title folders it owes the media servers with one more, before the first of them
+  moves. A move of 51,791 files on a test machine took about 1,390 s instead of 2,240 to 2,720 s, and a
+  run that stops still leaves Undo and the records knowing every file it moved.
+
+- **Performance — Undo Move starts at once, however many files it brings back.** The Undo of Move
+  Files and Import Files looked up every moved file before its run was queued, which kept the page
+  waiting and the web server's memory growing with the files. The run now looks them up itself when
+  it starts, a few thousand at a time. What Undo Move brings back and what it refuses stay the same,
+  and a refusal that only the lookup finds ends the run with its reason on the Tasks page.
 - **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** After
   `apt remove`, `dnf remove`, `zypper remove`, or `pacman -R`, the message names
   `sudo bash /var/lib/tabularr-removed/delete-data-root.sh` in place of `sudo rm -r /var/lib/tabularr`,
@@ -1533,6 +1545,45 @@ All notable changes to this project are documented here. The format follows
   the ones Tabularr has them on.", and Reorder Files compared each file name with TMDB's title alone, so they
   counted the files the rename had just named right. Both now count a file only where its name gives neither
   title, and they never disagree.
+- **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
+  a move wrote each subtitle that followed a video into its list for Undo only after the video's step
+  ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames
+  had cleaned the subtitle's own ending too, Finish Stopped Renames could not find it, its library row
+  waited for the next library scan, and Undo did not give it its old name. Each subtitle now goes into
+  the list with its video, before the video moves.
+- **Connections — A canceled move tells the media servers, Sonarr, and Radarr what it moved.** When a
+  run that moves or renames files was canceled or stopped, Plex, Jellyfin, Emby, Sonarr, and Radarr
+  were told nothing about the files it had already moved, so a media server went on listing them at
+  their old place. Tabularr now writes down each title folder before it moves a file, and after the
+  run ends it sends the same library scans of those folders that the finished run would have sent,
+  and asks Sonarr or Radarr to rescan each title it moved files into. A run that asks no connection
+  to rescan sends nothing.
+- **Library — A move into a work folder deleted from the disk is no longer refused.** A work folder
+  that was deleted while the folder it was in still opened counted as a drive that stopped
+  answering, so a move into it was refused with "Cannot continue: the drive that holds these
+  destinations is not answering". It now counts as gone, and the move makes its folders again. A
+  work folder that still holds files Tabularr lists, or whose drive truly stops answering, is still
+  treated as a drive that does not answer.
+- **Processing — A DVB track that FFmpeg wrote at 8 bits a pixel is read.** Convert Embedded
+  Image-Based Subtitles to SRT Files read no line from a DVB subtitle track that FFmpeg 7.0 or older
+  had made from a picture subtitle with more than 16 colors, because FFmpeg ends each line of such a
+  picture in a way the DVB standard does not. It now reads every line.
+- **Processing — The lines of a DVB track keep their times.** When the track's first times came just
+  before its start, as in a track FFmpeg made, every line after them was timed 26.5 hours late in the
+  SRT file. Each line now keeps the time the track gives it.
+- **Processing — The word No that OCR misreads gets its comma.** Where Tesseract reads `- No,` or
+  `- No.` as `= \[e}`, the repair wrote `No.` before every word. It now writes `No,` before a word in
+  lower case and for a closing bracket at the end of the line, and keeps an exclamation or a question
+  mark that follows, in Convert Embedded Image-Based Subtitles to SRT Files and in Repair Text Errors
+  of Fix Subtitle Files.
+- **Library — A new database keeps every library and connection from the copy.** After *Start New
+  Database*, or when the database was damaged or lost, the first start takes your libraries and
+  connections from `libraries-and-connections.json`. Because the web server and the background
+  runner start together, more than one of them could take the copy at once. And when
+  `config.json` still came from an older version, the start could write the copy again from the
+  empty database before it took it, so the new database held no library and no connection, and the
+  copy was empty too. Now one process takes the copy while the others wait, and a start never writes
+  the copy from a database that holds nothing.
 - **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
   uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
   waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.

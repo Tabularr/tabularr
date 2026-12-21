@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaServer\Notify;
 
+use App\Core\Utils\PathNormalizer;
 use App\MediaServer\Notify\RemovalLedger;
 use App\MediaServer\Notify\RemovalLedgerContents;
 use App\MediaServer\Notify\RemovalLedgers;
@@ -83,6 +84,102 @@ final class RemovalLedgersTest extends TestCase
 
         $ledger->sent('plex', 'section 7');
         self::assertSame([['connectionId' => 'other', 'key' => 'section 7']], $ledger->contents()->held);
+        $ledger->finish();
+    }
+
+    /**
+     * A move is owed once from the title folders it leaves and goes to, until the run asks about
+     * either folder, and a move into a folder it asked about before is owed again.
+     */
+    public function testAMoveIsOwedUntilEitherOfItsTitleFoldersIsTold(): void
+    {
+        $ledger = $this->started();
+        $ledger->moving('/outside/One', '/media/One', true, true);
+        $ledger->moving('/media/Two', "/media/Two a name with\nevery % thing \xE9", false, false);
+        $ledger->moving('/media/Three', '/media/Four', false, true);
+        $ledger->movesTold(['/media/One']);
+        $ledger->movesTold(['/media/Four']);
+
+        self::assertSame([['from' => '/media/Two', 'to' => "/media/Two a name with\nevery % thing \xE9", 'arrived' => false, 'asksMediaManagers' => false]], $ledger->contents()->untoldMoves);
+        $ledger->moving('/outside/One', '/media/One', false, true);
+        self::assertContains(['from' => '/outside/One', 'to' => '/media/One', 'arrived' => false, 'asksMediaManagers' => true], $ledger->contents()->untoldMoves, 'a title moved into again after the run asked about it');
+        self::assertSame([], $ledger->contents()->untold, 'a move removes nothing');
+        $ledger->finish();
+    }
+
+    /**
+     * A move whose title folders the run told Sonarr and Radarr of is still owed to the media
+     * servers, but no longer to Sonarr and Radarr, and a move made afterwards is owed to both.
+     */
+    public function testAMoveTheRunToldSonarrAndRadarrOfIsOwedToTheMediaServersAlone(): void
+    {
+        $ledger = $this->started();
+        $ledger->moving('/media/One', '/foreign/One', false, true);
+        $ledger->moving('/media/Two', '/foreign/Two', false, true);
+        $ledger->mediaManagersTold(['/foreign/One']);
+
+        self::assertSame([
+            ['from' => '/media/One', 'to' => '/foreign/One', 'arrived' => false, 'asksMediaManagers' => false],
+            ['from' => '/media/Two', 'to' => '/foreign/Two', 'arrived' => false, 'asksMediaManagers' => true],
+        ], $ledger->contents()->untoldMoves);
+        $ledger->moving('/media/One', '/foreign/One', false, true);
+        self::assertTrue($ledger->contents()->untoldMoves[0]['asksMediaManagers'], 'a file of the title moved after the run told them');
+        $ledger->finish();
+    }
+
+    /**
+     * The moves a batch wrote down ahead are on the disk with their files, and a run killed before any
+     * file of a move left owes nothing for that title, while a move one of whose files left is owed. A
+     * file that got another name at its new folder counts as gone, because it left its old path.
+     */
+    public function testAMoveABatchWroteDownAheadIsOwedOnlyOnceAFileOfItLeft(): void
+    {
+        $root = PathNormalizer::normalize($this->createTemporaryDirectory('planned-moves'));
+        foreach (['One/a.mkv', 'One/b.mkv', 'Two/c.mkv', 'Three/d.mkv'] as $file) {
+            @mkdir(dirname("$root/media/$file"), 0777, true);
+            file_put_contents("$root/media/$file", $file);
+        }
+        $ledger = $this->started();
+        $ledger->planned([
+            ['from' => "$root/media/One", 'to' => "$root/foreign/One", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/One/a.mkv", "$root/foreign/One/a.mkv"], ["$root/media/One/b.mkv", "$root/foreign/One/b.mkv"]]],
+            ['from' => "$root/media/Two", 'to' => "$root/foreign/Two", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/Two/c.mkv", "$root/foreign/Two/c.mkv"]]],
+            ['from' => "$root/media/Three", 'to' => "$root/foreign/Three", 'arrived' => true, 'asksMediaManagers' => true, 'files' => [["$root/media/Three/d.mkv", "$root/foreign/Three/d.mkv"]]],
+        ]);
+        @mkdir("$root/foreign/One", 0777, true);
+        self::assertTrue(rename("$root/media/One/b.mkv", "$root/foreign/One/b.mkv"));
+        @mkdir("$root/foreign/Three", 0777, true);
+        self::assertTrue(rename("$root/media/Three/d.mkv", "$root/foreign/Three/d (1).mkv"));
+        $ledger->release();
+        $this->settle();
+
+        [$found] = $this->ledgers()->abandoned();
+        $all = $found->contents();
+        self::assertCount(3, $all->untoldMoves, 'each move the batch planned is on the disk');
+        self::assertSame([["$root/media/One/a.mkv", "$root/foreign/One/a.mkv"], ["$root/media/One/b.mkv", "$root/foreign/One/b.mkv"]], $all->plannedFiles["$root/media/One\0$root/foreign/One"]);
+        self::assertSame(["$root/foreign/One", "$root/foreign/Three"], array_column($all->withMovesMade()->untoldMoves, 'to'), 'Two lost nothing, so it is owed nothing');
+        $found->finish();
+    }
+
+    /** A move written down as its file moved is owed whether or not a batch planned it, because its file was leaving. */
+    public function testAMoveWrittenAsItsFileMovedIsOwedWhateverABatchPlanned(): void
+    {
+        $ledger = $this->started();
+        $ledger->planned([['from' => '/nowhere/One', 'to' => '/elsewhere/One', 'arrived' => true, 'asksMediaManagers' => true, 'files' => [['/nowhere/One/a.mkv', '/elsewhere/One/a.mkv']]]]);
+        $ledger->moving('/nowhere/One', '/elsewhere/One', true, true);
+
+        self::assertSame([], $ledger->contents()->plannedFiles);
+        self::assertCount(1, $ledger->contents()->withMovesMade()->untoldMoves);
+        $ledger->finish();
+    }
+
+    /** A title folder whose file records the run kept is one Finish Stopped Renames asks Sonarr and Radarr to rescan. */
+    public function testATitleFolderWhoseFileRecordsTheRunKeptIsRescannedElsewhere(): void
+    {
+        $ledger = $this->started();
+        $ledger->recordsKept('/media/One');
+        $ledger->recordsKept('/media/One');
+
+        self::assertSame(['/media/One' => true], $ledger->contents()->rescannedElsewhere);
         $ledger->finish();
     }
 

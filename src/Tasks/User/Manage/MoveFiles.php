@@ -33,11 +33,13 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\MediaServer\Plexmatch\PlexmatchCarry;
 use App\MediaServer\Plexmatch\PlexmatchFolderMove;
+use App\Tasks\Batch\Contracts\ReadsItsPlanAtRunStartInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
 use App\Tasks\Batch\Contracts\RestoresPlannedSourcesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\TakesFilesBackInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\BatchContext;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\OutputFileReconciler;
@@ -62,6 +64,7 @@ use App\Tasks\Plans\PlanInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\System\StoppedMoveTitles;
+use App\Tasks\User\Rename\MoveBackPlan;
 use App\Tasks\User\Rename\RenameMoveList;
 
 /**
@@ -115,7 +118,7 @@ use App\Tasks\User\Rename\RenameMoveList;
     acceptedSharedOptions: ['check_file_use'],
     movesFiles: true,
 )]
-class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface
+class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RelocatesSourcesInterface, RestoresPlannedSourcesInterface, RecordsMovesForUndoInterface, TakesFilesBackInterface, ReadsItsPlanAtRunStartInterface, WritesMovesAheadInterface
 {
     #[SkipReason(when: 'The run\'s move list has no entry for the file, as when it was moved or renamed after the run was queued.', blocked: true)]
     private const string NO_PLAN_ENTRY = 'No plan entry for this file';
@@ -195,10 +198,30 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         private readonly ReturningFiles $returningFiles,
         private readonly KeptFileRecords $fileRecords,
         private readonly StoppedMoveTitles $stoppedMoves,
+        /** Optional for the tests that build the task without it, and the container names it. */
+        private readonly ?MoveBackPlan $moveBack = null,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->titleMoveWatch = TitleMoveWatch::none();
         $this->moveGroupPartners = new MoveGroupPartners();
+    }
+
+    /** Whether the plan is an undo plan whose entries this run reads from the undone run's moves. */
+    #[\Override]
+    public function readsPlanAtRunStart(array $plan): bool
+    {
+        return MovePlan::readsMovesAtStart($plan);
+    }
+
+    /** The undo plan with an entry for each file the undone run moved, read a page of moves at a time. */
+    #[\Override]
+    public function readPlanAtRunStart(array $plan, int $jobId): Result
+    {
+        if ($this->moveBack === null) {
+            return Result::dependencyFailure('The undo cannot read the moves of the run it undoes.')->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return $this->moveBack->plan($plan, $jobId);
     }
 
     /** Whether the file is one the undone run moved out of every library, which this run brings back. */
@@ -248,6 +271,51 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             array_values($plan->pruneRoots),
             $plan->askConnections,
         );
+    }
+
+    /**
+     * Where each file of the plan goes, by the entry the plan holds for it, for the moves a batch writes down
+     * before its first file moves. A file in a folder the plan renames whole, a link, a file not on the disk,
+     * and one whose place is taken are left to their own step, which writes what it moves as it moves it.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+        if (!$plan instanceof MovePlan) {
+            return [];
+        }
+        $wholeRenames = array_keys($this->wholeRenamesOf($plan));
+        $moves = [];
+        foreach ($paths as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            if (!$entry instanceof FileOpEntry) {
+                continue;
+            }
+            $newPath = $entry->newPath ?? PathNormalizer::join($plan->destinationDir, basename($path));
+            $normalized = PathNormalizer::normalize($path);
+            if (PathNormalizer::equalsOnDisk($path, $newPath) || array_any($wholeRenames, static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, $normalized))) {
+                continue;
+            }
+            if (is_link(WindowsLongPath::forPhp($path)) || !is_file(WindowsLongPath::forPhp($path)) || file_exists(WindowsLongPath::forPhp($newPath))) {
+                continue;
+            }
+            $moves[$path] = $newPath;
+        }
+
+        return $moves;
+    }
+
+    #[\Override]
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        return $this->fileRecords->keep($moves, RenamedFilePlace::Held);
+    }
+
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead($moves);
     }
 
     #[\Override]
@@ -389,14 +457,6 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return $claim;
         }
 
-        // What the media manager records for the file is written down, so it has it again at the new path.
-        $noted = $this->writeMovesForUndo([$realPath => $newPath])->log($this->resultHandler, __METHOD__);
-        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
-        if ($kept->isFailure()) {
-            $this->fileTransfer->removeCreatedFolders($folder->getValue());
-
-            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
-        }
         // The sidecars are written down before the video moves, so a run stopped in between
         // leaves them for the next run to move rather than in a folder the video left.
         $owed = $this->followingSidecars->writeDown($realPath, $newPath, $sidecars)->log($this->resultHandler, __METHOD__);
@@ -404,6 +464,16 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             $this->fileTransfer->removeCreatedFolders($folder->getValue());
 
             return Result::fileSystemFailure('Could not move the file')->withCause($owed);
+        }
+        // The moves for Undo, the sidecars' with them, and what the media manager records for the file, so
+        // it has it again at the new path.
+        $noted = $this->writeMovesForUndo([$realPath => $newPath], $sidecars)->log($this->resultHandler, __METHOD__);
+        $kept = $noted->isFailure() ? $noted : $this->fileRecords->keep([$realPath => $newPath], RenamedFilePlace::Held)->log($this->resultHandler, __METHOD__);
+        if ($kept->isFailure()) {
+            $this->followingSidecars->settle($owed->getValue());
+            $this->fileTransfer->removeCreatedFolders($folder->getValue());
+
+            return Result::fileSystemFailure('Could not move the file')->withCause($kept);
         }
         try {
 
@@ -926,17 +996,23 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $this->watchedPlan = null;
         $this->titleMoveWatch = TitleMoveWatch::none();
 
+        // Once the run told Sonarr and Radarr of its titles itself, a stop of it has nothing left to
+        // tell them, also while the media servers' requests still wait for their gap.
+        $told = function () use ($plan): void {
+            if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
+                $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+            }
+        };
         if ($changes !== []) {
             $this->libraryChangeBroadcaster->afterMoveOrRename(
                 $changes,
                 $plan->askConnections,
                 $changedFiles,
                 $watch,
+                $told,
             );
-        }
-        // The run told its titles itself, so a stop of it has nothing left to tell.
-        if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
-            $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+        } else {
+            $told();
         }
     }
 

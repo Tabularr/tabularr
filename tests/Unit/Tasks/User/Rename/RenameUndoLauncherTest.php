@@ -19,11 +19,13 @@ use App\Tasks\Execution\TaskHandler;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
 use App\Tasks\Jobs\TaskJobRepository;
+use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\RenamePlan;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\MoveEpisodesIntoSeasonFolders;
 use App\Tasks\User\Manage\MoveFiles;
 use App\Tasks\User\Manage\RenameFiles;
+use App\Tasks\User\Rename\MoveBackPlan;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameToEpisodeOrder;
 use App\Tasks\User\Rename\RenameUndoLauncher;
@@ -407,7 +409,9 @@ final class RenameUndoLauncherTest extends TestCase
         $result = $this->launcher($job, $moves, $files, $handler)->launch(9);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame(2, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null);
+        // The launch counts the files not back yet without reading their records, so the file the
+        // library has no record of any more is counted, and the run skips it.
+        self::assertSame(3, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null);
         self::assertSame([
             ['media_file_id' => 42, 'path' => '/tv2/Show/E02.mkv', 'new_path' => '/tv/Show/E02.mkv'],
             ['media_file_id' => 41, 'returning' => true, 'path' => '/archive/Show/E01.mkv', 'new_path' => '/tv/Show/E01.mkv'],
@@ -753,8 +757,7 @@ final class RenameUndoLauncherTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
             self::createStub(LoggerInterface::class),
             new TaskRegistry(),
-            self::createStub(StoppedMoveLibraryRows::class),
-            new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class))),
+            self::createStub(MoveBackPlan::class),
         ))->launch(9);
 
         self::assertTrue($result->isFileNotFoundFailure());
@@ -777,18 +780,105 @@ final class RenameUndoLauncherTest extends TestCase
         $results = self::createStub(TaskResultRepository::class);
         $results->method('findGroupValues')->willReturn(Result::successWithArray($groupValues));
         $results->method('groupListItemsWithFieldAfter')->willReturn($later instanceof Result ? $later : Result::successWithArray($later));
+        $results->method('findGroupValuesExceptList')->willReturn(Result::successWithArray(array_diff_key($groupValues, [RenameMoveList::LIST_KEY => true])));
+        $moves = is_array($groupValues[RenameMoveList::LIST_KEY] ?? null) ? array_values($groupValues[RenameMoveList::LIST_KEY]) : [];
+        $results->method('groupListPageOfJob')->willReturnCallback(static function (int $jobId, string $groupKey, string $listKey, ?int $before, int $limit) use ($moves): Result {
+            $page = [];
+            for ($position = min(count($moves), $before ?? PHP_INT_MAX) - 1; $position >= 0 && count($page) < $limit; $position--) {
+                $page[] = ['position' => $position, 'item' => Cast::toStringKeyedArray($moves[$position])];
+            }
+
+            return Result::successWithArray($page);
+        });
+        $logger = self::createStub(LoggerInterface::class);
+        $moveBack = new MoveBackPlan(
+            $results,
+            $files,
+            $rows ?? self::createStub(StoppedMoveLibraryRows::class),
+            new TaskRowMutationDispatcher($publisher ?? self::createStub(MercurePublisher::class), new ResultHandler($logger)),
+            new ResultHandler($logger),
+            $logger,
+            $jobs,
+        );
+        // The undo run reads its plan when it starts, so the launch it is handed is the one with the
+        // plan that run makes, or the reason it stops.
+        $run = self::createStub(TaskHandler::class);
+        $run->method('launch')->willReturnCallback(static function (array $launch) use ($handler, $moveBack): Result {
+            $launch = Cast::toStringKeyedArray($launch);
+            $plan = Cast::toStringKeyedArray($launch['plan'] ?? null);
+            if (!MovePlan::readsMovesAtStart($plan)) {
+                return $handler->launch($launch);
+            }
+            $read = $moveBack->plan($plan);
+            if ($read->isFailure()) {
+                return $read;
+            }
+            unset($launch['target_paths']);
+
+            return $handler->launch(['plan' => $read->getValue()] + $launch);
+        });
 
         return new RenameUndoLauncher(
             $jobs,
             $results,
             $files,
-            $handler,
-            new ResultHandler(self::createStub(LoggerInterface::class)),
-            self::createStub(LoggerInterface::class),
+            $run,
+            new ResultHandler($logger),
+            $logger,
             new TaskRegistry(),
-            $rows ?? self::createStub(StoppedMoveLibraryRows::class),
-            new TaskRowMutationDispatcher($publisher ?? self::createStub(MercurePublisher::class), new ResultHandler(self::createStub(LoggerInterface::class))),
+            $moveBack,
         );
+    }
+
+    /**
+     * The undo of Move Files starts its run with a plan that names the run it undoes and the folders
+     * its files are in now, and reads no library record, so the request does not grow with the files.
+     */
+    public function testTheUndoOfMoveFilesStartsItsRunWithoutAnEntryForEachFile(): void
+    {
+        $moves = [RenameMoveList::LIST_KEY => [
+            ['old_path' => '/tv/KIDS/Show/Season 01/E01.mkv', 'new_path' => '/tv/Adults/Show/Season 01/E01.mkv'],
+            ['old_path' => '/tv/KIDS/Show/Season 02/E01.mkv', 'new_path' => '/tv/Adults/Show/Season 02/E01.mkv'],
+            ['old_path' => '/tv/KIDS/Show/Season 01/E02.mkv', 'new_path' => '/tv/Adults/Show/Season 01/E02.mkv'],
+        ]];
+        $files = $this->createMock(MediaFileRepository::class);
+        $files->expects(self::never())->method('findMediaFileIdentityByPath');
+        $files->expects(self::never())->method('findIdOfMovedFile');
+        $launched = [];
+        $handler = self::createStub(TaskHandler::class);
+        $handler->method('launch')->willReturnCallback(static function (array $launch) use (&$launched): Result {
+            $launched = $launch;
+
+            return Result::successWithArray(['job_id' => 10]);
+        });
+        $jobs = self::createStub(TaskJobRepository::class);
+        $jobs->method('getById')->willReturn(Result::successWithObject($this->job(['task_key' => TaskKeys::of(MoveFiles::class)])));
+        $results = $this->createMock(TaskResultRepository::class);
+        $results->method('findGroupValuesExceptList')->willReturn(Result::successWithArray([]));
+        $results->method('groupListPageOfJob')->willReturnCallback(static fn(int $jobId, string $groupKey, string $listKey, ?int $before): Result => Result::successWithArray($before === null ? [
+            ['position' => 2, 'item' => $moves[RenameMoveList::LIST_KEY][2]],
+            ['position' => 1, 'item' => $moves[RenameMoveList::LIST_KEY][1]],
+            ['position' => 0, 'item' => $moves[RenameMoveList::LIST_KEY][0]],
+        ] : []));
+        $results->expects(self::never())->method('findGroupValues');
+        $logger = self::createStub(LoggerInterface::class);
+        $moveBack = new MoveBackPlan($results, $files, self::createStub(StoppedMoveLibraryRows::class), new TaskRowMutationDispatcher(self::createStub(MercurePublisher::class), new ResultHandler($logger)), new ResultHandler($logger), $logger, $jobs);
+
+        $result = (new RenameUndoLauncher($jobs, $results, $files, $handler, new ResultHandler($logger), $logger, new TaskRegistry(), $moveBack))->launch(9);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(3, Cast::toStringKeyedArray($result->getValue())['undone_files'] ?? null);
+        self::assertSame(['/tv/Adults/Show/Season 01', '/tv/Adults/Show/Season 02'], $launched['target_paths'] ?? null);
+        $plan = Cast::toStringKeyedArray($launched['plan'] ?? null);
+        self::assertSame([], $plan['entries'] ?? null);
+        self::assertTrue(MovePlan::readsMovesAtStart($plan));
+        self::assertSame('/tv/KIDS/Show/Season 01', $plan['destination_dir'] ?? null);
+        $parsed = MovePlan::fromArray($plan);
+        self::assertTrue($parsed->isSuccess(), $parsed->getMessage());
+        $parsed = $parsed->getValue();
+        self::assertInstanceOf(MovePlan::class, $parsed);
+        self::assertTrue($parsed->readsMovesAtStart);
+        self::assertSame([], $parsed->targetPaths());
     }
 
     public function testFoldersAndThePlexmatchLinesGoBackWithTheirVideo(): void

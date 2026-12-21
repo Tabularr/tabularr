@@ -29,9 +29,16 @@ use App\Core\Utils\PathNormalizer;
  * which is the Undo of Move Files and of Import Files. Its `made_folders` names the folders that run
  * made, and the undo removes those alone once they are empty, in place of the emptied subtree of
  * each of its `prune_roots`.
+ *
+ * An undo plan that says {@see READS_MOVES_AT_START} has no entries yet: the run reads them from the
+ * undone run's list of moves when it starts, see {@see \App\Tasks\User\Rename\MoveBackPlan}, so
+ * the request that starts the undo does not hold one entry for each file.
  */
 final readonly class MovePlan implements PlanInterface, WritesIntoFolder
 {
+    /** The key of an undo plan whose run reads its entries from the undone run's moves when it starts. */
+    public const string READS_MOVES_AT_START = 'reads_moves_at_start';
+
     /**
      * @param list<FileOpEntry> $entries
      * @param list<string> $pruneRoots source folder paths whose empty subdirs are removed after the batch
@@ -46,7 +53,19 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
         public int    $undoOf = 0,
         /** @var list<string>|null The folders the undone run made, which alone the undo removes once they are empty, or null for a plan that undoes no run. */
         public ?array $madeFolders = null,
+        /** Whether the run reads the entries of this undo plan from the undone run's moves when it starts. */
+        public bool $readsMovesAtStart = false,
     ) {}
+
+    /**
+     * Whether a raw plan is an undo plan whose run reads its entries when it starts.
+     *
+     * @param array<string, mixed> $raw
+     */
+    public static function readsMovesAtStart(array $raw): bool
+    {
+        return Cast::toBool($raw[self::READS_MOVES_AT_START] ?? false) && Cast::toInt($raw['undo_of'] ?? 0) > 0;
+    }
 
     #[\Override]
     public static function fromArray(array $raw): Result
@@ -56,7 +75,8 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
             return Result::invalidArgumentFailure('Choose a destination folder.', LogLevel::Notice)->withCategory(LogCategory::forClass(self::class));
         }
 
-        $entriesResult = PlanValidation::parseFileOpEntries($raw);
+        $readsMovesAtStart = self::readsMovesAtStart($raw);
+        $entriesResult = $readsMovesAtStart ? Result::successWithArray([]) : PlanValidation::parseFileOpEntries($raw);
         if ($entriesResult->isFailure()) {
             return Result::invalidArgumentFailure($entriesResult->getMessage(), LogLevel::Notice);
         }
@@ -84,6 +104,7 @@ final readonly class MovePlan implements PlanInterface, WritesIntoFolder
                 $undoOf > 0
                     ? array_values(array_filter(array_map(static fn(mixed $folder): string => Cast::toString($folder), is_array($raw['made_folders'] ?? null) ? $raw['made_folders'] : []), static fn(string $folder): bool => !PathNormalizer::isBlank($folder)))
                     : null,
+                $readsMovesAtStart,
             ),
             'Plan validated.',
             LogLevel::Debug,

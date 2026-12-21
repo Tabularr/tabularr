@@ -5527,6 +5527,15 @@ final class SettingsRegistry
     public const int TASK_GC_EVERY_N_BATCHES = 25;
 
     /**
+     * How many files a task that knows where its files go writes down ahead together, with one sync of
+     * the disk for the Undo list, one for the Sonarr and Radarr records, and one for the media servers'
+     * ledger, before the first of them moves. A sync took about 13 ms on a lab guest's disk, two for each
+     * file of a move before this, and a run stopped in the middle of a batch leaves at most this many
+     * moves written down that it did not make, which the next start settles.
+     */
+    public const int MOVES_WRITTEN_AHEAD_PER_SYNC = 64;
+
+    /**
      * {@see \App\Tasks\Batch\Progress\DeferredResolutionBuffer} also writes the group that waits,
      * and sends its status messages, once its first file has waited this many seconds, so an open
      * monitor stays current and a worker that is killed outright loses at most this much work.
