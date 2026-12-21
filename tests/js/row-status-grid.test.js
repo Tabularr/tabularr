@@ -22,6 +22,9 @@ vi.mock("app/media-grid", () => ({
     },
 }));
 
+vi.mock("app/json-request", () => ({requestJson: vi.fn()}));
+const {requestJson} = await import("app/json-request");
+
 const {
     applyRowStatus,
     initRowLaneActions,
@@ -129,6 +132,45 @@ describe("a grid row's lane", () => {
             applyRowStatus(/** @type {any} */ (laneRowForFile(id)), id === 2 ? "8" : "9", "scanning");
         }
         expect(laneRowsForJob("9").map((row) => row.getAttribute("data-row-id"))).toEqual(["1", "3"]);
+    });
+});
+
+describe("live updates that open again", () => {
+    /** @param {string} status */
+    const jobAnswer = (status) => ({ok: true, status: 200, message: "", data: {ok: true, data: {job: {id: 41, status}}}});
+
+    /**
+     * The hub replays nothing a tab missed while its connection was down, so a run that ended then
+     * left its rows queued or running for the life of the page.
+     */
+    it("asks about each run its rows still wait on, and settles the rows of one that ended", async () => {
+        grid = fakeGrid([{id: 7}, {id: 8}, {id: 9}]);
+        initRowLaneActions();
+        applyRowStatus(/** @type {any} */ (laneRowForFile(7)), "41", "updated");
+        applyRowStatus(/** @type {any} */ (laneRowForFile(8)), "41", "scanning");
+        applyRowStatus(/** @type {any} */ (laneRowForFile(9)), "41", "queued");
+        vi.mocked(requestJson).mockReset();
+        vi.mocked(requestJson).mockResolvedValue(jobAnswer("completed"));
+
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.waitFor(() => expect(grid.store.get(9).lane ?? "idle").toBe("idle"));
+        expect(vi.mocked(requestJson).mock.calls).toEqual([["/ui/tasks/41", {cache: "no-store"}]]);
+        expect([7, 8].map((id) => grid.store.get(id).lane)).toEqual(["updated", "completed"]);
+    });
+
+    it("leaves the rows of a run that still works as they are, and asks about no run that ended", async () => {
+        grid = fakeGrid([{id: 7}, {id: 8}]);
+        initRowLaneActions();
+        applyRowStatus(/** @type {any} */ (laneRowForFile(7)), "41", "scanning");
+        applyRowStatus(/** @type {any} */ (laneRowForFile(8)), "42", "updated");
+        vi.mocked(requestJson).mockReset();
+        vi.mocked(requestJson).mockResolvedValue(jobAnswer("running"));
+
+        document.body.dispatchEvent(new CustomEvent("live-updates-opened", {bubbles: true}));
+        await vi.waitFor(() => expect(requestJson).toHaveBeenCalledTimes(1));
+        await Promise.resolve();
+        expect(vi.mocked(requestJson).mock.calls[0][0]).toBe("/ui/tasks/41");
+        expect(grid.store.get(7).lane).toBe("scanning");
     });
 });
 

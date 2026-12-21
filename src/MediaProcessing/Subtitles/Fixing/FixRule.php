@@ -112,6 +112,7 @@ enum FixRule: string
     case FtReadForEt = 'ft_read_for_et';
     case CapitalOAfterACapital = 'capital_o_after_a_capital';
     case InvertedExclamationMarkReadAsI = 'inverted_exclamation_mark_read_as_i';
+    case NoReadAsBackslash = 'no_read_as_backslash';
     case BrokenContraction = 'broken_contraction';
     case TagCase = 'tag_case';
     case DashBesideNote = 'dash_beside_note';
@@ -138,7 +139,7 @@ enum FixRule: string
             self::ZeroForO, self::OneAfterI, self::OneForI, self::ContractionMisread, self::WordsReadAsOne, self::ContractionWithoutApostrophe,
             self::ApostropheReadAsFullStop, self::IanReadAsLan, self::FrenchIlMisread, self::FrenchIlYReadAsOne, self::LetterLForCapitalI,
             self::CapitalIForLetterL, self::LostCedilla, self::FtReadForEt, self::CapitalOAfterACapital,
-            self::InvertedExclamationMarkReadAsI, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
+            self::InvertedExclamationMarkReadAsI, self::NoReadAsBackslash, self::BrokenContraction, self::TagCase, self::SplitPossessive => FixReason::TextNormalized,
             self::PilcrowNote, self::SymbolLyricMarkers => FixReason::OtherLyricMarkers,
             self::EqualsLyricMarkers => FixReason::EqualsToNotes,
             self::ChineseCharacters => FixReason::ChineseCharactersRemoved,
@@ -250,6 +251,7 @@ enum FixRule: string
             self::FtReadForEt => 'wrote as Et the French Et that OCR read as Ft',
             self::CapitalOAfterACapital => 'wrote a small o that OCR read as a capital after the capital that starts a word, as in SOm, as a small o',
             self::InvertedExclamationMarkReadAsI => 'wrote as ¡ the Spanish inverted exclamation mark that OCR read as a small i, as in iVamos!',
+            self::NoReadAsBackslash => 'wrote as No the word No that OCR read as a backslash and a bracket, as in = \\[e}, and the dialogue dash before it as a dash',
             self::BrokenContraction => 'wrote a quotation mark or a broken character inside a contraction, as in can"t, as an apostrophe',
             self::TagCase => 'wrote an italic or bold tag in capitals, such as <I>, in small letters',
             self::DashBesideNote => 'removed a dash between a music note and the edge of its line',

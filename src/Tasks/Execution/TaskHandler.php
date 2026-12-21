@@ -153,9 +153,9 @@ class TaskHandler
 
     /**
      * The paths outside every library left once the files that the Undo of Move Files brings back are
-     * taken out: each entry its plan marks as returning whose new place is in a library. The run moves
-     * such a file only when its bytes are those the library held at that place, so the mark opens no
-     * other file of the computer.
+     * taken out: each entry its plan marks as returning whose new place is in a library or a work
+     * folder. The run moves such a file only when its bytes are those the library held at that place,
+     * so the mark opens no other file of the computer.
      *
      * @param array<string, mixed> $plan
      * @param list<string> $outside
@@ -176,7 +176,8 @@ class TaskHandler
             }
         }
         $returning = array_intersect_key($returning, array_flip($outside));
-        $refused = array_flip($this->libraryPathGuard->pathsOutsideLibrary(array_values($returning)));
+        // A file goes back into a library or a work folder, which a launch counts as inside alike.
+        $refused = array_flip($this->libraryPathGuard->pathsOutsideLibrary(array_values($returning), includeWorkFolders: true));
 
         return array_values(array_filter($outside, static fn(string $path): bool => !isset($returning[$path]) || isset($refused[$returning[$path]])));
     }

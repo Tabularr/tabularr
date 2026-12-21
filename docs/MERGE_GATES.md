@@ -716,7 +716,9 @@ what a process does after a fatal error, such as running out of memory, starts i
 `Tests\Support\Process\ChildPhp` and carries `#[Group(ChildPhp::GROUP)]`, the `package-php`
 group, so the gate can run it a second time with the child under the package's PHP.
 `StepWatchInAChildProcessTest` and `CliOutOfMemoryLeavesRoomTest` are its tests, and
-`PackagePhpIsThePackagesTest` fails a run whose child runs another PHP than the pinned one.
+`PackagePhpIsThePackagesTest` fails a run whose child runs another PHP than the pinned one. The gate
+finds a test of the group by that attribute, whether it names the group by the constant or as
+`'package-php'`, and when it comes after another attribute in the same brackets.
 
 When `GATE_PACKAGE_PHP` names the package's runtime binary, which a Linux build leaves at
 `deploy/linux/dist/frankenphp-linux-x86_64`, a landing and a check also run

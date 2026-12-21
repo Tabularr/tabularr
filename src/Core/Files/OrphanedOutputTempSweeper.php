@@ -59,6 +59,7 @@ class OrphanedOutputTempSweeper
         private readonly HeldOutputTemps  $heldOutputTemps,
         private readonly UnfinishedUploads $unfinishedUploads,
         private readonly WritePolicy      $writePolicy,
+        private readonly FileTransfer     $fileTransfer,
         private readonly ResultHandler    $resultHandler,
         private readonly LoggerInterface  $logger,
     ) {}
@@ -102,9 +103,12 @@ class OrphanedOutputTempSweeper
             }
 
             $removed += $this->sweepOne($directory, $cutoff, $held);
-            // This removes only an empty directory, so a worker that just staged into it
-            // keeps it. That is not an error and is not reported.
-            @rmdir(WindowsLongPath::forPhp($directory));
+            // This removes only a directory that holds nothing but its `.ignore` file, so a
+            // worker that just staged into it keeps it. That is not an error and is not reported.
+            // A directory that stays gets its `.ignore` file, which one an older version made lacks.
+            if (!$this->fileTransfer->removeEmptyWaitingFolder($directory)) {
+                $this->fileTransfer->markWaitingFolder($directory);
+            }
         }
 
         return $removed;

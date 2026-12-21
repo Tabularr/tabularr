@@ -56,6 +56,23 @@ final class StoppedRenamesHealthCheckTest extends TestCase
         self::assertSame([], $this->issues(), 'the row goes by itself once the file has its name');
     }
 
+    /**
+     * A trade that waits with no file in its hidden folder names its files, two by their file names and the rest
+     * counted, and says that the trade is not finished, because each file may end with its old or its new file name.
+     */
+    public function testATradeThatWaitsWithNoFileAsideNamesItsFiles(): void
+    {
+        $pair = $this->trade(1);
+        $this->waits($this->trades->repository->rows, $pair, 'the folder cannot be read now');
+        $ring = $this->trades->repository->write(array_map(static fn(int $n): NameTradeMember => new NameTradeMember('/m/TV/Show/R0' . $n . '.mkv', '/m/TV/Show/R0' . ($n % 4 + 1) . '.mkv', true), [1, 2, 3, 4]), new ProcessIdentity(0, ''), 1)->getValue();
+        $this->waits($this->trades->repository->rows, $ring, 'the folder cannot be read now');
+
+        $messages = array_map(static fn(HealthIssue $issue): string => $issue->message, $this->issues());
+
+        self::assertContains('A task was stopped while E01.mkv and F01.mkv traded file names, and the trade is not finished yet, because the folder cannot be read now. Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.', $messages);
+        self::assertContains('A task was stopped while R01.mkv, R02.mkv, and 2 more files traded file names, and the trade is not finished yet, because the folder cannot be read now. Connect the disk or the network share, close any program that holds the file open, and check that Tabularr can write to the folder. Tabularr tries again by itself, at most 15 minutes after the last attempt.', $messages);
+    }
+
     public function testFilesBesideAVideoThatWaitAreCounted(): void
     {
         $id = $this->sidecars->repository->write('/m/Old.mkv', '/m/New.mkv', [new SidecarMove('/m/Old.en.srt', '/m/New.en.srt'), new SidecarMove('/m/Old.nfo', '/m/New.nfo')], new ProcessIdentity(0, ''), 1)->getValue();
@@ -93,7 +110,7 @@ final class StoppedRenamesHealthCheckTest extends TestCase
         $issues = $this->issues();
 
         self::assertCount($limit + 1, $issues);
-        self::assertSame('Tabularr could not finish the names that 2 more renames of stopped tasks left either.', $issues[$limit]->message);
+        self::assertSame('Tabularr could not finish 2 more renames that stopped tasks left either.', $issues[$limit]->message);
         self::assertCount($limit + 1, array_unique(array_map(static fn(HealthIssue $issue): string => $issue->key, $issues)));
     }
 

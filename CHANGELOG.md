@@ -677,9 +677,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Docs — The Staged Files page says that Emby on Windows lists a file that waits.** The page said that
-  Plex, Jellyfin, and Emby list no file that waits in Staged Files. Emby running on Windows lists such a file
-  after a library scan of its folder, while Emby on Linux, Plex, and Jellyfin list none.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1495,6 +1492,33 @@ All notable changes to this project are documented here. The format follows
   names the languages it works on says "English" for the English default, rather than "English or
   Middle English", as in "Tabularr picked subtitle 1 (English, ASS), because the run works on English
   tracks in ASS." A list with Middle English and no English still names Middle English.
+- **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
+  the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
+  first part, so where they listed another part, the joined file got new details read from its file
+  name. The joined file now keeps the details of whichever part they listed.
+- **UI — Reorder Files works for a series of more than about 500 files.** The dialog sent two values for
+  every file of the series, and a form keeps at most 1,000 values, so for a long series every button of
+  the dialog was refused. It now sends them in one request body that has no such limit.
+- **UI — The selection bar of Title Tags works on a full page of 500 links.** A connection's Imported list
+  sent two values for each checked link, so with every link of a 500 row page checked, Set Group,
+  Set Appearance, Archive, and Direction were refused. Each action now sends only the values it reads.
+- **UI — A tab whose live updates were down shows the new file names.** A tab that lost its
+  live connection while a rename, a move, or a task ran kept the files' old names, the task's queued and
+  running marks on its rows, and the folder totals as they were, until the page was loaded again, because
+  nothing replays what a tab missed. When the connection comes back, the table now reads its rows again,
+  the rows of a task that ended meanwhile show how it ended, and the folders ask for their totals again.
+  A page loaded while a task works also reads its rows once more as soon as its live updates open.
+- **Performance — A rename asks Sonarr and Radarr for each title twice.** A run that renamed files read
+  the series or the movie of each title four times, to keep the files' details, for the library scan,
+  to give the details back, and to read the title into the library. It now reads it once before the files
+  move and once after the library scan.
+- **Tasks — Emby on Windows lists no file that waits in Staged Files.** Emby running on Windows reads a
+  file whose name starts with a dot like any other, so after a library scan of a title's folder it listed a
+  file that waited in Staged Files, or one that waited while files traded names, as an episode or a movie
+  of its own. Tabularr now puts an empty file named `.ignore` into each folder it makes for a file that
+  waits, before the file goes in, which keeps Emby out of the folder, and takes it away with the folder.
+  It does so on every system, because the computer Emby runs on counts, not the one Tabularr runs on. A
+  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update.
 - **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
   the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
   `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook
@@ -1521,6 +1545,29 @@ All notable changes to this project are documented here. The format follows
   run was canceled", and now says "Canceled while the run was working on it", for a file, a season,
   or a title in every task. The Task Monitor counts it apart, in a line such as "1 file was canceled
   while the run was working on it", and the files the run never reached keep their own line.
+- **Tasks — Undo Move brings back the file a canceled move was in the middle of.** When Move Files
+  was canceled just after it moved a file out of your libraries, or into another library, the
+  library still listed the file at its old place, and Undo Move left it where the move had put it,
+  with a warning that Tabularr had no record of it. Undo Move now brings that file back with the
+  others, under its own record.
+- **Tasks — Undo Move of files moved out of a work folder makes no work folders.** While Tasks
+  Outside Libraries was on, Undo Move of a move out of a work folder added a work folder for each
+  folder it brought files back from. Undo Move now brings the files back into the work folder they
+  came from and adds no other work folder.
+- **Processing — A dialogue line that reads "- No." comes out of OCR as "- No.".** Tesseract reads
+  the No of a dialogue line in a large picture subtitle as a backslash and a bracket, as in
+  `= \[e}` or `= \\[o}`, and its dash as an equals sign. Convert Embedded Image-Based Subtitles to
+  SRT Files now writes such a line as `- No.`, in every language it reads, and an equals sign that
+  opens a line before a word as the dialogue dash. Fix Subtitle Files' Repair Text Errors repairs
+  the same misreading of No in English, French, Swedish, and Spanish subtitles, and New Subtitles'
+  Text errors counts it after the update. The full stop is a guess where the picture held a comma,
+  which a person who checks the subtitle sees.
+- **UI — A move, a rename, or the trash counts as a change in File History.** File History
+  listed a run that moved a file, renamed it, moved it to the trash, or brought it back as
+  *No Change*, hidden behind *Skipped*, while the task monitor's row of the same run said
+  *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
+  the API gives its state as `changed`. A run that read the file and changed nothing stays
+  *No Change*.
 - **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
   on another computer, did nothing on a Mac, where Option types another character, and could not be
   recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit

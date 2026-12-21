@@ -211,11 +211,10 @@ final class UploadStaging
             }
         }
 
-        // `@rmdir` fails on a directory that still holds another job's file, which is the
-        // intended outcome.
+        // A directory that still holds another job's file stays, which is the intended outcome.
         $directory = dirname($stagingPath);
         if (TempDirectoryNames::isOutputTempDirectory($directory)) {
-            @rmdir($directory);
+            $this->fileTransfer->removeEmptyWaitingFolder($directory);
         }
     }
 

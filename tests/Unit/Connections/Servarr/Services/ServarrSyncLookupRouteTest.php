@@ -21,6 +21,7 @@ use App\Connections\Servarr\Clients\SonarrEpisodeClient;
 use App\Connections\Servarr\Models\ServarrContext;
 use App\Connections\Servarr\Models\ServarrTypeMeta;
 use App\Connections\Servarr\Resolution\LidarrArtistResolver;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Resolution\ServarrTitlesElsewhere;
 use App\Connections\Servarr\Services\ServarrContextProcessor;
 use App\Connections\Servarr\Services\ServarrHistoryLookup;
@@ -48,6 +49,7 @@ use App\Library\TitleNames\TitleNameRepository;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Logging\SpyLogger;
@@ -111,6 +113,9 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
     /** The guard the look at the disk goes through, or null for one that answers every question. */
     private ?UnreachableRootGuard $guard = null;
 
+    /** The reads of the run the pass is part of, or null for a pass outside any run. */
+    private ?ServarrRunTitleReads $runReads = null;
+
     /** Adds the Radarr connection the satellite rows belong to. */
     protected function setUp(): void
     {
@@ -137,6 +142,44 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
         self::assertSame(1, $this->catalogDownloads());
         self::assertSame('151', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 51'));
         self::assertContains('Lookup routes for radarr|http://radarr.fixture: 50 by stored ID, 0 by folder ID, 1 by catalog.', $this->spy->messagesAt(LogLevel::Verbose));
+    }
+
+    /**
+     * The read of a title after the library scan of a run that renamed its files takes the movie that the run read
+     * when it gave the files their records back after that scan, so Radarr is not asked for it a second time. A
+     * movie the run read for another ID, and a pass outside a run, ask Radarr as before.
+     */
+    /** @param list<string> $asked */
+    #[DataProvider('runReads')]
+    public function testTheReadAfterARenamesLibraryScanTakesTheMovieTheRunReadAfterIt(int $readId, bool $isOpen, array $asked): void
+    {
+        $meta = ServarrTypeMeta::forType('radarr');
+        self::assertNotNull($meta);
+        $this->seedTitle(1);
+        $this->storeRemoteId(1, 101);
+        $this->held[101] = $this->titlePath(1);
+        $this->runReads = new ServarrRunTitleReads();
+        $this->runReads->open();
+        /** @var array<string, mixed> $movie */
+        $movie = $this->movie($readId, $this->titlePath(1));
+        $this->runReads->remember(new ServarrContext($meta, $this->titlePath(1), 'http://radarr.fixture', 'fixture-token', 1, 'Movies'), $this->titlePath(1), $movie);
+        if (!$isOpen) {
+            $this->runReads->close();
+        }
+
+        $stats = $this->service()->syncChangedTitles('radarr', $this->titlePaths(1));
+
+        self::assertSame(1, $stats->getUpdated() + $stats->getUnchanged());
+        self::assertSame($asked, $this->itemReads());
+        self::assertSame('101', $this->db->querySingle('SELECT remote_id FROM mediamanager_titles WHERE media_title_id = 1'));
+    }
+
+    /** @return iterable<string, array{int, bool, list<string>}> */
+    public static function runReads(): iterable
+    {
+        yield 'the movie the run read' => [101, true, []];
+        yield 'a movie the run read for another ID' => [102, true, ['http://radarr.fixture/api/v3/movie/101']];
+        yield 'a pass after the run closed' => [101, false, ['http://radarr.fixture/api/v3/movie/101']];
     }
 
     /** A stored id the service answers with a 404 finds the title through the catalog and stores its new id. */
@@ -1275,6 +1318,7 @@ final class ServarrSyncLookupRouteTest extends RecordedSyncDatabaseTest
             self::createConfiguredStub(\App\MediaManager\SonarrFilePlacer::class, ['place' => \App\Core\Models\Result::successWithArray(['files' => [], 'entries' => []]), 'withAnotherFilesRecord' => \App\Core\Models\Result::successWithArray([])]),
             new ServarrHistoryLookup(new ServarrHistoryClient($this->logger, $http, $failures), $this->logger),
             new ServarrTitlesElsewhere(new MediaIdentityRepository($this->main, $this->logger, $factory), $this->guard ?? ProbeGuardFactory::probesEverything(), new ResultHandler($this->logger)),
+            runReads: $this->runReads,
         );
     }
 }

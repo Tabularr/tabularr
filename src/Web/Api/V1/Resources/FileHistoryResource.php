@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Api\V1\Resources;
 
 use App\Core\Utils\NameMark;
+use App\Tasks\Batch\Results\JobFileEffect;
 use App\Web\Api\V1\Http\Timestamp;
 use App\Web\Repositories\FileHistoryIdentities;
 
@@ -23,7 +24,7 @@ final class FileHistoryResource
      *     selected_media_file_id: int,
      *     media_item_id: int,
      *     files: list<array{id: int, file_path: string, filename: string, file_extension: string, file_size: int, file_mtime: int, created_at: string, deleted_at: string|null, deleted_reason: string|null, line?: string}>,
-     *     task_rows: list<array{media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, report_summary: string}>
+     *     task_rows: list<array{media_file_id: int, new_media_file_id: int, task_job_id: int|null, result_status: string, created_at: string, task_key: string, report_summary: string, effect: string|null}>
      * } $history As `FileHistoryRepository::fetchFileHistoryByMediaFileId()` answers it.
      * @param \Closure(string): string $path Translates a server path into the caller's view.
      * @return array<string, mixed>
@@ -48,7 +49,7 @@ final class FileHistoryResource
             'taskRuns' => array_map(static fn(array $run): array => [
                 'jobId'     => $run['task_job_id'],
                 'taskKey'   => $run['task_key'] === '' ? null : $run['task_key'],
-                'state'     => self::state($run['result_status']),
+                'state'     => self::state($run['result_status'], $run['effect']),
                 'fileId'    => $run['media_file_id'],
                 'newFileId' => $run['new_media_file_id'] > 0 ? $run['new_media_file_id'] : null,
                 'summary'   => $run['report_summary'] === '' ? null : NameMark::plain($run['report_summary']),
@@ -59,11 +60,19 @@ final class FileHistoryResource
 
     /**
      * A run's disposition of a version in the words of a job file's `state`. A file the run read
-     * and left as it was is `unchanged`, and every kind of change, such as a rename or a tag
-     * written to the media manager, is `changed`.
+     * and left as it was is `unchanged`, and every kind of change, such as a rename, a move, or a
+     * tag written to the media manager, is `changed`, which an evaluated row says in its effect.
      */
-    public static function state(string $stored): string
+    public static function state(string $stored, ?string $effect = null): string
     {
+        if ($stored === 'evaluated' && $effect !== null) {
+            return match (JobFileEffect::tryFrom($effect)) {
+                JobFileEffect::Changed => 'changed',
+                JobFileEffect::Staged => 'staged',
+                default => 'unchanged',
+            };
+        }
+
         return match ($stored) {
             'processing', 'skipped', 'failed', 'staged', 'unchanged', 'queued' => $stored,
             'evaluated', '' => 'unchanged',

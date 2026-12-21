@@ -409,9 +409,16 @@ A missing row is a bug in the write path, a disposition that does not update
   first one included, and every region an event of `app/mercure` refreshes names
   `live-updates-opened from:body` in its `hx-trigger`, so it reads its state again too. A module
   that listens for such an event reads its state again on `live-updates-opened` or through
-  `onMercureOpen()`, and `tests/js/live-updates-reread-guard.test.js` holds both, with the few
-  modules that keep no state, such as a toast, listed with their reason. A configured hub that is unreachable still reads as configured, so
-  configuration answers neither question.
+  `onMercureOpen()`, and so does a module whose function `app/mercure` calls when an update
+  arrives. `tests/js/live-updates-reread-guard.test.js` holds all three, with the few modules
+  that keep no state, such as a toast, listed with their reason. The media table reads the
+  rows on screen again through `app/row-mutation`, so a rename that ended while the tab was
+  away shows the files' new names, the lanes of a run that ended then settle through
+  `app/row-status`, and the folder totals ask each followed run again through
+  `app/folder-task-totals`. A page's first block of rows comes in its own HTML, which the
+  server read before the page's live updates opened, so when they open before the grid is
+  built, the grid reads its rows again once it is built. A configured hub that is unreachable
+  still reads as configured, so configuration answers neither question.
 - The worker reports the socket closed on every error of the socket it holds, also while the
   browser reconnects that socket on its own, as it does after a restart of the hub. The open
   that follows is then a change every tab hears, so each `onMercureOpen()` listener rereads

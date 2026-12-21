@@ -379,6 +379,7 @@ has work. An idle runner measured about 28 MB of private memory on Linux on 2026
 | `RefusedLibraryRecheckDuty` | Probes again each library root the app could not write |
 | `RefusedShareScanDuty` | Launches a library scan of each folder a scan passed over while its share was marked as not answering, once the share answers again, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-root-on-a-share-already-marked-as-not-answering) describes |
 | `HeldFolderDuty` | Queues the library scan that a stopped run that moved files owes the folders that scans left to it, as [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone) describes |
+| `WaitingFolderIgnoreDuty` | Writes the empty `.ignore` file into each folder a file waits in that has none, once as the runner starts, so a file an older version staged is kept out of Emby on Windows after an update, as [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) describes |
 | `LibraryRootPresenceDuty` | Asks whether each configured library root exists |
 | `HlsOutputDuty` | Stops a video preview that wrote more than it may, as [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#how-much-a-preview-may-write) describes |
 | `HealthNotificationDuty` | Raises a `health.alert` notification for each health issue it has not announced, once a minute |

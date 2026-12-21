@@ -512,6 +512,23 @@ final class OutputTempPathProviderTest extends TestCase
     }
 
     /**
+     * A `.tmp/` an older version made has no `.ignore` file, so a new output issued into it gives
+     * the folder one, and the file that already waits there is kept out of Emby on Windows too.
+     */
+    public function testAnOutputIssuedIntoATmpFolderWithoutAnIgnoreFileGivesItOne(): void
+    {
+        $older = dirname($this->source) . '/.tmp';
+        mkdir($older);
+        file_put_contents($older . '/.Movie (2020).aaaa1111.mkv', 'waits from an older version');
+
+        $path = $this->provider()->forSource($this->source)->getValue();
+
+        self::assertIsString($path);
+        self::assertSame($older, strtr(dirname($path), '\\', '/'));
+        self::assertFileExists($older . '/.ignore');
+    }
+
+    /**
      * A second job staging into the same folder still has its file in there.
      *
      * The loser of that race simply does not remove the directory. `@rmdir` on a

@@ -163,6 +163,12 @@ change fetches rows as JSON.
   row does not land behind the overlay.
 - `refreshActiveTaskResultRows()` fetches the held rows of a task result view again when a
   `file.status` event belongs to the run that view shows.
+- Each time live updates open, the first time included, the grid reloads the rows on screen,
+  because the hub replays nothing a tab missed while its connection was down, and a rename that
+  ended then would leave the files' old names. A page's first block comes in its own HTML,
+  which the server read before the page's live updates opened, and they usually open before the
+  grid is built from it, so a grid built after they opened reloads once it is built. The reload
+  is one or two block requests, and the rows on screen stay drawn while it runs.
 
 ### An emptied folder
 
@@ -290,6 +296,10 @@ Each file row draws its status lane in its select cell. Folder rows have none.
   again after 2 s, doubled up to a minute.
 - `row-status.js` keeps each file's task state for the page's life, capped at the 20,000
   files it reached last. A page reload starts empty.
+- Each time live updates open, `row-status.js` asks `GET /ui/tasks/{id}` about each run that rows
+  still show queued or running, and settles the rows of a run that ended meanwhile as its end
+  would have, because the hub replays nothing a tab missed. A run that is gone settles as
+  canceled.
 - `row-focus.js` remembers the focused row by file ID or folder path. A replaced file passes
   its focus and its selection to the files that replaced it. A row that left hands its focus on as
   [An emptied folder](#an-emptied-folder) says.
@@ -300,7 +310,8 @@ Each file row draws its status lane in its select cell. Folder rows have none.
 5", from `POST /ui/tasks/{id}/folder-totals`. The server counts the run's files in
 `runtime.job_files` per folder, or per subtree in the tree and Posters views, because a folder row
 stands for files the page may never have drawn. The page follows at most 5 runs, asks again at most
-every 2 s while a run's events arrive, and asks for the folder rows each block adds. A run
+every 2 s while a run's events arrive, asks for the folder rows each block adds, and asks each run
+that still works again each time live updates open, so an end the page missed reaches the folders. A run
 over `SettingsRegistry::FOLDER_TASK_TOTAL_MAX_JOB_FILES`, 20,000 files, shows no totals. A card shortens the
 task's name and never the count.
 

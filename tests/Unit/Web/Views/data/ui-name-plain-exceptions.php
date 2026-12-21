@@ -71,6 +71,7 @@ return [
     ['name' => 'Show', 'sentence' => 'Show the Tabularr version', 'why' => 'It is the help of the command line, which shows no mark.'],
     ['name' => 'Show', 'sentence' => 'Show what would change', 'why' => 'It is the help of the command line, which shows no mark.'],
     ['name' => 'Subtitles', 'sentence' => 'such as Subtitles by followed by a name', 'why' => 'Subtitles by is the credit a subtitle writes.'],
+    ['name' => 'No', 'sentence' => 'wrote as No the word No that OCR read', 'why' => 'No is the word of a subtitle line that the repair writes, not the No of a dialog.'],
     ['name' => 'Duration', 'sentence' => 'Duration :', 'why' => 'The log line names the duration of a stream.'],
     ['name' => 'Default', 'sentence' => 'Dialogue: 0,0:00:00.00,0:00:03.00,Default', 'why' => 'Default is the name of a style in the ASS subtitle Tabularr writes.'],
     ['name' => 'Trash', 'sentence' => 'Trash folder', 'why' => 'The Trash folder is the folder on disk that the trash keeps its copies in.'],
