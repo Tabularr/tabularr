@@ -1810,7 +1810,7 @@ All notable changes to this project are documented here. The format follows
   to see whether one of them was gone, so a folder of 60,000 copies of 20,000 series took longer for
   each copy than for the one before. Tabularr now keeps a count of the files of each version of an
   episode, and a scan asks the disk about none of them. On a test computer the 60,000 copies took 194
-  seconds.
+  seconds, where they took 3 hours and 49 minutes.
 - **Media Servers — Restoring watch history no longer reports marks as failed that the server took a few
   seconds late.** A restore read each mark again 2 seconds after it wrote an account's marks and called
   every mark that still differed one the server did not take, though a server can take a mark seconds
