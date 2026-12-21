@@ -45,7 +45,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Web\ReadsTriggerRows;
 use Tests\Support\Config\FixedLongNameConfig;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\FileRowLookup;
@@ -53,6 +52,7 @@ use Tests\Support\Files\UnreadableMediaFiles;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /**
  * Direct coverage for PathActionController. 593 lines and six move/copy/rename endpoints

@@ -50,7 +50,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Web\ReadsTriggerRows;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\ProbeGuardFactory;
 use Tests\Support\Files\UnreadableMediaFiles;
@@ -58,6 +57,7 @@ use Tests\Support\FileTransferFactory;
 use Tests\Support\StubConnectionRegistry;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /**
  * The bulk-rename dialog boundary. Two things matter here and both are pinned by

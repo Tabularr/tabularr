@@ -46,10 +46,10 @@ use App\Web\Services\TitleModalArt;
 use App\Web\Templating\ViewRenderer;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Web\ReadsTriggerRows;
 use Tests\Support\Tasks\TaskKeys;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TrashLocationsFactory;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /**
  * The Delete dialog previews without launching, and a post launches only the previewed scope.

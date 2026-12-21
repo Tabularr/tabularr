@@ -25,8 +25,8 @@ use App\Web\ValueCatalogs\LanguageCatalog;
 use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Web\ReadsTriggerRows;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /** What the dialog's routes read and answer. */
 final class MetadataChoicesControllerTest extends TestCase
