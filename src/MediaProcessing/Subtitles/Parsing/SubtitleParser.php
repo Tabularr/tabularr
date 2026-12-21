@@ -6,6 +6,7 @@ namespace App\MediaProcessing\Subtitles\Parsing;
 
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\SubtitleFile;
 
 class SubtitleParser implements SubtitleParsingRule
@@ -35,7 +36,9 @@ class SubtitleParser implements SubtitleParsingRule
     public function parseFile(SubtitleFile $subtitleFile): Result
     {
         $extension = $subtitleFile->getExtension();
-        if (!isset($this->parsers[$extension])) {
+        // An SSA is read by the ASS rule, as SubtitleFormat::parsedAs() says.
+        $rule = $this->parsers[SubtitleFormat::fromExtension($extension)->parsedAs()] ?? null;
+        if ($rule === null) {
             return Result::invalidFileExtensionFailure("Unsupported file extension: $extension");
         }
 
@@ -45,7 +48,7 @@ class SubtitleParser implements SubtitleParsingRule
                 return $readFileResult;
             }
         }
-        $parseResult = $this->parsers[$extension]->parseFile($subtitleFile)->log($this->resultHandler, __METHOD__);
+        $parseResult = $rule->parseFile($subtitleFile)->log($this->resultHandler, __METHOD__);
         if ($parseResult->isFailure()) {
             return $parseResult;
         }

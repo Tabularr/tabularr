@@ -77,6 +77,7 @@ use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Contracts\TriggerOptionGuard;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Plans\SubtitleEmbedPlan;
 use App\Tasks\SubtitleApply\SkipsFilesOffThePlan;
@@ -104,7 +105,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
     writesFiles        : true,
     schedulable        : Schedulable::Yes,
     triggerable        : Triggerable::Yes,
-    description        : 'Subtitle files beside an MKV or MP4 video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.',
+    description        : 'Subtitle files beside an MKV, MP4, or M4V video are embedded in it. Tracks take their language from the filename, with an optional language for files whose names have none.',
     changeVerb         : 'embedded',
     icon               : 'fa-right-to-bracket',
     category           : 'subtitles',
@@ -139,7 +140,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'suggest'     => ValueCatalog::Extension,
             'label'       => 'Subtitle Formats to Embed',
             'description' => 'Only subtitle files with these extensions are embedded. '
-                . 'Blank accepts every supported format; MP4 keeps text subtitles only unless ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' is enabled.',
+                . 'Blank accepts every supported format; an MP4 or M4V video keeps text subtitles only unless ' . NameMark::OPEN . 'Convert Video to MKV' . NameMark::CLOSE . ' is enabled.',
             'heading'     => 'Subtitle Files',
         ],
         ['key' => 'keep_existing_subtitles', 'type' => 'checkbox', 'label' => 'Keep Existing Subtitle Tracks',
@@ -152,7 +153,7 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
             'description' => 'Text subtitles are cleaned as they are embedded, and the files beside the video keep their text. '
                 . 'Image subtitles are embedded as they are.', 'heading' => 'Cleaning'],
         ['key' => 'convert_to_mkv', 'type' => 'checkbox', 'label' => 'Convert Video to MKV',
-            'description' => 'Non-MKV videos selected by the extension filter become MKV when subtitles are embedded. When this is off, MP4 stays MP4 and accepts text subtitles only.',
+            'description' => 'Non-MKV videos selected by the extension filter become MKV when subtitles are embedded. When this is off, an MP4 or M4V video keeps its container and takes text subtitles only.',
             'heading' => 'Output'],
         [...SubtitleCleaningTaskOption::FIELD, 'heading' => 'Cleaning'],
         ['key' => 'unnamed_subtitles', 'type' => 'select', 'label' => 'Missing Subtitle Language',
@@ -176,10 +177,16 @@ use App\Tasks\TrackRemoval\TrackRemovalLanguages;
     leavesDiscTreesWhole: true,
     resolvesSidecars   : false,
     planClass          : SubtitleEmbedPlan::class,
+    // Required Extensions was MKV and MP4 before version 2, when Embed Subtitles took M4V. A preset
+    // or schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes M4V too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 2, 'value' => ['mkv', 'mp4'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
     toolsFor: [
         ToolFiles::MKV => [ExternalTool::MkvMerge],
         'A video it converts to MKV' => [ExternalTool::MkvMerge],
-        'An MP4 that keeps its container' => [ExternalTool::Ffmpeg],
+        'An MP4 or M4V that keeps its container' => [ExternalTool::Ffmpeg],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
@@ -233,14 +240,14 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
     #[SkipReason(when: 'The file is not a video, such as a subtitle a run on a folder picks up when its file types include one.')]
     private const string NOT_A_VIDEO = 'This task processes video files only';
 
-    #[SkipReason(when: 'The video is neither an MKV nor an MP4, and *Convert Video to MKV* is off.')]
-    private const string KEEPS_NO_CONTAINER = 'Only MKV and MP4 can keep their container. Turn on *Convert Video to MKV* for this video';
+    #[SkipReason(when: 'The video is not an MKV, an MP4, or an M4V, and *Convert Video to MKV* is off.')]
+    private const string KEEPS_NO_CONTAINER = 'Only MKV, MP4, and M4V can keep their container. Turn on *Convert Video to MKV* for this video';
 
     #[SkipReason(when: 'No subtitle file of a format in *Subtitle Formats to Embed* is beside the video under its name, or a run from *Edit Subtitles* planned none.')]
     private const string NO_SUBTITLE_FILE = 'No subtitle file beside the video shares its name';
 
-    #[SkipReason(when: 'The video is an MP4, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
-    private const string MP4_TEXT_ONLY = 'An MP4 takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles';
+    #[SkipReason(when: 'The video is an MP4 or an M4V, *Convert Video to MKV* is off, and every subtitle file beside it that the languages allow is an image format, such as PGS or VobSub.')]
+    private const string MP4_TEXT_ONLY = 'An MP4 or M4V video takes text subtitles only. Turn on *Convert Video to MKV* to embed image subtitles';
 
     #[SkipReason(when: '*Subtitle Languages to Embed* is blank, every subtitle file beside the video is left out, and the files give different reasons, such as a VobSub index whose .sub is missing and one that names no picture. A line for each file says which. Where every file gives the same reason, that reason is the result instead.', blocked: true)]
     private const string NONE_EMBEDDABLE = '{count} subtitle files beside the video cannot be embedded, for {reasons} different reasons';
@@ -365,6 +372,8 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         if (!VideoContainers::has(VideoContainers::EMBED_INTO, $sourceExtension) && !$convertToMkv) {
             return $this->skippedItem(TaskSkip::of(self::KEEPS_NO_CONTAINER), LogCategory::forClass(self::class));
         }
+        // A video of the MP4 family that stays one takes its text subtitles through FFmpeg.
+        $keepsMp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, $sourceExtension) && !$convertToMkv;
 
         $refusal = $this->planAdmission->refusal($realPath);
         if ($refusal !== null) {
@@ -391,8 +400,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         // Whether an image subtitle in a language the run asks for was left, because an MP4 cannot hold it.
         $imageLeft = false;
         foreach ($this->sidecarScanner->orderSrtLast($found) as $sidecar) {
-            if ($sourceExtension === 'mp4' && !$convertToMkv
-                && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
+            if ($keepsMp4 && !in_array($sidecar['extension'], SubtitleFormat::textFileExtensions(), true)) {
                 $this->logger->info('Not embedded in MP4 because this subtitle format is not text: ' . LogText::name(basename($sidecar['path'])), LogCategory::forClass(self::class));
                 // A file that names no language counts too, because a VobSub index names its languages inside.
                 $imageLeft = $imageLeft || $sidecar['language'] === '' || $this->matchesLanguage($sidecar['language'], $languages);
@@ -516,7 +524,7 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
 
         $keepExisting = $this->optionEnabled('keep_existing_subtitles', self::DEFAULT_KEEP_EXISTING_SUBTITLES);
         $embedResult = (
-            $sourceExtension === 'mp4' && !$convertToMkv
+            $keepsMp4
             ? $this->ffmpegEmbedder->embed($taskRunFile, $collection, $keepExisting, true)
             : $this->embedder->embed($taskRunFile, $collection, $keepExisting)
         )->log($this->resultHandler, __METHOD__);

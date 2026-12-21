@@ -28,9 +28,9 @@ enum ContainerFormat: string
     /** The format for a file extension, or null when the container cannot be rewritten. */
     public static function fromExtension(string $extension): ?self
     {
-        return match (strtolower($extension)) {
-            'mkv' => self::Matroska,
-            'mp4', 'm4v', 'mov' => self::Mp4,
+        return match (true) {
+            strtolower($extension) === 'mkv' => self::Matroska,
+            VideoContainers::has(VideoContainers::MP4_FAMILY, $extension) => self::Mp4,
             default => null,
         };
     }
