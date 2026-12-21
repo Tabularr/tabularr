@@ -6,13 +6,14 @@ namespace App\Library\Scanner;
 
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\SettingsRegistry;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\LiveFileSnapshotRepository;
 use App\Library\Identity\MediaIdentityRepository;
 use App\Library\Libraries\LibraryFirstScans;
 use App\Library\Libraries\UnscannedFileCounter;
+use App\Library\Scanner\Progress\UnlistedFileStep;
+use App\Library\Scanner\Progress\WalkStep;
 use App\Library\ValueObjects\ScanPhase;
 use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
@@ -208,7 +209,7 @@ final readonly class ScanWorkloadCounter
     /**
      * Seconds the unlisted-file check will spend on the files each media server of the plan is
      * owed for the libraries an earlier scan left unsettled, keyed by the check's phase value, at
-     * {@see SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS} a file. The check asks
+     * {@see UnlistedFileStep::OWED_FILE_COST_MICROSECONDS} a file. The check asks
      * each server about every file it is owed beside the scan's changed files, so a catch-up scan
      * of a library no server settled asks about all of its files, and a repeat scan of settled
      * libraries asks about none of them.
@@ -223,7 +224,7 @@ final readonly class ScanWorkloadCounter
         }
         $owed = array_sum($this->fillEstimate->owedFilesByService($this->plannedMediaServers($plan), $fence, $walkRoots));
 
-        return $owed > 0 ? [ScanPhase::unlisted()->value => $owed * SettingsRegistry::SCAN_UNLISTED_OWED_FILE_COST_MICROSECONDS / 1_000_000] : [];
+        return $owed > 0 ? [ScanPhase::unlisted()->value => $owed * UnlistedFileStep::OWED_FILE_COST_MICROSECONDS / 1_000_000] : [];
     }
 
     /**
@@ -328,13 +329,13 @@ final readonly class ScanWorkloadCounter
     {
         $knownAudio = 0;
         $knownOther = 0;
-        $byClass = [ScanCostModel::AUDIO => 0, ScanCostModel::VIDEO => 0, ScanCostModel::OTHER => 0];
+        $byClass = [WalkStep::AUDIO => 0, WalkStep::VIDEO => 0, WalkStep::OTHER => 0];
         /** @var array<string, true> $titles */
         $titles = [];
         foreach ($files as $file) {
-            $class = ScanCostModel::fileClass($file);
+            $class = WalkStep::fileClass($file);
             if ($known->mediaFileIdForPath($file) !== null) {
-                if ($class === ScanCostModel::AUDIO) {
+                if ($class === WalkStep::AUDIO) {
                     $knownAudio++;
                 } else {
                     $knownOther++;
@@ -364,9 +365,9 @@ final readonly class ScanWorkloadCounter
         return new ScanWorkload(
             $knownAudio,
             $knownOther,
-            $byClass[ScanCostModel::AUDIO],
-            $byClass[ScanCostModel::VIDEO],
-            $byClass[ScanCostModel::OTHER],
+            $byClass[WalkStep::AUDIO],
+            $byClass[WalkStep::VIDEO],
+            $byClass[WalkStep::OTHER],
             $music,
             count($titles) - $music,
             $unwalkedFiles,

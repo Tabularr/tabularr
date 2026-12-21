@@ -8,6 +8,10 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\StageState;
 use App\Core\Utils\MonotonicClock;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\MediaServerStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -16,6 +20,7 @@ use Override;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\RecordingScanProgressListener;
 use Tests\Support\Scanner\ScanPhases;
+use Tests\Support\Scanner\ScanStepFeeds;
 
 /**
  * What the dashboard's live line actually says during a scan, and that it keeps
@@ -608,7 +613,7 @@ final class ScanProgressReporterTest extends TestCase
     {
         $radarr = ScanPhases::of('radarr');
         $reporter = $this->reporter(ScanGates::scan());
-        $reporter->sizeFill(['radarr' => 60.0]);
+        ScanStepFeeds::owe($reporter, ['radarr' => 60.0]);
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $radarr], ScanPhase::mediaInfo());
         $reporter->advanceLane($radarr, 3, 7);
         self::assertSame('Pass 1: all but the unfinished libraries', $this->stage($reporter, 'radarr')->note, 'the running pass keeps its name');
@@ -728,7 +733,7 @@ final class ScanProgressReporterTest extends TestCase
         foreach ($lanes as $lane) {
             $reporter->holdLaneAt($lane, 0.89, 141);
         }
-        $reporter->sizeMediaInfo(1800, 3146);
+        MediaInfoStep::in($reporter)?->size(1800, 3146);
         $reporter->advanceLane(ScanPhase::mediaInfo(), 0, 4946);
         $atStart = $this->listener->last()[1];
 
@@ -771,7 +776,7 @@ final class ScanProgressReporterTest extends TestCase
             $reporter->holdLaneAt($lane, 0.75, 4589);
             $reporter->endLane($lane);
         }
-        $reporter->sizeMediaInfo(59_259, 74_730);
+        MediaInfoStep::in($reporter)?->size(59_259, 74_730);
         $reporter->advanceLane(ScanPhase::mediaInfo(), 0, 133989);
         $atStart = $this->listener->last()[1];
         $reporter->endLane(ScanPhase::mediaInfo());
@@ -845,10 +850,10 @@ final class ScanProgressReporterTest extends TestCase
         $reporter->noteLane($plex, 'Videos Anime: 500 of 935 movies');
         $reporter->endLane($plex);
         $reporter->endLane(ScanPhase::mediaInfo());
-        $reporter->recordRead($plex, 1200, 3100);
+        MediaServerStep::in($reporter, $plex)?->recordRead(1200, 3100);
         $reporter->setParentLane($plex, 'music');
         $reporter->note('Music: 500 of 1,850 tracks');
-        $reporter->recordRead($plex, 141, 1850);
+        MediaServerStep::in($reporter, $plex)?->recordRead(141, 1850);
         $reporter->endLane($plex);
 
         $closed = $this->stage($reporter, 'plex');
@@ -870,7 +875,7 @@ final class ScanProgressReporterTest extends TestCase
         $plex = ScanPhases::of('plex');
         $reporter = $this->reporter(ScanGates::deepScanAndUpdate());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $plex], ScanPhase::mediaInfo());
-        $reporter->recordRead($plex, 1200, 3100);
+        MediaServerStep::in($reporter, $plex)?->recordRead(1200, 3100);
         $reporter->recordCorrected($plex, 0, 1200);
         $reporter->endLane($plex);
         $reporter->endLane(ScanPhase::mediaInfo());
@@ -939,7 +944,7 @@ final class ScanProgressReporterTest extends TestCase
         $plex = ScanPhases::of('plex');
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $plex], ScanPhase::mediaInfo());
-        $reporter->recordRead($plex, 40, 900);
+        MediaServerStep::in($reporter, $plex)?->recordRead(40, 900);
         $reporter->noteLane($plex, 'Videos Anime: 500 of 935 movies');
 
         $row = $this->stage($reporter, 'plex');
@@ -1025,7 +1030,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginPhase($jellyfin, 4);
         $reporter->advance(4, 4, 'Music');
-        $reporter->recordRead($jellyfin, 1, 12);
+        MediaServerStep::in($reporter, $jellyfin)?->recordRead(1, 12);
         $reporter->endPhase();
 
         $row = $this->stage($reporter, 'jellyfin');
@@ -1043,7 +1048,7 @@ final class ScanProgressReporterTest extends TestCase
         $reporter = $this->reporter(ScanGates::scan());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), $jellyfin, ...$others], ScanPhase::mediaInfo());
         $reporter->holdLaneAt($jellyfin, 0.5, 2000);
-        $reporter->sizeMediaInfo(0, 3418);
+        MediaInfoStep::in($reporter)?->size(0, 3418);
         $reporter->advanceLane(ScanPhase::mediaInfo(), 0, 3418);
         $atStart = $this->listener->last()[1];
         foreach ([$jellyfin, ...$others] as $lane) {
@@ -1201,7 +1206,7 @@ final class ScanProgressReporterTest extends TestCase
                 $mediaInfo,
             );
             $listener = new RecordingScanProgressListener();
-            $reporter = new ScanProgressReporter(ScanPlan::fromGates(ScanGates::scan(), []), $listener, $this->clock, $logger, new \App\Library\Scanner\ScanCostModel(8), $counter, (bool) $reads);
+            $reporter = new ScanProgressReporter(ScanPlan::fromGates(ScanGates::scan(), []), $listener, $this->clock, $logger, new ScanStepCatalog(new MediaInfoReadCosts(8), (bool) $reads), $counter);
             $reporter->beginPhase(ScanPhase::reconcile());
             $reporter->walksIn(['/s/Shows']);
             $reporter->sizeWalk(array_map(static fn(int $i): string => '/s/Shows/Show/' . $i . '.mkv', range(1, 200)), \App\Library\Scanner\LiveFileSnapshot::empty(), 0);

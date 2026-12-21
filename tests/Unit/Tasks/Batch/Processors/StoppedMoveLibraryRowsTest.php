@@ -4,34 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Batch\Processors;
 
-use App\Config\Config;
-use App\Core\Cache\VersionedCache;
-use App\Core\Models\LogLevel;
-use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
-use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
-use App\Library\Cleanup\RegenerableFileDataCleaner;
-use App\Library\Exclusions\ScanExclusionPolicyFactory;
-use App\Library\Files\LiveFileSnapshotRepository;
-use App\Library\Files\MediaFileLifecycleRepository;
-use App\Library\Files\MediaFileRepository;
-use App\Library\Identity\MediaIdentityRepository;
-use App\Library\Identity\ReturnedTitle;
-use App\Library\Paths\TitlePathResolver;
-use App\Library\Release\MediaFileReleaseRepository;
-use App\Library\Scanner\EdgeHashReader;
-use App\Library\Services\LiveFileRegistrar;
-use App\Library\Services\ProcessedFileLineageService;
-use App\Library\Services\ReturningFiles;
-use App\MediaInfo\Database\MediaInfoRepository;
-use App\MediaInfo\History\MediaInfoHistory;
-use App\MediaInfo\History\MediaInfoSnapshotRepository;
-use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
-use App\MediaServer\Repositories\MediaServerFileRepository;
-use App\Tasks\Batch\Processors\RenumberedFilesFollowUp;
 use App\Tasks\Batch\Processors\StoppedMoveLibraryRows;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Support\Library\BuildsStoppedMoveLibraryRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -45,6 +22,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
 {
     use CreatesTemporaryDirectories;
+    use BuildsStoppedMoveLibraryRows;
 
     private const int MTIME = 1_700_000_000;
 
@@ -184,47 +162,7 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
 
     private function libraryRows(): StoppedMoveLibraryRows
     {
-        $results = new ResultHandler($this->logger);
-        $cache = self::createStub(VersionedCache::class);
-        $cache->method('bump')->willReturn(Result::success());
-        $mediaInfo = new MediaInfoRepository($this->main, $this->logger, $results, $this->factory, self::createStub(ScanExclusionPolicyFactory::class));
-        $satellites = new MediaManagerSatelliteRepository($this->main, $this->logger, $this->factory, $cache, new MediaIdentityRepository($this->main, $this->logger, $this->factory), $results);
-        $cleaner = new RegenerableFileDataCleaner($mediaInfo, $satellites, new MediaServerFileRepository($this->main, $this->factory, $this->logger), $results, $this->logger);
-        $config = self::createStub(Config::class);
-        $config->method('settingInt')->willReturnMap([['history.mediainfo_retention_days', 0]]);
-        $files = new MediaFileRepository($this->main, $this->logger, $this->factory);
-        $registrar = self::createStub(LiveFileRegistrar::class);
-        $registrar->method('lineOfMovedFile')->willReturnCallback(static fn(\App\Library\Models\MediaFile $file): array => [$file->mediaItemId, null]);
-        $lineage = new ProcessedFileLineageService(
-            new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, $files),
-            $this->logger,
-            $cleaner,
-            $results,
-            self::createStub(EdgeHashReader::class),
-            $registrar,
-            self::createStub(TitlePathResolver::class),
-            new MediaInfoHistory(new MediaInfoSnapshotRepository($this->main, $this->factory, $this->logger), $config),
-            self::createStub(\App\Library\Identity\MediaIdentityRepository::class),
-        );
-        $releases = self::createStub(MediaFileReleaseRepository::class);
-        $releases->method('carryOverAndMerge')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
-
-        $titlePaths = self::createStub(TitlePathResolver::class);
-        $titlePaths->method('getTitlePath')->willReturn($this->folder);
-        $returning = new ReturningFiles(
-            $files,
-            new MediaFileLifecycleRepository($this->main, $this->logger, $this->factory, $this->transaction, $files),
-            self::createStub(LiveFileRegistrar::class),
-            (new \ReflectionClass(ReturnedTitle::class))->newInstanceWithoutConstructor(),
-            $titlePaths,
-            self::createStub(EdgeHashReader::class),
-            \Tests\Support\FileTransferFactory::sameDevice(),
-            $results,
-            $this->logger,
-            $this->transaction,
-        );
-
-        return new StoppedMoveLibraryRows($files, $lineage, $mediaInfo, $satellites, $releases, $cleaner, new LiveFileSnapshotRepository($this->main, $this->logger, $this->factory), $results, $this->logger, self::createStub(RenumberedFilesFollowUp::class), $returning);
+        return $this->stoppedMoveLibraryRows($this->main, $this->logger, $this->folder);
     }
 
     /** Writes the file, when `$contents` is not null, and its live row, and gives the row's id. */

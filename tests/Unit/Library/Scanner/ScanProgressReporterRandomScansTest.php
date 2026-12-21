@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MetadataProviderStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -43,7 +45,7 @@ final class ScanProgressReporterRandomScansTest extends TestCase
         $connections = ['sonarr', 'radarr', 'plex', 'jellyfin', 'themoviedb', 'thetvdb'];
         $clock = new SettableMonotonicClock();
         $listener = new RecordingScanProgressListener();
-        $reporter = new ScanProgressReporter(ScanPlan::fromGates($gates, $connections), $listener, $clock, self::createStub(LoggerInterface::class), new ScanCostModel(4));
+        $reporter = new ScanProgressReporter(ScanPlan::fromGates($gates, $connections), $listener, $clock, self::createStub(LoggerInterface::class), new ScanStepCatalog(new MediaInfoReadCosts(4)));
         $plan = $reporter->plan();
         $events = [];
         $emit = static function () use (&$events, $listener, $clock): void {
@@ -84,7 +86,7 @@ final class ScanProgressReporterRandomScansTest extends TestCase
             if ($phase->metadataProviderType() !== null) {
                 $titles = mt_rand(0, 50_000);
                 $due = mt_rand(0, 1) ? mt_rand(0, $titles) : $titles;
-                $reporter->expectProviderFetches($phase, $titles, $due, mt_rand(0, $due));
+                MetadataProviderStep::in($reporter, $phase)?->expectFetches($titles, $due, mt_rand(0, $due));
             }
             $reporter->beginPhase($phase, 0, 'x');
             $emit();
