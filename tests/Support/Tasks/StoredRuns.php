@@ -13,7 +13,8 @@ use App\Core\Utils\RowCast;
  * row, as `INSERT INTO stored_runs (id, task_key, target_paths_json, plan_json) VALUES (…)`.
  *
  * The run goes to `jobs` with the marks the launch gives it, and the list, the plan, and the option
- * `watched_files` go to `job_inputs`. A column the insert leaves out takes the default `jobs` gives it. The view belongs to
+ * `watched_files` go to `job_inputs`, beside an empty `job_plan_entries`, so a plan read whole is the plan the
+ * insert gave. A column the insert leaves out takes the default `jobs` gives it. The view belongs to
  * the connection, and `last_insert_rowid()` does not see an insert through it, so a test names the id.
  */
 final class StoredRuns
@@ -21,6 +22,9 @@ final class StoredRuns
     public static function open(SqliteConnection $db): void
     {
         $db->exec(CurrentSchema::JOB_INPUTS);
+        foreach (CurrentSchema::JOB_PLAN_ENTRIES as $sql) {
+            $db->exec($sql);
+        }
         $columns = $db->query('PRAGMA table_info(jobs)');
         \assert($columns !== false);
         $names = [];

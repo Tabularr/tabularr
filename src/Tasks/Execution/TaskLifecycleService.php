@@ -172,7 +172,7 @@ class TaskLifecycleService
             // job behaves the same way. The launch whitelist re-sanitizes them.
             'options'         => $this->sameFileSource($job, $origin, $this->wholeRunRetryOptions($job)),
             'plan'            => $plan->getValue(),
-            'plan_from_draft' => $planInPages,
+            ...($planInPages ? ['plan_from_draft' => true] : []),
             'retry_of_job_id' => $jobId,
             TaskJob::RUN_AGAIN_OPTION => true,
         ] + ($job->foundByDryRun() > 0 ? [

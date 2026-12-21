@@ -31,6 +31,24 @@ final readonly class JobPlanEntryRepository
     /** Entries one INSERT writes, five bound values each, well inside SQLite's limit. */
     private const int ROWS_PER_INSERT = 400;
 
+    /** A page of a run's entries in the order of their path, which `idx_job_plan_entries_path` serves. */
+    public const string PAGE_BY_PATH_SQL = 'SELECT seq, path_key, entry_json FROM job_plan_entries
+              WHERE job_id = :job AND (path_key, seq) > (:key, :seq)
+              ORDER BY path_key, seq LIMIT :limit';
+
+    /**
+     * A page of a run's entries in or below a folder, which `idx_job_plan_entries_path` serves as one range
+     * from the folder to the end of the names below it, with the folder's own siblings whose name goes on
+     * past it, such as `Show 2` beside `Show`, left out by the test of the character after the folder.
+     */
+    public const string PAGE_BELOW_SQL = "SELECT seq, path_key, entry_json FROM job_plan_entries
+              WHERE job_id = :job AND (path_key, seq) > (:key, :seq) AND path_key < :folder || '0'
+                AND (path_key = :folder OR substr(path_key, length(:folder) + 1, 1) = '/')
+              ORDER BY path_key, seq LIMIT :limit";
+
+    /** The entries of a run whose file goes into one folder, which `idx_job_plan_entries_to_folder` serves. */
+    public const string INTO_SQL = 'SELECT seq, path_key, entry_json FROM job_plan_entries WHERE job_id = :job AND to_folder_key = :to ORDER BY seq';
+
     private function __construct(private SqliteStatementRunner $runner) {}
 
     /** The table as the statement runner of a repository of the jobs table reads and writes it. */
@@ -186,9 +204,7 @@ final readonly class JobPlanEntryRepository
     public function pageByPath(int $jobId, ?array $after, int $limit): Result
     {
         return $this->entries(
-            'SELECT seq, path_key, entry_json FROM job_plan_entries
-              WHERE job_id = :job AND (path_key, seq) > (:key, :seq)
-              ORDER BY path_key, seq LIMIT :limit',
+            self::PAGE_BY_PATH_SQL,
             [
                 ':job' => [$jobId, SQLITE3_INTEGER],
                 ':key' => [$after[0] ?? '', SQLITE3_TEXT],
@@ -211,10 +227,7 @@ final readonly class JobPlanEntryRepository
         $folderKey = rtrim($folderKey, '/');
 
         return $this->entries(
-            "SELECT seq, path_key, entry_json FROM job_plan_entries
-              WHERE job_id = :job AND (path_key, seq) > (:key, :seq)
-                AND (path_key = :folder OR (path_key >= :folder || '/' AND path_key < :folder || '0'))
-              ORDER BY path_key, seq LIMIT :limit",
+            self::PAGE_BELOW_SQL,
             [
                 ':job' => [$jobId, SQLITE3_INTEGER],
                 ':folder' => [$folderKey, SQLITE3_TEXT],
@@ -255,7 +268,7 @@ final readonly class JobPlanEntryRepository
     public function into(int $jobId, string $toFolderKey): Result
     {
         return $this->entries(
-            'SELECT seq, path_key, entry_json FROM job_plan_entries WHERE job_id = :job AND to_folder_key = :to ORDER BY seq',
+            self::INTO_SQL,
             [':job' => [$jobId, SQLITE3_INTEGER], ':to' => [$toFolderKey, SQLITE3_TEXT]],
             'plan entries into a folder',
         );
