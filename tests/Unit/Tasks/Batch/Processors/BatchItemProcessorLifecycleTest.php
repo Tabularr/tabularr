@@ -77,6 +77,7 @@ use Tests\Support\TitleTagPolicyFixture;
 final class BatchItemProcessorLifecycleTest extends TestCase
 {
     use \Tests\Support\Temp\CreatesTemporaryDirectories;
+    use \Tests\Support\Tasks\ProvidesStoppableDeadline;
 
     /** @var list<array<mixed>> */
     private array $events = [];
@@ -127,6 +128,38 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         );
         self::assertSame(array_merge($oneBatch, $oneBatch), $this->events);
         self::assertSame($counts, $this->counts());
+    }
+
+    /**
+     * A Stop read between two files of a season leaves the files after it with no row and no
+     * count, so the sweep at the run's end marks them not reached before the run was canceled,
+     * rather than as checked and unchanged. Each still counts as done in its title and season,
+     * so the title the batch changed is still told about, as it was before the stop.
+     */
+    public function testAStopReadPartwayThroughASeasonLeavesTheLaterFilesWithNoRow(): void
+    {
+        $folder = $this->createTemporaryDirectory('stopped-season');
+        $paths = [];
+        foreach (['S01E01', 'S01E02', 'S01E03'] as $episode) {
+            $paths[] = $path = $folder . '/Show ' . $episode . '.mkv';
+            file_put_contents($path, 'video');
+        }
+        $clock = new SettableMonotonicClock();
+        $stored = false;
+        $deadline = $this->deadlineOfAJob($clock, static function () use (&$stored): bool {
+            return $stored;
+        });
+        $processor = $this->processor('evaluated', deadline: $deadline, afterItem: static function () use ($clock, &$stored): void {
+            $stored = true;
+            $clock->advance(2);
+        });
+
+        $processor->processBatchPaths($paths, BatchMode::SEASON, 'Season 1', ['titlePath' => $folder, 'seasonKey' => 'Season 01']);
+        $processor->flushDeferredResolutions();
+
+        self::assertSame([1, 0, 0, 0, 0, 0], $this->counts());
+        self::assertSame([['buffer', 101, 'evaluated', true]], array_values(array_filter($this->events, static fn(array $event): bool => $event[0] === 'buffer')));
+        self::assertCount(3, array_filter($this->events, static fn(array $event): bool => $event[0] === 'groupDone'));
     }
 
     /** A task that asks for it has an item written to the library with its rename, once, and before its claim goes. */
@@ -320,6 +353,8 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         ?TaskResultRecorder $recorder = null,
         ?\App\Core\Files\HoldingShare $holdingShare = null,
         bool $recordsTrashedWith = false,
+        ?TaskDeadline $deadline = null,
+        ?\Closure $afterItem = null,
     ): BatchItemProcessor {
         $this->events = [];
         $this->state = new ProcessState();
@@ -340,7 +375,7 @@ final class BatchItemProcessorLifecycleTest extends TestCase
             $capture,
         );
         $handler = new ResultHandler(self::createStub(LoggerInterface::class));
-        $deadline = new TaskDeadline(new SettableMonotonicClock());
+        $deadline ??= new TaskDeadline(new SettableMonotonicClock());
         $queue = self::createStub(TaskQueueRepository::class);
         $queue->method('tryClaimFileForProcessing')->willReturnCallback(
             function (int $jobId, int $fileId, ?string $path): Result {
@@ -357,6 +392,7 @@ final class BatchItemProcessorLifecycleTest extends TestCase
         $claim = new FileMutationClaim($queue, $logger, 9, $deadline);
         $task = new LifecycleFixtureProcessor($config, $logger, $handler);
         $task->kind = $kind;
+        $task->afterItem = $afterItem;
         if ($kind === 'throw') {
             $task->interruption = self::createStub(ProcessorInterface::class);
             $task->interruption->method('processItem')->willThrowException(new \RuntimeException('Item interrupted'));
@@ -585,6 +621,8 @@ final class LifecycleFixtureProcessor extends AbstractBatchProcessor
 {
     public string $kind = 'evaluated';
     public ?ProcessorInterface $interruption = null;
+    /** @var (\Closure(): void)|null Runs after each item, as a Stop that comes while a file is worked on. */
+    public ?\Closure $afterItem = null;
 
     /**
      * Returns the configured result after acquiring the item's mutation claim.
@@ -616,6 +654,9 @@ final class LifecycleFixtureProcessor extends AbstractBatchProcessor
 
     protected function afterItemSuccess(TaskRunFile $taskRunFile, BatchContext $batch): void
     {
+        if ($this->afterItem !== null) {
+            ($this->afterItem)();
+        }
         if ($this->kind === 'changedAtOnce') {
             $batch->reconcileItem($taskRunFile);
             $batch->reconcileItem($taskRunFile);
