@@ -1,0 +1,63 @@
+--- a/ext/pcntl/pcntl.c
++++ b/ext/pcntl/pcntl.c
+@@ -57,6 +57,17 @@
+ 
+ #include "php_pcntl.h"
+ #include <errno.h>
++#ifdef ZTS
++#include <pthread.h>
++#include <stdatomic.h>
++
++/* The thread that last set a PHP signal handler. A process signal can land on a thread that runs
++ * no PHP, as a host that embeds PHP beside threads of its own has many: FrankenPHP's Go threads
++ * take SIGINT and SIGTERM. That thread has no PCNTL_G, so the handler passes the signal on to this
++ * thread rather than read globals that are not there. */
++static pthread_t pcntl_handler_thread;
++static atomic_bool pcntl_handler_thread_set;
++#endif
+ #if defined(HAVE_UNSHARE) || defined(HAVE_SCHED_SETAFFINITY) || defined(HAVE_SCHED_GETCPU)
+ #include <sched.h>
+ #if defined(__FreeBSD__)
+@@ -234,6 +245,13 @@
+ 	zend_long signo;
+ 	zval *handle;
+ 
++#ifdef ZTS
++	/* A signal that lands on another thread from now on is not passed to this one, which is ending. */
++	if (atomic_load(&pcntl_handler_thread_set) && pthread_equal(pcntl_handler_thread, pthread_self())) {
++		atomic_store(&pcntl_handler_thread_set, false);
++	}
++#endif
++
+ 	/* Reset all signals to their default disposition */
+ 	ZEND_HASH_FOREACH_NUM_KEY_VAL(&PCNTL_G(php_signal_table), signo, handle) {
+ 		if (Z_TYPE_P(handle) != IS_LONG || Z_LVAL_P(handle) != (zend_long)SIG_DFL) {
+@@ -858,6 +876,11 @@
+ 	}
+ 
+ 	/* Register with the OS first so that on failure we don't record a handler that was never installed */
++#ifdef ZTS
++	atomic_store(&pcntl_handler_thread_set, false);
++	pcntl_handler_thread = pthread_self();
++	atomic_store(&pcntl_handler_thread_set, true);
++#endif
+ 	if (php_signal4(signo, pcntl_signal_handler, (int) restart_syscalls, 1) == (void *)SIG_ERR) {
+ 		PCNTL_G(last_error) = errno;
+ 		php_error_docref(NULL, E_WARNING, "Error assigning signal");
+@@ -1332,6 +1355,16 @@
+ /* Our custom signal handler that calls the appropriate php_function */
+ static void pcntl_signal_handler(int signo, siginfo_t *siginfo, void *context)
+ {
++#ifdef ZTS
++	if (!tsrm_is_managed_thread()) {
++		/* A thread that runs no PHP took the signal, so it goes to the thread whose handler it is.
++		 * pthread_kill() is async-signal-safe. */
++		if (atomic_load(&pcntl_handler_thread_set)) {
++			pthread_kill(pcntl_handler_thread, signo);
++		}
++		return;
++	}
++#endif
+ 	struct php_pcntl_pending_signal *psig = PCNTL_G(spares);
+ 	if (!psig) {
+ 		/* oops, too many signals for us to track, so we'll forget about this one */

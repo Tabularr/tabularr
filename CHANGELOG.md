@@ -1546,6 +1546,19 @@ All notable changes to this project are documented here. The format follows
   the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
   1:00.4, where you set the cut.", and the Outputs panel's strip names each cut where its part
   starts, as the Starts column does, where it could read a tenth earlier.
+- **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each episode.**
+  A run took the file lock of one video of each series and recorded the series' change on every video of
+  it, so each other video logged a warning that it changed without a lock, 24 for two series of 26
+  episodes. The run now holds every video of the series it records the change on, and logs none.
+- **Docs — The Write .plexmatch Files page says only what Scan Series in Plex does.** It said the
+  library scan also places the episodes of a series no Plex library holds yet, but the task skips such a
+  series and writes no file for it.
+- **Tasks — Ctrl+C and a stop of Tabularr keep every file a run finished.** Ctrl+C on a task run
+  started on the command line with `bin/run.php` crashed the run on Linux and left it running on a
+  Mac, so the run never wrote where it stopped. It now cancels the run as Cancel on the Tasks page
+  does. A stop of Tabularr's service, as an update makes, now writes the results a running task held
+  in memory, up to 100 files or one second of quick files, which read "Not reached before the run was
+  canceled" before.
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
   renamed a file and before the library had the new name, the library kept the old name, which pointed at
