@@ -8,11 +8,13 @@ use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\TitleSearch;
 use App\Core\Utils\RowCast;
+use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\EpisodeGuard\HeldEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeKind;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\EpisodeGuard\ShownEpisodeSeries;
 use App\Library\Libraries\Location\MediaLocationMoveRepository;
+use App\Library\Rename\OwedNameTradeRepository;
 use App\Library\Rename\ShortenedFileNameRepository;
 use App\Library\TitleTags\State\TitleTagChange;
 use App\Library\TitleTags\State\TitleTagChanges;
@@ -146,6 +148,47 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertStringContainsString('SEARCH p USING INTEGER PRIMARY KEY (rowid=?)', $this->naming($plans, 'cache_speech_profiles'));
         foreach ($plans as $sql => $plan) {
             self::assertDoesNotMatchRegularExpression('/SCAN (c|o|p|runtime\.\w+)(?! USING)( |$)/', $plan, 'A read of the speech checks or profiles reads a whole table: ' . $sql);
+        }
+    }
+
+    /**
+     * The unfinished trades of names, which a library scan and a task that registers a file no scan met
+     * ask about, seek the ledger's key by their reason, so neither reads the rest of the owed work.
+     */
+    public function testTheUnfinishedTradesOfNamesSeekTheirReason(): void
+    {
+        $trades = $this->service(OwedNameTradeRepository::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $trades->all()->isSuccess());
+
+        $ledger = $this->naming($plans, 'scan_owed_work_items');
+        self::assertMatchesRegularExpression('/SEARCH \w+ USING (COVERING )?INDEX \w+ \(reason=\?\)/', $ledger);
+        self::assertDoesNotMatchRegularExpression('/SCAN scan_owed_work_items(?! USING)( |$)/', $ledger);
+    }
+
+    /**
+     * A library scan purges the MediaInfo, the Sonarr and Radarr rows, the media server rows, and the
+     * release facts of the files it found gone in the folders it scanned, a chunk of 200 folders at a
+     * time, inside the write lock. Each chunk seeks the paths of its folders. Through the index of the
+     * deleted rows it read every deleted row of the library and tested each against every folder of
+     * the chunk: 4.8 s a chunk against 6.5 ms on a copy that holds 346,046 deleted rows, so a scan that
+     * found 2,000 folders gone held every other writer for minutes.
+     */
+    public function testTheDataOfGoneFilesIsPurgedThroughThePathsOfTheirFolders(): void
+    {
+        $cleaner = $this->service(RegenerableFileDataCleaner::class);
+        $folders = array_map(static fn(int $i): string => '/media/TV/Show ' . $i, range(1, 40));
+        $db = $this->appDb();
+
+        [$ran, $texts] = $db->recordingStatements(static fn(): bool => $cleaner->purgeByScope($folders, ['/media/TV/one.mkv'])->isSuccess());
+
+        self::assertTrue($ran, 'The purge failed: ' . $db->lastErrorMsg());
+        $purges = array_values(array_filter($texts, static fn(string $sql): bool => str_contains($sql, 'deleted_at IS NOT NULL') && !str_starts_with(ltrim($sql), 'EXPLAIN')));
+        self::assertCount(8, $purges, 'Five MediaInfo tables, the Sonarr and Radarr rows, the media server rows, and the release facts. It ran: ' . implode("\n", $texts));
+        foreach ($purges as $sql) {
+            $plan = $this->explainWrite($db, $sql);
+            self::assertStringContainsString('USING INDEX idx_media_files_path_range (file_path>? AND file_path<?)', $plan, $sql);
+            self::assertStringNotContainsString('idx_media_files_deleted_at', $plan, $sql);
         }
     }
 

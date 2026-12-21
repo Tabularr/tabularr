@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Library\Identity;
 
+use App\Core\Database\WriteLockTurns;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -33,6 +34,9 @@ use App\Library\TitleTags\State\TitleTagSource;
  */
 class TitleMerge
 {
+    /** The evidence of a title without a file that joins the title a change of media location moves to its folder. */
+    public const string EVIDENCE_LOCATION = 'location';
+
     public function __construct(
         private readonly MediaWriteTransaction   $transaction,
         private readonly TitleMergeRepository    $merges,
@@ -41,6 +45,7 @@ class TitleMerge
         private readonly TitleTagChanges         $tagChanges,
         private readonly TitleHistory            $history,
         private readonly LoggerInterface         $logger,
+        private readonly WriteLockTurns          $turns,
     ) {}
 
     /**
@@ -48,7 +53,7 @@ class TitleMerge
      * It reads both titles again inside the transaction, and merges nothing when the first holds a
      * live file again, when either is merged already, or when the kept title holds no live file.
      *
-     * @param string $evidence What showed the move: `files`, `away`, or `manager`, which the dialog names.
+     * @param string $evidence What showed the move: `files`, `away`, `manager`, or {@see self::EVIDENCE_LOCATION}, which the dialog names.
      * @return Result<int>
      */
     public function merge(int $mergedId, int $keptId, TitleChangeCause $cause, string $evidence, string $now): Result
@@ -58,10 +63,82 @@ class TitleMerge
             return Result::databaseFailure('The merge of title ' . $mergedId . ' into title ' . $keptId . ' did not commit.')->withCategory(LogCategory::forClass(self::class));
         }
         if ($merged->isSuccess()) {
-            $this->logger->info(sprintf('Title %d merged into title %d, because its files moved there (%s).', $mergedId, $keptId, $evidence), LogCategory::forClass(self::class));
+            $this->logMerged($mergedId, $keptId, $evidence);
         }
 
         return $merged;
+    }
+
+    /**
+     * Merges each pair of `$pairs` as {@see merge()} merges it, many to a transaction, and lets other
+     * writers take the write lock between two transactions, so a library scan that merges thousands of
+     * titles keeps no page, task, or background run from writing.
+     *
+     * A transaction takes the next pairs until it has held the lock for {@see WriteLockTurns::HOLD_SECONDS},
+     * and each pair is a savepoint of it, so a pair that cannot merge rolls back only itself. A process
+     * that ends during a transaction leaves each of its titles as it was, and the titles of every
+     * transaction before it merged, so the next scan, which finds the titles that emptied again, merges
+     * the rest. The answer holds a result for each pair, in the order of the pairs, and only the pairs
+     * a committed transaction merged succeed.
+     *
+     * @param list<array{0: int, 1: int, 2: string}> $pairs Each title to merge, the title to keep, and the evidence.
+     * @return list<Result<int>>
+     */
+    public function mergeAll(array $pairs, TitleChangeCause $cause, string $now): array
+    {
+        $results = [];
+        $next = 0;
+        while ($next < count($pairs)) {
+            if ($next > 0) {
+                $this->turns->letOthersIn();
+            }
+            $first = $next;
+            /** @var array<int, Result<int>> $batch */
+            $batch = [];
+            $committed = $this->transaction->run(function () use ($pairs, $cause, $now, $first, &$next, &$batch): bool {
+                // A transaction that is tried again starts again from its first pair.
+                $batch = [];
+                $index = $first;
+                $since = $this->turns->begin();
+                do {
+                    [$mergedId, $keptId, $evidence] = $pairs[$index];
+                    $batch[$index] = $this->transaction->savepoint(fn(): Result => $this->mergeInTransaction($mergedId, $keptId, $cause, $evidence, $now));
+                    $index++;
+                } while ($index < count($pairs) && !$this->turns->held($since));
+                $next = $index;
+
+                return true;
+            });
+            if ($committed !== true) {
+                // The batch rolled back whole, so none of its titles merged, and the next scan tries them again.
+                for ($index = $first; $index < count($pairs); $index++) {
+                    $results[] = Result::databaseFailure('The merge of title ' . $pairs[$index][0] . ' into title ' . $pairs[$index][1] . ' did not commit.')->withCategory(LogCategory::forClass(self::class));
+                }
+
+                return $results;
+            }
+            // The batch holds its pairs in order from the first, so each result follows the ones before.
+            foreach ($batch as $index => $merged) {
+                if ($merged->isSuccess()) {
+                    $this->logMerged($pairs[$index][0], $pairs[$index][1], $pairs[$index][2]);
+                }
+                $results[] = $merged;
+            }
+        }
+
+        return $results;
+    }
+
+    private function logMerged(int $mergedId, int $keptId, string $evidence): void
+    {
+        $this->logger->info(sprintf(
+            $evidence === self::EVIDENCE_LOCATION
+                ? 'Title %d, which held no files, merged into title %d, because the media location of its library moved to its folder (%s).'
+                : 'Title %d merged into title %d, because its files moved there (%s).',
+            $mergedId,
+            $keptId,
+            $evidence,
+        ), LogCategory::forClass(self::class));
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Core\Database\RuntimeDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
+use App\Core\Database\WriteLockTurns;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -920,6 +921,7 @@ final class TitleMergeTest extends TestCase
             (new TitleTagStackFactory($main, $logger, $factory, $transaction))->changes,
             new TitleHistory($main, $logger, $factory),
             $logger,
+            new WriteLockTurns(new SystemMonotonicClock()),
         );
     }
 

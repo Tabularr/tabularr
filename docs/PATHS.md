@@ -343,6 +343,14 @@ describes. A title that is merged into one that moves, and whose stored folder i
 goes to, is the same title, so it does not refuse the move and gets the folder the move leaves, as
 docs/MEDIA_IDENTITY.md "A folder that takes back a name its title left" says.
 
+A title at the new location that holds no live file is no reason to refuse either, when the moving
+library has a title whose folder goes to that title's folder and neither title is merged. The move
+merges it into that title first, through `TitleMerge` with the evidence `location`, as a merge of a
+moved folder does, so its history, its matches, and its choices go with it, its Title History says
+why, and Split Apart takes it back. `MediaLocationMoveRepository::standingAtALocation()` decides it
+for the preview and the move alike. A title there that holds a live file, a title with no file whose
+folder no moving title takes, and a library path in use there still refuse the move.
+
 A folder that a person removed from a library keeps a retired row in `library_paths`, which names
 nothing, so `conflictsUnder()` counts only the library paths in use, and a library moves back to a
 location it once had. The same count decides whether a title folder may take a new name, for Rename

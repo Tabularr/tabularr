@@ -787,6 +787,15 @@ People counts read them. Of `app_settings` it counts the one row of Metadata Pri
 other setting drops no stored count, and `TableChangeCounts::readsOnlyCountedRows()` refuses to keep a
 value that read another row of the table.
 
+`V371TitleDatesFromArrivingFiles` makes the two triggers again that date a title when a file arrives
+at it, by an insert or by an update that moves the file to the title or makes it count again. A file
+that arrives earlier than the title's date gives the title its own time, unless a source dates the
+title, because the oldest time of the title's files and one more file is the earlier of the two, and
+only the title a file leaves, when the file was at or before its date, is dated again from its files.
+The old triggers read every file of the title for each file that arrived, so a library scan that
+merged 2,000 folders into one title took longer for each merge than for the one before. Every stored
+date stays as it is.
+
 ## A replaced file
 
 `MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a

@@ -1139,6 +1139,10 @@ class MediaIdentityRepository
      * in that order, for part `$partNumber`, lowest ID first: each is a line of one file of those
      * episodes. The lines of their side files, which hold the same links, are left out.
      *
+     * Every such line links the first of the episodes, so the read starts from that episode's links
+     * and reads the lines of that episode alone, never every line of the series, which a new file of
+     * a long series and a merge into a title of many versions would otherwise read for each file.
+     *
      * @param list<int> $orderedEntryIds
      * @return Result<list<int>>
      */
@@ -1149,11 +1153,14 @@ class MediaIdentityRepository
         }
         $result = $this->sqliteStatementRunner->fetchAll(
             'SELECT mi.id, mei.media_entry_id, mei.position
-             FROM media_items mi
+             FROM media_entry_items first
+             CROSS JOIN media_items mi ON mi.id = first.media_item_id
              JOIN media_entry_items mei ON mei.media_item_id = mi.id
-             WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+             WHERE first.media_entry_id = :first_entry_id
+               AND mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
              ORDER BY mi.id, mei.position',
             [
+                ':first_entry_id' => [$orderedEntryIds[0], SQLITE3_INTEGER],
                 ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
                 ':part_number' => [$partNumber, SQLITE3_INTEGER],
                 ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
@@ -1795,8 +1802,7 @@ class MediaIdentityRepository
     public function lineForMergedVersions(FilePlace $place, int $fromLineId, string $now): Result
     {
         if (!$place->isSideFile && $place->identified) {
-            $lines = $this->linesAt($place);
-            $copy = $lines->isFailure() ? $lines : $this->lineOfItsMovedFile($fromLineId, $lines->getValue());
+            $copy = $this->lineOfItsMovedFile($fromLineId, $place);
             if ($copy->isFailure() || $copy->getValue() !== null) {
                 return $copy->isFailure() ? Result::databaseFailure($copy->getMessage()) : Result::successWithInt((int) $copy->getValue());
             }
@@ -1806,42 +1812,91 @@ class MediaIdentityRepository
     }
 
     /**
-     * The one of the lines `$lineIds` that holds the file of line `$fromItemId` after it was copied, or null.
+     * The line at `$place` that holds the file of line `$fromItemId` after it was copied, or null.
      * That is a line holding a live media file with the edge hash and the size of the newest media
      * file of `$fromItemId`, while `$fromItemId` holds no live media file itself, as when Sonarr moves a
      * series to another disk by copying each file and then deleting it. The bytes decide
      * it, so a copy of the episode with other bytes never takes the line.
      *
-     * @param list<int> $lineIds
+     * The copies are found by their bytes first, and only their lines are asked whether they are at
+     * `$place`, because an episode that many titles merged into holds a line for each of their
+     * versions, and naming every one of them for each line that joins made each merge slower than the
+     * one before.
+     *
      * @return Result<int|null>
      */
-    private function lineOfItsMovedFile(int $fromItemId, array $lineIds): Result
+    private function lineOfItsMovedFile(int $fromItemId, FilePlace $place): Result
     {
-        if ($lineIds === []) {
-            return Result::successWithNullableInt(null);
-        }
-        $lines = SqlBoundValues::of($lineIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        $found = $this->sqliteStatementRunner->fetchScalarInt(
-            'SELECT COALESCE((SELECT f.media_item_id
+        $copies = $this->sqliteStatementRunner->fetchColumnList(
+            'SELECT f.media_item_id
                 FROM (SELECT edge_hash, file_size FROM media_files
                        WHERE media_item_id = :from AND deleted_at IS NOT NULL AND edge_hash IS NOT NULL
                          AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))
                        ORDER BY id DESC LIMIT 1) gone
                 JOIN media_files f ON f.edge_hash = gone.edge_hash AND f.file_size = gone.file_size AND f.deleted_at IS NULL
-               WHERE f.media_item_id IN (' . $lines->sql . ')
-                 AND NOT EXISTS (SELECT 1 FROM media_files own
+               WHERE NOT EXISTS (SELECT 1 FROM media_files own
                                   WHERE own.media_item_id = :from AND own.deleted_at IS NULL
                                     AND (own.file_extension = \'\' OR lower(own.file_extension) IN (SELECT value FROM json_each(:media_extensions))))
-               ORDER BY f.id LIMIT 1), 0)',
-            [...$lines->bindings, ':from' => [$fromItemId, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
+               ORDER BY f.id',
+            [':from' => [$fromItemId, SQLITE3_INTEGER], ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
             'lineOfItsMovedFile',
             LogCategory::forClass(self::class),
         );
-        if ($found->isFailure()) {
-            return Result::databaseFailure($found->getMessage());
+        if ($copies->isFailure()) {
+            return Result::databaseFailure($copies->getMessage());
+        }
+        $candidates = array_values(array_unique(array_map(RowCast::int(...), $copies->getValue())));
+        $atPlace = $candidates === [] ? Result::successWithArray([]) : $this->linesAmong($place, $candidates);
+        if ($atPlace->isFailure()) {
+            return Result::databaseFailure($atPlace->getMessage());
+        }
+        foreach ($candidates as $lineId) {
+            if (in_array($lineId, $atPlace->getValue(), true)) {
+                return Result::successWithNullableInt($lineId);
+            }
         }
 
-        return Result::successWithNullableInt($found->getValue() > 0 ? $found->getValue() : null);
+        return Result::successWithNullableInt(null);
+    }
+
+    /**
+     * Which of the lines `$lineIds` {@see linesAt()} would answer for `$place`: a video or audio line of
+     * the title and part that links exactly its episodes in their order, or links none for a film or
+     * a file nothing identified, or a line of its extra.
+     *
+     * @param list<int> $lineIds
+     * @return Result<list<int>>
+     */
+    private function linesAmong(FilePlace $place, array $lineIds): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT /* bulk-read-allow: the lines of the copies of one file, which its bytes found */ mi.id, mi.media_title_id, mi.part_number, mi.kind, e.media_title_id AS extra_title_id, e.extra_key,
+                    (SELECT json_group_array(l.media_entry_id) FROM (SELECT media_entry_id FROM media_entry_items WHERE media_item_id = mi.id ORDER BY position) l) AS entry_ids
+               FROM json_each(:lines) c
+               CROSS JOIN media_items mi ON mi.id = c.value
+               LEFT JOIN media_title_extras e ON e.id = mi.media_title_extra_id',
+            [':lines' => [(string) Json::encodeValue($lineIds), SQLITE3_TEXT]],
+            'linesAmong',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return Result::databaseFailure($rows->getMessage());
+        }
+        $found = [];
+        foreach ($rows->getValue() as $row) {
+            $entryIds = array_map(RowCast::int(...), Json::decodeArrayOrEmpty(RowCast::string($row['entry_ids'] ?? null)));
+            $atPlace = $place->extraKey !== null
+                ? RowCast::int($row['extra_title_id'] ?? null) === $place->titleId && RowCast::string($row['extra_key'] ?? null) === $place->extraKey
+                : RowCast::int($row['media_title_id'] ?? null) === $place->titleId
+                    && RowCast::int($row['part_number'] ?? null) === $place->part
+                    && RowCast::string($row['kind'] ?? null) === MediaItemKind::MEDIA
+                    && $entryIds === $place->entryIds;
+            if ($atPlace) {
+                $found[] = RowCast::int($row['id'] ?? null);
+            }
+        }
+
+        return Result::successWithArray($found);
     }
 
     /**

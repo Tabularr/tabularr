@@ -171,7 +171,9 @@ final class LibraryDefinitions
                 ->constructorParameter('mediaFileReleaseRepository', get(MediaFileReleaseRepository::class))
                 ->constructorParameter('looseSideFileTitles', get(\App\Library\Identity\LooseSideFileTitles::class))
                 ->constructorParameter('leftTitles', get(\App\Library\Identity\LeftTitleRepository::class))
-                ->constructorParameter('movedTitleClaims', get(\App\Library\Identity\MovedTitleClaims::class)),
+                ->constructorParameter('movedTitleClaims', get(\App\Library\Identity\MovedTitleClaims::class))
+                ->constructorParameter('fileChanges', get(\App\Library\Scanner\FileChangeClassifier::class))
+                ->constructorParameter('mediaInfo', get(\App\MediaInfo\Database\MediaInfoRepository::class)),
             // Optional constructor parameters, which reflection autowiring skips.
             \App\Library\Scanner\ScanTitlePathCache::class => autowire()
                 ->constructorParameter('looseSideFileTitles', get(\App\Library\Identity\LooseSideFileTitles::class)),

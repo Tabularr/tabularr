@@ -96,6 +96,8 @@ class TitleMerges
         }
 
         $kept = $split->getValue();
+        $pairs = [];
+        $keptPaths = [];
         foreach ($titleIds as $titleId) {
             $target = $this->targetOf($titleId, $awayTitles->getValue());
             if ($target === null) {
@@ -106,11 +108,16 @@ class TitleMerges
             if ($isLeft !== null && $this->leavesOneOf([$titleId, $keptId], $isLeft)) {
                 continue;
             }
-            // The files were moved by another app or a person, so the merge reads as found by the
-            // scan that found them, with that scan's log.
-            $merged = $this->merge->merge($titleId, $keptId, TitleChangeCause::found(RunEnvironment::jobId()), $evidence, $now)->log($this->resultHandler, __METHOD__);
-            if ($merged->isSuccess()) {
-                $kept[] = $keptPath;
+            $pairs[] = [$titleId, $keptId, $evidence];
+            $keptPaths[] = $keptPath;
+        }
+        // The files were moved by another app or a person, so each merge reads as found by the scan
+        // that found them, with that scan's log. A title that merges is never the title another merges
+        // into, because only a title that holds a live file is kept, so each was decided as it would be
+        // one at a time, and they merge many to a transaction with other writers let in between.
+        foreach ($this->merge->mergeAll($pairs, TitleChangeCause::found(RunEnvironment::jobId()), $now) as $index => $merged) {
+            if ($merged->log($this->resultHandler, __METHOD__)->isSuccess()) {
+                $kept[] = $keptPaths[$index];
             }
         }
 

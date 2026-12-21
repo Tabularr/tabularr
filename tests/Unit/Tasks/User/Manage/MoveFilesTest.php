@@ -1551,6 +1551,53 @@ final class MoveFilesTest extends TestCase
         self::assertSame(['wait', 'sync'], $order);
     }
 
+    /**
+     * A run that moves folders notes before its first move that it may move titles whole, and takes the
+     * note back once it told Sonarr and Radarr at its end, so only a run stopped in between is told of
+     * by StoppedMoveTitles.
+     */
+    public function testARunNotesItsTitleMovesBeforeTheFirstMoveAndTakesTheNoteBackAtItsEnd(): void
+    {
+        $first = $this->makeFile('show/Season 01/ep1.mkv');
+        $result = MovePlan::fromArray([
+            'version' => 1, 'destination_dir' => $this->tmp . '/moved', 'ask_connections_to_rescan' => true,
+            'entries' => [['media_file_id' => 1, 'path' => $first, 'new_path' => $this->tmp . '/moved/show/Season 01/ep1.mkv']],
+            'prune_roots' => [$this->tmp . '/show'],
+        ]);
+        self::assertTrue($result->isSuccess());
+        $plan = $result->getValue();
+        $this->registry->initialize($plan, [$first => $plan->entries()[0]]);
+        $order = [];
+        $notes = $this->createMock(\App\Tasks\System\StoppedMoveTitles::class);
+        $notes->expects(self::once())->method('open')->with(73)->willReturnCallback(static function () use (&$order, $first): Result {
+            self::assertFileExists($first, 'The note comes before any file moves.');
+            $order[] = 'open';
+
+            return Result::successWithInt(1);
+        });
+        $notes->expects(self::once())->method('close')->with(73)->willReturnCallback(static function () use (&$order): Result {
+            $order[] = 'close';
+
+            return Result::successWithInt(1);
+        });
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order): void {
+            $order[] = 'told';
+        });
+        $task = $this->task(broadcaster: $broadcaster, stoppedMoves: $notes);
+        putenv('TASK_JOB_ID=73');
+        try {
+            (new \ReflectionMethod($task, 'beforeBatch'))->invoke($task, self::createStub(\App\Tasks\Batch\Models\BatchContext::class));
+            self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
+            $task->afterRun();
+        } finally {
+            putenv('TASK_JOB_ID');
+        }
+
+        self::assertSame(['open', 'told', 'close'], $order);
+    }
+
     /** A dry run waits for nothing, because it moves nothing. */
     public function testADryRunWaitsForNoRefreshPass(): void
     {
@@ -1720,7 +1767,7 @@ final class MoveFilesTest extends TestCase
     }
 
     /** @param list<\App\Config\Model\Library> $configuredLibraries */
-    private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null): MoveFiles
+    private function task(bool $dryRun = false, ?ServarrProcessor $servarrProcessor = null, ?\App\Core\Files\FileTransfer $transfer = null, ?LoggerInterface $logger = null, ?LibraryChangeBroadcaster $broadcaster = null, ?\App\Core\Files\LongNamePolicy $policy = null, array $configuredLibraries = [], bool $checkUse = false, ?\App\Library\Scanner\FollowedLinkRecord $followedLinkRecord = null, ?PlexmatchCarry $carry = null, ?\App\Tasks\System\StoppedMoveTitles $stoppedMoves = null): MoveFiles
     {
         if ($followedLinkRecord === null) {
             $followedLinkRecord = self::createStub(\App\Library\Scanner\FollowedLinkRecord::class);
@@ -1764,6 +1811,7 @@ final class MoveFilesTest extends TestCase
             plexmatchCarry: $carry ?? self::createStub(PlexmatchCarry::class),
             returningFiles: (new \ReflectionClass(\App\Library\Services\ReturningFiles::class))->newInstanceWithoutConstructor(),
             fileRecords: $this->fileRecords(),
+            stoppedMoves: $stoppedMoves ?? self::createStub(\App\Tasks\System\StoppedMoveTitles::class),
         );
     }
 

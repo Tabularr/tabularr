@@ -916,6 +916,28 @@ the titles, and each file's successors cost one seek of `idx_media_files_edge_li
 file on a copy of the live library. The media manager proof asks the network outside every write
 transaction, and only for a title the files did not settle.
 
+The scan decides every merge first, outside the write lock, and then `TitleMerge::mergeAll()`
+merges them many to a transaction: a transaction takes the next titles until it has held the
+lock for a quarter of a second, and between two transactions `WriteLockTurns` leaves the lock
+free for 120 ms, longer than a writer that waits sleeps between two tries, so a page, a task, or
+the background runner writes between two batches rather than after the last merge. Each title is
+a savepoint of its batch, so a title that cannot merge rolls back alone. A process that ends
+during a batch leaves each title of that batch as it was and the titles of the batches before it
+merged, and the next scan finds the titles still emptied and merges them, each as a merge of
+that title alone would. A title that merges is never the title another one merges into, because
+only a title that holds a live file is kept, so deciding them all first decides each as it would
+be decided one at a time.
+
+A merge costs the same whatever the size of the kept title, which a scan that finds thousands of
+folders copied into one folder grows with each merge. The lines of an episode are found from that
+episode's links rather than from every line of its series, a moved file's copy is found by its
+bytes before its line is asked about, the rows a merge made are read from the marks it took, and a
+file that arrives at a title earlier than the title's date gives the title its own time rather
+than the title's files being read again, as DATABASE.md says of `V371TitleDatesFromArrivingFiles`. Before
+these, each merge read the whole kept title several times, so 2,000 folders of 12 episodes merged
+into one took 1,896 s on a private data root and held the lock nearly all the time, and they now
+take 12 s.
+
 Each case comes out one scan at a time:
 
 | Case | What happens |
@@ -997,6 +1019,12 @@ V331 drops `media_title_move_pairs`, which held the pairs Metadata Matches offer
 a person kept apart with Keep Both are copied to `media_title_split_choices`. A pair still waiting is
 left to the first scan after the update, which merges it by the rule above when its title emptied
 within the window.
+
+A library whose media location moves back to a folder where one of its titles was left, with no file
+of its own, takes that title the same way. Change Media Location merges the title without a file into
+the title of the library that moves to its folder, with the evidence `location`, before it rewrites a
+path, so the location changes and the history of both titles stays on one title, which Split Apart can
+take apart again. docs/PATHS.md "Change Media Location" has the rule.
 
 ### Title History
 
@@ -1687,6 +1715,16 @@ two songs is never relinked, and an untagged music file stays on its line withou
 a line of its own, which names no song, so it stays with the album when a song takes its track, and a
 lyrics file that names its song follows the song onto the track. Its Parse State is Companion, and a
 changed cover is a new version on its own line.
+
+A task can be handed a file that was renamed or moved after the last library scan. Before
+`LiveFileRegistrar::register()` takes a file no scan has met as new, it asks
+`FileChangeClassifier::goneSourceOf()`, the rule a library scan finds a renamed or moved file by,
+whether a live row lists a file that is gone and has the same size and edge hash. When one does, the
+old row is closed as renamed or moved, the new row continues its line through `insertNewFileRow()`
+with the old row as its own, and the release facts and the MediaInfo follow it, as a scan keeps them,
+so the file never has a second live row with a line of its own until the next scan. The question
+costs two reads of an index for each file that is new to the library, and nothing for a file the
+library already lists. A copy whose source is still at its path is a new file, as for a scan.
 
 #### A whole album in one file
 

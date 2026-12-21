@@ -52,8 +52,7 @@ final class PathScopeCondition
      * MULTI-INDEX OR unaided. It is the planner failure and the remedy the folder-view hints in
      * {@see \App\Web\Query\MediaTableIndexHints::buildIndexHint()} carry.
      *
-     * A `deleted_at IS NOT NULL` query needs no hint, because the deleted rows have an index
-     * of their own, `idx_media_files_deleted_at`.
+     * A `deleted_at IS NOT NULL` query needs it as well, which {@see DELETED_SCOPE_INDEX_HINT} says.
      *
      * Measured on that copy with no statistics, as rows returned, then hinted against
      * unhinted, for the scoped select:
@@ -72,6 +71,21 @@ final class PathScopeCondition
      * scope. {@see TITLE_SCOPE_INDEX_HINT} is the `media_titles` counterpart.
      */
     public const string LIVE_SCOPE_INDEX_HINT = ' INDEXED BY idx_media_files_path_range';
+
+    /**
+     * The `INDEXED BY` clause for a `media_files` reference that reads deleted rows in a scope from
+     * {@see chunks()}, such as the purges of the data of gone files a library scan runs, a chunk of
+     * 200 folders at a time inside the write lock.
+     *
+     * The deleted rows have an index of their own, `idx_media_files_deleted_at`, and the planner
+     * takes it for `deleted_at IS NOT NULL` once it has statistics, though it then reads every
+     * deleted row of the library and tests each one against every branch of the scope. On a copy of
+     * 1,037,453 rows, 346,046 of them deleted, a chunk of 200 folders read 4,271 rows in 4,767 ms
+     * that way and in 6.5 ms through the paths, and a library scan that found 2,000 folders gone
+     * held every other writer for about 42 s of its purges on a data root of 72,000 rows. The paths
+     * index holds the deleted rows too, so it is the same index the live reads name.
+     */
+    public const string DELETED_SCOPE_INDEX_HINT = ' INDEXED BY idx_media_files_path_range';
 
     /**
      * The `INDEXED BY` clause for a `media_titles` reference scoped by a

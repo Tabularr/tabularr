@@ -39,8 +39,16 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
 
     private bool $launchFails = false;
 
+    /** @var list<list<array{kind: string, oldPath: string, newPath: string}>> What Sonarr and Radarr were told. */
+    private array $toldManagers = [];
+
     protected function definitions(): array
     {
+        $managers = self::createStub(\App\MediaManager\MediaManagerChangeSink::class);
+        $managers->method('afterMoveOrRename')->willReturnCallback(function (array $changes): void {
+            /** @var list<array{kind: string, oldPath: string, newPath: string}> $changes */
+            $this->toldManagers[] = $changes;
+        });
         $handler = self::createStub(TaskHandler::class);
         $handler->method('launch')->willReturnCallback(function (array $data): Result {
             /** @var array<string, mixed> $data */
@@ -52,7 +60,7 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
             return Result::successWithArray(['job_id' => 90]);
         });
 
-        return [TaskHandler::class => $handler];
+        return [TaskHandler::class => $handler, \App\MediaManager\MediaManagerChangeSink::class => $managers];
     }
 
     public function testATitleThatIsHalfMovedStaysAsItIsUntilTheRunEnds(): void
@@ -224,6 +232,38 @@ final class ScanLeavesARunningMoveAloneTest extends EpisodeLibraryTest
             $this->write($this->series . '/' . $name . '.mkv', 'the bytes of ' . $name);
         }
         $this->scan();
+    }
+
+    /**
+     * A run of Move Files canceled after it moved one title whole and the other in part never reaches
+     * its end, where it tells Sonarr and Radarr, so Tabularr tells them of the title moved whole once
+     * the run is over, before the library scan of its folders, and of no other title.
+     */
+    public function testACanceledMoveTellsSonarrAndRadarrOfTheTitleItMovedWhole(): void
+    {
+        $this->library();
+        $new = $this->root . '/Disk2';
+        $entries = [];
+        foreach (['Show A (2020)/Season 01/Show A - S01E01.mkv', 'Show A (2020)/Season 01/Show A - S01E02.mkv', 'Show B (2021)/Season 01/Show B - S01E01.mkv'] as $file) {
+            $entries[] = ['media_file_id' => count($entries) + 1, 'path' => $this->series . '/' . $file, 'new_path' => $new . '/' . $file];
+        }
+        $plan = ['version' => 1, 'destination_dir' => $new, 'ask_connections_to_rescan' => true, 'entries' => $entries, 'prune_roots' => [$this->series . '/Show A (2020)', $this->series . '/Show B (2021)']];
+        $this->startRun();
+        $this->db()->exec('UPDATE jobs SET has_plan = 1 WHERE id = ' . self::JOB);
+        $statement = $this->db()->prepare('INSERT INTO job_inputs (job_id, plan_json) VALUES (' . self::JOB . ', :plan)');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':plan', \App\Core\Utils\Json::encodeValue($plan), SQLITE3_TEXT);
+        self::assertNotFalse($statement->execute());
+        self::assertTrue($this->service(\App\Tasks\System\StoppedMoveTitles::class)->open(self::JOB)->isSuccess());
+        mkdir($new . '/Show A (2020)/Season 01', 0777, true);
+        rename($this->series . '/Show A (2020)/Season 01/Show A - S01E01.mkv', $new . '/Show A (2020)/Season 01/Show A - S01E01.mkv');
+        rename($this->series . '/Show A (2020)/Season 01/Show A - S01E02.mkv', $new . '/Show A (2020)/Season 01/Show A - S01E02.mkv');
+        clearstatcache();
+
+        $this->end('canceled');
+        $this->end('canceled');
+
+        self::assertSame([[['kind' => 'folder', 'oldPath' => $this->series . '/Show A (2020)', 'newPath' => $new . '/Show A (2020)']]], $this->toldManagers);
     }
 
     private function startRun(string $taskKey = 'move-files'): void

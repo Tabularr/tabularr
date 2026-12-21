@@ -2635,7 +2635,11 @@ files finds the titles that emptied in the window, and each of their last files 
 `idx_media_files_edge_live`, 0.012 ms a file on a copy of the live library. A scan that removed
 nothing in the window reads nothing else. Only a title the files did not settle asks its media
 manager, outside every write transaction, and a service that does not answer merges nothing, so a
-later scan in the window asks again. A merge is one write transaction of a few milliseconds.
+later scan in the window asks again. The merges go in write transactions of at most a quarter of a
+second, each title in a savepoint of its own, and other writers write between two of them, as
+[A title whose folder moved merges by itself](MEDIA_IDENTITY.md#a-title-whose-folder-moved-merges-by-itself)
+says. On a private data root, 2,000 titles merged into one folder in 12 s and 20,000 in 4 minutes,
+and another writer that wrote every quarter of a second never waited a second meanwhile.
 
 ## A scan leaves a running move alone
 

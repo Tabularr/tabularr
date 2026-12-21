@@ -166,6 +166,42 @@ final class MediaIdentityRepositoryTest extends TestCase
         self::assertNotContains($apart, [$moved, $copy], 'A line whose file has other bytes takes a line of its own.');
     }
 
+    /**
+     * A merged line finds the line of its copy by the bytes of its file, so an episode that holds
+     * many versions, as one does when many folders of one series merge into one title, is not read
+     * line by line for each line that joins it, which made each merge slower than the one before.
+     */
+    public function testAMergedLineFindsItsCopyWithoutNamingEveryVersionOfTheEpisode(): void
+    {
+        $main = $this->createMainDatabase();
+        $repo = new MediaIdentityRepository($main, self::createStub(LoggerInterface::class), new SqliteRunnerFactory());
+        $db = $main->getDb();
+        $titleId = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show'), $this->now));
+        $entryId = $repo->findOrCreateMediaEntry($titleId, $repo->findOrCreateMediaVolume($titleId, 1, $this->now), 2, $this->now);
+        self::assertNotNull($entryId);
+        for ($version = 1; $version <= 30; $version++) {
+            $line = self::assertSucceeded($repo->lineOf(FilePlace::entries($titleId, [$entryId]), $this->now, startsLine: true));
+            $this->insertFile($db, $line, $this->onDisk('Show - S01E02 - v' . $version . '.mkv'));
+            self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'5" . ($version % 10) . "', file_size = " . (100 + $version) . " WHERE media_item_id = {$line}"));
+        }
+        $moved = self::assertSucceeded($repo->lineOf(FilePlace::entries($titleId, [$entryId]), $this->now, startsLine: true));
+        $this->insertFile($db, $moved, $this->onDisk('Show - S01E02.mkv'));
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'01', file_size = 7 WHERE media_item_id = {$moved}"));
+        $oldTitle = self::assertSucceeded($repo->createTitle($this->titleMetadata('/lib/Show (2020)'), $this->now));
+        $oldEntry = $repo->findOrCreateMediaEntry($oldTitle, $repo->findOrCreateMediaVolume($oldTitle, 1, $this->now), 2, $this->now);
+        self::assertNotNull($oldEntry);
+        $old = self::assertSucceeded($repo->lineOf(FilePlace::entries($oldTitle, [$oldEntry]), $this->now));
+        $oldFile = $this->insertFile($db, $old, '/lib/Show (2020)/Season 01/Show - S01E02.mkv');
+        self::assertTrue($db->exec("UPDATE media_files SET edge_hash = X'01', file_size = 7, deleted_at = '{$this->now}', deleted_reason = 'moved' WHERE id = {$oldFile}"));
+
+        [$line, $statements] = $db->recordingStatements(fn(): Result => $repo->lineForMergedVersions(FilePlace::entries($titleId, [$entryId]), $old, $this->now));
+
+        self::assertSame($moved, self::assertSucceeded($line));
+        foreach ($statements as $sql) {
+            self::assertLessThan(10, preg_match_all('/:\w+/', $sql), 'A statement names every version of the episode: ' . $sql);
+        }
+    }
+
     /** A file under the test's own folder, written so a line holding it counts as live. */
     private function onDisk(string $name): string
     {
