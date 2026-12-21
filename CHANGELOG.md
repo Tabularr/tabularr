@@ -677,6 +677,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
+  it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
+  for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one
+  wait each, and the title folders it owes the media servers with one more, before the first of them
+  moves. A move of 51,791 files on a test machine took about 1,390 s instead of 2,240 to 2,720 s, and a
+  run that stops still leaves Undo and the records knowing every file it moved.
+
 - **Performance — Undo Move starts at once, however many files it brings back.** The Undo of Move
   Files and Import Files looked up every moved file before its run was queued, which kept the page
   waiting and the web server's memory growing with the files. The run now looks them up itself when
