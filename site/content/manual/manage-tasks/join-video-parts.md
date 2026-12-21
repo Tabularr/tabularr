@@ -160,7 +160,7 @@ A film in two AVI parts with subtitles:
 | `Film A (1999) - pt1.en.srt` and `Film A (1999) - pt2.en.srt` | `Film A (1999).en.srt`, where the line at 0:01 of part 2 is at 0:11 |
 | `Film A (1999) - pt1.nfo` | `Film A (1999).nfo` |
 
-The task monitor shows "Joined 2 parts into Film A (1999).mkv", and the *Parts* row names each part with where it starts and how long it runs.
+The task monitor shows "Joined 2 parts into Film A (1999).mkv", with ", waiting in *Staged Files*" after it while the joined file waits there, and the *Parts* row names each part with where it starts and how long it runs.
 
 A film in three Matroska parts, where part 1 has the chapters "Opening" and "Middle", part 2 has one chapter three seconds in, and part 3 has none, ends with these chapters:
 

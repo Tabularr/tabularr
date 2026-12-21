@@ -151,7 +151,7 @@ report is not an effect, and `DeferredResolutionBuffer` hands the report to
 | Staged Files changes view, `StagedChangesPresenter` | Yes | The report's tag rows, then the output's probe compared with the stored MediaInfo |
 | Task log line, `FileReport::toLogLine()` | For changed and would-change results | `AbstractBatchProcessor::reportLine()` logs the report as the file's one result line |
 | Media detail panel task history, `MediaHistoryPresenter` | Yes, while the run data lives | `FileHistoryRepository` reads the report from the run, and a change keeps its summary on its `media_file_events` row after that |
-| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md)'s own row and the staging run's row | Yes | `StagedDecisionReport` keeps the task's report and adds the decision |
+| [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md)'s own row and the staging run's row | Yes | `StagedDecisionReport` keeps the task's report and adds the decision, and leaves out the ", waiting in Staged Files" a split or a join says while it waits. The task monitor shows a rejected row through `StagedDecisionReport::shown()`, which adds ", and skipped on later runs" while the skip stands |
 | Dashboard and the run's closing sentence | No | They are counts from `TaskRunSummary` |
 | Events page | No | It holds warning and error log lines, which come from the `Result` messages |
 
