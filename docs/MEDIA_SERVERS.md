@@ -933,7 +933,7 @@ evidence is in the private `verify/plex-force-investigation-and-requests-2026-12
 
 | Server | Request | Sent when | Which it is | What the server did |
 |---|---|---|---|---|
-| Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, files a library scan found new or gone, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
+| Plex | `GET /library/sections/{key}/refresh?path={title folder}` | A move, rename, copy, change in place, or deletion of files, a move or rename a canceled or stopped run made and had not told, files a library scan found new or gone, new episode numbers, a follow-up read, Watch History put back, a `.plexmatch` file, and an NFO file for a title Plex does not list, each under Scan Requests | Library scan | Walked the 2 folders of the title folder and nothing else, whether Plex knew the folder or not. It refreshed no metadata, except of a show it never had, which it matched: 1 show, 2 match jobs, and an analysis of the 2 new files. |
 | Plex | `GET /library/sections/{key}/refresh?path={the folder a title left}` | Once, for a title folder that Tabularr renamed or moved whole, or asked Sonarr or Radarr to, and that is gone from the disk, where Plex lists every file it lists there at the title's new folder too. "The old path Plex kept" below gives each condition. | Library scan | Dropped the old path and changed nothing else: the show's and the episodes' rating keys, added dates, collections, and marks stayed, and none of the 80 other shows changed (Plex 1.43.6, lab guest 1572, 2026-12-20). |
 | Plex | `GET /library/sections/{key}/refresh` | Once at the end of a run: a deletion beside a copy under another location, or past 25 folders; once at the end of a run of Write NFO Files for the NFO files of movies directly in the section's own folder | Library scan | Walked 461 folders and skipped every one, in under a second. It refreshed no metadata. In a section of 150 movies on Plex NFO Movie it added a new loose movie with its NFO file's text and queued that movie alone. |
 | Plex | `GET /library/sections/{key}/refresh?path={the section's own folder}` | Once at the end of a run for each of a section's own folders that a changed file lies directly in, or that is the folder of a changed title, whether a task changed the file or a library scan found it new or gone | Library scan | In a section of one folder of 112 movies, walked 113 folders and skipped 112, added a new loose movie and matched it alone, and took a gone one away, in about 1 s, the same walk as a library scan of the whole section. In a section of two folders of 20 and 30 movies, walked 21 folders where a library scan of the whole section walked 52. A library scan whose path names the loose file itself walked that one path, added nothing, and took nothing away (Plex 1.43.6.11212, 2026-12-18). |
@@ -1366,8 +1366,33 @@ reader, which hold it for the end of a run.
   A file is written down before it moves and a request once it left, so what a process is killed in the
   middle of is asked for again. A scan asked for twice changes nothing. A server that does not answer
   what its requests are made from, as when the whole machine was stopped, is asked again every five
-  minutes for an hour. A request the server refuses is not sent again. The files of the title the run was stopped in are told to the clients that answer
-  `asksDifferentlyBesideACopy()`, which is Plex. Jellyfin and Emby are sent nothing for a stopped run.
+  minutes for an hour. A request the server refuses is not sent again. The files deleted in the title the run was stopped in are told to the clients that answer
+  `asksDifferentlyBesideACopy()`, which is Plex. Jellyfin and Emby are sent nothing for those deletions.
+- A run that moves or renames files, and asks connections to rescan, writes the title folder a file
+  leaves and the one it goes to in the same ledger before the move, as a `RemovalLedger::moving()` line,
+  and a `movesTold()` line once every request the run sent for either folder has left, so a run stopped
+  while the pacing holds a request back still owes the move. A `mediaManagersTold()` line follows once
+  the run has told Sonarr and Radarr of the move, before the media servers' requests. `MoveNotice` brings
+  every move of `FileTransfer` and every folder `MovedTitleFolder` moves whole to the ledger through
+  `RunFolderHold`, so each task that moves or renames files is covered. A task that knows where its files
+  go writes the title folders of a batch of files down before the first of them moves, as
+  `RemovalLedger::planned()` lines that list each file, with one sync of the ledger, and
+  `RemovalLedgerContents::withMovesMade()` leaves out a planned move none of whose files left its old
+  path, so a run killed before it reached a title asks nothing about that title. A run canceled or stopped before
+  it told a move leaves it owed, and `OwedScanDuty` sends each server the library scans the finished
+  run would have sent for it, made by the same client from the same folders: a library scan of each
+  title folder, of a library's own folder, or of the whole library past 25 folders, never a metadata
+  refresh and never `force=1`. Sonarr or Radarr is sent a `RescanSeries` or `RescanMovie` once for
+  each title a stopped run moved part of, a title whose old folder still holds a file, which keeps its
+  old path there: one of the folder its files left and one of the folder they went to, where a title
+  of theirs holds it. That is only for the moves Tabularr made itself and had not told Sonarr and
+  Radarr of, and not for those it asked Sonarr or Radarr to make. A title a stopped Move Files run moved
+  whole gets its new folder and its one rescan from `StoppedMoveTitles`, which the run takes back as
+  soon as it told Sonarr and Radarr itself. A title folder whose file records the run kept, which a
+  `recordsKept()` line names, gets its one rescan from Finish Stopped Renames, which asks for it
+  before it gives the records back. A run that asks no connection to rescan, or a dry
+  run, writes no move down. A run started again after a cancel sends the requests of the titles it
+  changes again, as any run does.
 - A rename that a stopped run left is finished by Finish Stopped Renames, or by a task that changes
   files and runs first. Once every file has its name, `LibraryChangeBroadcaster::afterStoppedMoves()`
   sends each media server one library scan of each folder the finish changed, as a finished rename

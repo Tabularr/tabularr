@@ -731,10 +731,11 @@ with no ID in one query per slice, about 70 ms. Only a candidate's folder is che
 ### A file that a task moved out of every library comes back as itself
 
 Move Files closes the row of a file it moves out of every library, with the reason `moved`, and keeps the
-row, its line, and its MediaInfo. `RenameUndoLauncher` finds that row by the file's old path and marks the
-file's entry in the plan as `returning`, so an undo takes the files that left every library and the files
-that are still listed in one run. The mark lets the launch name a file outside every library only for an
-undo whose new place for the file is in a library.
+row, its line, and its MediaInfo. The Undo Move run reads the moves at its start, in pages, through
+`MoveBackPlan`, which finds that row by the file's old path and marks the file's entry in the plan as
+`returning`, so an undo takes the files that left every library and the files that are still listed in one
+run. The mark lets the run take a file outside every library only for an undo whose new place for the file
+is in a library.
 
 The plan's word is not enough to take a file in. At the file's turn, `ReturningFiles::heldMtime()` compares
 its size and its edge hash with the closed row, and a file that differs is left where it is with the reason
@@ -756,11 +757,11 @@ the video are checked again through `SubtitleChecks::videoCameBack()`.
 
 A run that is canceled can end between the move of a file and the write of its row, so the file is back on
 the disk and the library does not list it. A library scan of its folder opens the row again, and so does the
-next Undo Move of the same run, because `RenameUndoLauncher` asks `StoppedMoveLibraryRows::follow()` about
+next Undo Move of the same run, because `MoveBackPlan` asks `StoppedMoveLibraryRows::follow()` about
 each file it finds back at its old path.
 
 A move can be canceled the same way after it took a file out of every library, or into another library,
-and before it wrote that down, so the library still lists the file at its old place. `RenameUndoLauncher`
+and before it wrote that down, so the library still lists the file at its old place. `MoveBackPlan`
 finds no row at the file's new place and asks `StoppedMoveLibraryRows::follow()` to have the row follow the
 file there first, which closes it as moved or moves it to the other library, so the Undo brings the file
 back under that row with the others.

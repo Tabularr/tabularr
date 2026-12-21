@@ -11,6 +11,7 @@ use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\ProcessState;
 use App\Tasks\Batch\Processors\BatchFileDiscoverer;
 use App\Tasks\Batch\Processors\BatchItemProcessor;
@@ -58,6 +59,42 @@ final class BatchProcessorDeferredFlushTest extends TestCase
         ])->run(1);
 
         self::assertSame(['batch', 'batch', 'batch', 'flush'], $order);
+    }
+
+    /**
+     * The run has a task that knows where its files go write their moves down before the first batch,
+     * and takes the moves its files did not make out again at its end, before the flush. A task that
+     * knows nothing ahead is asked for nothing.
+     */
+    public function testARunWritesTheMovesOfItsFilesDownAheadAndSettlesThemAtItsEnd(): void
+    {
+        $batches = [
+            ['paths' => ['/a'], 'mode' => 'single', 'label' => 'a', 'meta' => []],
+            ['paths' => ['/b'], 'mode' => 'single', 'label' => 'b', 'meta' => []],
+        ];
+        $order = [];
+        $itemProcessor = self::createStub(BatchItemProcessor::class);
+        $note = static function (string $what, array $paths) use (&$order): void {
+            $order[] = $what . ' ' . implode(',', array_filter($paths, is_string(...)));
+        };
+        $itemProcessor->method('writeMovesAhead')->willReturnCallback(static fn(array $paths) => $note('ahead', $paths));
+        $itemProcessor->method('processBatchPaths')->willReturnCallback(static fn(array $paths) => $note('batch', $paths));
+        $itemProcessor->method('settleMovesAhead')->willReturnCallback(function () use (&$order): void {
+            $order[] = 'settle';
+        });
+        $itemProcessor->method('flushDeferredResolutions')->willReturnCallback(function () use (&$order): void {
+            $order[] = 'flush';
+        });
+        $logger = self::createStub(LoggerInterface::class);
+        $config = self::createStub(\App\Config\Config::class);
+        $config->method('runOptions')->willReturn(self::createStub(RunOptions::class));
+
+        $this->makeProcessor($itemProcessor, $batches, new AheadFlushFixtureProcessor($config, $logger, new \App\Core\Utils\ResultHandler($logger)))->run(1);
+        self::assertSame(['ahead /a,/b', 'batch /a', 'batch /b', 'settle', 'flush'], $order);
+
+        $order = [];
+        $this->makeProcessor($itemProcessor, $batches)->run(1);
+        self::assertSame(['batch /a', 'batch /b', 'settle', 'flush'], $order);
     }
 
     public function testRunStillFlushesWhenABatchThrows(): void
@@ -175,5 +212,15 @@ final class BatchProcessorDeferredFlushTest extends TestCase
             $broadcaster ?? self::createStub(LibraryChangeBroadcaster::class),
             self::createStub(\App\Tasks\Batch\Processors\StoppedSidecarMoves::class),
         );
+    }
+}
+
+/** A task that knows where its files go, and works on none. */
+#[\App\Tasks\Contracts\Task(key: 'fixture-ahead-flush', label: 'Ahead Flush', writesFiles: false, mutatesFiles: false)]
+final class AheadFlushFixtureProcessor extends \App\Tasks\Batch\Processors\AbstractBatchProcessor implements WritesMovesAheadInterface
+{
+    public function processItem(\App\MediaProcessing\Pipeline\Models\TaskRunFile $taskRunFile): \App\Core\Models\Result
+    {
+        return \App\Core\Models\Result::noOp();
     }
 }

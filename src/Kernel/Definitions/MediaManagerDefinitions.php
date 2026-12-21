@@ -133,7 +133,8 @@ final class MediaManagerDefinitions
                 ),
             ),
             \App\MediaManager\FileRecords\KeptFileRecords::class => autowire()
-                ->constructorParameter('journal', get(\App\Tasks\User\Rename\RenamedFileRecordsOfRuns::class)),
+                ->constructorParameter('journal', get(\App\Tasks\User\Rename\RenamedFileRecordsOfRuns::class))
+                ->constructorParameter('notifier', get(\App\MediaServer\Notify\MediaServerNotifier::class)),
             MediaManagerFileRecordPorts::class => factory(
                 static fn(Container $container): MediaManagerFileRecordPorts => new MediaManagerFileRecordPorts(
                     self::keyed($container, MediaManagerFileRecords::class),
