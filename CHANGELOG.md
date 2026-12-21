@@ -685,6 +685,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** After
+  `apt remove`, `dnf remove`, `zypper remove`, or `pacman -R`, the message names
+  `sudo bash /var/lib/tabularr-removed/delete-data-root.sh` in place of `sudo rm -r /var/lib/tabularr`,
+  which deleted the whole folder. The command deletes your library database, settings, logs, backups,
+  and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
+  `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+- **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
+  removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
+  backups too, as it always did.
+- **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
+  docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
+
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
   five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
   such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
@@ -1498,6 +1510,14 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
+  uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
+  waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
+- **Deploy — The Windows uninstaller's last message says what happened to your data.** It said that
+  your data was still in `C:\ProgramData\Tabularr` "unless you chose to delete them", also after you
+  deleted it. Now its message says only that Tabularr was removed, and the message right after it says
+  that your data was deleted, lists what it kept, or says where the data you kept is.
 
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task

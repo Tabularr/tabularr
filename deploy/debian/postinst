@@ -217,6 +217,12 @@ case "$1" in
 configure | abort-upgrade) rm -rf /run/tabularr-put-back ;;
 esac
 
+# The copy of the deletion script that an earlier removal left, which belongs to no install that
+# is there, so a later removal makes its own.
+case "$1" in
+configure | abort-remove) rm -rf /var/lib/tabularr-removed ;;
+esac
+
 case "$1" in
 configure) ;;
 triggered)

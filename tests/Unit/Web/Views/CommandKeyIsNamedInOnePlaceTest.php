@@ -12,7 +12,8 @@ use Symfony\Component\Finder\Finder;
 
 /**
  * A text that names the Ctrl key takes it from `CommandKey`, or from `commandKey()` in a script,
- * because a person on a Mac holds Cmd and a Ctrl written into the text is wrong there.
+ * because a person on a Mac holds Cmd and a Ctrl written into the text is wrong there. A click with
+ * a key held is written with a plus sign, as "Ctrl+click".
  *
  * The rule is CODING_STANDARDS "The key a command is held with".
  */
@@ -55,10 +56,42 @@ final class CommandKeyIsNamedInOnePlaceTest extends TestCase
         self::assertSame([], $found, 'These texts write Ctrl or Cmd themselves. Take it from CommandKey::current() in PHP and from commandKey() in a script.');
     }
 
+    /**
+     * A click with a key held is written with a plus sign, as "Ctrl+click" and "Shift+click", as a
+     * chord is, in a text of a view or a script and in the docs and the manual, because one text
+     * that writes "Ctrl-click" beside another that writes "Ctrl+click" reads as two different
+     * actions.
+     */
+    public function testAClickWithAKeyIsWrittenWithAPlusSign(): void
+    {
+        $keyClick = '/(?:\b(?:Ctrl|Cmd|Command|Control|Shift|Alt|Option|Meta)|>|\})-click/i';
+        $found = [];
+        $code = (new Finder())->files()->in([self::REPOSITORY . '/src/Web', self::REPOSITORY . '/web/assets/js/app'])->name(['*.php', '*.js']);
+        $docs = (new Finder())->files()->in([self::REPOSITORY . '/docs', self::REPOSITORY . '/site/content'])->name('*.md');
+        $read = 0;
+        foreach ([...$code, ...$docs] as $file) {
+            $read++;
+            $contents = $file->getContents();
+            $texts = match ($file->getExtension()) {
+                'php' => self::textsOfPhp($contents),
+                'js' => self::withoutComments($contents),
+                default => $contents,
+            };
+            foreach (explode("\n", $texts) as $index => $line) {
+                if (preg_match($keyClick, $line) === 1) {
+                    $found[] = str_replace('\\', '/', $file->getRelativePathname()) . ':' . ($index + 1);
+                }
+            }
+        }
+
+        self::assertGreaterThan(1000, $read);
+        self::assertSame([], $found, 'These texts write a click with a key with a hyphen. Write it with a plus sign, as Ctrl+click.');
+    }
+
     /** @return iterable<string, array{string, string, list<int>}> */
     public static function sources(): iterable
     {
-        yield 'a text of a view' => ['php', "<p>Hello</p>\n<p>Ctrl-click a row.</p>", [2]];
+        yield 'a text of a view' => ['php', "<p>Hello</p>\n<p>Ctrl+click a row.</p>", [2]];
         yield 'a string in PHP' => ['php', "<?php\n\$a = 'Undo (Ctrl+Z)';", [2]];
         yield 'the name assistive technology reads' => ['php', '<button aria-keyshortcuts="Control+Z">', [1]];
         yield 'the key of a Mac' => ['php', '<p>Press Cmd+Z.</p>', [1]];

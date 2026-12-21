@@ -31,6 +31,7 @@ final class SilentInstallerDialogTest extends TestCase
         'ReportPortHeld' => 'it shows the dialog only when the wizard is not silent',
         'ShowPortHeldForm' => 'OfferPortHeldDialog calls it, which ReportPortHeld calls only when the wizard is not silent',
         'InitializeUninstallProgressForm' => 'its UninstallSilent branch returns before the question',
+        'CurUninstallStepChanged' => 'its UninstallSilent branch returns before the message at the end, and a silent run never checks the delete box',
         'ConfirmServiceReach' => 'NextButtonClick calls it from the shape page only when the wizard is not silent',
         'NextButtonClick' => 'it shows the folder refusal only when the wizard is not silent, and a silent run meets the refusal in StopAndPrepare',
     ];
@@ -149,9 +150,14 @@ final class SilentInstallerDialogTest extends TestCase
             'A silent uninstall reaches the delete-data page again, and with it the dialog in CurUninstallStepChanged.',
         );
         self::assertMatchesRegularExpression(
-            '/begin\s+if not UninstallDeleteData then\s+Exit;.*ShowLeftData\(/s',
+            '/if \(CurUninstallStep <> usDone\) or UninstallSilent then\s+Exit;\s+if not UninstallDeleteData then\s+MsgBox\(.*\belse\s+ShowLeftData\(/s',
             $routines['CurUninstallStepChanged'],
-            'CurUninstallStepChanged shows what is left outside the user-checked delete branch.',
+            'CurUninstallStepChanged shows its message at the end on a silent uninstall, or what is left outside the user-checked delete branch.',
+        );
+        self::assertSame(
+            0,
+            preg_match_all('/(?<![A-Za-z])MsgBox\(|ShowLeftData\(/', explode('or UninstallSilent then', $routines['CurUninstallStepChanged'], 2)[0]),
+            'CurUninstallStepChanged shows a dialog before its UninstallSilent branch returns.',
         );
         self::assertMatchesRegularExpression(
             '/if DeleteData then\s+begin.*ShowLeftData\(/s',
