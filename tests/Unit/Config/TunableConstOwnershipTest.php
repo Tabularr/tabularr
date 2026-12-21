@@ -79,6 +79,18 @@ final class TunableConstOwnershipTest extends TestCase
  */
     private const array ALLOWLIST = [
         // STAYS (permanent)
+        'Library/Scanner/Progress/MediaInfoStep.php::COST_WORKERS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which the scan step that spends it declares, because a person does not change a measurement and a new scan step touches only itself.',
+        'Connections/Registry/ConnectionScanWeights.php::DEFAULT_HELD_ALBUM_MICROSECONDS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which a connection type that measures none of its own gets, declared where a type\'s scan costs are, because a person does not change a measurement and the scan steps that read it may not be named from the foundation layer.',
+        'Connections/Registry/ConnectionScanWeights.php::DEFAULT_TITLE_MICROSECONDS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which a connection type that measures none of its own gets, declared where a type\'s scan costs are, because a person does not change a measurement and the scan steps that read it may not be named from the foundation layer.',
+        'Connections/Registry/ConnectionScanWeights.php::DEFAULT_OWED_READ_MICROSECONDS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which a connection type that measures none of its own gets, declared where a type\'s scan costs are, because a person does not change a measurement and the scan steps that read it may not be named from the foundation layer.',
+        'Connections/Registry/ConnectionScanWeights.php::DEFAULT_FORCED_TITLE_MICROSECONDS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which a connection type that measures none of its own gets, declared where a type\'s scan costs are, because a person does not change a measurement and the scan steps that read it may not be named from the foundation layer.',
+        'Connections/Registry/ConnectionScanWeights.php::DEFAULT_SERIES_TITLE_MICROSECONDS'
+            => 'STAY: a cost the scan\'s progress bar was measured to take, which a connection type that measures none of its own gets, declared where a type\'s scan costs are, because a person does not change a measurement and the scan steps that read it may not be named from the foundation layer.',
         'Tasks/AudioTracks/AbstractAddAudioTrackTask.php::DEFAULT_EVERY_LANGUAGE'
             => 'STAY: tier-3 feeder, the default of an option both Add Stereo AAC Track and Add AC3 Track from DTS or TrueHD declare in #[Task(defaults)], held on their shared base so the two cannot differ.',
         'Library/Files/ReleaseSampleRule.php::DEFAULT_LONGEST_SAMPLE_MINUTES'

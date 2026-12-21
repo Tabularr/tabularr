@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Scanner;
 
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -122,7 +124,7 @@ final class ScanProgressReporterSlicedFirstScanReplayTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel(8),
+            new ScanStepCatalog(new MediaInfoReadCosts(8)),
         );
         $reporter = $this->reporter;
         self::assertSame(13, $reporter->plan()->phaseCount(), 'Production\'s scan ran 13 steps.');
@@ -205,10 +207,10 @@ final class ScanProgressReporterSlicedFirstScanReplayTest extends TestCase
         foreach ($lanes as $lane) {
             $reporter->holdLaneAt($lane, self::OTHER_TITLES / (self::OTHER_TITLES + self::HELD_ALBUMS), self::HELD_ALBUMS);
         }
-        $reporter->sizeServerLanes(self::OTHER_TITLES);
+        MediaInfoStep::in($reporter)?->sizeServerLanes(self::OTHER_TITLES);
         $audio = array_sum(array_column($mediaInfo, 0));
         $other = array_sum(array_column($mediaInfo, 1));
-        $reporter->sizeMediaInfo($audio, $other);
+        MediaInfoStep::in($reporter)?->size($audio, $other);
 
         $read = 0;
         $groupStart = $this->clock->now;

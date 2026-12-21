@@ -1507,6 +1507,39 @@ disagrees.
   only the start of Sonarr's names another episode, and a placeholder such as "Episode 3" on either
   side says only a number, so neither shows the file right.
 
+### A file named by its air date
+
+A daily series' file is often named by the day its episode aired, as `Show - 2024-03-06 - Title.mkv`,
+where another file holds its season and episode number. A library scan reads no episode from a date, so
+the scan puts such a file on no episode. In a series Sonarr manages, Sonarr's read puts it on the episode
+Sonarr has it on, as [A file Sonarr manages](#a-file-sonarr-manages) says. In any other series,
+`AirDateFilePlacer` puts it on the episode its date names in the order Tabularr numbers the series by,
+[The order Tabularr numbers a series by](#the-order-tabularr-numbers-a-series-by), TMDB's or TheTVDB's,
+whichever order that is, so the file takes that episode's season and number in it, and in an absolute
+order its absolute number too. A file whose name also holds a season and an episode number goes by its
+number, and a series or a file that a media manager in use lists is left to that manager.
+
+- `EpisodeMapBuilder::rebuild()` runs the placer over its series before it reads their files, so every
+  library scan and every fetch of a provider's episodes places the files it brings, and Rebuild Episode
+  Matches places those of every series once after an update, because the update raised
+  `EpisodeMapBuilder::VERSION`. It sends no request and reads only stored episodes, so a series whose
+  episodes were not fetched yet keeps the file on no episode until they are.
+- Where one episode of the order aired on that date, the file stands on it, and its match is sure by the
+  date and the number it took from it, `EpisodeMatchRun::dateOfName()`.
+- Where two or more episodes share the date, the episode title after the date chooses when it names one
+  of them alone. Otherwise the file stands on the first of them, numbered seasons before specials, that
+  holds no video and that no other file of the same placing took, so two files of one day stand on two
+  episodes. The number such a file took is no proof, so its match is a review whatever the date and the
+  neighbors say, the episode it stands on is the one offered, and a person chooses its episode in Choose
+  Episodes. Until then the episode takes no text of the provider, because a review joins the provider's
+  text only where the number is a proof, so Rename from Template skips the file with "Air date is missing".
+- A date on which the order lists no episode leaves the file on no episode, and Episode Matching lists it
+  under No Episode Number.
+- The file moves as Reorder Files moves one, `RenumberedItems::place()`: its line takes the episode, its
+  side files go along, and what the NFO file beside it says is joined to the episode, `VideoNfoRejoin`.
+  The file stays on that episode when the order or the provider changes later, as any placed file does,
+  and the episode map then judges it on the new order.
+
 ## How the files fit an order
 
 `metadataprovider_episode_orders` holds each order TMDB and TVDB offer for a series, one row per

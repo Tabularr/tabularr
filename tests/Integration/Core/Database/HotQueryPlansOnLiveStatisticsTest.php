@@ -30,6 +30,7 @@ use App\MediaServer\Plexmatch\PlexmatchNoLineRepository;
 use App\MediaServer\Plexmatch\PlexmatchRepository;
 use App\MediaServer\Repositories\MediaServerTitleRepository;
 use App\MediaTable\Fields\MediaTableMetadata;
+use App\MetadataProvider\EpisodeMap\AirDateFilePlacer;
 use App\Nfo\Source\NfoSource;
 use App\Web\Models\MediaQueryState;
 use App\Web\Query\FolderGroupQueryBuilder;
@@ -670,6 +671,39 @@ final class HotQueryPlansOnLiveStatisticsTest extends TestCase
         self::assertStringContainsString('SEARCH media_entry_item_spans USING INDEX idx_media_entry_item_spans_item (media_item_id=?)', $plan);
         self::assertStringContainsString('SEARCH media_entry_item_spans USING INDEX idx_media_entry_item_spans_entry (media_entry_id=?)', $plan);
         self::assertDoesNotMatchRegularExpression('/SCAN (media_entry_items|media_entry_item_spans|f)\b/', $plan, $plan);
+    }
+
+    /**
+     * A merge that a person's answer starts, on Metadata Matches or a title page, places the files of
+     * its series named by an air date, AirDateFilePlacer. Its reads, those of AirDateFileRepository,
+     * and of NfoFileRepository and NfoJoin for the NFO file beside a placed video, seek the series, its
+     * files, and the provider's episodes by their keys, whatever the size of the library.
+     */
+    public function testThePlacingOfAFileNamedByItsAirDateSeeksItsSeries(): void
+    {
+        $db = $this->appDb();
+        $now = "'2026-12-21 10:00:00'";
+        foreach ([
+            "INSERT INTO connections (id, config_key, name, type) VALUES (5, 'tmdb-1', 'TMDB', 'themoviedb')",
+            "INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (1, 'Show', '/tv/Show', 'series', {$now}, {$now})",
+            "INSERT INTO media_items (id, media_title_id, part_number, kind, created_at, updated_at) VALUES (10, 1, 1, 'media', {$now}, {$now})",
+            "INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (100, 10, '/tv/Show/Show - 2024-03-06.mkv', 'Show - 2024-03-06.mkv', 'mkv', 1, 1, {$now})",
+            "INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, state_kind, read_owed, created_at, updated_at) VALUES (1, '/tv/Show/Show - 2024-03-06.nfo', 'episode', 1, 1, 1, 'read', 0, {$now}, {$now})",
+            "INSERT INTO metadataprovider_titles (id, media_title_id, connection_id, service, provider_id, tmdb_id, match_kind, fetched_at, episodes_fetched_at, episode_order, created_at, updated_at) VALUES (1, 1, 5, 'themoviedb', '7', 7, 'search', {$now}, {$now}, 'aired', {$now}, {$now})",
+            "INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, provider_id, name, air_date, fetched_at, created_at, updated_at) VALUES (1, 5, 'themoviedb', 1, 1, 'a', 'One', '2024-03-05', {$now}, {$now}, {$now}), (1, 5, 'themoviedb', 1, 2, 'b', 'Two', '2024-03-06', {$now}, {$now}, {$now}), (1, 5, 'themoviedb', 1, 3, 'c', 'Three', '2024-03-06', {$now}, {$now}, {$now})",
+        ] as $sql) {
+            self::assertTrue($db->exec($sql), $db->lastErrorMsg() . ' in ' . $sql);
+        }
+        $placer = $this->service(AirDateFilePlacer::class);
+
+        $plans = $this->plansOfWhatRuns(static fn(): bool => $placer->place([1])->getValue() === 1);
+
+        self::assertStringContainsString('SEARCH mi USING', $this->naming($plans, 'media_items'));
+        self::assertStringContainsString('SEARCH e USING', $this->naming($plans, 'metadataprovider_entries'));
+        self::assertStringContainsString('USING', $this->naming($plans, 'nfo_files'));
+        foreach ($plans as $sql => $plan) {
+            self::assertDoesNotMatchRegularExpression('/SCAN (media_files|media_items|media_entries|media_entry_items|metadataprovider_entries|nfo_files|nfo_entries|mf|mi|e|mei)\b(?! USING)/', $plan, $sql . "\n" . $plan);
+        }
     }
 
     private function planOf(BuiltQuery $query): string
