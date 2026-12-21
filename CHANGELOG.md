@@ -1483,11 +1483,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- **Tasks — A canceled run keeps the result of every file it finished.** A run canceled from its
-  page or the command line, or stopped when its worker or the machine stopped, now shows each file it
-  finished with that file's own result, the file it was working on as "Canceled while the run was
-  working on it", and the files it never reached as "Not reached before the run was canceled", and
-  its counts add up to its files. A finished file of a run that checks files quickly, such as Check
+- **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled, or
+  stopped when its worker or the machine stopped, now shows each file it finished with that file's own
+  result. A canceled run shows the file it was working on as "Canceled while the run was working on
+  it" and the files it never reached as "Not reached before the run was canceled", and its counts add
+  up to its files. A finished file of a run that checks files quickly, such as Check
   Video Integrity, read "Not reached before the run was canceled" before. Runs from before the update
   read as they did.
 - **Tasks — Staged Files stays quick while a fast run stages files.** Each time a run stages,

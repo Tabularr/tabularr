@@ -41,6 +41,6 @@ final class StagedOutputsChangedEventTest extends TestCase
         $payload = (new StagedOutputsChangedEvent(5, [41, 40]))->toArray();
 
         self::assertSame(['version', 'event_type', 'count', 'ids'], array_keys($payload));
-        self::assertSame([41, 40], $payload['ids']);
+        self::assertSame([41, 40], $payload['ids'] ?? null);
     }
 }
