@@ -690,6 +690,7 @@ final class MediaLocationMoverTest extends TestCase
             (new \Tests\Support\TitleTagStackFactory($this->main, $this->logger, $factory, $transaction))->changes,
             new \App\Library\TitleHistory\TitleHistory($this->main, $this->logger, $factory),
             $this->logger,
+            new \App\Core\Database\WriteLockTurns(new \App\Core\Utils\SystemMonotonicClock()),
         );
     }
 
