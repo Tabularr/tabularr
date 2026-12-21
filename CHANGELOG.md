@@ -677,6 +677,29 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl
+  key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
+  click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
+  the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
+  a person on a Mac about the keys of the browsers there. Move to Trash also has Ctrl+Backspace,
+  which is Cmd+Delete on a Mac, as in the Finder, and a menu on a Mac names the key held with Cmd,
+  such as Cmd+R for Reload. Redo in the Edit step of Edit Subtitles is Cmd+Shift+Z on a Mac, as in
+  the Mac's own apps, and Ctrl+Y elsewhere.
+- **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
+  stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
+  goes on with what is already here, and the tool's line says how much that is. Before, it started
+  from the first byte. The whole file is still checked against the hash Tabularr knows before
+  anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
+  Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
+  stands still for a minute still ends.
+- **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
+  opened a window, also when you started it from another computer. Now a window opens only if one was
+  open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
+  the app while its server ran on. If the new server does not start, a window opens and says why.
+- **Settings — A Mac says how much memory Tabularr uses.** Settings → Status and the log give
+  the memory of the web server and of the background runner as the physical footprint, the figure
+  Activity Monitor shows. The background runner also starts again when it holds memory that PHP's own
+  count leaves out, as it does on Linux and Windows.
 - **Tasks — On a server with little memory, the tasks that run in the background wait while another
   task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
   Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
@@ -1445,6 +1468,22 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
+  on another computer, did nothing on a Mac, where Option types another character, and could not be
+  recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
+  Subtitles, where only Ctrl did, which macOS uses to move between its desktops.
+- **UI — Save in the Edit step of Edit Subtitles works at the first click.** A cue you typed in and
+  did not leave was not saved by a click on Save, which stayed dimmed and then moved, so it took a
+  second click. The step now counts what you type at once, so Save is ready where it stands, Ctrl+S
+  saves from the box you type in, and leaving the step or closing the dialog asks about it. Undo
+  still takes back everything typed in a box at once, not one letter.
+- **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
+  another account on the Mac installed Tabularr, the update works, but this account cannot delete
+  the old version, which stays in a hidden folder. Last Update on Settings → Status now says where
+  that folder is and how to delete it, until it is gone.
+- **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
+  space the update needs and the space that is free, also when it fills up during the download, and a
+  folder this account may not write to is named with what you can do about it.
 - **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
   file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
   Sonarr and Radarr made the new file a record of their own at their next library scan, and its

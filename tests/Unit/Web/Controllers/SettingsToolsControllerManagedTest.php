@@ -110,7 +110,7 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'state' => $current ? 'up-to-date' : ($version === null ? 'not-installed' : 'update-available'),
                 'actionLabel' => $current ? 'Installed' : ($version === null ? 'Install' : 'Update'),
                 'actionable' => !$current, 'installedVersion' => $version ?? '', 'availableVersion' => $download->version,
-                'size' => (new ByteFormatter())->format($download->totalBytes()), 'runnable' => $runnable,
+                'size' => (new ByteFormatter())->format($download->totalBytes()), 'downloaded' => '', 'runnable' => $runnable,
                 'resolvedPath' => $firstPath === '' ? '' : str_replace('/', DIRECTORY_SEPARATOR, $firstPath), 'missing' => $runnable ? '' : implode(', ', array_map(static fn(\App\Core\Process\ExternalTool $tool): string => $tool->label(), $package->tools())), 'empty' => [],
                 'providedBySystem' => !$current && $index === 0, 'runsManagedCopy' => false, 'version' => '', 'homepageUrl' => $package->homepageUrl(),
                 'optional' => !$package->isMediaTool(), 'optionalPurpose' => $package->optionalPurpose(),
@@ -129,6 +129,27 @@ final class SettingsToolsControllerManagedTest extends TestCase
                 'anythingMissing' => !$current, 'emptyPrograms' => [], 'reinstallInstruction' => null]],
             200, 'partials/settings-managed-tools.php',
         ], [[$template, $data], $response->getStatusCode(), $response->getBody()]);
+    }
+
+    /** What an install that stopped left is counted over every file of the package, and over the models that are missing. */
+    public function testTheRowsSayHowMuchIsDownloadedAlready(): void
+    {
+        $model = (new ToolDownloadCatalog(HostPlatform::Windows, 'x86_64'))->for(ToolPackage::SpeechLanguageModel);
+        $language = (new OcrModelCatalog())->set(OcrModelSet::OtherLanguages)[0]->download();
+        mkdir(ManagedToolPaths::downloadsRoot(), 0o777, true);
+        file_put_contents(ManagedToolPaths::downloadsRoot() . '/speech_language_model-' . $model->files()[0]->sha256 . '.part', str_repeat('a', 2048));
+        file_put_contents(ManagedToolPaths::downloadsRoot() . '/speech_language_model-' . $model->files()[1]->sha256 . '.part', str_repeat('b', 1024));
+        file_put_contents(ManagedToolPaths::downloadsRoot() . '/tesseract-' . $language->sha256 . '.part', str_repeat('c', 1024));
+
+        $this->controller()->managedToolsPartial(new Request('GET', '/managed-tools'));
+        $data = $this->rendered[0][1];
+
+        self::assertIsArray($data['rows'] ?? null);
+        $downloaded = array_column($data['rows'], 'downloaded', 'package');
+        self::assertSame((new ByteFormatter())->format(3072), $downloaded['speech_language_model']);
+        self::assertSame('', $downloaded['ffmpeg']);
+        self::assertIsArray($data['ocrRows'] ?? null);
+        self::assertSame(['', (new ByteFormatter())->format(1024)], array_column($data['ocrRows'], 'downloaded'));
     }
 
     /**

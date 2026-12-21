@@ -9,6 +9,7 @@ use App\Core\Background\BackgroundDuty;
 use App\Core\Background\DutyThatRecyclesTheRunner;
 use App\Core\Background\DutyWithBacklog;
 use App\Core\Diagnostics\Kernel32ProcessTable;
+use App\Core\Diagnostics\MemoryMetric;
 use App\Core\Diagnostics\MemoryReclaimer;
 use App\Core\Diagnostics\MemoryReclaimResult;
 use App\Core\Diagnostics\ProcessMemoryReader;
@@ -123,20 +124,21 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
 
     /**
      * Which measure of its own memory the runner reads, fixed by its first look: its anonymous
-     * mappings, its private memory, or its PHP heap, the MEASURE_ constants.
+     * mappings, its private memory, its physical footprint, or its PHP heap, the MEASURE_ constants.
      */
     private ?string $measure = null;
 
     private const string MEASURE_MAPPINGS = 'mappings';
     private const string MEASURE_PRIVATE = 'private';
+    private const string MEASURE_FOOTPRINT = 'footprint';
     private const string MEASURE_HEAP = 'heap';
 
     /**
      * @param list<DutyWithBacklog> $dutiesWithBacklog The runner's duties that work in its own process.
      * @param ProcessMemoryReader $processMemory Reads the runner's anonymous memory where
-     *        `/proc/self/smaps` can be read.
+     *        `/proc/self/smaps` can be read, and its physical footprint on macOS.
      * @param ?\Closure(): int $heapBytes The PHP heap the process holds, `memory_get_usage(true)`
-     *        by default, read where neither the mappings nor the private memory can be. A test
+     *        by default, read where none of the other measures can be. A test
      *        passes its own, because a test process's heap says nothing.
      * @param ?\Closure(): ?int $privateBytes The private memory the process has committed,
      *        {@see Kernel32ProcessTable::ownPrivateBytes()} by default, which answers on Windows
@@ -347,8 +349,9 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
      * space, read from `/proc/self/smaps` without the program text it shares with the server,
      * whose share moves a few MB each time a task worker starts or ends. On Windows it is the
      * private memory the process has committed, which holds the same allocations, read through
-     * kernel32. Where neither can be read, on macOS, it is the PHP heap, `memory_get_usage(true)`,
-     * which misses what SQLite and the other libraries allocate. A runner reads the same measure
+     * kernel32. On macOS it is the physical footprint, which leaves the program text out too. Where
+     * none of these can be read, as on a system that refuses FFI, it is the PHP heap,
+     * `memory_get_usage(true)`, which misses what SQLite and the other libraries allocate. A runner reads the same measure
      * at its first look and after, because the first answer fixes which one, and a later look
      * that cannot read it compares the starting figure with itself, so it never restarts on a
      * figure it did not read.
@@ -369,6 +372,14 @@ final class RunnerMemoryReleaseDuty implements BackgroundDuty, DutyThatRecyclesT
                 $this->measure = self::MEASURE_PRIVATE;
 
                 return $private;
+            }
+        }
+        if ($this->measure === null || $this->measure === self::MEASURE_FOOTPRINT) {
+            $reading = $this->processMemory->readSelf();
+            if ($reading !== null && $reading['metric'] === MemoryMetric::Footprint) {
+                $this->measure = self::MEASURE_FOOTPRINT;
+
+                return $reading['bytes'];
             }
         }
         if ($this->measure !== null && $this->measure !== self::MEASURE_HEAP) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Utils\Cast;
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpTip;
 use App\Web\Presenters\Badge;
@@ -70,7 +71,7 @@ $stepList = static function (string $field, array $options, string $label, bool 
         </div>
     <?php endif; ?>
     <?php if (HelpTipCallout::of($helpTipCallout ?? null)->shows(HelpTip::SubtitlesUploadSelect)): ?>
-        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, extra: 'sm-upload-hint', tip: HelpTip::SubtitlesUploadSelect) ?><span>Ctrl-click or Shift-click selects several rows.</span><?= Callout::close() ?>
+        <?= Callout::open(CalloutTone::Guide, Icon::Guide, small: true, extra: 'sm-upload-hint', tip: HelpTip::SubtitlesUploadSelect) ?><span><?= ViewEscape::escape(CommandKey::current()->label()) ?>-click or Shift-click selects several rows.</span><?= Callout::close() ?>
     <?php endif; ?>
 </div>
 <?php endif; ?>

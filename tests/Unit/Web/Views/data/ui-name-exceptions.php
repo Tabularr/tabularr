@@ -20,6 +20,11 @@ declare(strict_types=1);
  */
 return [
     [
+        'name' => 'Delete',
+        'sentence' => 'A Mac calls Backspace its Delete key, so Ctrl+Backspace is Cmd+Delete there.',
+        'why' => "Delete is the name of a key on a Mac's keyboard there, not the Delete button of Tabularr.",
+    ],
+    [
         'name' => 'Episodes',
         'sentence' => "or Sonarr's own way: Manage Episodes on the series in Sonarr",
         'why' => "Manage Episodes is Sonarr's own screen, which the manual writes plain because it is no control of Tabularr's.",

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Web\Config;
 
 use App\Core\Utils\TitleCase;
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardChord;
 use App\Web\Config\KeyboardShortcut;
 use App\Web\Config\KeyboardShortcutGroup;
@@ -31,7 +32,7 @@ final class KeyboardShortcutGroupTest extends TestCase
             foreach ($group->fixedKeys() as $fixed) {
                 self::assertSame(TitleCase::apply($fixed['label']), $fixed['label']);
                 self::assertStringEndsWith('This key cannot be changed.', $fixed['description']);
-                self::assertSame(['Esc'], KeyboardChord::keys($fixed['chords'][0] ?? ''));
+                self::assertSame(['Esc'], KeyboardChord::keys($fixed['chords'][0] ?? '', CommandKey::Ctrl));
             }
         }
     }

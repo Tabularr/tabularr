@@ -15,18 +15,18 @@ use App\Core\Models\Result;
 interface ToolDownloader
 {
     /**
-     * Download `$download` to `$destinationPath`.
+     * Downloads `$download` to `$destinationPath`, going on at the end of the file that is there.
      *
-     * Implementations write to the given path only on success. A partial transfer must not
-     * be left behind under that name, because the caller's next step is to hash it and a
-     * truncated file that hashes wrong reports a dropped connection confusingly.
+     * A server that does not go on with the file, or that offers another one, gives the whole file
+     * from its start. On a failure the file keeps what arrived, for the next call. The caller checks
+     * the size and the SHA-256 of the file, because nothing here trusts the bytes of an earlier try.
      *
      * `$onProgress` receives `(bytesReceived, bytesExpected)` so a long download can report
      * itself while it runs. It may be called very frequently, and throttling is the caller's
      * business.
      *
      * @param null|callable(int, int): void $onProgress
-     * @return Result<null>
+     * @return Result<bool|null> True when the file was continued rather than downloaded from its start.
      */
     public function download(ToolDownload $download, string $destinationPath, ?callable $onProgress = null): Result;
 }

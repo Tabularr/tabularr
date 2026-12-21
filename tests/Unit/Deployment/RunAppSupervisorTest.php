@@ -2200,6 +2200,23 @@ Content-Type: application/json
         self::assertSame([basename($app)], $this->appsIn(dirname($app)), $output);
     }
 
+    /**
+     * The app of another account of the Mac cannot be deleted by this one, so the log says that it
+     * is still there, and the start goes on.
+     */
+    public function testAnOldAppThatCannotBeDeletedIsNotSaidToBeDeleted(): void
+    {
+        [$copy, $app] = $this->macAppCopy();
+        mkdir($app . '/Contents/MacOS', 0o777, true);
+        $left = $this->hiddenApp('.Tabularr.app.old-4712', 'old');
+
+        $output = $this->runCopy($copy, 1, ['FAKE_NOT_MINE' => '.Tabularr.app.old-4712']);
+
+        self::assertDirectoryExists($left, $output);
+        self::assertStringContainsString('.Tabularr.app.old-4712, an earlier Tabularr.app that this account may not delete', $output);
+        self::assertStringNotContainsString('.Tabularr.app.old-4712, which a stopped update left', $output);
+    }
+
     public function testAnUpdateThatIsRunningKeepsItsFolders(): void
     {
         [$copy, $app] = $this->macAppCopy();
@@ -2527,8 +2544,9 @@ Content-Type: application/json
         $prefix = $mac
             ? 'echo $$ > "$TABULARR_DATA_DIR/supervisor.pid"; uname() { echo Darwin; }; '
                 . 'launchctl() { "$BASH" "$FAKE_LAUNCHCTL" "$@"; }; '
+                . 'rm() { [ -n "${FAKE_NOT_MINE:-}" ] && case "$*" in *"$FAKE_NOT_MINE"*) return 1 ;; esac; command rm "$@"; }; '
                 . 'stat() { cat "$3/.fake-id" 2>/dev/null; }; mdfind() { cat "${FAKE_MDFIND:-/nonexistent}" 2>/dev/null; }; '
-                . self::FAKE_CODESIGN . self::FAKE_PS . 'export -f uname launchctl stat mdfind codesign ps; '
+                . self::FAKE_CODESIGN . self::FAKE_PS . 'export -f uname launchctl rm stat mdfind codesign ps; '
             : '';
         $process = new Process(
             [$this->bash, '-c', $prefix . 'exec "$BASH" "$@"', $this->bash, ...$command],

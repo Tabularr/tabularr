@@ -7,9 +7,9 @@
  * Mirrors: web/assets/js/app/key-caps.js
  */
 
-import {describe, expect, it} from "vitest";
+import {afterEach, describe, expect, it} from "vitest";
 
-import {chordKeys, chordText, keyCapsElement} from "app/key-caps";
+import {ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement, namedChord} from "app/key-caps";
 
 describe("reading a chord", () => {
     it("labels the named keys a person reads differently", () => {
@@ -29,6 +29,47 @@ describe("reading a chord", () => {
     it("writes a chord out for a menu", () => {
         expect(chordText("Ctrl+PageUp")).toBe("Ctrl+Page Up");
         expect(chordText("ContextMenu")).toBe("Menu");
+    });
+});
+
+describe("the key of the computer the browser runs on", () => {
+    afterEach(() => {
+        delete document.documentElement.dataset.commandKey;
+    });
+
+    it("is the one the server wrote on the page, and Ctrl when it wrote none", () => {
+        expect(commandKey()).toBe("Ctrl");
+        expect(ariaCommandKey()).toBe("Control");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(commandKey()).toBe("Cmd");
+        expect(ariaCommandKey()).toBe("Meta");
+    });
+
+    it("is named in every chord but one a Mac keeps for itself", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(chordText("Ctrl+Shift+A")).toBe("Cmd+Shift+A");
+        expect(chordKeys("Ctrl++")).toEqual(["Cmd", "+"]);
+        expect(chordText("Ctrl+Space")).toBe("Ctrl+Space");
+        expect(chordText("F2")).toBe("F2");
+    });
+
+    it("names a Mac's delete keys as its keyboard does", () => {
+        expect(chordText("Ctrl+Backspace")).toBe("Ctrl+Backspace");
+        expect(chordText("Delete")).toBe("Del");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(chordKeys("Ctrl+Backspace")).toEqual(["Cmd", "Delete"]);
+        expect(chordText("Delete")).toBe("Fn+Delete");
+    });
+
+    it("names the key held with Cmd on a Mac, where a command has one, and the first key elsewhere", () => {
+        expect(namedChord(["Delete", "Ctrl+Backspace"])).toBe("Delete");
+        expect(namedChord(["F5", "Ctrl+R"])).toBe("F5");
+        expect(namedChord([])).toBe("");
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(namedChord(["Delete", "Ctrl+Backspace"])).toBe("Ctrl+Backspace");
+        expect(namedChord(["F5", "Ctrl+R"])).toBe("Ctrl+R");
+        expect(namedChord(["Space", "Ctrl+Space"])).toBe("Space");
+        expect(namedChord(["F2"])).toBe("F2");
     });
 });
 

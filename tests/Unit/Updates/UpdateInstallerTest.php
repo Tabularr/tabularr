@@ -165,6 +165,39 @@ final class UpdateInstallerTest extends TestCase
     }
 
     /**
+     * A disk that fills during the download is told in the words the Mac's update script has for
+     * one, with what is free once the part is gone. A write that fails with room on the disk keeps
+     * the transport's own words, because the cause is another one.
+     */
+    public function testADiskThatFillsDuringTheDownloadSaysHowMuchIsNeeded(): void
+    {
+        $this->httpClient->method('getToStream')->willReturnCallback(
+            /** @return array<string, mixed> */
+            static function (string $url, mixed $sink): array {
+                self::assertIsResource($sink);
+                fwrite($sink, str_repeat('x', 1048576));
+
+                return ['ok' => false, 'status' => 200, 'body' => '', 'error' => 'Failure writing output to destination', 'errno' => CURLE_WRITE_ERROR, 'content_type' => ''];
+            },
+        );
+        $download = fn(float $free): string => (new UpdateInstaller(
+            $this->httpClient,
+            new SpyLogger(),
+            new HostPackageManager(HostDistribution::Debian, 'Debian GNU/Linux 13 (trixie)'),
+            new AdministratorToken(static fn(): ?bool => null),
+            freeSpace: static fn(string $folder): float => $free,
+        ))->download($this->release(), new ReleaseArtifact('https://example.test/setup.exe', str_repeat('a', 64), 214 * 1048576))->getMessage();
+
+        $folder = str_replace('\\', '/', $this->installer()->stagingDirectory());
+        self::assertSame(
+            "There is not enough free space in {$folder} for the update, so nothing was installed. It needs 214 MB, and 160 MB is free. Free up some space, and then install the update again.",
+            str_replace('\\', '/', $download(159 * 1048576)),
+        );
+        self::assertStringContainsString('Failure writing output to destination', $download(900 * 1048576));
+        self::assertSame([], $this->stagedFiles());
+    }
+
+    /**
      * A download that is sent on to an address that is not HTTPS is not followed, and the failure
      * says that in a sentence of its own, because cURL's text for it names a protocol and a redirect.
      */
@@ -405,7 +438,7 @@ final class UpdateInstallerTest extends TestCase
         $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
         self::assertSame(UpdateRoute::MacApp, $mac->route());
         self::assertSame(
-            NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr quits and opens again on the new version."),
+            NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr stops for a moment and starts again on the new version, and a window that was open opens again."),
             $mac->installSentence(),
         );
     }

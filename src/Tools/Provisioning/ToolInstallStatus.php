@@ -26,6 +26,7 @@ final readonly class ToolInstallStatus
      * @param bool $usesManagedCopy Whether any executable that runs is the copy this app installed.
      * @param list<string> $emptyTools Labels of the executables among `$missingTools` whose program
      *                                 is there and empty, as an antivirus leaves one it removed.
+     * @param int $downloadedBytes The bytes an install that stopped left, which the next one goes on from.
      */
     public function __construct(
         public ToolPackage $package,
@@ -37,6 +38,7 @@ final readonly class ToolInstallStatus
         public bool        $runsManagedCopy = false,
         public bool        $usesManagedCopy = false,
         public array       $emptyTools = [],
+        public int         $downloadedBytes = 0,
     ) {}
 
     public function state(): ToolInstallState

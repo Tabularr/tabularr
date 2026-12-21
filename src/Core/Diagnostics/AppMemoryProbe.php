@@ -185,6 +185,11 @@ final class AppMemoryProbe
      * understate the web tier by an order of magnitude. The arena is reported alongside it,
      * because that is what `memory_limit` governs.
      *
+     * On macOS the table, which is `ps`'s, only says which processes there are, and each one's
+     * figure is its physical footprint, because the resident size `ps` gives counts shared pages in
+     * full. A process whose footprint cannot be read, such as one that ended since, keeps the
+     * resident size, which drops the snapshot's metric to Rss.
+     *
      * A table that could not be read is not an app with no processes, so it falls back to the
      * arena-only snapshot whose metric says so. A table that does not contain this process,
      * because it exited the instant after it asked or PHP reported no pid, keeps the arena row
@@ -200,13 +205,14 @@ final class AppMemoryProbe
 
         $processes = [];
         foreach ($table as $pid => $row) {
+            $reading = $this->processMemoryReader->read($pid) ?? ['bytes' => $row['bytes'], 'metric' => MemoryMetric::Rss];
             if ($pid === $selfPid) {
                 $processes[] = new ProcessMemory(
                     $pid,
                     ProcessRole::Web,
                     '',
-                    $row['bytes'],
-                    MemoryMetric::Rss,
+                    $reading['bytes'],
+                    $reading['metric'],
                     $this->phpMemoryLimitBytes(),
                     memory_get_usage(true),
                     memory_get_peak_usage(true),
@@ -214,7 +220,7 @@ final class AppMemoryProbe
                 continue;
             }
 
-            $processes[] = $this->process($pid, $row['cmdline'], $binDir, $row['bytes'], MemoryMetric::Rss);
+            $processes[] = $this->process($pid, $row['cmdline'], $binDir, $reading['bytes'], $reading['metric']);
         }
 
         if (!array_key_exists($selfPid, $table)) {
