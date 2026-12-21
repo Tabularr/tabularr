@@ -90,6 +90,29 @@ final class ScheduledTaskLauncherTest extends TestCase
     }
 
     /** A System Schedules row is not a person's schedule, so its task runs whatever it answers. */
+    /**
+     * A run that waits for the end of the startup wait is queued now with its start that much
+     * later, and one with no wait starts as every schedule's run does.
+     */
+    public function testARunGivenAStartDelayIsQueuedToStartThatMuchLater(): void
+    {
+        $delays = [];
+        $this->taskHandler->method('launchDelayed')->willReturnCallback(function (array $input, int $delay) use (&$delays): Result {
+            $this->capturedInput = $input;
+            $delays[] = $delay;
+
+            return $this->launchOutcome;
+        });
+        $schedule = $this->schedule(taskKey: TaskKeys::scan('scan'), targetPaths: ['/media/series']);
+
+        self::assertSame(1, $this->launcher->launch($schedule, ScheduledTaskLauncher::TRIGGER_SCHEDULE, 280)->getValue());
+        self::assertSame([280], $delays);
+        self::assertSame(['/media/series'], $this->capturedInput['target_paths']);
+
+        self::assertSame(1, $this->launcher->launch($schedule)->getValue());
+        self::assertSame([280], $delays, 'A run with no wait starts at once.');
+    }
+
     public function testASystemScheduleOfSuchATaskStillLaunches(): void
     {
         $user = $this->schedule(taskKey: TaskKeys::of(\App\Tasks\System\InstallUpdateSystemTask::class));

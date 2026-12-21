@@ -75,17 +75,23 @@ final class TrackedFilesHoldNoStrayCopiesTest extends TestCase
         }
     }
 
-    /** @return list<string> */
+    /**
+     * Every tracked path as it is. `-z` ends each path with a NUL and quotes none, where the plain
+     * listing quotes a path that holds a character outside ASCII, as `"caf\303\251.bak"`, and the
+     * closing quote keeps a pattern's end from matching its name.
+     *
+     * @return list<string>
+     */
     private function trackedFiles(): array
     {
         $output = [];
         $status = 0;
-        exec('git -C ' . escapeshellarg(realpath(self::REPO_ROOT) ?: self::REPO_ROOT) . ' ls-files 2>&1', $output, $status);
+        exec('git -C ' . escapeshellarg(realpath(self::REPO_ROOT) ?: self::REPO_ROOT) . ' ls-files -z 2>&1', $output, $status);
 
         if ($status !== 0 || $output === []) {
             self::markTestSkipped('git ls-files is not available here: ' . implode(' ', $output));
         }
 
-        return $output;
+        return array_values(array_filter(explode("\0", implode("\n", $output)), static fn(string $file): bool => $file !== ''));
     }
 }

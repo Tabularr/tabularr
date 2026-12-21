@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Models\Result;
 
@@ -201,7 +202,7 @@ final class EmbeddedTextExtractionQueue
         if (!is_dir($root) && !@mkdir($root, 0o775, true) && !is_dir($root)) {
             return null;
         }
-        $handle = @fopen($root . '/.queue-lock', 'c+');
+        $handle = @fopen($root . '/' . AppDataRoot::EMBEDDED_TEXT_QUEUE_LOCK, 'c+');
         if ($handle === false) {
             return null;
         }
@@ -238,10 +239,10 @@ final class EmbeddedTextExtractionQueue
 
     private function slotPath(int $slot): string
     {
-        return $this->store->root() . '/.worker-' . $slot . '.lock';
+        return $this->store->root() . '/' . AppDataRoot::name(AppDataRoot::EMBEDDED_TEXT_WORKER_LOCK, $slot);
     }
     private function reservationPath(int $slot): string
     {
-        return $this->store->root() . '/.worker-' . $slot . '.reserved';
+        return $this->store->root() . '/' . AppDataRoot::name(AppDataRoot::EMBEDDED_TEXT_WORKER_RESERVED, $slot);
     }
 }

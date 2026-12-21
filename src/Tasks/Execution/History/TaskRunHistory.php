@@ -86,10 +86,18 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
      * {@see \App\Tasks\Contracts\Task::$outputIsProcessed}, which marks the file the change made
      * as processed beside the file it took.
      *
+     * `$metadataChanges` are the changes the task made to the records about the file, each of
+     * which becomes a `media_file_events` row of its own. When the run made no new file, those rows
+     * tell the run's change, so they carry its sentence and its trash copies and the run writes
+     * no row of its own beside them, which File History would list as a second line of the same
+     * run. A run that made a new file keeps its own row, because that row is the step from the old
+     * row to the new one that the file's history and its checksum walk back along.
+     *
+     * @param list<MetadataChangeFact> $metadataChanges
      * @return Result<int> The file's `job_files` row id, or 0 when it keeps none.
      */
     #[Override]
-    public function add(TaskRunFile $taskRunFile, string $json, ?int $outputMediaFileId = null, ?int $inputMediaFileId = null, bool $isChange = false, ?bool $matched = null, ?string $reportJson = null, bool $outputIsProcessed = false): Result
+    public function add(TaskRunFile $taskRunFile, string $json, ?int $outputMediaFileId = null, ?int $inputMediaFileId = null, bool $isChange = false, ?bool $matched = null, ?string $reportJson = null, bool $outputIsProcessed = false, array $metadataChanges = []): Result
     {
         $currentFileId = $taskRunFile->getMediaFileId();
 
@@ -111,6 +119,18 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
 
         $trashFilesRaw = $taskRunFile->getItemDataValue('__trash_files');
         $trashFiles = is_array($trashFilesRaw) ? array_values($trashFilesRaw) : [];
+
+        // The changes to the file's records are written first, so a failure below loses none of
+        // the changes the task already made.
+        $factsTellTheChange = $metadataChanges !== [] && $newMediaFileId === null;
+        if ($metadataChanges !== []) {
+            $changedFile = $isChange || $newMediaFileId !== null || in_array(strtolower($json), self::CHANGE_STATUSES, true);
+            $this->recordMetadataChanges(
+                $mediaFileId,
+                $metadataChanges,
+                $factsTellTheChange ? $this->dispositionDetails($changedFile ? $trashFiles : [], $reportJson) : [],
+            );
+        }
 
         $trackRevertRaw = $taskRunFile->getItemDataValue(TrackPropertyRevert::ITEM_KEY);
         $trackRevertJson = is_array($trackRevertRaw)
@@ -142,7 +162,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
             $jobFileId = $resolved->getValue();
         }
 
-        $durableResult = $this->recordDurableDisposition($mediaFileId, $newMediaFileId, $taskJobId, $json, $trashFiles, $createdAt, $isChange, $reportJson);
+        $durableResult = $this->recordDurableDisposition($mediaFileId, $newMediaFileId, $taskJobId, $json, $trashFiles, $createdAt, $isChange, $reportJson, $factsTellTheChange);
         if ($durableResult->isFailure()) {
             return $durableResult;
         }
@@ -281,12 +301,18 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
      * change, so two tags added to one title are two rows, each readable on its own in the
      * file-history modal.
      *
+     * `$runDetails` are the details of the run's own row when these rows stand in for it, as
+     * {@see add()} says: the run's sentence goes on every row, because File History reads each
+     * row's line from it once the run's own rows are pruned, and the trash copies go on the first
+     * row alone, because each copy is one file.
+     *
      * Best-effort, like every other companion write here: a failed event write is logged and
      * never interrupts the run.
      *
      * @param list<MetadataChangeFact> $facts
+     * @param array{summary?: string, trash_files?: list<mixed>} $runDetails
      */
-    public function recordMetadataChanges(int $mediaFileId, array $facts): void
+    public function recordMetadataChanges(int $mediaFileId, array $facts, array $runDetails = []): void
     {
         if ($facts === [] || $mediaFileId < 1) {
             return;
@@ -295,12 +321,14 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         $taskKey = $this->currentTaskKey();
         $taskJobId = $this->validateTaskJobId($this->resolveTaskJobIdFromEnv());
 
-        foreach ($facts as $fact) {
+        foreach (array_values($facts) as $i => $fact) {
             $detailsJson = Json::encodeStored(
                 [
                     'detail' => $fact->detail,
                     ...($fact->path !== '' ? ['path' => $fact->path] : []),
                     ...($fact->written !== null ? ['written' => $fact->written->toStored()] : []),
+                    ...(isset($runDetails['summary']) ? ['summary' => $runDetails['summary']] : []),
+                    ...($i === 0 && ($runDetails['trash_files'] ?? []) !== [] ? ['trash_files' => $runDetails['trash_files']] : []),
                 ],
                 JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
             );
@@ -404,6 +432,8 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
      *    so file history can say what the task did after the run's own rows are pruned.
      *
      * A processed-file write failure returns to the caller, which logs it without interrupting the task run.
+     * `$factsTellTheChange` says the rows of the run's metadata changes stand in for its own row,
+     * as {@see add()} says, so it writes none.
      *
      * @param list<mixed> $trashFiles
      * @return Result<null>
@@ -417,15 +447,9 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         string  $now,
         bool    $isChange = false,
         ?string $reportJson = null,
+        bool    $factsTellTheChange = false,
     ): Result {
-        $details = [];
-        if ($trashFiles !== []) {
-            $details['trash_files'] = $trashFiles;
-        }
-        $report = FileReport::fromJson($reportJson, $reportProblem);
-        if ($report !== null && $reportProblem === null && trim($report->summary) !== '') {
-            $details['summary'] = $report->summary;
-        }
+        $details = $this->dispositionDetails($trashFiles, $reportJson);
 
         $taskKey = $this->currentTaskKey();
 
@@ -435,7 +459,7 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         }
 
         $isChange = $isChange || $newMediaFileId !== null || in_array(strtolower($status), self::CHANGE_STATUSES, true);
-        if (!$isChange) {
+        if (!$isChange || $factsTellTheChange) {
             return Result::success();
         }
 
@@ -458,6 +482,28 @@ class TaskRunHistory implements DatabaseInterface, TaskFileHistoryPurge
         )->log($this->resultHandler, __METHOD__);
 
         return Result::success();
+    }
+
+    /**
+     * The details a run's change event keeps: the copies the run kept in the trash and the
+     * report's one sentence, so file history can say what the task did after the run's own rows
+     * are pruned.
+     *
+     * @param list<mixed> $trashFiles
+     * @return array{summary?: string, trash_files?: list<mixed>}
+     */
+    private function dispositionDetails(array $trashFiles, ?string $reportJson): array
+    {
+        $details = [];
+        if ($trashFiles !== []) {
+            $details['trash_files'] = $trashFiles;
+        }
+        $report = FileReport::fromJson($reportJson, $reportProblem);
+        if ($report !== null && $reportProblem === null && trim($report->summary) !== '') {
+            $details['summary'] = $report->summary;
+        }
+
+        return $details;
     }
 
     /**

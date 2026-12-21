@@ -89,7 +89,7 @@ final class FolderEventTimeline
     /** @param list<FolderFileChange> $changes */
     private function readChanges(array $changes): void
     {
-        // A run that tagged a file also records that it evaluated it, which says nothing more.
+        // A row of the run's own beside a change to the file's records says nothing more.
         $described = [];
         foreach ($changes as $change) {
             if (MetadataChangeKind::tryFrom($change->kind) !== null) {

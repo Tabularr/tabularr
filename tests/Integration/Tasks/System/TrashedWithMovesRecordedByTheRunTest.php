@@ -132,6 +132,36 @@ final class TrashedWithMovesRecordedByTheRunTest extends LibraryMutationDatabase
         self::assertSame([], $this->rows('SELECT id FROM owed_trash_records'));
     }
 
+    /**
+     * A batch asks for the moves made here with another file as each file ends, so a process that
+     * made none since it last read them reads nothing. The ledger's table is renamed away, so a
+     * read would fail.
+     */
+    public function testAProcessThatMovedNoFileWithAnotherReadsNothing(): void
+    {
+        $this->exec('ALTER TABLE scan_owed_work_items RENAME TO scan_owed_work_items_away');
+
+        self::assertSame([], $this->records->movedWithHere()->getValue());
+    }
+
+    /**
+     * A move held for its title is read once and found to wait, so the next read is made only
+     * after Delete Title releases the title, and then finds the move.
+     */
+    public function testAReleasedTitleIsReadAgain(): void
+    {
+        $nfo = $this->library . '/Film (2020)/movie.nfo';
+        $copy = $this->trash . '/MoveToTrash/Film (2020)/movie.nfo.trashed';
+        file_put_contents($copy, 'nfo');
+        self::assertSucceeded($this->records->owe($copy, $nfo, $this->library . '/Film (2020)/Film (2020).mkv', new TrashRecordHint(role: TrashCopyRole::TRASHED_WITH, mediaFileId: 1, originalPath: $nfo, heldTitlePath: $this->library . '/Film (2020)', jobId: 7)));
+        self::assertSame([], $this->records->movedWithHere()->getValue());
+
+        self::assertSucceeded($this->records->releaseTitle(7, $this->library . '/Film (2020)'));
+
+        $found = $this->records->movedWithHere()->getValue();
+        self::assertSame([$copy], array_column($found, 'trashPath'));
+    }
+
     /** The NFO file's move, made by this process for the run 7 as Move to Trash makes it, with its copy in the trash. */
     private function trashedWith(string $nfo): string
     {
