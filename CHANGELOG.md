@@ -1483,6 +1483,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Processing — A rename task that is stopped after it renamed a file has the library list the file by
+  its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
+  renamed a file and before the library had the new name, the library kept the old name, which pointed at
+  no file, and listed nothing at the new name until the next library scan of the folder. This happened to a
+  video without subtitles, and to one whose subtitles had already followed it. Finish Stopped Renames now
+  reads the list that Undo Rename keeps for the stopped run, and the library lists each file the disk shows
+  renamed by its new name, with its media information, its matches, and its checked subtitles, together
+  with the subtitles and other files beside it. A rename that did not reach the disk keeps its row. Undo
+  Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
+  did not write down before it stopped.
+
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
