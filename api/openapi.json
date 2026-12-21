@@ -11746,6 +11746,13 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "stagedCopyVideos": {
+                        "description": "Only for a run that takes copies of videos that wait in Staged Files, such as Edit Subtitle\nTracks in Staged Files: the path of the video in the library each copy belongs to, by the\ncopy's path in `job.targetPaths`, in the same view. A copy waits in a hidden folder under a\nname Tabularr gave it, so a message names the video.\n",
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
                     }
                 }
             },

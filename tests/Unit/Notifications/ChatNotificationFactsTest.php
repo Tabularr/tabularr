@@ -32,6 +32,26 @@ final class ChatNotificationFactsTest extends TestCase
         self::assertSame('1 of 1 file failed.', $this->errorFact('1 of 1 file failed.'));
     }
 
+    /**
+     * A run of Edit Subtitle Tracks in Staged Files takes a copy that waits under a name of a dot and eight
+     * hex characters, which a person does not know, so its Target names the video the copy belongs to.
+     */
+    public function testATargetThatIsACopyInStagedFilesIsNamedByItsVideo(): void
+    {
+        $copy = '/media/Shows/Show (2020)/Season 01/.tmp/.Show - S01E08.101188f8.mkv';
+        $data = [
+            'job' => ['id' => 1, 'taskName' => 'Edit Subtitle Tracks in Staged Files', 'targetPaths' => [$copy, '/media/Movies/Film (2011)/Film (2011).mkv'], 'counts' => ['total' => 2, 'changed' => 2]],
+            'targetPathsAfterRun' => ['/media/Shows/Show (2020)/Season 01/.tmp/.Show - S01E08.a1b2c3d4.mkv', '/media/Movies/Film (2011)/Film (2011).mkv'],
+            'stagedCopyVideos' => [$copy => '/media/Shows/Show (2020)/Season 01/Show - S01E08.mkv'],
+        ];
+
+        $facts = ChatNotificationFacts::facts(NotificationEventType::TaskFinished, $data, 'Edit Subtitle Tracks in Staged Files finished.');
+        $target = array_values(array_filter($facts, static fn(ChatFact $fact): bool => $fact->label === 'Target'));
+
+        self::assertCount(1, $target);
+        self::assertSame('Show - S01E08.mkv in Staged Files and 1 more', $target[0]->value);
+    }
+
     private function errorFact(string $errorMessage): string
     {
         $data = ['job' => ['id' => 1, 'taskName' => 'Shorten Long Paths for Windows', 'counts' => ['total' => 1, 'failed' => 1], 'errorMessage' => $errorMessage]];
