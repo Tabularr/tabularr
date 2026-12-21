@@ -20,6 +20,7 @@ use App\Library\Rename\OwedNameTrade;
 use App\Library\Rename\OwedNameTradeRepository;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
+use App\MediaServer\Notify\MediaServerNotifier;
 
 /**
  * Keeps what Sonarr, Radarr, or Lidarr records for a file that Tabularr renames itself: the episode, the
@@ -62,6 +63,7 @@ class KeptFileRecords
         private readonly LoggerInterface $logger,
         private readonly ?\Closure $presenceOf = null,
         private readonly ?RenamedFileRecordJournal $journal = null,
+        private readonly ?MediaServerNotifier $notifier = null,
     ) {}
 
     /**
@@ -185,6 +187,10 @@ class KeptFileRecords
             return Result::databaseFailure('What the media manager records for the files could not be written down, so no file was renamed')->withCause($written)->withCategory(LogCategory::forClass(self::class));
         }
         $this->open += $titles;
+        // A stop of the run leaves each title's rescan to Finish Stopped Renames, which asks for it first.
+        foreach (array_keys($titles) as $titlePath) {
+            $this->notifier?->recordsKept((string) $titlePath);
+        }
 
         return $written;
     }

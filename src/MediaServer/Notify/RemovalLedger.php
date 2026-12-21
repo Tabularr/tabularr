@@ -30,6 +30,7 @@ final class RemovalLedger
     private const string MOVING = 'M';
     private const string MOVES_TOLD = 'N';
     private const string MANAGERS_TOLD = 'K';
+    private const string RECORDS_KEPT = 'F';
     private const string YES = '1';
 
     /** @param resource $handle open for reading and writing, and locked by this process */
@@ -93,6 +94,15 @@ final class RemovalLedger
         }
     }
 
+    /**
+     * The run wrote down what Sonarr or Radarr records for files of this title folder, so Finish
+     * Stopped Renames asks them to rescan it before it gives the records back.
+     */
+    public function recordsKept(string $titleFolder): void
+    {
+        $this->append(self::RECORDS_KEPT, [$titleFolder]);
+    }
+
     /** A request waits for the end of the run. */
     public function held(string $connectionId, string $key): void
     {
@@ -111,6 +121,7 @@ final class RemovalLedger
         $told = [];
         $held = [];
         $sent = [];
+        $rescannedElsewhere = [];
         /** @var array<string, array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $moves */
         $moves = [];
         rewind($this->handle);
@@ -138,6 +149,9 @@ final class RemovalLedger
                 } else {
                     $moves[$key] = $move;
                 }
+            }
+            if ($kind === self::RECORDS_KEPT) {
+                $rescannedElsewhere += array_fill_keys($fields, true);
             }
             if ($kind === self::MANAGERS_TOLD) {
                 $toldFolders = array_flip($fields);
@@ -167,7 +181,7 @@ final class RemovalLedger
             }
         }
 
-        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves));
+        return new RemovalLedgerContents(self::names($untold), self::names($told), $requests, $sent, array_values($moves), $rescannedElsewhere);
     }
 
     /** Nothing is owed any more. The file goes, and one that cannot is empty. */

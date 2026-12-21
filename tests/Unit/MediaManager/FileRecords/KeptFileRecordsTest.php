@@ -75,6 +75,23 @@ final class KeptFileRecordsTest extends TestCase
     }
 
     /**
+     * The run is told each title whose records it wrote down, once they are written, because Finish Stopped
+     * Renames asks the media manager to rescan that title before it gives them back.
+     */
+    public function testTheRunIsToldOfEachTitleWhoseRecordsAreWrittenDown(): void
+    {
+        $old = $this->file('E01.mkv', 1);
+        $notifier = $this->createMock(\App\MediaServer\Notify\MediaServerNotifier::class);
+        $notifier->expects(self::once())->method('recordsKept')->with($this->title)->willReturnCallback(function (): void {
+            self::assertSame(1, $this->owed->count(), 'the records are written down first');
+        });
+        $records = $this->records(notifier: $notifier);
+        $records->beginRun();
+
+        self::assertTrue($records->keep([$old => $this->title . '/One.mkv'], RenamedFilePlace::Named)->isSuccess());
+    }
+
+    /**
      * A task that installs its output at another path, as Convert to MKV installs an MP4 as an MKV, leaves the media
      * manager a record at the old path and a new file at the new one, so the record is written down by the new
      * file and given back to it once the title is scanned.
@@ -478,7 +495,7 @@ final class KeptFileRecordsTest extends TestCase
         return MediaManagerFileRecord::fromRow(['media_file_id' => 31, 'remote_file_id' => 812, 'release_group' => 'GRP', 'edition' => 'Extended', 'quality_name' => 'WEBDL-1080p', 'languages_json' => '["German"]'])->getValue();
     }
 
-    private function records(bool $manager = true, ?RenamedFileRecordJournal $journal = null): KeptFileRecords
+    private function records(bool $manager = true, ?RenamedFileRecordJournal $journal = null, ?\App\MediaServer\Notify\MediaServerNotifier $notifier = null): KeptFileRecords
     {
         $contexts = new class ($manager, $this->library) implements MediaManagerPathContexts {
             public function __construct(private readonly bool $covers, private readonly string $library) {}
@@ -510,6 +527,7 @@ final class KeptFileRecordsTest extends TestCase
             $logger,
             static fn(ProcessIdentity $writer): ProcessPresence => in_array($writer->pid, [0, self::GONE], true) ? ProcessPresence::Gone : ProcessPresence::Running,
             $journal,
+            $notifier,
         );
     }
 

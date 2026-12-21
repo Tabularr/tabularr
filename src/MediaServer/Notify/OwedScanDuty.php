@@ -155,7 +155,8 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
      * The rescan by Sonarr or Radarr of each title a stopped run moved part of, without the ones
      * that left already. A title moved in part keeps its old path in Sonarr or Radarr, so the folder
      * its files left is rescanned there and sees them gone, and the folder they went to is the one
-     * the finished run would have asked for. A title moved whole is told through its new folder, as
+     * the finished run would have asked for. A folder whose file records the run kept is rescanned by
+     * Finish Stopped Renames before it gives them back. A title moved whole is told through its new folder, as
      * {@see \App\Tasks\System\StoppedMoveTitles} tells it, and a rescan of the folder it left would
      * find it empty. A move the run told Sonarr and Radarr of itself, and a folder that no title of
      * theirs holds, send nothing.
@@ -170,7 +171,7 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
                 continue;
             }
             foreach ([$move['from'], $move['to']] as $folder) {
-                if ($folder === '' || isset($rescans[$folder])
+                if ($folder === '' || isset($rescans[$folder]) || isset($contents->rescannedElsewhere[$folder])
                     || isset($contents->sent[RemovalLedgerContents::requestKey(self::MEDIA_MANAGERS, $folder)])) {
                     continue;
                 }

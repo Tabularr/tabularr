@@ -1561,6 +1561,32 @@ final class MediaServerNotifierTest extends TestCase
         self::assertSame([['7', '/srv/media/B/Two']], array_slice($sent, $told));
     }
 
+    /**
+     * A run that asks connections to rescan writes down each title folder whose file records it kept, by
+     * the title folder, and one that does not ask writes nothing.
+     */
+    public function testARunWritesDownTheTitlesWhoseFileRecordsItKept(): void
+    {
+        $sent = [];
+        $asks = $this->plexNotifier([], $sent);
+        $asks->beginRun();
+        $asks->runAsksConnections(true);
+        $asks->recordsKept('C:/media/A/One');
+        $asks->recordsKept('C:/media/A/One');
+        unset($asks);
+        $file = $this->ledgerFiles()[0] ?? '';
+        self::assertSame(1, substr_count((string) file_get_contents($file), 'F ' . rawurlencode('C:/media/A/One') . "\n"));
+        foreach ($this->ledgerFiles() as $left) {
+            unlink($left);
+        }
+
+        $off = $this->plexNotifier([], $sent);
+        $off->beginRun();
+        $off->runAsksConnections(false);
+        $off->recordsKept('C:/media/A/One');
+        self::assertSame([], $this->ledgerFiles());
+    }
+
     /** A run that does not ask connections to rescan, and a dry run, write no move down, so a stop of either sends nothing. */
     public function testAStoppedRunThatAsksNoConnectionOrIsDrySendsNothingForItsMoves(): void
     {

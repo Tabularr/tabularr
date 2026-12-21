@@ -282,6 +282,26 @@ final class OwedScanDutyTest extends TestCase
         self::assertSame([], $this->rescanned);
     }
 
+    /**
+     * A title folder whose file records the run kept is rescanned by Finish Stopped Renames before it
+     * gives them back, so the duty asks only for the folder a title moved in part left.
+     */
+    public function testATitleFolderFinishStoppedRenamesRescansIsNotRescannedAgain(): void
+    {
+        $renamed = $this->holdingAFile('tv/Renamed');
+        $left = $this->holdingAFile('tv/Left');
+        $held = $this->holdingAFile('tv/Held');
+
+        $this->rescansOf(static function (RemovalLedger $ledger) use ($renamed, $left, $held): void {
+            $ledger->recordsKept($renamed);
+            $ledger->moving($renamed, $renamed, false, true);
+            $ledger->recordsKept($held);
+            $ledger->moving($left, $held, false, true);
+        });
+
+        self::assertSame([$left], $this->rescanned);
+    }
+
     /** A title the run told Sonarr and Radarr of before it was stopped is not rescanned again. */
     public function testATitleTheRunToldSonarrAndRadarrOfIsNotRescannedAgain(): void
     {

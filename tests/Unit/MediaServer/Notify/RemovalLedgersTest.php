@@ -126,6 +126,17 @@ final class RemovalLedgersTest extends TestCase
         $ledger->finish();
     }
 
+    /** A title folder whose file records the run kept is one Finish Stopped Renames asks Sonarr and Radarr to rescan. */
+    public function testATitleFolderWhoseFileRecordsTheRunKeptIsRescannedElsewhere(): void
+    {
+        $ledger = $this->started();
+        $ledger->recordsKept('/media/One');
+        $ledger->recordsKept('/media/One');
+
+        self::assertSame(['/media/One' => true], $ledger->contents()->rescannedElsewhere);
+        $ledger->finish();
+    }
+
     /** A folder asked about for one batch is asked about again for the next one's files. */
     public function testARequestThatLeftCountsForTheFilesItWasSentFor(): void
     {

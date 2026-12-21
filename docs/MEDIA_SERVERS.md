@@ -1365,7 +1365,9 @@ reader, which hold it for the end of a run.
   of theirs holds it. That is only for the moves Tabularr made itself and had not told Sonarr and
   Radarr of, and not for those it asked Sonarr or Radarr to make. A title a stopped Move Files run moved
   whole gets its new folder and its one rescan from `StoppedMoveTitles`, which the run takes back as
-  soon as it told Sonarr and Radarr itself. A run that asks no connection to rescan, or a dry
+  soon as it told Sonarr and Radarr itself. A title folder whose file records the run kept, which a
+  `recordsKept()` line names, gets its one rescan from Finish Stopped Renames, which asks for it
+  before it gives the records back. A run that asks no connection to rescan, or a dry
   run, writes no move down. A run started again after a cancel sends the requests of the titles it
   changes again, as any run does.
 - A rename that a stopped run left is finished by Finish Stopped Renames, or by a task that changes

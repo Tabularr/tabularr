@@ -14,6 +14,8 @@ final readonly class RemovalLedgerContents
      * @param array<string, true> $sent the requests that left for the untold files, by {@see requestKey()}
      * @param list<array{from: string, to: string, arrived: bool, asksMediaManagers: bool}> $untoldMoves
      *        the title folders files went from and to that no server was asked about, see {@see RemovalLedger::moving()}
+     * @param array<string, true> $rescannedElsewhere the title folders Finish Stopped Renames asks Sonarr and Radarr
+     *        to rescan, see {@see RemovalLedger::recordsKept()}
      */
     public function __construct(
         public array $untold,
@@ -21,6 +23,7 @@ final readonly class RemovalLedgerContents
         public array $held,
         public array $sent,
         public array $untoldMoves = [],
+        public array $rescannedElsewhere = [],
     ) {}
 
     public static function requestKey(string $connectionId, string $key): string

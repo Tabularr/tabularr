@@ -90,6 +90,9 @@ class MediaServerNotifier
      */
     private array $movesWritten = [];
 
+    /** @var array<string, true> The title folders whose kept file records the open run wrote down. */
+    private array $recordsKeptWritten = [];
+
     /**
      * How many batches of requests failed in this process, so a change whose requests did not all
      * leave keeps its moves untold, and a run stopped while it sends them owes them still.
@@ -204,17 +207,13 @@ class MediaServerNotifier
         if (isset($this->movesWritten[$key]) && ($byMediaManager || !$this->movesWritten[$key]['managersTold'])) {
             return;
         }
-        if ($this->ledger === null && !$this->ledgerRefused) {
-            $this->ledger = $this->ledgers->start();
-            $this->ledgerRefused = $this->ledger === null;
-        }
-        if ($this->ledger === null) {
+        if ($this->openLedger() === null) {
             return;
         }
         // A title folder that holds nothing yet gets all it holds from the run, as at the end of a
         // finished run where it holds nothing but what the run brought.
         $arrived = !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to);
-        $this->ledger->moving($from, $to, $arrived, !$byMediaManager);
+        $this->ledger?->moving($from, $to, $arrived, !$byMediaManager);
         $this->movesWritten[$key] = ['from' => $from, 'to' => $to, 'managersTold' => false];
     }
 
@@ -252,6 +251,40 @@ class MediaServerNotifier
         if ($this->batchesFailed === $failed) {
             $this->movesTold($folders);
         }
+    }
+
+    /**
+     * Writes down that the open run kept what Sonarr or Radarr records for files of the title folder
+     * that holds `$titlePath`, so a stop of the run leaves its rescan to Finish Stopped Renames, which
+     * asks for it before it gives the records back. A run that does not ask connections to rescan,
+     * and a dry run, write nothing.
+     */
+    public function recordsKept(string $titlePath): void
+    {
+        if (!$this->runIsOpen || !$this->runAsksConnections || $this->runOptions->isDryRun()) {
+            return;
+        }
+        $titlePath = PathNormalizer::normalize($titlePath);
+        if ($titlePath === '') {
+            return;
+        }
+        $title = $this->titleFolderOf($titlePath);
+        if (isset($this->recordsKeptWritten[$title]) || $this->openLedger() === null) {
+            return;
+        }
+        $this->ledger?->recordsKept($title);
+        $this->recordsKeptWritten[$title] = true;
+    }
+
+    /** The open run's ledger, started on its first line, or null where none could be. */
+    private function openLedger(): ?RemovalLedger
+    {
+        if ($this->ledger === null && !$this->ledgerRefused) {
+            $this->ledger = $this->ledgers->start();
+            $this->ledgerRefused = $this->ledger === null;
+        }
+
+        return $this->ledger;
     }
 
     /** Whether a folder is there and lists anything. */
@@ -357,6 +390,7 @@ class MediaServerNotifier
         $this->ledgered = [];
         $this->runAsksConnections = false;
         $this->movesWritten = [];
+        $this->recordsKeptWritten = [];
     }
 
     /**
