@@ -122,6 +122,7 @@ final class ToolInventory
             runsManagedCopy: $resolved !== null && $managed,
             usesManagedCopy: $anyManaged,
             emptyTools: $empty,
+            downloadedBytes: $download === null ? 0 : UnfinishedDownloads::bytesOf($download->files()),
         );
     }
 

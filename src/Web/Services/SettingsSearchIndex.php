@@ -10,6 +10,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\SettingsPath;
 use App\Web\Config\AppDestination;
+use App\Web\Config\CommandKey;
 use App\Web\Config\KeyboardShortcut;
 use App\Web\Config\KeyboardShortcutGroup;
 use App\Web\Config\SettingsDestination;
@@ -117,8 +118,11 @@ final class SettingsSearchIndex
     /** One piece of an `OptionLines::html()` call's arguments, read at the current offset. */
     private const string OPTION_LINES_TOKEN = "/\\G(?:\\s+|'(?:[^'\\\\]|\\\\.)*'|AppVersion::(?:NAME|INITIALS)\\b|=>|[.,\\[\\]])/";
 
-    /** @var list<SettingsSearchEntry>|null */
-    private ?array $entries = null;
+    /**
+     * @var array<string, list<SettingsSearchEntry>> The entries by the command key their texts name,
+     *     because one process answers people on a Mac and people on other computers.
+     */
+    private array $entries = [];
 
     /** @param string $viewsDirectory Absolute path of `src/Web/Views`. */
     public function __construct(private readonly string $viewsDirectory) {}
@@ -143,11 +147,7 @@ final class SettingsSearchIndex
      */
     public function entries(): array
     {
-        if ($this->entries === null) {
-            $this->entries = $this->build();
-        }
-
-        return $this->entries;
+        return $this->entries[CommandKey::current()->value] ??= $this->build();
     }
 
     /** The label the setting is shown under, or its key when no curated page shows it. */
@@ -874,6 +874,11 @@ final class SettingsSearchIndex
         $markup = preg_replace_callback(
             '~<\?=\s*(?:ViewEscape::escape\(\s*)?SettingsRegistry::([A-Z][A-Z0-9_]*)\s*\)?;?\s*\?>~',
             static fn(array $constant): string => self::registryConstantText($constant[1], $constant[0]),
+            $markup,
+        ) ?? $markup;
+        $markup = preg_replace_callback(
+            '~<\?=\s*ViewEscape::escape\(\s*CommandKey::current\(\)->label\(\)\s*\)\s*\?>~',
+            static fn(): string => ViewEscape::escape(CommandKey::current()->label()),
             $markup,
         ) ?? $markup;
         $markup = preg_replace_callback(

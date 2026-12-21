@@ -56,6 +56,9 @@ final readonly class SplitCutPlan
      * @param list<int> $farCuts The position of each cut with no keyframe within
      *                           {@see SplitCutFinder::KEYFRAME_REACH_SECONDS} of it, whose part
      *                           starts on the first keyframe after it, however far.
+     * @param array<int, float> $blacksOverSound Where the nearly black screen nearest each missing
+     *                           cut is, in seconds, when the sound goes on through it, so it is
+     *                           no break, keyed by the cut's position.
      */
     public function __construct(
         public array $cuts,
@@ -71,6 +74,7 @@ final readonly class SplitCutPlan
         public array $notes = [],
         public ?array $sent = null,
         public array $farCuts = [],
+        public array $blacksOverSound = [],
     ) {}
 
     /**
@@ -135,6 +139,24 @@ final readonly class SplitCutPlan
         $sentences = [...$this->notedCuts(), ...$this->notes];
 
         return $sentences === [] ? null : implode(' ', $sentences);
+    }
+
+    /**
+     * What the row of a file left whole says of each nearly black screen that was not taken as a
+     * break because the sound goes on through it, such as "The nearly black screen at 12:15 is not
+     * taken as a break, because the sound goes on through it.", or null when there is none. A
+     * person sees such a screen on the timeline of Choose Where to Cut, so the row says why the
+     * file was not cut there.
+     */
+    public function blacksOverSoundNote(): ?string
+    {
+        $times = array_map(DurationFormatter::position(...), array_values(array_intersect_key($this->blacksOverSound, $this->missing)));
+
+        return match (count($times)) {
+            0 => null,
+            1 => sprintf('The nearly black screen at %s is not taken as a break, because the sound goes on through it.', $times[0]),
+            default => sprintf('The nearly black screens at %s are not taken as breaks, because the sound goes on through them.', ListWords::joined($times)),
+        };
     }
 
     /**

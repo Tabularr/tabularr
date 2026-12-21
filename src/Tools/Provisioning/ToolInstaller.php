@@ -19,14 +19,14 @@ use FilesystemIterator;
  *
  * The sequence is fixed, and the order of the first two steps is the security property:
  *
- *   1. download to staging, never into the activated directory
- *   2. verify the SHA-256, before a single entry is unpacked
- *   3. extract into staging, keep only what the package runs, and add each pinned file it needs
- *      beside the archive, each verified as the archive is
+ *   1. download the archive and each pinned file beside it, never into the activated directory,
+ *      going on with what an earlier try left in {@see UnfinishedDownloads}
+ *   2. verify the size and SHA-256 of each, before a single entry is unpacked
+ *   3. extract into staging, keep only what the package runs, and move the pinned files in
  *   4. check that the executables the catalog promised are there
  *   5. activate by `rename()`, so a reader sees the old tree or the new one
  *   6. write the marker last, so a marker always describes a complete install
- *   7. sweep staging
+ *   7. sweep staging, and delete the downloaded files
  *
  * Verification precedes extraction because extraction is the step that writes
  * attacker-influenced names to disk.
@@ -97,6 +97,8 @@ final class ToolInstaller
         $package = $download->package;
 
         if ($this->isCurrent($download)) {
+            $this->deleteDownloads($package);
+
             return Result::noOp(LogText::name($package->label()) . " " . $download->version . " is already installed.");
         }
 
@@ -111,9 +113,18 @@ final class ToolInstaller
             );
         }
 
+        $downloads = UnfinishedDownloads::open($stagingDir);
         try {
-            return $this->installInto($download, $stagingDir, $onProgress);
+            // The part of a file that this version no longer pins goes at once.
+            $downloads->keepOnly($package, $download->files());
+            $installed = $this->installInto($download, $downloads, $stagingDir, $onProgress);
+            if ($installed->isSuccess()) {
+                $downloads->keepOnly($package);
+            }
+
+            return $installed;
         } finally {
+            $downloads->close();
             // Staging is not something anyone should find later. On success the activated
             // tree has already been renamed out of here, so this removes only leftovers.
             $this->removeTree($stagingDir);
@@ -124,27 +135,22 @@ final class ToolInstaller
      * @param null|callable(int, int): void $onProgress
      * @return Result<null>
      */
-    private function installInto(ToolDownload $download, string $stagingDir, ?callable $onProgress): Result
+    private function installInto(ToolDownload $download, UnfinishedDownloads $downloads, string $stagingDir, ?callable $onProgress): Result
     {
-        $archivePath = $stagingDir . DIRECTORY_SEPARATOR . 'download.' . $download->archiveExtension();
-
         // The progress counts every file the package downloads, so one bar covers a package whose
         // models are larger than its programs.
         $total = $download->totalBytes();
         $done = 0;
-        // A package with no files beside its archive reports the downloader's own figures, as it
-        // always has.
-        $progress = $onProgress === null || $download->files === [] ? $onProgress : static function (int $received, int $expected) use (&$done, $total, $onProgress): void {
-            $onProgress($done + $received, $total);
-        };
-        $downloaded = $this->downloader->download($download, $archivePath, $progress);
-        if ($downloaded->isFailure()) {
-            return $downloaded;
-        }
-
-        $verified = $this->verify($download, $archivePath);
-        if ($verified->isFailure()) {
-            return $verified;
+        foreach ($download->files() as $file) {
+            // A package with no files beside its archive reports the downloader's own figures.
+            $progress = $onProgress === null || $download->files === [] ? $onProgress : static function (int $received, int $_expected) use ($done, $total, $onProgress): void {
+                $onProgress($done + $received, $total);
+            };
+            $fetched = $downloads->fetch($this->downloader, $file, fn(string $path): Result => $this->verify($file, $path), $progress);
+            if ($fetched->isFailure()) {
+                return $fetched;
+            }
+            $done += $file->bytes;
         }
 
         $extractDir = $stagingDir . DIRECTORY_SEPARATOR . 'extract';
@@ -152,7 +158,7 @@ final class ToolInstaller
             return Result::fileSystemFailure("Could not create " . LogText::path($extractDir) . ".");
         }
 
-        $extracted = $this->extractor->extract($archivePath, $extractDir);
+        $extracted = $this->extractor->extract($downloads->path($download), $extractDir);
         if ($extracted->isFailure()) {
             return $extracted;
         }
@@ -174,14 +180,6 @@ final class ToolInstaller
         }
 
         $this->keepOnly($download, $sourceDir);
-        $done = $download->bytes;
-        foreach ($download->files as $file) {
-            $placed = $this->placeFile($download, $file, $sourceDir, $progress);
-            if ($placed->isFailure()) {
-                return $placed;
-            }
-            $done += $file->bytes;
-        }
 
         $missing = $this->missingExecutables($download, $sourceDir);
         if ($missing !== []) {
@@ -193,8 +191,12 @@ final class ToolInstaller
 
         $this->makeRunnable($download, $sourceDir);
 
-        $activated = $this->activate($download->package, $sourceDir);
+        $placed = $this->placeFiles($download, $downloads, $sourceDir);
+        $activated = $placed->isFailure() ? $placed : $this->activate($download->package, $sourceDir);
         if ($activated->isFailure()) {
+            // A whole file stays whole for the next install.
+            $this->takeFilesBack($download, $downloads, $sourceDir);
+
             return $activated;
         }
 
@@ -242,25 +244,47 @@ final class ToolInstaller
     }
 
     /**
-     * Downloads one pinned file of the package into its place in the unpacked folder, and refuses
-     * it as an archive is refused when its size or its SHA-256 is not the pinned one.
+     * Moves each pinned file beside the archive into its place in the unpacked folder.
      *
-     * @param null|callable(int, int): void $onProgress
      * @return Result<null>
      */
-    private function placeFile(ToolDownload $download, ToolDownloadFile $file, string $sourceDir, ?callable $onProgress): Result
+    private function placeFiles(ToolDownload $download, UnfinishedDownloads $downloads, string $sourceDir): Result
     {
-        $target = $sourceDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file->path);
-        if (!$this->makeDirectory(dirname($target))) {
-            return Result::fileSystemFailure('Could not create ' . LogText::path(dirname($target)) . '.');
-        }
-        $fileDownload = $download->forFile($file);
-        $downloaded = $this->downloader->download($fileDownload, $target, $onProgress);
-        if ($downloaded->isFailure()) {
-            return $downloaded;
+        foreach ($download->files as $file) {
+            $target = self::pathIn($sourceDir, $file);
+            if (!$this->makeDirectory(dirname($target)) || !@rename($downloads->path($download->forFile($file)), $target)) {
+                return Result::fileSystemFailure('Could not move ' . LogText::name($file->path) . ' into ' . LogText::path(dirname($target)) . '.');
+            }
         }
 
-        return $this->verify($fileDownload, $target);
+        return Result::success('');
+    }
+
+    /** Moves the pinned files back beside the other downloads after an install that stopped. */
+    private function takeFilesBack(ToolDownload $download, UnfinishedDownloads $downloads, string $sourceDir): void
+    {
+        foreach ($download->files as $file) {
+            @rename(self::pathIn($sourceDir, $file), $downloads->path($download->forFile($file)));
+        }
+    }
+
+    /**
+     * Deletes the downloads of a package that is installed already, as an install that was ended
+     * between its last step and its cleanup leaves them.
+     */
+    private function deleteDownloads(ToolPackage $package): void
+    {
+        if (!is_dir(ManagedToolPaths::downloadsRoot())) {
+            return;
+        }
+        $downloads = UnfinishedDownloads::open(ManagedToolPaths::stagingRoot());
+        $downloads->keepOnly($package);
+        $downloads->close();
+    }
+
+    private static function pathIn(string $folder, ToolDownloadFile $file): string
+    {
+        return $folder . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file->path);
     }
 
     /**
@@ -272,7 +296,7 @@ final class ToolInstaller
     {
         $missing = [];
         foreach ($download->files as $file) {
-            $path = $dir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $file->path);
+            $path = self::pathIn($dir, $file);
             clearstatcache(true, $path);
             if (!is_file($path) || (int) @filesize($path) !== $file->bytes) {
                 $missing[] = $file->path;

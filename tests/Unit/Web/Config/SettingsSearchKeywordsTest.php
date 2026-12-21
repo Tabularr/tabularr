@@ -123,7 +123,7 @@ final class SettingsSearchKeywordsTest extends TestCase
             ),
             $index->entries(),
         );
-        (new \ReflectionProperty(SettingsSearchIndex::class, 'entries'))->setValue($index, $entries);
+        (new \ReflectionProperty(SettingsSearchIndex::class, 'entries'))->setValue($index, ['Ctrl' => $entries]);
 
         foreach (['all libraries', 'search all libraries'] as $query) {
             $keys = array_map(static fn(SettingsSearchEntry $hit): string => $hit->key, $index->search($query));
@@ -220,7 +220,7 @@ final class SettingsSearchKeywordsTest extends TestCase
             ),
             $index->entries(),
         );
-        (new \ReflectionProperty(SettingsSearchIndex::class, 'entries'))->setValue($index, $entries);
+        (new \ReflectionProperty(SettingsSearchIndex::class, 'entries'))->setValue($index, ['Ctrl' => $entries]);
 
         return $index;
     }

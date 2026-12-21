@@ -42,7 +42,8 @@ export const KEYBOARD_SHORTCUTS = {
         "F2"
     ],
     "files.trash": [
-        "Delete"
+        "Delete",
+        "Ctrl+Backspace"
     ],
     "table.up": [
         "ArrowUp"

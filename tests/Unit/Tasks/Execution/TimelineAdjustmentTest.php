@@ -6,6 +6,7 @@ namespace Tests\Unit\Tasks\Execution;
 
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Models\Result;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
@@ -124,6 +125,15 @@ final class TimelineAdjustmentTest extends TestCase
         self::assertSame(['staged', 4, 'Adjust Cuts'], [$staged['source'], $staged['staged_id'], $staged['title']]);
         self::assertSame(['staged', 4], [$fromRow['source'], $fromRow['staged_id']]);
         self::assertSame(['skipped', 9, 'Choose Where to Cut'], [$skipped['source'], $skipped['job_id'], $skipped['title']]);
+    }
+
+    /** The file menu on a video no split has left whole yet says what opens the dialog. */
+    public function testAFileNoRunLeftWholeSaysHowToGetItsCuts(): void
+    {
+        $result = $this->adjustment(null, latestJob: 0)->forSkipped(0, 40);
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(NameMark::fromStars('No run of *Split Multi-Episode Files* has left cuts to choose from for this file yet. Run the task on it, and a file it leaves whole because it finds no break opens here.'), $result->getMessage());
     }
 
     public function testApplyOnASkippedFileRunsTheSplitWithThePlanOnItsPathNow(): void
@@ -250,7 +260,7 @@ final class TimelineAdjustmentTest extends TestCase
     }
 
     /** @param array<string, mixed> $skipTimeline */
-    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false): TimelineAdjustment
+    private function adjustment(?StagedOutput $row, array $skipTimeline = [], bool $waiting = false, bool $latestSkipped = false, int $latestJob = 9): TimelineAdjustment
     {
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('find')->willReturn(Result::successWithNullableObject($row, StagedOutput::class));
@@ -263,7 +273,7 @@ final class TimelineAdjustmentTest extends TestCase
         ));
         $staged->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
         $history = self::createStub(TaskFileHistoryRepository::class);
-        $history->method('findLatestTimelineJob')->willReturn(Result::successWithInt(9));
+        $history->method('findLatestTimelineJob')->willReturn(Result::successWithInt($latestJob));
         $history->method('latestTimelineSkipped')->willReturn(Result::successWithBool($latestSkipped));
         $history->method('findFileReport')->willReturn(Result::successWithArray([
             'path' => '/tv/Show/old name.mkv',

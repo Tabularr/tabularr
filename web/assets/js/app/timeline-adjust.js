@@ -295,6 +295,7 @@ function draw() {
         return;
     }
     const cut = dialog.cuts[dialog.selected];
+    const focused = focusedControl(root);
     pickers.forEach((picker) => picker.destroy());
     pickers = [];
     const lead = data.removes
@@ -334,6 +335,36 @@ function draw() {
         + "<span class=\"tla-spacer\"></span>"
         + '<button type="button" class="btn" data-action="timeline.close">Cancel</button>'
         + `<button type="button" class="btn btn--primary" data-action="timeline.apply"${reason !== "" || dialog.applying ? " disabled" : ""}>Apply</button></div>`;
+    focused?.();
+}
+
+/** The attributes that tell one control of the dialog from another across a redraw. */
+const CONTROL_KEYS = ["aria-label", "data-action", "data-index", "data-to", "name", "value"];
+
+/**
+ * What puts the focus back after a redraw, when it is on a control the redraw replaces, or null
+ * when it is elsewhere. The dialog draws its body and footer anew whenever its state changes, as
+ * it does when the keyframes near a cut arrive, so without this a person using the keyboard would
+ * find the focus on the page behind the dialog.
+ * @param {HTMLElement} root
+ * @returns {(() => void)|null}
+ */
+function focusedControl(root) {
+    const active = document.activeElement;
+    if (!(active instanceof HTMLElement) || !root.contains(active) || active.closest("[data-tla-body], [data-tla-footer]") === null) {
+        return null;
+    }
+    const signature = (/** @type {Element} */ element) => element.tagName + CONTROL_KEYS.map((key) => `|${element.getAttribute(key) ?? ""}`).join("");
+    const same = (/** @type {Element} */ element) => signature(element) === signature(active);
+    const nth = [...root.querySelectorAll(active.tagName)].filter(same).indexOf(active);
+    return () => {
+        const again = [...root.querySelectorAll(active.tagName)].filter(same)[nth];
+        if (again instanceof HTMLElement) {
+            again.focus();
+            return;
+        }
+        root.querySelector(".tla-marker.is-selected")?.focus();
+    };
 }
 
 /**

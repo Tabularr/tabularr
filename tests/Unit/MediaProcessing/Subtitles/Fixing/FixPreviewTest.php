@@ -638,6 +638,86 @@ final class FixPreviewTest extends TestCase
         $result = $this->fixture->preview->fromText("[Script Info]\n", 'episode.ass', []);
 
         self::assertTrue($result->isFailure());
+        self::assertSame(FixPreview::NOT_SRT_OR_WEBVTT, $result->getMessage());
+    }
+
+    /**
+     * A WebVTT file of the task's own kind: a header line with words after it, a NOTE and a STYLE
+     * block above the first cue, identifiers, cue settings, a voice tag, a character reference, a
+     * NOTE between two cues, a long line, a cue of a moment, and the same line twice.
+     */
+    private const string WEBVTT = "WEBVTT - Harbor test\n\n"
+        . "NOTE Written for this test.\n\n"
+        . "STYLE\n::cue { color: yellow }\n\n"
+        . "1\n00:00:01.000 --> 00:00:03.500 align:start line:10%\n"
+        . "The keeper lit the lamp at the top of the stair before the fog came in from the quay.\n\n"
+        . "00:00:04.000 --> 00:00:04.300\nok\n\n"
+        . "bell\n00:00:05.000 --> 00:00:07.000 position:20%\n<v Joe>Rope &amp; bell</v>\n\n"
+        . "NOTE Between the cues.\n\n"
+        . "00:00:08.000 --> 00:00:10.000\nthe boats came in\n\n"
+        . "00:00:10.000 --> 00:00:12.000\nthe boats came in\n\n"
+        . "00:00:13.000 --> 00:00:15.000 align:end\n- Where?\n- At the quay.\n";
+
+    /** @return iterable<string, array{string, array<string, mixed>}> */
+    public static function webVttFilesAndOptions(): iterable
+    {
+        $layouts = [
+            'as written' => self::WEBVTT,
+            'a byte order mark and Windows line endings' => "\u{FEFF}" . str_replace("\n", "\r\n", self::WEBVTT),
+            'no header' => substr(self::WEBVTT, strlen("WEBVTT - Harbor test\n\n")),
+            'nothing to fix' => "WEBVTT\n\n00:00:01.000 --> 00:00:03.000 align:start\nHello there.\n\n00:00:05.000 --> 00:00:07.000\nGood night.\n",
+        ];
+        $profiles = [
+            'defaults' => ['clean_first' => false],
+            'one line' => self::ONE_LINE,
+            'cleaned' => ['clean_first' => true],
+            'everything on' => ['clean_first' => true, 'shorten_long_duration' => true, 'parenthesis_to_sdh' => true, 'remove_translator_notes' => true],
+        ];
+        foreach ($layouts as $layout => $text) {
+            foreach ($profiles as $profile => $options) {
+                yield $layout . ', ' . $profile => [$text, $options];
+            }
+        }
+    }
+
+    /**
+     * The Fix step previews a WebVTT file as Fix Subtitle Files fixes it: the cues as an SRT copy,
+     * written back as WebVTT with the header, the notes, and the cue settings the task keeps, in the
+     * file's own byte order mark and line endings.
+     *
+     * @param array<string, mixed> $options
+     */
+    #[DataProvider('webVttFilesAndOptions')]
+    public function testAWebVttFilePreviewsAsTheTaskWritesIt(string $source, array $options): void
+    {
+        $preview = $this->preview($source, 'harbor.en.vtt', $options);
+        $staged = $this->runTask($source, 'harbor.en.vtt', $options);
+
+        if ($staged === null) {
+            self::assertFalse($preview['wouldWrite'], 'The task found nothing to write.');
+            self::assertSame([], array_filter($preview['groups'], static fn(FixPreviewGroup $group): bool => $group->changed), 'A file the task leaves as it is shows no change.');
+
+            return;
+        }
+        self::assertTrue($preview['wouldWrite']);
+        self::assertSame($staged, $preview['afterText']);
+        self::assertStringStartsWith(str_starts_with($source, "\u{FEFF}") ? "\u{FEFF}WEBVTT" : 'WEBVTT', $preview['afterText']);
+        self::assertCoversEveryCue($preview['groups'], $preview['before'], $preview['after']);
+    }
+
+    /** A cue a person edited in a WebVTT file keeps the person's text, and the task writes what the preview shows. */
+    public function testAnEditedCueOfAWebVttFileIsWrittenAsThePreviewShowsIt(): void
+    {
+        $before = $this->preview(self::WEBVTT, 'harbor.en.vtt', self::ONE_LINE)['before'];
+        $edited = CueHolds::identity($before->cues[2]);
+        $holds = new CueHolds([$edited => 'Rope & bell, said Joe']);
+
+        $result = $this->fixture->preview->fromText(self::WEBVTT, 'harbor.en.vtt', self::ONE_LINE, false, $holds);
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $preview = $result->getValue();
+
+        self::assertStringContainsString("bell\n00:00:05.000 --> 00:00:07.000 position:20%\nRope &amp; bell, said Joe\n", $preview['afterText']);
+        self::assertSame($this->runTask(self::WEBVTT, 'harbor.en.vtt', self::ONE_LINE, $holds), $preview['afterText']);
     }
 
     /**
@@ -743,7 +823,8 @@ final class FixPreviewTest extends TestCase
         $taskRunOptions = new TaskRunOptions();
         $taskRunOptions->initialize($options);
         $tempPaths = self::createStub(OutputTempPathProvider::class);
-        $tempPaths->method('forSource')->willReturn(Result::successWithString($staged));
+        // A WebVTT file is fixed through an SRT copy of its cues, which has a path of its own.
+        $tempPaths->method('forSource')->willReturnCallback(static fn(string $source, ?string $extension = null): Result => Result::successWithString($extension === 'srt' ? $work . '/working.srt' : $staged));
         $installer = self::createStub(FileInstaller::class);
         $installer->method('recordInPlaceEdit')->willReturn(Result::success());
 

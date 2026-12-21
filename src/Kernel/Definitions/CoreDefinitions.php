@@ -442,6 +442,7 @@ final class CoreDefinitions
                         self::resolve($container, ConnectionMonitoringDuty::class),
                         self::resolve($container, \App\Web\PlexProvider\PlexProviderHostLookupDuty::class),
                         self::resolve($container, \App\Core\Net\ThisMachineNamesDuty::class),
+                        self::resolve($container, \App\Tools\Provisioning\UnfinishedDownloadsDuty::class),
                         self::resolve($container, RefusedLibraryRecheckDuty::class),
                         self::resolve($container, \App\Tasks\System\RefusedShareScanDuty::class),
                         self::resolve($container, \App\Tasks\System\HeldFolderDuty::class),
@@ -477,9 +478,9 @@ final class CoreDefinitions
             \App\Tasks\System\RefusedShareScanDuty::class => autowire(),
             \App\Tasks\System\HeldFolderDuty::class => autowire(),
             LibraryRootPresenceDuty::class   => autowire(),
-            // App-wide memory reporting. ProcessMemoryReader's only constructor parameter
-            // is its /proc root, which defaults to the real one so a unit test can point it
-            // at a fixture tree. WindowsProcessTable's optional platform is there for the
+            // App-wide memory reporting. ProcessMemoryReader's constructor parameters are its
+            // /proc root and where a Mac's footprint comes from, which default to the real ones
+            // so a unit test can point it at a fixture tree. WindowsProcessTable's optional platform is there for the
             // same reason. A host without /proc reads its processes from a command, `ps` on
             // macOS and CIM on Windows, and a Linux host never asks.
             ProcessMemoryReader::class => autowire(),

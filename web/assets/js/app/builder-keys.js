@@ -13,7 +13,7 @@
 
 import {refreshCommit} from "app/dialog-commit";
 import {topSurfaceElement} from "app/escape-layers";
-import {chordText} from "app/key-caps";
+import {chordText, namedChord} from "app/key-caps";
 import {registerShortcut, shortcutChords} from "app/shortcuts";
 
 const ROOT = "[data-builder-keys]";
@@ -92,7 +92,7 @@ function labelKey(event) {
     }
     const base = button.dataset.tooltipBase ?? String(button.dataset.tooltip || "");
     button.dataset.tooltipBase = base;
-    const chord = shortcutChords(command)[0];
+    const chord = namedChord(shortcutChords(command));
     button.dataset.tooltip = chord ? `${base} ${chordText(chord)}` : base;
 }
 

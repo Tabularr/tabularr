@@ -54,7 +54,7 @@ final class SplitCutFinderTest extends TestCase
     /** A nearly black screen is a break of its own, so the cut is made there and is unsure. */
     public function testWithNoBlackScreenOrChapterMarkTheCutIsAtTheNearlyBlackScreenNearestTheExpectedCut(): void
     {
-        $plan = $this->find(faint: [[640.0, 640.1], [735.0, 735.2]], scenes: [[731.0, 30.0]], silences: [[730.5, 731.5]]);
+        $plan = $this->find(faint: [[640.0, 640.1], [735.0, 735.2]], scenes: [[731.0, 30.0]], silences: [[730.5, 731.5], [734.9, 735.4]]);
 
         self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
         self::assertSame([], $plan->missing, 'The cut was found.');
@@ -64,6 +64,46 @@ final class SplitCutFinderTest extends TestCase
         $timeline = $plan->timeline(1400.0, 1, [1, 2], []);
         self::assertSame([[640.0, 640.1], [735.0, 735.2]], $timeline['faint']);
         self::assertSame([731.0], $timeline['scenes']);
+    }
+
+    /**
+     * A nearly black screen heard over sound is no break, so the scene change during a silence is
+     * taken, and the nearly black screen is still drawn for Choose Where to Cut.
+     */
+    public function testANearlyBlackScreenOverSoundGivesWayToASceneChangeDuringASilence(): void
+    {
+        $plan = $this->find(faint: [[735.0, 735.2]], scenes: [[731.0, 30.0]], silences: [[730.5, 731.5]]);
+
+        self::assertSame([731.0], $plan->cuts);
+        self::assertSame([0 => 'a scene change during a silence'], $plan->doubts);
+        self::assertSame([[735.0, 735.2]], $plan->timeline(1400.0, 1, [1, 2], [])['faint']);
+    }
+
+    /**
+     * With nothing else in the window, a nearly black screen heard over sound leaves the cut
+     * missing, and the plan keeps where it was, so the row of a file left whole names it.
+     */
+    public function testANearlyBlackScreenOverSoundAloneLeavesTheCutMissing(): void
+    {
+        $plan = $this->find(faint: [[640.0, 640.1], [735.0, 735.2]]);
+
+        self::assertSame([0 => 700.0], $plan->missing);
+        self::assertSame([0 => 735.1], array_map(static fn(float $time): float => round($time, 3), $plan->blacksOverSound));
+        self::assertSame(
+            'The nearly black screen at 12:15 is not taken as a break, because the sound goes on through it.',
+            $plan->blacksOverSoundNote(),
+        );
+        self::assertSame([[640.0, 640.1], [735.0, 735.2]], $plan->timeline(1400.0, 1, [1, 2], [])['faint']);
+    }
+
+    /** A file with no sound has no silence, so a nearly black screen in it still marks a break. */
+    public function testInAFileWithNoSoundANearlyBlackScreenStillMarksABreak(): void
+    {
+        $plan = $this->find(faint: [[735.0, 735.2]], sound: false);
+
+        self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
+        self::assertSame([0 => 'a nearly black screen'], $plan->doubts);
+        self::assertNull($plan->blacksOverSoundNote());
     }
 
     public function testAChapterMarkStillComesBeforeANearlyBlackScreen(): void
@@ -102,7 +142,7 @@ final class SplitCutFinderTest extends TestCase
     public function testEachCutOfThreeEpisodesIsLookedForByItself(): void
     {
         // The cuts are expected at 630 and 1230 and stand at 600 and 1200 when nothing is found.
-        $plan = $this->finder(faint: [[1250.0, 1250.4]])
+        $plan = $this->finder(faint: [[1250.0, 1250.4]], silences: [[1249.9, 1250.6]])
             ->find($this->file, 1800.0, 3, new SplitCutSearch(0.10, 30.0, 2), new SplitOptions());
 
         self::assertSame([600.0, 1250.2], $plan->cuts);
@@ -252,8 +292,8 @@ final class SplitCutFinderTest extends TestCase
 
     public function testRuntimesThatFitTheFileOrAreNotAllKnownLeaveTheSearchOn(): void
     {
-        self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $this->find(faint: [[735.0, 735.2]], runtimes: [700.0, 720.0])->cuts));
-        self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $this->find(faint: [[735.0, 735.2]], runtimes: [1380.0, null])->cuts));
+        self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $this->find(faint: [[735.0, 735.2]], silences: [[734.9, 735.4]], runtimes: [700.0, 720.0])->cuts));
+        self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $this->find(faint: [[735.0, 735.2]], silences: [[734.9, 735.4]], runtimes: [1380.0, null])->cuts));
     }
 
     public function testAFailedSearchForWeakerSignsLeavesTheCutMissingAndTheRowSaysWhatWasNotLookedFor(): void
@@ -279,7 +319,7 @@ final class SplitCutFinderTest extends TestCase
     /** A failed search for black screens is said, because the row would otherwise claim there was none. */
     public function testAFailedSearchForBlackScreensIsSaidOnTheRow(): void
     {
-        $plan = $this->find(faint: [[735.0, 735.2]], blackFails: true);
+        $plan = $this->find(faint: [[735.0, 735.2]], silences: [[734.9, 735.4]], blackFails: true);
 
         self::assertSame([735.1], array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
         self::assertSame(['The search for black screens failed, so a black screen between the episodes may have been missed. The log of this run says why.'], $plan->notes);
@@ -293,9 +333,9 @@ final class SplitCutFinderTest extends TestCase
      * @param list<float> $chapters
      * @param list<float|null> $runtimes
      */
-    private function find(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], array $runtimes = [], string $faintFails = '', ?float $series = null, bool $blackFails = false): SplitCutPlan
+    private function find(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], array $runtimes = [], string $faintFails = '', ?float $series = null, bool $blackFails = false, bool $sound = true): SplitCutPlan
     {
-        return $this->finder($blacks, $faint, $scenes, $silences, $chapters, $faintFails, blackFails: $blackFails)
+        return $this->finder($blacks, $faint, $scenes, $silences, $chapters, $faintFails, blackFails: $blackFails, sound: $sound)
             ->find($this->file, 1400.0, 2, new SplitCutSearch(0.10, 30.0, 2, $runtimes, seriesEpisodeSeconds: $series), new SplitOptions());
     }
 
@@ -306,8 +346,9 @@ final class SplitCutFinderTest extends TestCase
      * @param list<array{float, float}> $silences
      * @param list<float> $chapters
      * @param list<float> $keyframes
+     * @param bool $sound whether the file has a sound track, which FFmpeg lists as an audio stream
      */
-    private function finder(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], string $faintFails = '', array $keyframes = [], bool $keyframesFail = false, bool $blackFails = false): SplitCutFinder
+    private function finder(array $blacks = [], array $faint = [], array $scenes = [], array $silences = [], array $chapters = [], string $faintFails = '', array $keyframes = [], bool $keyframesFail = false, bool $blackFails = false, bool $sound = true): SplitCutFinder
     {
         $this->commands = [];
         $output = '';
@@ -315,7 +356,7 @@ final class SplitCutFinderTest extends TestCase
         $runner->method('output')->willReturnCallback(static function () use (&$output): string {
             return $output;
         });
-        $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$output, $blacks, $faint, $scenes, $silences, $faintFails, $blackFails): Result {
+        $runner->method('run')->willReturnCallback(function (CommandLine $command) use (&$output, $blacks, $faint, $scenes, $silences, $faintFails, $blackFails, $sound): Result {
             $argv = $command->argv();
             $this->commands[] = implode(' ', $argv);
             $from = (float) $argv[(int) array_search('-ss', $argv, true) + 1];
@@ -326,6 +367,10 @@ final class SplitCutFinderTest extends TestCase
                     $output = $faintFails;
 
                     return Result::commandFailure('Command failed with exit code 8.');
+                }
+                // FFmpeg lists the file's streams before what its filters find.
+                if ($sound) {
+                    $lines[] = '  Stream #0:1(eng): Audio: aac (LC), 48000 Hz, stereo, fltp (default)';
                 }
                 foreach ($faint as [$start, $end]) {
                     $lines[] = sprintf('[blackdetect @ 0x1] black_start:%s black_end:%s black_duration:%s', $start - $from, $end - $from, $end - $start);

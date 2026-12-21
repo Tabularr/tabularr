@@ -46,6 +46,8 @@ On Windows, *Install Own Copy* runs {task:34c8eda0}, which downloads the exact v
 
 dovi_tool and the speech language model are the exceptions: no package manager carries them, so their lines offer *Install* on every system, Linux and macOS included. The container image already holds dovi_tool, and the speech language model is installed only when you press its *Install*. *Install Everything Missing* leaves both out, because one task needs each.
 
+A download that stops partway keeps what it has. The tool's line then says how much that is, and the next install goes on from there.
+
 ### Tesseract and its language models
 
 Tesseract's program comes from your system: the Linux package recommends it, the container image holds it, Homebrew installs it on a Mac, and on Windows its own installer does, which its line names as a `winget` command, because Tesseract publishes no build that Tabularr can unpack. Tabularr finds it on the system's PATH, in `C:\Program Files\Tesseract-OCR` on Windows, or at {setting:tools.tesseract_path}. It finds a program you install while it runs within a few seconds, so reload the page once the command is done.
