@@ -302,14 +302,14 @@ function bitmapStreamFor(format) {
  */
 /** @param {number | null} mediaFileId @param {string} filename @param {string} ext @param {{mediainfoUrl?: string, subtitlesUrl?: string|null, serveUrl?: string, fileBase?: string, forceTranscodeConsent?: boolean, forceTranscodeResolution?: string, startSeconds?: number}|null} [urlConfig] */
 async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = null) {
-    const _fileBase = urlConfig?.fileBase ?? "/ui/files/" + mediaFileId;
+    let _fileBase = urlConfig?.fileBase ?? "/ui/files/" + mediaFileId;
     const _mediainfoUrl = urlConfig?.mediainfoUrl ?? _fileBase + "/mediainfo";
     // An explicit null means the file has no subtitle files to ask for, as a trashed version
     // has none, so only a missing key falls back to the library route.
     const _subtitlesUrl = urlConfig !== null && urlConfig !== undefined && "subtitlesUrl" in urlConfig
         ? urlConfig.subtitlesUrl
         : _fileBase + "/subtitles";
-    const _serveUrl = urlConfig?.serveUrl ?? _fileBase + "/serve";
+    let _serveUrl = urlConfig?.serveUrl ?? _fileBase + "/serve";
     // Where playback starts, in seconds. Staged Files uses it for a part's last 30 seconds.
     const _startSeconds = Math.max(0, Number(urlConfig?.startSeconds ?? 0) || 0);
 
@@ -343,6 +343,11 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
         return;
     }
 
+    if (!urlConfig?.fileBase && mediainfoData?.data?.media_file_id) {
+        // A file replaced since the page listed it plays as the one that took its place.
+        _fileBase = "/ui/files/" + mediainfoData.data.media_file_id;
+        _serveUrl = _fileBase + "/serve";
+    }
     const audioTracks = mediainfoData?.data?.audio_tracks ?? [];
     const embeddedSubs = mediainfoData?.data?.text_tracks ?? [];
     const externalSubs = subsData?.data?.subtitles ?? [];
@@ -784,7 +789,7 @@ async function openVideoPreviewModal(mediaFileId, filename, ext, urlConfig = nul
     }
 
     const mounted = mountVideoPlayer(body, {
-        mediaFileId,
+        mediaFileId: mediainfoData?.data?.media_file_id ?? mediaFileId,
         fileBase: _fileBase,
         serveUrl: _serveUrl,
         canDirectPlay,
@@ -1112,6 +1117,11 @@ async function openAudioPreview({filename, serveUrl, mediainfoUrl, fileBase}) {
 
     if (!document.body.contains(body)) {
         return;
+    }
+    if (info?.media_file_id) {
+        // A file replaced since the page listed it plays as the one that took its place.
+        fileBase = "/ui/files/" + info.media_file_id;
+        serveUrl = fileBase + "/serve";
     }
 
     /** @type {Array<{index: number, is_default?: boolean, needs_transcode?: boolean, format?: string, display_format?: string}>} */

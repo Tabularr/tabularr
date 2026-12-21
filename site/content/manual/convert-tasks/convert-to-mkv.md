@@ -35,7 +35,7 @@ The task rewrites each such file as an MKV with mkvmerge. Every video and audio 
 6. It counts the audio and subtitle tracks of both. An MKV with fewer waits in *Staged Files* whatever *Finished Output* says, and its row says how many are missing, such as "mkvmerge left out 1 subtitle track".
 7. Unless *Finished Output* is *Always Wait*, the MKV takes the source's place under the `.mkv` extension, and the source goes to the trash. At *Always Wait*, the MKV waits in *Staged Files*.
 
-The task monitor reports each file as "Converted MP4 to MKV", with the sizes before and after, such as "1.4 GB to 1.4 GB, about the same size".
+The task monitor reports each file as "Converted MP4 to MKV", with the sizes before and after, such as "1.4 GB to 1.4 GB, about the same size". A row in *Staged Files* shows both sizes itself, so the report there leaves out that sentence.
 
 ### Undo
 
@@ -114,7 +114,7 @@ The default search reads the library database, so a video copied into a folder s
 
 ### Sonarr and Radarr see a new file
 
-The MKV is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan.
+The MKV is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan. The MKV keeps the quality, languages, release group, and edition that Sonarr or Radarr had for the old file, and its episode or movie, at *Install* and when you accept it in *Staged Files*.
 
 ## Examples
 

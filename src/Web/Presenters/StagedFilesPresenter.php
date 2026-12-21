@@ -390,7 +390,8 @@ final class StagedFilesPresenter
     /**
      * The report's sentences, which the task monitor shows below the file, such as why a split's
      * cut is where it is. The reason a look is asked for is left out, because the row's own warning
-     * line gives it.
+     * line gives it, and so is a sentence that states the sizes before and after, because the row
+     * shows them.
      *
      * @return list<string>
      */
@@ -398,7 +399,7 @@ final class StagedFilesPresenter
     {
         $notes = [];
         foreach ($row->report === null ? [] : $row->report->details as $detail) {
-            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && $detail->text !== $row->reviewReason) {
+            if ($detail->kind === FileReportDetail::TEXT && $detail->text !== '' && !$detail->sizes && $detail->text !== $row->reviewReason) {
                 $notes[] = $detail->text;
             }
         }

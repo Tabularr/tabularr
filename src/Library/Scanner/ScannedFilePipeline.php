@@ -2920,6 +2920,12 @@ class ScannedFilePipeline
                 if ($missingCount->isFailure()) {
                     return $missingCount;
                 }
+                // The purge takes the MediaInfo of these files, and one that another file of its item
+                // replaced keeps a copy, as a file that changed at its path does.
+                $replaced = $this->liveFileSnapshotRepository->missingButReplaced($markedAt->getValue())->log($this->resultHandler, __METHOD__);
+                foreach ($replaced->isSuccess() ? $replaced->getValue() : [] as $replacedId) {
+                    $this->mediaInfoHistory->keepReplaced($replacedId)->log($this->resultHandler, __METHOD__);
+                }
                 $purgeResult = $this->regenerableCleaner->purgeByScope(
                     $purgeDirectories,
                     $cleanupFiles,

@@ -7,7 +7,8 @@ declare(strict_types=1);
  *
  * It is reached through the top bar count and through a run that staged files, and it
  * holds no settings. The content is fetched again for a filter, a page or a page size, and
- * when a run stages a file or a decision removes one. Each fetch carries the filter and
+ * when a run stages a file or a decision removes one, which `mercure.js` passes on at most once
+ * a second while a run stages several files a second, and once more when the run stops. Each fetch carries the filter and
  * page the content last rendered, from its `data-staged-param` inputs and the page size.
  *
  * The content is patched in place rather than replaced (`data-live-morph`), because a run

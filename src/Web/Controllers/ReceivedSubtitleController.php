@@ -123,7 +123,8 @@ final readonly class ReceivedSubtitleController
             $this->logger->error('Received subtitle inventory failed: ' . $inventory->getMessage(), LogCategory::forClass(self::class));
             return Response::json(['ok' => false, 'error' => 'The video list could not be read.'], 500);
         }
-        $analyzed = $this->analysis->analyze($found->getValue(), $inventory->getValue(), $request->getIntInputOrNull('placed_video_id'))
+        $placed = $request->getIntInputOrNull('placed_video_id');
+        $analyzed = $this->analysis->analyze($found->getValue(), $inventory->getValue(), $placed === null ? null : ($inventory->getValue()->video($placed)->videoId ?? $placed))
             ->log($this->resultHandler, __METHOD__);
         if ($analyzed->isFailure()) {
             $this->logger->notice('Received subtitle analysis failed: ' . $id . ': ' . $analyzed->getMessage(), LogCategory::forClass(self::class));

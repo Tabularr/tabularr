@@ -684,6 +684,22 @@ All notable changes to this project are documented here. The format follows
   other task has ended, and one that works stops after the file it reads, keeps what it read, and goes
   on by itself later. A task you start never waits for one of them, and one that has waited an hour
   gets a few minutes beside the others. On a server with more memory, nothing changes.
+- **Tasks — The run that staged a rejected file offers Allow Again on its row.** After Reject with
+  Skip on Later Runs, the file's row in the run that staged it offers Allow Again for as long as the
+  task passes over the file, so the file can run again without first waiting for a later run to skip
+  it. The button leaves that row in every open tab once Allow Again on any run, or Return to Staged
+  Files on the Trash page, lets the task process the file again. Reject's question now names that row.
+- **Tasks — Staged Files and the top bar read at most once a second while a fast run stages files.**
+  While a run stages several files a second, an open Staged Files page reads its list at most once a
+  second and once more when the run stops staging, and a hidden tab reads once when it is shown
+  again, so many open tabs no longer read the list for every file.
+- **UI — A conversion's report on Staged Files leaves out the sentence about its sizes.** The row
+  shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux there no longer repeats
+  them as "4.49 GB to 4.47 GB, about the same size". The task monitor, which shows no sizes, keeps it.
+- **UI — The Metadata Matches page reads its counts again when it reconnects.** The heading, the
+  views' counts, and the Matches list read again once when a page reconnects to Tabularr, such as
+  after a restart, so they no longer show the counts from before. The open card, the place on the
+  page, and the focus stay as they are.
 - **UI — People Count, Distinct Role Count, and Credited People count the cast a title's page shows.**
   They added up the people of every source, so a title whose cast Plex, TMDB, and TheTVDB each gave
   counted more people than its page shows, and they went on counting the cast of a media server that is
@@ -718,6 +734,20 @@ All notable changes to this project are documented here. The format follows
   Subtitles that shows a video, another subtitle of the same video now shows on the video where it
   stands: it plays on if it played, with your volume, speed, and quality, and a video that is being
   converted for the player is not converted again.
+- **UI — Every other list of Edit Subtitles stays quick with a long subtitle too.** Clean, Fix, Convert,
+  Cover Burned-in Subtitles, Basic Sync, Sync to Audio, Label, the preview beside the list, and the
+  comparisons in Staged Files and File History draw only the rows near the screen when a list is long, so
+  a subtitle of 30,000 cues opens, scrolls, and plays with its video as a short one does. The chips, the
+  buttons, the keys, and the counts work on every row, and Apply never depends on what is drawn. The
+  browser's own search finds only the rows near the screen of such a list.
+- **UI — An open Edit Subtitles dialog goes on with the file that replaced its video.** When a task, Sonarr,
+  or Radarr replaces a video while the dialog shows it, each subtitle keeps your choices, and a video that
+  plays goes on from the same moment. Your edits are saved into the new file as long as the subtitle holds
+  the text you edited. When it holds other text, or is gone, nothing is saved over it, and the step shows
+  your edits with the reason and a button that copies them.
+- **MediaInfo — MediaInfo History keeps the MediaInfo of a video that an upgrade under another name
+  replaced.** It kept it only for a file that was replaced at its own path, so Compare had nothing to show
+  for such an upgrade.
 - **UI — Season / Disc + Episode / Track shows every episode of a file.** A file that holds
   S02E18 and S02E19 showed 2 x 18 and now shows 2 x 18-19, or S02E18-E19 in the style of that name. A
   file of episodes 18 and 20 shows 2 x 18, 20, and one of two seasons names both. The side panel,
@@ -1429,6 +1459,38 @@ All notable changes to this project are documented here. The format follows
   *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
   the API gives its state as `changed`. A run that read the file and changed nothing stays
   *No Change*.
+- **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
+  file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
+  Sonarr and Radarr made the new file a record of their own at their next library scan, and its
+  quality, revision, languages, release group, and edition were read from the new file name and the
+  picture. The new file now keeps the details and the episode or movie of the file it replaced, both
+  at Install and when you accept it in Staged Files.
+- **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
+  file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
+  Rename gave the old file name back while the file kept the detail the new name had stated. Undo
+  Rename now gives each file the quality, revision, languages, release group, and edition it had
+  before the rename, unless you or Sonarr changed them after the rename, which then stay.
+- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files in
+  Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until the
+  next library scan of the title, because Sonarr and Radarr give such a file a file name of their own
+  format. The run now finds each one in the title's folder, so the library lists it under its new file
+  name when the run ends.
+- **Library — The Status page says what to check for files that wait for Sonarr or Radarr.** Files beside
+  a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
+  task had renamed the video, with an instruction about disks and folders. The row now says that the
+  task waited for that app to rename the video, and to check that the app is running and reachable.
+- **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
+  the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
+  the library, when a task replaced the file after the page was opened. A subtitle you upload now goes
+  beside the new video too.
+- **UI — A very long subtitle opens in every step of Edit Subtitles.** Edit ran out of memory with about
+  90,000 cues, Fix with about 30,000, and Cover Burned-in Subtitles with about 10,000, and the dialog then
+  stayed on the list with no message.
+- **UI — The cues of Edit Subtitles stay where you scrolled them when you change an option.** In a step
+  with one subtitle, every change of an option moved the cues up by about a third, and Label went back to
+  its first cue.
+- **Processing — A subtitle track keeps its own check when its video is written again.** Two translations of
+  one subtitle have the same number of lines, so a track could get the check of the other language.
 - **UI — A folder that a task emptied leaves the table when the task ends.** After Move Files
   took every file of a folder to a place outside your libraries, the open Media Table kept listing the
   folder with "Move Files 10 of 10" until the page was read again. The folder now goes once the task

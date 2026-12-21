@@ -113,11 +113,13 @@ readonly class SubtitleApplyRouter
      * Routes the Apply and launches the task of every route. A route whose launch fails
      * carries the error, and the other routes still launch.
      *
+     * `$inventory` is a listing the caller already read, as {@see route()} takes it.
+     *
      * @return Result<SubtitleApplyRouting>
      */
-    public function apply(SubtitleApplyAction $action, SubtitleApplyRequest $request): Result
+    public function apply(SubtitleApplyAction $action, SubtitleApplyRequest $request, ?SubtitleInventory $inventory = null): Result
     {
-        $routing = $this->build($action, $request, true);
+        $routing = $this->build($action, $request, true, $inventory);
         if ($routing->isFailure()) {
             return $routing;
         }

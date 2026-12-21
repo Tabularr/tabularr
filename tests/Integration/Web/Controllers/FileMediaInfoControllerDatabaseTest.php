@@ -36,7 +36,7 @@ final class FileMediaInfoControllerDatabaseTest extends ControllerDatabaseTest
             $this->service(FileMediaInfoController::class)->mediainfo($this->request($id)),
             200,
             ['ok' => true, 'data' => [
-                'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'container_mime' => $containerMime, 'needs_video_encode' => false, 'starts_far_from_zero' => false,
+                'needs_transcode' => false, 'audio_tracks' => [], 'video_codec' => null, 'video_mime' => null, 'media_file_id' => $id, 'container_mime' => $containerMime, 'needs_video_encode' => false, 'starts_far_from_zero' => false,
             ], 'error' => null],
         );
     }

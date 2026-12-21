@@ -14,7 +14,9 @@ use App\Library\Rename\NameTradeMember;
 use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\FileRecords\MediaManagerFileRecordPorts;
 use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RecordBeforeRename;
 use App\MediaManager\FileRecords\RenamedFilePlace;
+use App\MediaManager\FileRecords\RenamedFileRecordJournal;
 use App\MediaManager\MediaManagerPathContext;
 use App\MediaManager\MediaManagerPathContexts;
 use App\MediaManager\Models\MediaManagerFileRecord;
@@ -69,6 +71,83 @@ final class KeptFileRecordsTest extends TestCase
         self::assertFalse($records->waitsFor($this->title));
         $records->endRun();
         self::assertCount(1, $this->manager->putBack, 'the end of the run gives back only what is left');
+    }
+
+    /**
+     * A task that installs its output at another path, as Convert to MKV installs an MP4 as an MKV, leaves the media
+     * manager a record at the old path and a new file at the new one, so the record is written down by the new
+     * file and given back to it once the title is scanned.
+     */
+    public function testAFileATaskInstalledAtAnotherPathGetsTheRecordOfTheFileItReplaced(): void
+    {
+        $old = $this->file('E01.mp4', 1);
+        $new = $this->title . '/E01.mkv';
+        $records = $this->records();
+        $records->beginRun();
+        unlink($old);
+        file_put_contents($new, 'the converted file');
+
+        self::assertTrue($records->keepReplaced($old, $new)->isSuccess());
+
+        self::assertTrue($records->waitsFor($this->title));
+        self::assertNull($records->settle($this->title));
+        self::assertSame([[1, $old, $new, RenamedFilePlace::Held]], $this->given(0));
+        self::assertFalse($this->manager->putBack[0][1][0]->isChanged, 'the converted file is the one written down, not a file that came after it');
+        self::assertSame(0, $this->owed->count());
+    }
+
+    /** A file a task replaced at its own path keeps its record there, so nothing is written down. */
+    public function testAFileReplacedAtItsOwnPathNeedsNothingWrittenDown(): void
+    {
+        $old = $this->file('E01.mkv', 1);
+        $records = $this->records();
+        $records->beginRun();
+
+        self::assertTrue($records->keepReplaced($old, $old)->isNoOp());
+        self::assertSame(0, $this->owed->count());
+    }
+
+    /**
+     * A run keeps, with itself, what each file's record was before the rename and after it, and Undo Rename of
+     * that run hands the media manager the earlier record of each file it renames back.
+     */
+    public function testAnUndoGetsTheRecordEachFileHadBeforeTheRunItUndoes(): void
+    {
+        $journal = new class implements RenamedFileRecordJournal {
+            /** @var array<int, array<string, RecordBeforeRename>> */
+            public array $kept = [];
+
+            public function keep(int $jobId, string $path, RecordBeforeRename $record): void
+            {
+                $this->kept[$jobId][$path] = $record;
+            }
+
+            public function of(int $jobId, string $path): ?RecordBeforeRename
+            {
+                return $this->kept[$jobId][$path] ?? null;
+            }
+        };
+        $old = $this->file('E01.mkv', 1);
+        $new = $this->title . '/One.mkv';
+        $this->owed->process->beginRun(41, true);
+        $records = $this->records(journal: $journal);
+        $records->beginRun();
+        self::assertTrue($records->keep([$old => $new], RenamedFilePlace::Named)->isSuccess());
+        rename($old, $new);
+        self::assertNull($records->settle($this->title));
+        $records->endRun();
+        self::assertSame(['G1'], array_values(array_map(static fn(RecordBeforeRename $record): string => $record->before->releaseGroup, $journal->kept[41])));
+        self::assertSame('given', $journal->kept[41][$new]->after->releaseGroup);
+
+        $this->owed->process->beginRun(42, true);
+        $this->manager->records = [$new => 1];
+        $records->beginRun();
+        self::assertTrue($records->keep([$new => $old], RenamedFilePlace::Named, undoes: 41)->isSuccess());
+        rename($new, $old);
+        self::assertNull($records->settle($this->title));
+
+        self::assertSame('G1', $this->manager->putBack[1][1][0]->undoes?->before->releaseGroup);
+        self::assertSame('given', $this->manager->putBack[1][1][0]->undoes->after->releaseGroup);
     }
 
     public function testTheRecordsOfATitleAreReadOnceForAllItsFiles(): void
@@ -363,7 +442,7 @@ final class KeptFileRecordsTest extends TestCase
         return MediaManagerFileRecord::fromRow(['media_file_id' => 31, 'remote_file_id' => 812, 'release_group' => 'GRP', 'edition' => 'Extended', 'quality_name' => 'WEBDL-1080p', 'languages_json' => '["German"]'])->getValue();
     }
 
-    private function records(bool $manager = true): KeptFileRecords
+    private function records(bool $manager = true, ?RenamedFileRecordJournal $journal = null): KeptFileRecords
     {
         $contexts = new class ($manager, $this->library) implements MediaManagerPathContexts {
             public function __construct(private readonly bool $covers, private readonly string $library) {}
@@ -394,6 +473,7 @@ final class KeptFileRecordsTest extends TestCase
             new ResultHandler($logger),
             $logger,
             static fn(ProcessIdentity $writer): ProcessPresence => in_array($writer->pid, [0, self::GONE], true) ? ProcessPresence::Gone : ProcessPresence::Running,
+            $journal,
         );
     }
 

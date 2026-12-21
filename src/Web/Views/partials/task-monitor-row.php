@@ -59,8 +59,10 @@ use App\Web\Services\Files\WrittenFileReader;
  * Every file the run produced or set aside is one line of the Files menu, named by its
  * role, with its preview at the right. A row with one live file and nothing else shows a
  * plain preview button instead, and a row with nothing to open shows an inert one that
- * says why. A file skipped because its staged output was rejected carries Allow Again, which
- * lifts the rejection. A run that replaced a file carries Compare, beside the log and at the
+ * says why. Allow Again, which lifts a task's skip of a file whose staged output a person
+ * rejected, shows on the row of a later run that passed over the file, and on the row of the run
+ * that staged it for as long as the skip stands, which the row's `skip_stands` reads from the skip
+ * itself, so the button leaves that row once anything lifts the skip. A run that replaced a file carries Compare, beside the log and at the
  * end of the Files menu, while its Before can be read: a sidecar subtitle's copy in the trash,
  * or a video or audio file's copy or the MediaInfo kept when it was replaced. A split's
  * Compare opens its first part, and the dialog offers the others. A dry run of Write NFO Files carries
@@ -95,6 +97,7 @@ use App\Web\Services\Files\WrittenFileReader;
  *     original_has_snapshot?: int,    // 1 when MediaInfo History kept the original's MediaInfo
  *     restored?: int,                 // 1 when the original was put back after the run
  *     retried_in_job_id?: int|null,   // the latest task that retries this file, from Retry
+ *     skip_stands?: int,              // 1 when the row's output was rejected and its task still skips the file
  * } $row
  *     Single file result row. An empty array renders nothing.
  * @param int $jobId The task job ID, for the log, compare and restore URLs.
@@ -109,7 +112,7 @@ use App\Web\Services\Files\WrittenFileReader;
  *     person left the file out. A file of a season or title is chosen with its unit's row.
  */
 
-/** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null} $row */
+/** @var array{id?: int, media_file_id?: int, new_media_file_id?: int, result_status?: string, status?: string, effect?: string|null, matched?: int|null, resolved_at?: string|null, report_json?: string|null, file_path?: string, filename?: string, file_extension?: string, new_file_path?: string, new_filename?: string, file_icon_html?: string, trash_copies_json?: string, has_track_revert?: int, track_revert_refusal?: string, has_file_log?: bool, new_file_extension?: string, output_files_json?: string, original_deleted_at?: string|null, original_trashed_path?: string|null, original_has_snapshot?: int, restored?: int, retried_in_job_id?: int|null, skip_stands?: int} $row */
 $row = is_array($row ?? null) ? $row : [];
 
 if ($row === []) {
@@ -814,7 +817,10 @@ $pathMenu = static fn(string $path): string => RowMenu::row('task-path', basenam
                 <i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Retry
             </button>
         <?php endif; ?>
-        <?php if ($rowStatus === TaskMonitorRowStatus::Rejected && $status === 'skipped' && $report?->code === FileReport::CODE_REJECTED && $origFileId > 0): ?>
+        <?php // A later run that passed over a rejected file offers Allow Again, and so does the run that staged it while the skip stands.?>
+        <?php $skipLater = $status === 'skipped' && $report?->code === FileReport::CODE_REJECTED; ?>
+        <?php $skipStands = $effect === 'rejected' && Cast::toInt($row['skip_stands'] ?? 0) === 1; ?>
+        <?php if ($rowStatus === TaskMonitorRowStatus::Rejected && ($skipLater || $skipStands) && $origFileId > 0): ?>
             <button class="btn btn--sm btn--quiet tmr-allow-again-btn" type="button"
                     data-tooltip="Let this task process the file again on its next run"
                     hx-post="/ui/tasks/<?= $jobId ?>/allow-again"

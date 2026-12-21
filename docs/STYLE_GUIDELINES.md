@@ -4125,8 +4125,9 @@ value cell can grow, with a hint or more values under its field, sets `--shared-
   label at the start of the line.
 - `app/builder-rows` draws the rows of the Filter, Column, and Style builders near the screen and
   leaves the rest as `shared-builder-row--placeholder`, an empty row of the height it takes when
-  drawn. An edit draws its own row again. The Edit step's table of cues, which can hold tens of
-  thousands, leaves even the empty rows out and uses `app/subtitle-step-rows`.
+  drawn. An edit draws its own row again. The lists of Edit Subtitles, which can hold tens of
+  thousands of cues, leave even the empty rows out and use `app/subtitle-step-rows`, and the server writes a
+  long one through `LongList`.
 - The Preset list takes a choice when it lists a saved preset, unless the builder holds a new
   draft the person started, which New Preset and a loaded draft are. `syncBuilderPresetList()`
   in `app/builder-modes` decides it for all three builders after every change to the list, so

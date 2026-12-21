@@ -83,6 +83,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             $this->albumArtistTexts,
             $this->places,
+            self::currentFile(),
         );
     }
 
@@ -767,6 +768,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             self::createStub(\App\Web\Repositories\AlbumArtistTextRepository::class),
             self::createStub(\App\Web\Services\EpisodeMatchingPlaces::class),
+            self::currentFile(),
         );
         $request = new Request('GET', '/partials/folder-history', ['path' => '/downloads/Gamma', 'granularity' => 'week']);
         $this->mediaTableService->method('fetchFolderGrowth')
@@ -809,6 +811,7 @@ final class MediaDetailControllerTest extends TestCase
             self::createStub(\App\Web\Services\MetadataChoicePanels::class),
             self::createStub(\App\Web\Repositories\AlbumArtistTextRepository::class),
             self::createStub(\App\Web\Services\EpisodeMatchingPlaces::class),
+            self::currentFile(),
         );
         $this->mediaTableService->method('fetchTitleByPath')->willReturn(\App\Core\Models\Result::successWithArray([]));
         $this->mediaTableService->method('pathExistsInDatabase')->willReturn(\App\Core\Models\Result::successWithArray(['exists' => false]));
@@ -890,5 +893,18 @@ final class MediaDetailControllerTest extends TestCase
         $reverter->method('check')->willReturn(TrackRevertCheck::none());
 
         return $reverter;
+    }
+
+    /** A file the library holds live, so no replacement is looked for. */
+    private static function currentFile(): \App\Web\Services\Files\CurrentFile
+    {
+        $logger = new \Tests\Support\Logging\SpyLogger();
+        $files = self::createStub(\App\Library\Files\MediaFileRepository::class);
+
+        return new \App\Web\Services\Files\CurrentFile(
+            new \App\Library\Files\LiveFileFinder($files, self::createStub(\App\Library\Files\MediaFileEventRepository::class), $logger),
+            $files,
+            new \App\Core\Utils\ResultHandler($logger),
+        );
     }
 }

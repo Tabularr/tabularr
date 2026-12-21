@@ -193,7 +193,8 @@ final class ViewInlineHandlerScanner
      *
      * `type="application/json"` is a data block. The browser never runs it, `script-src`
      * never applies to it, and a partial may carry as many as it likes. A module reads one
-     * with `JSON.parse(element.textContent)`.
+     * with `JSON.parse(element.textContent)`. So is `type="text/plain"`, in which a long list
+     * of cues waits as text until `app/subtitle-step-rows` draws the rows near the screen.
      *
      * The tag is read out rather than matched, because a `?>` inside it is a `>` and every
      * pattern that stops at one stops early. The tag ends at the first `>` that is not the
@@ -214,7 +215,9 @@ final class ViewInlineHandlerScanner
                 continue;
             }
 
-            return str_contains(substr($contents, $offset, $end - $offset), 'application/json');
+            $tag = substr($contents, $offset, $end - $offset);
+
+            return str_contains($tag, 'type="application/json"') || str_contains($tag, 'type="text/plain"');
         }
 
         return false;

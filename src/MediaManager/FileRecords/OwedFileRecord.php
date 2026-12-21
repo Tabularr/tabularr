@@ -27,6 +27,7 @@ final readonly class OwedFileRecord
      * @param array{id: int, release_group: string, edition: string, quality: string, languages: list<string>}|null $known What Tabularr last read of that record, held only when the media manager did not answer.
      * @param ManagedFileRecord|null $former The record that was at the new path before the rename, or null.
      * @param bool $isChanged Whether something wrote the file anew since the rename, which no row holds.
+     * @param RecordBeforeRename|null $undoes What the file's record was before the rename this one undoes, and after it, or null for a rename that undoes none.
      */
     public function __construct(
         public int $id,
@@ -43,6 +44,7 @@ final readonly class OwedFileRecord
         public ProcessIdentity $writer = new ProcessIdentity(0, ''),
         public OwedRenameNote $note = new OwedRenameNote(),
         public bool $isChanged = false,
+        public ?RecordBeforeRename $undoes = null,
     ) {}
 
     /** @param array<string, mixed> $row */
@@ -65,6 +67,7 @@ final readonly class OwedFileRecord
             ManagedFileRecord::fromStored(is_array($detail['former'] ?? null) ? $detail['former'] : null),
             new ProcessIdentity(Cast::toInt($detail['worker_pid'] ?? 0), Cast::toString($detail['worker_start_mark'] ?? '')),
             OwedRenameNote::from($detail),
+            undoes: RecordBeforeRename::fromStored($detail['undoes'] ?? null),
         );
     }
 
@@ -82,6 +85,7 @@ final readonly class OwedFileRecord
             'former'            => $this->former?->stored(),
             'worker_pid'        => $this->writer->pid,
             'worker_start_mark' => $this->writer->startMark,
+            'undoes'            => $this->undoes?->stored(),
         ] + $this->note->stored();
     }
 

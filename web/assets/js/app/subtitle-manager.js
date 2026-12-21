@@ -32,13 +32,12 @@ import {postForm, postJson} from "app/csrf";
 import {installLanguageField} from "app/language-field";
 import {isNarrowWindow, onNarrowChange} from "app/narrow-window";
 import {paintStep, resetDiff, shownStepBoxes, syncStepMaster} from "app/subtitle-diff";
-import {paintConvert, resetConvert} from "app/subtitle-step-convert";
 import {paintCover, resetCover} from "app/subtitle-step-cover";
-import {autoScroll, paintAutoScroll, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
-import {paintOptions, resetOptions} from "app/subtitle-step-options";
+import {autoScroll, paintAutoScroll, paintFold, paintLayout, paintSizes, resetLayout, videoSize} from "app/subtitle-step-layout";
+import {openOptions, paintOptions, resetOptions} from "app/subtitle-step-options";
 import {OFFSET, paintSync, resetSync, SPEED} from "app/subtitle-step-sync";
 import {foldPreviewIn} from "app/subtitle-preview";
-import {dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
+import {carryVideo, dropParked, keepPlayer, parkedPlayer, parkPlayer, releaseDetached, syncFixPlayer} from "app/subtitle-step-player";
 import {
     applySources,
     beginUploadStep,
@@ -48,6 +47,8 @@ import {
     leaveStepAsking,
     leaveTextBoxesOnEscape,
     paintRows,
+    renameKeysOf,
+    renameSources,
     restoreEdits,
     selectRow,
     setIncluded,
@@ -59,6 +60,7 @@ import {
     stepAction,
     stepOptions,
     stepRequest,
+    unsavedKeys,
 } from "app/subtitle-step-table";
 import {
     clearSelection,
@@ -75,6 +77,7 @@ import {forgetAudioPicks} from "app/subtitle-audio";
 import {drawStrip, labelCheckedRows, markAlertSteps, stripKey} from "app/new-subtitle-walk";
 import {htmxValuesOf, jsonBodySource} from "app/htmx-json-body";
 import {toggleCallout} from "app/callout";
+import {afterHold, keepListAt, listPlace, openListAt, paintListRows} from "app/subtitle-step-rows";
 
 /**
  * The Sync to Audio module once a step has shown its panel, or null before. The step loads it
@@ -91,6 +94,27 @@ let speechModule = null;
  * @type {typeof import("app/subtitle-step-edit") | null}
  */
 let editModule = null;
+
+/**
+ * What a few steps alone need, or null until one of them has opened, as Sync to Audio does.
+ *
+ * @type {{convert: typeof import("app/subtitle-step-convert") | null, lost: typeof import("app/subtitle-step-lost") | null}}
+ */
+const parts = {convert: null, lost: null};
+
+/**
+ * Loads what a drawn step needs before it is placed, so it is painted as it enters the page.
+ *
+ * @param {string} html
+ */
+async function loadParts(html) {
+    if (html.includes("data-convert-panel")) {
+        parts.convert ??= await import("app/subtitle-step-convert");
+    }
+    if (html.includes("data-lost-edits")) {
+        parts.lost ??= await import("app/subtitle-step-lost");
+    }
+}
 
 /** How many refusals an action button's tooltip names before it stops listing. */
 const TOOLTIP_REFUSALS = 4;
@@ -364,7 +388,7 @@ function openStep(action, options = {}, rows = {}) {
     beginStep(action, keys);
     resetDiff();
     resetOptions();
-    resetConvert();
+    parts.convert?.resetConvert();
     resetCover();
     editModule?.resetEdit();
     resetSync();
@@ -541,9 +565,16 @@ async function renderStep() {
         const response = await postJson(`/partials/subtitles/step/${encodeURIComponent(action)}`, {...stepRequest(), ...launchBoxes(root), ...replacedStaged(root)});
         html = await response.text();
         failed = !response.ok;
+        // A server that ran out of memory over a very long subtitle answers with PHP's own words and no step.
+        if (!failed && !html.includes("data-step-part")) {
+            [html, failed] = ["", true];
+        }
+        await loadParts(html);
     } catch {
         failed = true;
     }
+    // A step placed while a button is held on its list, or while letters are composed, would take them from the person.
+    await new Promise((resolve) => afterHold(() => resolve(undefined)));
     if (sequence !== stepSequence || stepAction() !== action) {
         return;
     }
@@ -565,29 +596,69 @@ const STEP_SCROLLERS = [...LIST_SCROLLERS, OPTIONS_SCROLLER];
 /**
  * Where the cues of each subtitle a dialog's step 2 has shown were scrolled, by the subtitle.
  *
- * @type {WeakMap<HTMLElement, Map<string, number>>}
+ * @type {WeakMap<HTMLElement, Map<string, ReturnType<typeof listPlace>>>}
  */
 const cuePlaces = new WeakMap();
 
 /**
+ * The list of the cues in a step. Label has a list of subtitles that scrolls above it.
+ *
+ * @param {ParentNode} scope
+ */
+function cueList(scope) {
+    return scope.querySelector("[data-step-slot] [data-list-scroll]") ?? scope.querySelector(".sm-step-scroll");
+}
+
+/**
  * Where the cues of the subtitle a step now shows belong. A step that shows one subtitle at a time
- * names it on its player, so the cues of another subtitle open where they were left, or at the first
+ * names it on its player or over its cues, so the cues of another subtitle open where they were left, or at the first
  * one, and never at the place of the subtitle before. Every other step keeps its place.
  *
  * @param {HTMLElement} root
  * @param {ParentNode} drawn the step about to be placed
- * @param {number} now where the cues are scrolled
- * @returns {number}
+ * @param {ReturnType<typeof listPlace>} now where the cues are scrolled
+ * @returns {ReturnType<typeof listPlace>}
  */
 function cuePlace(root, drawn, now) {
-    const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source") ?? "";
+    const source = (/** @type {ParentNode} */ scope) => scope.querySelector("[data-step-player]")?.getAttribute("data-source")
+        ?? scope.querySelector("[data-step-focus]")?.getAttribute("data-step-focus") ?? "";
     const [from, to] = [source(root), source(drawn)];
     if (from === to || from === "" || to === "") {
         return now;
     }
     const places = cuePlaces.get(root) ?? new Map();
     cuePlaces.set(root, places.set(from, now));
-    return places.get(to) ?? 0;
+    return places.get(to) ?? {scrolled: 0};
+}
+
+/**
+ * Goes on with the subtitles under the keys the answer gives them, because a run wrote their video again
+ * while the dialog was open: what the page keeps by a key moves to the new one, and so does what the
+ * drawn step is compared with, so the cues, the tools, and the place of each stay. The new video plays
+ * from where the old one was.
+ *
+ * @param {HTMLElement} root
+ * @param {ParentNode} drawn the step about to be placed
+ */
+function goOnUnderNewKeys(root, drawn) {
+    const frame = drawn.querySelector("[data-renamed-keys]");
+    /** @type {Record<string, string>} */
+    const renamed = JSON.parse(frame?.getAttribute("data-renamed-keys") || "{}");
+    if (Object.keys(renamed).length === 0) {
+        return;
+    }
+    renameSources(renamed);
+    renameKeysOf(/** @type {Map<string, unknown>} */ (cuePlaces.get(root) ?? new Map()), renamed);
+    carryVideo(root, Object.fromEntries(Object.entries(renamed).map((keys) => keys.map((key) => Number(/^\w+:(\d+):/.exec(key)?.[1] ?? 0)))));
+    root.querySelectorAll("[data-step-slot] [data-source], [data-step-slot] [data-step-keep], .sm-row[data-key]").forEach((node) => {
+        ["data-source", "data-step-keep", "data-key"].forEach((name) => {
+            const value = node.getAttribute(name) ?? "";
+            const [was, now] = Object.entries(renamed).find(([key]) => value === key || /** A kept part names its kind first. */ value.endsWith(`:${key}`)) ?? ["", ""];
+            if (was !== "") {
+                node.setAttribute(name, value.slice(0, value.length - was.length) + now);
+            }
+        });
+    });
 }
 
 /**
@@ -622,10 +693,15 @@ function restoreScroll(root, scrolled, selectors) {
 function placeStep(root, html) {
     const template = document.createElement("template");
     template.innerHTML = html;
+    goOnUnderNewKeys(root, template.content);
+    parts.lost?.setLostEditsAside(template.content, editModule?.changesAsText ?? null);
     // The switches arrive chosen, because a choice marked once they are in the page leaves a
-    // frame in which neither switch shows one. The frame arrives at its size, because a list that
-    // scrolls to a row as it is drawn needs the height it keeps.
+    // frame in which neither switch shows one. The frame arrives at its size, with the list on the left
+    // folded and the options open as they were, because a list that scrolls to a row as it is drawn needs
+    // the height and the width it keeps.
     paintSizes(template.content, videoSize(root));
+    paintFold(template.content);
+    openOptions(template.content);
     const layout = template.content.querySelector("[data-step-layout]");
     if (layout instanceof HTMLElement) {
         layout.dataset.videoSize = layout.classList.contains("is-empty") ? "hidden" : videoSize(root);
@@ -634,7 +710,10 @@ function placeStep(root, html) {
     speechModule?.paintViews(template.content);
     const scrolled = STEP_SCROLLERS.map((selector) => root.querySelector(selector)?.scrollTop ?? 0);
     const cues = STEP_SCROLLERS.indexOf(".sm-step-scroll");
-    scrolled[cues] = cuePlace(root, template.content, scrolled[cues]);
+    const place = cuePlace(root, template.content, listPlace(cueList(root)));
+    if (cueList(root) === root.querySelector(".sm-step-scroll")) {
+        scrolled[cues] = place.scrolled;
+    }
     const focused = document.activeElement;
     /** @type {Map<string, Element>} */
     const kept = new Map();
@@ -658,6 +737,7 @@ function placeStep(root, html) {
     showStep(root, true);
     initComboboxAuto();
     restoreScroll(root, scrolled, LIST_SCROLLERS);
+    openListAt(cueList(root), place);
     paintRows(root);
     syncStepMaster(root);
     if (stepAction() === "upload") {
@@ -667,9 +747,10 @@ function placeStep(root, html) {
             void Promise.resolve(window.htmx.ajax("GET", "/partials/subtitles/preview?" + query, {source: preview, target: preview, swap: "innerHTML"}));
         }
     }
+    parts.lost?.paintLostEdits(root);
     paintStep(root);
     paintOptions(root);
-    paintConvert(root);
+    parts.convert?.paintConvert(root);
     paintCover(root);
     const cuesAt = scrolled[cues];
     if (editModule !== null) {
@@ -681,6 +762,10 @@ function placeStep(root, html) {
         });
     }
     paintSync(root);
+    const labelCues = root.querySelector("[data-label-cues]");
+    if (labelCues instanceof HTMLElement) {
+        paintListRows(labelCues);
+    }
     if (root.querySelector("[data-speech-panel]") !== null) {
         void import("app/subtitle-step-speech").then((module) => {
             speechModule = module;
@@ -691,6 +776,7 @@ function placeStep(root, html) {
     paintLayout(root);
     // The options panel shows its fields only once it is painted, so it scrolls back last.
     restoreScroll(root, scrolled, [OPTIONS_SCROLLER]);
+    keepListAt(cueList(root), place);
     // The panels are shown again by now, and a hidden element cannot take the focus.
     if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected) {
         focused.focus({preventScroll: true});
@@ -789,8 +875,19 @@ async function applyStep(button) {
         ok = response.ok && payload?.ok === true;
     }
     if (!ok) {
-        stepNote(root, extractErrorMessage(payload, "The tasks could not be started."), true);
+        const note = extractErrorMessage(payload, "The tasks could not be started.");
+        stepNote(root, note, true);
         button.disabled = false;
+        const code = payload?.error?.code;
+        if (code === "edits_do_not_fit" || code === "still_read" || (action === "upload" && code === "not_launched")) {
+            // The step drawn again shows the edits apart, beside the subtitle as it is now, or says that
+            // the new video is being read and draws itself again once it was. An upload shows its
+            // subtitles under the names of the videos as they are now.
+            await renderStep();
+            if (code !== "edits_do_not_fit") {
+                stepNote(root, note, true);
+            }
+        }
         return;
     }
 
@@ -809,7 +906,8 @@ async function applyStep(button) {
     if (READ_COMPARED_ACTIONS.includes(action)) {
         started.forEach((route) => comparedJobs.add(String(route.job?.job_id ?? "")));
     }
-    const unsaved = keepEdits(routes);
+    renameSources(payload?.data?.renamed);
+    const unsaved = keepEdits(routes, editModule?.changesAsText ?? null);
     closeStep();
     const failed = routes.filter((route) => !route?.job);
     const refused = Array.isArray(payload?.data?.refused) ? payload.data.refused.length : 0;
@@ -1066,10 +1164,17 @@ function refreshTree() {
     }
     // The scope can name a thousand files, which is too long for an address, so it is posted.
     const source = jsonBodySource();
-    const values = htmxValuesOf(new URLSearchParams(String(root.dataset.scope || "")));
+    const values = {
+        ...htmxValuesOf(new URLSearchParams(String(root.dataset.scope || ""))),
+        ...(unsavedKeys().length > 0 ? {unsaved_keys: JSON.stringify(unsavedKeys())} : {}),
+    };
     return Promise.resolve(window.htmx.ajax("POST", "/partials/subtitles/tree", {source, target: region, swap: "innerHTML", values}))
         .finally(() => source.remove())
         .then(() => {
+            const renamed = region.querySelector("[data-renamed-keys]");
+            if (renamed instanceof HTMLElement) {
+                renameSources(JSON.parse(renamed.dataset.renamedKeys || "{}"));
+            }
             // A subtitle that is gone hands the focus to the first one shown, which loads its own
             // preview, and when none is shown the column goes back to its hint.
             const key = focusedPreviewKey();

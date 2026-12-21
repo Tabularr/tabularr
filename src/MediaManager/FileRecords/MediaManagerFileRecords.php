@@ -33,8 +33,11 @@ interface MediaManagerFileRecords extends ConnectionPort
      * It asks for no library scan. A failure says why in its message, as it reads after "because", such as
      * "Lab Sonarr did not answer", and means that the caller calls it again later with the same files.
      *
+     * It answers with what the record of each file was before its rename and what it is now, by the file's new
+     * path, for the files that have the record the rename gave them, so Undo Rename can give the earlier one back.
+     *
      * @param non-empty-list<OwedFileRecord> $files
-     * @return Result<null>
+     * @return Result<array<string, RecordBeforeRename>>
      */
     public function putBack(string $titlePath, array $files): Result;
 }

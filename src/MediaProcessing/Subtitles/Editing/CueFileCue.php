@@ -25,4 +25,10 @@ final readonly class CueFileCue
         public ?int $nameAt = null,
         public bool $isShown = true,
     ) {}
+
+    /** The same cue for a reader of its times and its text, which holds none of its lines. */
+    public function withoutParts(): self
+    {
+        return new self($this->startMs, $this->endMs, $this->text, [], 0, 0, 0, isShown: $this->isShown);
+    }
 }
