@@ -91,10 +91,11 @@ class PlexmatchSeriesRepository
      */
     public function matchedToAnotherWork(int $titleId): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             'SELECT DISTINCT c.config_key
                FROM mediaserver_titles s
-               JOIN connections c ON c.id = s.connection_id
+               JOIN connections c ON c.id = s.connection_id AND ' . ConnectionInUseSql::row('c') . '
               WHERE s.media_title_id = :media_title_id AND s.matched_another_work = 1
               ORDER BY c.config_key',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
@@ -113,10 +114,11 @@ class PlexmatchSeriesRepository
      */
     public function readLibraries(string $connectionKey): Result
     {
+        /* sql-identifier: ConnectionInUseSql gives static SQL over a literal alias */
         $rows = $this->runner->fetchAll(
             "SELECT l.remote_library_id
                FROM mediaserver_libraries l
-               JOIN connections c ON c.id = l.connection_id
+               JOIN connections c ON c.id = l.connection_id AND " . ConnectionInUseSql::row('c') . "
               WHERE c.config_key = :connection AND l.last_walked_at <> ''
               ORDER BY l.remote_library_id",
             [':connection' => [$connectionKey, SQLITE3_TEXT]],

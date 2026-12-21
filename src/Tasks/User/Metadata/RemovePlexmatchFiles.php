@@ -77,7 +77,6 @@ use App\Tasks\Execution\TaskRunOptions;
         ],
     ],
     mutatesFiles : false,
-    leavesDiscTreesWhole: true,
     hiddenSharedOptions: ['ask_connections_to_rescan', 'rename_in_media_manager', 'update_version_tag'],
     notice       : self::NOTICE,
     requiredConnections: [ConnectionRole::MediaServer],

@@ -12908,7 +12908,7 @@
                 "mutates_files": false,
                 "stages_output": false,
                 "reversible": false,
-                "leaves_disc_trees_whole": true,
+                "leaves_disc_trees_whole": false,
                 "resolves_sidecars": false,
                 "accepts_outside_library_paths": false,
                 "result_profile": "metadata"
@@ -12974,7 +12974,6 @@
             "requires_one_of": [],
             "skips": [
                 "not-found",
-                "disc-tree",
                 "hidden",
                 "in-use",
                 "processed",
