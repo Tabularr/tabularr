@@ -948,17 +948,23 @@ class MoveFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         $this->watchedPlan = null;
         $this->titleMoveWatch = TitleMoveWatch::none();
 
+        // Once the run told Sonarr and Radarr of its titles itself, a stop of it has nothing left to
+        // tell them, also while the media servers' requests still wait for their gap.
+        $told = function () use ($plan): void {
+            if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
+                $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+            }
+        };
         if ($changes !== []) {
             $this->libraryChangeBroadcaster->afterMoveOrRename(
                 $changes,
                 $plan->askConnections,
                 $changedFiles,
                 $watch,
+                $told,
             );
-        }
-        // The run told its titles itself, so a stop of it has nothing left to tell.
-        if ($plan->pruneRoots !== [] && RunEnvironment::jobId() > 0) {
-            $this->stoppedMoves->close(RunEnvironment::jobId())->log($this->resultHandler, __METHOD__);
+        } else {
+            $told();
         }
     }
 

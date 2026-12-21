@@ -1553,8 +1553,8 @@ final class MoveFilesTest extends TestCase
 
     /**
      * A run that moves folders notes before its first move that it may move titles whole, and takes the
-     * note back once it told Sonarr and Radarr at its end, so only a run stopped in between is told of
-     * by StoppedMoveTitles.
+     * note back once it told Sonarr and Radarr at its end, before the media servers' requests wait for
+     * their gap, so only a run stopped before it told Sonarr and Radarr is told of by StoppedMoveTitles.
      */
     public function testARunNotesItsTitleMovesBeforeTheFirstMoveAndTakesTheNoteBackAtItsEnd(): void
     {
@@ -1582,8 +1582,11 @@ final class MoveFilesTest extends TestCase
         });
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function () use (&$order): void {
-            $order[] = 'told';
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, array $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
+            $order[] = 'media managers told';
+            self::assertNotNull($told);
+            $told();
+            $order[] = 'media servers told';
         });
         $task = $this->task(broadcaster: $broadcaster, stoppedMoves: $notes);
         putenv('TASK_JOB_ID=73');
@@ -1595,7 +1598,7 @@ final class MoveFilesTest extends TestCase
             putenv('TASK_JOB_ID');
         }
 
-        self::assertSame(['open', 'told', 'close'], $order);
+        self::assertSame(['open', 'media managers told', 'close', 'media servers told'], $order);
     }
 
     /** A dry run waits for nothing, because it moves nothing. */

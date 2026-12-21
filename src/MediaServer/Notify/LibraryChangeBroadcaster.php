@@ -6,6 +6,7 @@ namespace App\MediaServer\Notify;
 
 use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\OnlyConnectionOutages;
+use App\Core\Process\WindowsLongPath;
 use App\MediaManager\MediaManagerChangeSink;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaServer\Sync\MediaServerAppChangeReads;
@@ -139,6 +140,10 @@ class LibraryChangeBroadcaster
     }
 
     /**
+     * Tells the media managers, then the media servers. Once the media managers are told, the moves
+     * are written down as told to them and `$mediaManagersTold` is called, before the media servers'
+     * requests wait for their gap, so a run stopped in that wait asks Sonarr and Radarr nothing again.
+     *
      * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
      * @param list<string> $changedFilePaths
      */
@@ -147,9 +152,20 @@ class LibraryChangeBroadcaster
         bool $askConnections,
         array $changedFilePaths,
         ?TitleMoveWatch $watch = null,
+        ?Closure $mediaManagersTold = null,
     ): void {
         $path = $pathChanges[0]['newPath'] ?? '';
         $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($pathChanges, $askConnections, $watch));
+        $folders = [];
+        foreach ($pathChanges as $change) {
+            $isFolder = $change['kind'] === 'folder';
+            $folders[] = $isFolder ? $change['oldPath'] : dirname($change['oldPath']);
+            $folders[] = $isFolder ? $change['newPath'] : dirname($change['newPath']);
+        }
+        $this->mediaServerNotifier->mediaManagersTold(array_values(array_unique($folders)));
+        if ($mediaManagersTold !== null) {
+            $mediaManagersTold();
+        }
         $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, $askConnections));
         if ($askConnections) {
             $this->appChangeReads->record($changedFilePaths);
@@ -237,6 +253,7 @@ class LibraryChangeBroadcaster
     {
         if ($askMediaManagers) {
             $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaManagers->afterInPlaceChange($paths));
+            $this->mediaServerNotifier->mediaManagersTold(array_map(static fn(string $path): string => is_dir(WindowsLongPath::forPhp($path)) ? $path : dirname($path), $paths));
         }
         if ($askMediaServers) {
             $this->withUpdate($paths[0] ?? '', true, fn() => $this->mediaServerNotifier->afterInPlaceChange($paths));

@@ -84,9 +84,9 @@ class MediaServerNotifier
 
     /**
      * The title folders the open run's files left and went to that are written down and not asked
-     * about yet, by the two folders joined.
+     * about yet, by the two folders joined, and whether the run told Sonarr and Radarr of them.
      *
-     * @var array<string, array{from: string, to: string}>
+     * @var array<string, array{from: string, to: string, managersTold: bool}>
      */
     private array $movesWritten = [];
 
@@ -201,7 +201,7 @@ class MediaServerNotifier
         $from = $this->titleFolderOf($isFolder ? $source : dirname($source));
         $to = $this->titleFolderOf($isFolder ? $destination : dirname($destination));
         $key = $from . "\0" . $to;
-        if (isset($this->movesWritten[$key])) {
+        if (isset($this->movesWritten[$key]) && ($byMediaManager || !$this->movesWritten[$key]['managersTold'])) {
             return;
         }
         if ($this->ledger === null && !$this->ledgerRefused) {
@@ -215,7 +215,26 @@ class MediaServerNotifier
         // finished run where it holds nothing but what the run brought.
         $arrived = !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to);
         $this->ledger->moving($from, $to, $arrived, !$byMediaManager);
-        $this->movesWritten[$key] = ['from' => $from, 'to' => $to];
+        $this->movesWritten[$key] = ['from' => $from, 'to' => $to, 'managersTold' => false];
+    }
+
+    /**
+     * The run told Sonarr and Radarr of the moves out of or into the title folders that hold these
+     * paths, so a stop of the run owes them to the media servers alone.
+     *
+     * @param list<string> $folders
+     */
+    public function mediaManagersTold(array $folders): void
+    {
+        $told = [];
+        foreach ($this->movesOutOfOrInto($folders) as $key => $move) {
+            $told[$move['from']] = true;
+            $told[$move['to']] = true;
+            $this->movesWritten[$key]['managersTold'] = true;
+        }
+        if ($told !== []) {
+            $this->ledger?->mediaManagersTold(array_map(strval(...), array_keys($told)));
+        }
     }
 
     /**
@@ -263,8 +282,25 @@ class MediaServerNotifier
      */
     private function movesTold(array $folders): void
     {
+        $told = [];
+        foreach ($this->movesOutOfOrInto($folders) as $key => $move) {
+            $told[$move['from']] = true;
+            $told[$move['to']] = true;
+            unset($this->movesWritten[$key]);
+        }
+        $this->ledger?->movesTold(array_map(strval(...), array_keys($told)));
+    }
+
+    /**
+     * The moves written down out of or into the title folders that hold these paths.
+     *
+     * @param list<string> $folders
+     * @return array<string, array{from: string, to: string, managersTold: bool}>
+     */
+    private function movesOutOfOrInto(array $folders): array
+    {
         if ($this->movesWritten === []) {
-            return;
+            return [];
         }
         $titles = [];
         foreach ($folders as $folder) {
@@ -273,15 +309,8 @@ class MediaServerNotifier
                 $titles[$this->titleFolderOf($folder)] = true;
             }
         }
-        $told = [];
-        foreach ($this->movesWritten as $key => $move) {
-            if (isset($titles[$move['from']]) || isset($titles[$move['to']])) {
-                $told[$move['from']] = true;
-                $told[$move['to']] = true;
-                unset($this->movesWritten[$key]);
-            }
-        }
-        $this->ledger?->movesTold(array_map(strval(...), array_keys($told)));
+
+        return array_filter($this->movesWritten, static fn(array $move): bool => isset($titles[$move['from']]) || isset($titles[$move['to']]));
     }
 
     /** The path of a change that {@see endRun()} has a request for, or null when it has none. */

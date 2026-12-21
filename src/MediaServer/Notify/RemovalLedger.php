@@ -29,6 +29,7 @@ final class RemovalLedger
     private const string SENT = 'S';
     private const string MOVING = 'M';
     private const string MOVES_TOLD = 'N';
+    private const string MANAGERS_TOLD = 'K';
     private const string YES = '1';
 
     /** @param resource $handle open for reading and writing, and locked by this process */
@@ -79,6 +80,19 @@ final class RemovalLedger
         }
     }
 
+    /**
+     * The run told Sonarr and Radarr of the moves out of or into these title folders, so they are
+     * owed to the media servers alone.
+     *
+     * @param list<string> $titleFolders
+     */
+    public function mediaManagersTold(array $titleFolders): void
+    {
+        if ($titleFolders !== []) {
+            $this->append(self::MANAGERS_TOLD, $titleFolders);
+        }
+    }
+
     /** A request waits for the end of the run. */
     public function held(string $connectionId, string $key): void
     {
@@ -116,7 +130,22 @@ final class RemovalLedger
                 default => null,
             };
             if ($kind === self::MOVING && count($fields) === 4) {
-                $moves[$fields[0] . "\0" . $fields[1]] ??= ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES];
+                $move = ['from' => $fields[0], 'to' => $fields[1], 'arrived' => $fields[2] === self::YES, 'asksMediaManagers' => $fields[3] === self::YES];
+                $key = $fields[0] . "\0" . $fields[1];
+                // A file the run moved after it told Sonarr and Radarr of the title is owed to them again.
+                if (isset($moves[$key])) {
+                    $moves[$key]['asksMediaManagers'] = $moves[$key]['asksMediaManagers'] || $move['asksMediaManagers'];
+                } else {
+                    $moves[$key] = $move;
+                }
+            }
+            if ($kind === self::MANAGERS_TOLD) {
+                $toldFolders = array_flip($fields);
+                foreach ($moves as $key => $move) {
+                    if (isset($toldFolders[$move['from']]) || isset($toldFolders[$move['to']])) {
+                        $moves[$key]['asksMediaManagers'] = false;
+                    }
+                }
             }
             if ($kind === self::MOVES_TOLD) {
                 $toldFolders = array_flip($fields);

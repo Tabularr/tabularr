@@ -106,6 +106,26 @@ final class RemovalLedgersTest extends TestCase
         $ledger->finish();
     }
 
+    /**
+     * A move whose title folders the run told Sonarr and Radarr of is still owed to the media
+     * servers, but no longer to Sonarr and Radarr, and a move made afterwards is owed to both.
+     */
+    public function testAMoveTheRunToldSonarrAndRadarrOfIsOwedToTheMediaServersAlone(): void
+    {
+        $ledger = $this->started();
+        $ledger->moving('/media/One', '/foreign/One', false, true);
+        $ledger->moving('/media/Two', '/foreign/Two', false, true);
+        $ledger->mediaManagersTold(['/foreign/One']);
+
+        self::assertSame([
+            ['from' => '/media/One', 'to' => '/foreign/One', 'arrived' => false, 'asksMediaManagers' => false],
+            ['from' => '/media/Two', 'to' => '/foreign/Two', 'arrived' => false, 'asksMediaManagers' => true],
+        ], $ledger->contents()->untoldMoves);
+        $ledger->moving('/media/One', '/foreign/One', false, true);
+        self::assertTrue($ledger->contents()->untoldMoves[0]['asksMediaManagers'], 'a file of the title moved after the run told them');
+        $ledger->finish();
+    }
+
     /** A folder asked about for one batch is asked about again for the next one's files. */
     public function testARequestThatLeftCountsForTheFilesItWasSentFor(): void
     {

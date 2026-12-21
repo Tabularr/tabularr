@@ -10,11 +10,17 @@ use App\Core\Background\DutyWithBacklog;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\MediaManager\MediaManagerChangeSink;
+use FilesystemIterator;
 use Override;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Sends what a stopped run still owed a media server, Sonarr, or Radarr: the library scans of what a
@@ -146,11 +152,13 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
     }
 
     /**
-     * The rescan by Sonarr or Radarr of each title folder a stopped run moved files out of or into
-     * itself, without the ones that left already. The folder the files went to is the one the
-     * finished run would have asked for, and the folder they left is the title a move stopped in
-     * part, which keeps its old path in Sonarr or Radarr and sees its files gone. A folder that no
-     * title of theirs holds sends nothing.
+     * The rescan by Sonarr or Radarr of each title a stopped run moved part of, without the ones
+     * that left already. A title moved in part keeps its old path in Sonarr or Radarr, so the folder
+     * its files left is rescanned there and sees them gone, and the folder they went to is the one
+     * the finished run would have asked for. A title moved whole is told through its new folder, as
+     * {@see \App\Tasks\System\StoppedMoveTitles} tells it, and a rescan of the folder it left would
+     * find it empty. A move the run told Sonarr and Radarr of itself, and a folder that no title of
+     * theirs holds, send nothing.
      *
      * @return list<OwedRequest>
      */
@@ -158,7 +166,7 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
     {
         $rescans = [];
         foreach ($contents->untoldMoves as $move) {
-            if (!$move['asksMediaManagers']) {
+            if (!$move['asksMediaManagers'] || !$this->holdsAFile($move['from'])) {
                 continue;
             }
             foreach ([$move['from'], $move['to']] as $folder) {
@@ -175,6 +183,26 @@ final class OwedScanDuty implements BackgroundDuty, DutyWithBacklog
         }
 
         return array_values($rescans);
+    }
+
+    /** Whether a file is anywhere in the folder, which it stops at the first of. */
+    private function holdsAFile(string $folder): bool
+    {
+        if ($folder === '' || !is_dir(WindowsLongPath::forPhp($folder))) {
+            return false;
+        }
+        try {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(WindowsLongPath::forPhp($folder), FilesystemIterator::SKIP_DOTS)) as $entry) {
+                if ($entry instanceof SplFileInfo && $entry->isFile()) {
+                    return true;
+                }
+            }
+        } catch (UnexpectedValueException $e) {
+            $this->logger->verbose('Taken as a title moved in part, because its folder cannot be read: ' . $e->getMessage(), LogCategory::forClass(self::class));
+            return true;
+        }
+
+        return false;
     }
 
     /** Whether a request left. */

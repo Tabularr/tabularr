@@ -1351,16 +1351,21 @@ reader, which hold it for the end of a run.
   `asksDifferentlyBesideACopy()`, which is Plex. Jellyfin and Emby are sent nothing for those deletions.
 - A run that moves or renames files, and asks connections to rescan, writes the title folder a file
   leaves and the one it goes to in the same ledger before the move, as a `RemovalLedger::moving()` line,
-  and a `movesTold()` line once the run has sent the requests of either folder. `MoveNotice` brings
+  and a `movesTold()` line once every request the run sent for either folder has left, so a run stopped
+  while the pacing holds a request back still owes the move. A `mediaManagersTold()` line follows once
+  the run has told Sonarr and Radarr of the move, before the media servers' requests. `MoveNotice` brings
   every move of `FileTransfer` and every folder `MovedTitleFolder` moves whole to the ledger through
   `RunFolderHold`, so each task that moves or renames files is covered. A run canceled or stopped before
   it told a move leaves it owed, and `OwedScanDuty` sends each server the library scans the finished
   run would have sent for it, made by the same client from the same folders: a library scan of each
   title folder, of a library's own folder, or of the whole library past 25 folders, never a metadata
-  refresh and never `force=1`. Sonarr or Radarr is sent a `RescanSeries` or `RescanMovie` of each
-  title that holds a folder a file left or went to, once, for the moves Tabularr made itself and not
-  for those it asked Sonarr or Radarr to make: the folder a file went to as the finished run sends
-  it, and the folder it left for a title moved in part, which keeps its old path there. A run that asks no connection to rescan, or a dry
+  refresh and never `force=1`. Sonarr or Radarr is sent a `RescanSeries` or `RescanMovie` once for
+  each title a stopped run moved part of, a title whose old folder still holds a file, which keeps its
+  old path there: one of the folder its files left and one of the folder they went to, where a title
+  of theirs holds it. That is only for the moves Tabularr made itself and had not told Sonarr and
+  Radarr of, and not for those it asked Sonarr or Radarr to make. A title a stopped Move Files run moved
+  whole gets its new folder and its one rescan from `StoppedMoveTitles`, which the run takes back as
+  soon as it told Sonarr and Radarr itself. A run that asks no connection to rescan, or a dry
   run, writes no move down. A run started again after a cancel sends the requests of the titles it
   changes again, as any run does.
 - A rename that a stopped run left is finished by Finish Stopped Renames, or by a task that changes
