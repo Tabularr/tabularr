@@ -38,7 +38,9 @@ use App\Tasks\User\Rename\RenameMoveList;
  * a video has again, because they are that video's now. The stopped run's list for Undo gets what
  * was moved, see {@see StoppedRunRecord}, so Undo brings the sidecars back with the video, and the
  * library rows of the video and the sidecars follow them, see {@see StoppedMoveLibraryRows}. The files
- * a stopped run left trading names get their names after that, see {@see StoppedNameTrades}.
+ * a stopped run left trading names get their names after that, see {@see StoppedNameTrades}, and the
+ * library rows of every other rename the stopped run made follow last, from its list for Undo, see
+ * {@see StoppedRunLists}.
  *
  * {@see \App\Tasks\System\FinishStoppedRenamesSystemTask} runs it within seconds of the stop. A run
  * of a task that writes files runs it too before it finds its files, so a sidecar is back with its
@@ -73,6 +75,7 @@ class StoppedSidecarMoves
         private readonly LoggerInterface           $logger,
         private readonly StoppedMoveUpdates        $updates,
         private readonly StoppedNameTrades         $nameTrades,
+        private readonly StoppedRunLists           $runLists,
         private readonly ?\Closure                 $presenceOf = null,
         private readonly ?\Closure                 $now = null,
     ) {
@@ -139,6 +142,8 @@ class StoppedSidecarMoves
             $this->owedMoves->rows->takeOver($owed->id, $self, $owed->writer)->log($this->resultHandler, __METHOD__);
         }
         $this->nameTrades->finish($pass);
+        // Once every sidecar and trade is finished, because a file the list names may be one of theirs.
+        $this->runLists->finish($pass, $inTrades, fn(ProcessIdentity $writer): bool => ($this->presenceOf ?? StoppedWriters::presenceOf(...))($writer) === ProcessPresence::Gone);
         if ($pass->changes !== [] || $pass->facts !== []) {
             $this->updates->send($pass->changes, $pass->facts, $jobId);
         }
@@ -147,6 +152,23 @@ class StoppedSidecarMoves
         }
 
         return $pass->renames;
+    }
+
+    /**
+     * Writes down that the run of job `$jobId` of the task `$taskClass` may rename files from here on, when
+     * the task writes an Undo list, see {@see StoppedRunLists::begin()}.
+     *
+     * @param class-string $taskClass
+     */
+    public function beginRun(int $jobId, string $taskClass): void
+    {
+        $this->runLists->begin($jobId, $taskClass);
+    }
+
+    /** Ends what {@see beginRun()} wrote, as a run that ended whole or one that threw, see {@see StoppedRunLists::end()}. */
+    public function endRun(bool $isWhole): void
+    {
+        $this->runLists->end($isWhole);
     }
 
     private function newPass(bool $dueOnly): StoppedRenamePass

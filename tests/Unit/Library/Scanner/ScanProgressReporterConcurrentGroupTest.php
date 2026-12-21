@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Scanner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Library\Contracts\ScanProgressListener;
+use App\Library\Scanner\Progress\MediaInfoStep;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -14,6 +15,7 @@ use App\Library\ValueObjects\ScanPlan;
 use App\Library\ValueObjects\ScanWorkload;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Scanner\ScanPhases;
+use Tests\Support\Scanner\ScanStepFeeds;
 
 /**
  * The concurrent-group half of {@see ScanProgressReporter}
@@ -271,7 +273,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
         $reporter = $this->makeReporter(ScanGates::scan());
         $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), ScanPhases::of('jellyfin')], ScanPhase::mediaInfo());
         $reporter->holdLaneAt(ScanPhases::of('jellyfin'), 0.0, 261);
-        $reporter->sizeMediaInfo(10, 0);
+        MediaInfoStep::in($reporter)?->size(10, 0);
 
         $reporter->advanceLane(ScanPhase::mediaInfo(), 10, 10);
         $before = $this->percents();
@@ -352,7 +354,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
     {
         $reporter = $this->makeReporter(ScanGates::scan(), ['plex']);
         $reporter->beginPhase(ScanPhase::reconcile(), 0, 'building file list…');
-        $reporter->sizeFill(['plex' => 600.0]);
+        ScanStepFeeds::owe($reporter, ['plex' => 600.0]);
         $reporter->sizeWorkload(new ScanWorkload(knownOtherFiles: 1_000));
         $reporter->endPhase();
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo());
@@ -566,7 +568,7 @@ final class ScanProgressReporterConcurrentGroupTest extends TestCase
             $reporter = $this->makeReporter(ScanGates::scan());
             $lanes = [ScanPhases::of('lidarr'), ScanPhases::of('jellyfin'), ScanPhases::of('emby')];
             $reporter->beginConcurrentGroup([ScanPhase::mediaInfo(), ...$lanes], ScanPhase::mediaInfo());
-            $reporter->sizeMediaInfo(0, 20_000);
+            MediaInfoStep::in($reporter)?->size(0, 20_000);
             foreach ($lanes as $lane) {
                 $reporter->holdLaneAt($lane, 0.0, 10_000);
                 $reporter->endLane($lane);

@@ -20,8 +20,8 @@ use App\Library\Owed\OwedWorkLedger;
 
 /**
  * What the rows of unfinished renames of the owed work ledger have in common, the reasons
- * {@see OwedWorkLedger::NAME_TRADE}, {@see OwedWorkLedger::SIDECAR_MOVE}, and
- * {@see OwedWorkLedger::FILE_RECORD}: the process that holds a row, the attempts that could not finish
+ * {@see OwedWorkLedger::NAME_TRADE}, {@see OwedWorkLedger::SIDECAR_MOVE}, {@see OwedWorkLedger::FILE_RECORD},
+ * and {@see OwedWorkLedger::RENAME_RUN}: the process that holds a row, the attempts that could not finish
  * it, and its end. The number that names a row is the ledger's and never names two, so it is enough for
  * every reason.
  */
@@ -67,7 +67,7 @@ final readonly class OwedRenameRows
     public function delete(int $id): Result
     {
         $deleted = $this->runner->execute(
-            "DELETE FROM scan_owed_work_items WHERE reason IN ('name-trade', 'sidecar-move', 'file-record') AND subject_id = :id",
+            "DELETE FROM scan_owed_work_items WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
             [':id' => [$id, SQLITE3_INTEGER]],
             'delete a finished rename',
             LogCategory::forClass(self::class),
@@ -86,7 +86,7 @@ final readonly class OwedRenameRows
     {
         $changed = $this->runner->execute(
             "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.worker_pid', :pid, '$.worker_start_mark', :mark)
-              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record') AND subject_id = :id
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id
                 AND json_extract(detail, '$.worker_pid') = :from_pid AND json_extract(detail, '$.worker_start_mark') = :from_mark",
             [
                 ':id'        => [$id, SQLITE3_INTEGER],
@@ -117,7 +117,7 @@ final readonly class OwedRenameRows
         $changed = $this->runner->execute(
             "UPDATE scan_owed_work_items
                 SET detail = json_set(detail, '$.unfinished_since', :since, '$.why', :why, '$.tries', :tries, '$.retry_at', :retry_at)
-              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record') AND subject_id = :id",
+              WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
             [
                 ':id'       => [$id, SQLITE3_INTEGER],
                 ':since'    => [$note->unfinishedSince > 0 ? $note->unfinishedSince : $now, SQLITE3_INTEGER],
@@ -141,7 +141,7 @@ final readonly class OwedRenameRows
     public function followed(int $id): Result
     {
         $changed = $this->runner->execute(
-            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.followed', 1) WHERE reason IN ('name-trade', 'sidecar-move', 'file-record') AND subject_id = :id",
+            "UPDATE scan_owed_work_items SET detail = json_set(detail, '$.followed', 1) WHERE reason IN ('name-trade', 'sidecar-move', 'file-record', 'rename-run') AND subject_id = :id",
             [':id' => [$id, SQLITE3_INTEGER]],
             'note that the library follows a finished rename',
             LogCategory::forClass(self::class),

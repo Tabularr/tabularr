@@ -138,10 +138,10 @@ each, and the wording rule.
   the monitor falls back to the profile's "No Change".
 
 `DeferredOutcomeClassifier` keeps an evaluated outcome with a report deferrable, because a
-report is not an effect. `DeferredResolutionBuffer` writes the report through
-`TaskRunHistory::addResolvedBatch()` as the file ends, so a run that is canceled keeps it, and it
-gathers only the live status messages of such files, which it sends a hundred at a time or every
-two seconds.
+report is not an effect. `DeferredResolutionBuffer` writes the reports of such files and sends
+their live status messages in groups, through one `TaskRunHistory::addResolvedBatch()` call each, of
+up to a hundred files or every second, and a Cancel or a Ctrl+C writes the group it holds before the
+run's process ends, so a canceled run keeps every report, as TASK_ENGINE.md "A run that works a page of titles at a time" says.
 
 ## Surfaces that show a per-file result
 
@@ -335,4 +335,7 @@ File history outlives the run data through `media_file_events`. `TaskRunHistory`
 change's report summary into the event's `details_json` under `summary`, and only that
 sentence, so the media detail panel still says what a task did after the run is pruned. An
 unchanged file's report is never copied to the main database, which the change log keeps to
-changes.
+changes. A run that changed only the records about a file, such as a recorded checksum, a tag
+in Sonarr, or a written NFO file, writes one row for each such change, each with the summary, and
+no row of its own beside them, so File History lists the run once. A run that also made a new
+file keeps its own row, because that row is the step from the old file to the new one.

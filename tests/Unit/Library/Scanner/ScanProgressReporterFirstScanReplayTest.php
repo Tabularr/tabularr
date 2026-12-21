@@ -6,7 +6,10 @@ namespace Tests\Unit\Library\Scanner;
 
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
-use App\Library\Scanner\ScanCostModel;
+use App\Library\Scanner\Progress\MediaInfoReadCosts;
+use App\Library\Scanner\Progress\MediaInfoStep;
+use App\Library\Scanner\Progress\MetadataProviderStep;
+use App\Library\Scanner\Progress\ScanStepCatalog;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -141,7 +144,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
         $reporter->endPhase();
         $this->step(ScanPhase::companions(), 0.0018, 100);
         $reporter->beginPhase(ScanPhase::mediaInfo());
-        $reporter->sizeMediaInfo(400, 600);
+        MediaInfoStep::in($reporter)?->size(400, 600);
         $this->readAtCost(400, 0.0188, 600, 0.0474);
         $reporter->endPhase();
         $this->step(ScanPhase::unlisted(), 0.056, 1_000);
@@ -169,7 +172,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
         $reporter->endPhase();
         $this->step(ScanPhase::companions(), 0.0018, 100);
         $reporter->beginPhase(ScanPhase::mediaInfo());
-        $reporter->sizeMediaInfo(400, 600);
+        MediaInfoStep::in($reporter)?->size(400, 600);
         // Media info reads at twenty times its cost.
         $this->readAtCost(400, 0.376, 600, 0.948);
 
@@ -198,7 +201,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
         $this->step(ScanPhase::companions(), 0.0018, 100);
         $radarr = ScanPhases::of('radarr');
         $reporter->beginConcurrentGroup($reporter->plan()->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->sizeMediaInfo(0, 1_000);
+        MediaInfoStep::in($reporter)?->size(0, 1_000);
         $reporter->advanceLane($radarr, 0, 100);
         $groupStart = $this->listener->last()[1];
 
@@ -224,7 +227,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
             $this->listener,
             $this->clock,
             self::createStub(LoggerInterface::class),
-            new ScanCostModel($mediaInfoWorkers),
+            new ScanStepCatalog(new MediaInfoReadCosts($mediaInfoWorkers)),
         );
     }
 
@@ -238,7 +241,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
         $reporter = $this->reporter;
         if ($lanes) {
             // As the reporter's factory does for a scan whose enrichment runs in lanes.
-            $reporter->laneProviders([ScanPhases::of('thetvdb'), ScanPhases::of('themoviedb')]);
+            MetadataProviderStep::runAsLanes($reporter, [ScanPhases::of('thetvdb'), ScanPhases::of('themoviedb')]);
         }
         $timeline = self::timeline();
 
@@ -298,12 +301,12 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
         $plan = $reporter->plan();
         $lanes = array_map(ScanPhases::of(...), self::SERVARR_AND_SERVERS);
         $reporter->beginConcurrentGroup($plan->enrichmentPhases(), ScanPhase::mediaInfo(), 'starting');
-        $reporter->laneProviders(array_map(ScanPhases::of(...), array_keys($providerLanes)));
+        MetadataProviderStep::runAsLanes($reporter, array_map(ScanPhases::of(...), array_keys($providerLanes)));
         foreach ($lanes as $lane) {
             $reporter->holdLaneAt($lane, self::OTHER_TITLES / (self::OTHER_TITLES + self::HELD_ALBUMS), self::HELD_ALBUMS);
         }
-        $reporter->sizeServerLanes(self::OTHER_TITLES);
-        $reporter->sizeMediaInfo(self::MEDIA_INFO_AUDIO, self::MEDIA_INFO_VIDEO);
+        MediaInfoStep::in($reporter)?->sizeServerLanes(self::OTHER_TITLES);
+        MediaInfoStep::in($reporter)?->size(self::MEDIA_INFO_AUDIO, self::MEDIA_INFO_VIDEO);
 
         // Wave 1: media info, with each lane's first pass ending in its own minute.
         $files = self::MEDIA_INFO_AUDIO + self::MEDIA_INFO_VIDEO;
@@ -317,7 +320,7 @@ final class ScanProgressReporterFirstScanReplayTest extends TestCase
                 $reporter->endLane(ScanPhases::of($type));
             }
             foreach ($providerLanes as $type => $seconds) {
-                $reporter->advanceProviderLane(ScanPhases::of($type), (int) round(self::providerLaneShare($minute, $seconds) * self::OTHER_TITLES), self::OTHER_TITLES);
+                MetadataProviderStep::in($reporter, ScanPhases::of($type))?->advanceLane((int) round(self::providerLaneShare($minute, $seconds) * self::OTHER_TITLES), self::OTHER_TITLES);
             }
             $this->moveTo($groupStart + min(($minute + 1) * 60, self::MEDIA_INFO_SECONDS));
         }
