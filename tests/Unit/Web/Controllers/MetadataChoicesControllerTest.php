@@ -26,10 +26,13 @@ use App\Web\ValueCatalogs\ProviderLocaleCatalog;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Web\CheckedViewRenderer;
+use Tests\Support\Web\ReadsTriggerRows;
 
 /** What the dialog's routes read and answer. */
 final class MetadataChoicesControllerTest extends TestCase
 {
+    use ReadsTriggerRows;
+
     /** @var list<array{ids: list<int>, patch: MetadataChoicePatch}> */
     private array $asked = [];
 
@@ -44,10 +47,13 @@ final class MetadataChoicesControllerTest extends TestCase
         $patch = $this->asked[0]['patch'];
         self::assertSame([MetadataChoicePart::FirstSource, MetadataChoicePart::Language], $patch->parts, 'No Change sets nothing.');
         self::assertSame(['themoviedb', null], [$patch->firstSource?->value, $patch->providerLanguage]);
-        $trigger = json_decode($response->getHeaders()['HX-Trigger'] ?? '', true);
-        self::assertIsArray($trigger);
-        self::assertSame(['titleIds' => [3, 4], 'artwork' => true, 'message' => 'Saved.', 'warns' => false], $trigger['metadataChoicesSaved'] ?? null);
-        self::assertSame(['media_title_ids' => [3, 4], 'catalog_changed' => false], $trigger['titleTagsChanged'] ?? null);
+        self::assertSame(['artwork' => true, 'message' => 'Saved.', 'warns' => false, 'titleIds' => [3, 4]], self::triggerDetail($response, 'metadataChoicesSaved', ['titleIds']));
+        self::assertSame(
+            '{"metadataChoicesSaved":{"artwork":true,"message":"Saved.","warns":false},"titleTagsChanged":{"catalog_changed":false}}',
+            $response->getHeaders()['HX-Trigger-After-Swap'] ?? '',
+            'The header names no title, so it is one size for any selection.',
+        );
+        self::assertSame(['metadataChoicesSaved' => ['titleIds' => [3, 4]], 'titleTagsChanged' => ['media_title_ids' => [3, 4]]], json_decode($response->getBody(), true));
     }
 
     public function testAnEpisodeOrderOfASelectionIsReadAsItIsPosted(): void

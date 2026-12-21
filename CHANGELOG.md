@@ -1483,6 +1483,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
+  proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
+  files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the
+  browser's own limit. The run still started, but the dialog stayed open and the table never showed the new
+  names or places. The files now come in the answer's body, so its headers stay the same size for any
+  number of files, and Save in the Metadata Choices dialog answers the same way.
+- **UI — A refused Bulk Rename keeps its reason in view.** When the server refused to start a Bulk
+  Rename, the dialog's next preview wrote its count over the reason, so the reason stayed only until the
+  preview came back. The reason now stays until you change the rules.
+- **Performance — Reorder Files opens quickly for a long series.** Each file's list held its own copy of
+  every episode of the series, so a series of 1,417 files drew a dialog of 178 MB. The lists now read one
+  shared list of episodes, which made that dialog 2.9 MB and its first open more than twice as fast. Each
+  list still opens on the episode the file is on now.
 - **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled, or
   stopped when its worker or the machine stopped, now shows each file it finished with that file's own
   result. A canceled run shows the file it was working on as "Canceled while the run was working on

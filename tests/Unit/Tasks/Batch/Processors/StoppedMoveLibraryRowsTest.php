@@ -103,6 +103,30 @@ final class StoppedMoveLibraryRowsTest extends LibraryMutationDatabaseTest
         self::assertSame(2, (int) $this->db->querySingle('SELECT COUNT(*) FROM media_files WHERE deleted_at IS NULL'));
     }
 
+    /**
+     * Files that traded names each take the other's path, so every row is found at its old path before
+     * the first one moves, and each live row ends at its file's new path with that file's size.
+     */
+    public function testTheRowsOfFilesThatTradedNamesEachFollowTheirFile(): void
+    {
+        $one = $this->folder . '/Show - S01E01.mkv';
+        $two = $this->folder . '/Show - S01E02.mkv';
+        $oneId = $this->seedFile($one, 'video one');
+        $twoId = $this->seedFile($two, 'the video of two');
+        $this->moveOnDisk($one, $one . '.aside');
+        $this->moveOnDisk($two, $one);
+        $this->moveOnDisk($one . '.aside', $two);
+
+        $facts = $this->libraryRows()->followAll([$one => $two, $two => $one]);
+
+        self::assertCount(2, $facts);
+        self::assertSame(['renamed', 'renamed'], array_column($this->rows("SELECT deleted_reason FROM media_files WHERE id IN ($oneId, $twoId) ORDER BY id"), 'deleted_reason'));
+        self::assertSame(
+            [['file_path' => $one, 'file_size' => strlen('the video of two')], ['file_path' => $two, 'file_size' => strlen('video one')]],
+            $this->rows('SELECT file_path, file_size FROM media_files WHERE deleted_at IS NULL ORDER BY file_path'),
+        );
+    }
+
     /** @return iterable<string, array{bool}> */
     public static function rowsAtTheNewName(): iterable
     {
