@@ -389,6 +389,23 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertSame(['running', 100, $message, null, 'info'], end($events));
     }
 
+    /**
+     * The run queued again starts only after the Mac app's update script has put the new app in its
+     * place, because a run that starts in the old server finds the update still underway and queues
+     * itself again. The script waits its grace period and then up to one second per round for the
+     * window to close before it swaps the apps, and the new server starts after that, so the wait is
+     * longer than those two together.
+     */
+    public function testTheRunQueuedAgainWaitsLongerThanTheUpdateScriptTakesToSwapTheApps(): void
+    {
+        $script = (string) file_get_contents(dirname(__DIR__, 4) . '/deploy/macos/update-app.sh');
+        self::assertSame(1, preg_match('/GRACE_SECONDS="\$\{TABULARR_UPDATE_GRACE_SECONDS:-(\d+)\}"/', $script, $grace));
+        self::assertSame(1, preg_match('/for _ in ([\d ]+); do\n\s*\[ -n "\$\(window_processes\)" \] \|\| break/', $script, $rounds));
+        $beforeTheSwap = (int) $grace[1] + count(explode(' ', trim($rounds[1])));
+
+        self::assertGreaterThan($beforeTheSwap, InstallUpdateSystemTask::AFTER_THE_UPDATE_SECONDS);
+    }
+
     /** A run that cannot queue Install Update again asks the person to choose it again. */
     public function testANewerReleaseThatCannotBeQueuedAgainIsLeftToThePerson(): void
     {
