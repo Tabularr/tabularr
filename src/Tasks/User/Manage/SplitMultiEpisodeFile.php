@@ -480,7 +480,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             $plan = self::personsCuts($planned);
             $last = $plan->cuts === [] ? 0.0 : $plan->cuts[count($plan->cuts) - 1];
             if ($durationSeconds - $last < SplitCutPlan::MINIMUM_CUT_GAP) {
-                return Result::invalidArgumentFailure(self::CUT_PAST_THE_END . "\n" . sprintf('The last cut is at %s, and the file ends at %s.', DurationFormatter::positionTenths($last), DurationFormatter::position($durationSeconds)))
+                return Result::invalidArgumentFailure(self::CUT_PAST_THE_END . "\n" . sprintf('The last cut is at %s, and the file ends at %s.', DurationFormatter::cutTenths($last), DurationFormatter::position($durationSeconds)))
                     ->withCategory(LogCategory::forClass(self::class));
             }
             // A person's cut is sent to the thousandth, as the person set it.
@@ -511,8 +511,8 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return ItemResult::skippedFile(TaskSkip::of(
                 self::CUTS_TOO_CLOSE,
                 gap: self::gapSeconds($crowded[1] - $crowded[0]),
-                first: DurationFormatter::positionTenths($crowded[0]),
-                second: DurationFormatter::positionTenths($crowded[1]),
+                first: DurationFormatter::cutTenths($crowded[0]),
+                second: DurationFormatter::cutTenths($crowded[1]),
             ), $filePath);
         }
         // A cut that was found nowhere is made only when the run splits evenly. Otherwise the file
@@ -532,7 +532,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
             return ItemResult::skippedFile($skip->withDetail(FileReportDetail::text(self::waysToCut($plan)))->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
         }
-        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : sprintf(self::CUT_WHERE_SET, ListWords::joined(array_map(DurationFormatter::positionTenths(...), $plan->cuts)), CountFormatter::noun(count($plan->cuts), 'cut', 'cuts'))]);
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : sprintf(self::CUT_WHERE_SET, ListWords::joined(array_map(DurationFormatter::cutTenths(...), $plan->cuts)), CountFormatter::noun(count($plan->cuts), 'cut', 'cuts'))]);
 
         $this->logger->debug(sprintf(
             'Duration: %.3f s | Episodes: %s | Cut points: %s',

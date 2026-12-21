@@ -131,7 +131,7 @@ final class SplitCutFinder
                 $selected[$index] = (float) $best;
                 if ($bestDist > $window * self::UNSURE_CUT_WINDOW_SHARE) {
                     $doubts[$index] = 'a black screen ' . self::fromExpected((float) $best, $target);
-                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::position((float) $best), self::fromExpected((float) $best, $target));
+                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut((float) $best), self::fromExpected((float) $best, $target));
                 }
                 continue;
             }
@@ -151,7 +151,7 @@ final class SplitCutFinder
                 $distance = abs($chapter - $target);
                 if ($distance > $window * self::UNSURE_CUT_WINDOW_SHARE) {
                     $doubts[$index] .= ' ' . self::fromExpected($chapter, $target);
-                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::position($chapter), self::fromExpected($chapter, $target));
+                    $unsure[$index] = sprintf('the cut at %s lies %s', DurationFormatter::cut($chapter), self::fromExpected($chapter, $target));
                 }
                 continue;
             }
@@ -195,7 +195,7 @@ final class SplitCutFinder
             $selected[$index] = $fractions[$index];
             $missing[$index] = $fractions[$index];
             $doubts[$index] = ($episodeCount === 2 ? 'half' : 'an even share') . ' of the file\'s length';
-            $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::position($fractions[$index]), $doubts[$index]);
+            $unsure[$index] = sprintf('the cut at %s is at %s', DurationFormatter::cut($fractions[$index]), $doubts[$index]);
             $this->logger->verbose(sprintf(
                 'No break found near %.3f s, so the cut would be at the exact share of the runtime, %.3f s.',
                 $target,

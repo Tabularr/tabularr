@@ -69,15 +69,13 @@ export function remaining(seconds) {
 }
 
 /**
- * A position in a media file as a player shows it: "0:00", "22:31", "1:02:03". The time is rounded
- * to the hundredth before its seconds are floored, as the Adjust Cuts dialog shows it, so a cut set
- * to 5:10.00 that arrives as 309.999 s reads 5:10, as `DurationFormatter::position()` reads it.
+ * A position in a media file as a player shows it: "0:00", "22:31", "1:02:03".
  *
  * @param {number} seconds
  * @returns {string}
  */
 export function position(seconds) {
-    const total = Math.max(0, Math.floor(Math.round(seconds * 100) / 100));
+    const total = Math.max(0, Math.floor(seconds));
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     return hours > 0
