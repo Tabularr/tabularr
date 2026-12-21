@@ -23,6 +23,8 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  * the lines hold the numbers of that order, because Plex reads them in the order it shows. Another
  * order Plex lists that has every file at its own number does not keep the series from its file,
  * because a run writes the hints of the order the series is shown in rather than change that order.
+ * A series no Plex server lists yet is shown in the order of the library whose folder holds its
+ * folder, which Plex gives a series it adds, so the same rules decide it by that order.
  *
  * It also gets one where the order Plex shows it in has every file at its own number and Plex
  * still shows files of it as the wrong episode, because Plex lists those episodes at other numbers
