@@ -79,6 +79,17 @@ final class JellyfinFamilyMediaUpdates
     }
 
     /**
+     * The system the server runs on, as its own system information names it, such as "Windows", or
+     * '' where its answer names none.
+     *
+     * @return Result<string>
+     */
+    public function operatingSystem(Connection $connection, string $baseUrl): Result
+    {
+        return $this->apiClient->getOperatingSystem($baseUrl, $connection->apiKey);
+    }
+
+    /**
      * Sends a library scan of a library's own folders, as the server lists them, which a run sends
      * once at its end: every folder of a library in place of each folder the server reads only
      * through its whole library, or the one folder that is a title's own, which the server reads as

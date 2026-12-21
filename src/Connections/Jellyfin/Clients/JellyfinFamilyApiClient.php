@@ -261,6 +261,24 @@ class JellyfinFamilyApiClient
     }
 
     /**
+     * GET /System/Info, returning the system the server runs on as `OperatingSystem` names it, such
+     * as "Windows" or "Linux", or '' where the answer holds none. Both servers answer it to an
+     * administrator's key.
+     *
+     * @return Result<string>
+     */
+    public function getOperatingSystem(string $baseUrl, #[\SensitiveParameter] string $token): Result
+    {
+        $result = $this->getJson($baseUrl, $token, '/System/Info');
+
+        return $result->isFailure() ? $result : Result::successWithString(
+            trim(Cast::toString($result->getValue()['OperatingSystem'] ?? '')),
+            'Server operating system loaded.',
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The server's version, '' where its answer holds none.
      *
      * @return Result<string>

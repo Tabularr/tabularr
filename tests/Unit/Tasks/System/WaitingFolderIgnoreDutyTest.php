@@ -8,8 +8,10 @@ use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\Result;
 use App\Core\Process\ProcessIdentity;
 use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\NameTradeAside;
 use App\Library\Rename\NameTradeMember;
+use App\MediaServer\Notify\MediaServerNotifier;
 use App\Tasks\Staging\StagedFile;
 use App\Tasks\Staging\StagedFileRole;
 use App\Tasks\Staging\StagedOutput;
@@ -61,12 +63,54 @@ final class WaitingFolderIgnoreDutyTest extends TestCase
         self::assertIsInt($id);
         $owed->repository->update($id, [new NameTradeAside(0, $season . '/E02.mkv', $trading . '/E02.mkv', $season . '/E02.mkv')], [])->getValue();
 
-        $duty = new WaitingFolderIgnoreDuty($staged, $owed->repository, FileTransferFactory::sameDevice(), new ResultHandler(new SpyLogger()));
+        $duty = $this->duty($staged, $owed->repository, self::createStub(MediaServerNotifier::class), $root);
         self::assertTrue($duty->tick()->isSuccess());
 
         self::assertSame('', file_get_contents($tmp . '/.ignore'));
         self::assertSame('', file_get_contents($trading . '/.ignore'));
         self::assertFileDoesNotExist($season . '/.ignore');
         self::assertGreaterThan(0, $duty->secondsUntilNextTick(), 'The folders are marked once a runner, not on every pass.');
+    }
+
+    /**
+     * A title whose waiting folders get their first `.ignore` file is sent one library scan of its
+     * folder, never a metadata refresh, however many of its folders got one, so Emby on Windows drops
+     * a copy it listed before the update. A later start, where every folder has its file, sends none.
+     */
+    public function testATitleWhoseFolderGotItsFirstIgnoreFileIsSentOneLibraryScanAndALaterStartNone(): void
+    {
+        $root = $this->createTemporaryDirectory('waiting-ignore-scan');
+        $outputs = [];
+        foreach (['Show/Season 01', 'Show/Season 02', 'Other Show/Season 01'] as $index => $folder) {
+            mkdir($root . '/' . $folder . '/.tmp', 0777, true);
+            file_put_contents($root . '/' . $folder . '/.tmp/.E01.aaaa111' . $index . '.mkv', 'waits');
+            $outputs[] = new StagedOutput($index + 1, 1, 'task', $index + 1, $root . '/' . $folder . '/E01.mkv', 1, 1, [
+                new StagedFile($root . '/' . $folder . '/.tmp/.E01.aaaa111' . $index . '.mkv', $root . '/' . $folder . '/E01.mkv', StagedFileRole::Replacement),
+            ], 1, '2026-12-20 00:00:00');
+        }
+        file_put_contents($root . '/Other Show/Season 01/.tmp/.ignore', '');
+        $staged = self::createStub(StagedOutputRepository::class);
+        $staged->method('listWaiting')->willReturn(Result::successWithArray($outputs));
+        $owed = new OwedNameTradesFactory();
+
+        $notifier = $this->createMock(MediaServerNotifier::class);
+        $notifier->expects(self::once())->method('afterWaitingFoldersMarked')->with([$root . '/Show'])->willReturn(['Emby']);
+        self::assertTrue($this->duty($staged, $owed->repository, $notifier, $root)->tick()->isSuccess());
+
+        $later = $this->createMock(MediaServerNotifier::class);
+        $later->expects(self::never())->method('afterWaitingFoldersMarked');
+        self::assertTrue($this->duty($staged, $owed->repository, $later, $root)->tick()->isSuccess());
+    }
+
+    private function duty(StagedOutputRepository $staged, \App\Library\Rename\OwedNameTradeRepository $trades, MediaServerNotifier $notifier, string $root): WaitingFolderIgnoreDuty
+    {
+        $titles = self::createStub(TitlePathResolver::class);
+        $titles->method('getTitlePath')->willReturnCallback(static function (string $path) use ($root): string {
+            $below = substr(str_replace('\\', '/', $path), strlen(str_replace('\\', '/', $root)) + 1);
+
+            return $root . '/' . explode('/', $below)[0];
+        });
+
+        return new WaitingFolderIgnoreDuty($staged, $trades, FileTransferFactory::sameDevice(), new ResultHandler(new SpyLogger()), $titles, $notifier);
     }
 }

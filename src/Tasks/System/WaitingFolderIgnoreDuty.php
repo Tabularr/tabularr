@@ -11,7 +11,9 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
+use App\Library\Paths\TitlePathResolver;
 use App\Library\Rename\OwedNameTradeRepository;
+use App\MediaServer\Notify\MediaServerNotifier;
 use App\Tasks\Staging\StagedOutputRepository;
 use Override;
 
@@ -24,6 +26,12 @@ use Override;
  * end in `.trading-names` of the trades of names that are not finished. Each costs one look at the
  * disk and, where the file is missing, one empty file, and a folder that is gone is passed by.
  * {@see WaitingFolders} says why the file is there.
+ *
+ * Emby on Windows lists a file of such a folder that had no `.ignore` file yet, and goes on listing
+ * it until its next library scan of the title's folder. So each title whose folder gets its first
+ * `.ignore` file here is sent one library scan of its folder, never a metadata refresh, through
+ * {@see MediaServerNotifier::afterWaitingFoldersMarked()}, which sends it to Emby on Windows alone. A
+ * later start, where every folder holds its file, sends nothing.
  */
 final class WaitingFolderIgnoreDuty implements BackgroundDuty
 {
@@ -34,6 +42,8 @@ final class WaitingFolderIgnoreDuty implements BackgroundDuty
         private readonly OwedNameTradeRepository $trades,
         private readonly FileTransfer            $fileTransfer,
         private readonly ResultHandler           $resultHandler,
+        private readonly TitlePathResolver       $titlePaths,
+        private readonly MediaServerNotifier     $notifier,
     ) {}
 
     #[Override]
@@ -73,14 +83,28 @@ final class WaitingFolderIgnoreDuty implements BackgroundDuty
             }
         }
         $marked = 0;
+        $titles = [];
         foreach (array_keys($folders) as $folder) {
-            if (WaitingFolders::isWaitingFolder($folder) && $this->fileTransfer->markWaitingFolder($folder)) {
-                $marked++;
+            if (!WaitingFolders::isWaitingFolder($folder)) {
+                continue;
+            }
+            $first = !$this->fileTransfer->waitingFolderIsMarked($folder);
+            if (!$this->fileTransfer->markWaitingFolder($folder)) {
+                continue;
+            }
+            $marked++;
+            $title = $first ? $this->titlePaths->getTitlePath($folder) : '';
+            if ($title !== '') {
+                $titles[$title] = true;
             }
         }
+        $told = $titles === [] ? [] : $this->notifier->afterWaitingFoldersMarked(array_map(strval(...), array_keys($titles)));
 
-        return Result::success('Each of the ' . $marked . ' folders files wait in has its .ignore file.', LogLevel::Debug)
-            ->withCategory(LogCategory::forClass(self::class));
+        return Result::success(
+            'Each of the ' . $marked . ' folders files wait in has its .ignore file. ' . count($titles) . ' titles got their first one'
+            . ($told === [] ? '.' : ', and ' . implode(', ', $told) . ' were sent a library scan of each title\'s folder.'),
+            LogLevel::Debug,
+        )->withCategory(LogCategory::forClass(self::class));
     }
 
     /** Nothing is held between passes. */

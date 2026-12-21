@@ -215,6 +215,14 @@ final class JellyfinFamilyApiClientTest extends TestCase
         self::assertTrue($this->client('{"LibraryUpdateDuration": 30}')->getLibraryMonitorDelay('http://host:8096', 'token')->isFailure());
     }
 
+    /** The system the server runs on is read from `OperatingSystem` of its system information, and an answer without it says nothing. */
+    public function testTheOperatingSystemIsReadFromTheSystemInformation(): void
+    {
+        self::assertSame('Windows', $this->client('{"OperatingSystem": "Windows", "OperatingSystemDisplayName": "Windows 11"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
+        self::assertSame('Linux', $this->client('{"OperatingSystem": " Linux ", "Version": "4.10.3.0"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
+        self::assertSame('', $this->client('{"Version": "4.10.3.0"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
+    }
+
     public function testAWellFormedPageCarriesItemsAndTotal(): void
     {
         $client = $this->client('{"Items": [{"Id": "a"}], "TotalRecordCount": 41}');

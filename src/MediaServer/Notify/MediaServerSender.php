@@ -22,6 +22,7 @@ enum MediaServerSender: string
     case PersonRescan = 'person-rescan';
     case NfoRead = 'nfo-read';
     case Plexmatch = 'plexmatch';
+    case WaitingFolderMarked = 'waiting-folder-marked';
 
     /** The work that asked, as a log line names it after "asked for by". */
     public function words(): string
@@ -38,6 +39,7 @@ enum MediaServerSender: string
             self::PersonRescan => 'a rescan a person asked for',
             self::NfoRead => 'a read of NFO files',
             self::Plexmatch => 'a .plexmatch file',
+            self::WaitingFolderMarked => 'an .ignore file given to a folder a copy waits in',
         };
     }
 
