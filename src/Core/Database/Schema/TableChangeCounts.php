@@ -53,7 +53,7 @@ final class TableChangeCounts
         // Metadata Priority ranks the providers whose cast a title shows, and the People fields count
         // that cast. Its main order and the Year field's own order rank the providers whose year a
         // title without one of its own shows. No other setting is read by a kept value, so saving one
-        // drops nothing. See V372EpisodeMapTitles.
+        // drops nothing. See V373EpisodeMapTitles.
         'app_settings' => ['columns' => ['setting_key', 'setting_value', 'deleted_at'], 'inserts' => true, 'changed' => true, 'only' => ['setting_key', 'metadata.source_precedence', 'metadata.field_precedence']],
         // The source a person put first for a title decides whose cast the title shows.
         'media_title_metadata_choices' => ['columns' => ['media_title_id', 'first_source'], 'inserts' => true, 'changed' => true],
@@ -76,7 +76,7 @@ final class TableChangeCounts
         // `episodes_fetched`.
         'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'collection', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
         // What the episode map works out for each provider row, which a pass writes again only
-        // when its key changed, with values that may be the ones the row holds. See V372EpisodeMapTitles.
+        // when its key changed, with values that may be the ones the row holds. See V373EpisodeMapTitles.
         'metadataprovider_episode_map_titles' => ['columns' => ['provider_title_id', 'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special', 'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key'], 'inserts' => true, 'changed' => true],
         'media_entries' => ['columns' => null, 'inserts' => false],
         'media_title_details' => ['columns' => null, 'inserts' => true],

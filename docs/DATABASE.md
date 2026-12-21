@@ -796,7 +796,18 @@ The old triggers read every file of the title for each file that arrived, so a l
 merged 2,000 folders into one title took longer for each merge than for the one before. Every stored
 date stays as it is.
 
-`V372EpisodeMapTitles` moves what the episode map works out for each provider row, how its files fit
+`V372LiveFileCountsPerLine` keeps in `media_item_live_files` the number of live video and audio files
+of each line, one row for each line that holds at least one, and fills it for every line the database
+holds. Three triggers on `media_files` that `CurrentSchema::LIVE_FILE_COUNT_TRIGGERS` names keep it in
+the statement that writes the file's row, so every writer keeps the count in its own transaction: a
+scan's new or missing file, a purge, a rename, a move, a trade of two names, a merge, Split Apart, a
+restore, and an Undo. A file counts while its row is live, on a line, and of a video or audio
+extension of `FileTypeService` or of none. The step keeps the extensions it shipped with in
+`V372LiveFileCountsPerLine::EXTENSIONS`, so a change to them makes the triggers again by a step of its own. While a library scan runs, `MediaIdentityRepository::lineOf()`
+reads the count rather than asking the disk about each live file of a place, see
+docs/MEDIA_IDENTITY.md "A line per file".
+
+`V373EpisodeMapTitles` moves what the episode map works out for each provider row, how its files fit
 the order its episodes were fetched in and the key of what the map was last built from, from eight
 columns of `metadataprovider_titles` into `metadataprovider_episode_map_titles`, one row per counted
 provider row, so the provider row keeps only what the provider answered and how it was asked. Every

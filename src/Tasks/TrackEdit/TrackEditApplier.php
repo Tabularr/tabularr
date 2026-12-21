@@ -21,6 +21,7 @@ use App\MediaProcessing\Pipeline\Processors\MkvMergeProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
+use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackSourceRef;
 use App\Tasks\Plans\TrackSpec;
@@ -206,10 +207,10 @@ final class TrackEditApplier
      */
     public function decideMode(string $container, TrackEditEntry $entry, MediaInfoRecord $record): string
     {
-        $isMp4 = $container === 'mp4' || $container === 'm4v';
-        if (!$isMp4 && $container !== 'mkv') {
+        if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
             return self::MODE_SKIP;
         }
+        $isMp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, $container);
 
         return match ($this->change($entry, $this->sourceTracks($record, $container))) {
             null => self::MODE_NOCHANGE,
@@ -681,7 +682,7 @@ final class TrackEditApplier
 
         $editResult = $this->ffmpegProcessor->applyTrackEdits(
             $item,
-            $this->buildFfmpegArgs($entry, $record),
+            $this->buildFfmpegArgs($entry, $record, strtolower($item->getExtension())),
             TrackEditDefaultProjection::streams($entry, $record),
         )->log($this->resultHandler, __METHOD__);
         if ($editResult->isDryRunNoOp()) {
@@ -694,10 +695,10 @@ final class TrackEditApplier
     }
 
     /**
-     * Build the ffmpeg map, disposition and metadata tokens for an mp4 track edit, using
-     * the output stream index, which is the position in the kept order. Each token is one
-     * raw argv element, and {@see \App\Core\Process\CommandLine} says why nothing is
-     * escaped. It is pure.
+     * Build the ffmpeg map, disposition and metadata tokens for a track edit of a video of the MP4
+     * family, using the output stream index, which is the position in the kept order, and the muxer
+     * of `$container`, so a MOV stays a QuickTime file. Each token is one raw argv element, and
+     * {@see \App\Core\Process\CommandLine} says why nothing is escaped. It is pure.
      *
      * A disposition is written relative to the source, as `+default-forced`. A stream copy
      * starts from the input's disposition and a leading sign adds or removes one flag, so a
@@ -710,7 +711,7 @@ final class TrackEditApplier
      *
      * @return list<string>
      */
-    public function buildFfmpegArgs(TrackEditEntry $entry, ?MediaInfoRecord $record = null): array
+    public function buildFfmpegArgs(TrackEditEntry $entry, ?MediaInfoRecord $record = null, string $container = 'mp4'): array
     {
         $args = [];
         $sourceTitles = $record === null ? [] : array_column($this->sourceTracks($record), 'title', 'id');
@@ -744,7 +745,7 @@ final class TrackEditApplier
             }
         }
         $args[] = '-f';
-        $args[] = 'mp4';
+        $args[] = ContainerFormat::Mp4->ffmpegMuxer($container) ?? 'mp4';
         return $args;
     }
 

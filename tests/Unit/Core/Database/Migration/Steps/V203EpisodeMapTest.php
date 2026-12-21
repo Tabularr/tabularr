@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\Steps\V203EpisodeMap;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\Database\ChangeCountsBeforeV279;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\NamesBeforeTableFamilies;
 
@@ -21,7 +21,7 @@ final class V203EpisodeMapTest extends LibraryMutationDatabaseTest
         parent::setUp();
         ChangeCountsBeforeV279::main($this->db);
         NamesBeforeTableFamilies::main($this->db);
-        EpisodeMapBeforeV372::main($this->db);
+        EpisodeMapOnTheProviderRow::main($this->db);
         $this->exec('DROP TABLE metadataprovider_entry_matches');
         $this->exec('DROP INDEX idx_metadataprovider_entries_provider_id');
         foreach (['episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episode_map_key'] as $column) {

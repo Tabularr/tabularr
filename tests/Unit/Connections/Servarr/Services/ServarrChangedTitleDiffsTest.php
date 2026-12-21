@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
-use App\Connections\Servarr\Services\ServarrSyncService;
+use App\Connections\Servarr\Sync\ServarrItemReconcile;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
@@ -340,11 +340,11 @@ final class ServarrChangedTitleDiffsTest extends TestCase
      */
     private function diffs(array $titleRow, array $mappedData): array
     {
-        $reflection = new ReflectionClass(ServarrSyncService::class);
+        $reflection = new ReflectionClass(ServarrItemReconcile::class);
         $service = $reflection->newInstanceWithoutConstructor();
         $this->logger = new \Tests\Support\Logging\SpyLogger();
         $reflection->getProperty('logger')->setValue($service, $this->logger);
-        $diffs = (new ReflectionMethod(ServarrSyncService::class, 'getChangedTitleDiffs'))
+        $diffs = (new ReflectionMethod(ServarrItemReconcile::class, 'getChangedTitleDiffs'))
             ->invoke($service, $titleRow, $mappedData);
 
         self::assertIsArray($diffs);

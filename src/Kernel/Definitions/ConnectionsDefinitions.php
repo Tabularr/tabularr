@@ -160,7 +160,8 @@ final class ConnectionsDefinitions
             \App\Connections\Servarr\Services\LidarrFolderRescan::class => autowire()
                 ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
             \App\Connections\Servarr\Services\ServarrSyncService::class => autowire()
-                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class))
+                ->constructorParameter('runWatch', get(\App\Connections\Registry\ConnectionRunWatch::class)),
+            \App\Connections\Servarr\Sync\ServarrItemReconcile::class => autowire()
                 ->constructorParameter('runReads', get(\App\Connections\Servarr\Resolution\ServarrRunTitleReads::class)),
             // PHP-DI skips optional parameters, so production binds the live settings.
             TdarrQueueProbe::class   => autowire()

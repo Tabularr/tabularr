@@ -15,7 +15,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 
 /**
- * v371 to v372: moves what the episode map works out for each provider row of a series, how its files
+ * v372 to v373: moves what the episode map works out for each provider row of a series, how its files
  * fit the order its episodes were fetched in and the key of what the map was last built from, from
  * `metadataprovider_titles` into `metadataprovider_episode_map_titles`, keyed by the provider row, so
  * the provider row keeps only what the provider answered and how it was asked. See
@@ -33,7 +33,7 @@ use App\Core\Models\Result;
  * One transaction covers the step, so a failure changes nothing, and a second run finds the columns
  * gone and only makes the table, the counts, and the triggers that exist already.
  */
-final class V372EpisodeMapTitles implements MigrationStep
+final class V373EpisodeMapTitles implements MigrationStep
 {
     /**
      * The columns that move, in the order the new table holds them.
@@ -74,7 +74,7 @@ final class V372EpisodeMapTitles implements MigrationStep
 
     public function targetVersion(): int
     {
-        return 372;
+        return 373;
     }
 
     public function describe(): string

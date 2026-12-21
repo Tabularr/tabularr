@@ -12,7 +12,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 
 /**
  * Mirrors: src/Core/Database/Migration/Steps/V370CastSourceChangesCounted.php
@@ -36,8 +36,8 @@ final class V370CastSourceChangesCountedTest extends TestCase
         $this->logger = self::createStub(LoggerInterface::class);
         $this->ddl = new SchemaDdlOperations($main, $this->logger);
         (new CurrentSchema($main, $this->ddl))->create();
-        // The step was written against the count of `app_settings` before V372 counted the Year field's order too.
-        EpisodeMapBeforeV372::settingsCounts($this->db);
+        // The step was written against the count of `app_settings` before V373 counted the Year field's order too.
+        EpisodeMapOnTheProviderRow::settingsCounts($this->db);
     }
 
     protected function tearDown(): void

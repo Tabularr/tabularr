@@ -4,21 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Support\Database;
 
-use App\Core\Database\Migration\Steps\V372EpisodeMapTitles;
+use App\Core\Database\Migration\Steps\V373EpisodeMapTitles;
 use App\Core\Database\Schema\TableChangeCounts;
 use App\Core\Database\SqliteConnection;
 use PHPUnit\Framework\Assert;
 
 /**
  * Puts the episode map's columns back on `metadataprovider_titles` of a freshly built database, so a
- * test of a step older than {@see V372EpisodeMapTitles} meets the provider row as that step was
+ * test of a step older than {@see V373EpisodeMapTitles} meets the provider row as that step was
  * written against, with the counts and the key on the row. The new table stays, because nothing
  * older reads it.
  */
-final class EpisodeMapBeforeV372
+final class EpisodeMapOnTheProviderRow
 {
     /**
-     * The columns V372 moved, as the steps that added them defined them.
+     * The columns V373 moved, as the steps that added them defined them.
      *
      * @var array<string, string>
      */
@@ -33,7 +33,7 @@ final class EpisodeMapBeforeV372
         'episodes_at_special'    => 'INTEGER',
     ];
 
-    /** The columns `metadataprovider_titles` counted before V372, which named seven of the eight. */
+    /** The columns `metadataprovider_titles` counted before V373, which named seven of the eight. */
     public const array COUNTED = ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'episodes_fit', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'episodes_at_number', 'episodes_at_another', 'episodes_without_match', 'episode_map_key', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'newest_episode_fits', 'collection', 'episodes_to_review', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'];
 
     public static function main(SqliteConnection $db): void
@@ -44,7 +44,7 @@ final class EpisodeMapBeforeV372
     }
 
     /**
-     * Gives `app_settings` the count triggers it had before V372, which counted the rows of the main
+     * Gives `app_settings` the count triggers it had before V373, which counted the rows of the main
      * order of Metadata Priority alone.
      */
     public static function settingsCounts(SqliteConnection $db): void
@@ -59,7 +59,7 @@ final class EpisodeMapBeforeV372
     }
 
     /**
-     * Makes a freshly built database what V372 meets: no table of the map's rows, the columns on the
+     * Makes a freshly built database what V373 meets: no table of the map's rows, the columns on the
      * provider row, its change count naming them, and the grouping trigger that reads `episodes_fit`.
      */
     public static function whole(SqliteConnection $db): void

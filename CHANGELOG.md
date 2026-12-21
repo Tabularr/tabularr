@@ -706,6 +706,13 @@ All notable changes to this project are documented here. The format follows
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
+  take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
+  keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
+  SRT, as an upload already did. Clean Subtitle Files and Clean in Edit Subtitles clean an SSA file
+  and write it back as SSA, and the New Subtitles page counts what Clean would remove from one. A
+  preset or schedule of these tasks that holds the old *Required Extensions* takes the new one, and
+  one whose list you changed keeps it.
 - **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
   five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
   such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
@@ -1534,6 +1541,32 @@ All notable changes to this project are documented here. The format follows
   deleted it. Now its message says only that Tabularr was removed, and the message right after it says
   that your data was deleted, lists what it kept, or says where the data you kept is.
 
+- **Tasks — The count at the top of the Task Monitor counts each file once.** A run that checks
+  files whose reason says the task could not do its work, such as Find Abnormal Episode Size on files
+  with no size, counted each of them twice, so a canceled run read "5,000 of 5,000 files" with 35
+  more files not reached. It now reads "4,965 of 5,000 files" beside the 35.
+- **Processing — A note that lists a run's languages names undetermined tracks.** A file that a run
+  limited to English and undetermined tracks left out read "because the run works only on English or
+  und tracks.", and "No English SRT subtitle" left the undetermined tracks out. They now read "English
+  or undetermined".
+- **Processing — The note of a split whose cut you set says where the file was cut.** A cut set at
+  1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
+  the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
+  1:00.4, where you set the cut.", and the Outputs panel's strip names each cut where its part
+  starts, as the Starts column does, where it could read a tenth earlier.
+- **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each episode.**
+  A run took the file lock of one video of each series and recorded the series' change on every video of
+  it, so each other video logged a warning that it changed without a lock, 24 for two series of 26
+  episodes. The run now holds every video of the series it records the change on, and logs none.
+- **Docs — The Write .plexmatch Files page says only what Scan Series in Plex does.** It said the
+  library scan also places the episodes of a series no Plex library holds yet, but the task skips such a
+  series and writes no file for it.
+- **Tasks — Ctrl+C and a stop of Tabularr keep every file a run finished.** Ctrl+C on a task run
+  started on the command line with `bin/run.php` crashed the run on Linux and left it running on a
+  Mac, so the run never wrote where it stopped. It now cancels the run as Cancel on the Tasks page
+  does. A stop of Tabularr's service, as an update makes, now writes the results a running task held
+  in memory, up to 100 files or one second of quick files, which read "Not reached before the run was
+  canceled" before.
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
   renamed a file and before the library had the new name, the library kept the old name, which pointed at
@@ -1877,6 +1910,17 @@ All notable changes to this project are documented here. The format follows
   for them, and it read every removed file of the library again for each 200 folders it cleared, so
   on a large library each 200 folders held every other write for about 40 seconds. It now finds the
   removed files of those folders by their paths.
+- **Library — A library scan that finds many copies of the same episodes is much faster.** For each
+  new copy of an episode, a scan asked the disk about every copy of that episode it had found before,
+  to see whether one of them was gone, so a folder of 60,000 copies of 20,000 series took longer for
+  each copy than for the one before. Tabularr now keeps a count of the files of each version of an
+  episode, and a scan asks the disk about none of them. On a test computer the 60,000 copies took 194
+  seconds, where they took 3 hours and 49 minutes.
+- **Connections — Restoring watch history no longer reports marks as failed that the server took a few
+  seconds late.** A restore read each mark again 2 seconds after it wrote an account's marks and called
+  every mark that still differed one the server did not take, though a server can take a mark seconds
+  after it answers. It now reads the marks that differ again once it wrote every account, at waits that
+  grow up to 62 seconds in all, and stops waiting as soon as every mark holds.
 - **Library — A library scan that finds many folders gone lets other writes in while it clears them.**
   A scan marked every gone file and cleared its MediaInfo and the other data Tabularr can read again in
   one step, so with 20,000 folders gone every other write, such as a task's or a page's, waited about

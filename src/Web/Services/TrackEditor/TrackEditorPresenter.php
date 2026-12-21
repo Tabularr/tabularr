@@ -26,6 +26,7 @@ use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Execution\TaskPresetRepository;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Plans\TrackEditEntry;
+use App\Tasks\SubtitleApply\SubtitleApplyGates;
 use App\Tasks\TrackEdit\Issues\TrackIssue;
 use App\Tasks\TrackEdit\Issues\TrackIssueCode;
 use App\Tasks\TrackEdit\Issues\TrackOutputProjectionFactory;
@@ -138,7 +139,7 @@ final class TrackEditorPresenter
     {
         return TrackEditConversion::isUnreadableVideo($path)
             ? str_replace('{container}', strtoupper($container), TrackEditConversion::CANNOT_CONVERT) . '.'
-            : NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.');
+            : SubtitleApplyGates::TRACK_EDIT_CONTAINER;
     }
 
     /**

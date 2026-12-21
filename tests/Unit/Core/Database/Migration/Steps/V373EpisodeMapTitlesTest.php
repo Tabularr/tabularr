@@ -5,23 +5,23 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V372EpisodeMapTitles;
+use App\Core\Database\Migration\Steps\V373EpisodeMapTitles;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V372EpisodeMapTitles.php
+ * Mirrors: src/Core/Database/Migration/Steps/V373EpisodeMapTitles.php
  *
  * A database of v371 keeps what the episode map works out on each provider row. The step moves every
  * value to `metadataprovider_episode_map_titles` as it is, drops the columns, and leaves the database
  * with the tables, indexes, triggers, and counts a fresh one has, and a second run changes nothing.
  */
-final class V372EpisodeMapTitlesTest extends TestCase
+final class V373EpisodeMapTitlesTest extends TestCase
 {
     private const string NOW = '2026-12-21 12:00:00';
 
@@ -52,11 +52,11 @@ final class V372EpisodeMapTitlesTest extends TestCase
     public function testTheStepGivesADatabaseOfV371WhatAFreshOneHas(): void
     {
         $fresh = $this->objects();
-        EpisodeMapBeforeV372::whole($this->db);
+        EpisodeMapOnTheProviderRow::whole($this->db);
         self::assertNotSame($fresh, $this->objects());
 
-        $step = new V372EpisodeMapTitles();
-        self::assertSame(372, $step->targetVersion());
+        $step = new V373EpisodeMapTitles();
+        self::assertSame(373, $step->targetVersion());
         self::assertTrue($step->apply($this->db, $this->ddl, $this->logger)->isSuccess());
         self::assertSame($fresh, $this->objects());
         self::assertSame($this->counted(), $this->counted(), 'The counted columns are read the same twice.');
@@ -66,14 +66,14 @@ final class V372EpisodeMapTitlesTest extends TestCase
 
     public function testEveryValueMovesAsItIsAndARowWithNoneGetsNoRow(): void
     {
-        EpisodeMapBeforeV372::whole($this->db);
+        EpisodeMapOnTheProviderRow::whole($this->db);
         $this->seed();
         $this->exec("UPDATE metadataprovider_titles SET episodes_fit = 0, episodes_at_number = 4, episodes_at_another = 2, episodes_at_special = 1, episodes_without_match = 1,
             episodes_to_review = 3, newest_episode_fits = 0, episode_map_key = 'v11:abc' WHERE media_title_id = 1 AND connection_id = 3");
         $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'v11:def' WHERE media_title_id = 1 AND connection_id = 4");
         $before = $this->rows('SELECT id, ' . implode(', ', self::MOVED) . ' FROM metadataprovider_titles ORDER BY id');
 
-        self::assertTrue((new V372EpisodeMapTitles())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
+        self::assertTrue((new V373EpisodeMapTitles())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
 
         self::assertSame(
             array_values(array_filter($before, static fn(array $row): bool => $row['episode_map_key'] !== null)),
@@ -86,9 +86,9 @@ final class V372EpisodeMapTitlesTest extends TestCase
 
     public function testTheCountsAndTheGroupsFollowTheNewTable(): void
     {
-        EpisodeMapBeforeV372::whole($this->db);
+        EpisodeMapOnTheProviderRow::whole($this->db);
         $this->seed();
-        self::assertTrue((new V372EpisodeMapTitles())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
+        self::assertTrue((new V373EpisodeMapTitles())->apply($this->db, $this->ddl, $this->logger)->isSuccess());
         $this->exec('UPDATE cache_episode_order_groups SET owed = 0');
         $counts = $this->counts();
 

@@ -57,7 +57,7 @@ final class FrankenPhpPinTest extends TestCase
             self::assertSame($this->field($pin, 'linux-x86_64', 'php'), $this->field($pin, 'macos', 'php'));
             $macos = $pin['macos'];
             self::assertIsArray($macos);
-            // GitHub's macOS runner builds the runtime, so between a move of the recipe and that run the
+            // A Mac builds the runtime, so between a move of the recipe and that build the
             // pin names no file and says why, as an aarch64 pin does.
             if (!array_key_exists('sha256', $macos)) {
                 self::assertNotSame('', $this->field($pin, 'macos', 'pending'), 'A macOS pin with no checksum names no reason.');

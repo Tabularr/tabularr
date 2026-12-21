@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\Steps\V178MetadataProviderEpisodesFit;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Utils\RowCast;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -22,7 +22,7 @@ final class V178MetadataProviderEpisodesFitTest extends LibraryMutationDatabaseT
     protected function setUp(): void
     {
         parent::setUp();
-        EpisodeMapBeforeV372::main($this->db);
+        EpisodeMapOnTheProviderRow::main($this->db);
     }
 
     public function testItTargetsOneHundredSeventyEight(): void

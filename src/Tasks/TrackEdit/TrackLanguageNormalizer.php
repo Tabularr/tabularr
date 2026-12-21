@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Core\Utils\LanguageUtils;
+use App\MediaProcessing\Formats\VideoContainers;
 
 /**
  * Reduces a track language, a list item or a title's original language to one comparable
@@ -87,13 +88,13 @@ final class TrackLanguageNormalizer
     }
 
     /**
-     * The form of a lowercase ISO 639-1 code that a container stores. An MP4 keeps a track
-     * language only as three letters, so `en` becomes `eng` there, and a Matroska file keeps
+     * The form of a lowercase ISO 639-1 code that a container stores. A video of the MP4 family keeps a
+     * track language only as three letters, so `en` becomes `eng` there, and a Matroska file keeps
      * the code as it is.
      */
     public function forContainer(string $code, string $container): string
     {
-        if (!in_array(strtolower(trim($container)), ['mp4', 'm4v'], true)) {
+        if (!VideoContainers::has(VideoContainers::MP4_FAMILY, $container)) {
             return $code;
         }
 

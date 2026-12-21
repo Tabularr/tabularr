@@ -30,7 +30,7 @@ final class MacosPayloadTest extends TestCase
         $macos = $pin['macos'] ?? null;
         self::assertIsArray($macos);
         self::assertSame('frankenphp-mac-arm64', $macos['asset'] ?? null);
-        // Between a move of the recipe and GitHub's macOS build the pin says why it names no file.
+        // Between a move of the recipe and a Mac's build the pin says why it names no file.
         if (isset($macos['pending'])) {
             self::assertIsString($macos['pending']);
             self::assertArrayNotHasKey('sha256', $macos);
@@ -187,7 +187,7 @@ final class MacosPayloadTest extends TestCase
 
         self::assertSame(
             [
-                'the macOS FrankenPHP in deploy/frankenphp.json' => 'pending',
+                'the macOS FrankenPHP in deploy/frankenphp.json' => 'eb2d3e9c6aeb8f0d3330055fc2c06351d40d37a3e2016f59a8dee61d6e2a946a',
                 'deploy/macos/server-bundle/Info.plist'          => '6d36c3739ed47c1a78e76bae2b55822d1938243c7ba57aa17d003c8c426602de',
                 'desktop/icons/icon.icns'                        => '4a271ed6bfb88cac7d905d62321ff5099c4a2d71a449a22300a05dbe0f7335af',
             ],

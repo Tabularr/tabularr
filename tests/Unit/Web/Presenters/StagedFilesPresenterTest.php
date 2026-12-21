@@ -108,6 +108,35 @@ final class StagedFilesPresenterTest extends TestCase
     }
 
     /**
+     * The segment list can end a part a frame before the next part starts, so the strip names each
+     * cut where its part starts, as the part's Starts column and the row's note do, rather than where
+     * the parts before it add up to.
+     */
+    public function testTheStripNamesACutWhereItsPartStarts(): void
+    {
+        $row = new StagedOutput(
+            id: 1,
+            jobId: 12,
+            taskKey: TaskKeys::of(SplitMultiEpisodeFile::class),
+            mediaFileId: 41,
+            sourcePath: '/tv/Show/Season 01/Show S01E01-E02.mkv',
+            sourceSize: 2_000_000_000,
+            sourceMtime: 1,
+            files: [
+                new StagedFile('/tv/Show/Season 01/.tmp/p1.mkv', '/tv/Show/Season 01/Show S01E01.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 0.0, 62.082),
+                new StagedFile('/tv/Show/Season 01/.tmp/p2.mkv', '/tv/Show/Season 01/Show S01E02.mkv', StagedFileRole::Part, OutputKind::AddIndependent, 62.124, 60.0),
+            ],
+            bytes: 1_999_000_000,
+            stagedAt: '2026-09-24 10:00:00',
+        );
+
+        $presented = $this->present($this->presenter(), [$row], [])['rows'][0];
+
+        self::assertSame(['0:00.0', '1:02.1'], array_column($presented['outputs'], 'start'));
+        self::assertSame(['0:00.0', '1:02.1'], array_column($presented['cuts'], 'at'));
+    }
+
+    /**
      * A split's parts each have a start and a length, the timeline puts each cut at its share
      * of the whole, and the archive entry, which names the original, is not an output.
      */

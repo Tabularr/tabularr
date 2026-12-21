@@ -72,7 +72,7 @@ use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Services\EpisodeOrderPick;
 use App\Web\Services\EpisodeOrderReview;
 use PHPUnit\Framework\Attributes\DataProvider;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\MetadataProvider\FakeMetadataProviderEpisodes;
@@ -510,15 +510,15 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (9, 'Series 9', '/tv/Series 9', 'series', '" . self::NOW . "', '" . self::NOW . "')");
         $this->exec('DROP TABLE cache_episode_order_groups');
         $this->exec('DROP TABLE cache_episode_order_group_marks');
-        // V282 reads the episode map's counts on the provider row, where they were before V372 moved
+        // V282 reads the episode map's counts on the provider row, where they were before V373 moved
         // them to their own table, so the step meets them there and they leave the row once it ran.
-        EpisodeMapBeforeV372::main($this->db);
-        foreach (array_keys(EpisodeMapBeforeV372::COLUMNS) as $column) {
+        EpisodeMapOnTheProviderRow::main($this->db);
+        foreach (array_keys(EpisodeMapOnTheProviderRow::COLUMNS) as $column) {
             $this->exec("UPDATE metadataprovider_titles SET {$column} = (SELECT m.{$column} FROM metadataprovider_episode_map_titles m WHERE m.provider_title_id = metadataprovider_titles.id)");
         }
 
         $applied = (new V282EpisodeOrderGroups())->apply($this->db, new SchemaDdlOperations($this->main, $this->logger), $this->logger);
-        foreach (array_keys(EpisodeMapBeforeV372::COLUMNS) as $column) {
+        foreach (array_keys(EpisodeMapOnTheProviderRow::COLUMNS) as $column) {
             $this->exec("ALTER TABLE metadataprovider_titles DROP COLUMN {$column}");
         }
 

@@ -15,7 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -45,8 +45,8 @@ final class V284FetchTimesCountedWhenSetTest extends TestCase
         $this->main = new MainDatabase(new SystemMonotonicClock(), $config, $logger);
         $this->db = $this->main->getDb();
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
-        // The step was written against the provider row that held the episode map's counts until V372.
-        EpisodeMapBeforeV372::whole($this->db);
+        // The step was written against the provider row that held the episode map's counts until V373.
+        EpisodeMapOnTheProviderRow::whole($this->db);
     }
 
     protected function tearDown(): void
@@ -80,7 +80,7 @@ final class V284FetchTimesCountedWhenSetTest extends TestCase
         self::assertSame($fresh, ['objects' => $this->countObjects(), 'columns' => $this->titleColumns()]);
         foreach (self::TABLES as $table) {
             self::assertSame($before[$table]['changes'] + 1, $after[$table]['changes'], $table . ' moved once.');
-            self::assertSame(implode(',', $table === 'metadataprovider_titles' ? EpisodeMapBeforeV372::COUNTED : TableChangeCounts::MAIN[$table]['columns']), $after[$table]['columns'], $table);
+            self::assertSame(implode(',', $table === 'metadataprovider_titles' ? EpisodeMapOnTheProviderRow::COUNTED : TableChangeCounts::MAIN[$table]['columns']), $after[$table]['columns'], $table);
             unset($before[$table], $after[$table]);
         }
         self::assertSame($before, $after, 'No other table moved.');
@@ -127,7 +127,7 @@ final class V284FetchTimesCountedWhenSetTest extends TestCase
             }
         }
         $rows->finalize();
-        // The episode map's columns come back after the generated ones in the database before V372, so
+        // The episode map's columns come back after the generated ones in the database before V373, so
         // the columns are compared by name and type, not by their place.
         sort($columns);
 

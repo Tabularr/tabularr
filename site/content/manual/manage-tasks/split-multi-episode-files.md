@@ -78,6 +78,7 @@ The file's row in the task monitor says where the file was cut and at what, unle
 | A scene change during a silence | "Cut at 12:06, at a scene change during a silence." |
 | The even share of the runtime | "Cut at 22:30, at half of the file's length." |
 | The place you set it at with *Adjust Cuts* or *Choose Where to Cut* | "Cut at 22:05.4, where you set the cut." |
+| The first keyframe after the place you set it at, when none lies at that tenth of a second | "Cut at 22:06.0, at the first keyframe after 22:05.4, where you set the cut." |
 
 A cut far from where it was expected names the time it was expected at, the file's even share moved later by *Expected Intro Length*, and says whether the cut is before or after it. A file with several such cuts gets one sentence that names each, such as "Cut at 25:56 and 48:56, each at a scene change during a silence, and at 1:15:05, at a nearly black screen." A chapter mark is named too, because some files mark a chapter every few minutes rather than at each episode.
 

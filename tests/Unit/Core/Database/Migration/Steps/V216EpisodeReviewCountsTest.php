@@ -7,7 +7,7 @@ namespace Tests\Unit\Core\Database\Migration\Steps;
 use App\Core\Database\Migration\Steps\V216EpisodeReviewCounts;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\Database\ChangeCountsBeforeV279;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\NamesBeforeTableFamilies;
 
@@ -21,7 +21,7 @@ final class V216EpisodeReviewCountsTest extends LibraryMutationDatabaseTest
         parent::setUp();
         ChangeCountsBeforeV279::main($this->db);
         NamesBeforeTableFamilies::main($this->db);
-        EpisodeMapBeforeV372::main($this->db);
+        EpisodeMapOnTheProviderRow::main($this->db);
         foreach (['metadataprovider_titles' => 'episodes_to_review', 'mediaserver_entries' => 'shown_episode_event_id'] as $table => $column) {
             $this->exec('ALTER TABLE ' . $table . ' DROP COLUMN ' . $column);
         }

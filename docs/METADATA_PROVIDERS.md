@@ -1441,7 +1441,7 @@ disagrees.
   row, and a media manager in use lists a live file of the entry, `MediaManagerWinningRow::listsFile()`.
   The Sonarr sync deletes the `mediamanager_files` rows of a series' live files that Sonarr no longer
   lists once it has read the series whole, the series, its episodes, and its files, with no request
-  failed and every file record looked up, `ServarrSyncService::dropFilesNoLongerListed()`. A read
+  failed and every file record looked up, `SonarrSyncAdapter::dropFilesNoLongerListed()`. A read
   that failed, or a file record a library exclusion keeps from being looked up, deletes nothing, and
   a row whose file record Sonarr still lists stays, whatever path Sonarr gives the file, because
   Sonarr keeps a record's ID when it renames or moves the file and the scan sees the new path later. A

@@ -1,6 +1,6 @@
 ---
 title: Convert Subtitle Files
-description: Convert Subtitle Files turns the ASS and VTT files beside your videos into SRT, which every player reads, or an SRT file into a styled ASS file with the font, size, and colors you choose.
+description: Convert Subtitle Files turns the ASS, SSA, and VTT files beside your videos into SRT, which every player reads, or an SRT file into a styled ASS file with the font, size, and colors you choose.
 order: 5
 covers:
   - task:a5f62764
@@ -27,7 +27,7 @@ The other way, an SRT file has no style of its own, so each player draws it in i
 A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
 
 1. It takes each subtitle file of the run, or each file beside a video the run names. A run from Sonarr or Radarr names the imported video, and the task works on the subtitle files beside it.
-2. It checks the file's format against *Output Subtitle Format*. It converts ASS to SRT, VTT to SRT, and SRT to ASS, and leaves any other pair as it is, an SSA file among them.
+2. It checks the file's format against *Output Subtitle Format*. It converts ASS to SRT, SSA to SRT, VTT to SRT, and SRT to ASS, and leaves any other pair as it is.
 3. It never overwrites a file: when a file with the subtitle's name and the new extension is already beside it, the subtitle is skipped.
 4. It converts the text as the Convert step of *Edit Subtitles* previews it. ASS to SRT keeps italics and bold as SRT tags and a line at the top as `{\an8}`, turns `\N` into a line break, and drops every other tag, such as colors, fonts, and underline. VTT to SRT keeps the cue text with its italic, bold, and underline tags, drops the cue settings, the cue names, the notes, and the voice, class, and timestamp tags, and writes an entity such as `&amp;` as its character. SRT to ASS writes one style from the *ASS Style* options.
 5. With *Keep Original Subtitle* off, the converted file replaces the source under the new extension. With it on, the converted file is written beside the source, which stays.
@@ -52,7 +52,7 @@ It needs no outside tool, because the conversion runs in Tabularr. It reads the 
 
 ### Output Subtitle Format
 
-SRT converts every ASS and VTT file of the run, and leaves the SRT files as they are. ASS converts every SRT file, and leaves the others. A run over a folder with both kinds therefore converts one kind and skips the other with "SRT cannot be converted to SRT", which is expected.
+SRT converts every ASS, SSA, and VTT file of the run, and leaves the SRT files as they are. ASS converts every SRT file, and leaves the others. A run over a folder with both kinds therefore converts one kind and skips the other with "SRT cannot be converted to SRT", which is expected.
 
 ### ASS Style
 

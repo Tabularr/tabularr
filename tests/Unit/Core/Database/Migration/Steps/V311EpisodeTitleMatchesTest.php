@@ -14,7 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\Database\EpisodeMapBeforeV372;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -49,8 +49,8 @@ final class V311EpisodeTitleMatchesTest extends TestCase
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
         // The step was written against the owed tables V363 later moved into the owed work ledger.
         OwedTablesBeforeTheLedger::create($this->db);
-        // The step was written against the provider row that held the episode map's counts until V372.
-        EpisodeMapBeforeV372::main($this->db);
+        // The step was written against the provider row that held the episode map's counts until V373.
+        EpisodeMapOnTheProviderRow::main($this->db);
     }
 
     protected function tearDown(): void
@@ -61,7 +61,7 @@ final class V311EpisodeTitleMatchesTest extends TestCase
     public function testTheStepAddsTheColumnsAFreshDatabaseHasAndOwesEveryListedSeriesAMerge(): void
     {
         $fresh = $this->columns();
-        self::assertSame(['metadataprovider_titles' => 'INTEGER', 'metadataprovider_episode_orders' => 'INTEGER'], $fresh, 'A database of the version before V372 has the columns.');
+        self::assertSame(['metadataprovider_titles' => 'INTEGER', 'metadataprovider_episode_orders' => 'INTEGER'], $fresh, 'A database of the version before V373 has the columns.');
         foreach (self::COLUMNS as $table => $column) {
             $this->exec('ALTER TABLE ' . $table . ' DROP COLUMN ' . $column);
         }
