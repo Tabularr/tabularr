@@ -7,6 +7,7 @@ namespace Tests\Unit\Library\Scanner;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Progress\Stage;
 use App\Core\Progress\StageState;
+use App\Library\Scanner\ChangedFolderProgress;
 use App\Library\Scanner\ScanProgressReporter;
 use App\Library\ValueObjects\ScanGates;
 use App\Library\ValueObjects\ScanPhase;
@@ -85,8 +86,8 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
     public function testTheWalkHasARowAfterNfoFilesThatCountsAndEndsWithItsTotals(): void
     {
         $reporter = $this->atTheEndOfMediaInfo();
-        $reporter->beginChangedFolders(self::WALKING);
-        $reporter->advanceChangedFolders(40, 120);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
+        $reporter->advanceInterlude(40, 120);
 
         self::assertSame(
             ['reconcile', 'companions', 'nfo', 'changed_folders', 'mediainfo'],
@@ -98,7 +99,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         self::assertSame([40, 120, self::WALKING_ROW], [$row->done, $row->total, $row->note]);
 
         $this->clock->advance(5.0);
-        $reporter->advanceChangedFolders(2, 4, 'reading NFO files in the folders that changed');
+        $reporter->advanceInterlude(2, 4, 'reading NFO files in the folders that changed');
         self::assertSame([2, 4, 'Reading NFO files in the folders that changed'], [
             self::stage($reporter, 'changed_folders')->done,
             self::stage($reporter, 'changed_folders')->total,
@@ -106,7 +107,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         ]);
 
         $this->clock->advance(7.0);
-        $reporter->endChangedFolders('3 folders, 120 files, 4 NFO files');
+        $reporter->endInterlude('3 folders, 120 files, 4 NFO files');
         $done = self::stage($reporter, 'changed_folders');
 
         self::assertSame(StageState::Done, $done->state);
@@ -135,7 +136,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
             self::createStub(LoggerInterface::class),
         );
         $reporter->beginPhase(ScanPhase::mediaInfo());
-        $reporter->beginChangedFolders(self::WALKING);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
 
         $keys = self::keys($reporter);
         self::assertSame(array_search('mediainfo', $keys, true), array_search('changed_folders', $keys, true) + 1);
@@ -157,16 +158,16 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
         $reporter->endLane($radarr);
         $reporter->advance(10, 10);
 
-        $reporter->beginChangedFolders(self::WALKING);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
         $this->clock->advance(65.0);
-        $reporter->advanceChangedFolders(3, 9);
+        $reporter->advanceInterlude(3, 9);
 
         self::assertSame('Radarr reads the rest of its titles once Tabularr has looked through the folders that changed during the scan.', self::stage($reporter, 'radarr')->note);
         self::assertSame('MediaInfo waits for Tabularr to look through the folders that changed during the scan.', self::stage($reporter, 'mediainfo')->note);
         self::assertSame([StageState::Pending, StageState::Pending], [self::stage($reporter, 'radarr')->state, self::stage($reporter, 'mediainfo')->state]);
         self::assertSame(self::WALKING_ROW, self::stage($reporter, 'changed_folders')->note);
 
-        $reporter->endChangedFolders('3 folders, 9 files');
+        $reporter->endInterlude('3 folders, 9 files');
         self::assertSame('Radarr reads the rest of its titles once MediaInfo has read the new files.', self::stage($reporter, 'radarr')->note);
         self::assertSame(StageState::Active, self::stage($reporter, 'mediainfo')->state);
         self::assertSame('', self::stage($reporter, 'mediainfo')->note, 'media info has its own note again, and no liveness from the walk');
@@ -176,16 +177,16 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
     public function testTheLineLeadsWithTheWalk(): void
     {
         $reporter = $this->atTheEndOfMediaInfo();
-        $reporter->beginChangedFolders(self::WALKING);
-        $reporter->advanceChangedFolders(40, 120);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
+        $reporter->advanceInterlude(40, 120);
 
         self::assertStringStartsWith('Changed Folders 40 of 120 files, ' . self::WALKING, $this->listener->lastMessage());
 
         $group = $this->reporter();
         $group->beginConcurrentGroup([ScanPhase::mediaInfo(), ScanPhases::of('radarr')], ScanPhase::mediaInfo());
         $group->advance(10, 10);
-        $group->beginChangedFolders(self::WALKING);
-        $group->advanceChangedFolders(40, 120);
+        $group->beginInterlude(ChangedFolderProgress::row(self::WALKING));
+        $group->advanceInterlude(40, 120);
 
         self::assertStringStartsWith('Changed Folders 40/120 ' . self::WALKING . '; ', $this->listener->lastMessage());
     }
@@ -194,7 +195,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
     public function testAQuietWalkSaysItIsStillWorking(): void
     {
         $reporter = $this->atTheEndOfMediaInfo();
-        $reporter->beginChangedFolders(self::WALKING);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
         $this->clock->advance(25.0);
 
         self::assertSame('Walking 3 folders that changed during the scan. It is still working, and its count last changed 25 seconds ago.', self::stage($reporter, 'changed_folders')->note);
@@ -204,7 +205,7 @@ final class ScanProgressReporterChangedFoldersTest extends TestCase
     public function testTheWalksNoteStartsWithACapital(): void
     {
         $reporter = $this->atTheEndOfMediaInfo();
-        $reporter->beginChangedFolders(self::WALKING);
+        $reporter->beginInterlude(ChangedFolderProgress::row(self::WALKING));
 
         self::assertSame('Walking 3 folders that changed during the scan', self::stage($reporter, 'changed_folders')->note);
     }
