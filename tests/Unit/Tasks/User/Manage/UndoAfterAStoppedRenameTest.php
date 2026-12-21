@@ -42,6 +42,7 @@ use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\RenameFiles;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use App\Tasks\User\Rename\MoveBackPlan;
 use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\RenameUndoLauncher;
 use PHPUnit\Framework\TestCase;
@@ -171,16 +172,25 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             return Result::successWithArray(['job_id' => self::UNDO_JOB]);
         });
         $registry = new TaskRegistry();
+        $jobs = new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), $registry);
+        $files = new MediaFileRepository($this->library, $this->logger, new SqliteRunnerFactory());
         $undo = (new RenameUndoLauncher(
-            new TaskJobRepository(new \App\Core\Utils\SystemMonotonicClock(), $this->library, new SqliteRunnerFactory(), $this->logger, new ResultHandler($this->logger), $registry),
+            $jobs,
             $this->results,
-            new MediaFileRepository($this->library, $this->logger, new SqliteRunnerFactory()),
+            $files,
             $handler,
             new ResultHandler($this->logger),
             $this->logger,
             $registry,
-            $libraryRows,
-            new TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), new ResultHandler($this->logger)),
+            new MoveBackPlan(
+                $this->results,
+                $files,
+                $libraryRows,
+                new TaskRowMutationDispatcher(self::createStub(\App\Realtime\Mercure\MercurePublisher::class), new ResultHandler($this->logger)),
+                new ResultHandler($this->logger),
+                $this->logger,
+                $jobs,
+            ),
         ))->launch(self::STOPPED_JOB);
         self::assertTrue($undo->isSuccess(), $undo->getMessage());
         $plan = $launched['plan'] ?? null;
