@@ -65,7 +65,12 @@ composer_install() {
     sha="$(sed -n '/"composer": {/,/}/s/^ *"sha256": "\([0-9a-f]\{64\}\)",\{0,1\}$/\1/p' "$ROOT/deploy/linux/frankenphp-build.json")"
     [ -n "$url" ] && [ -n "$sha" ] || { echo "the recipe names no composer URL and SHA-256"; return 1; }
     curl -fsSL --proto '=https' -o "$SCRATCH/composer.phar" "$url" || return 1
-    echo "$sha  $SCRATCH/composer.phar" | shasum -a 256 -c - || return 1
+    # Linux has sha256sum and macOS shasum, which a Debian without Perl's Digest::SHA lacks.
+    if command -v sha256sum >/dev/null; then
+        echo "$sha  $SCRATCH/composer.phar" | sha256sum -c - || return 1
+    else
+        echo "$sha  $SCRATCH/composer.phar" | shasum -a 256 -c - || return 1
+    fi
     (cd "$ROOT" && COMPOSER_ALLOW_SUPERUSER=0 php_cli "$SCRATCH/composer.phar" install --no-dev --no-interaction --no-progress --no-scripts)
 }
 

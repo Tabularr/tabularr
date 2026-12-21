@@ -10,7 +10,7 @@
     "linux-aarch64": {
         "asset": "frankenphp-linux-aarch64",
         "build": "deploy/linux/frankenphp-build.json",
-        "pending": "GitHub's arm64 runner builds it with .github/workflows/runtimes.yml, and its SHA-256 is pinned once its attestation is checked.",
+        "sha256": "18cb55b9587a944a58c648885c0071e8f5f53e8e55d6c38fb151a60d176e53c3",
         "php": "8.6.1"
     },
     "macos": {
