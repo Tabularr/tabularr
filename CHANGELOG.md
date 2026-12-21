@@ -1757,6 +1757,11 @@ All notable changes to this project are documented here. The format follows
   for them, and it read every removed file of the library again for each 200 folders it cleared, so
   on a large library each 200 folders held every other write for about 40 seconds. It now finds the
   removed files of those folders by their paths.
+- **Library — A library scan that finds many copies of the same episodes no longer slows down as it
+  goes.** For each new copy of an episode, a scan asked the disk about every copy of that episode it
+  had found before, to see whether one of them was gone, so a folder of 60,000 copies of 20,000 series
+  took longer for each copy than for the one before. Tabularr now keeps a count of the files of each
+  version of an episode, and a scan asks the disk about none of them.
 - **Library — A library scan that finds many folders gone lets other writes in while it clears them.**
   A scan marked every gone file and cleared its MediaInfo and the other data Tabularr can read again in
   one step, so with 20,000 folders gone every other write, such as a task's or a page's, waited about
