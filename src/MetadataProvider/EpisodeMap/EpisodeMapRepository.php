@@ -146,6 +146,31 @@ class EpisodeMapRepository
     }
 
     /**
+     * The title Tabularr gives each episode of a series, the merged one that Rename from Template
+     * writes, by entry, an episode with no title left out.
+     *
+     * @return Result<array<int, string>>
+     */
+    public function entryTitles(int $titleId): Result
+    {
+        $rows = $this->runner->fetchAll(
+            "SELECT id, name FROM media_entries WHERE media_title_id = :media_title_id AND name IS NOT NULL AND name <> ''",
+            [':media_title_id' => [$titleId, SQLITE3_INTEGER]],
+            'episode titles of a series',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $titles = [];
+        foreach ($rows->getValue() as $row) {
+            $titles[RowCast::int($row['id'] ?? null)] = RowCast::string($row['name'] ?? null);
+        }
+
+        return Result::successWithArray($titles, 'Episode titles read.', LogLevel::Debug);
+    }
+
+    /**
      * The media entries of a series as the sources beside the metadata providers describe them. An
      * entry Sonarr has an episode at, whose file Sonarr lists, is one Sonarr manages, see
      * {@see FileEpisode::$managed}. Where Sonarr links the file's record to another episode than the

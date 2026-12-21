@@ -1508,6 +1508,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file that Rename from Template named is no longer said to be named for another episode.** In a
+  series no media manager manages, Rename from Template writes the episode title Tabularr shows, which can be
+  TVDB's while TMDB numbers the series. The card's notice, such as "3 files are named for other episodes than
+  the ones Tabularr has them on.", and Reorder Files compared each file name with TMDB's title alone, so they
+  counted the files the rename had just named right. Both now count a file only where its name gives neither
+  title, and they never disagree.
 - **Processing — A rename task that is stopped after it renamed a file has the library list the file by
   its new name within a minute.** When Tabularr, its worker, or the computer stopped after a rename task
   renamed a file and before the library had the new name, the library kept the old name, which pointed at

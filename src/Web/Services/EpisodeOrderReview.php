@@ -926,10 +926,11 @@ class EpisodeOrderReview
     /**
      * What Reorder Files lists for a series no media manager manages: the order Tabularr
      * numbers the series by, each file of it with the episode Tabularr matched it to there, '' where
-     * Tabularr is not sure, and every episode of the order to choose from, by the provider's id, with
-     * its title. A series Tabularr numbers by no order holds no file.
+     * Tabularr is not sure, and the title Tabularr gives that file's episode, and every episode of the
+     * order to choose from, by the provider's id, with its title. A series Tabularr numbers by no order
+     * holds no file.
      *
-     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string, title: string}>, episodes: list<array{key: string, label: string, title: string}>}>
      */
     public function reorderChoices(int $titleId): Result
     {
@@ -945,7 +946,7 @@ class EpisodeOrderReview
      * {@see reorderChoices()} in the order of this line, the one Tabularr numbers the series by, or
      * none for no line.
      *
-     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string}>, episodes: list<array{key: string, label: string, title: string}>}>
+     * @return Result<array{service: string, value: string, label: string, files: list<array{entryId: int, fileName: string, now: string, title: string}>, episodes: list<array{key: string, label: string, title: string}>}>
      */
     private function choicesIn(int $titleId, ?EpisodeOrderLine $line): Result
     {
@@ -955,7 +956,8 @@ class EpisodeOrderReview
         $members = $this->members($titleId, $line->service, $line->value);
         $files = $this->map->files($titleId);
         $matches = $this->map->matches($titleId, $line->service);
-        if ($members->isFailure() || $files->isFailure() || $matches->isFailure()) {
+        $named = $this->map->entryTitles($titleId);
+        if ($members->isFailure() || $files->isFailure() || $matches->isFailure() || $named->isFailure()) {
             return Result::databaseFailure('The episodes could not be read.')->withCategory(LogCategory::forClass(self::class));
         }
         $episodes = [];
@@ -971,7 +973,7 @@ class EpisodeOrderReview
             }
             $match = $matches->getValue()[$file->entryId] ?? null;
             $sure = $match !== null && $match->state !== EpisodeMatchState::Review && $match->state !== EpisodeMatchState::None;
-            $listed[] = ['entryId' => $file->entryId, 'fileName' => $file->fileName, 'now' => $sure ? $match->providerIds[0] ?? '' : ''];
+            $listed[] = ['entryId' => $file->entryId, 'fileName' => $file->fileName, 'now' => $sure ? $match->providerIds[0] ?? '' : '', 'title' => $named->getValue()[$file->entryId] ?? ''];
         }
 
         return Result::successWithArray([
@@ -981,8 +983,9 @@ class EpisodeOrderReview
 
     /**
      * How many files of a series no media manager manages are named for other episodes than the ones
-     * Tabularr has them on, in the order Tabularr numbers the series by, which the card's notice says,
-     * by the comparison the Sonarr warning makes, {@see FileNamedOtherwise::namesOther()}. A file whose
+     * Tabularr has them on, which the card's notice says: a file whose name gives neither its episode's
+     * title in the order Tabularr numbers the series by nor the title Tabularr gives the episode, by the
+     * comparison Reorder Files makes, {@see FileNamedOtherwise::namedForAnother()}. A file whose
      * episode Tabularr is not sure of is none of them. It only adds the notice to a card, so a failed
      * read is logged and counts none.
      */
@@ -998,7 +1001,7 @@ class EpisodeOrderReview
         }
         $titles = array_column($choices->getValue()['episodes'], 'title', 'key');
 
-        return count(array_filter($choices->getValue()['files'], static fn(array $file): bool => $file['now'] !== '' && FileNamedOtherwise::namesOther($file['fileName'], [(string) ($titles[$file['now']] ?? '')])));
+        return count(array_filter($choices->getValue()['files'], static fn(array $file): bool => $file['now'] !== '' && FileNamedOtherwise::namedForAnother($file['fileName'], (string) ($titles[$file['now']] ?? ''), $file['title'])));
     }
 
     /**

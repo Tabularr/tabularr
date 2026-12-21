@@ -65,6 +65,8 @@ use App\Web\Presenters\EpisodeOrderReach;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\EpisodeOrderUser;
 use App\Web\Presenters\EpisodeServerShows;
+use App\Web\Presenters\ReorderFilesDialog;
+use App\Web\Presenters\ReorderFilesFile;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Repositories\EpisodeOrderReviewRepository;
 use App\Web\Services\EpisodeOrderPick;
@@ -1621,6 +1623,34 @@ final class EpisodeOrderReviewTest extends LibraryMutationDatabaseTest
         $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E01 - Salt and Copper.mkv' WHERE id = 1201");
         $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E02 - The Amber Gate.mkv' WHERE id = 1202");
         self::assertSame(1, $count(), 'S01E01 is named for S01E02, S02E01 agrees, and Tabularr is not sure of S02E02');
+    }
+
+    /**
+     * A series no media manager manages, numbered by TMDB, whose episode titles Tabularr takes from
+     * TheTVDB, which ranks first: Rename from Template names a file with the title Tabularr gives its
+     * episode, so that file is named for its own episode, and the card's notice and Reorder Files leave
+     * it out alike, while a file named with another episode's title counts in both.
+     */
+    public function testAFileNamedWithTheTitleTabularrGivesItsEpisodeIsNamedForNoOther(): void
+    {
+        $this->mapped();
+        $entryOf = static fn(int $fileId): string => '(SELECT mei.media_entry_id FROM media_entry_items mei JOIN media_files mf ON mf.media_item_id = mei.media_item_id WHERE mf.id = ' . $fileId . ')';
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S01E01 - The Lighthouse.mkv' WHERE id = 1101");
+        $this->exec("UPDATE media_files SET filename = 'Series 1 - S02E01 - Landfall.mkv' WHERE id = 1201");
+        $counted = function (): array {
+            $notice = (self::assertSucceeded($this->review()->rowFor(1)) ?? self::fail('no row'))->namedInTabularr;
+            $choices = self::assertSucceeded($this->review()->reorderChoices(1)) ?? self::fail('no choices');
+            $dialog = new ReorderFilesDialog(ReorderFilesDialog::TABULARR, array_map(
+                static fn(array $file): ReorderFilesFile => new ReorderFilesFile($file['entryId'], $file['fileName'], $file['now'], $file['now'], entryId: $file['entryId'], title: $file['title']),
+                $choices['files'],
+            ), $choices['episodes']);
+
+            return [$notice, array_map(static fn(ReorderFilesFile $file): string => $file->fileName, $dialog->namedOtherwise())];
+        };
+        self::assertSame([2, ['Series 1 - S01E01 - The Lighthouse.mkv', 'Series 1 - S02E01 - Landfall.mkv']], $counted(), 'Each name gives another title than its episode\'s in TMDB Aired.');
+
+        $this->exec("UPDATE media_entries SET name = 'The Lighthouse' WHERE id = " . $entryOf(1101));
+        self::assertSame([1, ['Series 1 - S02E01 - Landfall.mkv']], $counted(), 'S01E01 gives the title Tabularr gives it, and S02E01 still gives S01E03\'s.');
     }
 
     public function testASureMatchIsChangedAndTheFileThatHeldTheEpisodeIsMatchedAgain(): void
