@@ -22,9 +22,13 @@
  * the video's subtitles are drawn here in the page, and step 2 is drawn again by the server only
  * when a file turns edited or unedited, so the list on the left and the Apply button count it.
  *
- * Each change goes on the subtitle's undo list, which lasts while step 2 is open. A change in a
- * text box is one change when the box loses the focus or Enter is pressed, so the box's own undo
- * works while a person types, and Ctrl+Z and Ctrl+Y outside a box undo and redo whole changes.
+ * Each change goes on the subtitle's undo list, which lasts while step 2 is open. The text a person
+ * types in a cue is in the list at once, so Save and its count are ready while the box keeps the focus,
+ * but the letters typed in one visit to the box are one change, which ends when the box loses the focus
+ * or the step saves. A time is taken as one change when its box loses the focus or Enter is pressed,
+ * because a time half typed may already read as one and would move its cue. The box's own undo works
+ * while a person types, and the step's Undo and
+ * Redo, Ctrl+Z and Ctrl+Y outside a box, Cmd+Z and Cmd+Shift+Z on a Mac, undo and redo whole changes.
  *
  * An MP4, M4V, or MOV video shows one cue at a time, so the cues of a track inside one carry a
  * warning where a save ends a cue sooner or joins two into one, and the video shows them so.
@@ -68,12 +72,15 @@ import {dragged, isDraggingBox, keepDraggedCue, moveWave, onStrip, paintWave, pa
  * `warnings` are those of each cue shown, `at` is where the list is scrolled, `drag` the times a held box
  * of the waveform shows in its cue's row, `onVideo` each cue as the video shows it, and `own` the text
  * each cue has in a WebVTT file. `moved` tells where each row in the page belongs while a change waits to be
- * drawn, by the number the row still has.
+ * drawn, by the number the row still has. `typing` is the box a person types in, whose letters the list
+ * takes as they come and the undo list keeps as one change.
  *
  * @typedef {{key: string, start: number, end: number, text: string}} FileCue
  * @typedef {import("app/subtitle-step-table").EditedCue} EditedCue
  * @typedef {import("app/subtitle-ass-file").EventFile} EventFile
- * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null, moved: Map<number, number> | null}} Model
+ * @typedef {{original: EditedCue[], undo: EditedCue[][], redo: EditedCue[][], checked: Set<number>, anchor: number, current: number, shown: EditedCue[], format: string, single: boolean, keys: FileCue[], file: ReadFile | null, blank: Set<string>, warnings: string[][], at: import("app/subtitle-step-rows").Place | null, drag: {index: number, start: number, end: number} | null, onVideo: WeakMap<EditedCue, {start: number, end: number, text: string}[]>, own: Map<string, string> | null, moved: Map<number, number> | null, typing: Typing | null}} Model
+ * @typedef {{box: HTMLElement, before: EditedCue[], redo: EditedCue[][]}} Typing the box a person types in, with the list and
+ *   the redo list from before its first letter
  * @typedef {{source: string, whole: EventFile, lean: EventFile, order: Map<string, number>} | {source: string, whole: null}} ReadFile
  * @typedef {{duration: string, gap: string, cps: string}} Tints the reason each measure is tinted, or ""
  * @typedef {{duration: number, gap: number | null, cps: number | null, tints: Tints}} Measures
@@ -679,7 +686,7 @@ export function paintEdit(root, scrolled = 0) {
     const {cues: original} = sortCues(fileCues.map((cue) => ({start: cue.start, end: cue.end, text: cue.text, from: cue.key})));
     const known = models.get(key);
     if (!known || !sameAsFile(known.original, original)) {
-        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null});
+        models.set(key, {original, undo: [], redo: [], checked: new Set(), anchor: -1, current: 0, shown: [], format: String(script.dataset.format || ""), single: script.dataset.oneCueAtATime !== undefined, keys: fileCues, file: null, blank: new Set(fileCues.filter((cue) => cue.text.trim() === "").map((cue) => cue.key)), warnings: [], at: null, drag: null, onVideo: new WeakMap(), own: null, moved: null, typing: null});
     }
     setHeld(key);
     paintTable(root, key, scrolled);
@@ -1510,6 +1517,9 @@ function commit(root, next, focus, {history = true, later = false} = {}) {
     // The list on the left and the Apply button count the files a person changed, which the server
     // draws, so step 2 is drawn again when this file turns edited or unedited.
     const turned = wasOwn !== isOwn;
+    if (turned) {
+        readySave(root, isOwn);
+    }
     if (!later) {
         drawChange(root, key, turned, focus === null ? null : {index: moved.get(focus.index) ?? focus.index, field: focus.field});
         return;
@@ -1558,6 +1568,113 @@ function isOnScreen(root, element) {
     }
     const [view, own] = [list.getBoundingClientRect(), row.getBoundingClientRect()];
     return own.bottom > view.top && own.top < view.bottom;
+}
+
+/**
+ * Takes the text a person typed in a cue's box into the list at once, so Save, its count, and the
+ * questions before the step is left or the dialog closes know of it while the box keeps the focus. The
+ * first letter of a visit to the box puts the list as it was on the undo list, and the rest join that
+ * change, which {@link finishTyping} ends. A text never moves its cue, so the table is not drawn again
+ * until then and the row stays under the cursor, while the server draws Save with its count as soon as
+ * the file turns edited. A time waits for its box to be left, as the "subtitles.edit-field" action says,
+ * and only readies Save while it reads as another time.
+ *
+ * @param {HTMLElement} box
+ */
+function takeLetters(box) {
+    const at = context(box, false);
+    const field = box.dataset.editField;
+    if (!at || !(box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement)) {
+        return;
+    }
+    const {model, key, cues, index} = at;
+    const cue = cues[index];
+    if (!cue) {
+        return;
+    }
+    if (field === "start" || field === "end") {
+        // A time that reads as another one readies Save of a file with no other edit, and Save or
+        // Ctrl+S takes it, through takeTypedBeforeSave.
+        const save = at.root.querySelector('[data-action="subtitles.apply"]');
+        const ms = parseTime(box.value);
+        if (cuesOf(key) === null && save instanceof HTMLButtonElement) {
+            save.disabled = ms === null || ms === cue[field];
+        }
+        return;
+    }
+    if (field !== "text" || box.value === cue.text) {
+        return;
+    }
+    if (model.typing?.box !== box) {
+        finishTyping(at.root);
+        const before = listOf(key);
+        model.typing = {box, before, redo: model.redo};
+        model.undo.push(before);
+        model.redo = [];
+    }
+    const wasOwn = cuesOf(key) === null;
+    cues[index] = {...cue, text: box.value};
+    const isOwn = sameAsFile(cues, model.original);
+    setCues(key, isOwn ? null : cues);
+    paintHistory(at.root, model);
+    if (wasOwn !== isOwn) {
+        readySave(at.root, isOwn);
+        requestStepRender();
+    }
+}
+
+/**
+ * Makes Save ready for the click that follows at once, when a file turns edited, because the server
+ * draws its count a moment later. A press on Save takes the time in the box it leaves, so this readies
+ * Save before the press ends in a click.
+ *
+ * @param {HTMLElement} root
+ * @param {boolean} isOwn whether the list is the file's own again
+ */
+function readySave(root, isOwn) {
+    const save = root.querySelector('[data-action="subtitles.apply"]');
+    if (!isOwn && save instanceof HTMLButtonElement) {
+        save.disabled = false;
+    }
+}
+
+/**
+ * Takes everything typed in the step before it saves: the text of a cue as one change, and a time in the
+ * box that has the focus, which Ctrl+S saves without leaving the box.
+ *
+ * @param {HTMLElement} root
+ */
+export function takeTypedBeforeSave(root) {
+    finishTyping(root);
+    const box = document.activeElement;
+    if (box instanceof HTMLInputElement && root.contains(box) && box.matches('[data-edit-row] [data-edit-field="start"], [data-edit-row] [data-edit-field="end"]')
+        && box.value !== box.defaultValue) {
+        box.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+}
+
+/**
+ * Ends what a person typed in one box as one change: the list is sorted and the table drawn again as
+ * for any change, and a visit that left the list as it was leaves nothing on the undo list.
+ *
+ * @param {HTMLElement} root
+ */
+function finishTyping(root) {
+    const key = currentKey(root);
+    const model = models.get(key);
+    const run = model?.typing;
+    if (!model || !run) {
+        return;
+    }
+    model.typing = null;
+    const now = listOf(key);
+    if (now.length === run.before.length && sameAsFile(now, run.before)) {
+        model.undo.pop();
+        model.redo = run.redo;
+        paintHistory(root, model);
+        return;
+    }
+    commit(root, now, null, {history: false, later: true});
 }
 
 /**
@@ -1681,6 +1798,10 @@ function videoTime(root) {
  * @param {boolean} redo
  */
 function step(element, redo) {
+    const root = element.closest("#subtitle-manager");
+    if (root instanceof HTMLElement) {
+        finishTyping(root);
+    }
     const at = context(element);
     if (!at) {
         return;
@@ -1723,6 +1844,11 @@ registerActions({
         const at = context(element, false);
         if (!at || !(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
             return;
+        }
+        if (at.model.typing?.box === element) {
+            // Enter or the box's own change ends what was typed in it, which the list already holds.
+            finishTyping(at.root);
+            at.cues = listOf(at.key);
         }
         const {index} = at;
         const cue = at.cues[index];
@@ -2087,10 +2213,11 @@ document.addEventListener("dblclick", (event) => {
     followVideo(found.at.root);
 });
 
-// The measures follow what a person types in a row, before the change is taken.
+// The list takes what a person types in a row as it comes, and the measures follow it.
 document.addEventListener("input", (event) => {
     const found = rowEvent(event.target);
     if (found && /** @type {Element} */ (event.target).matches("[data-edit-field]")) {
+        takeLetters(/** @type {HTMLElement} */ (event.target));
         measureLive(found.row, found.at.cues);
     }
     if (found && event.target instanceof HTMLTextAreaElement) {
@@ -2098,12 +2225,17 @@ document.addEventListener("input", (event) => {
     }
 });
 
-// A time the arrow keys stepped is taken as one change when its box is left, as a typed one is.
+// A time the arrow keys stepped is taken as one change when its box is left, as a typed one is, and
+// what was typed in a box ends as one change when the box is left.
 document.addEventListener("focusout", (event) => {
     const box = event.target;
     if (box instanceof HTMLInputElement && box.dataset.editStepped !== undefined) {
         delete box.dataset.editStepped;
         box.dispatchEvent(new Event("change", {bubbles: true}));
+    }
+    const root = box instanceof HTMLElement ? box.closest("#subtitle-manager") : null;
+    if (root instanceof HTMLElement && models.get(currentKey(root))?.typing?.box === box) {
+        finishTyping(root);
     }
 });
 

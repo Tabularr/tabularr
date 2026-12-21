@@ -19,6 +19,7 @@ use App\Core\Net\UrlRedactor;
 use App\Core\Platform\HostPlatform;
 use App\Core\Process\DetachedProcess;
 use App\Core\ReleaseFile;
+use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ProcessUtils;
@@ -85,8 +86,12 @@ class UpdateInstaller
      */
     private const int SIZE_TOLERANCE_BYTES = 1_048_576;
 
+    /** @var \Closure(string): (float|false) */
+    private readonly \Closure $freeSpace;
+
     /**
      * @param HostPlatform|null $platform The host this runs on, or null to ask this one.
+     * @param ?\Closure(string): (float|false) $freeSpace The free space of a folder's disk, `disk_free_space()` by default.
      */
     public function __construct(
         private readonly HttpClient         $httpClient,
@@ -97,7 +102,10 @@ class UpdateInstaller
         private readonly MacAppUpdate       $macApp = new MacAppUpdate(),
         private readonly ?HostPlatform      $platform = null,
         private readonly WindowsTrayUpdate  $tray = new WindowsTrayUpdate(),
-    ) {}
+        ?\Closure                            $freeSpace = null,
+    ) {
+        $this->freeSpace = $freeSpace ?? static fn(string $folder): float|false => @disk_free_space($folder);
+    }
 
     /** How this installation installs a release when a person chooses Install Update. */
     public function route(): UpdateRoute
@@ -135,7 +143,7 @@ class UpdateInstaller
             UpdateRoute::LinuxPackage => NameMark::fromStars("*Install Update* has Tabularr's updater, which runs as root, check the release against the signed update feed and install it with {$manager}."
                 . " Tabularr stops while {$manager} installs it and starts again on the new version."),
             UpdateRoute::MacApp => NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one."
-                . ' Tabularr quits and opens again on the new version.'),
+                . ' Tabularr stops for a moment and starts again on the new version, and a window that was open opens again.'),
             UpdateRoute::WindowsTray => NameMark::fromStars('*Install Update* downloads the installer and checks it against the signed update feed, and then the Tabularr tray icon asks a person signed in to Windows to allow it.'
                 . ' Tabularr stops while the installer runs and starts again on the new version. When nobody allows it, you get the checked file to run yourself.'),
             UpdateRoute::None => '',
@@ -305,7 +313,11 @@ class UpdateInstaller
         fclose($handle);
 
         if (!$response['ok']) {
+            $fullDisk = ($response['errno'] ?? CURLE_OK) === CURLE_WRITE_ERROR ? $this->fullDiskSentence($directory, $artifact->bytes, (int) @filesize($partial)) : null;
             @unlink($partial);
+            if ($fullDisk !== null) {
+                return Result::fileSystemFailure($fullDisk)->withCategory(LogCategory::forClass(self::class));
+            }
             // The transport follows a redirect to HTTPS alone, and cURL's text for the refusal
             // names a protocol and a redirect, which says nothing to the person reading the card.
             if (($response['errno'] ?? CURLE_OK) === CURLE_UNSUPPORTED_PROTOCOL) {
@@ -356,6 +368,28 @@ class UpdateInstaller
             'Downloaded and verified ' . $release->version . '.',
             LogLevel::Verbose,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Why a download that could not be written failed, in the words `deploy/macos/update-app.sh` has
+     * for a full disk, or null when the disk has room and the cause is another one.
+     *
+     * @param int $written What the download had written, which is free again once it is deleted.
+     */
+    private function fullDiskSentence(string $directory, int $needed, int $written): ?string
+    {
+        $free = ($this->freeSpace)($directory);
+        if ($free === false || $free + $written >= $needed) {
+            return null;
+        }
+        $size = new ByteFormatter();
+
+        return sprintf(
+            'There is not enough free space in %s for the update, so nothing was installed. It needs %s, and %s is free. Free up some space, and then install the update again.',
+            LogText::path($directory),
+            $size->formatStaged($needed),
+            $size->formatStaged((int) $free + $written),
+        );
     }
 
     /**

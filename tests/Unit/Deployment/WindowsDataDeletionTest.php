@@ -544,6 +544,7 @@ final class WindowsDataDeletionTest extends TestCase
             'transcode\\hls\\12-abc\\playlist.m3u8', 'transcode\\hls\\12-abc\\seg_00001.ts', 'transcode\\hls\\12-abc\\.hls.lock',
             'support\\support-export_v0.1.0.1234-beta_20261123_101112.db.gz', 'support\\support-logs_v0.1.0.1234-beta_20261123_101112.log.gz',
             'tools\\ffmpeg\\.installed.json', 'tools\\ffmpeg\\bin\\ffmpeg.exe', 'tools\\mkvtoolnix\\.installed.json', 'tools\\.staging\\ffmpeg-12ab\\ffmpeg.zip',
+            'tools\\.downloads\\.lock', 'tools\\.downloads\\ffmpeg-' . str_repeat('a1', 32) . '.part', 'tools\\.downloads\\speech_language_model-' . str_repeat('b2', 32) . '.tar.bz2',
             'logs\\tabularr.out.log', 'logs\\tabularr.1.out.log', 'logs\\tabularr.wrapper.log', 'logs\\tabularr.server.err.log.1',
             ...array_map(static fn(string $file): string => 'databases\\' . $file, $databases),
             ...array_map(static fn(string $file): string => 'runtime\\' . $file, $runtime),

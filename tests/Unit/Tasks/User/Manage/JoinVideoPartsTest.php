@@ -145,7 +145,7 @@ final class JoinVideoPartsTest extends TestCase
         self::assertTrue($outcome->isStaged());
         self::assertSame([], $this->installs);
         self::assertSame(
-            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and Movie (1999) - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less, so the joined file waits in *Staged Files*.'),
+            NameMark::fromStars('*Finished Output* is *Wait When Unsure*, and the part Movie (1999) - cd2.avi may be a sample or an extra, because it is 0:02 long, a fifth of the longest part or less, so the joined file waits in *Staged Files*.'),
             $outcome->reviewReason,
         );
     }

@@ -185,7 +185,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
                 'Installing %s %s (%s)...',
                 $package->label(),
                 $download->version,
-                $this->byteFormatter->format($download->bytes),
+                $this->byteFormatter->format($download->totalBytes()),
             ), null, 'info');
 
             $result = $this->toolInstaller->install(
@@ -275,7 +275,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
         $last = -1;
         $result = $this->ocrModels->install($set, function (int $received, int $expected) use ($reporter, $set, &$last): void {
             $percent = $expected > 0 ? (int) ($received / $expected * 100) : 0;
-            if ($percent <= $last) {
+            if ($percent === $last) {
                 return;
             }
             $last = $percent;
@@ -344,6 +344,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
      * Every emit is a database write plus a Mercure publish, and curl calls back on every
      * buffer. Reporting only when the whole-number percent inside this package's slice
      * moves caps a 34 MB download at one update per percent of the overall bar.
+     * It may also move back, when a continued file failed its check and is downloaded again.
      *
      * @return callable(int, int): void
      */
@@ -361,7 +362,7 @@ class InstallExternalToolsSystemTask implements ExecutableTask
             }
 
             $percent = $base + (int) (($received / $expected) * $span);
-            if ($percent <= $last) {
+            if ($percent === $last) {
                 return;
             }
             $last = $percent;

@@ -114,7 +114,7 @@ The default search reads the library database, so a video copied into a folder s
 
 ### Sonarr and Radarr see a new file
 
-The MKV is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan.
+The MKV is a new file with a new extension. Turn on *Ask Connections to Rescan* for the run, or Sonarr and Radarr list the old file as missing until their own next scan. The MKV keeps the quality, languages, release group, and edition that Sonarr or Radarr had for the old file, and its episode or movie, at *Install* and when you accept it in *Staged Files*.
 
 ## Examples
 

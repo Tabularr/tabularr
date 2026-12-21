@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
+use App\Web\Config\CommandKey;
 use App\Web\Config\Icon;
 use App\Web\Help\HelpTip;
 use App\Web\Presenters\Callout;
@@ -63,9 +64,15 @@ $ready = $panel['state'] === 'ready';
                     </div>
                     <div class="sm-vl-controls">
                         <div class="sm-edit-tools" role="toolbar" aria-label="Edit the cues" data-step-keep="tools:<?= ViewEscape::escape($panel['focus']) ?>" data-step-keep-always>
+                            <?php
+                            // A Mac redoes with Cmd+Shift+Z, as its own apps do, and every other computer with Ctrl+Y. The step
+                            // takes both on each computer.
+                            $commandKey = CommandKey::current();
+                            $redoChord = $commandKey === CommandKey::Cmd ? '+Shift+Z' : '+Y';
+                            $redoKey = [$commandKey->aria() . $redoChord, $commandKey->label() . $redoChord]; ?>
                             <div class="sm-edit-group sm-edit-group--file" role="group" aria-label="Undo and download">
-                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="Control+Z" data-tooltip="Undo (Ctrl+Z)" disabled><?= Icon::Undo->html() ?></button>
-                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="Control+Y" data-tooltip="Redo (Ctrl+Y)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
+                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-undo" aria-label="Undo" aria-keyshortcuts="<?= ViewEscape::escape($commandKey->aria()) ?>+Z" data-tooltip="Undo (<?= ViewEscape::escape($commandKey->label()) ?>+Z)" disabled><?= Icon::Undo->html() ?></button>
+                                <button type="button" class="btn btn--xs btn--icon btn--ghost" data-action="subtitles.edit-redo" aria-label="Redo" aria-keyshortcuts="<?= ViewEscape::escape($redoKey[0]) ?>" data-tooltip="Redo (<?= ViewEscape::escape($redoKey[1]) ?>)" disabled><i class="fa-solid fa-rotate-right" aria-hidden="true"></i></button>
                                 <?php
                                 // The file as it was last saved, a file that waits in Staged Files included, under
                                 // the name the list shows. Edits that are not saved yet are not in it, which the

@@ -358,6 +358,33 @@ class TaskResultRepository
     }
 
     /**
+     * The items of the list `$listKey` in one job's group `$groupKey`, in the order they were appended,
+     * read through the list's own index without the group's other lists.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function groupListItemsOfJob(int $jobId, string $groupKey, string $listKey): Result
+    {
+        $rows = $this->sqliteStatementRunner->fetchAll(
+            'SELECT item_json AS item FROM "runtime"."job_data_group_items"
+              WHERE group_key = :group_key AND list_key = :list_key AND job_id = :job_id
+              ORDER BY position',
+            [
+                ':group_key' => [$groupKey, SQLITE3_TEXT],
+                ':list_key'  => [$listKey, SQLITE3_TEXT],
+                ':job_id'    => [$jobId, SQLITE3_INTEGER],
+            ],
+            'groupListItemsOfJob',
+            LogCategory::forClass(self::class),
+        );
+
+        return $rows->isFailure() ? $rows : Result::successWithArray(array_map(
+            static fn(array $row): array => Cast::toStringKeyedArray(Json::decodeArrayOrEmpty(RowCast::string($row['item'] ?? null))),
+            $rows->getValue(),
+        ), 'Group list items of a job read.', LogLevel::Debug);
+    }
+
+    /**
      * The items of the list `$listKey` in the group `$groupKey` of every job after `$jobId` that hold
      * the field `$field`, in the order {@see groupListItemsStartingWith()} gives. The undo of a rename
      * reads in one read the sidecars that later runs carried onto the videos it moves back.

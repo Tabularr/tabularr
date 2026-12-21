@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Support\Mail;
 
-use OpenSSLAsymmetricKey;
-use OpenSSLCertificate;
 use PHPUnit\Framework\Assert;
 use Symfony\Component\Process\Process;
+use Tests\Support\Outbound\MadeUpServerCertificate;
 
 /**
  * Starts `smtp-stand-in.php` in a folder the caller made, with a certificate for 127.0.0.1 from a made-up
@@ -37,24 +36,9 @@ final class SmtpStandIn
     {
         $this->folder = $folder;
         Assert::assertDirectoryExists($this->folder, 'The stand-in\'s folder is not there.');
-        $config = $this->folder . '/openssl.cnf';
-        file_put_contents($config, implode("\n", [
-            '[req]', 'distinguished_name = name', '[name]',
-            '[authority]', 'basicConstraints = critical,CA:TRUE', 'keyUsage = critical,keyCertSign',
-            '[server]', 'basicConstraints = critical,CA:FALSE', 'subjectAltName = IP:127.0.0.1', 'extendedKeyUsage = serverAuth', '',
-        ]));
-        $options = ['config' => $config, 'private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1', 'digest_alg' => 'sha256'];
-        [$authority, $authorityKey] = self::certificate('Made-up mail authority', null, $options + ['x509_extensions' => 'authority']);
-        [$server, $serverKey]       = self::certificate('127.0.0.1', [$authority, $authorityKey], $options + ['x509_extensions' => 'server']);
-        [$stranger]                 = self::certificate('Made-up mail authority', null, $options + ['x509_extensions' => 'authority']);
-        $this->authority            = $this->folder . '/authority.pem';
-        $this->stranger             = $this->folder . '/stranger.pem';
-        file_put_contents($this->authority, self::pem($authority));
-        file_put_contents($this->stranger, self::pem($stranger));
-        $key = '';
-        Assert::assertTrue(openssl_pkey_export($serverKey, $key, null, $options), (string) openssl_error_string());
-        Assert::assertIsString($key);
-        file_put_contents($this->folder . '/server.pem', self::pem($server) . $key);
+        $certificates    = new MadeUpServerCertificate($this->folder);
+        $this->authority = $certificates->authority;
+        $this->stranger  = $certificates->stranger;
         file_put_contents($this->folder . '/password', $password);
 
         $this->process = new Process([PHP_BINARY, __DIR__ . '/smtp-stand-in.php', $this->folder, $account]);
@@ -93,34 +77,5 @@ final class SmtpStandIn
     public function stop(): void
     {
         $this->process->stop(1);
-    }
-
-    /**
-     * @param array{OpenSSLCertificate, OpenSSLAsymmetricKey}|null $issuer
-     * @param array<string, mixed> $options
-     * @return array{OpenSSLCertificate, OpenSSLAsymmetricKey}
-     */
-    private static function certificate(string $name, ?array $issuer, array $options): array
-    {
-        $key = openssl_pkey_new($options);
-        Assert::assertInstanceOf(OpenSSLAsymmetricKey::class, $key, (string) openssl_error_string());
-        // openssl_csr_new() takes the key by reference, so it gets a copy of its own.
-        $requestKey = $key;
-        $request    = openssl_csr_new(['commonName' => $name], $requestKey, $options);
-        Assert::assertNotFalse($request, (string) openssl_error_string());
-        Assert::assertNotTrue($request);
-        $certificate = openssl_csr_sign($request, $issuer[0] ?? null, $issuer[1] ?? $key, 2, $options, random_int(1, PHP_INT_MAX));
-        Assert::assertInstanceOf(OpenSSLCertificate::class, $certificate, (string) openssl_error_string());
-
-        return [$certificate, $key];
-    }
-
-    private static function pem(OpenSSLCertificate $certificate): string
-    {
-        $pem = '';
-        Assert::assertTrue(openssl_x509_export($certificate, $pem), (string) openssl_error_string());
-        Assert::assertIsString($pem);
-
-        return $pem;
     }
 }

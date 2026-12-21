@@ -857,6 +857,33 @@ final class SidecarFilesTest extends TestCase
     }
 
     /**
+     * Sonarr renames a subtitle it knows of to a file name of its own format, such as the second English
+     * subtitle `.en.2.srt` to `.2.en.srt`, which is not the file name the task wrote down. The folder's
+     * listing after the rename finds it by the file itself, so its library row follows it and the run
+     * ends with the subtitle under the file name it has. A file that was in the folder before is no such
+     * subtitle, and neither is one of two that are alike.
+     */
+    public function testASubtitleTheMediaManagerGaveAFileNameOfItsOwnIsFoundByTheFile(): void
+    {
+        $dir = $this->season(['Show.S01E02.mkv', 'Show.S01E02.en.srt', 'Show.S01E02.en.2.srt', 'Show.S01E02.de.srt', 'Show.S01E03.fr.srt']);
+        file_put_contents($dir . '/Show.S01E02.en.2.srt', 'the second English subtitle');
+        file_put_contents($dir . '/Show.S01E03.fr.srt', 'the second English subtitle');
+        $owed = new OwedSidecarMovesFactory();
+        $sidecars = new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler(self::createStub(LoggerInterface::class)), FixedLongNameConfig::policy(), $owed->repository);
+        $written = $sidecars->writeDown($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv');
+        $files = $sidecars->filesBefore($written->getValue());
+        rename($dir . '/Show.S01E02.mkv', $dir . '/Show.S01E03.mkv');
+        rename($dir . '/Show.S01E02.en.srt', $dir . '/Show.S01E03.en.srt');
+        rename($dir . '/Show.S01E02.en.2.srt', $dir . '/Show.S01E03.2.en.srt');
+        unlink($dir . '/Show.S01E02.de.srt');
+
+        self::assertEqualsCanonicalizing([
+            new SidecarMove($dir . '/Show.S01E02.en.srt', $dir . '/Show.S01E03.en.srt'),
+            new SidecarMove($dir . '/Show.S01E02.en.2.srt', $dir . '/Show.S01E03.2.en.srt'),
+        ], $sidecars->madeElsewhere($written->getValue(), $files));
+    }
+
+    /**
      * A task that throws after it wrote the moves down releases the row in a `finally`: a video
      * that never moved owes nothing, so the row goes, and a video that moved hands its row to the
      * next run, which moves the sidecars though the worker that threw goes on to other jobs. A row

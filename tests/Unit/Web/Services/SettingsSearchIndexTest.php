@@ -740,6 +740,34 @@ final class SettingsSearchIndexTest extends TestCase
         self::assertCount(1, $index->search('quick select'));
     }
 
+    /** One worker answers people on both kinds of computer, so neither may read the other's key. */
+    public function testADescriptionNamesTheKeyOfTheComputerThatSearches(): void
+    {
+        $index = $this->liveIndex();
+        $described = static function (string $userAgent) use ($index): string {
+            $before = $_SERVER['HTTP_USER_AGENT'] ?? null;
+            $_SERVER['HTTP_USER_AGENT'] = $userAgent;
+            try {
+                foreach ($index->entries() as $entry) {
+                    if ($entry->key === 'ui.table_row_checkboxes') {
+                        return $entry->description;
+                    }
+                }
+
+                return '';
+            } finally {
+                unset($_SERVER['HTTP_USER_AGENT']);
+                if ($before !== null) {
+                    $_SERVER['HTTP_USER_AGENT'] = $before;
+                }
+            }
+        };
+
+        self::assertStringContainsString('by clicking with Ctrl or Shift held', $described('Mozilla/5.0 (Windows NT 10.0)'));
+        self::assertStringContainsString('by clicking with Cmd or Shift held', $described('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'));
+        self::assertStringContainsString('by clicking with Ctrl or Shift held', $described('Mozilla/5.0 (X11; Linux x86_64)'));
+    }
+
     public function testASectionDescriptionReadsItsMarkedNamesAsWords(): void
     {
         $index = $this->fixtureIndex(<<<'PHP'

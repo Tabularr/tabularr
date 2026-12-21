@@ -438,7 +438,7 @@ All notable changes to this project are documented here. The format follows
   again with your cuts, and the new parts wait in Staged Files or are installed at once, as you
   choose beside Apply. The parts that wait now go to the trash only once the new parts exist.
 - **Tasks — Choose Where to Cut sets the cuts of a file Split Multi-Episode Files skipped.** A file
-  skipped because nothing confirms a cut offers it on its row in the task monitor, and the
+  that it leaves whole because it finds no break offers it on its row in the task monitor, and the
   right-click menu of such a video, or of one whose split waits in Staged Files, offers the same
   timeline under Edit as Episode Cuts.
 - **Tasks — Run Again with Other Options runs a staged file's task again.** The button in a Staged
@@ -681,6 +681,29 @@ All notable changes to this project are documented here. The format follows
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
   `config.yml` and start it again.
+- **UI — A Mac says Cmd.** On a Mac, every tooltip, hint, menu, and message that names the Ctrl
+  key, the shortcuts dialog, and Settings → Keyboard now say Cmd, the key that works there, because a
+  click with Ctrl held is a right-click on a Mac. The computer you open Tabularr on decides it, not
+  the one it runs on, and your own keys stay the same on every computer. Settings → Keyboard warns
+  a person on a Mac about the keys of the browsers there. Move to Trash also has Ctrl+Backspace,
+  which is Cmd+Delete on a Mac, as in the Finder, and a menu on a Mac names the key held with Cmd,
+  such as Cmd+R for Reload. Redo in the Edit step of Edit Subtitles is Cmd+Shift+Z on a Mac, as in
+  the Mac's own apps, and Ctrl+Y elsewhere.
+- **Settings — A tool download that stops goes on where it stopped.** When the connection drops, you
+  stop the run, or Tabularr or the computer restarts, the next Install on Settings → Media Tools
+  goes on with what is already here, and the tool's line says how much that is. Before, it started
+  from the first byte. The whole file is still checked against the hash Tabularr knows before
+  anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
+  Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
+  stands still for a minute still ends.
+- **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
+  opened a window, also when you started it from another computer. Now a window opens only if one was
+  open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
+  the app while its server ran on. If the new server does not start, a window opens and says why.
+- **Settings — A Mac says how much memory Tabularr uses.** Settings → Status and the log give
+  the memory of the web server and of the background runner as the physical footprint, the figure
+  Activity Monitor shows. The background runner also starts again when it holds memory that PHP's own
+  count leaves out, as it does on Linux and Windows.
 - **Tasks — On a server with little memory, the tasks that run in the background wait while another
   task runs.** Read Detailed MediaInfo, Read New Subtitles, Read Audio for Subtitle Checks, Rebuild
   Episode Matches, and Save Posters run beside every other task. On a server with 1 GB of memory,
@@ -713,11 +736,13 @@ All notable changes to this project are documented here. The format follows
   source first for a title.
 - **Processing — Split Multi-Episode Files looks for every sign of a break by itself.** Where it finds
   no black screen and no chapter mark near a cut, it now reads that stretch once more for a nearly
-  black screen, such as a dark gray card or a black screen with a logo, and then for a scene change
-  during a silence, and cuts there. The parts wait in Staged Files unless Finished Output is Install,
-  and the file's row says where it was cut and at what, such as "Cut at 11:19, at a nearly black
-  screen." A file in which it finds none of these is not split, and its row names the time near which
-  it found nothing and says how to cut the file yourself.
+  black screen during a silence, such as a dark gray card or a black screen with a logo, and then for
+  a scene change during a silence, and cuts there. A nearly black screen while the sound goes on is
+  not taken as a break, because it is most often a dark scene, except in a file with no sound. The
+  parts wait in Staged Files unless Finished Output is Install, and the file's row says where it was
+  cut and at what, such as "Cut at 11:19, at a nearly black screen." A file in which it finds none of
+  these is not split, and its row names the time near which it found nothing, names a nearly black
+  screen it did not take because the sound goes on, and says how to cut the file yourself.
 - **Processing — Allow Unconfirmed Cuts is now Split Evenly When No Break Is Found.** It decides only
   whether a file in which the task finds no break is split into equal parts, such as in half for two
   episodes. It is off by default, and every preset, waiting run, and settings file that had it on keeps
@@ -725,7 +750,9 @@ All notable changes to this project are documented here. The format follows
 - **UI — A row of Staged Files reads from its top, with the file name first.** The file name, the
   checkbox, the size, the date, and the buttons all start on the row's first line, however tall the
   row is. The file name comes first with more room, and the task, its run, and the tags stand under
-  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it.
+  it. The reason a file needs a look now shows in the row, so you no longer open Outputs to read it,
+  and a file that Wait When Unsure kept gives only the reason, such as "The cut at 10:28 can be in a
+  dark scene.", while the task monitor keeps the whole sentence.
   The percentage and the bar show only where the new file's size differs by more than 1 percent, and
   the date has a column and a heading of its own. A file that a run is installing right now stands above
   the list under Being installed now, so the number on each chip is the number of files under Waiting
@@ -1185,8 +1212,9 @@ All notable changes to this project are documented here. The format follows
   default, puts a verified new file in place of the original at once, and Always Wait keeps it in
   Staged Files until you accept or reject it, as on and off did. Wait When Unsure installs a new file
   unless the task is unsure of it, and then keeps it in Staged Files with a sentence that says why.
-  Split Multi-Episode Files is unsure of a cut that nothing confirms, or one whose black screen or
-  chapter mark lies far from where the cut was expected. Split Multi-Episode Files and Join Video
+  Split Multi-Episode Files is unsure of a cut at a nearly black screen, at a scene change during a
+  silence, or at an even share of the file's length, or of one whose black screen or chapter mark
+  lies far from where the cut was expected. Split Multi-Episode Files and Join Video
   Parts still start at Always Wait.
 - **Connections — A library scan that reads a whole library is sent at most once per library in a
   run.** Tabularr no longer asks Plex, Jellyfin, or Emby on its own for a library scan of a
@@ -1452,6 +1480,46 @@ All notable changes to this project are documented here. The format follows
   of one file could draw the same eight characters of a waiting name, and the later output then replaced the
   earlier one in Staged Files, so the earlier output was lost. A name that a file or folder already has is drawn
   again.
+- **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
+  on another computer, did nothing on a Mac, where Option types another character, and could not be
+  recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
+  Subtitles, where only Ctrl did, which macOS uses to move between its desktops.
+- **UI — Save in the Edit step of Edit Subtitles works at the first click.** A cue you typed in and
+  did not leave was not saved by a click on Save, which stayed dimmed and then moved, so it took a
+  second click. The step now counts what you type at once, so Save is ready where it stands, Ctrl+S
+  saves from the box you type in, and leaving the step or closing the dialog asks about it. Undo
+  still takes back everything typed in a box at once, not one letter.
+- **Desktop — A Mac update that another account's app stands in the way of says what to do.** When
+  another account on the Mac installed Tabularr, the update works, but this account cannot delete
+  the old version, which stays in a hidden folder. Last Update on Settings → Status now says where
+  that folder is and how to delete it, until it is gone.
+- **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
+  space the update needs and the space that is free, also when it fills up during the download, and a
+  folder this account may not write to is named with what you can do about it.
+- **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
+  file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
+  Sonarr and Radarr made the new file a record of their own at their next library scan, and its
+  quality, revision, languages, release group, and edition were read from the new file name and the
+  picture. The new file now keeps the details and the episode or movie of the file it replaced, both
+  at Install and when you accept it in Staged Files.
+- **Library — Undo Rename gives a file its earlier details in Sonarr, Radarr, and Lidarr.** When the new
+  file name of a rename stated a release group, a quality, or an edition, the file took it, and Undo
+  Rename gave the old file name back while the file kept the detail the new name had stated. Undo
+  Rename now gives each file the quality, revision, languages, release group, and edition it had
+  before the rename, unless you or Sonarr changed them after the rename, which then stay.
+- **Library — The library shows the subtitles that Sonarr or Radarr renamed at once.** Rename Files in
+  Media Manager left the rows of subtitles such as `.en.2.srt` under their old file names until the
+  next library scan of the title, because Sonarr and Radarr give such a file a file name of their own
+  format. The run now finds each one in the title's folder, so the library lists it under its new file
+  name when the run ends.
+- **Library — The Status page says what to check for files that wait for Sonarr or Radarr.** Files beside
+  a video whose rename Sonarr or Radarr had not finished when a task stopped were listed as if the
+  task had renamed the video, with an instruction about disks and folders. The row now says that the
+  task waited for that app to rename the video, and to check that the app is running and reachable.
+- **UI — Adjust Cuts and Choose Where to Cut keep the focus when they draw again.** A dialog opened
+  with the keyboard put the focus on the page behind it as soon as the keyframes near the cut
+  arrived, and changing the episode a part becomes did the same, so the arrow keys no longer moved
+  the cut. The focus now stays on the cut, the button, or the field it was on.
 - **UI — A page that names a replaced file shows the file that took its place.** The player, the download,
   the MediaInfo view, the subtitles, and Edit Tracks answered with nothing, or said that the file is not in
   the library, when a task replaced the file after the page was opened. A subtitle you upload now goes

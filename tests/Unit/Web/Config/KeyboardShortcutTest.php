@@ -42,6 +42,13 @@ final class KeyboardShortcutTest extends TestCase
         }
     }
 
+    public function testAMacMovesToTheTrashWithCmdAndDelete(): void
+    {
+        // Del is Fn with Delete on a Mac laptop, and Cmd with Delete is what the Finder uses.
+        self::assertContains('Ctrl+Backspace', KeyboardShortcut::MoveToTrash->defaultChords());
+        self::assertContains('Delete', KeyboardShortcut::MoveToTrash->defaultChords());
+    }
+
     public function testEveryNameIsTitleCase(): void
     {
         foreach (KeyboardShortcut::cases() as $shortcut) {

@@ -15,6 +15,7 @@
  */
 
 import {hasOpenSurface} from "app/escape-layers";
+import {commandKey} from "app/key-caps";
 
 /**
  * @typedef {object} ShortcutHandler
@@ -37,6 +38,9 @@ const PUNCTUATION = /^[^\p{L}\p{N}\s]$/u;
 
 /** The physical letter keys, whose `KeyboardEvent.code` names the Latin letter printed on them. */
 const LETTER_CODE = /^Key([A-Z])$/;
+
+/** The physical key of a letter or a digit. */
+const LETTER_OR_DIGIT_CODE = /^(?:Key|Digit)([A-Z0-9])$/;
 
 /** A letter outside A to Z, which a non-Latin layout types on a letter key. */
 const NON_LATIN_LETTER = /^(?![A-Za-z])\p{L}$/u;
@@ -137,22 +141,23 @@ export function registeredShortcutIds() {
  * which Windows reports as Ctrl and Alt together, reads as neither, because it types a
  * character. A non-Latin layout types its own letter on a letter key, so with Ctrl or Alt the
  * chord takes the Latin letter of the physical key, as Ctrl+C copies on a Russian keyboard.
+ * Option on a Mac types another character on most keys, such as a not sign on L, or waits for the
+ * next key, as on U, so with it a letter or a digit is read from the physical key as well.
  *
  * @param {KeyboardEvent} event
  * @returns {string}
  */
 export function chordFromEvent(event) {
-    const raw = String(event.key || "");
-    if (raw === "" || MODIFIER_KEYS.has(raw)) {
-        return "";
-    }
-    if (event.metaKey && !isApplePlatform()) {
-        return "";
-    }
-
     const altGraph = typeof event.getModifierState === "function" && event.getModifierState("AltGraph");
     const ctrl = (event.ctrlKey || event.metaKey) && !altGraph;
     const alt = event.altKey && !altGraph;
+    const raw = (alt && commandKey() === "Cmd" ? keyUnderOption(event) : "") || String(event.key || "");
+    if (raw === "" || MODIFIER_KEYS.has(raw)) {
+        return "";
+    }
+    if (event.metaKey && commandKey() !== "Cmd") {
+        return "";
+    }
 
     let key = raw;
     if (raw === " ") {
@@ -178,15 +183,18 @@ export function chordFromEvent(event) {
 }
 
 /**
- * Says whether the browser runs on a Mac, where Cmd is the key Ctrl is elsewhere.
+ * The letter, the digit, or the space a press with Option spells on a Mac, or "" for another key.
  *
- * @returns {boolean}
+ * @param {KeyboardEvent} event
+ * @returns {string}
  */
-function isApplePlatform() {
-    const nav = /** @type {any} */ (globalThis.navigator);
-    const platform = String(nav?.userAgentData?.platform || nav?.platform || "");
+function keyUnderOption(event) {
+    const code = String(event.code || "");
+    if (code === "Space") {
+        return " ";
+    }
 
-    return /^(Mac|iPhone|iPad|iPod)/i.test(platform);
+    return /^[a-z0-9]$/i.test(String(event.key || "")) ? "" : LETTER_OR_DIGIT_CODE.exec(code)?.[1] ?? "";
 }
 
 /**

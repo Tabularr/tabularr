@@ -57,9 +57,13 @@ use App\MediaManager\MediaManagerWebhookSetup;
 use App\MediaManager\MediaManagerWebhookSetups;
 use App\MediaManager\PlexmatchConsumer;
 use App\MediaManager\PlexmatchConsumers;
+
+use function DI\autowire;
+
 use DI\Container;
 
 use function DI\factory;
+use function DI\get;
 
 /**
  * The DI definitions for the App\MediaManager domain.
@@ -128,6 +132,8 @@ final class MediaManagerDefinitions
                     self::keyed($container, MediaManagerTitleRescan::class),
                 ),
             ),
+            \App\MediaManager\FileRecords\KeptFileRecords::class => autowire()
+                ->constructorParameter('journal', get(\App\Tasks\User\Rename\RenamedFileRecordsOfRuns::class)),
             MediaManagerFileRecordPorts::class => factory(
                 static fn(Container $container): MediaManagerFileRecordPorts => new MediaManagerFileRecordPorts(
                     self::keyed($container, MediaManagerFileRecords::class),

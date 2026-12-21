@@ -21,7 +21,8 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * searched for in a window either side of that. The black screen whose middle is nearest the
  * expected cut is taken. Where the window holds none, the chapter mark nearest it is. Where it
  * holds neither, a second FFmpeg run over the window looks for a nearly black screen and then for
- * a scene change during a silence, and the one nearest the expected cut is taken and is unsure.
+ * a scene change, each during a silence, and the one nearest the expected cut is taken and is
+ * unsure. In a file with no sound a nearly black screen counts without a silence.
  * Where that finds nothing too, the cut is missing, and it stands at the exact share of the
  * runtime, where the caller cuts only when the run splits evenly. The second run is skipped when
  * the episodes' stored runtimes say the file holds fewer episodes than its name gives, because
@@ -96,6 +97,7 @@ final class SplitCutFinder
         $runtimesBeyond = $search->runtimesBeyond($durationSeconds, $episodeCount);
         $blackFailed = false;
         $faintFailure = null;
+        $blacksOverSound = [];
 
         foreach ($expectedCuts as $index => $target) {
             $rangeStart = max(0.0, $target - $window);
@@ -155,7 +157,7 @@ final class SplitCutFinder
             }
 
             // Neither was found, so the window is read again for a nearly black screen and a
-            // scene change during a silence, unless the runtimes say the file holds fewer
+            // scene change, each during a silence, unless the runtimes say the file holds fewer
             // episodes or an earlier window's read failed, as it does for each window of a file
             // when FFmpeg lacks a filter. A cut at one of them is made and is unsure, because
             // either can also lie inside an episode.
@@ -169,8 +171,14 @@ final class SplitCutFinder
                     $found = $read->getValue();
                     array_push($faint, ...$found->blacks);
                     array_push($scenes, ...$found->sceneChanges);
-                    $faintBlack = self::nearestInside(array_map(static fn(array $black): float => ($black[0] + $black[1]) / 2.0, $found->blacks), $target, $rangeStart, $rangeEnd);
+                    $faintBlack = self::nearestInside(self::middles($found->silentBlacks), $target, $rangeStart, $rangeEnd);
                     $weaker = $faintBlack ?? self::nearestInside($found->sceneChanges, $target, $rangeStart, $rangeEnd);
+                    // A nearly black screen heard over sound is no break, but the row of a file
+                    // left whole names the nearest one, because a person sees it on the timeline.
+                    $overSound = self::nearestInside(self::middles($found->blacks), $target, $rangeStart, $rangeEnd);
+                    if ($weaker === null && $overSound !== null) {
+                        $blacksOverSound[$index] = $overSound;
+                    }
                     if ($weaker !== null) {
                         $at = DurationFormatter::position($weaker);
                         $selected[$index] = $weaker;
@@ -215,7 +223,19 @@ final class SplitCutFinder
             $faint,
             $scenes,
             self::notes($search, $durationSeconds, $episodeCount, $missing !== [], $blackFailed, $faintFailure),
+            blacksOverSound: self::inOrder($blacksOverSound, $order),
         );
+    }
+
+    /**
+     * The middle of each stretch.
+     *
+     * @param list<array{float, float}> $stretches
+     * @return list<float>
+     */
+    private static function middles(array $stretches): array
+    {
+        return array_map(static fn(array $stretch): float => ($stretch[0] + $stretch[1]) / 2.0, $stretches);
     }
 
     /**
@@ -348,6 +368,7 @@ final class SplitCutFinder
             $notes,
             $sent,
             $far,
+            $plan->blacksOverSound,
         );
     }
 

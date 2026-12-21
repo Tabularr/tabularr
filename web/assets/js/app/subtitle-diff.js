@@ -12,6 +12,7 @@
  */
 
 import {countText, formatCount} from "app/count-formatter";
+import {commandKey} from "app/key-caps";
 import {registerActions} from "app/actions";
 import {postJson} from "app/csrf";
 import {requestJson} from "app/json-request";
@@ -596,7 +597,7 @@ export function cueDirection(text) {
 /**
  * Opens the editor of a cue's text in place of the cue, from its pencil.
  *
- * Ctrl+Enter or Save keeps the text, which the person's word holds from then on, and Esc or
+ * Ctrl+Enter, Cmd+Enter on a Mac, or Save keeps the text, which the person's word holds from then on, and Esc or
  * Cancel puts the cue back as it was with the focus on its pencil.
  *
  * @param {HTMLElement} pencil
@@ -620,7 +621,7 @@ function openCueEditor(pencil) {
     text.setAttribute("aria-label", "Text of the cue");
     const actions = document.createElement("div");
     actions.className = "cue-diff__editor-actions";
-    actions.innerHTML = '<span class="cue-diff__editor-hint">Ctrl+Enter saves the text, and Esc cancels.</span>'
+    actions.innerHTML = `<span class="cue-diff__editor-hint">${commandKey()}+Enter saves the text, and Esc cancels.</span>`
         + '<button type="button" class="btn btn--xs btn--primary" data-action="subtitles.step-edit-save">Save</button>'
         + '<button type="button" class="btn btn--xs btn--ghost" data-action="subtitles.step-edit-cancel">Cancel</button>';
     editor.append(text, actions);
