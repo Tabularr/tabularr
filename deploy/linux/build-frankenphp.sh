@@ -95,7 +95,7 @@ OUTPUT="$OUTPUT_DIR/frankenphp-linux-$ARCH"
 
 # The recipe, composer.json, both scripts and the PHP patch are what the file is built from, so
 # a change to any of them builds again.
-INPUTS="$(cat "$RECIPE" "$APP_ROOT/composer.json" "$LINUX_DIR/build-frankenphp.sh" "$LINUX_DIR/frankenphp-build.php" "$LINUX_DIR/php-proc-open-posix-spawn.patch" | sha256sum | cut -c1-64)"
+INPUTS="$(cat "$RECIPE" "$APP_ROOT/composer.json" "$LINUX_DIR/build-frankenphp.sh" "$LINUX_DIR/frankenphp-build.php" "$LINUX_DIR/php-proc-open-posix-spawn.patch" "$LINUX_DIR/php-pcntl-signal-thread.patch" | sha256sum | cut -c1-64)"
 SOURCES_TAR="$OUTPUT_DIR/frankenphp-linux-$ARCH-sources.tar"
 if [ "$MODE" != "lock" ] && [ -x "$OUTPUT" ] && [ "$(cat "$OUTPUT.inputs" 2>/dev/null)" = "$INPUTS" ]     && { [ "$MODE" = "test" ] || [ -s "$SOURCES_TAR" ]; }; then
     log "kept $OUTPUT, built from the same recipe"

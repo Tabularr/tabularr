@@ -229,6 +229,15 @@ log "checking that the FrankenPHP runtime's php-cli passes a script its argument
 "$FRANKENPHP" php-cli "$LINUX_DIR/check-php-cli-argv.php" first second \
     || die "the runtime's php-cli shifts a script's arguments - see above"
 
+# A run's PHP signal handler has to survive SIGINT and SIGTERM.
+#
+# Ctrl+C on bin/run.php and a stop of the service reach a run as these signals, and its handler
+# cancels it cleanly. FrankenPHP's own threads take a signal sent to the process, and PHP's pcntl
+# handler crashed there until the recipe's pcntl patch. check-php-cli-signals.php says why.
+log "checking that a php-cli script's signal handler survives SIGINT and SIGTERM"
+"$FRANKENPHP" php-cli "$LINUX_DIR/check-php-cli-signals.php" "$FRANKENPHP" \
+    || die "a php-cli script with a signal handler crashes when its process is signaled - see above"
+
 # The version comes from the app's own authority. It is read out of App\Core\AppVersion
 # rather than restated here, because a second copy of a version is a second thing to forget
 # on release day. It is parsed rather than executed, so this needs no PHP beyond the runtime
