@@ -374,6 +374,15 @@ final class LibraryScannerTest extends TestCase
             ),
             self::titleMakingFileRule(),
             self::idleUntitledFileAdopter(),
+            new \App\Library\Cleanup\MissingFilesMarkedInTurns(
+                $mediaWriteTransaction,
+                $liveFileSnapshotRepository,
+                new \Tests\Support\MediaInfo\RecordingMediaInfoHistory(),
+                $regenerableCleaner,
+                new \App\Core\Database\WriteLockTurns(new \App\Core\Utils\SystemMonotonicClock()),
+                new ResultHandler($logger),
+                $logger,
+            ),
         );
 
         $refiner = self::createStub(MusicTagIdentityRefiner::class);

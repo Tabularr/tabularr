@@ -57,6 +57,40 @@ class MediaIdentityRepository
                FROM media_title_extras e CROSS JOIN media_items mi ON mi.media_title_extra_id = e.id
               WHERE e.media_title_id = :title_id AND e.extra_key = :extra_key ORDER BY mi.id';
 
+    /**
+     * The video and audio lines of one episode place, oldest first, each with the path of every live
+     * media file it holds, or one row with no path where it holds none. A line fits the place when it
+     * links exactly the episodes of `:entry_ids` in their order. The primary key of the links walks
+     * the first episode's lines in their order, so a read that stops early reads no more of them.
+     */
+    public const string FREE_EPISODE_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that fits */ first.media_item_id AS line, f.file_path
+               FROM media_entry_items first
+               CROSS JOIN media_items mi ON mi.id = first.media_item_id
+               LEFT JOIN media_files f ON f.media_item_id = mi.id AND f.deleted_at IS NULL
+                    AND (f.file_extension = \'\' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)))
+              WHERE first.media_entry_id = :first_entry_id
+                AND mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+                AND (SELECT json_group_array(l.media_entry_id) FROM (SELECT media_entry_id FROM media_entry_items WHERE media_item_id = mi.id ORDER BY position) l) = :entry_ids
+              ORDER BY first.media_item_id';
+
+    /** The video lines of one film part that link no episode, oldest first, as {@see FREE_EPISODE_LINE_SQL} gives them. */
+    public const string FREE_TITLE_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that fits */ mi.id AS line, f.file_path
+               FROM media_items mi
+               LEFT JOIN media_files f ON f.media_item_id = mi.id AND f.deleted_at IS NULL
+                    AND (f.file_extension = \'\' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)))
+              WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
+                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id)
+              ORDER BY mi.id';
+
+    /** The lines of one extra, oldest first, as {@see FREE_EPISODE_LINE_SQL} gives them. */
+    public const string FREE_EXTRA_LINE_SQL = 'SELECT /* bulk-read-allow: read until the first line that fits */ mi.id AS line, f.file_path
+               FROM media_title_extras e
+               CROSS JOIN media_items mi ON mi.media_title_extra_id = e.id
+               LEFT JOIN media_files f ON f.media_item_id = mi.id AND f.deleted_at IS NULL
+                    AND (f.file_extension = \'\' OR lower(f.file_extension) IN (SELECT value FROM json_each(:media_extensions)))
+              WHERE e.media_title_id = :title_id AND e.extra_key = :extra_key
+              ORDER BY mi.id';
+
     private readonly SqliteConnection $db;
     private readonly SqliteStatementRunner $sqliteStatementRunner;
 
@@ -1135,52 +1169,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * Every line of a video or audio file linked to exactly the episodes or tracks `$orderedEntryIds`,
-     * in that order, for part `$partNumber`, lowest ID first: each is a line of one file of those
-     * episodes. The lines of their side files, which hold the same links, are left out.
-     *
-     * Every such line links the first of the episodes, so the read starts from that episode's links
-     * and reads the lines of that episode alone, never every line of the series, which a new file of
-     * a long series and a merge into a title of many versions would otherwise read for each file.
-     *
-     * @param list<int> $orderedEntryIds
-     * @return Result<list<int>>
-     */
-    private function exactItemsForEntries(int $mediaTitleId, array $orderedEntryIds, int $partNumber): Result
-    {
-        if ($orderedEntryIds === [] || $partNumber < 1) {
-            return Result::successWithArray([]);
-        }
-        $result = $this->sqliteStatementRunner->fetchAll(
-            'SELECT mi.id, mei.media_entry_id, mei.position
-             FROM media_entry_items first
-             CROSS JOIN media_items mi ON mi.id = first.media_item_id
-             JOIN media_entry_items mei ON mei.media_item_id = mi.id
-             WHERE first.media_entry_id = :first_entry_id
-               AND mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
-             ORDER BY mi.id, mei.position',
-            [
-                ':first_entry_id' => [$orderedEntryIds[0], SQLITE3_INTEGER],
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
-            ],
-            'findExactItemForEntries',
-            LogCategory::forClass(self::class),
-        );
-        if ($result->isFailure()) {
-            return Result::databaseFailure($result->getMessage());
-        }
-        $byItem = [];
-        foreach ($result->getValue() as $row) {
-            $id = RowCast::int($row['id'] ?? null);
-            $byItem[$id][] = RowCast::int($row['media_entry_id'] ?? null);
-        }
-
-        return Result::successWithArray(array_keys(array_filter($byItem, static fn(array $entryIds): bool => $entryIds === $orderedEntryIds)));
-    }
-
-    /**
      * A new line of a video or audio file with no link, for part `$partNumber` of title
      * `$mediaTitleId`: a film's line, or the line of a file nothing identified yet.
      *
@@ -1781,8 +1769,7 @@ class MediaIdentityRepository
             return $this->followFile($ownLine, (int) $ownFileId, $place, $now);
         }
         if (!$startsLine && $place->identified) {
-            $lines = $this->linesAt($place);
-            $free = $lines->isFailure() ? $lines : $this->firstWithoutLiveMedia($lines->getValue());
+            $free = $this->firstFreeLineAt($place);
             if ($free->isFailure() || $free->getValue() !== null) {
                 return $free->isFailure() ? Result::databaseFailure($free->getMessage()) : Result::successWithInt((int) $free->getValue());
             }
@@ -1860,9 +1847,9 @@ class MediaIdentityRepository
     }
 
     /**
-     * Which of the lines `$lineIds` {@see linesAt()} would answer for `$place`: a video or audio line of
-     * the title and part that links exactly its episodes in their order, or links none for a film or
-     * a file nothing identified, or a line of its extra.
+     * Which of the lines `$lineIds` are lines of `$place`, as {@see firstFreeLineAt()} reads them: a
+     * video or audio line of the title and part that links exactly its episodes in their order, or
+     * links none for a film or a file nothing identified, or a line of its extra.
      *
      * @param list<int> $lineIds
      * @return Result<list<int>>
@@ -1921,28 +1908,80 @@ class MediaIdentityRepository
     }
 
     /**
-     * The lines of the video and audio files of one place, oldest first.
+     * The oldest line at `$place` whose file is gone, or null: a video or audio line of the place that
+     * holds no live media file still on disk. A line of an episode place links exactly its episodes in
+     * their order, a film's line links none, and an extra's line is a line of that extra.
      *
-     * @return Result<list<int>>
+     * The read walks the lines of the place oldest first, each with its live media files, and stops at
+     * the first line that fits, so a new file of an episode that holds an old version whose file is
+     * gone reads only up to that version, rather than every version the episode holds. A place that
+     * holds thousands of copies of one file, as when many title folders are copied into one, still
+     * reads each copy once, because no line fits there, but it reads them in one statement the
+     * connection prepares once, where the two reads before bound the id of every line.
+     *
+     * @return Result<int|null>
      */
-    private function linesAt(FilePlace $place): Result
+    private function firstFreeLineAt(FilePlace $place): Result
     {
+        $bindings = [':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]];
         if ($place->entryIds !== []) {
-            return $this->exactItemsForEntries($place->titleId, $place->entryIds, $place->part);
+            if ($place->part < 1) {
+                return Result::successWithNullableInt(null);
+            }
+            $sql = self::FREE_EPISODE_LINE_SQL;
+            $bindings += [
+                ':first_entry_id' => [$place->entryIds[0], SQLITE3_INTEGER],
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':part_number' => [$place->part, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+                ':entry_ids' => [(string) Json::encodeValue($place->entryIds), SQLITE3_TEXT],
+            ];
+        } elseif ($place->extraKey === null) {
+            $sql = self::FREE_TITLE_LINE_SQL;
+            $bindings += [
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':part_number' => [$place->part, SQLITE3_INTEGER],
+                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
+            ];
+        } else {
+            $sql = self::FREE_EXTRA_LINE_SQL;
+            $bindings += [
+                ':title_id' => [$place->titleId, SQLITE3_INTEGER],
+                ':extra_key' => [$place->extraKey, SQLITE3_TEXT],
+            ];
         }
-        if ($place->extraKey === null) {
-            return $this->titleLines($place->titleId, $place->part);
-        }
-        $lines = $this->sqliteStatementRunner->fetchColumnList(
-            self::EXTRA_LINES_SQL,
-            [':title_id' => [$place->titleId, SQLITE3_INTEGER], ':extra_key' => [$place->extraKey, SQLITE3_TEXT]],
-            'linesAt extra',
-            LogCategory::forClass(self::class),
-        );
+        $line = null;
+        $taken = false;
+        $free = null;
+        $read = $this->sqliteStatementRunner->fetchUntil($sql, $bindings, 'firstFreeLineAt', static function (array $row) use (&$line, &$taken, &$free): bool {
+            $id = RowCast::int($row['line'] ?? null);
+            if ($id !== $line) {
+                if ($line !== null && !$taken) {
+                    $free = $line;
 
-        return $lines->isFailure()
-            ? Result::databaseFailure($lines->getMessage())
-            : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
+                    return false;
+                }
+                $line = $id;
+                $taken = false;
+            }
+            $path = $row['file_path'] ?? null;
+            if ($path === null) {
+                // The line holds no live media file.
+                $free = $id;
+
+                return false;
+            }
+            // A live row whose path is gone from the disk counts as gone, because a scan that finds a
+            // file Sonarr upgraded under a new name meets it before it marks the old path missing.
+            $taken = $taken || file_exists(WindowsLongPath::forPhp(RowCast::string($path)));
+
+            return true;
+        }, LogCategory::forClass(self::class));
+        if ($read->isFailure()) {
+            return Result::databaseFailure($read->getMessage());
+        }
+
+        return Result::successWithNullableInt($free ?? ($line !== null && !$taken ? $line : null));
     }
 
     /**
@@ -2396,31 +2435,6 @@ class MediaIdentityRepository
     }
 
     /**
-     * The lines of film `$mediaTitleId` for part `$partNumber`, oldest first: the lines of its video
-     * files, which link no episode.
-     *
-     * @return Result<list<int>>
-     */
-    private function titleLines(int $mediaTitleId, int $partNumber): Result
-    {
-        $lines = $this->sqliteStatementRunner->fetchColumnList(
-            'SELECT mi.id FROM media_items mi WHERE mi.media_title_id = :title_id AND mi.part_number = :part_number AND mi.kind = :kind
-                AND NOT EXISTS (SELECT 1 FROM media_entry_items mei WHERE mei.media_item_id = mi.id) ORDER BY mi.id',
-            [
-                ':title_id' => [$mediaTitleId, SQLITE3_INTEGER],
-                ':part_number' => [$partNumber, SQLITE3_INTEGER],
-                ':kind' => [MediaItemKind::MEDIA, SQLITE3_TEXT],
-            ],
-            'titleLines',
-            LogCategory::forClass(self::class),
-        );
-
-        return $lines->isFailure()
-            ? Result::databaseFailure($lines->getMessage())
-            : Result::successWithArray(array_map(RowCast::int(...), $lines->getValue()));
-    }
-
-    /**
      * The line of a side file a task adds beside the file `$sourceFileId`, as a subtitle extracted from
      * a video or the subtitle a join writes: the line of the live file already at `$newPath` where that
      * is a side file's line, so the file there continues its line, or a new side file's line that names
@@ -2680,47 +2694,6 @@ class MediaIdentityRepository
         );
 
         return $dropped->isFailure() ? Result::databaseFailure($dropped->getMessage()) : Result::success('', LogLevel::Debug);
-    }
-
-    /**
-     * The first of the items `$itemIds`, in their order, that holds no live media file still on
-     * disk, or null. A live row whose path is gone from the disk counts as gone, because a scan
-     * that finds a file Sonarr upgraded under a new name meets it before it marks the old path
-     * missing at its end, and the upgrade is that file's next version.
-     *
-     * @param list<int> $itemIds
-     * @return Result<int|null>
-     */
-    private function firstWithoutLiveMedia(array $itemIds): Result
-    {
-        if ($itemIds === []) {
-            return Result::successWithNullableInt(null);
-        }
-        $items = SqlBoundValues::of($itemIds, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
-        $held = $this->sqliteStatementRunner->fetchAll(
-            'SELECT media_item_id, file_path FROM media_files
-              WHERE media_item_id IN (' . $items->sql . ') AND deleted_at IS NULL
-                AND (file_extension = \'\' OR lower(file_extension) IN (SELECT value FROM json_each(:media_extensions)))',
-            [...$items->bindings, ':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]],
-            'firstWithoutLiveMedia',
-            LogCategory::forClass(self::class),
-        );
-        if ($held->isFailure()) {
-            return Result::databaseFailure($held->getMessage());
-        }
-        $taken = [];
-        foreach ($held->getValue() as $row) {
-            if (file_exists(WindowsLongPath::forPhp(RowCast::string($row['file_path'] ?? null)))) {
-                $taken[RowCast::int($row['media_item_id'] ?? null)] = true;
-            }
-        }
-        foreach ($itemIds as $itemId) {
-            if (!isset($taken[$itemId])) {
-                return Result::successWithNullableInt($itemId);
-            }
-        }
-
-        return Result::successWithNullableInt(null);
     }
 
     /**

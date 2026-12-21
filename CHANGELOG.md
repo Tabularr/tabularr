@@ -1732,6 +1732,17 @@ All notable changes to this project are documented here. The format follows
   for them, and it read every removed file of the library again for each 200 folders it cleared, so
   on a large library each 200 folders held every other write for about 40 seconds. It now finds the
   removed files of those folders by their paths.
+- **Library — A library scan that finds many folders gone lets other writes in while it clears them.**
+  A scan marked every gone file and cleared its MediaInfo and the other data Tabularr can read again in
+  one step, so with 20,000 folders gone every other write, such as a task's or a page's, waited about
+  10 seconds. It now clears the folders a part at a time and lets other writes in between, so none
+  waits more than a third of a second. A scan that is stopped partway leaves the rest for the next
+  library scan.
+- **Tasks — A move or rename of many files no longer slows down as it goes.** For each file it moved
+  or renamed, a run looked up what it had written down for Sonarr and Radarr about the file, and that
+  lookup read every record the run had written before, so the last files of a large run took much
+  longer than the first. It now finds the file's record at once. On a test server that lookup took 279
+  seconds of a move of 51,791 files.
 - **Library — A library scan that merges many titles no longer keeps everything else from writing.** A
   scan that found thousands of folders copied into one folder merged their titles one after another,
   each slower than the one before, and held the database the whole time, so tasks, pages, and the
