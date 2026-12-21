@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Library\Scanner;
 
-use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
 use App\Library\Scanner\Progress\MediaInfoReadCosts;
 use App\Library\Scanner\Progress\MediaInfoStep;
