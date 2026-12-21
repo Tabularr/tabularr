@@ -1483,6 +1483,10 @@ All notable changes to this project are documented here. The format follows
   and the Speech Language Model, a download Tabularr kept to go on with later, and the folder of
   any tool a later version adds. It now deletes every tool and download Tabularr put there, and
   still leaves a folder Tabularr did not install.
+- **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
+  second time while the first ran installed the same version again once the first had finished,
+  which closed the window that had just opened again, and macOS could then ask whether to open
+  Tabularr. Now the second run says that the version is installed already.
 - **Settings — A tool download that stood still says so.** A download from Settings → Media Tools
   that stood still for a minute said that the download server could not be reached, although it
   had been reached.
