@@ -133,11 +133,11 @@ final class TaskLogRepositoryTest extends TestCase
     {
         $repo = $this->createRepo();
 
-        $repo->appendJobLog(22, '[Enrichment] Enrichment ran in 2 lane(s).');
+        $repo->appendJobLog(22, '[Enrichment] Enrichment ran in 2 lanes.');
 
         $result = $repo->getJobLog(22);
         $this->assertTrue($result->isSuccess());
-        $this->assertSame('[Enrichment] Enrichment ran in 2 lane(s).', $result->getValue());
+        $this->assertSame('[Enrichment] Enrichment ran in 2 lanes.', $result->getValue());
     }
 
     /**
@@ -656,7 +656,7 @@ final class TaskLogRepositoryTest extends TestCase
         ]);
 
         self::assertSame([true, false, true], self::assertSucceeded($result));
-        self::assertSame('writeFileLogBatch stored 2 file log(s).', $result->getMessage());
+        self::assertSame('writeFileLogBatch stored 2 file logs.', $result->getMessage());
         self::assertSame('first output', self::assertSucceeded($repo->getFileLog(1)));
         self::assertSame('last output', self::assertSucceeded($repo->getFileLog(2)));
     }

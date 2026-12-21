@@ -55,7 +55,7 @@ final class R119SpeechReadOnTheClockFromZeroTest extends TestCase
         self::assertSame(119, $step->targetVersion());
         $applied = $step->apply($main, new RuntimeDdlOperations(), $logger);
         self::assertTrue($applied->isSuccess(), $applied->getMessage());
-        self::assertStringStartsWith('4 speech profile(s)', $applied->getMessage());
+        self::assertStringStartsWith('4 speech profiles', $applied->getMessage());
         self::assertTrue($step->apply($main, new RuntimeDdlOperations(), $logger)->isSuccess(), 'A second run finds nothing more and changes nothing.');
 
         self::assertSame('3,4,7', $main->querySingle('SELECT group_concat(media_file_id) FROM (SELECT media_file_id FROM runtime.cache_speech_profiles ORDER BY 1)'));

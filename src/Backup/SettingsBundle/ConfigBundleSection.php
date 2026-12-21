@@ -157,7 +157,7 @@ class ConfigBundleSection
         $result = Result::successWithArray(
             $section,
             'Exported ' . CountFormatter::withNoun(count($libraries), 'library', 'libraries')
-            . ' and ' . count($connections) . ' connection(s), API keys withheld.',
+            . ' and ' . CountFormatter::withNoun(count($connections), 'connection', 'connections') . ', API keys withheld.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;
@@ -226,8 +226,7 @@ class ConfigBundleSection
         /** @var Result<ConfigSummary> $result */
         $result = Result::successWithArray(
             $summary,
-            'Imported ' . CountFormatter::withNoun($summary['libraries'], 'library', 'libraries') . ', ' . $summary['connections']
-            . ' connection(s), ' . $summary['global'] . ' config value(s).',
+            'Imported ' . CountFormatter::withNoun($summary['libraries'], 'library', 'libraries') . ', ' . CountFormatter::withNoun($summary['connections'], 'connection', 'connections') . ', ' . CountFormatter::withNoun($summary['global'], 'config value', 'config values') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;
@@ -395,7 +394,7 @@ class ConfigBundleSection
 
         $keysNeeded = $needKeys;
 
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' connection(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'connection', 'connections') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -605,7 +604,7 @@ class ConfigBundleSection
             $skipped[] = CountFormatter::withNoun($rejected, 'Tabularr preference keeps', 'Tabularr preferences keep') . " this installation's value, because each installation sets its own.";
         }
 
-        return Result::successWithInt($written, 'Wrote ' . $written . ' config value(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($written, 'Wrote ' . CountFormatter::withNoun($written, 'config value', 'config values') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

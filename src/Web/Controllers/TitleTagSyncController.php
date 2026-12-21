@@ -184,9 +184,9 @@ final class TitleTagSyncController
                 return $this->status(ReaderMessage::of($reapplied));
             }
             $counts = $reapplied->getValue();
-            $notice .= sprintf('; %s tag(s) updated', CountFormatter::format($counts['changed']));
+            $notice .= sprintf('; %s updated', CountFormatter::withNoun($counts['changed'], 'tag', 'tags'));
             if ($counts['name_conflicts'] > 0) {
-                $notice .= sprintf('; %s name(s) kept because another tag has that name', CountFormatter::format($counts['name_conflicts']));
+                $notice .= sprintf('; %s kept because another tag has that name', CountFormatter::withNoun($counts['name_conflicts'], 'name', 'names'));
             }
         } else {
             $saved = $this->settingsService->save($connectionId, $input)->log($this->resultHandler, __METHOD__);

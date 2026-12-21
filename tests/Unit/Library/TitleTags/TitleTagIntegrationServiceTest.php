@@ -80,12 +80,12 @@ final class TitleTagIntegrationServiceTest extends TestCase
         self::assertSame(1, $sync->getValue()['added']);
         self::assertSame([10], $this->assignedTitleIds());
         self::assertSame(LogLevel::Info, $sync->getLogLevel());
-        self::assertSame('Read 1 link(s): 1 tag(s) added and 0 removed in a connection.', $sync->getMessage());
+        self::assertSame('Read 1 link: 1 tag added and 0 removed in a connection.', $sync->getMessage());
 
         $unchanged = $this->read();
         self::assertTrue($unchanged->isSuccess(), $unchanged->getMessage());
         self::assertSame(LogLevel::Debug, $unchanged->getLogLevel());
-        self::assertSame('Read 1 link(s): 0 tag(s) added and 0 removed in a connection.', $unchanged->getMessage());
+        self::assertSame('Read 1 link: 0 tags added and 0 removed in a connection.', $unchanged->getMessage());
     }
 
     /**

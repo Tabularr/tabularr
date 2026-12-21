@@ -200,9 +200,9 @@ final class UploadPlanBuilder
         }
 
         $this->logger->debug(sprintf(
-            'Upload of %s file(s), %d byte(s) into %s validated; %s already there, settled by %s.',
-            CountFormatter::format(count($resolved)),
-            $bytes,
+            'Upload of %s, %s into %s validated; %s already there, settled by %s.',
+            CountFormatter::withNoun(count($resolved), 'file', 'files'),
+            CountFormatter::withNoun($bytes, 'byte', 'bytes'),
             $destination,
             CountFormatter::format(count($existing)),
             $onConflict->value,

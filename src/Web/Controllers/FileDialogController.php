@@ -362,7 +362,7 @@ final class FileDialogController
         };
         $renamed = $this->fittedOptimisticNames($renamed, $files, $renameSidecars, LongNamesTaskOption::parse($longNames));
 
-        $this->logger->info('Queued renaming of ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+        $this->logger->info('Queued renaming of ' . CountFormatter::withNoun(count($entries), 'file', 'files') . '.', LogCategory::forClass(self::class));
 
         return JsonResponseHeader::withRowsInBody('ctx:filesRenamed', [
             'taskKey' => $this->taskRegistry->keyFor(RenameFiles::class),

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Library\TitleTags\Sync;
 
+use App\Core\Utils\CountFormatter;
+
 /**
  * What one connection's sync did in a reconcile: the plan's counts and the assignments its new
  * links pulled, or the reason it stopped.
@@ -76,7 +78,7 @@ final readonly class TagSyncConnectionOutcome
             $parts[] = TagSyncPlan::archivedInUseClause($this->counts['archived_in_use']);
         }
         if ($this->added > 0) {
-            $parts[] = sprintf('%d assignment(s) pulled', $this->added);
+            $parts[] = sprintf('%s pulled', CountFormatter::withNoun($this->added, 'assignment', 'assignments'));
         }
 
         return $this->name . ': ' . ($parts === [] ? 'nothing new' : implode(', ', $parts)) . '.';

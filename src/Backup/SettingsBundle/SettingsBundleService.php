@@ -2152,7 +2152,7 @@ class SettingsBundleService
             $count += count($list);
         }
 
-        return Result::successWithInt($count, 'Imported ' . $count . ' favorite and recent path(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($count, 'Imported ' . CountFormatter::withNoun($count, 'favorite and recent path', 'favorite and recent paths') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2284,7 +2284,7 @@ class SettingsBundleService
         }
 
         /** @var Result<list<array<string, mixed>>> $result */
-        $result = Result::successWithArray($rows, 'Exported ' . count($rows) . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $result = Result::successWithArray($rows, 'Exported ' . CountFormatter::withNoun(count($rows), 'setting', 'settings') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
 
@@ -2447,7 +2447,7 @@ class SettingsBundleService
             }
         }
 
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' setting(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'setting', 'settings') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     private function storedSetting(string $key): mixed
@@ -2548,7 +2548,7 @@ class SettingsBundleService
             $skipped[] = 'These last-used presets were left out, because they are not here: ' . implode(', ', array_unique($leftOut)) . '.';
         }
 
-        return Result::successWithInt($written, 'Wrote ' . $written . ' preset selection(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($written, 'Wrote ' . CountFormatter::withNoun($written, 'preset selection', 'preset selections') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -2643,7 +2643,7 @@ class SettingsBundleService
         }
 
         /** @var Result<list<array<string, mixed>>> $result */
-        $result = Result::successWithArray($rows, 'Exported ' . count($rows) . ' schedule(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $result = Result::successWithArray($rows, 'Exported ' . CountFormatter::withNoun(count($rows), 'schedule', 'schedules') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
 
@@ -2918,7 +2918,7 @@ class SettingsBundleService
             $skipped[] = CountFormatter::withNoun($unknownSystemKeys, 'built-in schedule was', 'built-in schedules were')
                 . ' skipped, because this version does not have ' . ($unknownSystemKeys === 1 ? 'it.' : 'them.');
         }
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' schedule(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'schedule', 'schedules') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -3255,7 +3255,7 @@ class SettingsBundleService
         }
 
         /** @var Result<list<array<string, mixed>>> $result */
-        $result = Result::successWithArray($rows, 'Exported ' . count($rows) . ' trigger(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $result = Result::successWithArray($rows, 'Exported ' . CountFormatter::withNoun(count($rows), 'trigger', 'triggers') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
 
@@ -3363,7 +3363,7 @@ class SettingsBundleService
             }
         }
 
-        return Result::successWithInt($imported, 'Imported ' . $imported . ' trigger(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithInt($imported, 'Imported ' . CountFormatter::withNoun($imported, 'trigger', 'triggers') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

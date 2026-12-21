@@ -112,10 +112,10 @@ final class ScanSlicePlanner
         }
 
         $this->logger->verbose(sprintf(
-            'Planned %s reconcile slice(s) over %s root(s), ~%s live file(s), target %d per slice.',
-            CountFormatter::format(count($slices)),
-            CountFormatter::format(count($roots)),
-            CountFormatter::format($estimated),
+            'Planned %s over %s, ~%s, target %d per slice.',
+            CountFormatter::withNoun(count($slices), 'reconcile slice', 'reconcile slices'),
+            CountFormatter::withNoun(count($roots), 'root', 'roots'),
+            CountFormatter::withNoun($estimated, 'live file', 'live files'),
             SettingsRegistry::SCAN_SLICE_TARGET_FILES,
         ), LogCategory::forClass(self::class));
 
@@ -221,9 +221,9 @@ final class ScanSlicePlanner
 
         if (count($files) > SettingsRegistry::SCAN_SLICE_MAX_DIRECT_FILES) {
             $this->logger->verbose(sprintf(
-                '%s holds %s loose file(s), above the %d cap. Keeping it in one slice.',
+                '%s holds %s, above the %d cap. Keeping it in one slice.',
                 LogText::path($directory),
-                CountFormatter::format(count($files)),
+                CountFormatter::withNoun(count($files), 'loose file', 'loose files'),
                 SettingsRegistry::SCAN_SLICE_MAX_DIRECT_FILES,
             ), LogCategory::forClass(self::class));
             return null;

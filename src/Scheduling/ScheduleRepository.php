@@ -18,6 +18,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
@@ -187,7 +188,7 @@ class ScheduleRepository
             $names[$id] = RowCast::string($row['name'] ?? null);
         }
 
-        return Result::successWithArray($names, 'Turned off ' . count($names) . ' schedule(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($names, 'Turned off ' . CountFormatter::withNoun(count($names), 'schedule', 'schedules') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** @return Result<bool> Whether a system schedule with this key already exists. */

@@ -16,6 +16,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
@@ -254,7 +255,7 @@ class SharedCounts
             LogCategory::forClass(self::class),
         );
 
-        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . $deleted->getValue() . ' stored count(s) not counted for ' . SettingsRegistry::SHARED_COUNT_KEEP_DAYS . ' days.', LogLevel::Debug)
+        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . CountFormatter::withNoun($deleted->getValue(), 'stored count', 'stored counts') . ' not counted for ' . SettingsRegistry::SHARED_COUNT_KEEP_DAYS . ' days.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

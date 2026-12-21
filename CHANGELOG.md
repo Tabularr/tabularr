@@ -691,6 +691,10 @@ All notable changes to this project are documented here. The format follows
   does, and Rename Files in Media Manager writes down the files of a title together once Sonarr or
   Radarr has suggested their names, rather than waiting for the disk for each file. A rename of 8,000
   subtitle files on a test machine took 45 s instead of 105 s.
+- **Diagnostics — A count in the log and on the Events page names its noun in the form the count needs.** A
+  line reads "Added 1 library." and "Pruned 12 login attempts." where it read "Added 1 librar(ies)."
+  and "Pruned 12 login attempt(s).", in about 430 lines of the log, task logs, and Events messages,
+  and a count of a thousand or more is written with commas, as elsewhere in Tabularr.
 - **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
   it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
   for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one

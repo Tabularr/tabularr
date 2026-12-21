@@ -199,7 +199,7 @@ final class LidarrSyncAdapterTest extends TestCase
         $this->service()->syncChangedTitles('lidarr', [self::ARTIST . '/Album 10']);
 
         self::assertSame([10], $this->written);
-        self::assertContains('First fill scope: 1 of 2 matched album(s) requested for artist 1.', $this->log->messagesAt(LogLevel::Debug));
+        self::assertContains('First fill scope: 1 of 2 matched albums requested for artist 1.', $this->log->messagesAt(LogLevel::Debug));
     }
 
     /** A failed lookup of a title in the join leaves the artist's albums unanswered, so none is recorded as not in Lidarr. */
@@ -274,7 +274,7 @@ final class LidarrSyncAdapterTest extends TestCase
         $this->service()->syncForce();
 
         self::assertContains(
-            '1 of 1 album title(s) undecorated this pass (0 could not be placed with any Lidarr artist, 0 of them unanswered; the rest matched an artist but no track file).',
+            '1 of 1 album title undecorated this pass (0 could not be placed with any Lidarr artist, 0 of them unanswered; the rest matched an artist but no track file).',
             $this->log->messagesAt(LogLevel::Debug),
         );
     }
@@ -341,7 +341,7 @@ final class LidarrSyncAdapterTest extends TestCase
 
         self::assertSame([10], $stats->getUnplacedTitleIds());
         self::assertSame([], $this->recordedUnmatched);
-        self::assertContains('Left 1 album title(s) with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Left 1 album title with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.', $this->log->messagesAt(LogLevel::Verbose));
     }
 
     private function albumTitles(int ...$ids): void

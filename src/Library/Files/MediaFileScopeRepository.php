@@ -19,6 +19,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Identity\MediaItemKind;
@@ -114,7 +115,7 @@ class MediaFileScopeRepository
             }
         }
 
-        return Result::successWithArray($map, 'Prefix identity map loaded (' . count($map) . ' row(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($map, 'Prefix identity map loaded (' . CountFormatter::withNoun(count($map), 'row', 'rows') . ').', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -160,7 +161,7 @@ class MediaFileScopeRepository
             }
         }
 
-        return Result::successWithArray($map, 'Identity rows of a page loaded (' . count($map) . ' row(s)).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($map, 'Identity rows of a page loaded (' . CountFormatter::withNoun(count($map), 'row', 'rows') . ').', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

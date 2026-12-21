@@ -1022,7 +1022,7 @@ class KeptFolderViews implements RunEndCount, RunStartBuild
             return Result::databaseFailure('The journal of changed files could not be pruned.')->withCategory($category);
         }
 
-        return Result::successWithInt($deleted, 'Deleted ' . $deleted . ' row(s) of the journal of changed files.', LogLevel::Debug)->withCategory($category);
+        return Result::successWithInt($deleted, 'Deleted ' . CountFormatter::withNoun($deleted, 'row', 'rows') . ' of the journal of changed files.', LogLevel::Debug)->withCategory($category);
     }
 
     /** Prunes the journal and the views no page reads any more as a task run ends, see {@see prune()}. */

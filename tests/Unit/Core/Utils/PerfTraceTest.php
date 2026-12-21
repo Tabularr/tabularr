@@ -53,7 +53,7 @@ final class PerfTraceTest extends TestCase
         $this->assertStringContainsString('run breakdown', $lines[0]);
         $this->assertStringContainsString('large', $lines[1], 'segments must render largest first');
         $this->assertStringContainsString('small', $lines[2]);
-        $this->assertStringContainsString('2 call(s)', $lines[2], 'per-segment call counts must accumulate');
+        $this->assertStringContainsString('2 calls', $lines[2], 'per-segment call counts must accumulate');
     }
 
     /**
@@ -81,11 +81,11 @@ final class PerfTraceTest extends TestCase
 
         self::assertCount(3, $lines, 'header + one line per segment');
         self::assertMatchesRegularExpression(
-            '/large\s+60\.\d{3}s\s+1 call\(s\)\s+avg\s+60000\.\d+ms/',
+            '/large\s+60\.\d{3}s\s+1 call\s+avg\s+60000\.\d+ms/',
             $lines[1],
         );
         self::assertMatchesRegularExpression(
-            '/small\s+50\.\d{3}s\s+2 call\(s\)\s+avg\s+25000\.\d+ms/',
+            '/small\s+50\.\d{3}s\s+2 calls\s+avg\s+25000\.\d+ms/',
             $lines[2],
             'two 25-second probes are 50 seconds and a 25-second average',
         );

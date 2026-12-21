@@ -44,6 +44,6 @@ class ServarrLanguageClient extends AbstractServarrClient
             }
         }
 
-        return Result::successWithArray($names, 'Read ' . CountFormatter::format(count($names)) . ' language(s).', LogLevel::Debug);
+        return Result::successWithArray($names, 'Read ' . CountFormatter::withNoun(count($names), 'language', 'languages') . '.', LogLevel::Debug);
     }
 }

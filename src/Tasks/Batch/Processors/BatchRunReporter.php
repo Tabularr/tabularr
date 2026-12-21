@@ -57,7 +57,7 @@ class BatchRunReporter
 
         $files = $this->runOptions->getFiles();
         if ($files !== []) {
-            $this->logger->info('Starting File(s) Scan: ' . CountFormatter::withNoun(count($files), 'file', 'files'));
+            $this->logger->info('Starting File Scan: ' . CountFormatter::withNoun(count($files), 'file', 'files'));
             $this->logger->info(self::listedTargets($files));
         }
 

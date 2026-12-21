@@ -7,6 +7,7 @@ namespace App\Core\Database;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 
 /**
@@ -289,7 +290,7 @@ final class IdSequenceFloor
             $raised[$table] = $floor;
         }
 
-        return Result::successWithArray($raised, 'Raised ' . count($raised) . ' sequence(s).', LogLevel::Debug)
+        return Result::successWithArray($raised, 'Raised ' . CountFormatter::withNoun(count($raised), 'sequence', 'sequences') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

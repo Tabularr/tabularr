@@ -103,8 +103,8 @@ final class ServarrSyncWrites
         }
 
         $this->logger->warning(sprintf(
-            'Incomplete sync for %s title(s) under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
-            CountFormatter::format(count($mediaTitleIds)),
+            'Incomplete sync for %s under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
+            CountFormatter::withNoun(count($mediaTitleIds), 'title', 'titles'),
             LogText::name($scopeLabel),
         ), LogCategory::forClass(ServarrSyncService::class));
     }

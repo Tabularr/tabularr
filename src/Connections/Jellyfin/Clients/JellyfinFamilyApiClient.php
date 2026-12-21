@@ -19,6 +19,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Net\UrlRedactor;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 use App\MediaServer\Notify\MediaServerUpdateType;
@@ -195,7 +196,7 @@ class JellyfinFamilyApiClient
             }
 
             return Result::success(
-                count($updates) . ' media-server path update(s) sent.',
+                CountFormatter::withNoun(count($updates), 'media-server path update', 'media-server path updates') . ' sent.',
                 LogLevel::Debug,
             )->withCategory(LogCategory::forClass(self::class));
         } catch (Throwable $e) {
@@ -904,8 +905,7 @@ class JellyfinFamilyApiClient
             if ($items !== []) {
                 return Result::successWithArray(
                     $items,
-                    count($items) . ' of ' . count($clean)
-                    . ' targeted item(s) returned without a user context (the server returned none with one).',
+                    count($items) . ' of ' . CountFormatter::withNoun(count($clean), 'targeted item', 'targeted items') . ' returned without a user context (the server returned none with one).',
                     LogLevel::Debug,
                 )->withCategory(LogCategory::forClass(self::class));
             }
@@ -913,7 +913,7 @@ class JellyfinFamilyApiClient
 
         return Result::successWithArray(
             $items,
-            count($items) . ' of ' . count($clean) . ' targeted item(s) returned.',
+            count($items) . ' of ' . CountFormatter::withNoun(count($clean), 'targeted item', 'targeted items') . ' returned.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -1015,8 +1015,7 @@ class JellyfinFamilyApiClient
             if ($matches !== []) {
                 return Result::successWithArray(
                     $matches,
-                    '"' . $needle . '" matched ' . count($matches)
-                    . ' artist item(s) via ' . $filter . '.',
+                    '"' . $needle . '" matched ' . CountFormatter::withNoun(count($matches), 'artist item', 'artist items') . ' via ' . $filter . '.',
                     LogLevel::Debug,
                 )->withCategory(LogCategory::forClass(self::class));
             }
@@ -1687,7 +1686,7 @@ class JellyfinFamilyApiClient
             }
         }
 
-        return Result::successWithArray($byId, count($byId) . ' of ' . count($ids) . ' item(s) read with their people.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($byId, count($byId) . ' of ' . CountFormatter::withNoun(count($ids), 'item', 'items') . ' read with their people.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

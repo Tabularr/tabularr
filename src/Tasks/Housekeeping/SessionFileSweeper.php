@@ -133,8 +133,8 @@ class SessionFileSweeper
         }
 
         return Result::successWithInt($deleted, sprintf(
-            'Deleted %s expired session file(s); %d still active.',
-            CountFormatter::format($deleted),
+            'Deleted %s; %d still active.',
+            CountFormatter::withNoun($deleted, 'expired session file', 'expired session files'),
             $kept,
         ), $deleted > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

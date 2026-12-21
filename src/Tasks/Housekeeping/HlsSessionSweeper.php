@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DirectoryTools;
 use App\Streaming\HlsProcessSupervisor;
 use App\Streaming\HlsRoot;
@@ -104,11 +105,12 @@ class HlsSessionSweeper
         }
 
         return Result::successWithInt($removed, sprintf(
-            'Removed %d abandoned HLS session(s) totaling %d file(s); '
-            . '%d session(s) still have a live transcode.',
-            $removed,
-            $files,
-            $liveSkipped,
+            'Removed %s totaling %s; '
+            . '%s still %s a live transcode.',
+            CountFormatter::withNoun($removed, 'abandoned HLS session', 'abandoned HLS sessions'),
+            CountFormatter::withNoun($files, 'file', 'files'),
+            CountFormatter::withNoun($liveSkipped, 'session', 'sessions'),
+            $liveSkipped === 1 ? 'has' : 'have',
         ), $removed + $files > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

@@ -1257,7 +1257,7 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($queued->isSuccess(), $queued->getMessage());
         self::assertSame(['rules' => 2, 'titles' => 3, 'title_ids' => [1, 2, 3]], $queued->getValue());
         self::assertSame(LogLevel::Verbose, $queued->getLogLevel());
-        self::assertSame('Queued 3 changed title(s) for 2 rule(s).', $queued->getMessage());
+        self::assertSame('Queued 3 changed titles for 2 rules.', $queued->getMessage());
         self::assertTrue($this->db->exec("DELETE FROM tag_definition_titles WHERE definition_id = {$empty->id} AND kind = 'queued'"));
         self::assertTrue($this->ruleRepository->queueFullReconcile($active->id)->isSuccess());
 
@@ -1266,14 +1266,14 @@ final class TitleTagRuleServiceTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(['rules' => 1, 'titles' => 3, 'assignments' => 2, 'failures' => []], $result->getValue());
         self::assertSame(LogLevel::Verbose, $result->getLogLevel());
-        self::assertSame('Reconciled 1 rule(s) across 3 title outcome(s).', $result->getMessage());
+        self::assertSame('Reconciled 1 rule across 3 title outcomes.', $result->getMessage());
         self::assertSame(2, $this->countAssignments($active->id));
         self::assertSame(0, $this->queueCount($active->id));
 
         $idle = $this->rules->reconcileQueued();
         self::assertTrue($idle->isSuccess(), $idle->getMessage());
         self::assertSame(LogLevel::Debug, $idle->getLogLevel());
-        self::assertSame('Reconciled 0 rule(s) across 0 title outcome(s).', $idle->getMessage());
+        self::assertSame('Reconciled 0 rules across 0 title outcomes.', $idle->getMessage());
 
         $empty = $this->rules->queueChangedTitles([]);
         self::assertTrue($empty->isSuccess(), $empty->getMessage());

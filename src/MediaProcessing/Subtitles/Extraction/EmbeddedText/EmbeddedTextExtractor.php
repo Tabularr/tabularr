@@ -20,6 +20,7 @@ use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Metadata\MkvMergeIdentifyProblem;
@@ -101,7 +102,7 @@ class EmbeddedTextExtractor
 
         /** @var list<array{track: EmbeddedTextTrack, tool: string, codec: string, index: int}> $plan */
         $plan = $planned->getValue();
-        $this->logger->debug('Extracting ' . count($plan) . ' subtitle track(s) from ' . LogText::path($videoPath), LogCategory::forClass(self::class));
+        $this->logger->debug('Extracting ' . CountFormatter::withNoun(count($plan), 'subtitle track', 'subtitle tracks') . ' from ' . LogText::path($videoPath), LogCategory::forClass(self::class));
 
         $ran = $isMatroska ? $this->runMatroska($videoPath, $outputDirectory, $plan, $shift) : $this->runFfmpeg($videoPath, $outputDirectory, $plan);
         if ($ran->isFailure()) {
@@ -118,7 +119,7 @@ class EmbeddedTextExtractor
             $tracks[] = $track;
         }
 
-        return Result::successWithArray($tracks, count($tracks) . ' subtitle track(s) extracted.', LogLevel::Debug)
+        return Result::successWithArray($tracks, CountFormatter::withNoun(count($tracks), 'subtitle track', 'subtitle tracks') . ' extracted.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

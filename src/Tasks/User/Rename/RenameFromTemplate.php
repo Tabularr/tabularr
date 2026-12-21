@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\RowReference;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -362,7 +363,7 @@ class RenameFromTemplate extends AbstractBatchProcessor implements KeepsItsOwnUn
         }
 
         if ($this->seedPlan($entries)) {
-            $this->logger->debug('beforeBatch: seeded template plan for ' . count($entries) . ' file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('beforeBatch: seeded template plan for ' . CountFormatter::withNoun(count($entries), 'file', 'files') . '.', LogCategory::forClass(self::class));
         }
     }
 

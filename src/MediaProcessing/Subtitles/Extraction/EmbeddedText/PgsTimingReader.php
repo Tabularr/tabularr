@@ -10,6 +10,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Reads when each image of a PGS subtitle stream appears and disappears, from a `.sup` file.
@@ -120,7 +121,7 @@ final class PgsTimingReader
             $cues[] = [$shownAt, $shownAt];
         }
 
-        return Result::successWithArray($cues, count($cues) . ' PGS image(s) timed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($cues, CountFormatter::withNoun(count($cues), 'PGS image', 'PGS images') . ' timed.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

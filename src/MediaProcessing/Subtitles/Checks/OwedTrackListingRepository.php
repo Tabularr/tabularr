@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Owed\OwedWorkLedger;
@@ -123,7 +124,7 @@ class OwedTrackListingRepository
             }
         }
 
-        return Result::successWithArray($taken, 'Took ' . count($taken) . ' owed listing(s) of subtitle tracks.', LogLevel::Debug)->withCategory(self::category());
+        return Result::successWithArray($taken, 'Took ' . CountFormatter::withNoun(count($taken), 'owed listing', 'owed listings') . ' of subtitle tracks.', LogLevel::Debug)->withCategory(self::category());
     }
 
     private static function category(): string

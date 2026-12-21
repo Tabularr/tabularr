@@ -12,6 +12,7 @@ use App\Core\Process\CommandRedactor;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -138,7 +139,7 @@ final class FaintCutDetector
 
         return Result::successWithObject(
             new FaintCuts($blacks, $scenes, $silentBlacks),
-            sprintf('Found %d nearly black screen(s), %d of them during a silence or in a file with no sound, and %d scene change(s) during a silence.', count($blacks), count($silentBlacks), count($scenes)),
+            sprintf('Found %s, %d of them during a silence or in a file with no sound, and %s during a silence.', CountFormatter::withNoun(count($blacks), 'nearly black screen', 'nearly black screens'), count($silentBlacks), CountFormatter::withNoun(count($scenes), 'scene change', 'scene changes')),
             LogLevel::Debug,
         );
     }

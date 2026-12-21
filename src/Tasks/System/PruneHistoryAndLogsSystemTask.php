@@ -351,6 +351,6 @@ class PruneHistoryAndLogsSystemTask implements ExecutableTask
 
         $dropped = $profiles->getValue() + $waveforms->getValue() + $space->getValue();
 
-        return Result::successWithInt($dropped, 'Dropped ' . $dropped . ' speech profile(s) and waveform(s).', LogLevel::Debug);
+        return Result::successWithInt($dropped, 'Dropped ' . CountFormatter::withNoun($dropped, 'speech profile or waveform', 'speech profiles and waveforms') . '.', LogLevel::Debug);
     }
 }

@@ -95,10 +95,11 @@ class ServarrCommandClient extends AbstractServarrClient
         }
 
         return Result::successWithArray($commands, sprintf(
-            '%s has %s unfinished %s command(s) for %s %d.',
+            '%s has %s unfinished %s %s for %s %d.',
             LogText::name($context->getConnectionName()),
             CountFormatter::format(count($commands)),
             LogText::name($name),
+            CountFormatter::noun(count($commands), 'command', 'commands'),
             LogText::name($context->getEntityLabel()),
             $itemId,
         ), LogLevel::Debug);
@@ -172,9 +173,9 @@ class ServarrCommandClient extends AbstractServarrClient
         }
 
         return Result::successWithArray($moves, sprintf(
-            '%s has %s unfinished move command(s).',
+            '%s has %s.',
             LogText::name($context->getConnectionName()),
-            CountFormatter::format(count($moves)),
+            CountFormatter::withNoun(count($moves), 'unfinished move command', 'unfinished move commands'),
         ), LogLevel::Debug);
     }
 
@@ -247,10 +248,11 @@ class ServarrCommandClient extends AbstractServarrClient
         }
 
         return Result::successWithObject(new ServarrScheduledRefreshes($newest, $passes), sprintf(
-            '%s lists %s scheduled %s pass(es), the newest command being %d.',
+            '%s lists %s scheduled %s %s, the newest command being %d.',
             LogText::name($context->getConnectionName()),
             CountFormatter::format(count($passes)),
             LogText::name($name),
+            CountFormatter::noun(count($passes), 'pass', 'passes'),
             $newest,
         ), LogLevel::Debug);
     }

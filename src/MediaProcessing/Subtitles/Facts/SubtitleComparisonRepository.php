@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\RowCast;
 use App\MediaProcessing\Subtitles\Timing\SubtitleSpeed;
 use App\MediaProcessing\Subtitles\Timing\SubtitleTimingMatch;
@@ -239,7 +240,7 @@ class SubtitleComparisonRepository
             LogCategory::forClass(self::class),
         );
 
-        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . $deleted->getValue() . ' subtitle timing comparison(s) older than ' . self::KEEP_DAYS . ' days.', LogLevel::Debug)
+        return $deleted->isFailure() ? $deleted : Result::successWithInt($deleted->getValue(), 'Deleted ' . CountFormatter::withNoun($deleted->getValue(), 'subtitle timing comparison', 'subtitle timing comparisons') . ' older than ' . self::KEEP_DAYS . ' days.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 }

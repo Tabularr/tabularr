@@ -77,7 +77,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         }
         $holds = $read->getValue()[$tag->key] ?? [];
 
-        return Result::successWithArray($holds, sprintf('%s item(s) read back.', CountFormatter::format(count($holds))), LogLevel::Debug);
+        return Result::successWithArray($holds, sprintf('%s read back.', CountFormatter::withNoun(count($holds), 'item', 'items')), LogLevel::Debug);
     }
 
     /**
@@ -125,7 +125,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
             return Result::runtimeFailure(implode(' ', array_unique($errors)), LogLevel::Warning)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($out, sprintf('%s label(s) read back.', CountFormatter::format(count($out))), LogLevel::Debug);
+        return Result::successWithArray($out, sprintf('%s read back.', CountFormatter::withNoun(count($out), 'label', 'labels')), LogLevel::Debug);
     }
 
     /**
@@ -260,15 +260,15 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
         }
 
         if ($unaddressable > 0) {
-            $errors[] = $unaddressable . ' title(s) carry no Plex section, type, or rating key.';
+            $errors[] = CountFormatter::withNoun($unaddressable, 'title', 'titles') . ($unaddressable === 1 ? ' carries' : ' carry') . ' no Plex section, type, or rating key.';
         }
         if ($errors === []) {
             return Result::successWithObject(
                 RemoteTagApplyOutcome::allAccepted($accepted),
                 sprintf(
-                    '%s the label on %s item(s).',
+                    '%s the label on %s.',
                     $operation === RemoteTagOperation::Add ? 'Added' : 'Removed',
-                    CountFormatter::format(count($accepted)),
+                    CountFormatter::withNoun(count($accepted), 'item', 'items'),
                 ),
                 LogLevel::Debug,
             );
@@ -315,7 +315,7 @@ final class PlexRemoteTagGateway implements RemoteTagGateway
 
         return Result::successWithObject(
             new RemoteTagSnapshot($catalog, [], false),
-            sprintf('%s Plex label(s) read from %s.', CountFormatter::format(count($catalog)), LogText::name($target->name)),
+            sprintf('%s read from %s.', CountFormatter::withNoun(count($catalog), 'Plex label', 'Plex labels'), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }

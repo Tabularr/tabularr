@@ -350,14 +350,14 @@ class MkvMergeMetadataCache implements DatabaseInterface
 
         if ($skippedUnreachable > 0) {
             $this->logger->warning(sprintf(
-                "Kept %s row(s) in metadata cache '%s' because their parent folder is unreachable. The drive may be offline. These rows are not pruned.",
-                CountFormatter::format($skippedUnreachable),
+                "Kept %s in metadata cache '%s' because their parent folder is unreachable. The drive may be offline. These rows are not pruned.",
+                CountFormatter::withNoun($skippedUnreachable, 'row', 'rows'),
                 LogText::name($this->tableName),
             ), LogCategory::forClass(self::class));
         }
         $this->logger->debug(sprintf(
-            "Pruned %s stale row(s) from metadata cache '%s'. This regenerable cache is separate from the media_files table.",
-            CountFormatter::format($deletedCount),
+            "Pruned %s from metadata cache '%s'. This regenerable cache is separate from the media_files table.",
+            CountFormatter::withNoun($deletedCount, 'stale row', 'stale rows'),
             LogText::name($this->tableName),
         ), LogCategory::forClass(self::class));
 

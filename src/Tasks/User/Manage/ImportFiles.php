@@ -15,6 +15,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -228,8 +229,8 @@ class ImportFiles extends AbstractBatchProcessor implements RunCompletionProcess
         ])->log($this->resultHandler, __METHOD__);
         if ($queued->isSuccess()) {
             $this->logger->info(sprintf(
-                'Waiting for %d file(s) that are still being written. The import starts again after %s.',
-                count($deferred),
+                'Waiting for %s that are still being written. The import starts again after %s.',
+                CountFormatter::withNoun(count($deferred), 'file', 'files'),
                 $queued->getValue()['starts_after'],
             ), LogCategory::forClass(self::class));
         }

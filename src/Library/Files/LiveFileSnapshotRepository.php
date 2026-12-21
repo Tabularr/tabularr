@@ -124,10 +124,10 @@ class LiveFileSnapshotRepository
         $snapshot = $builder->build();
 
         $this->logger->verbose(sprintf(
-            'getLiveFileSnapshotForScope: dirs=%s files=%s → %s live row(s) in scope.',
+            'getLiveFileSnapshotForScope: dirs=%s files=%s → %s in scope.',
             CountFormatter::format(count($directories)),
             CountFormatter::format(count($files)),
-            CountFormatter::format($snapshot->count()),
+            CountFormatter::withNoun($snapshot->count(), 'live row', 'live rows'),
         ), LogCategory::forClass(self::class));
 
         return $snapshot;
@@ -556,7 +556,7 @@ class LiveFileSnapshotRepository
                 return Result::successWithInt(0);
             }
 
-            $this->logger->verbose('Marking ' . count($paths) . ' missing file(s) as deleted...', LogCategory::forClass(self::class));
+            $this->logger->verbose('Marking ' . CountFormatter::withNoun(count($paths), 'missing file', 'missing files') . ' as deleted...', LogCategory::forClass(self::class));
 
             $updated = 0;
             foreach (array_chunk($paths, 500) as $chunk) {

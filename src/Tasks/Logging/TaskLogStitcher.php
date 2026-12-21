@@ -173,10 +173,10 @@ final class TaskLogStitcher
 
         return "\n" . self::DIVIDER . "\n"
             . sprintf(
-                'Log truncated at %s: %d of %s per-file log(s) not shown (from file %d onward).',
+                'Log truncated at %s: %d of %s not shown (from file %d onward).',
                 $this->byteFormatter->formatRounded(SettingsRegistry::TASK_LOG_STITCH_MAX_BYTES),
                 $omitted,
-                CountFormatter::format($total),
+                CountFormatter::withNoun($total, 'per-file log', 'per-file logs'),
                 $truncatedAt,
             ) . "\n"
             . 'Open an individual file from the run to read its full log.' . "\n"

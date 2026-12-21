@@ -14,6 +14,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
@@ -392,7 +393,7 @@ class MediaFileEventRepository
         }
 
         if ($total > 0) {
-            $this->logger->debug('Deleted ' . $total . ' event(s) for purged file(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Deleted ' . CountFormatter::withNoun($total, 'event', 'events') . ' for purged files.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($total);
