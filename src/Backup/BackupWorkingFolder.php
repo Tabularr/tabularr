@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\GzipFile;
 
@@ -28,7 +29,7 @@ use App\Core\Utils\GzipFile;
 final class BackupWorkingFolder
 {
     /** The folder's name beside the database. The dot hides it from a file manager. */
-    public const string NAME = '.backup-working';
+    public const string NAME = AppDataRoot::BACKUP_WORKING_FOLDER;
 
     private function __construct() {}
 

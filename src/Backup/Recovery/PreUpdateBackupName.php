@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Backup\Recovery;
 
+use App\Config\AppDataRoot;
+
 /**
  * The name of a backup an update made before its first schema step, and what the name says.
  *
@@ -14,13 +16,13 @@ namespace App\Backup\Recovery;
  */
 final readonly class PreUpdateBackupName
 {
-    public const string PREFIX = 'pre_update_';
+    public const string PREFIX = AppDataRoot::PRE_UPDATE_BACKUP_PREFIX;
 
     /**
      * What follows the name of the copy of config.json the update keeps beside its backup, in
      * place of `.db`, as in `pre_update_v0.2.0.16300-beta_from_v288_20261204_101500.config.json`.
      */
-    public const string SETTINGS_SUFFIX = '.config.json';
+    public const string SETTINGS_SUFFIX = AppDataRoot::PRE_UPDATE_SETTINGS_SUFFIX;
 
     /** The version, the schema it updated from, and the date and time, with `.db` or `.db.gz`. */
     private const string PATTERN = '/^pre_update_(v\d[^_]*)_from_v(\d+)_(\d{8})_(\d{6})\.db(?:\.gz)?$/';

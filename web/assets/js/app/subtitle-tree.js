@@ -24,6 +24,7 @@ import {pinPopoverToAnchor, trackAnchor, unpinPopover} from "app/popover-anchor"
 import {assignReceived, discardReceived, receiveSubtitle} from "app/received-subtitles";
 import {discardEditsBeforeClose} from "app/subtitle-step-table";
 import {applyFilterView, filtersShowing, paintStatus, readFilters, SHOW_ALL, trackRows, writeFilters} from "app/subtitle-filters";
+import {addsToSelection, opensTheMenu} from "app/key-caps";
 
 /** How many file rows read their subtitles' text at once. */
 const DETAIL_READS_IN_FLIGHT = 2;
@@ -1014,7 +1015,11 @@ registerActions({
         if (event.target instanceof Element && event.target.closest(".checkbox-hit-area")) {
             return;
         }
-        if (event instanceof MouseEvent && (event.ctrlKey || event.metaKey)) {
+        // A Ctrl+click on a Mac is a right-click, which checks and focuses nothing.
+        if (event instanceof MouseEvent && opensTheMenu(event)) {
+            return;
+        }
+        if (event instanceof MouseEvent && addsToSelection(event)) {
             event.preventDefault();
             const key = String(element.dataset.source || "");
             setChecked(key, !state.selected.has(key));
