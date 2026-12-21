@@ -59,8 +59,9 @@ agent sets `TABULARR_DATA_DIR` to it as well.
                      wrote to each media server
   exports/           Export Table View as CSV files, one per run
   cache/             artwork cache
-  temp/              the APP's own scratch (mediainfo/ffprobe list files,
-                     command wrappers), never media output
+  temp/              the APP's own scratch, a scratch-<process> folder for each
+                     process (mediainfo/ffprobe list files, command wrappers) and a
+                     scan-enrich-lanes-* folder for each scan's lanes, never media output
   transcode/         (HLS transcode work)
   runtime/           process state: sessions, pid markers, detached-worker
                      logs, boot-error fallback log, HLS segments,
