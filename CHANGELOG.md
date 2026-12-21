@@ -1453,7 +1453,7 @@ All notable changes to this project are documented here. The format follows
   the same misreading of No in English, French, Swedish, and Spanish subtitles, and New Subtitles'
   Text errors counts it after the update. The full stop is a guess where the picture held a comma,
   which a person who checks the subtitle sees.
-- **History — A move, a rename, or the trash counts as a change in File History.** File History
+- **UI — A move, a rename, or the trash counts as a change in File History.** File History
   listed a run that moved a file, renamed it, moved it to the trash, or brought it back as
   *No Change*, hidden behind *Skipped*, while the task monitor's row of the same run said
   *Changed*. Such a run now shows as *Changed* with the other changes, and Get a file's history in
