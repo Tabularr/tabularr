@@ -45,9 +45,16 @@ final class WaitingFolderIgnoreDutyTest extends TestCase
 
         $staged = self::createStub(StagedOutputRepository::class);
         $staged->method('listWaiting')->willReturn(Result::successWithArray([new StagedOutput(
-            1, 1, 'task', 1, $season . '/E01.mkv', 1, 1,
+            1,
+            1,
+            'task',
+            1,
+            $season . '/E01.mkv',
+            1,
+            1,
             [new StagedFile($tmp . '/.E01.aaaa1111.mkv', $season . '/E01.mkv', StagedFileRole::Replacement)],
-            1, '2026-12-20 00:00:00',
+            1,
+            '2026-12-20 00:00:00',
         )]));
         $owed = new OwedNameTradesFactory();
         $id = $owed->repository->write([new NameTradeMember($season . '/E02.mkv', $season . '/E03.mkv')], new ProcessIdentity(42, 'mark'), 1)->getValue();
