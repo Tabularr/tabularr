@@ -69,6 +69,36 @@ final class CurrentFileTest extends TestCase
         self::assertSame($none, $current->selected($none));
     }
 
+    /**
+     * A dialog's form and a launch name the live file in the field they sent, whatever else they
+     * sent stays, and a request that names only live files stays the same request.
+     */
+    public function testAPostedSelectionAndANamedFileGoOnWithTheLiveFiles(): void
+    {
+        $old = $this->file('a.mkv', DeleteReason::CHANGED);
+        $live = $this->file('a.mkv');
+        $other = $this->file('c.mkv');
+        $current = $this->current();
+
+        $posted = $current->posted(new Request('POST', '/ui/tasks/launch', body: ['media_file_ids' => [$old, $other], 'task_key' => 'k']), 'media_file_ids');
+        self::assertSame(['media_file_ids' => [$live, $other], 'task_key' => 'k'], $posted->getBodyParams());
+        $whole = new Request('POST', '/ui/tasks/launch', body: ['media_file_ids' => [$live]]);
+        self::assertSame($whole, $current->posted($whole, 'media_file_ids'));
+
+        $inBody = $current->named(new Request('POST', '/partials/ctx-dialog/rename', ['file_id' => (string) $other], body: ['file_id' => (string) $old, 'new_name' => 'b.mkv']));
+        self::assertSame(['file_id' => $live, 'new_name' => 'b.mkv'], $inBody->getBodyParams());
+        self::assertSame((string) $other, $inBody->getQueryParam('file_id'), 'the body names the file, so the query stays');
+        $inQuery = $current->named(new Request('GET', '/partials/ctx-dialog/rename', ['file_id' => (string) $old]));
+        self::assertSame($live, $inQuery->getQueryParam('file_id'));
+        $named = new Request('GET', '/partials/ctx-dialog/rename', ['file_id' => (string) $live]);
+        self::assertSame($named, $current->named($named));
+        $none = new Request('GET', '/partials/ctx-dialog/rename', ['folder_path' => '/a']);
+        self::assertSame($none, $current->named($none));
+
+        $trash = $current->selected(new Request('GET', '/partials/ctx-dialog/trash', ['files' => [(string) $old]]), 'files');
+        self::assertSame([$live], $trash->getQueryParam('files'));
+    }
+
     /** The plan of an open Edit Tracks dialog runs on the live file, and the page hears about it under the ID it knows. */
     public function testAnEditTracksPlanGoesOnWithTheLiveFile(): void
     {

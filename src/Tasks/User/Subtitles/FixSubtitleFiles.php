@@ -385,6 +385,10 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
         }
         $tempPath = $pathResult->getValue();
         $keepTemp = false;
+        // The SRT copy of a WebVTT file's cues, which lies beside the output and is released only after
+        // the output is written, because the provider takes the folder away when nothing it gave out
+        // there is left in it.
+        $workPath = null;
 
         try {
             $before = SubtitleBytes::load($realPath)->log($this->resultHandler, __METHOD__);
@@ -394,7 +398,14 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
             $webVtt = $format === SubtitleFormat::WebVtt ? WebVttWriteBack::of(SubtitleLayout::asUtf8($before->getValue()), true) : null;
             $holds = $this->planAdmission->holds($realPath);
             if ($holds->isEmpty()) {
-                $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions, $webVtt);
+                if ($webVtt !== null) {
+                    $work = $this->outputTempPathProvider->forSource($realPath, 'srt')->log($this->resultHandler, __METHOD__);
+                    if ($work->isFailure()) {
+                        return Result::fileSystemFailure('Could not stage the subtitle')->withCause($work);
+                    }
+                    $workPath = $work->getValue();
+                }
+                $fixed = $this->fixWorkingCopy($realPath, $tempPath, $taskOptions, $webVtt, $workPath);
                 if ($fixed->isFailure()) {
                     return Result::commandFailure('Could not fix the subtitle')->withCause($fixed);
                 }
@@ -474,6 +485,12 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
 
             return Result::successWithObject($reviewReason === null ? $staged : $staged->needingALook($reviewReason));
         } finally {
+            if ($workPath !== null) {
+                if (is_file(WindowsLongPath::forPhp($workPath))) {
+                    @unlink(WindowsLongPath::forPhp($workPath));
+                }
+                $this->outputTempPathProvider->release($workPath);
+            }
             if (!$keepTemp) {
                 if (is_file(WindowsLongPath::forPhp($tempPath))) {
                     @unlink(WindowsLongPath::forPhp($tempPath));
@@ -491,15 +508,16 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      * name, because the copy's name in `.tmp/` carries no language. {@see CueLossGuard} refuses
      * a result that keeps no cue, or less than half of a longer source, here and in the preview.
      *
-     * A WebVTT file is cleaned and fixed as an SRT copy of its cues, which {@see WebVttWriteBack}
-     * writes and the caller writes back as WebVTT, because the cleaner and the fixer read SRT.
+     * A WebVTT file is cleaned and fixed as an SRT copy of its cues at `$workPath`, which
+     * {@see WebVttWriteBack} writes and the caller writes back as WebVTT, because the cleaner and the
+     * fixer read SRT. The caller deletes and releases that copy.
      *
      * @param array<string, mixed> $taskOptions
      * @return Result<array{outcome: SubFixerFileOutcome, cleanedFile: ?SubtitleFile}>
      */
-    private function fixWorkingCopy(string $realPath, string $tempPath, array $taskOptions, ?WebVttWriteBack $webVtt): Result
+    private function fixWorkingCopy(string $realPath, string $tempPath, array $taskOptions, ?WebVttWriteBack $webVtt, ?string $workPath): Result
     {
-        if ($webVtt === null) {
+        if ($webVtt === null || $workPath === null) {
             $copied = $this->fileTransfer->copy($realPath, $tempPath, TransferOptions::labeled('stage-subtitle'))
                 ->log($this->resultHandler, __METHOD__);
             if ($copied->isFailure()) {
@@ -508,23 +526,11 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
 
             return $this->fixCopy($realPath, $tempPath, $taskOptions);
         }
-        $pathResult = $this->outputTempPathProvider->forSource($realPath, 'srt')->log($this->resultHandler, __METHOD__);
-        if ($pathResult->isFailure()) {
-            return Result::fileSystemFailure('Could not stage the subtitle')->withCause($pathResult);
+        if (@file_put_contents(WindowsLongPath::forPhp($workPath), $webVtt->cuesAsSrt()) === false) {
+            return Result::fileSystemFailure("Could not write the working subtitle\n" . LogText::path($workPath))->withCategory(LogChannel::SUBFIXER);
         }
-        $workPath = $pathResult->getValue();
-        try {
-            if (@file_put_contents(WindowsLongPath::forPhp($workPath), $webVtt->cuesAsSrt()) === false) {
-                return Result::fileSystemFailure("Could not write the working subtitle\n" . LogText::path($workPath))->withCategory(LogChannel::SUBFIXER);
-            }
 
-            return $this->fixCopy($realPath, $workPath, $taskOptions);
-        } finally {
-            if (is_file(WindowsLongPath::forPhp($workPath))) {
-                @unlink(WindowsLongPath::forPhp($workPath));
-            }
-            $this->outputTempPathProvider->release($workPath);
-        }
+        return $this->fixCopy($realPath, $workPath, $taskOptions);
     }
 
     /**
@@ -600,7 +606,8 @@ class FixSubtitleFiles extends AbstractBatchProcessor implements ClosingNoteInte
      */
     private function fixHolding(string $realPath, string $source, array $taskOptions, CueHolds $holds, ?WebVttWriteBack $webVtt): Result
     {
-        $preview = $this->fixPreview->fromText($webVtt?->cuesAsSrt() ?? $source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
+        // The preview reads a WebVTT file as this task does, through the SRT copy of its cues.
+        $preview = $this->fixPreview->fromText($source, $realPath, $taskOptions, false, $holds)->log($this->resultHandler, __METHOD__);
         if ($preview->isFailure()) {
             return Result::commandFailure('Could not fix the subtitle')->withCause($preview);
         }
