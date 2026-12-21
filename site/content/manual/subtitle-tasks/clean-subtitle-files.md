@@ -102,7 +102,7 @@ A Sonarr, Radarr, or Bazarr trigger names the video it imported, so the task cle
 
 ### Subtitle Languages to Clean
 
-The patterns are written for English, so the task cleans English, Middle English, and Undetermined subtitles by default. Some releases tag English subtitles `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. `und` covers a subtitle whose name carries no language tag. Left blank, the task cleans every language with the same English patterns, as [The patterns are English](#the-patterns-are-english) explains.
+The patterns are written for English, so the task cleans English and Undetermined subtitles by default. Some releases tag English subtitles `enm`, the code for Middle English, which `en` does not cover, so the default lists `enm` on its own. `und` covers a subtitle whose name carries no language tag. Left blank, the task cleans every language with the same English patterns, as [The patterns are English](#the-patterns-are-english) explains.
 
 ### Advertisements
 

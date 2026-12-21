@@ -273,7 +273,7 @@ class UpdateInstaller
      */
     public function stagingDirectory(): string
     {
-        return PathNormalizer::forDisplay(AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'updates');
+        return PathNormalizer::forDisplay(AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::UPDATES_FOLDER);
     }
 
     /**

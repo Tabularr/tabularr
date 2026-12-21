@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Backup\Recovery;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Json;
 
@@ -25,13 +26,13 @@ use App\Core\Utils\Json;
  */
 final readonly class BackgroundRestore
 {
-    public const string FILE_NAME = 'background-restore.json';
+    public const string FILE_NAME = AppDataRoot::BACKGROUND_RESTORE_FILE;
 
     /** The lock the restore process holds while it runs. */
-    public const string LOCK_NAME = 'background-restore.lock';
+    public const string LOCK_NAME = AppDataRoot::BACKGROUND_RESTORE_LOCK;
 
     /** The lock that makes the look and the start of {@see claim()} one step. */
-    public const string CLAIM_NAME = 'background-restore.claim';
+    public const string CLAIM_NAME = AppDataRoot::BACKGROUND_RESTORE_CLAIM;
 
     public function __construct(private string $runtimeDir) {}
 

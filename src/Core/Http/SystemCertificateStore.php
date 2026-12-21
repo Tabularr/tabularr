@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Http;
 
+use App\Config\AppDataRoot;
 use App\Core\Platform\HostPlatform;
 
 /**
@@ -42,7 +43,7 @@ use App\Core\Platform\HostPlatform;
 final class SystemCertificateStore
 {
     /** The file of trusted roots that `deploy\render-php-ini.ps1` writes beside the ini on Windows. */
-    public const string TRUSTED_ROOTS_FILE = 'trusted-roots.pem';
+    public const string TRUSTED_ROOTS_FILE = AppDataRoot::TRUSTED_ROOTS;
 
     /**
      * How long, in seconds, a cURL handle that is used for many requests keeps the trusted roots it

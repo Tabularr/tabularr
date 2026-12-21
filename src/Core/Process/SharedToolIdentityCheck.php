@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Process;
 
+use App\Config\AppDataRoot;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -32,7 +33,7 @@ use App\Core\Utils\ResultHandler;
 final class SharedToolIdentityCheck implements ToolIdentityCheck
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'tool-identity.json';
+    public const string FILE_NAME = AppDataRoot::TOOL_IDENTITY;
 
     public function __construct(
         private readonly ToolIdentityCheck $check,

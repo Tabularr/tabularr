@@ -631,7 +631,7 @@ final class CoreDefinitions
             // runtime dir alongside the scheduler's and watcher's state, which in legacy
             // mode resolves from the checkout, so a worktree never latches against main.
             ProcessBootLatch::class        => function (): ProcessBootLatch {
-                return new ProcessBootLatch(AppDataRoot::runtimeDir() . '/boot-banner.pid');
+                return new ProcessBootLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::BOOT_BANNER_PID);
             },
             // The idle release reads the web server's memory from the background runner, and the
             // banner's latch is what names the web server's process. On Windows the process table

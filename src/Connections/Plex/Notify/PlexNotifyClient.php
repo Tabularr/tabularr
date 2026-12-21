@@ -279,6 +279,12 @@ final readonly class PlexNotifyClient implements MediaServerNotifyClient
         return true;
     }
 
+    /** Plex lists no file whose name starts with a dot, which every waiting file's name does. */
+    public function listsFilesOfUnmarkedWaitingFolders(Connection $connection, string $baseUrl): ?bool
+    {
+        return false;
+    }
+
     public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
     {
         $sections = $this->plexSectionIndex->sections($connection, $baseUrl, [$from, $to]);

@@ -44,6 +44,36 @@ final class JellyfinFamilyApiClientTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
     }
 
+    /**
+     * A server on Windows is sent a share or a drive-letter path with backslashes, as it spells its
+     * own folders, because Emby for Windows 4.10.3.0 took `//host/share/Show` for no folder it holds
+     * and sent a library scan of its whole library in place of the one title, and dropped no copy
+     * that waited in the title's hidden folder, where `\\host\share\Show` reached that title alone
+     * (lab guest 1625, 2026-12-21). A path of any other system goes as it is.
+     */
+    public function testAWindowsPathIsSentInTheSpellingOfItsServer(): void
+    {
+        $http = $this->createMock(HttpClient::class);
+        $http->expects(self::once())->method('request')->with(
+            'POST',
+            'http://host:8096/Library/Media/Updated',
+            self::anything(),
+            ['Updates' => [
+                ['Path' => '\\\\nas\\media\\Shows\\Edit Show (2021)', 'UpdateType' => 'Modified'],
+                ['Path' => 'D:\\Media\\Shows\\Fresh Show (2022)', 'UpdateType' => 'Modified'],
+                ['Path' => '/srv/media/Shows/Own Show (2023)', 'UpdateType' => 'Modified'],
+            ]],
+            self::anything(),
+        )->willReturn(['body' => '', 'status' => 204, 'error' => '']);
+        $client = new JellyfinFamilyApiClient(self::createStub(LoggerInterface::class), $http);
+
+        self::assertTrue($client->notifyLibraryUpdates('http://host:8096', 'token', [
+            ['path' => '//nas/media/Shows/Edit Show (2021)', 'type' => MediaServerUpdateType::Modified],
+            ['path' => 'D:/Media/Shows/Fresh Show (2022)', 'type' => MediaServerUpdateType::Modified],
+            ['path' => '/srv/media/Shows/Own Show (2023)', 'type' => MediaServerUpdateType::Modified],
+        ])->isSuccess());
+    }
+
     public function testNotifyLibraryUpdatesDoesNotSendAnEmptyBatch(): void
     {
         $http = $this->createMock(HttpClient::class);
@@ -213,6 +243,14 @@ final class JellyfinFamilyApiClientTest extends TestCase
         self::assertSame(60, $this->client('{"LibraryMonitorDelay": 60, "LibraryUpdateDuration": 30}')->getLibraryMonitorDelay('http://host:8096', 'token')->getValue());
         self::assertSame(90, $this->client('{"LibraryMonitorDelaySeconds": 90, "MaxLibraryDatabaseConnections": 5}')->getLibraryMonitorDelay('http://host:8096', 'token')->getValue());
         self::assertTrue($this->client('{"LibraryUpdateDuration": 30}')->getLibraryMonitorDelay('http://host:8096', 'token')->isFailure());
+    }
+
+    /** The system the server runs on is read from `OperatingSystem` of its system information, and an answer without it says nothing. */
+    public function testTheOperatingSystemIsReadFromTheSystemInformation(): void
+    {
+        self::assertSame('Windows', $this->client('{"OperatingSystem": "Windows", "OperatingSystemDisplayName": "Windows 11"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
+        self::assertSame('Linux', $this->client('{"OperatingSystem": " Linux ", "Version": "4.10.3.0"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
+        self::assertSame('', $this->client('{"Version": "4.10.3.0"}')->getOperatingSystem('http://host:8096', 'token')->getValue());
     }
 
     public function testAWellFormedPageCarriesItemsAndTotal(): void

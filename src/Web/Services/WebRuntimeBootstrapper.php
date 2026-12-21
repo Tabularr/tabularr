@@ -134,7 +134,7 @@ class WebRuntimeBootstrapper
         // database while the other workers served pages. A start of the service, an update, and a
         // restore each begin a new launch, which does the work again. A worker that boots while
         // another runs it waits for it to end.
-        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches');
+        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER);
         $launches->once(self::LAUNCH_WORK_LATCH_KEY, fn(): bool => $this->runLaunchWork());
 
         // Orphaned-job reconciliation belongs in beginRequest(), where it throttles
@@ -196,7 +196,7 @@ class WebRuntimeBootstrapper
     {
 
         $version = AppVersion::full();
-        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches');
+        $launches = $this->launches ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER);
         if ($launches->claim(self::STARTED_LATCH_KEY)) {
             $this->eventRecorder->record(
                 EventType::AppStarted,

@@ -48,13 +48,13 @@ final class WorkerBootstrapLog
             return self::windowsDirectory() . DIRECTORY_SEPARATOR . 'worker-' . $jobId . '.log';
         }
 
-        return AppDataRoot::runtimeDir() . '/worker-bootstrap.log';
+        return AppDataRoot::runtimeDir() . '/' . AppDataRoot::WORKER_BOOTSTRAP_LOG;
     }
 
     /** The directory {@see path()} needs on Windows. The caller creates it. */
     public static function windowsDirectory(): string
     {
-        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'task-worker';
+        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::TASK_WORKER_LOGS_FOLDER;
     }
 
     /**

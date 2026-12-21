@@ -42,6 +42,11 @@ final class FakeServerNotifyClient implements MediaServerNotifyClient
         return false;
     }
 
+    public function listsFilesOfUnmarkedWaitingFolders(Connection $connection, string $baseUrl): ?bool
+    {
+        return false;
+    }
+
     public function dropLeftFolder(Connection $connection, string $baseUrl, array $itemIds, string $from, string $to): MediaServerRequests
     {
         return new MediaServerRequests([]);

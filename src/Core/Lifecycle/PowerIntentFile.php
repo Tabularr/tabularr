@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Lifecycle;
 
+use App\Config\AppDataRoot;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -41,7 +42,7 @@ use App\Core\Models\Result;
 final class PowerIntentFile
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'power-intent';
+    public const string FILE_NAME = AppDataRoot::POWER_INTENT;
 
     public function __construct(
         private readonly string $intentPath,

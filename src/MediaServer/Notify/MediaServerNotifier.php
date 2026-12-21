@@ -559,6 +559,51 @@ class MediaServerNotifier
         ], $titlePaths), MediaServerSender::Renumber);
     }
 
+    /**
+     * Each title whose waiting folders got their first `.ignore` file, which a version before that
+     * file left them without, is told once, as a library scan of its folder, never a metadata
+     * refresh, to each server that lists a file of such a folder, so it drops the copy it listed
+     * before the update. Only Emby on Windows lists one, as
+     * {@see MediaServerNotifyClient::listsFilesOfUnmarkedWaitingFolders()} says, so no other server is
+     * sent anything. A server whose answer does not say which system it runs on is named in a notice
+     * and sent nothing. The connection's Scan Requests choice applies as it does to the app's other
+     * changes.
+     *
+     * @param list<string> $titlePaths
+     * @return list<string> The names of the connections sent a library scan.
+     */
+    public function afterWaitingFoldersMarked(array $titlePaths): array
+    {
+        $events = [];
+        foreach (array_unique(array_map(PathNormalizer::normalize(...), $titlePaths)) as $directory) {
+            if ($directory !== '' && !$this->isGone($directory)) {
+                $events[] = ['sourcePath' => $directory, 'directory' => $directory, 'type' => MediaServerUpdateType::Modified];
+            }
+        }
+        if ($events === [] || $this->runOptions->isDryRun()) {
+            return [];
+        }
+        $sent = [];
+        foreach ($this->connectionRegistry->getConnections() as $connection) {
+            if (!$connection->isUsable() || !$connection->scanRequests->includesAppChanges()) {
+                continue;
+            }
+            $lists = $this->notifyClients->forType($connection->type)
+                ?->listsFilesOfUnmarkedWaitingFolders($connection, $this->connectionRegistry->buildConnectionBaseUrl($connection));
+            if ($lists === null && $this->notifyClients->forType($connection->type) !== null) {
+                $this->logger->notice(
+                    LogText::name($connection->name) . ' did not say which system it runs on, so it is sent no library scan of the titles whose waiting folders got their .ignore file.',
+                    LogCategory::forClass(self::class),
+                );
+            }
+            if ($lists === true) {
+                $sent = [...$sent, ...$this->dispatch($events, MediaServerSender::WaitingFolderMarked, onlyConnectionId: $connection->id)];
+            }
+        }
+
+        return $sent;
+    }
+
     /** Whether any media server takes this app's changes to the path. */
     public function takesAppChanges(string $path): bool
     {

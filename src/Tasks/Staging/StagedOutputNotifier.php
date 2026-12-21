@@ -61,14 +61,22 @@ class StagedOutputNotifier
         }
     }
 
-    public function changed(): void
+    /**
+     * Tells every page the number of files waiting now, with the rows that were staged, changed, or
+     * taken out when the caller names them, so an open Staged Files page reads only those rows and
+     * its totals. A change that names no rows has the page read its whole list.
+     *
+     * @param list<int>|null $stagedIds the rows the change is about, or null when they are not known
+     */
+    public function changed(?array $stagedIds = null): void
     {
         $count = $this->stagedOutputs->countWaiting()->log($this->resultHandler, __METHOD__);
         if ($count->isFailure()) {
             return;
         }
 
-        $this->publisher->publishEvent(MercureTopics::tasks(), new StagedOutputsChangedEvent($count->getValue()))
+        $ids = $stagedIds === null ? null : array_values(array_unique($stagedIds));
+        $this->publisher->publishEvent(MercureTopics::tasks(), new StagedOutputsChangedEvent($count->getValue(), $ids))
             ->log($this->resultHandler, __METHOD__);
     }
 }

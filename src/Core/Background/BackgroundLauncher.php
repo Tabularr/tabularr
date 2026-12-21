@@ -51,7 +51,7 @@ class BackgroundLauncher
     public const string SCRIPT_NAME = 'background-runner.php';
 
     /** The runtime subdirectory holding this process's log. */
-    public const string RUNTIME_DIR = 'background';
+    public const string RUNTIME_DIR = AppDataRoot::BACKGROUND_LOGS_FOLDER;
 
     /**
      * The environment variable carrying the lease token the supervisor already claimed, so
@@ -67,7 +67,7 @@ class BackgroundLauncher
     /** The runner's own log, which holds what PHP wrote before Tabularr's log was open. */
     public static function logFile(): string
     {
-        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::RUNTIME_DIR . DIRECTORY_SEPARATOR . 'background-runner.log';
+        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . self::RUNTIME_DIR . DIRECTORY_SEPARATOR . AppDataRoot::BACKGROUND_RUNNER_LOG;
     }
 
     /**

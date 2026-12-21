@@ -248,6 +248,11 @@ slashes, repeated separators collapsed, the trailing one dropped, and a leading 
 UNC root. Duplicates are found after that, case-sensitively, because a remote path is often on
 a Linux machine where two spellings are two folders.
 
+A request that names a folder to a media server sends a drive-letter or UNC path with
+backslashes, through `PathNormalizer::spelledForService()`, and any other path as the mapper gives
+it, because a server on Windows matches a folder only in its own spelling. Emby for Windows 4.10.3.0
+took `//nas/media/Shows/Show` for no folder it holds and scanned its whole library instead.
+
 `ConnectionPathMappingStore` reads and writes the rules by the connection's key, never by the
 integer ID of its `connections` row, which a new database can reassign. The rules are kept in the
 connection's `settings_json`, and its write changes one connection's `path_mappings` in one

@@ -22,7 +22,7 @@ use App\Core\Files\PrivateDataFile;
 final readonly class LibraryEditLock
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'library-edit.lock';
+    public const string FILE_NAME = AppDataRoot::LIBRARY_EDIT_LOCK;
 
     public function __construct(private string $path) {}
 

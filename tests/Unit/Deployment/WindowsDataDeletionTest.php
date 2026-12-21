@@ -4,69 +4,23 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Deployment;
 
-use App\Backup\BackupRunLock;
-use App\Backup\RestoreLock;
 use App\Config\AppDataRoot;
-use App\Config\Deployment\MercureHistoryReset;
-use App\Config\Deployment\PortChangeNotice;
-use App\Core\Database\DatabaseDamageMarker;
-use App\Core\Database\DatabaseEpoch;
-use App\Core\Database\DatabaseOpenedRecord;
-use App\Core\Database\DatabaseRecoveryLock;
-use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\MigrationLock;
-use App\Core\Database\Migration\MigrationRunnerStartClaim;
-use App\Core\Database\Migration\MigrationState;
-use App\Core\Database\NewDatabaseConsent;
-use App\Core\Database\RuntimeDatabase;
-use App\Core\Database\SqliteFileSwap;
-use App\Core\Diagnostics\AppProcessTableCache;
-use App\Core\Diagnostics\DirectorySizeReport;
-use App\Core\Diagnostics\WebTierActivityStamp;
-use App\Core\Files\SilentShares;
-use App\Core\Lifecycle\PowerIntentFile;
-use App\Core\Lifecycle\StopRecord;
-use App\Core\Logging\LogOrigin;
-use App\ImageCache\PosterFetchLane;
-use App\Library\Libraries\Location\MediaLocationMoveJournal;
-use App\Library\Scanner\ScanWalkRecord;
-use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextStore;
-use App\MediaTable\OnlinePresets\OnlinePresetTurn;
-use App\Notifications\NotificationSenderLock;
-use App\Streaming\HlsOutputDuty;
-use App\Tasks\Scripts\ScriptTaskProbeRun;
 use App\Tools\Provisioning\ManagedToolPaths;
 use App\Tools\Provisioning\OcrModelCatalog;
 use App\Tools\Provisioning\OcrModels;
 use App\Tools\Provisioning\ToolPackage;
-use App\Updates\WindowsTrayUpdate;
-use App\Web\PresetBrowser\LibraryDrawTurn;
-use App\Web\Security\ApiTokenFingerprint;
-use App\Web\Security\KnownBrowser;
-use App\Web\Security\LoginFormToken;
-use App\Web\Security\LoopbackRelaySighting;
-use App\Web\Security\PlainHttpVisitorSighting;
-use App\Web\Security\PresetSourceSeal;
-use App\Web\Security\RefusedHostNames;
-use App\Web\Security\UntrustedProxySighting;
-use App\Web\Services\ChangedFolderScanLock;
-use App\Web\Services\CliViewerTurn;
-use App\Web\Setup\AddressCheckCode;
-use App\Web\Setup\WebhookPortMoveLock;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\Process\Process;
 use Tests\Support\Deployment\LocksDataRoots;
-use Tests\Support\ReadsConstants;
 
 /**
  * Deleting all data on Windows deletes what Tabularr stored, also where a link of the data root
  * or of one of its own folders leads, follows no other link, and names what it left.
  *
  * It runs `deploy/windows/installer/delete-data-root.ps1`, which Setup and the uninstaller run,
- * on data roots it makes. It reads the file name of every class under src that keeps a file in the
- * data root, so the check runs it for a changed class that declares one.
+ * on data roots it makes, which hold a file or a folder of every name in the list of the data root's
+ * names, AppDataRoot::NAMES.
  */
-#[ReadsConstants('src', 'FILE_NAME', 'DEFAULT_FILE_NAME', 'DB_FILE_NAME', 'KEY_FILE')]
 final class WindowsDataDeletionTest extends TestCase
 {
     use LocksDataRoots;
@@ -115,32 +69,6 @@ final class WindowsDataDeletionTest extends TestCase
             $this->file($tools . '\\' . basename(ManagedToolPaths::downloadsRoot()) . '\\' . basename($model->download()->package->value) . '-' . $model->download()->sha256 . '.part', 'x');
         }
         $this->file($tools . '\\' . basename(ManagedToolPaths::stagingRoot()) . '\\' . basename(OcrModels::directory()) . '-0a1b2c3d4e5f\\eng.traineddata', 'x');
-
-        self::assertSame([0, ''], $this->delete($root));
-        self::assertDirectoryDoesNotExist($root);
-    }
-
-    /**
-     * The runtime files whose names no `FILE_NAME` constant holds go too: the folder count locks in
-     * the runtime folder and in its shared sets, the scan walk records, the cache of the task
-     * definitions, and the files the service and the tray icons trade an update through.
-     */
-    public function testTheLocksTheRecordsTheCacheAndTheTrayFilesOfTheRuntimeFolderGo(): void
-    {
-        $root = $this->folder('runtime-names') . '\\Tabularr';
-        $this->file($root . '\\config.json', '{}');
-        $runtime = $root . '\\runtime';
-        $token = str_repeat('ab', 16);
-        $tray = $runtime . '\\updates\\' . WindowsTrayUpdate::FOLDER;
-        foreach ([
-            $runtime . '\\folder-count-71.lock', $runtime . '\\shared-sets\\folder-count-246.lock',
-            $runtime . '\\' . ScanWalkRecord::DIRECTORY . '\\4120.json',
-            $runtime . '\\task-definitions-45808be219ed.ser', $runtime . '\\task-definitions-45808be219ed.ser.0a1b2c3d.tmp',
-            $tray . '\\' . WindowsTrayUpdate::REQUEST, $tray . '\\' . WindowsTrayUpdate::REQUEST . '.new',
-            $tray . '\\claim-' . $token . '.txt', $tray . '\\answer-' . $token . '-1-S-1-5-21-1004336348-1177238915-682003330-1001.txt',
-        ] as $path) {
-            $this->file($path, 'x');
-        }
 
         self::assertSame([0, ''], $this->delete($root));
         self::assertDirectoryDoesNotExist($root);
@@ -195,7 +123,6 @@ final class WindowsDataDeletionTest extends TestCase
         }
         // A folder Tabularr unpacked no tool into, and one of the user's own.
         $this->file($root . '\\tools\\mkvtoolnix\\mkvmerge.exe', "mine\n");
-        unlink($root . '\\tools\\mkvtoolnix\\.installed.json');
         $this->file($root . '\\holiday\\2026\\beach.mkv', "mine\n");
 
         [$code, $left] = $this->deleteInItsOwnProcess($root);
@@ -283,7 +210,9 @@ final class WindowsDataDeletionTest extends TestCase
         $victim = $this->filledRoot('planted-victim');
         $before = $this->targetState($victim);
         $planted = [$root . '\\backups', $root . '\\stuff', $root . '\\temp\\4120\\deep', $root . '\\tools\\ffmpeg\\deep', $root . '\\runtime\\php\\opcache', $root . '\\scripts\\shared'];
-        unlink($root . '\\backups\\backup_v0.1.0.1234-beta_20261123_101112.db.gz');
+        foreach (glob($root . '\\backups\\*') ?: [] as $backup) {
+            unlink($backup);
+        }
         rmdir($root . '\\backups');
         array_push($this->junctions, ...$planted);
         $links = implode(', ', array_map(static fn(string $link): string => "'" . $link . "'", $planted));
@@ -349,9 +278,10 @@ final class WindowsDataDeletionTest extends TestCase
             self::assertFileExists($file);
             self::assertStringContainsString($file, $left);
         }
-        foreach (['logs\\app.log', 'backups\\backup_v0.1.0.1234-beta_20261123_101112.db.gz', 'databases\\tabularr.db', 'databases\\runtime.db'] as $gone) {
+        foreach (['logs\\app.log', 'databases\\tabularr.db', 'databases\\runtime.db'] as $gone) {
             self::assertFileDoesNotExist($drive . '\\' . $gone);
         }
+        self::assertSame([], glob($drive . '\\backups\\backup_*'));
         foreach (['cache', 'temp', 'runtime'] as $folder) {
             self::assertDirectoryExists($drive . '\\' . $folder);
             self::assertStringContainsString($root . '\\' . $folder . ' (a link to ' . $drive . '\\' . $folder . ', which Setup did not close, so it was not followed)', $left);
@@ -381,54 +311,6 @@ final class WindowsDataDeletionTest extends TestCase
         self::assertSame(3, $code);
         self::assertStringContainsString($landing, $left);
         self::assertFileExists($landing . '\\runtime.db');
-    }
-
-    /** The log names of the deletion are the ones the app's processes write. */
-    public function testTheDeletionKnowsEveryProcesssLog(): void
-    {
-        preg_match('/\$TabularrLogNames = @\((.*?)\)\n/s', $this->read(self::DELETE_SCRIPT), $names);
-        preg_match_all("/'([a-z_-]+)'/", $names[1] ?? '', $known);
-
-        self::assertSame([], array_values(array_diff(array_map(static fn(string $name): string => basename($name, '.log'), LogOrigin::APPLICATION_NAMES), $known[1])));
-    }
-
-    /**
-     * A class that keeps one file in the data root names it in a `FILE_NAME` or a `KEY_FILE` constant, and the deletion
-     * knows each of those names, so a file a later change adds is not left behind and reported as a file
-     * that Tabularr did not make.
-     */
-    public function testTheDeletionKnowsEveryFileAClassNamesInTheDataRoot(): void
-    {
-        // The kinds a class's own file is kept in: the data root itself, its databases folder, and its runtime folder.
-        $script = $this->read(self::DELETE_SCRIPT);
-        $patterns = [];
-        foreach (['root', 'database', 'runtime'] as $kind) {
-            self::assertSame(1, preg_match("/^    {$kind} = @\{.*?Files = ((?:'[^'\\n]*'(?:\s*\+\s*)?)+)/ms", $script, $files), $kind);
-            preg_match_all("/'([^'\\n]*)'/", $files[1] ?? '', $parts);
-            $patterns[] = '~^(' . implode('', $parts[1]) . ')$~';
-        }
-
-        // A file kept beside the media, never in the data root.
-        $elsewhere = ['.plexmatch'];
-        $unknown = [];
-        $source = dirname(__DIR__, 3) . '/src';
-        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($source, \FilesystemIterator::SKIP_DOTS)) as $file) {
-            if (!$file instanceof \SplFileInfo || $file->getExtension() !== 'php') {
-                continue;
-            }
-            preg_match_all("/const string (?:(?:DEFAULT_|DB_)?FILE_NAME|KEY_FILE) = '([^']+)'/", (string) file_get_contents($file->getPathname()), $names);
-            foreach ($names[1] as $name) {
-                $known = in_array($name, $elsewhere, true);
-                foreach ($patterns as $pattern) {
-                    $known = $known || preg_match($pattern, $name) === 1;
-                }
-                if (!$known) {
-                    $unknown[] = $name . ' (' . $file->getFilename() . ')';
-                }
-            }
-        }
-
-        self::assertSame([], $unknown, 'Add each name to the kind of its folder in $TabularrDataKinds, and one file of it to filledRoot().');
     }
 
     /** A symbolic link to a file stays with the file it names. */
@@ -506,18 +388,16 @@ final class WindowsDataDeletionTest extends TestCase
     public function testTheDeletionKnowsEveryFolderOfTheDataRoot(): void
     {
         $script = $this->read(self::DELETE_SCRIPT);
-        preg_match('/    root = @\{.*?Own = @\{(.*?)\n        \}/s', $script, $own);
-        preg_match_all("/([a-z-]+)'? = '[a-z]+'/", $own[1] ?? '', $folders);
         $entrypoint = $this->read('deploy/docker/entrypoint.sh');
         preg_match("/^KNOWN_DATA_ROOT_CHILDREN='([^']+)'$/m", $entrypoint, $known);
         $expected = array_values(array_diff(explode(' ', $known[1] ?? ''), ['config.json', 'claim-code.txt', '.config', '.local']));
-        $actual = $folders[1];
+        $actual = array_keys(AppDataRoot::NAMES['root']['folders']);
         sort($expected);
         sort($actual);
 
         self::assertSame($expected, $actual);
         self::assertSame(['tasks', 'scripts'], AppDataRoot::HAND_FILLED_FOLDERS);
-        self::assertStringContainsString("tasks = 'empty'; scripts = 'empty'", $script, 'The user fills these by hand, so a file in one is never deleted.');
+        self::assertStringContainsString("'tasks' = 'empty'; 'scripts' = 'empty'", $script, 'The user fills these by hand, so a file in one is never deleted.');
     }
 
     /** Setup and the uninstaller both end in the script, and neither deletes a tree by itself. */
@@ -552,99 +432,178 @@ final class WindowsDataDeletionTest extends TestCase
     }
 
     /**
-     * A data root holding one file of everything Tabularr stores, owned by Administrators.
+     * A data root holding a file or a folder of every name in the list of the data root's names,
+     * AppDataRoot::NAMES, with each part a pattern may leave out both taken and left out and each
+     * choice taken once, and a log of each kind the app writes, all owned by Administrators.
      */
     private function filledRoot(string $name): string
     {
         $root = $this->folder($name) . '\\Tabularr';
-        $hash = str_repeat('a1', 20);
-        $runtime = [
-            'admin-port.json', 'boot-banner.pid', 'boot-error.log', 'migrate.log', 'worker-bootstrap.log', 'embedded-text-extract.log',
-            'notification-worker.log', 'script-task-probe.log', 'restore-report.json', \App\Backup\Recovery\BackgroundRestore::FILE_NAME, \App\Backup\Recovery\BackgroundRestore::LOCK_NAME, \App\Backup\Recovery\BackgroundRestore::CLAIM_NAME, \App\Backup\Recovery\BackgroundRestoreLauncher::LOG_FILE_NAME, 'Caddyfile', 'shutdown-intent', 'refused-start',
-            'supervisor.lock', 'provision-preflight.out', 'provision-preflight.err', PortChangeNotice::FILE_NAME, 'startup-issue.txt',
-            'database-recovery-form', 'database-recovery-code', 'database-recovery-attempts', 'database-recovery-account',
-            PowerIntentFile::FILE_NAME, PowerIntentFile::FILE_NAME . '.tray-4120.tmp', StopRecord::FILE_NAME, MigrationLock::FILE_NAME,
-            MigrationState::FILE_NAME, MigrationRunnerStartClaim::FILE_NAME, DatabaseDamageMarker::FILE_NAME, DatabaseEpoch::FILE_NAME,
-            DatabaseOpenedRecord::FILE_NAME, DatabaseRecoveryLock::FILE_NAME, NewDatabaseConsent::FILE_NAME, DirectorySizeReport::FILE_NAME,
-            AppProcessTableCache::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME, \App\Core\Process\SharedToolIdentityCheck::FILE_NAME . '.4120.0a1b2c3d.tmp', WebTierActivityStamp::FILE_NAME, \App\Core\Diagnostics\RunnerReleaseRequest::FILE_NAME, \App\Core\Background\RunnerStartupWait::FILE_NAME, \App\Tasks\Execution\BackgroundTaskTurns::FILE_NAME, KnownBrowser::KEY_FILE, LoginFormToken::KEY_FILE, ApiTokenFingerprint::KEY_FILE,
-            AddressCheckCode::KEY_FILE, \App\Web\Security\DownloadTicket::KEY_FILE, \App\Web\Setup\UnconfirmedWebhookSaves::FILE_NAME, PresetSourceSeal::KEY_FILE, OnlinePresetTurn::FILE_NAME, LoopbackRelaySighting::FILE_NAME, PlainHttpVisitorSighting::FILE_NAME, RefusedHostNames::FILE_NAME,
-            UntrustedProxySighting::FILE_NAME, ChangedFolderScanLock::FILE_NAME, WebhookPortMoveLock::FILE_NAME, CliViewerTurn::FILE_NAME, NotificationSenderLock::FILE_NAME,
-            MediaLocationMoveJournal::FILE_NAME, ScriptTaskProbeRun::LOCK_FILE, ScriptTaskProbeRun::REQUEST_FILE, \App\Core\Net\ThisMachineNamesFile::FILE_NAME,
-            'detached-spawn-0123456789abcdef.ps1', 'background\\background-runner.log', 'task-worker\\worker-12.log',
-            \App\MediaProcessing\Subtitles\Waveform\WaveformReadLauncher::LOG_FILE, \App\MediaProcessing\Subtitles\Waveform\WaveformReadLock::FOLDER . '\\9-1.lock',
-            \App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests::FOLDER . '\\.lock', \App\MediaProcessing\Subtitles\Waveform\WaveformReadRequests::FOLDER . '\\9.json',
-            'live\\job-12.log', 'live\\job-12.log.1', 'live\\job-12.watch', 'live\\job-12.children.log', 'launch-latches\\' . $hash,
-            'pacing\\' . $hash . '.lock', SilentShares::DIRECTORY . '\\' . $hash . '.json', 'php\\php.ini', 'sessions\\sess_0bd38c9486e76d29b9e3eefa076dc35c',
-            'php\\' . \App\Core\Http\SystemCertificateStore::TRUSTED_ROOTS_FILE, 'php\\' . \App\Core\Http\SystemCertificateStore::TRUSTED_ROOTS_FILE . '.0a1b2c3d.tmp',
-            'startup\\startup-issue.txt', 'startup\\served', 'startup\\served.4120.tmp',
-            'subtitle-received\\' . str_repeat('ab', 16) . '\\' . str_repeat('cd', 16) . '.json',
-            'subtitle-received\\' . str_repeat('ab', 16) . '\\.tmp\\upload-' . str_repeat('cd', 16) . '-0000.upload',
-            EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\manifest.json', EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\.lock',
-            EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\2.srt', 'updates\\Tabularr-0.1.1.4-beta-setup.exe', 'updates\\setup.log',
-            'updates\\setup-outcome-0.1.0.4-beta.txt', 'caddy\\mercure.db', 'caddy\\autosave.json', 'caddy\\instance.uuid',
-            'caddy\\last_clean.json', 'caddy\\locks\\storage_clean.lock', 'hls\\12-abc\\seg_00001.ts', 'hls\\12-abc\\' . HlsOutputDuty::LIMIT_FILE,
-            basename(AppDataRoot::mercureHistoryPath()), MercureHistoryReset::EARLIER_NOTE_NAME,
-            BackupRunLock::FILE_NAME, RestoreLock::FILE_NAME, PosterFetchLane::FILE_NAME, LibraryDrawTurn::FILE_NAME,
-            \App\Library\Libraries\LibraryEditLock::FILE_NAME,
-            'title-sorts\\' . md5('sort') . '.values', 'title-sorts\\' . md5('ticket') . '.ended', 'title-sorts\\lane.lock',
-            'media-server-owed\\4120-0123456789abcdef.ledger', 'nfo-reads-owed\\4120-0123456789abcdef.ledger',
-            'watch-history-owed\\4120-0123456789abcdef.ledger', \App\Library\Artwork\PosterSavesOwed::FOLDER . '\\4120-0123456789abcdef.ledger',
-            'series-writers\\4120-0123456789abcdef.claim',
-            'series-writers\\4120-0123456789abcdef.claim.lock', 'series-writers\\claims.lock',
-            \App\Web\Security\DownloadTicket::USED_DIRECTORY . '\\1796275918.' . str_repeat('ab', 16),
-            AddressCheckCode::RECEIPT_DIR . '\\1796275918.' . str_repeat('cd', 16),
-            EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\t2.ass', EmbeddedTextStore::DIRECTORY_NAME . '\\12-345-678\\t2.ass.styling',
-            \App\Web\PlexProvider\PlexProviderHostAddresses::FILE_NAME, \App\MetadataProvider\MetadataProviderRateLimiters::TURN_FOLDER . '\\themoviedb.turn',
-        ];
-        $databases = [];
-        foreach ([MainDatabase::DEFAULT_FILE_NAME, RuntimeDatabase::DB_FILE_NAME] as $database) {
-            array_push($databases, $database, $database . '-wal', $database . '-shm', $database . '.lock');
-        }
-        foreach ([
-            SqliteFileSwap::APPLY_LOCK_SUFFIX, SqliteFileSwap::JOURNAL_SUFFIX, SqliteFileSwap::LANDED_LOCK_SUFFIX, SqliteFileSwap::STAGING_LOCK_SUFFIX, SqliteFileSwap::PENDING_SUFFIX,
-            SqliteFileSwap::PENDING_REPORT_SUFFIX, SqliteFileSwap::APPLICABLE_REPORT_SUFFIX,
-            SqliteFileSwap::SET_ASIDE_INFIX . '20261123-101112-2-wal', '.swap-0123456789ab', SqliteFileSwap::STAGING_INFIX . '0123456789ab' . SqliteFileSwap::STAGING_SUFFIX,
-        ] as $suffix) {
-            $databases[] = MainDatabase::DEFAULT_FILE_NAME . $suffix;
-        }
-        foreach ([
-            'config.json', 'config.json.lock', 'config.restored-from-backup.json', 'claim-code.txt', '.write-probe-4120-0123456789ab',
-            \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME, \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME . '.lock',
-            \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME . '.4120.tmp', \App\Library\Services\LibrariesAndConnectionsStart::KEPT_ASIDE_FILE,
-            'backups\\backup_v0.1.0.1234-beta_20261123_101112.db.gz',
-            'library-lists\\library-list-20261123-101112\\export.json', 'library-lists\\library-list-20261123-101112\\tabularr-titles-2026-11-23.csv',
-            'library-lists\\library-list-20261123-101112\\tabularr-files-2026-11-23.csv.gz', 'library-lists\\library-list-20261123-101112\\radarr-list.json',
-            'watch-history\\watch-history-20261124-101112-2\\manifest.json', 'watch-history\\watch-history-20261124-101112-2\\marks.jsonl.gz',
-            'watch-history\\watch-history-20261124-101112-2\\preview.json', 'watch-history\\written-0123456789abcdef.jsonl',
-            'exports\\media-table-12.csv', 'cache\\artwork\\v3_12_poster.cache', 'cache\\artwork\\person_12.miss', 'cache\\icons\\plex.cache', 'cache\\online-presets.json',
-            'cache\\icons\\host_cdn.example.net.probe', 'cache\\icons\\host_cdn.example.net.probing', 'cache\\icons\\host_cdn.example.net.up',
-            'cache\\icons\\undelivered.marker',
-            'temp\\4120\\command-0123456789abcdef.out', 'temp\\4120\\mediainfo-read-1.json', 'temp\\mediainfo-workers-6a1b2c.123\\worker_1_input.json',
-            'temp\\scan-enrich-lanes-4711.6a1b2c.123\\lane_plex_scope.json', 'temp\\.Show - S01E01_track2_[eng].srt',
-            'transcode\\hls\\12-abc\\playlist.m3u8', 'transcode\\hls\\12-abc\\seg_00001.ts', 'transcode\\hls\\12-abc\\.hls.lock',
-            'support\\support-export_v0.1.0.1234-beta_20261123_101112.db.gz', 'support\\support-logs_v0.1.0.1234-beta_20261123_101112.log.gz',
-            'tools\\ffmpeg\\.installed.json', 'tools\\ffmpeg\\bin\\ffmpeg.exe', 'tools\\mkvtoolnix\\.installed.json', 'tools\\.staging\\ffmpeg-12ab\\ffmpeg.zip',
-            'tools\\.downloads\\.lock', 'tools\\.downloads\\ffmpeg-' . str_repeat('a1', 32) . '.part', 'tools\\.downloads\\speech_language_model-' . str_repeat('b2', 32) . '.tar.bz2',
-            'logs\\tabularr.out.log', 'logs\\tabularr.1.out.log', 'logs\\tabularr.wrapper.log', 'logs\\tabularr.server.err.log.1',
-            ...array_map(static fn(string $file): string => 'databases\\' . $file, $databases),
-            ...array_map(static fn(string $file): string => 'runtime\\' . $file, $runtime),
-        ] as $file) {
-            $this->file($root . '\\' . $file, "tabularr\n");
-        }
+        $this->fillKind($root, 'root', []);
+        $this->file($root . '\\' . AppDataRoot::name(AppDataRoot::WRITE_PROBE, '4120-0123456789ab'), '');
         $this->file($root . '\\config.json', "{}\n");
-        $this->file($root . '\\' . \App\Config\Writing\LibrariesAndConnectionsCopy::FILE_NAME, "{\"format\": 1, \"connections\": {}, \"libraries\": []}\n");
+        $this->file($root . '\\' . AppDataRoot::LIBRARIES_AND_CONNECTIONS_FILE, "{\"format\": 1, \"connections\": {}, \"libraries\": []}\n");
         $this->file($root . '\\logs\\app.log', self::LOG_LINE);
         $this->file($root . '\\logs\\app.log.20261123-101112.gz', (string) gzencode(self::LOG_LINE));
         $this->file($root . '\\logs\\check-for-updates.log.20261123-101112', self::LOG_LINE);
         $this->file($root . '\\logs\\fix-subtitle-files.log', "[DEBUG] 2026-11-23 10:00:00.000 +00:00: [FixSubtitleFiles] started\n");
         $this->file($root . '\\logs\\database_errors.log', '');
         $this->file($root . '\\logs\\install.log', "**********************\nHost Application: powershell.exe -File post-install.ps1\n");
-        foreach ([...AppDataRoot::HAND_FILLED_FOLDERS] as $folder) {
-            mkdir($root . '\\' . $folder);
+        foreach (AppDataRoot::RETIRED_LOGS as $log) {
+            $this->file($root . '\\logs\\' . $log, self::LOG_LINE);
+        }
+        foreach (['tabularr.out.log', 'tabularr.1.out.log', 'tabularr.wrapper.log', 'tabularr.server.err.log.1'] as $log) {
+            $this->file($root . '\\logs\\' . $log, "tabularr\n");
         }
         $this->ps("& icacls.exe '{$root}' /setowner '*S-1-5-32-544' /T /L /C /Q | Out-Null; 'ok'");
 
         return $root;
+    }
+
+    /**
+     * Writes a file of every name a kind of folder holds and a folder of every folder it holds, and
+     * fills those in turn. A kind that is already being filled further up is left empty, so a tree
+     * of unpacked files ends.
+     *
+     * @param list<string> $above the kinds being filled further up
+     */
+    private function fillKind(string $folder, string $kind, array $above): void
+    {
+        $rule = AppDataRoot::NAMES[$kind];
+        if (!is_dir($folder)) {
+            mkdir($folder, 0777, true);
+        }
+        $files = [];
+        foreach ($rule['files'] ?? [] as $pattern) {
+            array_push($files, ...self::samples($pattern));
+        }
+        foreach ($rule['siblings'] ?? [] as $sibling) {
+            foreach (self::samples($sibling) as $ending) {
+                $files[] = ($files[0] ?? '') . $ending;
+            }
+        }
+        // A tree of unpacked files names a file and a folder by the same pattern, so the folder keeps the name.
+        $folders = [];
+        foreach (array_keys($rule['folders'] ?? []) as $pattern) {
+            array_push($folders, ...self::samples($pattern));
+        }
+        foreach (array_unique($files) as $file) {
+            $this->file($folder . '\\' . $file . (in_array($file, $folders, true) ? '.file' : ''), "tabularr\n");
+        }
+        if (isset($rule['record'])) {
+            $this->file($folder . '\\' . $rule['record'], '{}');
+        }
+        if (in_array($kind, $above, true)) {
+            return;
+        }
+        foreach ($rule['folders'] ?? [] as $pattern => $folderKind) {
+            foreach (self::samples($pattern) as $sample) {
+                $this->fillKind($folder . '\\' . $sample, $folderKind, [...$above, $kind]);
+            }
+        }
+    }
+
+    /**
+     * Names a pattern of AppDataRoot::NAMES gives: one that leaves every optional part out and takes
+     * the first choice, and one for each further choice that takes every optional part.
+     *
+     * @return list<string>
+     */
+    private static function samples(string $pattern): array
+    {
+        // No group has more choices than the pattern has bars, so this many variants take each choice once.
+        $most = substr_count($pattern, '|') + 1;
+        $names = [];
+        for ($variant = 0; $variant <= $most; $variant++) {
+            $names[] = self::sample($pattern, $variant);
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /** The name a pattern gives in one variant, see {@see samples()}. */
+    private static function sample(string $pattern, int $variant): string
+    {
+        $values = [
+            'number' => '4120', 'number:8' => '20261123', 'number:6' => '101112', 'number:1-12' => '1796275918', 'number:1-3' => '2',
+            'hex' => 'ab12', 'name' => '12-abc', 'word' => 'ffmpeg', 'word_' => 'eng', 'numbers' => '2026-11-23', 'any' => 'unpacked',
+            'alnum' => 'srt', 'alnumdash' => 'themoviedb', 'alnumdots' => 'a1.b2', 'hexdots' => '6a1b2c.123', 'lower' => 'save',
+            'lowerunder' => 'plex_scope', 'lowernum' => 'bin', 'lowernumdots' => 'tar.xz', 'version' => '0.1.0.1234-beta',
+            'session' => '0bd38c9486e76d29b9e3eefa076dc35c',
+        ];
+        $name = '';
+        // For each group that is open, whether its text is left out, which of its choices is read, and which one is taken.
+        $skip = [];
+        $choice = [];
+        $take = [];
+        $length = strlen($pattern);
+        for ($at = 0; $at < $length; $at++) {
+            $character = $pattern[$at];
+            $skipping = in_array(true, $skip, true);
+            if ($character === '\\') {
+                $name .= $skipping ? '' : $pattern[++$at];
+            } elseif ($character === '{') {
+                $close = (int) strpos($pattern, '}', $at);
+                $part = substr($pattern, $at + 1, $close - $at - 1);
+                $at = $close;
+                if (!$skipping) {
+                    $name .= $values[$part] ?? (str_starts_with($part, 'hex:') ? str_repeat('a1', intdiv((int) substr($part, 4), 2)) : $part);
+                }
+            } elseif ($character === '[' || $character === '(') {
+                $count = substr_count(self::groupAt($pattern, $at + 1), '|') + 1;
+                $take[] = max(0, $variant - 1) % $count;
+                $choice[] = 0;
+                $skip[] = ($character === '[' && $variant === 0) || end($take) !== 0;
+            } elseif ($character === ']' || $character === ')') {
+                array_pop($skip);
+                array_pop($choice);
+                array_pop($take);
+            } elseif ($character === '|' && $skip !== []) {
+                $top = count($skip) - 1;
+                $choice[$top]++;
+                $skip[$top] = $choice[$top] !== $take[$top];
+            } elseif (!$skipping) {
+                $name .= $character;
+            }
+        }
+
+        return $name;
+    }
+
+    /** The text of the group that holds a place in a pattern, without the groups inside it. */
+    private static function groupAt(string $pattern, int $at): string
+    {
+        $depth = 0;
+        $start = $at;
+        while ($start > 0) {
+            $character = $pattern[$start - 1];
+            if ($character === ')' || $character === ']') {
+                $depth++;
+            } elseif ($character === '(' || $character === '[') {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+            }
+            $start--;
+        }
+        $text = '';
+        $depth = 0;
+        for ($i = $start; $i < strlen($pattern); $i++) {
+            $character = $pattern[$i];
+            if ($character === '(' || $character === '[') {
+                $depth++;
+            } elseif ($character === ')' || $character === ']') {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+            } elseif ($depth === 0) {
+                $text .= $character;
+            }
+        }
+
+        return $text;
     }
 
     private function file(string $path, string $contents): void

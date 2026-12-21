@@ -17,6 +17,7 @@ covers:
   - web/assets/js/app/folder-task-totals.js
   - web/assets/js/app/title-lanes.js
   - web/assets/css/app/row-status.css
+  - src/Web/Presenters/ListRowsRead.php
 ---
 
 # Live Row Updates
@@ -313,6 +314,31 @@ every 2 s while a run's events arrive, asks for the folder rows each block adds,
 that still works again each time live updates open, so an end the page missed reaches the folders. A run
 over `SettingsRegistry::FOLDER_TASK_TOTAL_MAX_JOB_FILES`, 20,000 files, shows no totals. A card shortens the
 task's name and never the count.
+
+## Lists the server draws
+
+A list the server draws as HTML, such as Staged Files, has no grid to fetch rows into, so a
+message that names the rows it is about has the page read only those rows, in a read of the same
+partial that sends the IDs of the rows the page holds. The server draws in full each named row and
+each row the page does not hold, and stands in for every other row, as
+[MERCURE_HTMX.md](MERCURE_HTMX.md) says of `data-morph-same`, so the page keeps the rows it has
+and puts each drawn row where the person's search, filter, and sort place it.
+
+- `StagedOutputNotifier::changed()` takes the IDs of the staged rows a run staged, changed, or
+  took out, and `staged.outputs.changed` carries them in `ids`. Staging, Reject, Accept, Return to
+  Staged Files, and an edited copy name their rows, and a run that ended with an install left
+  unfinished names none.
+- `mercure.js` gathers the IDs of the messages it holds back into the one event it raises. A message
+  that names no rows, and a tab that was hidden, make the event name none.
+- `staged-files.js` sends the gathered IDs as `changed` and the page's rows as `shown` with a read
+  that a message caused. A filter, a page, a page size, a sort, the connection's return, an answer
+  that stood in for a row the page lacks, a message that named no rows, and messages that named
+  more rows than the page shows each read the whole list. `ListRowsRead` decides which rows the
+  answer draws, and `StagedOutputRepository::waitingPageIds()` reads the page by ID, so only the
+  drawn rows are decoded and checked on disk.
+
+The other lists a live message reads again, such as the settings lists and Metadata Matches, read
+their whole list, because their messages name no rows and come seldom.
 
 ## Scan This Path
 

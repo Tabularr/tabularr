@@ -107,7 +107,7 @@ final class DirectoryValidator
         ?ConfiguredMounts                           $configuredMounts = null,
     ) {
         $this->pathAnswerProbe = $pathAnswerProbe ?? PathAnswerProbeFactory::forThisMachine();
-        $this->launchLatch = $launchLatch ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches');
+        $this->launchLatch = $launchLatch ?? new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER);
         $this->configuredMounts = $configuredMounts ?? new ConfiguredMounts();
     }
 

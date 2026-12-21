@@ -79,7 +79,19 @@ agent sets `TABULARR_DATA_DIR` to it as well.
                      and .downloads, what an install that stopped leaves for the next
 ```
 
-The container depends on this list. A PUID/PGID remap walks the data root's own directories
+`AppDataRoot::NAMES` holds every file and folder name Tabularr writes in the data root, by the
+kind of folder it is written in, each a name or a pattern such as `folder-count-{number}.lock`.
+Every writer takes its name from a constant of `AppDataRoot`, and `AppDataRoot::name()` fills a
+pattern's parts. The Windows uninstaller deletes the data from the same list, which
+`php tools/data-root-names.php` writes into `deploy/windows/installer/delete-data-root.ps1`, so a
+writer with a name of its own would leave its file behind. `DataRootNamesTest` fails for a path in the
+data root built from a name that no constant of `AppDataRoot` holds and for a script the tool did not
+write last, and `WindowsDataDeletionTest`
+fills a data root with every name of the list and deletes it. A new name goes into the list with its
+writer, and the tool is run again. On Linux and on a Mac nothing deletes the data root by itself, and
+the command a removal names deletes the whole folder.
+
+The container depends on the layout above. A PUID/PGID remap walks the data root's own directories
 and treats anything else at the top level as possibly somebody's media, taking it over only
 while it is small and otherwise leaving it alone with a log line. The names are mirrored in
 `deploy/docker/entrypoint.sh`'s `KNOWN_DATA_ROOT_CHILDREN`, and

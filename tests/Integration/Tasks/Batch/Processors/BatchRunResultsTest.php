@@ -10,7 +10,6 @@ use App\Config\Cli\RunOptions;
 use App\Config\Config;
 use App\Config\Model\LibraryPath;
 use App\Config\Registry\LibraryRegistry;
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRegistry;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\Migration\MigrationLock;
@@ -517,15 +516,15 @@ final class BatchRunResultsTest extends TestCase
     }
 
     /**
-     * A run in one batch of every file hands each file's result to the run a few hundred files
-     * at a time while the batch works, so its rows are written as it goes and the batch holds
-     * the result of no file it handed off, and it gives the rows and the job row a run in
-     * batches of one file gives.
+     * A run in a batch of many files hands each file's result to the run before the next file
+     * starts, whatever its batch mode, so its rows are written as it goes, a run that is stopped
+     * keeps the result of every file it finished, and the batch holds the result of no file it
+     * handed off. It gives the rows and the job row a run in batches of one file gives.
      */
-    public function testAnAllRunHandsEachFilesResultToTheRunAsItGoes(): void
+    #[DataProvider('batchesOfManyFiles')]
+    public function testARunHandsEachFilesResultToTheRunAsItEnds(string $mode): void
     {
-        $every = SettingsRegistry::TASK_HAND_OFF_EVERY_FILES;
-        $count = 2 * $every + 7;
+        $count = 23;
         for ($episode = 1; $episode <= $count; $episode++) {
             $file = sprintf('%s/Many (2020)/Season 01/Many - S01E%04d.mkv', $this->shows, $episode);
             if (!is_dir(dirname($file))) {
@@ -542,21 +541,28 @@ final class BatchRunResultsTest extends TestCase
         };
         $options = ['directories' => [$this->shows], 'check_file_use' => false, 'ask_connections_to_rescan' => false];
         try {
-            $all = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::ALL] + $options, false);
+            $many = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => $mode] + $options, false);
         } finally {
             RunResultsTask::$onItem = null;
         }
         $single = $this->runOnce(RunResultsFileTask::class, SearchMode::FILESYSTEM, ['batch_mode' => BatchMode::SINGLE] + $options, false);
 
-        $batches = $all['batches'];
-        self::assertIsArray($batches);
-        self::assertCount(1, $batches, 'The run works in one batch.');
         self::assertGreaterThan($count, count($written), 'Each file was worked on.');
-        self::assertGreaterThanOrEqual(2 * $every, max([0, ...$written]), 'The files handed off are written while the batch works.');
-        self::assertLessThanOrEqual($every, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
-        self::assertSame($single['rows'], $all['rows']);
-        self::assertSame($single['job'], $all['job']);
-        self::assertSame($single['counts'], $all['counts']);
+        foreach ($written as $index => $rows) {
+            self::assertSame($index, $rows, 'Every file before this one has its row written when this one starts.');
+        }
+        self::assertLessThanOrEqual(1, max([0, ...$held]), 'The batch holds the result of no file it handed off.');
+        self::assertSame($single['rows'], $many['rows']);
+        self::assertSame($single['job'], $many['job']);
+        self::assertSame($single['counts'], $many['counts']);
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function batchesOfManyFiles(): iterable
+    {
+        yield 'every file' => [BatchMode::ALL];
+        yield 'a season' => [BatchMode::SEASON];
+        yield 'a title' => [BatchMode::TITLE];
     }
 
     /** @return iterable<string, array{class-string<RunResultsTask>, string}> */
@@ -1184,7 +1190,8 @@ final class RunResultsNarrowingTask extends RunResultsTask implements NarrowsFou
             $this->folders[dirname($file)] = true;
         }
 
-        return array_values(array_filter($files, static fn(string $file): bool => !str_contains($file, 'E02')));
+        // A notes file is one the task takes after every other file, so it never takes it twice.
+        return array_values(array_filter($files, static fn(string $file): bool => !str_contains($file, 'E02') && basename($file) !== 'notes.txt'));
     }
 
     public function filesAfterNarrowing(): array

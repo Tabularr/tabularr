@@ -879,7 +879,7 @@ class WebKernel
             // writes the refusal in its place, once per launch.
             $renamedDatabase = $this->renamedDatabaseRefusal();
             if ($renamedDatabase !== null) {
-                if ((new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches'))->claim('database-file-renamed')) {
+                if ((new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER))->claim('database-file-renamed')) {
                     \App\Core\Logging\BootError::log($renamedDatabase, $scriptName);
                 }
 
@@ -975,7 +975,7 @@ class WebKernel
         if (!$this->resolve($container, \App\Web\Security\SignInWithoutAccount::class)->holds()) {
             return;
         }
-        if (!(new LaunchLatch(AppDataRoot::runtimeDir() . '/launch-latches'))->claim(\App\Web\Security\SignInWithoutAccount::LAUNCH_LATCH_KEY)) {
+        if (!(new LaunchLatch(AppDataRoot::runtimeDir() . '/' . AppDataRoot::LAUNCH_LATCHES_FOLDER))->claim(\App\Web\Security\SignInWithoutAccount::LAUNCH_LATCH_KEY)) {
             return;
         }
         \App\Core\Logging\BootError::logBlock(
@@ -2232,7 +2232,7 @@ class WebKernel
             $candidates[] = $normalizedConfigured;
         }
 
-        $runtimeSessionsPath = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'sessions';
+        $runtimeSessionsPath = AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::SESSIONS_FOLDER;
         $candidates[] = $runtimeSessionsPath;
 
         $tempPath = rtrim((string) sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'scripts-sessions';

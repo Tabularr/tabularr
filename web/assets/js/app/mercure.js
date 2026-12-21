@@ -582,12 +582,13 @@ const STAGED_CHANGE_HOLD_MS = 500;
 let lastInteractionAt = -Infinity;
 
 /**
- * What the last message about Staged Files said that no event has passed on yet, the time the last
- * event was raised, and the timer that raises the next one.
+ * What the last message about Staged Files said that no event has passed on yet, the rows every
+ * message since the last event named, whether one of them named none or the tab was hidden, the
+ * time the last event was raised, and the timer that raises the next one.
  *
- * @type {{detail: Record<string, unknown>|null, at: number, timer: number|null}}
+ * @type {{detail: Record<string, unknown>|null, ids: Set<number>, whole: boolean, at: number, timer: number|null}}
  */
-const stagedChange = {detail: null, at: -Infinity, timer: null};
+const stagedChange = {detail: null, ids: new Set(), whole: false, at: -Infinity, timer: null};
 
 /**
  * Raises `staged-outputs-changed` for a message that the number of files waiting in Staged Files
@@ -596,14 +597,27 @@ const stagedChange = {detail: null, at: -Infinity, timer: null};
  * message is passed on at once, the next ones wait for the second to be over, and the last one is
  * passed on when the messages stop, so the page shows each count within a second and never keeps
  * a list as it was while a long fast run goes on. While the person scrolls or types, a message
- * waits until half a second after their last wheel turn, scroll, or key, because drawing a list
- * of 500 rows then held up a wheel turn or a letter by a few hundred milliseconds. A hidden tab,
+ * waits until half a second after their last wheel turn, scroll, or key, because a read that lands
+ * between two of them holds up the next by 30 to 50 milliseconds, even when it draws only the rows
+ * that changed. A hidden tab,
  * which nobody sees, passes nothing on until it is shown, and then passes on the last message at once.
  *
- * @param {Record<string, unknown>} detail the message, with the number of files waiting
+ * The event names in `ids` every row the messages it passes on named, so the page reads only those
+ * rows. It names none when one of the messages named none, or when the tab was hidden, so the page
+ * reads its whole list then.
+ *
+ * @param {Record<string, unknown>} detail the message, with the number of files waiting and the rows it named
  */
 function passOnStagedChange(detail) {
     stagedChange.detail = detail;
+    if (Array.isArray(detail.ids)) {
+        detail.ids.forEach((id) => stagedChange.ids.add(Number(id)));
+    } else {
+        stagedChange.whole = true;
+    }
+    if (document.hidden) {
+        stagedChange.whole = true;
+    }
     if (stagedChange.timer !== null || document.hidden) {
         return;
     }
@@ -636,9 +650,14 @@ function raiseStagedChange() {
     if (detail === null || document.hidden) {
         return;
     }
+    const rest = {...detail};
+    delete rest.ids;
+    const ids = stagedChange.whole ? undefined : [...stagedChange.ids].sort((a, b) => a - b);
     stagedChange.detail = null;
+    stagedChange.ids = new Set();
+    stagedChange.whole = false;
     stagedChange.at = Date.now();
-    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail}));
+    document.body.dispatchEvent(new CustomEvent("staged-outputs-changed", {bubbles: true, detail: ids === undefined ? rest : {...rest, ids}}));
 }
 
 /** Forgets what waits, for a page whose listeners start again. */
@@ -647,6 +666,8 @@ function resetStagedChange() {
         window.clearTimeout(stagedChange.timer);
     }
     stagedChange.detail = null;
+    stagedChange.ids = new Set();
+    stagedChange.whole = false;
     stagedChange.at = -Infinity;
     stagedChange.timer = null;
     lastInteractionAt = -Infinity;

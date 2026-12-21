@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 
@@ -21,7 +22,7 @@ use App\Core\Utils\PathNormalizer;
 final readonly class DatabaseDamageMarker
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'database-damage.json';
+    public const string FILE_NAME = AppDataRoot::DATABASE_DAMAGE;
 
     public function __construct(private string $path) {}
 

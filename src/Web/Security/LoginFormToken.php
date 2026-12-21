@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
 use App\Web\Http\Request;
 
 /**
@@ -25,7 +26,7 @@ class LoginFormToken
     public const string COOKIE = 'tabularr_login_form';
 
     /** The file name of the signing key under the runtime directory. */
-    public const string KEY_FILE = 'login-form.key';
+    public const string KEY_FILE = AppDataRoot::LOGIN_FORM_KEY;
 
     private readonly RuntimeKeyFile $keyFile;
 

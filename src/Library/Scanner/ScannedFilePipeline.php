@@ -32,6 +32,7 @@ use App\Core\Utils\SettingsPath;
 use App\Library\Cleanup\BulkDeletionAssessment;
 use App\Library\Cleanup\MissingFilesConfirmation;
 use App\Library\Cleanup\MissingFilesGuard;
+use App\Library\Cleanup\MissingFilesMarkedInTurns;
 use App\Library\Cleanup\RegenerableFileDataCleaner;
 use App\Library\Exclusions\ScanExclusionPolicy;
 use App\Library\Exclusions\ScanExclusionPolicyFactory;
@@ -200,6 +201,7 @@ class ScannedFilePipeline
         private readonly EdgeHashFillPassFactory    $edgeHashFillPassFactory,
         private readonly TitleMakingFileRule        $titleMakingFileRule,
         private readonly UntitledFileAdopter        $untitledFileAdopter,
+        private readonly MissingFilesMarkedInTurns  $markedInTurns,
         private readonly ?MediaFileReleaseRepository $mediaFileReleaseRepository = null,
         ?VolumeSettleWait $volumeSettleWait = null,
         private readonly ?NfoWalkFactory $nfoWalkFactory = null,
@@ -2886,12 +2888,13 @@ class ScannedFilePipeline
                 }
             }
 
-            // The soft-delete and the scoped regenerable purge run inside one write transaction.
-            // Both are uncounted and the purge walks the cleanup scope, so the line names the
-            // step rather than sitting on the last confirmation count.
+            // The soft-delete and the scoped regenerable purge run a piece of folders at a time, each
+            // transaction a few pieces, with the lock free between two of them. Both are uncounted
+            // and the purge walks the cleanup scope, so the line names the step rather than sitting
+            // on the last confirmation count.
             $this->progress->note('cleaning up removed files');
 
-            $missingCount = $this->mediaWriteTransaction->run(function () use ($missingPaths, $purgeDirectories, $cleanupFiles, $judgment, $start, $read, &$unmeasured, &$unsettled): Result {
+            $marked = $this->markedInTurns->markAndPurge($missingPaths, $purgeDirectories, $cleanupFiles, function () use ($missingPaths, $judgment, $start, $read, &$unmeasured, &$unsettled): Result {
                 $unmeasured = null;
                 $unsettled = null;
                 if ($judgment !== null) {
@@ -2904,43 +2907,13 @@ class ScannedFilePipeline
                     if ($now->getValue()->trips()) {
                         $unsettled = $now->getValue();
 
-                        return Result::successWithInt(0);
+                        return Result::successWithString('', 'The scan judges its gone files again.', LogLevel::Debug);
                     }
                 }
                 $markedAt = $this->missingFilesGuard->beginMarking($start, count($missingPaths), $judgment, $read);
                 $this->resultHandler->log($markedAt, __METHOD__);
-                if ($markedAt->isFailure()) {
-                    return $markedAt;
-                }
-                $missingCount = $this->liveFileSnapshotRepository->markMissingLivePathsDeleted(
-                    $missingPaths,
-                    $markedAt->getValue(),
-                );
-                $this->resultHandler->log($missingCount, __METHOD__);
-                if ($missingCount->isFailure()) {
-                    return $missingCount;
-                }
-                // The purge takes the MediaInfo of these files, and one that another file of its item
-                // replaced keeps a copy, as a file that changed at its path does.
-                $replaced = $this->liveFileSnapshotRepository->missingButReplaced($markedAt->getValue())->log($this->resultHandler, __METHOD__);
-                foreach ($replaced->isSuccess() ? $replaced->getValue() : [] as $replacedId) {
-                    $this->mediaInfoHistory->keepReplaced($replacedId)->log($this->resultHandler, __METHOD__);
-                }
-                $purgeResult = $this->regenerableCleaner->purgeByScope(
-                    $purgeDirectories,
-                    $cleanupFiles,
-                );
-                $this->resultHandler->log($purgeResult, __METHOD__);
-                if ($purgeResult->isFailure()) {
-                    return $purgeResult;
-                }
-                $counts = $purgeResult->getValue();
-                $this->logger->verbose(sprintf(
-                    'Scoped regenerable-data cleanup: mediainfo=%s servarr=%s',
-                    CountFormatter::format($counts['mediainfo']),
-                    CountFormatter::format($counts['mediamanager']),
-                ), LogChannel::LIBRARY_SCAN);
-                return $missingCount;
+
+                return $markedAt;
             });
             $judgedAgain++;
         } while ($unsettled !== null);
@@ -2949,16 +2922,13 @@ class ScannedFilePipeline
 
             return;
         }
-        if ($missingCount === null) {
+        $this->resultHandler->log($marked, __METHOD__);
+        if ($marked->isFailure() || $marked->getValue() === null) {
             return;
         }
-        $this->resultHandler->log($missingCount, __METHOD__);
-        if ($missingCount->isFailure()) {
-            return;
-        }
-        $state->addMissing($missingCount->getValue());
+        $state->addMissing($marked->getValue()->rows);
 
-        foreach ($missingPaths as $missingPath) {
+        foreach ($marked->getValue()->paths as $missingPath) {
             // These are not entered in the changed-title ledger. A title that only lost files
             // needs no fresh remote metadata, because its own fields are unchanged and the
             // vanished rows' regenerable data was purged above. Adding it would cost a

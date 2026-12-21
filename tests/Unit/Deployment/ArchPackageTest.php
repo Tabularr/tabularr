@@ -200,7 +200,7 @@ final class ArchPackageTest extends TestCase
         // Only what the root updater made goes, which is never in the data root.
         self::assertDoesNotMatchRegularExpression('/^\s*(sudo )?rm (?!-rf \/var\/lib\/tabularr-update \/var\/cache\/tabularr-update \/run\/tabularr-update$)/m', $remove);
         self::assertStringNotContainsString('userdel', $remove);
-        self::assertStringContainsString('in $DATA_ROOT, so a later install picks them up again.', $remove);
+        self::assertStringContainsString('are still in $DATA_ROOT, so a later install picks', $remove);
     }
 
     public function testTheBuildImageIsPinnedToADatedTagAndItsDigest(): void

@@ -447,9 +447,9 @@ Type: dirifempty; Name: "{app}"
 ; of its own, right after this confirmation, so the user chooses rather than being told what
 ; will happen. This message therefore promises nothing about the data root, because saying it
 ; will be kept here while the next page offers to delete it would contradict itself.
-ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what happens to your library database, settings, and logs on the next page.
+ConfirmUninstall=Remove %1 and all of its components?%n%nYou can choose what happens to your library database, settings, logs, and the tools Tabularr downloaded on the next page.
 ; Inno shows this one text whether the data was kept or not, and expands no constant in it.
-UninstalledAll=%1 was removed. Your library database, settings, and logs are still in C:\ProgramData\Tabularr, unless you chose to delete them.
+UninstalledAll=%1 was removed. Your library database, settings, logs, and the tools Tabularr downloaded are still in C:\ProgramData\Tabularr, unless you chose to delete them.
 
 [Code]
 // The version-ordering helpers the maintenance page below judges a re-run with:
@@ -1661,7 +1661,7 @@ begin
   // armed by someone who is upgrading. It is unchecked by default, because keeping the data
   // is the outcome nobody regrets.
   DeleteDataIndex := MaintenancePage.CheckListBox.AddCheckBox(
-    'Also delete my library database, settings, and logs',
+    'Also delete my library database, settings, logs, and the tools Tabularr downloaded',
     '', 1, False, True, False, False, nil);
 
   MaintenancePage.SelectedValueIndex := MaintenanceRepairIndex;
@@ -1846,8 +1846,8 @@ begin
     // Nothing is deleted on a timeout. The uninstall may still be running, and pulling the
     // data root from under a service that has not stopped is how a half-removed install
     // becomes an unrecoverable one.
-    MsgBox('The uninstaller did not finish within a minute, so your library database, settings, and'
-      + ' logs were not deleted. Check the list of apps in Windows Settings, then try again.',
+    MsgBox('The uninstaller did not finish within a minute, so your library database, settings, logs,'
+      + ' and the tools Tabularr downloaded were not deleted. Check the list of apps in Windows Settings, then try again.',
       mbError, MB_OK);
     Exit;
   end;
@@ -1867,7 +1867,7 @@ begin
   end
   else
     MsgBox('{#AppName} has been removed.' + #13#10 + #13#10
-      + 'Your library database, settings, and logs are still in ' + DataRoot + '.',
+      + 'Your library database, settings, logs, and the tools Tabularr downloaded are still in ' + DataRoot + '.',
       mbInformation, MB_OK);
 
   // Leave. There is no API for finishing a wizard early, so this flags it, closes the form,
@@ -2034,7 +2034,7 @@ begin
   // The caption is set last, and everything below is anchored on the real Height AutoSize
   // then produces, which is the rule the maintenance page's notes follow: a longer data root
   // or a larger system font grows this label downwards.
-  Explain.Caption := 'Your library database, settings, logins, and logs are kept in'
+  Explain.Caption := 'Your library database, settings, logins, logs, and the tools Tabularr downloaded are kept in'
     + #13#10 + DataRootPath() + #13#10 + #13#10
     + 'They stay unless you say otherwise, so a later reinstall picks them up again.';
 
@@ -2046,7 +2046,7 @@ begin
   DeleteDataCheck.Width := UninstallProgressForm.StatusLabel.Width;
   DeleteDataCheck.Height := ScaleY(17);
   DeleteDataCheck.Checked := False;
-  DeleteDataCheck.Caption := 'Also delete my library database, settings, and logs';
+  DeleteDataCheck.Caption := 'Also delete my library database, settings, logs, and the tools Tabularr downloaded';
 
   Consequence := TNewStaticText.Create(UninstallProgressForm);
   Consequence.Parent := DataPage;

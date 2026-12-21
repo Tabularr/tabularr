@@ -608,7 +608,12 @@ that do not:
   `Tests\Support\Database\LiveLibraryStatistics` and plans the real statement: one a builder
   makes, or every statement a repository runs, recorded with `SqliteConnection::recordingStatements()`.
   A plan test on a table of a few rows says less, because SQLite seeks almost anything in a small
-  table, and an index copied into the test passes while the schema lacks it.
+  table, and an index copied into the test passes while the schema lacks it. A table that is a queue,
+  such as the owed work ledger `scan_owed_work_items`, is also planned on the statistics of a table of
+  one row, because a queue is often analyzed while it is nearly empty, and on them SQLite reads a
+  whole reason in the order of its IDs to save sorting the one row it expects. A read that a run
+  makes once for each file seeks its index by name with `INDEXED BY`, as
+  `OwedFileRecordRepository::at()` does.
 - A statement count. `HotRequestStatementsTest` serves each request a person waits on, steady and
   on a second worker, and holds it to the statements it runs now, counted with every repeat through
   `SqliteConnection::countingStatements()`. A change that needs a statement more raises the request's
@@ -2401,9 +2406,9 @@ A PHPUnit test that reads a folder of the repository whole, such as every view u
 `tests/Support/ReadsFolders.php`, because `php tools/gate.php check` runs it for a changed file in
 that folder only when it declares the folder. A temporary folder, one view the test renders, or a path
 in a message is no folder the test reads, so it declares none of them. A test that reads the
-constants of some names from every class of a folder, as `WindowsDataDeletionTest` reads every
-`FILE_NAME` under `src`, declares the folder and the names with `#[ReadsConstants('src', 'FILE_NAME')]`
-from `tests/Support/ReadsConstants.php`, and the check runs it for a changed class that declares one.
+constants of some names from every class of a folder declares the folder and the names with
+`#[ReadsConstants('src', 'FILE_NAME')]` from `tests/Support/ReadsConstants.php`, and the check runs it
+for a changed class that declares one.
 [MERGE_GATES.md](MERGE_GATES.md) "A session's check" says how the check reads both attributes.
 
 ### Never let the development machine decide what a test covers

@@ -63,6 +63,364 @@ final class AppDataRoot
     /** The folder of {@see scriptsDir()}. */
     private const string SCRIPTS_FOLDER = 'scripts';
 
+    // The names of the files and folders Tabularr writes in its data root. Every writer takes its
+    // name from one of these constants, and NAMES below lists each of them by the folder it is
+    // written in. A name with a part in braces is a pattern, which name() fills in.
+
+    public const string CONFIG_FILE = 'config.json';
+    public const string CLAIM_CODE_FILE = 'claim-code.txt';
+    public const string LIBRARIES_AND_CONNECTIONS_FILE = 'libraries-and-connections.json';
+    public const string CONFIG_RESTORED_FILE = 'config.restored-from-backup.json';
+    public const string CONFIG_BEFORE_ONE_STORE_FILE = 'config.before-one-store.json';
+    public const string WRITE_PROBE_PREFIX = '.write-probe-';
+    public const string LOCK_SUFFIX = '.lock';
+
+    public const string DATABASES_FOLDER = 'databases';
+    public const string LOGS_FOLDER = 'logs';
+    public const string BACKUPS_FOLDER = 'backups';
+    public const string LIBRARY_LISTS_FOLDER = 'library-lists';
+    public const string EXPORTS_FOLDER = 'exports';
+    public const string WATCH_HISTORY_FOLDER = 'watch-history';
+    public const string CACHE_FOLDER = 'cache';
+    public const string TEMP_FOLDER = 'temp';
+    public const string TRANSCODE_FOLDER = 'transcode';
+    public const string RUNTIME_FOLDER = 'runtime';
+    public const string SUPPORT_FOLDER = 'support';
+    public const string TOOLS_FOLDER = 'tools';
+
+    public const string MAIN_DATABASE = 'tabularr.db';
+    public const string RUNTIME_DATABASE = 'runtime.db';
+
+    public const string ARTWORK_FOLDER = 'artwork';
+    public const string ICONS_FOLDER = 'icons';
+    public const string ONLINE_PRESETS_CACHE = 'online-presets.json';
+
+    public const string WATCH_HISTORY_WRITTEN = 'written-{hex:16}-{hex:16}.jsonl';
+    public const string WATCH_HISTORY_SAVE_PREFIX = 'watch-history-';
+
+    public const string HLS_FOLDER = 'hls';
+    public const string HLS_LIMIT_FILE = '.hls.limit';
+
+    public const string TOOL_STAGING_FOLDER = '.staging';
+    public const string TOOL_DOWNLOADS_FOLDER = '.downloads';
+    public const string OCR_MODELS_FOLDER = 'tessdata';
+    public const string TOOL_RECORD_FILE = '.installed.json';
+
+    public const string CADDYFILE = 'Caddyfile';
+    public const string ADMIN_SOCKET = 'admin.sock';
+    public const string MERCURE_HISTORY = 'mercure-history.db';
+    public const string EARLIER_HUB_HISTORY = 'earlier-hub-history.txt';
+    public const string BOOT_ERROR_LOG = 'boot-error.log';
+    public const string BOOT_BANNER_PID = 'boot-banner.pid';
+    public const string MIGRATE_LOG = 'migrate.log';
+    public const string WORKER_BOOTSTRAP_LOG = 'worker-bootstrap.log';
+    public const string BACKGROUND_RUNNER_LOG = 'background-runner.log';
+    public const string EMBEDDED_TEXT_LOG = 'embedded-text-extract.log';
+    public const string NOTIFICATION_WORKER_LOG = 'notification-worker.log';
+    public const string SCRIPT_TASK_PROBE_LOG = 'script-task-probe.log';
+    public const string SCRIPT_TASK_PROBE_LOCK = 'script-task-probe.lock';
+    public const string SCRIPT_TASK_PROBE_REQUEST = 'script-task-probe.request';
+    public const string SETUP_WEBHOOK_JOB_LOG = 'setup-webhook-job.log';
+    public const string SETUP_WEBHOOK_JOB_FILE = 'setup-webhooks-{lower}.json';
+    public const string WAVEFORM_READ_LOG = 'waveform-read.log';
+    public const string BACKGROUND_RESTORE_FILE = 'background-restore.json';
+    public const string BACKGROUND_RESTORE_LOCK = 'background-restore.lock';
+    public const string BACKGROUND_RESTORE_CLAIM = 'background-restore.claim';
+    public const string BACKGROUND_RESTORE_LOG = 'background-restore.log';
+    public const string RESTORE_REPORT = 'restore-report.json';
+    public const string POWER_INTENT = 'power-intent';
+    public const string STOP_RECORD = 'stop-requested';
+    public const string PORT_CHANGED = 'port-changed.json';
+    public const string MIGRATION_LOCK = 'migration.lock';
+    public const string MIGRATION_STATE = 'migration-state.json';
+    public const string MIGRATION_RUNNER_STARTED = 'migration-runner.started';
+    public const string DATABASE_DAMAGE = 'database-damage.json';
+    public const string DATABASE_EPOCH = 'database-epoch';
+    public const string DATABASE_OPENED = 'database-opened';
+    public const string DATABASE_RECOVERY_LOCK = 'database-recovery.lock';
+    public const string DATABASE_RECOVERY_FORM = 'database-recovery-form';
+    public const string DATABASE_RECOVERY_CODE = 'database-recovery-code';
+    public const string DATABASE_RECOVERY_ATTEMPTS = 'database-recovery-attempts';
+    public const string DATABASE_RECOVERY_ACCOUNT = 'database-recovery-account';
+    public const string NEW_DATABASE_CONSENT = 'new-database-consent';
+    public const string DIRECTORY_SIZES = 'directory-sizes.json';
+    public const string PROCESS_TABLE = 'process-table.json';
+    public const string TOOL_IDENTITY = 'tool-identity.json';
+    public const string WEB_ACTIVITY_STAMP = 'web-activity.stamp';
+    public const string RUNNER_RELEASE_REQUEST = 'runner-release.request';
+    public const string RUNNER_FIRST_START = 'runner-first-start.json';
+    public const string RUNNER_LAUNCH = 'runner-launch.json';
+    public const string BACKGROUND_TASK_TURNS = 'background-task-turns.json';
+    public const string KNOWN_BROWSER_KEY = 'known-browser.key';
+    public const string LOGIN_FORM_KEY = 'login-form.key';
+    public const string API_TOKEN_FINGERPRINT_KEY = 'api-token-fingerprint.key';
+    public const string ADDRESS_CHECK_KEY = 'address-check.key';
+    public const string DOWNLOAD_TICKET_KEY = 'download-ticket.key';
+    public const string PRESET_SOURCE_KEY = 'preset-source-key';
+    public const string PLEX_PROVIDER_KEY = 'plex-provider.json';
+    public const string PLEX_PROVIDER_ACTIVITY = 'plex-provider-activity.json';
+    public const string PLEX_PROVIDER_HOSTS = 'plex-provider-hosts.json';
+    public const string THIS_MACHINE_NAMES = 'this-machine-names.json';
+    public const string UNCONFIRMED_WEBHOOK_SAVES = 'webhook-saves-unconfirmed.json';
+    public const string ONLINE_PRESETS_LOCK = 'online-presets.lock';
+    public const string LOOPBACK_RELAY = 'loopback-relay.json';
+    public const string PLAIN_HTTP_VISITOR = 'plain-http-visitor.json';
+    public const string REFUSED_HOST_NAMES = 'refused-host-names.json';
+    public const string UNTRUSTED_PROXY = 'untrusted-proxy.json';
+    public const string CHANGED_FOLDER_SCAN_LOCK = 'changed-folder-scan.lock';
+    public const string WEBHOOK_PORT_MOVE_LOCK = 'webhook-port-move.lock';
+    public const string CLI_VIEWER_LOCK = 'cli-viewer.lock';
+    public const string NOTIFICATIONS_LOCK = 'notifications.lock';
+    public const string MEDIA_LOCATION_MOVE = 'media-location-move.json';
+    public const string BACKUP_RUN_LOCK = 'backup-run.lock';
+    public const string RESTORE_LOCK = 'restore.lock';
+    public const string POSTER_FETCH_LOCK = 'poster-fetch.lock';
+    public const string LIBRARY_DRAW_LOCK = 'library-draw.lock';
+    public const string LIBRARY_EDIT_LOCK = 'library-edit.lock';
+    public const string FOLDER_COUNT_LOCK = 'folder-count-{number}.lock';
+    public const string TASK_DEFINITIONS_CACHE = 'task-definitions-{hex:12}.ser';
+    public const string DETACHED_SPAWN_SCRIPT = 'detached-spawn-{hex:16}.ps1';
+    public const string SPOKEN_LANGUAGE_PREFIX = 'spoken-language-';
+    public const string STARTUP_ISSUE = 'startup-issue.txt';
+
+    public const string BACKGROUND_LOGS_FOLDER = 'background';
+    public const string TASK_WORKER_LOGS_FOLDER = 'task-worker';
+    public const string LIVE_LOGS_FOLDER = 'live';
+    public const string LAUNCH_LATCHES_FOLDER = 'launch-latches';
+    public const string PACING_FOLDER = 'pacing';
+    public const string SILENT_SHARES_FOLDER = 'silent-shares';
+    public const string PHP_FOLDER = 'php';
+    public const string SESSIONS_FOLDER = 'sessions';
+    public const string STARTUP_FOLDER = 'startup';
+    public const string RECEIVED_SUBTITLES_FOLDER = 'subtitle-received';
+    public const string EMBEDDED_TEXT_FOLDER = 'embedded-text';
+    public const string UPDATES_FOLDER = 'updates';
+    public const string CADDY_FOLDER = 'caddy';
+    public const string TITLE_SORTS_FOLDER = 'title-sorts';
+    public const string SERIES_WRITERS_FOLDER = 'series-writers';
+    public const string MEDIA_SERVER_OWED_FOLDER = 'media-server-owed';
+    public const string NFO_READS_OWED_FOLDER = 'nfo-reads-owed';
+    public const string WATCH_HISTORY_OWED_FOLDER = 'watch-history-owed';
+    public const string POSTER_SAVES_OWED_FOLDER = 'poster-saves-owed';
+    public const string DOWNLOAD_TICKETS_USED_FOLDER = 'download-tickets-used';
+    public const string METADATA_PROVIDER_TURNS_FOLDER = 'metadata-provider-turns';
+    public const string SCAN_WALKS_FOLDER = 'scan-walks';
+    public const string SHARED_SETS_FOLDER = 'shared-sets';
+    public const string ADDRESS_CHECK_RECEIPTS_FOLDER = 'address-check-receipts';
+    public const string WAVEFORM_LOCKS_FOLDER = 'waveform-locks';
+    public const string WAVEFORM_READS_FOLDER = 'waveform-reads';
+    public const string PAGE_READS_FOLDER = 'page-reads';
+    public const string REFUSED_SHARE_SCANS_FOLDER = 'refused-share-scans';
+
+    public const string PHP_INI = 'php.ini';
+    public const string TRUSTED_ROOTS = 'trusted-roots.pem';
+    public const string SERVED_MARK = 'served';
+    public const string TRAY_UPDATE_FOLDER = 'tray';
+    public const string TRAY_UPDATE_REQUEST = 'request.txt';
+    public const string ROOT_UPDATE_REQUEST = 'root-update-request';
+
+    /** The folders of the runtime folder that the two processes the background runner replaced wrote in. */
+    public const string RETIRED_SCHEDULER_FOLDER = 'scheduler';
+    public const string RETIRED_WATCHER_FOLDER = 'watcher';
+
+    /** The logs of the log folder that the two processes the background runner replaced wrote. */
+    public const array RETIRED_LOGS = ['scheduler.log', 'library-watcher.log'];
+
+    /**
+     * Every file and folder Tabularr writes in its data root, by the kind of folder it is written
+     * in, so that deleting the data deletes everything Tabularr wrote and nothing else.
+     *
+     * Each kind has these entries, and each is optional.
+     *
+     * - `files`: the name of each file, or the pattern of its name.
+     * - `siblings`: what a writer adds to any file name of the kind, such as a temporary copy's
+     *   ending, each a pattern.
+     * - `folders`: each folder with the kind of folder it is. A folder named in full is Tabularr's by
+     *   its name alone, so the deletion follows it when an administrator made it a link. A folder
+     *   named by a pattern is not followed.
+     * - `alone`: whether only Tabularr gives a file of the kind its name, so the deletion deletes
+     *   such a file also in a folder that another program may use.
+     * - `needs`: the file that makes a folder of the kind Tabularr's when it is a link Setup did not
+     *   close.
+     * - `record`: the file without which a folder of the kind is not Tabularr's.
+     * - `logs`: the kind holds the logs that {@see \App\Core\Logging\LogOrigin} names and those of
+     *   {@see RETIRED_LOGS}, which are told from another program's logs by their first line.
+     *
+     * A pattern names its varying parts in braces: `{number}` is one or more digits, `{number:N}`
+     * N digits and `{number:A-B}` A to B of them, `{hex}` lower-case hex digits and `{hex:N}` N of
+     * them, `{name}` letters, digits, dots, dashes, and underscores, `{word}` a lower-case word as a
+     * tool package names itself, `{numbers}` digits and dashes, and `{any}` anything at all. A part
+     * in square brackets may be left out, a choice is written `(a|b)`, and a backslash makes the
+     * character after it plain, as `\[` is a square bracket in the name. The Windows deletion
+     * script holds the same list, which `php tools/data-root-names.php` writes into it.
+     *
+     * @var array<string, array{files?: list<string>, siblings?: list<string>, folders?: array<string, string>, alone?: true, needs?: string, record?: string, logs?: true}>
+     */
+    public const array NAMES = [
+        'root' => [
+            'files' => [
+                self::CONFIG_FILE . '[' . self::LOCK_SUFFIX . '|.{number}.tmp]', self::CONFIG_RESTORED_FILE, self::CONFIG_BEFORE_ONE_STORE_FILE,
+                self::LIBRARIES_AND_CONNECTIONS_FILE . '[' . self::LOCK_SUFFIX . '|.{number}.tmp]', self::CLAIM_CODE_FILE,
+            ],
+            'folders' => [
+                self::DATABASES_FOLDER => 'database', self::LOGS_FOLDER => 'log', self::BACKUPS_FOLDER => 'backup',
+                self::LIBRARY_LISTS_FOLDER => 'lists', self::EXPORTS_FOLDER => 'exports', self::WATCH_HISTORY_FOLDER => 'watched',
+                self::CACHE_FOLDER => 'cache', self::TEMP_FOLDER => 'temp', self::TRANSCODE_FOLDER => 'transcode',
+                self::RUNTIME_FOLDER => 'runtime', self::SUPPORT_FOLDER => 'support', self::TOOLS_FOLDER => 'tools',
+                self::TASKS_FOLDER => 'empty', self::SCRIPTS_FOLDER => 'empty',
+            ],
+        ],
+        // The folders the user fills by hand, where the app makes the folder and writes nothing.
+        'empty' => [],
+        // Whatever a tool's archive unpacked.
+        'tree' => ['files' => ['{any}'], 'folders' => ['{any}' => 'tree']],
+        'database' => [
+            'files' => ['(' . self::MAIN_DATABASE . '|' . self::RUNTIME_DATABASE . ')'],
+            'siblings' => [
+                '-(wal|shm|journal)', self::LOCK_SUFFIX, '.swap.lock', '.swap-journal[.tmp]', '.restored.lock', '.staging.lock',
+                '.restored-(config|serving|report)[.{name}]', '.pending-restore[-(config|serving|report)][.{name}][-(wal|shm|journal)]',
+                '.(swap|restore)-{hex:12}[.tmp][-(wal|shm|journal)]', '.set-aside-{number:8}-{number:6}[-{number}][-(wal|shm)]',
+            ],
+            'alone' => true,
+            'needs' => self::MAIN_DATABASE,
+        ],
+        'log' => ['logs' => true, 'alone' => true],
+        'backup' => [
+            'files' => ['(backup|pre_restore)_v{version}_{number:8}_{number:6}[_{number}].db'],
+            'siblings' => ['[.gz][.{hex:8}.tmp][-(wal|shm|journal)]'],
+            'alone' => true,
+        ],
+        'lists' => [
+            'files' => ['.library-list-partial-{hex:8}' . self::LOCK_SUFFIX],
+            'folders' => ['(library-list-{number:8}-{number:6}[-{number}]|.library-list-partial-{hex:8})' => 'list'],
+            'alone' => true,
+        ],
+        'list' => ['files' => ['(radarr|sonarr|lidarr)-list.json', 'export.json', 'tabularr-titles-{numbers}.csv', 'tabularr-files-{numbers}.csv[.gz]']],
+        'watched' => [
+            'files' => [self::WATCH_HISTORY_WRITTEN],
+            'folders' => [self::WATCH_HISTORY_SAVE_PREFIX . '{number:8}-{number:6}[-{number:1-3}]' => 'watchsave'],
+            'alone' => true,
+        ],
+        'watchsave' => ['files' => ['manifest.json', 'marks.jsonl.gz', 'preview.json']],
+        'exports' => ['files' => ['media-table-{number}.csv[.{name}.tmp]'], 'alone' => true],
+        'cache' => ['files' => [self::ONLINE_PRESETS_CACHE], 'folders' => [self::ARTWORK_FOLDER => 'images', self::ICONS_FOLDER => 'images']],
+        'images' => ['files' => ['{name}.(cache|miss|tmp|probe|probing|up|marker)']],
+        'temp' => [
+            'files' => ['.{any}_[audio_]track{number}_\\[{any}\\].{alnum}'],
+            'folders' => ['({number}|{hex:12})' => 'scratch', '(scan-enrich-lanes|mediainfo-workers)-{hexdots}' => 'pool'],
+        ],
+        'scratch' => [
+            'files' => [
+                '(command|notification-script)-{hex:16}.(in|out|err)', 'mediainfo-(batch|read)-{alnumdots}.(txt|json)',
+                'vid-trunc-{hex:16}.jpg', '(integrity-{lower}|blank-forced)-{hex:16}.{lowernum}',
+            ],
+        ],
+        'pool' => ['files' => ['(worker_{number}_{lower}|lane_{lowerunder}).(json|ndjson)']],
+        'transcode' => ['folders' => [self::HLS_FOLDER => 'hls']],
+        'hls' => ['folders' => ['{name}' => 'stream']],
+        'stream' => [
+            'files' => [
+                'playlist.m3u8[.tmp]', '.ffmpeg_out.m3u8[.tmp]', '.hls.(lock|canceled)', self::HLS_LIMIT_FILE, '.segment_layout',
+                '.restart_anchor', 'seg_{number}.ts[.tmp]',
+            ],
+        ],
+        'support' => ['files' => ['support-(export|logs)_{name}.(db|log)[.gz][.{hex:8}.tmp][-(wal|shm|journal)]'], 'alone' => true],
+        // A tool's folder, its staging folder, and the parts of its downloads carry its package's
+        // name, so a package a later version adds is deleted too. The record keeps a folder
+        // Tabularr did not install.
+        'tools' => [
+            'folders' => [self::TOOL_STAGING_FOLDER => 'staging', self::TOOL_DOWNLOADS_FOLDER => 'downloads', self::OCR_MODELS_FOLDER => 'models', '{word}' => 'tool'],
+        ],
+        'downloads' => ['files' => [self::LOCK_SUFFIX, '{word}-{hex:64}.{lowernumdots}']],
+        'staging' => ['folders' => ['{word}-{any}' => 'tree']],
+        'tool' => ['files' => ['{any}'], 'folders' => ['{any}' => 'tree'], 'record' => self::TOOL_RECORD_FILE],
+        // The language models of Tesseract.
+        'models' => ['files' => ['{word_}.traineddata']],
+        'runtime' => [
+            'files' => [
+                // Written by the Windows service and the scripts that start the server.
+                'shutdown-intent', 'refused-start', 'supervisor.lock', 'provision-preflight.(out|err)',
+                // Written by an earlier version, and deleted at a start.
+                'admin-port.json',
+                self::ADMIN_SOCKET, self::CADDYFILE, self::POWER_INTENT, self::STOP_RECORD, self::BOOT_BANNER_PID, self::BOOT_ERROR_LOG,
+                self::DATABASE_DAMAGE, self::DATABASE_EPOCH, self::DATABASE_OPENED, self::DATABASE_RECOVERY_LOCK, self::DATABASE_RECOVERY_FORM,
+                self::DATABASE_RECOVERY_CODE, self::DATABASE_RECOVERY_ATTEMPTS, self::DATABASE_RECOVERY_ACCOUNT, self::NEW_DATABASE_CONSENT,
+                self::DIRECTORY_SIZES, self::KNOWN_BROWSER_KEY, self::LOGIN_FORM_KEY, self::API_TOKEN_FINGERPRINT_KEY, self::ADDRESS_CHECK_KEY,
+                self::DOWNLOAD_TICKET_KEY, self::PRESET_SOURCE_KEY, self::PLEX_PROVIDER_KEY, self::PLEX_PROVIDER_ACTIVITY, self::PLEX_PROVIDER_HOSTS,
+                self::THIS_MACHINE_NAMES, self::MIGRATE_LOG, self::MIGRATION_LOCK, self::MIGRATION_STATE, self::MIGRATION_RUNNER_STARTED,
+                self::WORKER_BOOTSTRAP_LOG, self::EMBEDDED_TEXT_LOG, self::NOTIFICATION_WORKER_LOG, self::NOTIFICATIONS_LOCK,
+                self::SCRIPT_TASK_PROBE_LOG, self::SCRIPT_TASK_PROBE_LOCK, self::SCRIPT_TASK_PROBE_REQUEST, self::SETUP_WEBHOOK_JOB_LOG,
+                self::WAVEFORM_READ_LOG, self::SETUP_WEBHOOK_JOB_FILE, self::PROCESS_TABLE, self::TOOL_IDENTITY, self::WEB_ACTIVITY_STAMP,
+                self::RUNNER_RELEASE_REQUEST, self::RUNNER_FIRST_START, self::BACKGROUND_TASK_TURNS, self::RUNNER_LAUNCH, self::RESTORE_REPORT,
+                self::BACKGROUND_RESTORE_FILE, self::BACKGROUND_RESTORE_LOG, self::BACKGROUND_RESTORE_LOCK, self::BACKGROUND_RESTORE_CLAIM,
+                self::MEDIA_LOCATION_MOVE, self::CHANGED_FOLDER_SCAN_LOCK, self::WEBHOOK_PORT_MOVE_LOCK, self::CLI_VIEWER_LOCK,
+                self::ONLINE_PRESETS_LOCK, self::PORT_CHANGED, self::UNCONFIRMED_WEBHOOK_SAVES, self::LOOPBACK_RELAY, self::PLAIN_HTTP_VISITOR,
+                self::REFUSED_HOST_NAMES, self::UNTRUSTED_PROXY, self::STARTUP_ISSUE, self::MERCURE_HISTORY, self::EARLIER_HUB_HISTORY,
+                self::BACKUP_RUN_LOCK, self::RESTORE_LOCK, self::POSTER_FETCH_LOCK, self::LIBRARY_DRAW_LOCK, self::LIBRARY_EDIT_LOCK,
+                self::FOLDER_COUNT_LOCK, self::TASK_DEFINITIONS_CACHE, self::DETACHED_SPAWN_SCRIPT,
+                self::SPOKEN_LANGUAGE_PREFIX . '{hex:12}-{number}[-speech].wav',
+            ],
+            'siblings' => ['[.{name}.tmp|.{number}]'],
+            'folders' => [
+                self::BACKGROUND_LOGS_FOLDER => 'runtimelog', self::RETIRED_SCHEDULER_FOLDER => 'runtimelog', self::RETIRED_WATCHER_FOLDER => 'runtimelog',
+                self::TASK_WORKER_LOGS_FOLDER => 'runtimelog', self::LIVE_LOGS_FOLDER => 'live', self::LAUNCH_LATCHES_FOLDER => 'hashes',
+                self::PACING_FOLDER => 'hashes', self::SILENT_SHARES_FOLDER => 'hashes', self::REFUSED_SHARE_SCANS_FOLDER => 'hashes',
+                self::PHP_FOLDER => 'php', self::SESSIONS_FOLDER => 'sessions', self::STARTUP_FOLDER => 'startup',
+                self::RECEIVED_SUBTITLES_FOLDER => 'received', self::EMBEDDED_TEXT_FOLDER => 'texts', self::UPDATES_FOLDER => 'updates',
+                self::HLS_FOLDER => 'hls', self::CADDY_FOLDER => 'caddy', self::TITLE_SORTS_FOLDER => 'sorts',
+                self::SERIES_WRITERS_FOLDER => 'claims', self::MEDIA_SERVER_OWED_FOLDER => 'ledgers', self::NFO_READS_OWED_FOLDER => 'ledgers',
+                self::WATCH_HISTORY_OWED_FOLDER => 'ledgers', self::POSTER_SAVES_OWED_FOLDER => 'ledgers',
+                self::DOWNLOAD_TICKETS_USED_FOLDER => 'ticketmarks', self::METADATA_PROVIDER_TURNS_FOLDER => 'turns',
+                self::SCAN_WALKS_FOLDER => 'scanwalks', self::SHARED_SETS_FOLDER => 'sharedsets',
+                self::ADDRESS_CHECK_RECEIPTS_FOLDER => 'receipts', self::WAVEFORM_LOCKS_FOLDER => 'waveformlocks',
+                self::WAVEFORM_READS_FOLDER => 'waveformreads', self::PAGE_READS_FOLDER => 'pagereads',
+            ],
+        ],
+        'runtimelog' => ['files' => ['(' . self::BACKGROUND_RUNNER_LOG . '|(scheduler|library-watcher|worker-{number}).log)[.{number}]']],
+        'waveformlocks' => ['files' => ['{number}-{number}' . self::LOCK_SUFFIX]],
+        'scanwalks' => ['files' => ['{number}.json']],
+        'sharedsets' => ['files' => [self::FOLDER_COUNT_LOCK]],
+        'waveformreads' => ['files' => [self::LOCK_SUFFIX, '{number}.json']],
+        'pagereads' => ['files' => ['{number}-{hex:12}.(path|lock|stop)']],
+        'live' => ['files' => ['job-{number}.(log[.1]|watch|children.log)']],
+        'hashes' => ['files' => ['{hex:40}[.(lock|json)][.{name}.tmp]']],
+        'php' => ['files' => [self::PHP_INI, self::TRUSTED_ROOTS . '[.{hex:8}.tmp]']],
+        'sorts' => ['files' => ['{hex:32}.(values|ended)', 'lane' . self::LOCK_SUFFIX]],
+        'ledgers' => ['files' => ['{number}-{hex:16}.ledger']],
+        'claims' => ['files' => ['{number}-{hex:16}.claim[' . self::LOCK_SUFFIX . ']', 'claims' . self::LOCK_SUFFIX]],
+        // PHP's own session handler names these.
+        'sessions' => ['files' => ['sess_{session}']],
+        'ticketmarks' => ['files' => ['{number:1-12}.{hex:32}']],
+        'receipts' => ['files' => ['{number:1-12}.{hex:32}']],
+        'turns' => ['files' => ['{alnumdash}.turn']],
+        'startup' => ['files' => ['(' . self::STARTUP_ISSUE . '|' . self::SERVED_MARK . ')[.{number}.tmp]']],
+        'received' => ['folders' => ['{hex:32}' => 'receivedfiles']],
+        'receivedfiles' => ['files' => ['{hex:32}.json'], 'folders' => ['.tmp' => 'uploads']],
+        'uploads' => ['files' => ['upload-{hex:32}-{number}.upload[.complete]']],
+        'texts' => ['folders' => ['{number}-{number}-{number}' => 'text']],
+        'text' => ['files' => [self::LOCK_SUFFIX, '{name}.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)[.styling][.{hex}.tmp]']],
+        'updates' => [
+            'files' => ['Tabularr-{name}-setup.exe[.part]', 'setup.log', 'setup-outcome-{name}.txt[.new]', self::ROOT_UPDATE_REQUEST],
+            'folders' => [self::TRAY_UPDATE_FOLDER => 'tray'],
+        ],
+        // The request the service leaves for the tray icons, the claim of the tray that asks, and each tray's answer.
+        'tray' => ['files' => [self::TRAY_UPDATE_REQUEST . '[.new]', 'claim-{hex:32}.txt', 'answer-{hex:32}-{number}-S-{numbers}.txt']],
+        // Caddy names these.
+        'caddy' => ['files' => ['autosave.json', 'instance.uuid', 'last_clean.json', 'mercure.db[' . self::LOCK_SUFFIX . ']'], 'folders' => ['locks' => 'caddylocks']],
+        'caddylocks' => ['files' => ['{name}' . self::LOCK_SUFFIX]],
+    ];
+
+    /** The probe a start writes in each of the app's folders, which a crash can leave, in every kind of folder. */
+    public const string WRITE_PROBE = self::WRITE_PROBE_PREFIX . '{alnumdash}';
+
+    /** What each part in braces of a pattern in {@see NAMES} matches, as a regular expression. */
+    public const array PATTERN_PARTS = [
+        'number' => '\d+', 'hex' => '[0-9a-f]+', 'name' => '[A-Za-z0-9._-]+', 'word' => '[a-z][a-z0-9_]*', 'word_' => '[A-Za-z0-9_]+',
+        'numbers' => '[0-9-]+', 'any' => '.+', 'alnum' => '[A-Za-z0-9]+', 'alnumdash' => '[A-Za-z0-9-]+', 'alnumdots' => '[A-Za-z0-9.]+',
+        'hexdots' => '[0-9a-f.]+', 'lower' => '[a-z]+', 'lowerunder' => '[a-z_]+', 'lowernum' => '[a-z0-9]+', 'lowernumdots' => '[a-z0-9.]+',
+        'version' => '\d+\.\d+\.\d+[A-Za-z0-9.-]*', 'session' => '[A-Za-z0-9,-]+',
+    ];
+
     /** The resolved absolute root, which is null until the first resolution. */
     private static ?string $memoRoot = null;
 
@@ -171,7 +529,7 @@ final class AppDataRoot
     /** The active config file, which is always inside the root. */
     public static function configJsonPath(): string
     {
-        return self::resolve() . '/config.json';
+        return self::resolve() . '/' . self::CONFIG_FILE;
     }
 
     /**
@@ -180,7 +538,7 @@ final class AppDataRoot
      */
     public static function runtimeDir(): string
     {
-        return self::resolve() . '/runtime';
+        return self::resolve() . '/' . self::RUNTIME_FOLDER;
     }
 
     /**
@@ -227,7 +585,7 @@ final class AppDataRoot
      */
     public static function caddyfilePath(): string
     {
-        return self::runtimeDir() . '/Caddyfile';
+        return self::runtimeDir() . '/' . self::CADDYFILE;
     }
 
     /**
@@ -236,7 +594,7 @@ final class AppDataRoot
      */
     public static function plexProviderKeyPath(): string
     {
-        return self::runtimeDir() . '/plex-provider.json';
+        return self::runtimeDir() . '/' . self::PLEX_PROVIDER_KEY;
     }
 
     /**
@@ -245,7 +603,7 @@ final class AppDataRoot
      */
     public static function mercureHistoryPath(): string
     {
-        return self::runtimeDir() . '/mercure-history.db';
+        return self::runtimeDir() . '/' . self::MERCURE_HISTORY;
     }
 
     /**
@@ -255,7 +613,7 @@ final class AppDataRoot
      */
     public static function adminSocketPath(): string
     {
-        return self::runtimeDir() . '/admin.sock';
+        return self::runtimeDir() . '/' . self::ADMIN_SOCKET;
     }
 
     /**
@@ -275,7 +633,7 @@ final class AppDataRoot
      */
     public static function supportExportDir(): string
     {
-        return self::resolve() . '/support';
+        return self::resolve() . '/' . self::SUPPORT_FOLDER;
     }
 
     /**
@@ -285,7 +643,7 @@ final class AppDataRoot
      */
     public static function exportsDir(): string
     {
-        return self::resolve() . '/exports';
+        return self::resolve() . '/' . self::EXPORTS_FOLDER;
     }
 
     /**
@@ -295,7 +653,7 @@ final class AppDataRoot
      */
     public static function claimCodePath(): string
     {
-        return self::resolve() . '/claim-code.txt';
+        return self::resolve() . '/' . self::CLAIM_CODE_FILE;
     }
 
     /**
@@ -306,7 +664,7 @@ final class AppDataRoot
      */
     public static function libraryListDir(): string
     {
-        return self::resolve() . '/library-lists';
+        return self::resolve() . '/' . self::LIBRARY_LISTS_FOLDER;
     }
 
     /**
@@ -315,7 +673,7 @@ final class AppDataRoot
      */
     public static function watchHistoryDir(): string
     {
-        return self::resolve() . '/watch-history';
+        return self::resolve() . '/' . self::WATCH_HISTORY_FOLDER;
     }
 
     /**
@@ -359,6 +717,74 @@ final class AppDataRoot
         self::$seedConfigPathOverride = null;
         self::$memoRoot = null;
         self::$memoCookieSuffix = null;
+    }
+
+    /**
+     * The name a writer gives its file from a pattern of {@see NAMES}, with each part in braces
+     * replaced by the next of `$parts` in turn, as `name(FOLDER_COUNT_LOCK, 7)` gives
+     * `folder-count-7.lock`. A pattern with a part that may be left out or a choice has no single
+     * name, so a writer takes its name from a pattern without them.
+     */
+    public static function name(string $pattern, string|int ...$parts): string
+    {
+        $name = '';
+        $from = 0;
+        foreach ($parts as $part) {
+            $open = strpos($pattern, '{', $from);
+            $close = $open === false ? false : strpos($pattern, '}', $open);
+            if ($open === false || $close === false) {
+                break;
+            }
+            $name .= substr($pattern, $from, $open - $from) . $part;
+            $from = $close + 1;
+        }
+
+        return $name . substr($pattern, $from);
+    }
+
+    /**
+     * A pattern of {@see NAMES} as a regular expression that matches a whole name, without the
+     * anchors and delimiters, in the syntax that PHP and .NET share.
+     */
+    public static function regexOf(string $pattern): string
+    {
+        $regex = '';
+        $length = strlen($pattern);
+        for ($at = 0; $at < $length; $at++) {
+            $character = $pattern[$at];
+            if ($character === '\\' && $at + 1 < $length) {
+                $regex .= preg_quote($pattern[++$at], '~');
+            } elseif ($character === '{') {
+                $close = (int) strpos($pattern, '}', $at);
+                $inside = explode(':', substr($pattern, $at + 1, $close - $at - 1), 2);
+                $regex .= self::partRegex($inside[0], $inside[1] ?? null);
+                $at = $close;
+            } elseif ($character === '[') {
+                $regex .= '(';
+            } elseif ($character === ']') {
+                $regex .= ')?';
+            } elseif ($character === '(' || $character === ')' || $character === '|') {
+                $regex .= $character;
+            } else {
+                $regex .= preg_quote($character, '~');
+            }
+        }
+
+        return $regex;
+    }
+
+    /** A part in braces with a count, as `{hex:12}` or `{number:1-12}`, repeats its characters that many times. */
+    private static function partRegex(string $part, ?string $count): string
+    {
+        $regex = self::PATTERN_PARTS[$part] ?? '';
+        if ($regex === '') {
+            return '';
+        }
+        if ($count === null) {
+            return $regex;
+        }
+
+        return substr($regex, 0, -1) . '{' . str_replace('-', ',', $count) . '}';
     }
 
     /**

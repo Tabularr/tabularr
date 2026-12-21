@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 
 /**
@@ -19,9 +20,9 @@ use App\Config\SettingsRegistry;
  */
 final readonly class DatabaseRecoveryCodes
 {
-    public const string FORM_FILE_NAME = 'database-recovery-form';
-    public const string CODE_FILE_NAME = 'database-recovery-code';
-    public const string ATTEMPTS_FILE_NAME = 'database-recovery-attempts';
+    public const string FORM_FILE_NAME = AppDataRoot::DATABASE_RECOVERY_FORM;
+    public const string CODE_FILE_NAME = AppDataRoot::DATABASE_RECOVERY_CODE;
+    public const string ATTEMPTS_FILE_NAME = AppDataRoot::DATABASE_RECOVERY_ATTEMPTS;
 
     /** Letters and digits that cannot be misread for each other. */
     private const string CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

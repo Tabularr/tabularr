@@ -675,10 +675,11 @@ class BatchItemProcessor
             }
         });
 
-        // A batch of every file hands each few hundred files it finished to the run, so their
-        // rows are written as it goes and it holds no report of a file it is done with. A task
-        // whose afterBatch() works on the batch's files keeps them all to the end.
-        if ($mode === BatchMode::ALL && $this->processorHasNoAfterBatch()) {
+        // A batch hands each file it finished to the run at once, so the file's row is written as
+        // it ends, a run that is stopped keeps the result of every file it finished, and the batch
+        // holds no report of a file it is done with. A task whose afterBatch() works on the
+        // batch's files keeps them all to the end.
+        if ($this->processorHasNoAfterBatch()) {
             $batchContext->setHandOff(function (array $finished) use ($batchContext, &$takenAway, &$reconciled, &$mutationFacts, &$mediaFileIdsToRepopulate): void {
                 $this->settleItems($finished, $batchContext, $takenAway, $reconciled, $mutationFacts, $mediaFileIdsToRepopulate);
                 foreach ($finished as $taskRunFile) {
@@ -1413,10 +1414,10 @@ class BatchItemProcessor
             $this->emitFileProgress();
         }
 
-        // Inconsequential outcomes are deferred rather than written per file. A skip, or an
-        // evaluated no-op with no trash, still converges to its final job_files status, but
-        // through the batched DeferredResolutionBuffer, one transaction per hundred files
-        // or so, instead of a per-file write and emit. It requires a real media_file_id to
+        // Inconsequential outcomes go through the DeferredResolutionBuffer. A skip, or an
+        // evaluated no-op with no trash, is written to its final job_files status as the file
+        // ends, in a light write of its own, and its live status message is sent with those of
+        // a hundred files or so rather than one by one. It requires a real media_file_id to
         // key the row on; without one there is nothing to persist or emit, so __file_log is
         // left for the inline fold.
         if ($this->isDeferrable($outcome, $taskRunFile)

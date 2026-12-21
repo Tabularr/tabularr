@@ -681,6 +681,7 @@ final class LiveFileRegistrarTest extends LibraryMutationDatabaseTest
         $filters = self::createStub(FilterEvaluator::class);
         $filters->method('passesFilters')->willReturn(true);
         $history = self::createStub(TaskRunHistory::class);
+        $history->method('addResolvedBatch')->willReturn(Result::successWithArray([]));
         $history->method('currentTaskKey')->willReturn('registration-fixture');
         $history->method('add')->willReturn(Result::successWithInt(1));
         $staging = self::createStub(StagingSkips::class);

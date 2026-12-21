@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
+
 /**
  * The ticket that lets a browser download one file it was allowed to download a moment ago.
  *
@@ -25,14 +27,14 @@ namespace App\Web\Security;
 class DownloadTicket
 {
     /** The file name of the signing key under the runtime directory. */
-    public const string KEY_FILE = 'download-ticket.key';
+    public const string KEY_FILE = AppDataRoot::DOWNLOAD_TICKET_KEY;
 
     /**
      * The folder under the runtime directory where a version that opened a file once for each
      * ticket left a mark for each ticket used. Nothing writes it now, and the Windows data
      * deletion still removes the folder an install of such a version has.
      */
-    public const string USED_DIRECTORY = 'download-tickets-used';
+    public const string USED_DIRECTORY = AppDataRoot::DOWNLOAD_TICKETS_USED_FOLDER;
 
     /** How long a ticket is accepted, in seconds. */
     public const int LIFETIME_SECONDS = 60;
