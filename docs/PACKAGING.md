@@ -37,6 +37,8 @@ covers:
   - deploy/linux/stage-payload.sh
   - deploy/linux/prune-export-ignore.php
   - deploy/linux/check-php-cli-argv.php
+  - deploy/linux/check-php-cli-signals.php
+  - deploy/linux/php-pcntl-signal-thread.patch
   - deploy/linux/check-ffi.php
   - deploy/linux/build-frankenphp.sh
   - deploy/linux/frankenphp-build.php
@@ -280,13 +282,14 @@ file by name. The Windows and macOS builds then take the pinned file from this p
 as "The Windows and macOS runtime files" below describes. "Re-pinning a replaced asset" says when
 upstream replaces one and what a re-pin checks.
 
-Each build runs five gates against the runtime it is about to ship.
+Each build runs six gates against the runtime it is about to ship.
 
 | Gate | Fails when |
 |---|---|
 | `deploy/check-runtime-extensions.php` | the runtime lacks an `ext-*` that `composer.json` requires, or a suggested one the shape carries. The Linux shapes pass `--with-suggested=all` and the installer `--with-suggested=ffi,gd`. The list is read from `composer.json` rather than copied. |
 | `deploy/check-update-keys.php` | the package lacks one of the two [release keys](#the-release-signing-key), or the runtime cannot tell a good signature from an altered one. `build-app.sh` runs it on the Mac, the one place the Mac's runtime can run |
 | `deploy/linux/check-php-cli-argv.php` | `frankenphp php-cli` shifts a script's arguments, which FrankenPHP 1.13.0 did |
+| `deploy/linux/check-php-cli-signals.php` | a `frankenphp php-cli` script with a PHP handler of SIGINT or SIGTERM does not run it when its process gets the signal, which the runtime without the pcntl patch below did |
 | `bin/render-caddyfile.php` against a scratch data root | `App\Config\Deployment\MercureModule` refuses the binary's Mercure, which must be 1.x |
 | `deploy/linux/check-ffi.php`, Linux packages only | the runtime has no FFI, or FFI cannot bind `malloc_trim` from glibc |
 
@@ -367,6 +370,15 @@ script, each in the app's own folder (`LaneSupervisor`, `ScriptProcess`). Where 
 that one spawn falls back to `fork()` and runs in the directory it asked for, instead of
 failing; every other spawn keeps `posix_spawn()`. static-php-cli applies the patch before
 buildconf, and the build refuses a binary whose `proc_open()` forks for every spawn.
+
+`frankenphp php-cli` runs PHP on a thread of its own beside Go's threads, and Go unblocks SIGINT
+and SIGTERM on its threads, so a signal sent to the process, such as Ctrl+C on `bin/run.php` or a
+stop of the service, lands on a Go thread. PHP's pcntl handler read the PHP thread's globals there,
+where the thread has none, so the process ended with a segmentation fault on Linux and spun in the
+handler on macOS, and a run never ran its cancel. `deploy/linux/php-pcntl-signal-thread.patch` has
+the handler pass a signal that lands on a thread with no PHP to the thread that set the handler,
+with `pthread_kill()`. static-php-cli applies it on Linux and macOS before buildconf, and the
+payload's gate above refuses a runtime whose `php-cli` does not run a handler of either signal.
 
 The libraries are the recipe's `libraries` and what the extensions depend on. static-php-cli's
 suggested libraries stay out, because they give curl international domain names and LDAP, and
