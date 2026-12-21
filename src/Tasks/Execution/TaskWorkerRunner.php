@@ -45,6 +45,7 @@ final class TaskWorkerRunner
         private readonly StoppedRunLog     $stoppedRunLog,
         private readonly StoppedRunEvent   $stoppedRunEvent,
         private readonly RunOptions        $runOptions,
+        private readonly RunStopSignal     $runStopSignal,
     ) {}
 
     /**
@@ -84,6 +85,10 @@ final class TaskWorkerRunner
         // Install the orphan-finalize shutdown guard.
         $this->registerShutdownGuard($jobId);
         $this->logger->debug('Shutdown guard installed for job #' . $jobId, LogCategory::forClass(self::class));
+
+        // Cancel asks the worker to stop with a signal of its own before it ends it, and the
+        // worker then writes the results its run holds, so the run keeps every file it finished.
+        $this->runStopSignal->install();
 
         // Run the job.
         $this->logger->debug('Calling TaskWorkerService::runJob for job #' . $jobId, LogCategory::forClass(self::class));

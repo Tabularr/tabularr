@@ -196,8 +196,15 @@ which only a database copied in while Tabularr was stopped can hold, is moved to
 without a make-up run.
 
 A due time inside the grace fell into a gap the app made itself, a recycle, a restart, or an
-upgrade, and fires on the new runner's first pass. The hold lives in memory and re-arms on
-every restart, so a development machine never builds a backlog. `ScheduleRealigner` moves
+upgrade, and is not missed. One inside the grace before the first runner of a new launch of the
+server started, as a restart or an upgrade just after a schedule's time leaves it, is queued on
+the first pass with what is left of [the startup wait](#the-startup-wait), so it starts five
+minutes after that runner started and the schedule moves on to its next time at once. One that
+a recycle within the launch passed fires at once on the new runner's first pass. The launch's
+first start comes from `RunnerStartupWait`, read on the monotonic clock, so a runner that a
+recycle starts inside the wait still queues a due time from before the launch with what is left
+of the same wait. The hold of a missed occurrence lives in memory and re-arms on every restart,
+so a development machine never builds a backlog. `ScheduleRealigner` moves
 every overdue row forward without running it after a database restore, because a restore
 replaces the due-time ledger and nothing was missed.
 
@@ -348,7 +355,7 @@ row's note saying why, because the scheduler starts no run at that time. These a
 | A missed run | A run due while Tabularr was not running is made up once, `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, after the runner starts, or dropped for its next regular run when that is within an hour, or when Run Missed Schedules After Startup is off |
 | Optimize Databases after an update | `DatabaseOptimizeExpediter` brings it to the first night after an upgrade that left free space |
 | Scan & Update before Deep Scan & Update | It is skipped when Deep Scan & Update is due within the 24 hours after it, which happens on the 1st when that is a Monday |
-| A restart just after a due time | A due time within `SCHEDULE_MISSED_GRACE_SECONDS`, 15 minutes, before the runner started runs at once on its first pass |
+| A restart just after a due time | A due time within `SCHEDULE_MISSED_GRACE_SECONDS`, 15 minutes, before the first runner of a new launch started is queued on its first pass to start when the startup wait ends, and one that a recycle within the launch passed runs at once |
 | A conflicting task | A run waits in the queue for a task it conflicts with, such as a backup for Optimize Databases, or Optimize Databases for a scan |
 | The previous run still runs | The occurrence is skipped as an overlap |
 | The pass | A pass runs every 30 seconds, so a run starts up to 30 seconds after its time |
@@ -451,7 +458,8 @@ describes.
 The duties that start a task for the whole library when a start or an update left them work hold
 it until five minutes after the runner's first start in the server's launch, which a recycle
 keeps, so a person meets a calm app. TASK_ENGINE ["The startup wait"](TASK_ENGINE.md#the-startup-wait)
-lists every duty and whether it waits. A missed schedule's longer hold is described above.
+lists every duty and whether it waits. A schedule due in the 15 minutes before the launch waits
+for its end too, and a missed schedule's longer hold is described above.
 
 ### Media server follow-up reads
 

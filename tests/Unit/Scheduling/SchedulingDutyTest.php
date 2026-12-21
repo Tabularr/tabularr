@@ -8,6 +8,7 @@ use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Connections\Registry\ConnectionRepository;
 use App\Connections\Registry\ConnectionTypeChangePurge;
+use App\Core\Background\RunnerStartupWait;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRunnerFactory;
@@ -46,6 +47,7 @@ use Tests\Support\Tasks\TaskKeys;
 final class SchedulingDutyTest extends TestCase
 {
     use \Tests\Support\AssertsResults;
+    use \Tests\Support\Temp\CreatesTemporaryDirectories;
 
     private SqliteConnection $db;
     private ScheduleRepository $repository;
@@ -203,6 +205,7 @@ final class SchedulingDutyTest extends TestCase
             $this->hydrator(),
             new RemovedTaskSchedules($registry),
             new \App\Scheduling\UnschedulableTaskSchedules($registry, self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
+            $this->startupWaitOver(),
             time(),
         );
 
@@ -727,6 +730,7 @@ final class SchedulingDutyTest extends TestCase
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
             new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
+            $this->startupWaitOver(),
             time(),
         );
 
@@ -997,6 +1001,12 @@ final class SchedulingDutyTest extends TestCase
         return $id;
     }
 
+    /** A startup wait that ended long ago, for a duty that reads the real clocks. */
+    private function startupWaitOver(): RunnerStartupWait
+    {
+        return new RunnerStartupWait($this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME, 'this-launch', static fn(): int => 0, new \Tests\Support\Clock\SettableMonotonicClock(10_000.0));
+    }
+
     private function load(int $id): Schedule
     {
         return $this->repository->getById($id)->getValue();
@@ -1008,15 +1018,26 @@ final class SchedulingDutyTest extends TestCase
         $method->invoke($duty, $schedule, new DateTimeImmutable('2026-07-09 12:00:00'));
     }
 
+    /**
+     * A duty whose monotonic clock reads 0 at its boot. `$launchStartedBeforeBoot` is how long
+     * before that boot the first runner of the server's launch started, as a recycled runner's
+     * successor finds it on file, and null for the first runner of a new launch, which records
+     * its start as it boots.
+     */
     private function makeRunner(
         ScheduledTaskLauncher $launcher,
         TaskJobRepository     $jobRepo,
         ?int                  $bootTs = null,
         ?LoggerInterface      $logger = null,
         ?\App\Config\Registry\ProviderAvailability $connections = null,
+        ?int                  $launchStartedBeforeBoot = null,
     ): SchedulingDuty {
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock(0.0);
+        $startFile = $this->createTemporaryDirectory('runner-start') . '/' . RunnerStartupWait::FILE_NAME;
+        file_put_contents($startFile, (string) json_encode(['launch' => 'this-launch', 'started_clock' => (float) -($launchStartedBeforeBoot ?? 0), 'started_at' => 0]));
+
         return new SchedulingDuty(
-            new \Tests\Support\Clock\SettableMonotonicClock(0.0),
+            $clock,
             $this->repository,
             self::createStub(ScheduleSeeder::class),
             $launcher,
@@ -1035,6 +1056,7 @@ final class SchedulingDutyTest extends TestCase
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
             new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), $connections ?? \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
+            new RunnerStartupWait($startFile, 'this-launch', static fn(): int => 0, $clock),
             $bootTs,
         );
     }
@@ -1067,8 +1089,9 @@ final class SchedulingDutyTest extends TestCase
     }
 
     /**
-     * A runner that starts just after a due time, as the successor of a recycle or a
-     * restart does, fires it at once as a normal run. Both edges of the grace are pinned.
+     * A runner that a recycle starts just after a due time, within a launch of the server whose
+     * first runner started earlier, fires it at once as a normal run, because the app was there
+     * and only the recycle's gap passed it. Both edges of the grace are pinned.
      *
      * @return iterable<string, array{int}>
      */
@@ -1080,7 +1103,7 @@ final class SchedulingDutyTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('dueTimesInsideTheGrace')]
-    public function testAnOccurrenceDueInsideTheGraceBeforeBootFiresAtOnce(int $secondsBeforeBoot): void
+    public function testAnOccurrenceARecyclePassedFiresAtOnce(int $secondsBeforeBoot): void
     {
         $id = $this->insertSchedule();
         $now = new DateTimeImmutable('2026-07-09 12:00:00');
@@ -1088,13 +1111,87 @@ final class SchedulingDutyTest extends TestCase
 
         $launcher = $this->createMock(ScheduledTaskLauncher::class);
         $launcher->expects(self::once())->method('launch')
-            ->with(self::anything(), ScheduledTaskLauncher::TRIGGER_SCHEDULE)
+            ->with(self::anything(), ScheduledTaskLauncher::TRIGGER_SCHEDULE, 0)
             ->willReturn(Result::successWithInt(77));
+
+        $runner = $this->makeRunner($launcher, self::createStub(TaskJobRepository::class), $bootTs, launchStartedBeforeBoot: 3600);
+        $this->invokeFireDueOrHold($runner, $this->load($id), $now, $bootTs - $secondsBeforeBoot, true);
+
+        self::assertSame(77, $this->load($id)->lastJobId);
+    }
+
+    /**
+     * A schedule whose time fell in the minutes before a new launch's first runner started, as
+     * after a restart or an update just past a daily scan's time, waits for the end of the
+     * startup wait, so the person who opens the pages first meets a calm app. Its run is queued
+     * now with what is left of the wait, so the Schedules page moves on to its next time and the
+     * Tasks page shows when the run starts.
+     *
+     * @return iterable<string, array{int}>
+     */
+    public static function dueTimesBeforeALaunch(): iterable
+    {
+        yield 'a second before the start' => [1];
+        yield 'the edge of the grace' => [SettingsRegistry::SCHEDULE_MISSED_GRACE_SECONDS];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('dueTimesBeforeALaunch')]
+    public function testAnOccurrenceDueJustBeforeANewLaunchWaitsForTheEndOfTheStartupWait(int $secondsBeforeBoot): void
+    {
+        $id = $this->insertSchedule();
+        $now = new DateTimeImmutable('2026-07-09 12:00:00');
+        $bootTs = $now->getTimestamp() - 20;
+
+        $launcher = $this->createMock(ScheduledTaskLauncher::class);
+        $launcher->expects(self::once())->method('launch')
+            ->with(self::anything(), ScheduledTaskLauncher::TRIGGER_SCHEDULE, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 20)
+            ->willReturn(Result::successWithInt(78));
 
         $runner = $this->makeRunner($launcher, self::createStub(TaskJobRepository::class), $bootTs);
         $this->invokeFireDueOrHold($runner, $this->load($id), $now, $bootTs - $secondsBeforeBoot, true);
 
-        self::assertSame(77, $this->load($id)->lastJobId);
+        self::assertSame(78, $this->load($id)->lastJobId, 'The occurrence is taken, so it is queued once.');
+    }
+
+    /** A time at the runner's first start, or after it, finds the app there and runs at once. */
+    public function testAnOccurrenceDueAtTheLaunchsFirstStartRunsAtOnce(): void
+    {
+        $id = $this->insertSchedule();
+        $now = new DateTimeImmutable('2026-07-09 12:00:00');
+        $bootTs = $now->getTimestamp() - 20;
+
+        $launcher = $this->createMock(ScheduledTaskLauncher::class);
+        $launcher->expects(self::once())->method('launch')
+            ->with(self::anything(), ScheduledTaskLauncher::TRIGGER_SCHEDULE, 0)
+            ->willReturn(Result::successWithInt(79));
+
+        $this->invokeFireDueOrHold($this->makeRunner($launcher, self::createStub(TaskJobRepository::class), $bootTs), $this->load($id), $now, $bootTs, true);
+
+        self::assertSame(79, $this->load($id)->lastJobId);
+    }
+
+    /**
+     * A runner that a recycle starts inside the startup wait finds a time from before the launch's
+     * first start, which its predecessor did not take, still waiting for the end of the same
+     * wait, even where that time lies more than the grace before its own boot.
+     */
+    public function testARecycleInsideTheStartupWaitKeepsTheWaitOfATimeBeforeTheLaunch(): void
+    {
+        $id = $this->insertSchedule();
+        $now = new DateTimeImmutable('2026-07-09 12:00:00');
+        $bootTs = $now->getTimestamp() - 10;
+
+        $launcher = $this->createMock(ScheduledTaskLauncher::class);
+        $launcher->expects(self::once())->method('launch')
+            ->with(self::anything(), ScheduledTaskLauncher::TRIGGER_SCHEDULE, SettingsRegistry::TASK_AFTER_STARTUP_DELAY_SECONDS - 190)
+            ->willReturn(Result::successWithInt(80));
+
+        // The launch's first runner started 180 s before this one booted, and the time fell 14 min
+        // before that start, so 17 min before this boot.
+        $runner = $this->makeRunner($launcher, self::createStub(TaskJobRepository::class), $bootTs, launchStartedBeforeBoot: 180);
+        $this->invokeFireDueOrHold($runner, $this->load($id), $now, $bootTs - 180 - 840, true);
+
+        self::assertSame(80, $this->load($id)->lastJobId);
     }
 
     /** One second past the grace the occurrence was missed while the app was down, and is held. */
@@ -1351,6 +1448,7 @@ final class SchedulingDutyTest extends TestCase
             $this->hydrator(),
             new RemovedTaskSchedules(new TaskRegistry()),
             new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()),
+            $this->startupWaitOver(),
             // Booted just now, so the fixture's 2026-07-01 due time is "missed".
             time(),
         );
@@ -1388,7 +1486,7 @@ final class SchedulingDutyTest extends TestCase
         $seeder->expects(self::once())->method('ensureSystemSchedules')->willReturn(Result::success());
         $releaser = self::createStub(IdleMemoryReleaser::class);
         $releaser->method('releaseIfIdle')->willReturn(Result::success());
-        $duty = new SchedulingDuty(new \App\Core\Utils\SystemMonotonicClock(), $this->repository, $seeder, self::createStub(ScheduledTaskLauncher::class), self::createStub(TaskJobRepository::class), self::createStub(TaskHandler::class), $releaser, $this->tagSyncSkips, self::createStub(Config::class), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->automatic(), $this->scanSkips(self::createStub(TaskJobRepository::class)), $this->recentChangesSkips(), $this->detailedMediaInfoSkips(), \Tests\Support\Clock\ZonedScheduleClock::in(), $this->hydrator(), new RemovedTaskSchedules(new TaskRegistry()), new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()), time());
+        $duty = new SchedulingDuty(new \App\Core\Utils\SystemMonotonicClock(), $this->repository, $seeder, self::createStub(ScheduledTaskLauncher::class), self::createStub(TaskJobRepository::class), self::createStub(TaskHandler::class), $releaser, $this->tagSyncSkips, self::createStub(Config::class), self::createStub(ResultHandler::class), self::createStub(LoggerInterface::class), $this->automatic(), $this->scanSkips(self::createStub(TaskJobRepository::class)), $this->recentChangesSkips(), $this->detailedMediaInfoSkips(), \Tests\Support\Clock\ZonedScheduleClock::in(), $this->hydrator(), new RemovedTaskSchedules(new TaskRegistry()), new \App\Scheduling\UnschedulableTaskSchedules(new TaskRegistry(), self::createStub(\App\Tasks\Execution\TaskPresetRepository::class), self::createStub(ResultHandler::class), \Tests\Support\StubConnectionRegistry::allScanProviders()->providers()), $this->startupWaitOver(), time());
         self::assertTrue($duty->tick()->isSuccess());
         (new \ReflectionProperty($duty, 'lastTickAt'))->setValue($duty, (hrtime(true) / 1_000_000_000) - 30);
         self::assertTrue($duty->tick()->isSuccess());

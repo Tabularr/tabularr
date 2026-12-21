@@ -70,10 +70,13 @@ class ScheduledTaskLauncher
      * {@see self::TRIGGER_SCHEDULE}, from a user pressing Run Now on the Schedules page,
      * {@see self::TRIGGER_MANUAL}, and from a make-up run for a schedule missed while the
      * app was down, {@see self::TRIGGER_CATCHUP}. All three take the same launch path.
+     * `$startDelaySeconds` queues the run to start that much later, through
+     * {@see TaskHandler::launchDelayed()}, for a schedule whose time fell just before Tabularr
+     * started and whose run waits for the end of the startup wait.
      *
      * @return Result<int>
      */
-    public function launch(Schedule $schedule, string $triggerSource = self::TRIGGER_SCHEDULE): Result
+    public function launch(Schedule $schedule, string $triggerSource = self::TRIGGER_SCHEDULE, int $startDelaySeconds = 0): Result
     {
         // A person's schedule of a task that can no longer run on one, or whose preset sets an
         // option the task refuses on a schedule, never launches, whether it came due or a
@@ -120,7 +123,7 @@ class ScheduledTaskLauncher
             $input['target_paths'] = $targetPaths;
         }
 
-        $launchResult = $this->taskHandler->launch($input);
+        $launchResult = $startDelaySeconds > 0 ? $this->taskHandler->launchDelayed($input, $startDelaySeconds) : $this->taskHandler->launch($input);
         if ($triggerSource === self::TRIGGER_MANUAL) {
             // Run Now shows the refusal, and nobody waits for a run that came due.
             $launchResult = $launchResult->asAnswer();
