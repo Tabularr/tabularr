@@ -102,6 +102,10 @@ final class HotRequestStatementsTest extends TestCase
      * own cover art, which the authority reads for a title no metadata provider answered, as the
      * fixture's series is.
      *
+     * The top bar's health reads the runs a stopped rename task left, which the library may still list
+     * by their old file names, with one statement on the owed work ledger's index of reason and subject,
+     * so Settings, Status names such a run while it waits.
+     *
      * The Folder view reads the files of each folder its block lists with one statement, prepared
      * once and run again for each folder, so its first block, which lists a hundred folders of one
      * file each, runs that statement a hundred times, and both of its budgets hold those runs.
@@ -114,7 +118,7 @@ final class HotRequestStatementsTest extends TestCase
         'folder view block' => ['steady' => 120, 'secondWorker' => 120],
         'flat view block' => ['steady' => 18, 'secondWorker' => 19],
         'top bar alerts' => ['steady' => 22, 'secondWorker' => 22],
-        'top bar health' => ['steady' => 33, 'secondWorker' => 33],
+        'top bar health' => ['steady' => 34, 'secondWorker' => 34],
         'metadata matches' => ['steady' => 52, 'secondWorker' => 54],
         'metadata matches menu' => ['steady' => 23, 'secondWorker' => 23],
         'title page' => ['steady' => 86, 'secondWorker' => 90],

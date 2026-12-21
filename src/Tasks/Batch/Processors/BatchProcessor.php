@@ -187,6 +187,9 @@ class BatchProcessor
                     $this->stoppedSidecarMoves->wouldFinish();
                 } else {
                     $this->stoppedSidecarMoves->finish($jobId);
+                    // Before its first file, so a stop of this run leaves the record that the library
+                    // may still list some of its renamed files by their old names.
+                    $this->stoppedSidecarMoves->beginRun($jobId, $this->processorInterface::class);
                 }
                 $leftOut = $this->stoppedSidecarMoves->leftOut();
             }
@@ -332,7 +335,16 @@ class BatchProcessor
             }
 
             $this->finishRun($groupTracker, $codeStart);
+        } catch (\Throwable $thrown) {
+            // A run that threw may have renamed a file whose library row did not follow it, and its
+            // worker may go on to other runs, so its record goes to Finish Stopped Renames now.
+            $this->stoppedSidecarMoves->endRun(false);
+
+            // @phpstan-ignore throw.outsideBootstrap (the run's own error goes on to the worker as it did before this catch)
+            throw $thrown;
         } finally {
+            // The library lists every file of a run that ended whole by the name the run gave it.
+            $this->stoppedSidecarMoves->endRun(true);
             // Only a run whose limit stopped or skipped a file failed. A clock that passed
             // during the last file's install or the teardown stopped nothing.
             if ($this->deadline->runLimitApplied()) {
