@@ -677,6 +677,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Deploy — Removing the Linux package names a command that deletes only what Tabularr made.** After
+  `apt remove`, `dnf remove`, `zypper remove`, or `pacman -R`, the message names
+  `sudo bash /var/lib/tabularr-removed/delete-data-root.sh` in place of `sudo rm -r /var/lib/tabularr`,
+  which deleted the whole folder. The command deletes your library database, settings, logs, backups,
+  and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
+  `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+- **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
+  removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
+  backups too, as it always did.
+- **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
+  docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
+
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1482,6 +1494,11 @@ All notable changes to this project are documented here. The format follows
   is named Middle English in the run's results when its file name or track says `enm`.
 
 ### Fixed
+
+- **Deploy — The Windows uninstaller's last message says what happened to your data.** It said that
+  your data was still in `C:\ProgramData\Tabularr` "unless you chose to delete them", also after you
+  deleted it. Now its message says only that Tabularr was removed, and the message right after it says
+  that your data was deleted, lists what it kept, or says where the data you kept is.
 
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the

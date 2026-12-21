@@ -3366,7 +3366,7 @@ the uninstaller, elevated, once the app is gone.
 
 ### Deleting all data on Linux
 
-`deploy/linux/delete-data-root.sh` deletes what Tabularr stored in `/var/lib/tabularr` when a person
+`deploy/delete-data-root.sh` deletes what Tabularr stored in `/var/lib/tabularr` when a person
 runs the command a removal of the `.deb`, the `.rpm`, or the Arch package names. The removal copies it
 to `/var/lib/tabularr-removed`, which only root can write, before the program files go.
 

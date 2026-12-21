@@ -19,9 +19,9 @@ remove | deconfigure)
     fi
     # The script that deletes what Tabularr stored in the data root, copied out of the program
     # folder before its files go, because the command postrm names runs it from there.
-    if [ "$1" = remove ] && [ -f /opt/tabularr/deploy/linux/delete-data-root.sh ]; then
+    if [ "$1" = remove ] && [ -f /opt/tabularr/deploy/delete-data-root.sh ]; then
         install -d -m 0755 /var/lib/tabularr-removed
-        install -m 0644 /opt/tabularr/deploy/linux/delete-data-root.sh /var/lib/tabularr-removed/delete-data-root.sh || true
+        install -m 0644 /opt/tabularr/deploy/delete-data-root.sh /var/lib/tabularr-removed/delete-data-root.sh || true
     fi
     ;;
 upgrade | failed-upgrade)

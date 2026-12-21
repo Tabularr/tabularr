@@ -1111,7 +1111,7 @@ install, because after an upgrade the old server may still run.
   keep no `systemctl` fallback.
 - The data root survives remove and purge, and `postrm` prints where the data is kept on both, because
   `apt remove` is the command a person runs first.
-- A removal copies `deploy/linux/delete-data-root.sh` to `/var/lib/tabularr-removed` before the
+- A removal copies `deploy/delete-data-root.sh` to `/var/lib/tabularr-removed` before the
   program files go, in the `.deb`'s `prerm` on `remove`, the `.rpm`'s `%preun` on an erase, and the
   Arch package's `pre_remove`, and the message it ends with names `sudo bash
   /var/lib/tabularr-removed/delete-data-root.sh`. The script deletes only the names of the list of the

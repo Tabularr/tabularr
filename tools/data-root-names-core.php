@@ -111,7 +111,7 @@ final class DataRootNamesTable
 
 /**
  * The list of the data root's names, {@see AppDataRoot::NAMES}, as the bash table that
- * `deploy/linux/delete-data-root.sh` deletes by, which the command a Linux package names after its
+ * `deploy/delete-data-root.sh` deletes by, which the command a Linux package names after its
  * removal runs.
  *
  * The script runs when the program files are gone, so it holds the table itself, between the two
@@ -122,7 +122,7 @@ final class DataRootNamesTable
  */
 final class LinuxDataRootNamesTable
 {
-    public const string SCRIPT = __DIR__ . '/../deploy/linux/delete-data-root.sh';
+    public const string SCRIPT = __DIR__ . '/../deploy/delete-data-root.sh';
 
     /** The characters a POSIX extended regular expression reads as more than themselves. */
     private const string SPECIAL = '.[\\()*+?{|^$';

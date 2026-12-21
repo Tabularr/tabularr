@@ -225,8 +225,8 @@ final class InstallTextsFollowTheCodeTest extends TestCase
      */
     public function testRemovalNamesTheFolderItKeepsAndDeletesNothing(): void
     {
-        self::assertFileExists(dirname(__DIR__, 3) . '/deploy/linux/delete-data-root.sh');
-        self::assertStringContainsString('REMOVED_COPY=' . self::DELETE_SCRIPT . "\n", $this->read('deploy/linux/delete-data-root.sh'));
+        self::assertFileExists(dirname(__DIR__, 3) . '/deploy/delete-data-root.sh');
+        self::assertStringContainsString('REMOVED_COPY=' . self::DELETE_SCRIPT . "\n", $this->read('deploy/delete-data-root.sh'));
         foreach (['deploy/debian/postrm', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install'] as $file) {
             $script = $this->read($file);
             self::assertStringContainsString('DATA_ROOT=' . self::LINUX_DATA, $script, $file);
@@ -236,13 +236,13 @@ final class InstallTextsFollowTheCodeTest extends TestCase
             self::assertDoesNotMatchRegularExpression('~^\s*(?:sudo )?rm [^\n]*\$DATA_ROOT~m', $script, $file);
         }
 
-        $copy = 'install -m 0644 /opt/tabularr/deploy/linux/delete-data-root.sh ' . self::DELETE_SCRIPT . ' || true';
+        $copy = 'install -m 0644 /opt/tabularr/deploy/delete-data-root.sh ' . self::DELETE_SCRIPT . ' || true';
         self::assertMatchesRegularExpression('~remove \| deconfigure\).*?if \[ "\$1" = remove \] .*?' . preg_quote($copy, '~') . '.*?;;\nupgrade~s', $this->read('deploy/debian/prerm'));
         $spec = $this->read('deploy/rpm/tabularr.spec');
         $erase = substr($spec, (int) strpos($spec, "\n%preun\n"), (int) strpos($spec, "\n%postun\n") - (int) strpos($spec, "\n%preun\n"));
         self::assertGreaterThan(strpos($erase, 'exit 0'), strpos($erase, $copy), 'The copy is made on a real erase, after the upgrade branch has left.');
         $arch = $this->read('deploy/arch/tabularr.install');
-        self::assertMatchesRegularExpression('~pre_remove\(\) \{.*?install -m 0644 "\$APP_DIR/deploy/linux/delete-data-root\.sh" "\$DELETE_SCRIPT" \|\| true.*?\n\}~s', $arch);
+        self::assertMatchesRegularExpression('~pre_remove\(\) \{.*?install -m 0644 "\$APP_DIR/deploy/delete-data-root\.sh" "\$DELETE_SCRIPT" \|\| true.*?\n\}~s', $arch);
 
         self::assertStringContainsString("configure | abort-remove) rm -rf /var/lib/tabularr-removed ;;", $this->read('deploy/debian/postinst'));
         self::assertStringContainsString("\nrm -rf /var/lib/tabularr-removed\n", substr($spec, (int) strpos($spec, "\n%post\n"), 4000));

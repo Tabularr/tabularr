@@ -14,7 +14,7 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * The command a Linux package names after its removal deletes what Tabularr stored in the data root
  * and nothing a person put there, follows no link, and names what it left.
  *
- * It runs `deploy/linux/delete-data-root.sh` with bash on data roots it makes, which hold a file or a
+ * It runs `deploy/delete-data-root.sh` with bash on data roots it makes, which hold a file or a
  * folder of every name in the list of the data root's names, AppDataRoot::NAMES, as
  * `WindowsDataDeletionTest` does for the Windows script.
  */
@@ -23,7 +23,7 @@ final class LinuxDataDeletionTest extends TestCase
     use CreatesTemporaryDirectories;
     use FillsDataRoots;
 
-    private const string DELETE_SCRIPT = 'deploy/linux/delete-data-root.sh';
+    private const string DELETE_SCRIPT = 'deploy/delete-data-root.sh';
 
     /** A log line as the app writes one, which makes a log Tabularr's. */
     private const string LOG_LINE = "[INFO] 2026-11-23 10:00:00.000 -08:00 [boot] started\n";

@@ -73,7 +73,7 @@ final class DataRootNamesTest extends TestCase
     public function testTheLinuxDeletionScriptHoldsTheList(): void
     {
         require_once dirname(__DIR__, 3) . '/tools/data-root-names-core.php';
-        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/linux/delete-data-root.sh');
+        $script = (string) file_get_contents(dirname(__DIR__, 3) . '/deploy/delete-data-root.sh');
 
         self::assertNotNull(\LinuxDataRootNamesTable::written($script), 'The marker lines of the table are missing.');
         self::assertSame(\LinuxDataRootNamesTable::written($script), $script, 'Run php tools/data-root-names.php and commit the script.');

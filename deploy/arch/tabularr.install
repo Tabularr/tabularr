@@ -21,7 +21,7 @@ SUMMARY="$APP_DIR/bin/install-summary.php"
 TOOL_REPORT="$APP_DIR/bin/tool-report.php"
 CADDYFILE="$DATA_ROOT/runtime/Caddyfile"
 CONFIG="$DATA_ROOT/config.json"
-# Where a removal copies deploy/linux/delete-data-root.sh, which the command post_remove names runs.
+# Where a removal copies deploy/delete-data-root.sh, which the command post_remove names runs.
 DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 
 log() {
@@ -228,9 +228,9 @@ pre_remove() {
     fi
     # The script that deletes what Tabularr stored in the data root, copied out of the program
     # folder before its files go, because the command post_remove names runs it from there.
-    if [ -f "$APP_DIR/deploy/linux/delete-data-root.sh" ]; then
+    if [ -f "$APP_DIR/deploy/delete-data-root.sh" ]; then
         install -d -m 0755 "${DELETE_SCRIPT%/*}"
-        install -m 0644 "$APP_DIR/deploy/linux/delete-data-root.sh" "$DELETE_SCRIPT" || true
+        install -m 0644 "$APP_DIR/deploy/delete-data-root.sh" "$DELETE_SCRIPT" || true
     fi
 }
 

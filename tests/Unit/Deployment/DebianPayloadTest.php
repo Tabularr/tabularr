@@ -44,7 +44,7 @@ use PHPUnit\Framework\TestCase;
 final class DebianPayloadTest extends TestCase
 {
     /** The only things a Debian install has any use for. */
-    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php', 'tabularr-update.php', 'put-back-settings.php'];
+    private const array SHIPS = ['run-app.sh', 'php.posix.ini', 'check-runtime-extensions.php', 'notify-status.php', 'tabularr-update.php', 'put-back-settings.php', 'delete-data-root.sh'];
 
     private function buildScript(): string
     {

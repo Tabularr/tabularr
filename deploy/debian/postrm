@@ -11,7 +11,7 @@
 set -e
 
 DATA_ROOT=/var/lib/tabularr
-# The copy of deploy/linux/delete-data-root.sh that prerm made before the program files went.
+# The copy of deploy/delete-data-root.sh that prerm made before the program files went.
 DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 # What deb-systemd-invoke asks before it stops a service.
 POLICY=/usr/sbin/policy-rc.d

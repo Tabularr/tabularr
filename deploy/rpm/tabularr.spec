@@ -568,9 +568,9 @@ if [ -d /run/systemd/system ]; then
 fi
 # The script that deletes what Tabularr stored in the data root, copied out of the program folder
 # before its files go, because the command %%postun names runs it from there.
-if [ -f /opt/tabularr/deploy/linux/delete-data-root.sh ]; then
+if [ -f /opt/tabularr/deploy/delete-data-root.sh ]; then
     install -d -m 0755 /var/lib/tabularr-removed
-    install -m 0644 /opt/tabularr/deploy/linux/delete-data-root.sh /var/lib/tabularr-removed/delete-data-root.sh || true
+    install -m 0644 /opt/tabularr/deploy/delete-data-root.sh /var/lib/tabularr-removed/delete-data-root.sh || true
 fi
 exit 0
 
@@ -584,7 +584,7 @@ exit 0
 # It carries the same guard as %%preun, for the same reason: on an upgrade this is the old
 # package's scriptlet running after the new one is installed and started.
 DATA_ROOT=/var/lib/tabularr
-# The copy of deploy/linux/delete-data-root.sh that %%preun made before the program files went.
+# The copy of deploy/delete-data-root.sh that %%preun made before the program files went.
 DELETE_SCRIPT=/var/lib/tabularr-removed/delete-data-root.sh
 
 if [ "$1" -ge 1 ]; then

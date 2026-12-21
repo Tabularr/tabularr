@@ -85,7 +85,7 @@ kind of folder it is written in, each a name or a pattern such as `folder-count-
 Every writer takes its name from a constant of `AppDataRoot`, and `AppDataRoot::name()` fills a
 pattern's parts. The Windows uninstaller and the command a Linux package names after its removal
 delete the data from the same list, which `php tools/data-root-names.php` writes into
-`deploy/windows/installer/delete-data-root.ps1` and `deploy/linux/delete-data-root.sh`, so a writer
+`deploy/windows/installer/delete-data-root.ps1` and `deploy/delete-data-root.sh`, so a writer
 with a name of its own would leave its file behind. `DataRootNamesTest` fails for a path in the data
 root built from a name that no constant of `AppDataRoot` holds and for a script the tool did not write
 last, and `WindowsDataDeletionTest` and `LinuxDataDeletionTest` fill a data root with every name of
