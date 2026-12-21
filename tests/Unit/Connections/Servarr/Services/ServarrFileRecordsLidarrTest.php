@@ -181,6 +181,24 @@ final class ServarrFileRecordsLidarrTest extends TestCase
         self::assertSame([], $this->lidarr->asked);
     }
 
+    /**
+     * Lidarr was away before the rename, so what Tabularr last read stands in for the record its library scan dropped
+     * since. Lidarr's history says nothing of a dropped track file, so it is not asked.
+     */
+    public function testAFileWhoseRecordCouldNotBeReadGetsWhatTabularrLastReadOfIt(): void
+    {
+        $this->library();
+        $known = ['id' => $this->lidarr->idOf(self::ONE), 'release_group' => 'ONE', 'edition' => '', 'quality' => 'FLAC', 'languages' => []];
+        $owed = [new OwedFileRecord(1, Lidarr::FOLDER, Lidarr::FOLDER . '/' . self::ONE, Lidarr::FOLDER . '/01 - Overture (remaster).flac', RenamedFilePlace::Held, 0, 0, ['size' => 1, 'mtime' => 1, 'inode' => 1], null, $known)];
+        $this->lidarr->scan(['01 - Overture (remaster).flac' => [4001], self::TWO => [4002], self::THREE => [4003]]);
+        $this->lidarr->asked = [];
+
+        self::assertTrue($this->records()->putBack(Lidarr::FOLDER, $owed)->isSuccess());
+
+        self::assertSame(['on' => [4001], 'quality' => 'FLAC', 'group' => 'ONE'], $this->lidarr->record('01 - Overture (remaster).flac'));
+        self::assertSame([], array_values(array_filter($this->lidarr->asked, static fn(string $asked): bool => str_contains($asked, '/history'))));
+    }
+
     /** @return array<string, array<string, mixed>> Three track files with details of their own, by name. */
     private function library(): array
     {
