@@ -76,6 +76,8 @@ Records of what already happened stay as they are: finished runs, their logs, an
 | *New Location* does not open | The folder is not there or not mounted |
 | Fewer than 90 percent of the sampled files match | The files have not moved there |
 
+A title that Tabularr still lists at *New Location* but that holds no files there, as one left behind when the library moved away before, does not refuse the move when a title of the library moves to its folder. That title joins the one that moves there, with its history, and its [Title History](../tasks/title-history.md) says why, so *Split Apart* can take the two apart again. A title there that holds files, or a library path there, still refuses the move.
+
 ## What overrides it
 
 <!-- task:overrides f728f9a2 -->

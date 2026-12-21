@@ -37,17 +37,29 @@ over deleted rows and a library path may have moved while the row was deleted.
 1. A fast path hit, the same path, size, mtime, and title path as a live row, is unchanged. An
    empty edge hash on that row is filled, as
    [LIBRARY_SCAN_CONTRACT.md](LIBRARY_SCAN_CONTRACT.md#an-empty-edge-hash-is-filled) describes.
-2. A live row at the path makes the file relinked, at the same size and mtime, or changed.
-3. The edge hash is computed for a changed file and for a file with no live row at its path.
-4. `tryRestoreDeleted()` asks `MediaFileLifecycleRepository::tryRestoreDeletedFile()` for a
-   revival.
+2. A file in a folder that a running task holds is `held`, and a file of a trade of names that a
+   stopped run left is `inTrade`, and the scan leaves the rows of both as they are, as
+   [A scan leaves a running move alone](LIBRARY_SCAN_CONTRACT.md#a-scan-leaves-a-running-move-alone)
+   and [Files that trade names are left as they are](LIBRARY_SCAN_CONTRACT.md#files-that-trade-names-are-left-as-they-are)
+   say. A file that cannot be read is asked the same two questions before it is unreadable.
+3. A live row at the path makes the file relinked, at the same size and mtime, or changed.
+4. The edge hash is computed for a changed file and for a file with no live row at its path.
 5. A move or rename is looked for among live rows with the same hash and size.
-6. Anything else is a new file.
+6. When none is found, or the one found was replaced at its path, `tryRestoreDeleted()` asks
+   `MediaFileLifecycleRepository::tryRestoreDeletedFile()` for a revival, because a file renamed
+   away and back is the same file, whose newest row says where it was last.
+7. Anything else is a new file.
+
+A task that writes a file no scan has met yet, such as the new name of a file renamed outside
+Tabularr before the next scan, asks `FileChangeClassifier::goneSourceOf()` the same move and rename
+question of step 5 before `LiveFileRegistrar::register()` takes the file as new. When the file it
+was is gone, its row is set aside as renamed or moved and the new row continues its line, with its
+release facts and its MediaInfo, as a library scan would have done.
 
 `tryRestoreDeletedFile()` runs its three reads and the update in one media write
 transaction, so a concurrent writer cannot create the live row between the check and the
 revival. It and `MediaFileRepository::findLiveFileCandidatesByEdgeHashAndSize()` answer a
-`Result`, and when the database does not answer one of the reads of steps 2, 4, or 5, the
+`Result`, and when the database does not answer one of the reads of steps 3, 5, or 6, the
 file is `FileClass::Unanswered` and the scan writes nothing for it, because a moved or returned
 file that registered as new would lose its history. The next scan classifies it again. A side
 file of a film kept loose is `FileClass::Unanswered` too when the database does not answer which
@@ -80,7 +92,11 @@ Scan cleanup hard-deletes the regenerable data of soft-deleted rows in its scope
 mediainfo, the media manager's files, release facts nobody edited, and the media server's files.
 `RegenerableFileDataCleaner::purgeByScope()` and each repository it calls skip rows whose
 `deleted_reason` is `restored_from_missing`, so a revived file keeps the mediainfo and
-satellite rows it had before it went missing.
+satellite rows it had before it went missing. Each finds the deleted rows of a chunk of 200 folders
+through the paths of those folders, `PathScopeCondition::DELETED_SCOPE_INDEX_HINT`, because the
+purges run in the transaction that marks the files deleted, and through the index of the deleted
+rows each chunk read every deleted row of the library: on a copy of 346,046 deleted rows each of
+a chunk's eight statements took 4.8 s that way and 6.5 ms through the paths.
 
 Two kinds of release rows stay with a removed file:
 

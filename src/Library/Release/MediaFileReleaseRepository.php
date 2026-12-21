@@ -536,7 +536,7 @@ class MediaFileReleaseRepository
                 'DELETE FROM media_file_releases
                   WHERE ' . self::UNEDITED . '
                     AND media_file_id IN (
-                      SELECT id FROM media_files
+                      SELECT id FROM media_files' . PathScopeCondition::DELETED_SCOPE_INDEX_HINT . '
                        WHERE deleted_at IS NOT NULL
                          AND deleted_reason NOT IN (:restored, :renamed, :moved, :changed, :rolled_back)
                          AND NOT (deleted_reason = :processed AND EXISTS (

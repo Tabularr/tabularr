@@ -95,7 +95,7 @@ Events come from Tabularr's own records, so they don't name an indexer, a releas
 
 ## Read the timeline
 
-The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one. A file that was only moved or renamed is the same version at its new path, so both rows show the same number, and a version that a restore brought back keeps the number it had. The number of versions at the top is the one *File Versions* shows in the [Media Table](../media-table/columns.md#what-a-file-holds).
+The top line shows the file's folders, the number of versions, and the order, *Newest first*. Each version shows its number, such as v3, its name, size, and type, and on the right, when it became the version on disk or when it stopped being one. A file that was only moved or renamed is the same version at its new path, so both rows show the same number, and a version that a restore brought back keeps the number it had. That holds for a file renamed or moved outside Tabularr too, whether a library scan or a task finds it first at its new path, because both know it by its size and contents. The number of versions at the top is the one *File Versions* shows in the [Media Table](../media-table/columns.md#what-a-file-holds).
 
 Between two versions is the task that made the newer one, with its result and its one-line note about the file, such as {task:3bb18fdb}, *Changed*, and "Removed 1 audio track".
 

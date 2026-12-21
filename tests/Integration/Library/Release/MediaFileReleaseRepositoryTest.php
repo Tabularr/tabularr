@@ -35,6 +35,8 @@ final class MediaFileReleaseRepositoryTest extends TestCase
                 deleted_reason TEXT
             )',
         );
+        // The scoped purge names this index, as it does on the schema an install builds.
+        $this->db->exec('CREATE INDEX idx_media_files_path_range ON media_files(file_path)');
         $this->db->exec('CREATE TABLE media_file_events (media_file_id INTEGER NOT NULL, new_media_file_id INTEGER)');
         foreach (CurrentSchema::mediaFileReleaseStatements() as $statement) {
             self::assertTrue($this->db->exec($statement));

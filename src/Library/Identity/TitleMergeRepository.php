@@ -473,7 +473,10 @@ class TitleMergeRepository
 
     /**
      * The items, extras, episodes, and seasons of a title made since `$marks` was read. The merge reads
-     * both inside its own write transaction, so the rows are the ones the merge made.
+     * both inside its own write transaction, so the rows are the ones the merge made. Each table is read
+     * from its mark on, which the unary plus on the title keeps the planner to, because a title that
+     * many titles merge into holds more rows after each of them, and a read of all its rows made each
+     * merge slower than the one before.
      *
      * @param array<string, int> $marks
      * @return Result<array<string, list<int>>>
@@ -483,7 +486,7 @@ class TitleMergeRepository
         $made = [];
         foreach (self::IDENTITY_TABLES as $table) {
             $read = $this->runner->fetchColumnList(
-                'SELECT /* bulk-read-allow: the rows one merge made on one title */ id FROM ' . SqlIdentifier::quote($table) . ' WHERE media_title_id = :title AND id > :mark ORDER BY id',
+                'SELECT /* bulk-read-allow: the rows one merge made on one title */ id FROM ' . SqlIdentifier::quote($table) . ' WHERE id > :mark AND +media_title_id = :title ORDER BY id',
                 [':title' => [$titleId, SQLITE3_INTEGER], ':mark' => [$marks[$table] ?? PHP_INT_MAX, SQLITE3_INTEGER]],
                 'identityMadeAfter',
                 LogCategory::forClass(self::class),

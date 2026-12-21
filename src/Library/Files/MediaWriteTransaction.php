@@ -49,6 +49,20 @@ class MediaWriteTransaction
     }
 
     /**
+     * Runs `$operation` as a savepoint of the transaction {@see run()} holds, or as a transaction of
+     * its own when none is open, so a failure rolls back what it wrote and nothing written before it
+     * in the same transaction.
+     *
+     * @template T
+     * @param callable(): Result<T> $operation
+     * @return Result<T>
+     */
+    public function savepoint(callable $operation): Result
+    {
+        return $this->sqliteTransactionRunner->runSavepoint($operation, 'MediaRepository savepoint');
+    }
+
+    /**
      * Runs a short write transaction with bounded retry for SQLITE_BUSY and SQLITE_LOCKED.
      *
      * The underlying runner's abort sentinel is `false`, and a callback in this codebase is

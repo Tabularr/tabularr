@@ -498,6 +498,27 @@ final class FileChangeClassifier
     }
 
     /**
+     * The live row of the file that `$scanned` was before it was renamed or moved, found by the rule a
+     * library scan finds it by, or null when no file the library lists is gone and has its size and
+     * bytes. A task asks this before it takes a file no scan has met as new, see
+     * {@see \App\Library\Services\LiveFileRegistrar::register()}. A row a scan closed because another
+     * file took its path is left to the scan, which knows what was traded.
+     *
+     * @return Result<array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int}|null>
+     */
+    public function goneSourceOf(ScannedFile $scanned): Result
+    {
+        $read = $this->detectMoveOrRename($scanned);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        /** @var array{media_file_id: int, file_path: string, title_path?: string, media_item_id?: int, replaced?: bool}|null $source */
+        $source = $read->getValue();
+
+        return $source === null || isset($source['replaced']) || $source['file_path'] === $scanned->filePath ? Result::success() : Result::successWithArray($source);
+    }
+
+    /**
      * The live row this file moved from, or null when it moved from none. A read the database
      * did not answer is a failure.
      *

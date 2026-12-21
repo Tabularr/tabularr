@@ -11,6 +11,9 @@ use App\MediaServer\MediaServerService;
 /** Records follow-up reads for the files an app operation changes and asks servers to scan. */
 class MediaServerAppChangeReads
 {
+    /** The files of one write, which keeps each write of a large run short. */
+    private const int FILES_PER_WRITE = 500;
+
     public function __construct(
         private readonly MediaFileScopeRepository $files,
         private readonly MediaServerOwedReads $owedReads,
@@ -24,19 +27,18 @@ class MediaServerAppChangeReads
             return;
         }
 
+        // The ids are written once the read has ended, because a write made while its statement is
+        // open runs on the read's snapshot, and SQLite refuses it at once as "database is locked"
+        // when another task wrote in between, with no wait, so those titles were never read again.
+        // The ids of a run of 50,000 files take about 1 MB.
         $ids = [];
-        $flush = function () use (&$ids): void {
-            $this->owedReads->recordMisses($ids, MediaServerService::cases(), true);
-            $ids = [];
-        };
-        $this->files->streamLiveFilesByFolderPaths($changedFilePaths, static function (int $id) use (&$ids, $flush): bool {
+        $this->files->streamLiveFilesByFolderPaths($changedFilePaths, static function (int $id) use (&$ids): bool {
             $ids[] = $id;
-            if (count($ids) === 500) {
-                $flush();
-            }
 
             return true;
         });
-        $flush();
+        foreach (array_chunk($ids, self::FILES_PER_WRITE) as $batch) {
+            $this->owedReads->recordMisses($batch, MediaServerService::cases(), true);
+        }
     }
 }
