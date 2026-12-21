@@ -41,6 +41,7 @@ use App\MetadataProvider\EpisodeRename\SeriesRenameStop;
 use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\ClosingNoteInterface;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\RunStartProcessorInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -156,7 +157,7 @@ use App\Tasks\User\Manage\MovedAlong;
     leavesDiscTreesWhole: true,
     targetNotices: true,
 )]
-class RenameToEpisodeOrder extends AbstractBatchProcessor implements CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
+class RenameToEpisodeOrder extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, CarriesSidecarsInterface, RunStartProcessorInterface, RunCompletionProcessorInterface, ClosingNoteInterface
 {
     use StartsRunFromTitles;
     use SkipsSearchMatchedTitles;

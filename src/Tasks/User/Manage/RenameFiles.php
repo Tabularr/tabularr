@@ -45,6 +45,7 @@ use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\KeepsFilesTogetherInterface;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
@@ -135,7 +136,7 @@ use App\Tasks\User\Rename\TradingFile;
     acceptedSharedOptions: ['check_file_use'],
     optionsSchema      : [LongNamesTaskOption::FIELD],
 )]
-class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
+class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
 {
     use SkipsSearchMatchedTitles;
 
@@ -599,6 +600,15 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         $fitted = $this->fittedName($plan, $path, $name, LongNamesTaskOption::override($this->taskRunOptions));
 
         return ($entry->newFolder !== '' ? $entry->newFolder : dirname($path)) . '/' . ($fitted->isSuccess() ? $fitted->getValue() : $name);
+    }
+
+    /** A run asks connections to rescan as its plan says, which the dialog or the Undo set, so its own Undo asks the same. */
+    #[\Override]
+    protected function askedConnectionsForUndo(): bool
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+
+        return $plan instanceof RenamePlan ? $plan->askConnections : parent::askedConnectionsForUndo();
     }
 
     /** Notify for the completed renames once output reconciliation has finished. */

@@ -33,6 +33,7 @@ use App\Library\TitleTags\TitleTagProtection;
 use App\Library\TitleTags\TitleTagRunEffect;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
@@ -165,6 +166,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
 
+        $this->writeAskedConnectionsOfRun();
         $this->beforeBatch($batch);
         if (!$batch->shouldContinueBatch()) {
             $this->logger->debug('processBatch: batch stopped after beforeBatch', LogCategory::forClass(self::class));
@@ -678,6 +680,21 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * @param list<array{string, string}> $moves
      */
     protected function announceMovesAhead(array $moves): void {}
+
+    /**
+     * Writes down whether the run asks connections to rescan before its first file, for every task whose
+     * runs Undo puts back, because a run that took the choice from its option tiers stores it nowhere else,
+     * and a task that writes its list for Undo itself, {@see KeepsItsOwnUndoListInterface}, or a run that
+     * renames only a folder, writes no move through {@see writeMovesForUndo()} that would write it. A dry
+     * run moves nothing and writes nothing.
+     */
+    private function writeAskedConnectionsOfRun(): void
+    {
+        $recorder = $this->getResultRecorder();
+        if (($this instanceof KeepsItsOwnUndoListInterface || $this instanceof RecordsMovesForUndoInterface) && $recorder !== null && !$this->runOptions->isDryRun()) {
+            $this->writeAskedConnections($recorder);
+        }
+    }
 
     /** Writes down once for each run whether it asks connections to rescan, which its Undo then does too. */
     private function writeAskedConnections(TaskResultRecorder $recorder): void
