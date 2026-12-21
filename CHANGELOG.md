@@ -378,8 +378,9 @@ All notable changes to this project are documented here. The format follows
   again and lists it as Damaged when its bytes changed while its size and modified time stayed the
   same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
   does. A file
-  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
-  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  a program changed, such as an upgrade by Sonarr, is listed as Changed without being read, and its
+  row offers Record File Checksums to record it again. A file only a task of Tabularr rewrote since,
+  such as Remux, is left with "Rewritten by", the task, and the date, and counted apart. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
@@ -1483,6 +1484,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
+  Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
+  file showed two lines in the file's File History, the change, such as "Checksum recorded", and
+  "No Change" beside it, both with the run's sentence, and its database kept a row for each. It now
+  keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the

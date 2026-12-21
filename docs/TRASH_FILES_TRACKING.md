@@ -125,7 +125,9 @@ because the app no longer tracks that title.
 A task records each copy with `TaskRunFile::addTrashFile()`, which appends an entry to the
 file's `__trash_files` item data. `TaskRunHistory::add()` hands the entries to
 `TrashCopyRepository::record()`, which writes one row per copy for a run with a job ID. The
-same entries go into the run's `media_file_events` row as `details.trash_files`.
+same entries go into the run's `media_file_events` row as `details.trash_files`, or into the
+first row of the run's changes to the file's records when those rows stand for the run, as
+[TASK_FILE_REPORTS.md](TASK_FILE_REPORTS.md) says.
 
 | Column | Holds |
 |---|---|
