@@ -148,7 +148,7 @@ class PlexMetadataAgentClient
         return $this->send('DELETE', $baseUrl, $token, self::GROUPS . '/' . $agentId . '/items/' . $providerId);
     }
 
-    /** @return Result<list<array{key: string, title: string, type: string, agent: string, agent_id: int}>> */
+    /** @return Result<list<array{key: string, title: string, type: string, agent: string, agent_id: int, locations: list<string>}>> the libraries, each with its own folders as Plex names them */
     public function libraries(string $baseUrl, #[\SensitiveParameter] string $token): Result
     {
         $container = $this->container('GET', $baseUrl, $token, '/library/sections');
@@ -159,6 +159,7 @@ class PlexMetadataAgentClient
             'type'     => Cast::toString($row['type'] ?? ''),
             'agent'    => Cast::toString($row['agent'] ?? ''),
             'agent_id' => Cast::toInt($row['metadataAgentProviderGroupId'] ?? 0),
+            'locations' => array_values(array_filter(array_map(static fn(array $location): string => trim(Cast::toString($location['path'] ?? '')), self::rows($row, 'Location')), static fn(string $path): bool => $path !== '')),
         ], self::rows($container->getValue(), 'Directory')), '', LogLevel::Debug);
     }
 

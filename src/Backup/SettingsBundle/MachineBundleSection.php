@@ -175,7 +175,7 @@ class MachineBundleSection
         }
 
         /** @var Result<array<string, mixed>> $result */
-        $result = Result::successWithArray(['global' => $global], 'Exported ' . count($global) . ' machine setting(s).', LogLevel::Debug)
+        $result = Result::successWithArray(['global' => $global], 'Exported ' . CountFormatter::withNoun(count($global), 'machine setting', 'machine settings') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
@@ -255,7 +255,7 @@ class MachineBundleSection
                 : 'Server settings take effect when Tabularr restarts, and Tabularr then listens on port ' . $port . ' instead of ' . $localPort . '.';
         }
 
-        return Result::successWithInt(count($accepted), 'Wrote ' . count($accepted) . ' machine setting(s).', LogLevel::Info)
+        return Result::successWithInt(count($accepted), 'Wrote ' . CountFormatter::withNoun(count($accepted), 'machine setting', 'machine settings') . '.', LogLevel::Info)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

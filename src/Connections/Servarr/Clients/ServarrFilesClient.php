@@ -13,6 +13,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Fetches Servarr file records for an item id, through Sonarr's
@@ -167,8 +168,9 @@ class ServarrFilesClient extends AbstractServarrClient
         $this->reportedFieldDrift[$signature] = true;
 
         $this->logger->warning(sprintf(
-            'Unknown %s file field(s) from %s: %s. The files are ingested with unmapped fields ignored. Add those fields to the type metadata to store them.',
+            'Unknown %s %s from %s: %s. The files are ingested with unmapped fields ignored. Add those fields to the type metadata to store them.',
             $context->getType(),
+            CountFormatter::noun(count($fields), 'file field', 'file fields'),
             $context->getBaseUrl(),
             implode(', ', $fields),
         ), LogCategory::forClass(self::class));

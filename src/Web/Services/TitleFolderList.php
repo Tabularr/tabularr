@@ -10,6 +10,7 @@ use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\SystemFolderNames;
@@ -92,7 +93,7 @@ final readonly class TitleFolderList
 
         return Result::successWithObject(
             new TitleFolderListPage(array_slice($rows, ($page - 1) * $perPage, $perPage), $total, $page, $perPage),
-            'Listed ' . $total . ' title folder row(s) under ' . $root . '.',
+            'Listed ' . CountFormatter::withNoun($total, 'title folder row', 'title folder rows') . ' under ' . $root . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

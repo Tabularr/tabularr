@@ -685,6 +685,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Diagnostics — A count in the log and on the Events page names its noun in the form the count needs.** A
+  line reads "Added 1 library." and "Pruned 12 login attempts." where it read "Added 1 librar(ies)."
+  and "Pruned 12 login attempt(s).", in about 430 lines of the log, task logs, and Events messages,
+  and a count of a thousand or more is written with commas, as elsewhere in Tabularr.
 - **Performance — Move Files and Undo Move write down where their files go 64 files at a time.** Before
   it moved each file, a move waited for the disk twice, once for the run's list that Undo reads and once
   for what Sonarr or Radarr records for the file. It now writes both down for the next 64 files with one
@@ -1563,6 +1567,14 @@ All notable changes to this project are documented here. The format follows
   lower case and for a closing bracket at the end of the line, and keeps an exclamation or a question
   mark that follows, in Convert Embedded Image-Based Subtitles to SRT Files and in Repair Text Errors
   of Fix Subtitle Files.
+- **Library — A new database keeps every library and connection from the copy.** After *Start New
+  Database*, or when the database was damaged or lost, the first start takes your libraries and
+  connections from `libraries-and-connections.json`. Because the web server and the background
+  runner start together, more than one of them could take the copy at once. And when
+  `config.json` still came from an older version, the start could write the copy again from the
+  empty database before it took it, so the new database held no library and no connection, and the
+  copy was empty too. Now one process takes the copy while the others wait, and a start never writes
+  the copy from a database that holds nothing.
 - **Deploy — Deleting your data on Windows leaves no folder of a subtitle upload.** When you had
   uploaded subtitle files in Edit Subtitles, the uninstaller's deletion left the folder the upload
   waited in, with the empty `.ignore` file in it, and so kept `C:\ProgramData\Tabularr`.
@@ -1587,10 +1599,19 @@ All notable changes to this project are documented here. The format follows
 - **Tasks — Remove .plexmatch Files no longer fills the Events page with a warning for each episode.**
   A run took the file lock of one video of each series and recorded the series' change on every video of
   it, so each other video logged a warning that it changed without a lock, 24 for two series of 26
-  episodes. The run now holds every video of the series it records the change on, and logs none.
-- **Docs — The Write .plexmatch Files page says only what Scan Series in Plex does.** It said the
-  library scan also places the episodes of a series no Plex library holds yet, but the task skips such a
-  series and writes no file for it.
+  episodes. The run changes only the `.plexmatch` beside the videos, as Write .plexmatch Files does, so
+  it now takes no file lock and logs none of those warnings in any batch mode. A title-tag protection no
+  longer refuses it, the folder watcher no longer waits for it, and Run Task labels it Adds files, as it
+  labels Write .plexmatch Files.
+- **Tasks — Write .plexmatch Files writes the file of a new series before Plex lists it.** It skipped a
+  series that no Plex library listed yet with "No Plex library holds the series", so a series Sonarr just
+  imported showed its episodes by their file names once Plex added it, until a later run. It now writes
+  the file in the order of the Plex library whose folder holds the series folder, once Tabularr has read
+  the series' episodes from TMDB, and the library scan of the series folder it asks for adds the series
+  with every episode at its line. A Plex library that Tabularr has not read yet still gets no file.
+- **Tasks — A run's log line joins whole sentences with a space.** A result with several sentences read
+  "(12 files are right by their names.; 12 files move to another season or number in Plex.)", and now
+  reads "(12 files are right by their names. 12 files move to another season or number in Plex.)".
 - **Tasks — Ctrl+C and a stop of Tabularr keep every file a run finished.** Ctrl+C on a task run
   started on the command line with `bin/run.php` crashed the run on Linux and left it running on a
   Mac, so the run never wrote where it stopped. It now cancels the run as Cancel on the Tasks page

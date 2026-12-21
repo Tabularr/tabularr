@@ -693,7 +693,7 @@ class MediaFilterRuleResolver
         );
         if ($unknown !== []) {
             $this->logger->notice(
-                'Unknown extension group(s) in an extension filter: @'
+                'Unknown ' . CountFormatter::noun(count($unknown), 'extension group', 'extension groups') . ' in an extension filter: @'
                 . implode(', @', $unknown),
                 LogCategory::forClass(self::class),
             );
@@ -742,7 +742,8 @@ class MediaFilterRuleResolver
 
         if ($unresolved !== []) {
             $this->logger->notice(sprintf(
-                'title.title_tags filter has unknown key(s): %s.',
+                'title.title_tags filter has unknown %s: %s.',
+                CountFormatter::noun(count($unresolved), 'key', 'keys'),
                 implode(', ', $unresolved),
             ), LogCategory::forClass(self::class));
         }
@@ -882,8 +883,9 @@ class MediaFilterRuleResolver
 
         if ($unresolved !== []) {
             $this->logger->notice(sprintf(
-                '%s filter has unresolved name(s): %s — these will match no rows.',
+                '%s filter has unresolved %s: %s — these will match no rows.',
                 LogText::name($fieldLabel),
+                CountFormatter::noun(count($unresolved), 'name', 'names'),
                 implode(', ', $unresolved),
             ), LogCategory::forClass(self::class));
         }

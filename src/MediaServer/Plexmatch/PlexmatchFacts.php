@@ -15,7 +15,7 @@ namespace App\MediaServer\Plexmatch;
 final readonly class PlexmatchFacts
 {
     /**
-     * @param int $places The Plex libraries that hold the series.
+     * @param int $places The Plex libraries that hold the series, or, for a series no Plex server lists yet, those whose folder holds its folder.
      * @param bool $readsNfo Whether one of those libraries reads NFO files.
      * @param bool $ordersDiffer Whether two of them show the series in different orders.
      * @param bool|null $currentFits Whether every file is at its own number in the order Plex shows the series in, or null when that is not counted.

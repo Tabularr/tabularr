@@ -61,7 +61,7 @@ final class ArtworkCacheStoreCoverageTest extends TestCase
         $config->method('getDataDir')->willReturn('');
         $config->method('getDbDir')->willReturn($dir . '/');
         $logger = $this->createMock(LoggerInterface::class);
-        $logger->expects(self::once())->method('debug')->with('Swept 2 expired artwork cache file(s).', 'ArtworkCacheStore');
+        $logger->expects(self::once())->method('debug')->with('Swept 2 expired artwork cache files.', 'ArtworkCacheStore');
         $store = new ArtworkCacheStore($config, $logger);
         $store->storeImage('stale', new CoverImage('old', 'image/png'));
         $store->storeMiss('stale');

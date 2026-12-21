@@ -13,6 +13,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SettingsPath;
@@ -94,8 +95,8 @@ class ScheduleZoneRealigner
             $moved[] = $schedule->scheduleName;
         }
         $this->logger->verbose(sprintf(
-            'Moved %d schedule(s) from %s to %s: %s.',
-            count($moved),
+            'Moved %s from %s to %s: %s.',
+            CountFormatter::withNoun(count($moved), 'schedule', 'schedules'),
             $previousZone,
             LogText::name($this->zoneName()),
             implode(', ', $moved),
@@ -105,7 +106,7 @@ class ScheduleZoneRealigner
             return Result::databaseFailure('Not moved to it: ' . implode(', ', $left) . '. ' . self::HOW_TO_MOVE)->withFailureReason(MessageAudience::Reader)->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($moved, 'Moved ' . count($moved) . ' schedule(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($moved, 'Moved ' . CountFormatter::withNoun(count($moved), 'schedule', 'schedules') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /** The cadence of a schedule at Automatic, or null for one with a fixed interval. */

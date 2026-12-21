@@ -132,7 +132,7 @@ final class TitleTagReads implements TitleTagInboundSync
 
         return Result::successWithArray(
             ['mappings' => $links, 'added' => $added, 'removed' => $removed],
-            sprintf('Read %d link(s): %s tag(s) added and %s removed in a connection.', $links, CountFormatter::format($added), CountFormatter::format($removed)),
+            sprintf('Read %s: %s added and %s removed in a connection.', CountFormatter::withNoun($links, 'link', 'links'), CountFormatter::withNoun($added, 'tag', 'tags'), CountFormatter::format($removed)),
             $added === 0 && $removed === 0 ? LogLevel::Debug : LogLevel::Info,
         );
     }
@@ -488,7 +488,7 @@ final class TitleTagReads implements TitleTagInboundSync
 
         return Result::successWithObject(
             $outcome,
-            sprintf('Read %d link(s) of connection %d: %s added and %s removed there.', count($ids), $connectionId, CountFormatter::format($changed->added), CountFormatter::format($changed->removed)),
+            sprintf('Read %s of connection %d: %s added and %s removed there.', CountFormatter::withNoun(count($ids), 'link', 'links'), $connectionId, CountFormatter::format($changed->added), CountFormatter::format($changed->removed)),
             $changed->changed() === 0 ? LogLevel::Debug : LogLevel::Info,
         );
     }

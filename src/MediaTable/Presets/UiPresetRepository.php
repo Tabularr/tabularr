@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\JsonEquality;
 use App\Core\Utils\ResultHandler;
@@ -876,7 +877,7 @@ class UiPresetRepository implements TitleTagReferenceStore
             ];
         }
         /** @var Result<list<array{id:string,name:string,template:string}>> $result */
-        $result = Result::successWithArray($out, 'Loaded ' . count($out) . ' title format(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        $result = Result::successWithArray($out, 'Loaded ' . CountFormatter::withNoun(count($out), 'title format', 'title formats') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         return $result;
     }
 
@@ -1049,7 +1050,7 @@ class UiPresetRepository implements TitleTagReferenceStore
         /** @var Result<list<UiPreset>> $result */
         $result = Result::successWithArray(
             $presets,
-            'Exported ' . count($presets) . ' user preset(s).',
+            'Exported ' . CountFormatter::withNoun(count($presets), 'user preset', 'user presets') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;
@@ -1243,7 +1244,7 @@ class UiPresetRepository implements TitleTagReferenceStore
 
         return Result::successWithInt(
             $imported,
-            'Imported ' . $imported . ' user preset(s).',
+            'Imported ' . CountFormatter::withNoun($imported, 'user preset', 'user presets') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -1497,7 +1498,7 @@ class UiPresetRepository implements TitleTagReferenceStore
         }
 
         if ($seeded > 0) {
-            $this->logger->debug('Seeded ' . $seeded . ' system preset(s) for type=' . $type, LogCategory::forClass(self::class));
+            $this->logger->debug('Seeded ' . CountFormatter::withNoun($seeded, 'system preset', 'system presets') . ' for type=' . $type, LogCategory::forClass(self::class));
             return;
         }
 
@@ -1561,7 +1562,7 @@ class UiPresetRepository implements TitleTagReferenceStore
         /** @var Result<array{presets: list<UiPreset>}> $result */
         $result = Result::successWithArray(
             $state,
-            'Loaded ' . count($presets) . ' ' . $type . ' preset(s).',
+            'Loaded ' . CountFormatter::withNoun(count($presets), $type . ' preset', $type . ' presets') . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
         return $result;

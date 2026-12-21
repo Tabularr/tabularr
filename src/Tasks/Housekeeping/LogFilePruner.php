@@ -13,6 +13,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * Housekeeping for the log directory: compresses any rotated log left uncompressed, deletes
@@ -67,8 +68,8 @@ class LogFilePruner
         $retentionDays = $this->config->settingInt('logging.retention_days');
         if ($retentionDays <= 0) {
             return Result::successWithInt(0, sprintf(
-                'Compressed %d log archive(s); retention is disabled (0 days) so none were deleted.',
-                $compressed,
+                'Compressed %s; retention is disabled (0 days) so none were deleted.',
+                CountFormatter::withNoun($compressed, 'log archive', 'log archives'),
             ), $compressed > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -77,11 +78,11 @@ class LogFilePruner
         $idle = $this->deleteIdleLogs($logDir, $cutoff);
 
         return Result::successWithInt($deleted + $idle, sprintf(
-            'Compressed %d log archive(s); deleted %d archive(s) and %d idle log(s) older than %d day(s).',
-            $compressed,
-            $deleted,
-            $idle,
-            $retentionDays,
+            'Compressed %s; deleted %s and %s older than %s.',
+            CountFormatter::withNoun($compressed, 'log archive', 'log archives'),
+            CountFormatter::withNoun($deleted, 'archive', 'archives'),
+            CountFormatter::withNoun($idle, 'idle log', 'idle logs'),
+            CountFormatter::withNoun($retentionDays, 'day', 'days'),
         ), $compressed + $deleted + $idle > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

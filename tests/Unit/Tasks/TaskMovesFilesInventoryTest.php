@@ -33,7 +33,7 @@ final class TaskMovesFilesInventoryTest extends TestCase
         'FixEmbeddedSubtitles', 'FixIncompatibleAac', 'FixIsStreamable', 'FixSubtitleFiles', 'MarkCommentaryTracks',
         'NameTracksFromMediaInfo', 'RebuildFrameCountMetadata', 'RebuildTrackSizeMetadata',
         'RemoveAssTagsFromEmbeddedSrt', 'RemoveAssTagsFromSrtFiles', 'RemoveAudioTracks', 'RemoveDolbyVisionLayer', 'RemoveImageTracks',
-        'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles', 'RemovePlexmatchFiles', 'RemoveSubtitleTracks', 'Remux',
+        'RemoveNonEnglishAudio', 'RemoveNonEnglishSubtitles', 'RemoveSubtitleTracks', 'Remux',
         'RepairDurationMismatch', 'RepairUnreadableContainers', 'SetFileTitlesFromMediaTitles',
         'SetLanguagesOfUndeterminedSubtitleTracks', 'SetUndeterminedAudioLanguages', 'SyncEmbeddedSubtitles',
         'SyncSubtitleFiles', 'TrimSubtitlesToVideoDuration', 'WriteNfoFiles', 'WriteReplayGainTags',

@@ -169,10 +169,10 @@ class ImportPlanBuilder
         }
 
         $this->logger->debug(sprintf(
-            '%s source(s) expanded to %s file(s), %d byte(s), mode=%s, destination=%s',
-            CountFormatter::format(count($sources)),
-            CountFormatter::format(count($entries)),
-            $bytes,
+            '%s expanded to %s, %s, mode=%s, destination=%s',
+            CountFormatter::withNoun(count($sources), 'source', 'sources'),
+            CountFormatter::withNoun(count($entries), 'file', 'files'),
+            CountFormatter::withNoun($bytes, 'byte', 'bytes'),
             $mode,
             $destination,
         ), LogCategory::forClass(self::class));

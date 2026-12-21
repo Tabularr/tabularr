@@ -9,6 +9,7 @@ use App\Connections\Plex\Clients\PlexApiClient;
 use App\Connections\Plex\Tags\PlexRemoteTagGateway;
 use App\Core\Http\HttpClient;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Library\TitleTags\Remote\RemoteTagApplyOutcome;
 use App\Library\TitleTags\Remote\RemoteTagConnection;
 use App\Library\TitleTags\Remote\RemoteTagIdentity;
@@ -63,7 +64,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $result = self::gateway($fixture)->readSnapshot(self::target());
 
         self::assertEquals(
-            [[true, null, count($catalog) . ' Plex label(s) read from Fixture.', null, 'debug', new RemoteTagSnapshot($catalog, [], false)],
+            [[true, null, CountFormatter::withNoun(count($catalog), 'Plex label', 'Plex labels') . ' read from Fixture.', null, 'debug', new RemoteTagSnapshot($catalog, [], false)],
                 [['get', 'https://fixture.invalid/library/tags?type=11', ['Accept: application/json', 'X-Plex-Token: ' . Fixture::SECRET], self::options()]], []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
@@ -90,7 +91,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         }
 
         self::assertEquals(
-            [[true, null, "$verb the label on 4 item(s).", null, 'debug', new RemoteTagApplyOutcome([5, 2, 3, 4])], $requests, []],
+            [[true, null, "$verb the label on 4 items.", null, 'debug', new RemoteTagApplyOutcome([5, 2, 3, 4])], $requests, []],
             [Fixture::result($result), $fixture->requests, $fixture->diagnostics()],
         );
     }
@@ -105,7 +106,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $fixture = new Fixture(self::createStub(HttpClient::class), [Fixture::response('', 200)]);
         $items = [new RemoteTagItem(1, '11', '4', 'movie'), new RemoteTagItem(2, '12', '5', 'album'), new RemoteTagItem(3, '13', '5', 'show')];
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), $items, RemoteTagOperation::Add);
-        $error = '1 title(s) carry no Plex section, type, or rating key.';
+        $error = '1 title carries no Plex section, type, or rating key.';
 
         self::assertEquals(
             [[true, null, $error, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([1, 2], $error)], [
@@ -151,7 +152,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $items = [new RemoteTagItem(1, '11', '4', 'movie'), new RemoteTagItem(2, '12', '4', 'unknown'),
             new RemoteTagItem(3, '13', ' ', 'movie'), new RemoteTagItem(4, ' ', '4', 'movie'), new RemoteTagItem(5, '15')];
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), $items, RemoteTagOperation::Add);
-        $error = '4 title(s) carry no Plex section, type, or rating key.';
+        $error = '4 titles carry no Plex section, type, or rating key.';
 
         self::assertEquals(
             [[true, null, $error, 'PlexRemoteTagGateway', 'warning', new RemoteTagApplyOutcome([1], $error)], 1],
@@ -190,7 +191,7 @@ final class PlexRemoteTagGatewayResponsesTest extends TestCase
         $result = self::gateway($fixture)->apply(self::target(), new RemoteTagIdentity('Label', 'Label'), [], RemoteTagOperation::Add);
 
         self::assertEquals(
-            [[true, null, 'Added the label on 0 item(s).', null, 'debug', new RemoteTagApplyOutcome([])], []],
+            [[true, null, 'Added the label on 0 items.', null, 'debug', new RemoteTagApplyOutcome([])], []],
             [Fixture::result($result), $fixture->requests],
         );
     }

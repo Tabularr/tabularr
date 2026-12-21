@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\StringUtils;
 use App\MediaProcessing\Subtitles\CueTime;
 use App\MediaProcessing\Subtitles\SubtitleFile;
@@ -50,7 +51,7 @@ class SrtParsingRule implements SubtitleParsingRule
     #[\Override]
     public function parseFile(SubtitleFile $subtitleFile): Result
     {
-        $this->logger->debug('parseFile: ' . LogText::name($subtitleFile->getBaseName()) . ' (' . strlen($subtitleFile->getContents()) . ' byte(s))', LogCategory::forClass(self::class));
+        $this->logger->debug('parseFile: ' . LogText::name($subtitleFile->getBaseName()) . ' (' . CountFormatter::withNoun(strlen($subtitleFile->getContents()), 'byte', 'bytes') . ')', LogCategory::forClass(self::class));
 
         // Every arrow counts, and every tilde with a digit after it, which is where a timing line
         // joined by a tilde can be, so the count stays above the cues the pattern finds.
@@ -128,7 +129,7 @@ class SrtParsingRule implements SubtitleParsingRule
         $subtitleFile->setLines($lines);
         $subtitleFile->setOriginalLines($originalLines);
         $subtitleFile->setContents('');
-        $this->logger->debug('parseFile: parsed ' . count($lines) . ' line(s)', LogCategory::forClass(self::class));
+        $this->logger->debug('parseFile: parsed ' . CountFormatter::withNoun(count($lines), 'line', 'lines'), LogCategory::forClass(self::class));
         return Result::success();
     }
 }

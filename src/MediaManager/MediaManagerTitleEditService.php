@@ -139,10 +139,10 @@ final readonly class MediaManagerTitleEditService
         return Result::successWithObject(
             new MediaManagerTitleSaveResult($mediaTitleId, $connectionId, $outcome, $changes),
             sprintf(
-                'Updated title %d here after its Edit Title Save to %s, with %s tag change(s).',
+                'Updated title %d here after its Edit Title Save to %s, with %s.',
                 $mediaTitleId,
                 LogText::name($target->connectionName),
-                CountFormatter::format(count($changes)),
+                CountFormatter::withNoun(count($changes), 'tag change', 'tag changes'),
             ),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));

@@ -8,6 +8,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\MediaProcessing\Subtitles\Cues\CueFactory;
 use App\MediaProcessing\Subtitles\Cues\CueList;
@@ -54,6 +55,6 @@ final readonly class EmbeddedTextCueReader
             $cues[] = $this->cueFactory->create($position + 1, $pair[0], $pair[1], '');
         }
 
-        return Result::successWithObject(new CueList($cues), count($cues) . ' timed image(s) read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithObject(new CueList($cues), CountFormatter::withNoun(count($cues), 'timed image', 'timed images') . ' read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 }

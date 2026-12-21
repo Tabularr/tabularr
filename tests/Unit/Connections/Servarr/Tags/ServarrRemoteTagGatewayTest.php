@@ -598,7 +598,7 @@ final class ServarrRemoteTagGatewayTest extends TestCase
         self::assertTrue($snapshot->isSuccess(), $snapshot->getMessage());
         self::assertNull($snapshot->getValue()->rules);
         self::assertSame([1 => ['101']], $snapshot->getValue()->membership);
-        self::assertSame('1 remote tag(s) and no auto tagging rules read from Sonarr.', $snapshot->getMessage());
+        self::assertSame('1 remote tag and no auto tagging rules read from Sonarr.', $snapshot->getMessage());
     }
 
     /** A rule needs an id and a name, and its tag ids come out ascending and once each. */
@@ -620,7 +620,7 @@ final class ServarrRemoteTagGatewayTest extends TestCase
             new RemoteAutoTagRule(2, 'NOT X265', true, [3, 8]),
             new RemoteAutoTagRule(5, 'Kids', false, [4]),
         ], $snapshot->getValue()->rules);
-        self::assertSame('0 remote tag(s) and 2 auto tagging rule(s) read from Sonarr.', $snapshot->getMessage());
+        self::assertSame('0 remote tags and 2 auto tagging rules read from Sonarr.', $snapshot->getMessage());
     }
 
 }

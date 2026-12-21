@@ -11,6 +11,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\UnicodeLower;
 
 /**
@@ -166,9 +167,9 @@ final class SqliteConnectionFactory
                 }
 
                 $logger->error(sprintf(
-                    'PRAGMA journal_mode=WAL failed after %d attempt(s) and %s '
+                    'PRAGMA journal_mode=WAL failed after %s and %s '
                     . 'is not in WAL: %s',
-                    $attempt,
+                    CountFormatter::withNoun($attempt, 'attempt', 'attempts'),
                     $verifySchema,
                     $errorMessage,
                 ), LogCategory::forClass(self::class));

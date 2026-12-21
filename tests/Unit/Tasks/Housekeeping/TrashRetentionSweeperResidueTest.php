@@ -157,7 +157,7 @@ final class TrashRetentionSweeperResidueTest extends TestCase
 
         self::assertTrue($result->isSuccess());
         self::assertSame(0, $result->getValue());
-        self::assertStringContainsString('Expired 0 trashed file(s)', $result->getMessage());
+        self::assertStringContainsString('Expired 0 trashed files', $result->getMessage());
         self::assertFileExists($file);
         self::assertNull($this->removedReason(1), 'Nothing may be recorded as removed.');
     }
@@ -168,7 +168,7 @@ final class TrashRetentionSweeperResidueTest extends TestCase
  * Legacy entries recorded as a bare filename cannot be resolved to one file, and the
  * only trace of them is this count. It is reported once, after both passes, and only
  * when there is something to report. A run that resolved everything must not print
- * "Skipped 0 backup(s)".
+ * "Skipped 0 backups".
  *
  * @return iterable<string, array{list<string>, int}>
  */

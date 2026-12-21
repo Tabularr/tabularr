@@ -83,8 +83,8 @@ final readonly class PresetTemplateRepository
         return Result::successWithArray(
             $templates,
             sprintf(
-                'Found %s template(s) for type "%s".',
-                CountFormatter::format(count($templates)),
+                'Found %s for type "%s".',
+                CountFormatter::withNoun(count($templates), 'template', 'templates'),
                 $type,
             ),
             LogLevel::Debug,

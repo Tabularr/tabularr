@@ -316,15 +316,15 @@ final class MetadataProviderSyncStats
             return $label . ' skipped: ' . $this->skipped;
         }
         $line = sprintf(
-            '%s: %d title(s), %d fetched, %d unchanged, %d without an ID, %d failed, %d refused as another work, %d request(s).',
+            '%s: %s, %d fetched, %d unchanged, %d without an ID, %d failed, %d refused as another work, %s.',
             $label,
-            $this->titles,
+            CountFormatter::withNoun($this->titles, 'title', 'titles'),
             $this->fetched,
             $this->unchanged,
             $this->withoutId,
             $this->failed,
             $this->refused,
-            $this->requests,
+            CountFormatter::withNoun($this->requests, 'request', 'requests'),
         );
 
         if ($this->searched + $this->waiting + $this->notOnProvider > 0) {
@@ -358,9 +358,9 @@ final class MetadataProviderSyncStats
 
         if ($this->feedDays > 0) {
             $line .= sprintf(
-                ' Refresh: %d feed day(s) naming %d title(s), %d past the age limit or a feed gap, %d ahead of the age limit, %d asked in another language or country, %d fetched again for the facts Tabularr started keeping.',
-                $this->feedDays,
-                $this->feedTitles,
+                ' Refresh: %s naming %s, %d past the age limit or a feed gap, %d ahead of the age limit, %d asked in another language or country, %d fetched again for the facts Tabularr started keeping.',
+                CountFormatter::withNoun($this->feedDays, 'feed day', 'feed days'),
+                CountFormatter::withNoun($this->feedTitles, 'title', 'titles'),
                 $this->staleTitles,
                 $this->agedTitles,
                 $this->askedOtherwise,

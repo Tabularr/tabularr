@@ -12,6 +12,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -134,7 +135,7 @@ final class TrackEditorController
             }
             $fileIds = $selection->getValue();
         }
-        $this->logger->debug('editTracksDialogPartial: ' . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
+        $this->logger->debug('editTracksDialogPartial: ' . CountFormatter::withNoun(count($fileIds), 'file', 'files'), LogCategory::forClass(self::class));
         if ($fileIds === []) {
             return $this->dialogError('No files selected.');
         }

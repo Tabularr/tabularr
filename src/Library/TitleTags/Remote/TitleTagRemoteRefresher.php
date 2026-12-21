@@ -89,7 +89,7 @@ final class TitleTagRemoteRefresher
             $ids[] = RowCast::int($row['connection_id'] ?? null);
         }
 
-        return Result::successWithArray($ids, sprintf('%s linked connection(s).', CountFormatter::format(count($ids))), LogLevel::Debug);
+        return Result::successWithArray($ids, sprintf('%s.', CountFormatter::withNoun(count($ids), 'linked connection', 'linked connections')), LogLevel::Debug);
     }
 
     /** The connection of the registry a connection id names, as {@see RemoteTagConnectionResolver::registryConnection()} finds it. */
@@ -155,7 +155,7 @@ final class TitleTagRemoteRefresher
 
         return Result::successWithArray(
             ['tags' => count($value->catalog), 'rows' => $applied->getValue()],
-            sprintf('Read %s tag(s) from %s.', CountFormatter::format(count($value->catalog)), LogText::name($target->name)),
+            sprintf('Read %s from %s.', CountFormatter::withNoun(count($value->catalog), 'tag', 'tags'), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }
@@ -288,7 +288,7 @@ final class TitleTagRemoteRefresher
 
         return Result::successWithInt(
             $roles->getValue() + $rules->getValue(),
-            sprintf('Stored the tag roles and %s auto tagging rule(s) of %s.', CountFormatter::format(count($snapshot->rules)), LogText::name($target->name)),
+            sprintf('Stored the tag roles and %s of %s.', CountFormatter::withNoun(count($snapshot->rules), 'auto tagging rule', 'auto tagging rules'), LogText::name($target->name)),
             LogLevel::Debug,
         );
     }

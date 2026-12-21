@@ -299,7 +299,7 @@ final class TrackEditLaunchPlanner
         }
         return Result::successWithObject(
             new TrackEditLaunchCompilation(['version' => 2, 'entries' => $entries], $skipped, $left, $removedTracks, $filesLosingTracks, $convertedFiles),
-            sprintf('Preset plan compiled for %s file(s), %s skipped.', CountFormatter::format(count($entries)), CountFormatter::format(count($skipped))),
+            sprintf('Preset plan compiled for %s, %s skipped.', CountFormatter::withNoun(count($entries), 'file', 'files'), CountFormatter::format(count($skipped))),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -418,7 +418,7 @@ final class TrackEditLaunchPlanner
 
         return Result::successWithInt(
             $total,
-            sprintf('Folder scope holds %s file(s); within the launch ceiling.', CountFormatter::format($total)),
+            sprintf('Folder scope holds %s; within the launch ceiling.', CountFormatter::withNoun($total, 'file', 'files')),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

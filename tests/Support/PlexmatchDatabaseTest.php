@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Config\Cli\RunOptions;
+use App\Config\Model\Library;
+use App\Config\Model\LibraryPath;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionChange;
 use App\Core\Database\Schema\RuntimeSchema;
@@ -13,6 +15,7 @@ use App\Core\Utils\ResultHandler;
 use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Factories\EpisodeParserFactory;
 use App\Library\Factories\LibraryOptionsFactory;
+use App\MediaServer\Notify\RescanConnections;
 use App\MediaServer\Plexmatch\PlexmatchDecider;
 use App\MediaServer\Plexmatch\PlexmatchDisk;
 use App\MediaServer\Plexmatch\PlexmatchFinder;
@@ -32,6 +35,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\Config\FixedLibraryRegistry;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
@@ -182,9 +186,15 @@ abstract class PlexmatchDatabaseTest extends LibraryMutationDatabaseTest
     /** Why the connection is paused now, '' while it is not. */
     protected string $paused = '';
 
+    /** @var list<string> the media servers the library path of the series names */
+    protected array $libraryServers = ['plex-1'];
+
     protected function places(): PlexmatchPlaces
     {
-        return new PlexmatchPlaces($this->readers(), StubConnectionRegistry::of([$this->connection()]), $this->seriesRepository(), new PlexmatchPlaceFactory(), $this->handler(), new StubMediaServerPause(fn(): string => $this->paused));
+        $registry = StubConnectionRegistry::of([$this->connection()]);
+        $libraries = FixedLibraryRegistry::of([new Library('tv', 'TV', '', [new LibraryPath(dirname($this->folder), 'series', 1, null, false, $this->libraryServers)])]);
+
+        return new PlexmatchPlaces($this->readers(), $registry, $this->seriesRepository(), new PlexmatchPlaceFactory(), $this->handler(), new StubMediaServerPause(fn(): string => $this->paused), new RescanConnections($libraries, $registry));
     }
 
     /** TMDB and TVDB, each with its own ID scheme. */

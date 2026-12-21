@@ -321,7 +321,7 @@ final class TrashRetentionSweeperTest extends TestCase
             if (preg_match('/cutoff=([^)]+)\)/', $message, $matches) !== 1) {
                 return;
             }
-            self::assertSame('Expiring trash older than 30 day(s) (cutoff=' . $matches[1] . ').', $message);
+            self::assertSame('Expiring trash older than 30 days (cutoff=' . $matches[1] . ').', $message);
             $cutoff = \App\Core\Utils\DbClock::parse($matches[1]);
             $timestamp = \App\Core\Utils\DbClock::fromTimestamp(($cutoff ?? 0) + $offset);
             $mediaUpdate = $this->db->prepare('UPDATE media_files SET deleted_at = :timestamp WHERE id = 1');
@@ -767,7 +767,7 @@ final class TrashRetentionSweeperTest extends TestCase
         self::assertSame(2, $result->getValue(), 'one media copy plus one backup copy');
         self::assertFileDoesNotExist($media);
         self::assertFileDoesNotExist($backup);
-        self::assertStringContainsString('(1 media file(s), 1 backup copy(ies))', (string) $result->getMessage());
+        self::assertStringContainsString('(1 media file, 1 backup copy)', (string) $result->getMessage());
     }
 
     /**

@@ -12,6 +12,7 @@ use App\Core\Models\MessageAudience;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\ResultHandler;
 use App\Tasks\Execution\Models\TaskDefinition;
@@ -129,7 +130,7 @@ final class PinnedTaskService
             return Result::databaseFailure('The pinned tasks could not be saved: ' . ReaderMessage::of($written))->withFailureReason(MessageAudience::Reader)->withCause($written);
         }
 
-        return Result::successWithObject($list, 'Saved ' . count($list->taskKeys) . ' pinned task(s).', LogLevel::Debug)
+        return Result::successWithObject($list, 'Saved ' . CountFormatter::withNoun(count($list->taskKeys), 'pinned task', 'pinned tasks') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 
