@@ -437,6 +437,34 @@ final class ServarrFileRecordsTest extends TestCase
         self::assertNotContains('POST /command ManualImport', $this->sonarr->asked);
     }
 
+    /**
+     * Join Video Parts installs the joined file under a name of its own and moves the parts away, and the joined file
+     * gets the record of the part Sonarr listed, whichever part that was, after Sonarr's library scan made a record
+     * of its own for the joined file.
+     */
+    #[DataProvider('listedParts')]
+    public function testAJoinedFileGetsTheRecordOfThePartSonarrListed(int $listed): void
+    {
+        $part = 'Show - S01E01 - part' . $listed . '.mkv';
+        $this->sonarr->has($part, [101], ['releaseGroup' => 'PART' . $listed]);
+        $before = $this->sonarr->record($part);
+        $records = $this->records()->read(Sonarr::FOLDER)->getValue();
+        $owed = [new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $part, Sonarr::FOLDER . '/Show - S01E01.mkv', RenamedFilePlace::Held, 5, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], $records->at(Sonarr::FOLDER . '/' . $part), null, null, ProcessIdentity::current())];
+        $this->sonarr->scan(['Show - S01E01.mkv']);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        self::assertEquals($before, $this->sonarr->record('Show - S01E01.mkv'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function listedParts(): iterable
+    {
+        yield 'the first part' => [1];
+        yield 'the middle part' => [2];
+        yield 'the last part' => [3];
+    }
+
     /** @return array<string, array<string, mixed>> Three files with details of their own, by name. */
     private function library(): array
     {
