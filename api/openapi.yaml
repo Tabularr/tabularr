@@ -7397,7 +7397,7 @@ components:
           description: The task's name when the change was made.
           type: string
         fileName:
-          description: The name of the file the change names, as `message` does. It is the first version in `files`, or the ended version for a trash or a removal.
+          description: The name of the file the change names, as `message` does. It is the first version in `files`, or the ended version for a trash, a removal, or a split, whose parts are in `files`.
           type: string
         previousFileId:
           description: The version the change ended, or null when it ended none, as for an added file.
