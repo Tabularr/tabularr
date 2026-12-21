@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 import {afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import {detailWithRows, installHtmxTriggerBody, rowsOfAnswer, TRIGGER_BODY_HEADER} from '../../web/assets/js/app/htmx-trigger-body.js';
 
@@ -80,5 +81,10 @@ describe('htmx-trigger-body', () => {
         expect(rowsOfAnswer('ctx:x', '[1]').size).toBe(0);
         expect(rowsOfAnswer('', '{"ctx:x":{"a":1}}').size).toBe(0);
         expect(detailWithRows('ctx:x', {jobId: 1}, 'ctx:x', '{"ctx:x":{"fileIds":[4]}}')).toEqual({jobId: 1, fileIds: [4]});
+    });
+
+    it('is installed on every page by app/main', () => {
+        const main = readFileSync(new URL('../../web/assets/js/app/main.js', import.meta.url), 'utf8');
+        expect(main).toMatch(/^installHtmxTriggerBody\(document\);$/m);
     });
 });
