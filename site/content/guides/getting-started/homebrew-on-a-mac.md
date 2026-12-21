@@ -167,21 +167,24 @@ Your settings and databases stay in `~/Library/Application Support/Tabularr`, so
 
 ### Remove everything
 
-To leave nothing behind, run these after `brew uninstall`, in this order:
+To leave nothing behind, run these in place of the two lines above, in this order, because the command that deletes your data comes with Tabularr and goes when Homebrew uninstalls it:
 
 ```console title="Terminal"
+$ brew services stop tabularr
 $ tccutil reset All com.tabularr.tabularr.server
 Successfully reset All approval status for com.tabularr.tabularr.server
-$ rm -rf ~/Library/Application\ Support/Tabularr
+$ bash /opt/homebrew/opt/tabularr/libexec/deploy/delete-data-root.sh
+Tabularr's data in /Users/you/Library/Application Support/Tabularr was deleted.
+$ brew uninstall tabularr
 $ rm -f /opt/homebrew/var/log/tabularr.out.log
 ```
 
-The first line forgets your answers about the Desktop, Documents, and Downloads folders, external disks, and network shares, so Files & Folders in System Settings no longer lists Tabularr. Run it before the second, because macOS finds Tabularr's name through a file in that folder, and once the folder is gone it answers `No such bundle identifier`. If you also use the [Mac app](mac-app.md), skip the first line, because the Mac app's server keeps its answers under the same name, and the line would forget them too.
+The `tccutil` line forgets your answers about the Desktop, Documents, and Downloads folders, external disks, and network shares, so Files & Folders in System Settings no longer lists Tabularr. Run it before the `bash` line, because macOS finds Tabularr's name through a file in the data folder, and once that is gone it answers `No such bundle identifier`. If you also use the [Mac app](mac-app.md), skip the `tccutil` line, because the Mac app's server keeps its answers under the same name, and the line would forget them too.
 
-The second line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded, and cannot be undone. The third deletes the log the background service wrote. Homebrew deletes the download it kept in its own periodic cleanup.
+The `bash` line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded, and cannot be undone. It deletes only what Tabularr made in `~/Library/Application Support/Tabularr`, so a file you put there yourself stays, and it lists each one it left. It also lists any folder where you had Tabularr keep its database, backups, or other data outside that folder, and deletes nothing in it. The last line deletes the log the background service wrote. Homebrew deletes the download it kept in its own periodic cleanup.
 
-<!-- fold What do `rm -rf` and the backslash mean? -->
+<!-- fold What do `bash` and `rm -f` do? -->
 
-`rm` deletes files without moving them to the Trash, and `-rf` lets it delete a folder with everything inside. The backslash before the space keeps `Application Support` one name, so Terminal does not read it as two. A path typed wrong can delete the wrong folder, so paste each line rather than typing it.
+`bash` runs the commands in a file, here the one that came with Tabularr and deletes its data. `rm` deletes files without moving them to the Trash, and `-f` keeps it quiet when the file is not there. A path typed wrong can delete the wrong file, so paste each line rather than typing it.
 
 <!-- /fold -->

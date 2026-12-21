@@ -27,7 +27,7 @@ A file can carry a commentary track in the same language as the film, and many r
 Besides its language and its title, a track in a video file can carry flags that tell a player what it is for, such as *Default* for the track to play first and *Commentary* for a track of people talking about the film. Plex, Jellyfin, Emby, Kodi, and VLC read the commentary flag and leave such a track for a person to choose.
 <!-- /fold -->
 
-The task sets the commentary flag on each audio track whose title holds a word of *Words That Name a Commentary*. An MKV holds the flag as FlagCommentary, which the task writes where the file stands, so nothing is copied. An MP4 or an M4V holds it as the commentary role of the track, which FFmpeg writes in a new copy of the file.
+The task sets the commentary flag on each audio track whose title holds a word of *Words That Name a Commentary*. An MKV holds the flag as FlagCommentary, which the task writes where the file stands, so nothing is copied. An MP4 or an M4V holds it as the commentary role of the track, which FFmpeg writes in a new copy of the file. A MOV holds no commentary flag, so the task skips a MOV whose title names a commentary with "A MOV file cannot hold the Commentary flag. Convert this video to MKV first".
 
 ## How it works
 

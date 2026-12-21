@@ -10,9 +10,11 @@ namespace App\Tasks\TrackEdit\Compiler;
  * A note describes an outcome the settings chose on purpose, such as keeping every audio
  * track because none matched. A warning describes a value the compiler could not read.
  *
- * Two notes skip the file: {@see self::FileSkipped}, when no track of its kind other than a
- * commentary track matches Tracks to Keep while If None Match is Skip the File, and
- * {@see self::Mp4WithoutDefault}, when the edit would leave an MP4 with no Default track of its kind.
+ * Three notes skip the file: {@see self::FileSkipped}, when no track of its kind other than a
+ * commentary track matches Tracks to Keep while If None Match is Skip the File,
+ * {@see self::Mp4WithoutDefault}, when the edit would leave an MP4 with no Default track of its
+ * kind, and {@see self::MovCannotHold}, when the edit would leave a MOV with a language or a flag
+ * it cannot hold.
  */
 enum TrackCompilationNoteCode: string
 {
@@ -25,4 +27,11 @@ enum TrackCompilationNoteCode: string
     case KeepListEmpty = 'keep_list_empty';
     case MultipleDefaults = 'multiple_defaults';
     case Mp4WithoutDefault = 'mp4_without_default';
+    case MovCannotHold = 'mov_cannot_hold';
+
+    /** Whether the note skips the file. */
+    public function skipsTheFile(): bool
+    {
+        return in_array($this, [self::FileSkipped, self::Mp4WithoutDefault, self::MovCannotHold], true);
+    }
 }

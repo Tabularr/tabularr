@@ -707,12 +707,30 @@ All notable changes to this project are documented here. The format follows
   which deleted the whole folder. The command deletes your library database, settings, logs, backups,
   and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
   `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+  It also lists each folder where your settings had Tabularr keep its database, backups, logs, or other
+  data outside `/var/lib/tabularr`, and deletes nothing in it.
+- **Deploy — Removing Tabularr from a Mac deletes only what Tabularr made.** The Mac guide's and the
+  Homebrew guide's steps to remove everything ran `rm -rf` on `~/Library/Application Support/Tabularr`,
+  which deleted the files you put there yourself too. They now run the command the Linux packages name,
+  from the app or from Homebrew's server before either is removed, which keeps and lists your own files.
+  Homebrew's message after the install names the backups and that command.
 - **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
   removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
   backups too, as it always did.
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Edit Tracks edits a MOV.** Edit Tracks, Mark Commentary Tracks, Set Languages of
+  Undetermined Audio Tracks, Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set
+  Languages of Undetermined Subtitle Tracks take a MOV and keep it a MOV, and a MOV keeps the title,
+  the language, and the Default flag they set. A MOV holds only the languages of QuickTime's own list,
+  so Tabularr writes German as `ger` there, and holds no Forced, Hearing Impaired, Visually Impaired,
+  or Commentary flag. An edit that needs a language or a flag a MOV cannot hold makes an MKV while
+  Convert Unsupported Videos to MKV is on, and the MOV is skipped with the reason while it is off,
+  as an MP4 that would lose its Default track is. The Edit Tracks dialog says so as soon as you make
+  the edit. A copy of a MOV that another program wrote keeps a language that FFmpeg reads under its
+  other code, such as `deu` for German. A preset or schedule of these tasks that holds the old
+  *Required Extensions* takes MOV too, and one whose list you changed keeps it.
 - **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
   take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
   keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into
@@ -1545,6 +1563,15 @@ All notable changes to this project are documented here. The format follows
   files of a running move each time it started, so beside a move of 200,000 files it ran out of its
   memory at every start, and no schedule ran and no folder was watched while the move lasted. It now
   reads the list a file at a time.
+- **Tasks — A canceled run lists the files of a season it did not reach as not reached.** When you
+  canceled a run that works a season or a title at a time while it worked on one, the files of that
+  season after the one in work read as checked with nothing to change and counted as checked, and a
+  later run with Skip Processed Files on left them out. Now they read "Not reached before the run was
+  canceled", as the files of the seasons the run never started do, and a later run checks them.
+- **Tasks — Embed Subtitles and Edit Tracks name the languages they looked for.** A video with no
+  subtitle file in the languages asked for read "No subtitle file beside the video is named for en,
+  und", and now reads "... is named for English or undetermined", and a Default Track language with
+  no two-letter code, such as Middle English, is named in the note that says no track is in it.
 - **Tasks — Undo gives back the name of a subtitle that a stopped rename gave a new one.** A rename or
   a move wrote each subtitle that followed a video into its list for Undo only after the video's step
   ended, so a run stopped in between left the subtitle out. Where Replace Special Characters in Filenames

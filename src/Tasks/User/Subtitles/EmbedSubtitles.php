@@ -21,6 +21,7 @@ use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
@@ -438,10 +439,10 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
             $skip = match (true) {
                 $languages === [] => TaskSkip::fromNotes(self::NONE_EMBEDDABLE, $leftNotes),
                 $this->taskRunOptions->get('unnamed_subtitles', self::DEFAULT_UNNAMED_SUBTITLES) !== self::DEFAULT_UNNAMED_SUBTITLES
-                    => TaskSkip::of(self::NO_LANGUAGE_MATCHES, languages: implode(', ', $languages)),
+                    => TaskSkip::of(self::NO_LANGUAGE_MATCHES, languages: $this->languageList($languages)),
                 default => TaskSkip::of(
                     self::NOT_NAMED_FOR,
-                    languages: implode(', ', $languages),
+                    languages: $this->languageList($languages),
                     example: pathinfo($realPath, PATHINFO_FILENAME) . '.en.srt',
                 ),
             };
@@ -598,6 +599,19 @@ class EmbedSubtitles extends AbstractBatchProcessor implements TaskOptionValidat
         $this->logger->info('Embedded ' . CountFormatter::withNoun(count($sidecars), 'subtitle', 'subtitles') . ' into ' . LogText::name(basename($installedPath)), LogCategory::forClass(self::class));
 
         return Result::successWithObject($outcomeBuilder->build());
+    }
+
+    /**
+     * The languages of Subtitle Languages to Embed as a reason names them, such as "English or
+     * undetermined", rather than the codes the option holds.
+     *
+     * @param list<string> $languages
+     */
+    private function languageList(array $languages): string
+    {
+        $names = array_filter(array_map($this->languageUtils->listedName(...), $this->languageUtils->listedLanguages($languages)), static fn(string $name): bool => $name !== '');
+
+        return ListWords::joined(array_values(array_unique($names)), 'or');
     }
 
     /**

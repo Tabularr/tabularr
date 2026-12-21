@@ -3375,13 +3375,19 @@ to `/var/lib/tabularr-removed`, which only root can write, before the program fi
   else stays and is named, and more than five such things in one folder are named by the folder.
 - Root runs it, and it runs its deletions as the tabularr account through `runuser`, because the
   account owns everything in the data root and could replace any folder there with a link, so root
-  deletes nothing below the data root. Root then deletes the data root once it is empty, with `rmdir`,
-  which deletes no link, and the copy of the script.
+  deletes nothing below the data root. When the account is gone, it runs them as the user and group
+  that own the data root through `chroot --userspec`, which takes the numbers of an account that no
+  longer has a name, so root still deletes nothing below the data root when another account is later
+  given those numbers. Root then deletes the data root once it is empty, with `rmdir`, which deletes no
+  link, and the copy of the script, which it finds by its whole path, so a run started by a path
+  relative to the current folder deletes as the account too.
 - It follows no link. A link in the data root stays and is named, and a data root that is a link is
-  left whole. A folder the settings place outside the data root is not touched, and unlike the Windows
-  script it is not named.
+  left whole. A folder the settings place outside the data root is named, as the Windows script names
+  it, and nothing in it is touched.
+- A path it names shows each control character, such as a new line or an escape, as a question mark,
+  so a file name cannot add a line to what it prints or change the terminal it runs in.
 
-`WindowsDataDeletionTest` runs it on data roots it makes.
+`LinuxDataDeletionTest` runs it on data roots it makes.
 
 ## The Linux service runs inside a systemd sandbox
 

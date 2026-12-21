@@ -74,9 +74,9 @@ final readonly class TrackEditConversion
 
     /**
      * Compiles the presets for a file as a run edits it: a video in a container Edit Tracks cannot
-     * write as the MKV it becomes, and an MP4 as an MKV only for an edit that does not fit an MP4.
+     * write as the MKV it becomes, and an MP4 or a MOV as an MKV only for an edit that does not fit it.
      * The file it was compiled for comes back with the preview, and whether its edit needs the
-     * conversion. With `$converts` off an MP4 that cannot hold the edit comes back skipped.
+     * conversion. With `$converts` off an MP4 or a MOV that cannot hold the edit comes back skipped.
      *
      * @param list<TrackRecipeV2> $recipes
      * @param array<string, string> $languageNames
@@ -87,7 +87,7 @@ final readonly class TrackEditConversion
         $unsupported = $converts && self::isUnsupportedVideo($snapshot->path);
         $file = $unsupported ? $snapshot->asMkv() : $snapshot;
         $preview = $compiler->compile($file, $recipes, $languageNames);
-        if ($converts && !$unsupported && array_any($preview->notes, static fn(TrackCompilationNote $note): bool => $note->code === TrackCompilationNoteCode::Mp4WithoutDefault)) {
+        if ($converts && !$unsupported && array_any($preview->notes, static fn(TrackCompilationNote $note): bool => in_array($note->code, [TrackCompilationNoteCode::Mp4WithoutDefault, TrackCompilationNoteCode::MovCannotHold], true))) {
             $asMkv = $file->inContainer('mkv')->asMkv();
             $inMkv = $compiler->compile($asMkv, $recipes, $languageNames);
             if (TrackEditSecondRun::changesFile($inMkv)) {

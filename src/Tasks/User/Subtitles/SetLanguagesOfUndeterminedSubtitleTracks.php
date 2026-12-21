@@ -28,6 +28,7 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 use App\MediaProcessing\Pipeline\Processors\MkvPropEditProcessor;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageDetection;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagChecker;
 use App\MediaProcessing\Subtitles\Analysis\Language\LanguageTagVerdict;
@@ -59,6 +60,7 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\TrackEdit\TrackPropertyRecorder;
@@ -123,6 +125,12 @@ use App\Tools\Provisioning\OcrModelSet;
         self::PICTURE_TRACK => [ExternalTool::Tesseract],
     ],
     models              : [TaskModel::TesseractEnglish],
+    // Required Extensions was mkv, mp4, and m4v before version 3, when the task took MOV. A preset or
+    // schedule saved before then holds that list because the Run Task panel saves every value it
+    // shows, so it takes MOV too, while one that holds any other list keeps it.
+    sharedOptionEarlierDefaults: [
+        'include_extensions' => [['version' => 3, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
+    ],
 )]
 class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
@@ -161,6 +169,9 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
      * whose cues alternate English and Spanish or a dual subtitle, is not wholly either.
      */
     private const int MIXED_CUES_DENOMINATOR = 3;
+
+    #[SkipReason(when: 'The file is a MOV, and the language Tabularr read for a subtitle track is one that QuickTime\'s own table of languages does not hold.', blocked: true)]
+    private const string MOV_CANNOT_HOLD = 'A MOV file cannot hold {what}. Convert this video to MKV first';
 
     #[SkipReason(when: 'Every subtitle track of the video carries a language, or the video has no subtitle track.')]
     private const string NO_UNDETERMINED = 'No subtitle track is undetermined';
@@ -288,6 +299,10 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
             return $this->nothingSet($languages['leftOut'] !== [] && $languages['unsure'] === [] && count($notes) === count($languages['leftOut']), $notes);
         }
 
+        $unheld = MovTrackLimits::unheld($taskRunFile->getExtension(), array_values(array_map(static fn(array $entry): array => ['kind' => 'text', 'language' => $entry['code']], $toSet)));
+        if ($unheld !== null) {
+            return ItemResult::skipped(TaskSkip::of(self::MOV_CANNOT_HOLD, what: $unheld));
+        }
         $report = $this->report($toSet, $notes, $this->runOptions->isDryRun());
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject(
@@ -617,7 +632,7 @@ class SetLanguagesOfUndeterminedSubtitleTracks extends AbstractBatchProcessor im
         $this->ffmpegProcessor->setFinalize(false);
         $languages = [];
         foreach ($toSet as $streamOrder => $entry) {
-            $languages[$streamOrder] = $this->languageUtils->mp4Code($entry['code']) ?? $entry['code'];
+            $languages[$streamOrder] = MovTrackLimits::languageCode($entry['code'], $taskRunFile->getExtension(), $this->languageUtils) ?? $entry['code'];
         }
 
         $updated = $this->ffmpegProcessor->updateTrackLanguages($taskRunFile, $languages)->log($this->resultHandler, __METHOD__);

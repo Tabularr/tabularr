@@ -7,6 +7,7 @@ namespace App\Tasks\TrackEdit\Issues;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFlagState;
@@ -171,6 +172,23 @@ final class TrackMetadataIssueEvaluator
         $refusal = Mp4TrackDefaults::refusalReason($projection->source->container, $streams);
         if ($refusal !== null) {
             $issues[] = $this->issue(TrackIssueCode::Mp4DefaultsCleared, $id, [], $labels, $refusal);
+        }
+        // Only what the dialog changes counts, as TrackEditDefaultProjection::written() says.
+        $sources = [];
+        foreach ($projection->source->tracks as $track) {
+            $sources[$track->streamOrder] = $track;
+        }
+        $written = array_map(static fn(TrackSnapshot $track): array => [
+            'kind' => $track->streamKind->value,
+            'language' => $track->languageTag() === ($sources[$track->streamOrder] ?? null)?->languageTag() ? '' : $track->languageTag(),
+            'flags' => array_map(
+                static fn(string $flag): ?bool => $track->flag($flag)->value() === ($sources[$track->streamOrder] ?? null)?->flag($flag)->value() ? null : $track->flag($flag)->value(),
+                array_combine(array_keys(MovTrackLimits::FLAGS), array_keys(MovTrackLimits::FLAGS)),
+            ),
+        ], $projection->tracks);
+        $unheld = MovTrackLimits::refusalReason($projection->source->container, $written);
+        if ($unheld !== null) {
+            $issues[] = $this->issue(TrackIssueCode::MovCannotHold, $id, [], $labels, $unheld);
         }
         return $issues;
     }
