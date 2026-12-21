@@ -1503,7 +1503,8 @@ All notable changes to this project are documented here. The format follows
 - **Processing — The note of a split whose cut you set says where the file was cut.** A cut set at
   1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
   the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
-  1:00.4, where you set the cut."
+  1:00.4, where you set the cut.", and the Outputs panel's strip names each cut where its part
+  starts, as the Starts column does, where it could read a tenth earlier.
 - **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
   Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
   file showed two lines in the file's File History, the change, such as "Checksum recorded", and
