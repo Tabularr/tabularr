@@ -114,10 +114,10 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
             $track->setExtension($extension);
             $track->setLanguage('en');
             $tracks = new SubtitleTrackCollection([$track]);
-            $clean = in_array($extension, ['srt', 'ass'], true);
+            $clean = in_array($extension, ['srt', 'ass', 'ssa'], true);
             self::assertSame($clean, $workflow->extractCleanEmbed($video, $tracks)->isFailure(), 'clean ' . $extension);
             self::assertSame($clean, $workflow->extractConvertCleanEmbed($video, $tracks, 'unmatched', 'srt')->isFailure(), 'convert clean ' . $extension);
-            self::assertSame($clean, $workflow->extractTrimEmbed($video, $tracks, 100.0)->isFailure(), 'trim ' . $extension);
+            self::assertSame(in_array($extension, ['srt', 'ass'], true), $workflow->extractTrimEmbed($video, $tracks, 100.0)->isFailure(), 'trim ' . $extension);
             self::assertSame($extension === 'srt', $workflow->extractFixEmbed($video, $tracks, null, static fn(): Result => Result::noOp('unchanged'))->isFailure(), 'fix ' . $extension);
             foreach ([[], ['vtt']] as $override) {
                 $selected = in_array($extension, $override, true);
@@ -130,7 +130,7 @@ final class SubtitleCapabilitiesCharacterizationTest extends TestCase
             $file = (new TaskRunFileFactory())->createSubtitleFile($path);
             $result = $workflow->cleanSubtitle($video, $file);
             self::assertSame($clean, $result->isNoOp(), 'file guard ' . $extension);
-            self::assertSame($clean ? 'language gate' : 'File is not an SRT or ASS file.', $result->getMessage());
+            self::assertSame($clean ? 'language gate' : 'File is not an SRT, ASS, or SSA file.', $result->getMessage());
         }
     }
 

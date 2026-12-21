@@ -39,6 +39,16 @@ service, as "Remove from Radarr". Text about the role says "media manager", as "
 Managers". The precedence source reads "Sonarr, Radarr, Lidarr". "*arr" and "Servarr" never
 appear in the UI.
 
+The sync is one reconcile for the three apps, `ServarrSyncService`, with an adapter for each app
+under `App\Connections\Servarr\Sync`. The reconcile picks the titles a usable connection covers,
+groups them by app and address, hands each adapter its groups, and then records what the pass
+found, merges, and settles the owed reads. An adapter lists its app's catalog, looks up one item,
+maps an item to a title's row, and lists an item's files. Sonarr's and Radarr's adapters look each
+title up alone through `ServarrItemReconcile`, and Sonarr's adds a series' episodes and seasons.
+Lidarr's walks its artists to find the albums, because a Tabularr music title is an album, and runs
+after the other two, once their catalogs are dropped, so two catalogs the size of a library are
+never held at once. A fourth app is a fourth adapter.
+
 A media manager bound to its first library path queues Get Latest from Media Managers over the
 libraries it then serves. A library a manager has not been asked about is owed a read of each of
 its titles the manager holds no row for at the next plain scan of that library, see LIBRARY_SCAN_CONTRACT.md
@@ -544,7 +554,7 @@ an artist already known for it, which they learn in two ways that cost no list.
   is not named yet, and only when some album of the pass has no stored artist. Step 3 of
   CONNECTIONS.md "How Sonarr and Radarr find a title" describes the paging.
 
-`ServarrSyncService::syncLidarrAlbumsUnderKnownArtists()` is the one step that walks these
+`LidarrSyncAdapter::syncLidarrAlbumsUnderKnownArtists()` is the one step that walks these
 artists, each read by its ID with `GET /artist/{id}`, with the same walk and the same exact join
 on `trackfile.path` as the full walk, so the album gets the same rows. The two ways nominate as a
 union, as the tiers do, so an album the history names under another artist than its stored one is

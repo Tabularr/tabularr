@@ -15,6 +15,7 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\SettingsPath;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaTable\Fields\MediaTableMetadata;
 use App\Realtime\Mercure\MercureEvents;
 use App\Realtime\Mercure\MercureTopics;
@@ -1127,6 +1128,7 @@ foreach ($mods as $m) {
     window.mediaUiBootstrap.illustrations = <?= ViewEscape::jsonScript(($showIllustrations ?? true) ? $assetStamp->urlPools(SettingsRegistry::illustrationUrls()) : new stdClass()); ?>;
     window.mediaUiBootstrap.mediaServers = <?= ViewEscape::jsonScript(MediaServerTypes::forBrowser()); ?>;
     window.mediaUiBootstrap.previewFormats = <?= ViewEscape::jsonScript(PreviewableMedia::forBrowser()); ?>;
+    window.mediaUiBootstrap.editedByFfmpeg = <?= ViewEscape::jsonScript(VideoContainers::editedByFfmpeg()); ?>;
     window.mediaUiBootstrap.metadataProviders = <?= ViewEscape::jsonScript(MetadataProviderTypes::forBrowser()); ?>;
     window.mediaUiBootstrap.keyboardShortcuts = <?= ViewEscape::jsonScript(($keyboardShortcutBindings ?? null) instanceof KeyboardShortcutBindings ? $keyboardShortcutBindings->effective() : KeyboardShortcutBindings::defaults()); ?>;
     window.mediaUiBootstrap.presetMenuDescriptions = <?= ViewEscape::jsonScript(Cast::toString($presetMenuDescriptions ?? 'automatic')); ?>;

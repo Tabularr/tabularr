@@ -65,26 +65,29 @@ if ($job !== null && $job->cancelRequestedAt !== null && $status === 'running') 
 }
 $isActive = JobLifecycle::isUnfinishedStatus($status);
 
-// The tab counts keep the counters honest while the job's own columns lag a batch behind. A
-// deferred file is settled for this run, so it counts as done with the skipped files, as the job's
-// own skipped column counts it once the run finishes. A file a canceled run never reached, or was
-// working on when it was canceled, is listed as skipped too, but the run did not finish it, so it is
-// not done and is named on its own.
+// The tab counts keep the counters honest while the job's own columns lag a batch behind. Each of
+// the two counts every finished file once, but they sort a file apart: Blocked lists the files a
+// run checked with a reason that says the task could not do its work, which the job's columns count
+// as evaluated, beside files it skipped. So the files done are the larger of the two whole counts,
+// never a sum of the larger part of each, which counts such a file twice. A deferred file is settled
+// for this run, so it counts as done with the skipped files, as the job's own skipped column counts
+// it once the run finishes. A file a canceled run never reached, or was working on when it was
+// canceled, is listed as skipped too, but the run did not finish it, so it is not done and is named
+// on its own.
 $tabCount = static fn(TaskMonitorTab ...$tabs): int => array_sum(array_map(
     static fn(TaskMonitorTab $countTab): int => max(0, $tabCounts[$countTab->value] ?? 0),
     $tabs,
 ));
 
 $total = max($job !== null ? $job->resultTotal : 0, $tabCount(TaskMonitorTab::All));
-$evaluated = max($job !== null ? $job->resultEvaluated : 0, $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Unchanged, TaskMonitorTab::Related, TaskMonitorTab::Staged));
-$failed = max($job !== null ? $job->resultFailed : 0, $tabCount(TaskMonitorTab::Failed));
 $notReached = min($notReached, $tabCount(TaskMonitorTab::Skipped));
 $canceledWhileWorking = min($canceledWhileWorking, $tabCount(TaskMonitorTab::Skipped) - $notReached);
 $unfinished = $notReached + $canceledWhileWorking;
 // A run's stored unit counts hold the units it did not finish among the skipped ones, so they come
 // off before the skipped units count as done.
-$skipped = max($job !== null ? $job->resultSkipped - ($byUnit ? $unfinished : 0) : 0, $tabCount(TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked) - $unfinished);
-$done = min($total, $evaluated + $failed + $skipped);
+$doneByJob = $job !== null ? $job->resultEvaluated + $job->resultFailed + $job->resultSkipped - ($byUnit ? $unfinished : 0) : 0;
+$doneByTabs = $tabCount(TaskMonitorTab::Changed, TaskMonitorTab::Related, TaskMonitorTab::Unchanged, TaskMonitorTab::Staged, TaskMonitorTab::Skipped, TaskMonitorTab::Deferred, TaskMonitorTab::Blocked, TaskMonitorTab::Failed) - $unfinished;
+$done = min($total, max(0, $doneByJob, $doneByTabs));
 $scopeFileCount = $job !== null && !$byUnit ? $job->scopeFileCount : 0;
 if ($profile !== TaskResultProfile::System) {
     $scopeFileCount = max($scopeFileCount, $total);

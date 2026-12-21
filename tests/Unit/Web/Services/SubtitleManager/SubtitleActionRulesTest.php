@@ -66,7 +66,7 @@ final class SubtitleActionRulesTest extends TestCase
         // The file's extension and its video's, then the refusals in the order above.
         yield 'SRT' => ['srt', 'mkv', ['', '', '', '', '', '', '', $external, '', '']];
         yield 'ASS' => ['ass', 'mkv', ['', '', $fix, '', '', '', $cover, $external, '', '']];
-        yield 'SSA' => ['ssa', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, '', '', SubtitleActionRules::CONVERT_FORMAT, $cover, $external, '', '']];
+        yield 'SSA' => ['ssa', 'mkv', ['', '', $fix, '', '', '', $cover, $external, '', '']];
         yield 'WebVTT' => ['vtt', 'mp4', ['', SubtitleActionRules::CLEAN_FORMAT, '', '', '', '', $cover, $external, '', '']];
         yield 'PGS' => ['sup', 'mkv', ['', $image, $image, $image, $image, $image, $image, $external, '', '']];
         yield 'SAMI' => ['smi', 'mkv', ['', SubtitleActionRules::CLEAN_FORMAT, $fix, $editFormat, $sync, SubtitleActionRules::CONVERT_FORMAT, $cover, $external, SubtitleActionRules::EMBED_FORMAT, '']];
@@ -93,11 +93,12 @@ final class SubtitleActionRulesTest extends TestCase
 
         yield 'a text file into an MKV' => [$srt, $base . 'mkv', []];
         yield 'a text file into an MP4' => [$srt, $base . 'mp4', []];
-        yield 'a text file into an M4V' => [$srt, $base . 'm4v', ['embed' => 'm4v']];
+        yield 'a text file into an M4V' => [$srt, $base . 'm4v', []];
         yield 'a text file into a MOV' => [$srt, $base . 'mov', ['embed' => 'mov']];
         yield 'a text file into an AVI' => [$srt, $base . 'avi', ['embed' => 'avi']];
         yield 'an image file into an MKV' => [$pgs, $base . 'mkv', []];
         yield 'an image file into an MP4' => [$pgs, $base . 'mp4', ['embed' => 'mp4']];
+        yield 'an image file into an M4V' => [$pgs, $base . 'm4v', ['embed' => 'm4v']];
         yield 'a track in an MKV' => [SubtitleSourceBuilder::embedded(1, $base . 'mkv', SubtitleFormat::Srt), $base . 'mkv', []];
         yield 'a track in an MP4' => [SubtitleSourceBuilder::embedded(1, $base . 'mp4', SubtitleFormat::Srt), $base . 'mp4', []];
     }

@@ -134,7 +134,7 @@ final class TaskOptionSchemaContractTest extends TestCase
     {
         $definition = (new TaskRegistry())->get(TaskKeys::of(EmbedSubtitles::class));
         self::assertNotNull($definition);
-        self::assertSame(['mkv', 'mp4'], $definition->getDefaultOptions()['include_extensions']);
+        self::assertSame(['mkv', 'mp4', 'm4v'], $definition->getDefaultOptions()['include_extensions']);
         self::assertFalse($definition->getDefaultOptions()['convert_to_mkv']);
         self::assertContains('convert_to_mkv', array_column($definition->getOptionsSchema(), 'key'));
         self::assertNotContains('include_extensions', $definition->getHiddenMasterOptions());

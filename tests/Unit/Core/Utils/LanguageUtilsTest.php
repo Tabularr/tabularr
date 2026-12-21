@@ -103,6 +103,21 @@ final class LanguageUtilsTest extends TestCase
         $this->assertSame('DE', $utils->getIso2FromName($utils->getNameFromIso2('DE')));
     }
 
+    /** A sentence that lists languages names und, which a track's own name leaves out, and a three-letter code by its language. */
+    public function testListedNameNamesUndAndThreeLetterCodes(): void
+    {
+        $utils = new LanguageUtils();
+
+        self::assertSame('undetermined', $utils->listedName('und'));
+        self::assertSame('undetermined', $utils->listedName(' UND '));
+        self::assertSame('English', $utils->listedName('en'));
+        self::assertSame('English', $utils->listedName('eng'));
+        self::assertSame('Middle English', $utils->listedName('enm'));
+        self::assertSame('Multiple languages', $utils->listedName('mul'));
+        self::assertSame('qaa', $utils->listedName('qaa'));
+        self::assertSame('', $utils->listedName(''));
+    }
+
     public function testDisplayNameResolvesCodesRegionalOverridesAndUnknowns(): void
     {
         $utils = new LanguageUtils();

@@ -1,6 +1,6 @@
 ---
 title: Embed Subtitles
-description: Embed Subtitles puts the subtitle files beside an MKV or MP4 inside it as tracks, each with the language, forced, and SDH flags its name carries, so the subtitles travel with the video.
+description: Embed Subtitles puts the subtitle files beside an MKV, MP4, or M4V inside it as tracks, each with the language, forced, and SDH flags its name carries, so the subtitles travel with the video.
 order: 12
 covers:
   - task:22da6dcb
@@ -26,7 +26,7 @@ The task reads each file's language and type from its name, as `Show - S01E01.en
 
 A run you start on a library or a folder looks in the library database for its files, so a file copied in since the last scan is found only by a run that reads the disk: one that names the file, one that a trigger or an API call starts, or one with *File List Source* set to *Disk*. A folder outside every library, and a library whose first scan has not finished, is read from the disk.
 
-1. It takes each MKV and MP4 of the run. Another container is skipped unless *Convert Video to MKV* is on.
+1. It takes each MKV, MP4, and M4V of the run. Another container is skipped unless *Convert Video to MKV* is on.
 2. It finds the subtitle files beside the video that share its name and have an extension of *Subtitle Formats to Embed*. A VobSub `.idx` is embedded with its `.sub`, and one that holds several languages adds [a track for each](#a-vobsub-file-with-several-languages).
 3. A file whose name carries no language takes one from *Missing Subtitle Language*: none, the language its text reads as, or the one language you set. A VobSub file names its languages inside, and goes by those when its name carries none. The task keeps the files in a language of *Subtitle Languages to Embed*, or every file when that is blank.
 4. With *Keep Embedded Subtitle Files* and *Keep Existing Subtitle Tracks* on, it leaves out a text file an MKV already carries: a track of the same format, language, and forced flag with as many lines. It leaves out a VobSub language the same way, by its number of pictures. A video that carries all of them is left with "The video already carries every subtitle this run would embed". When it carries some and the others cannot be embedded, such as a VobSub index whose `.sub` is missing, the result counts the files and the reasons, such as "2 subtitle files beside the video were not embedded, for 2 different reasons", and a line for each reason names its files.
@@ -44,7 +44,7 @@ The task never holds its output in *Staged Files*. The original video moves to [
 
 <!-- task:needs 22da6dcb -->
 
-It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an MP4 that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined, except a VobSub file, which names its own languages.
+It needs mkvmerge for an MKV and for *Convert Video to MKV*, and FFmpeg for an MP4 or an M4V that keeps its container. {page:Settings.Tools} shows where Tabularr finds each tool. *Detect from Text* reads the subtitle's text, so it works for SRT, ASS, SSA, and VTT files, and leaves an image subtitle undetermined, except a VobSub file, which names its own languages.
 
 ## Options
 
@@ -62,7 +62,7 @@ A file's language comes from its name first, and the language of a VobSub file w
 
 ### Subtitle Formats to Embed
 
-SRT, ASS, and PGS by default. Blank embeds every format mkvmerge reads: SRT, ASS, SSA, VTT, PGS, VobSub, and USF. An extension group such as `@subtitle` stands for its extensions, and one mkvmerge cannot read is left out. An MP4 that keeps its container takes text formats only.
+SRT, ASS, and PGS by default. Blank embeds every format mkvmerge reads: SRT, ASS, SSA, VTT, PGS, VobSub, and USF. An extension group such as `@subtitle` stands for its extensions, and one mkvmerge cannot read is left out. An MP4 or an M4V that keeps its container takes text formats only.
 
 ### Keep Existing Subtitle Tracks
 
@@ -114,7 +114,7 @@ An MP4 holds a track's language as three letters, so `Show - S01E01.pt-BR.srt` b
 
 ### An MP4 takes text subtitles only
 
-An MP4 that keeps its container cannot hold PGS or VobSub, so those files stay beside it. Turn *Convert Video to MKV* on to embed them.
+An MP4 or an M4V that keeps its container cannot hold PGS or VobSub, so those files stay beside it. Turn *Convert Video to MKV* on to embed them.
 
 ### A conversion that would lose a track changes nothing
 

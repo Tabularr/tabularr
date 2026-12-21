@@ -249,6 +249,17 @@ final class TrackEditApplierArgumentBuildersTest extends TestCase
         ], $this->applier()->buildFfmpegArgs($entry));
     }
 
+    /** A MOV is written by ffmpeg's `mov` muxer, so the copy stays a QuickTime file, and an M4V by the `mp4` one. */
+    public function testEachContainerOfTheMp4FamilyNamesItsOwnMuxer(): void
+    {
+        $entry = $this->entry([
+            $this->spec(1, StreamKind::Audio, 'eng', new TrackTitleEdit('leave', ''), []),
+        ]);
+
+        self::assertSame(['-map', '0:1', '-metadata:s:0', 'language=eng', '-f', 'mov'], $this->applier()->buildFfmpegArgs($entry, null, 'mov'));
+        self::assertSame(['-map', '0:1', '-metadata:s:0', 'language=eng', '-f', 'mp4'], $this->applier()->buildFfmpegArgs($entry, null, 'm4v'));
+    }
+
     /**
  * `Leave` on an MP4 disposition means *preserve*. A stream copy starts from the source's
  * disposition, so the argument names the one edited flag alone, and ffmpeg keeps the other

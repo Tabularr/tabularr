@@ -172,6 +172,50 @@ final class TaskMonitorModalViewTest extends TestCase
         self::assertStringNotContainsString('while the run was working', $render(0));
     }
 
+    /**
+     * A file the run checked whose reason says the task could not do its work counts as evaluated in
+     * the job's own counts and lists under Blocked, which holds skipped files too, so the band counts
+     * each file once, as a canceled Find Abnormal Episode Size run over files with no size read
+     * "5,000 of 5,000 files" with 35 not reached.
+     */
+    public function testACanceledRunCountsABlockedFileItCheckedOnce(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('canceled', counts: ['result_total' => 5000, 'result_evaluated' => 4800]),
+            'tabCounts' => ['all' => 5000, 'blocked' => 4965, 'skipped' => 35],
+            'notReached' => 35,
+        ]);
+
+        self::assertStringContainsString('<strong>4,965</strong> of <strong>5,000</strong> files', $html);
+        self::assertStringContainsString('35 files were not reached before the run was canceled', $html);
+    }
+
+    /** The same holds while the run works, so the count never runs ahead of the files the run finished. */
+    public function testARunningRunCountsABlockedFileItCheckedOnce(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('running', counts: ['result_total' => 100, 'result_evaluated' => 30, 'result_skipped' => 5]),
+            'tabCounts' => ['all' => 100, 'unchanged' => 10, 'blocked' => 25],
+        ]);
+
+        self::assertStringContainsString('aria-label="35 of 100 files done"', $html);
+    }
+
+    /** A finder's related files are files the run finished, so a running run counts them as done. */
+    public function testARunningFinderCountsItsRelatedFilesAsDone(): void
+    {
+        $html = (new CheckedViewRenderer(dirname(__DIR__, 4) . '/src/Web/Views'))->render('partials/task-monitor-progress.php', [
+            'jobId' => 42,
+            'job' => $this->job('running', counts: ['result_total' => 100]),
+            'definition' => ['result_profile' => 'finder'],
+            'tabCounts' => ['all' => 100, 'changed' => 2, 'related' => 8, 'unchanged' => 20],
+        ]);
+
+        self::assertStringContainsString('aria-label="30 of 100 files done"', $html);
+    }
+
     public function testSystemTasksUseTheNarrowMonitorWidth(): void
     {
         $html = $this->render('completed', false, ['label' => 'Scan library', 'scope' => 'system']);
@@ -662,9 +706,13 @@ final class TaskMonitorModalViewTest extends TestCase
     }
 
     /** @param list<string> $paths */
-    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file', bool $runAgain = false): TaskJob
+    /**
+     * @param list<string> $paths
+     * @param array<string, int> $counts The job's own result columns, such as `result_evaluated`.
+     */
+    private function job(string $status, ?int $retryOfJobId = null, ?int $realRunOfJobId = null, array $paths = ['/media'], string $reportUnit = 'file', bool $runAgain = false, array $counts = []): TaskJob
     {
-        return self::assertSucceeded(TaskJob::fromRow([
+        return self::assertSucceeded(TaskJob::fromRow($counts + [
             'id' => 42,
             'report_unit' => $reportUnit,
             'retry_of_job_id' => $retryOfJobId,

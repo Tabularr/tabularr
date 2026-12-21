@@ -96,5 +96,7 @@ final class SubtitleConversionReportTest extends TestCase
         self::assertSame('English', SubtitleConversionReport::languageNames($languages, ['en', 'eng']));
         self::assertSame('English, French, or Spanish', SubtitleConversionReport::languageNames($languages, ['en', 'fr', 'es']));
         self::assertSame('', SubtitleConversionReport::languageNames($languages, []));
+        self::assertSame('English or undetermined', SubtitleConversionReport::languageNames($languages, ['en', 'und']), 'und is named, not left out');
+        self::assertSame('English or undetermined SRT or ASS', SubtitleConversionReport::scope($languages, ['en', 'und'], ['srt', 'ass']));
     }
 }

@@ -280,10 +280,38 @@ final class FrankenPhpBuildRecipeTest extends TestCase
         self::assertStringContainsString('dlsym(RTLD_DEFAULT, "posix_spawn_file_actions_addchdir_np")', $patch, 'The chdir action is no longer looked up when the process runs.');
         self::assertStringContainsString("+\t\t\tgoto exit_fail;", $patch, 'A spawn that cannot change directory would start the child in the wrong one.');
         self::assertStringContainsString("const PROC_OPEN_PATCH = 'deploy/linux/php-proc-open-posix-spawn.patch';", $driver);
-        self::assertStringContainsString('SourcePatcher::patchFile(" . var_export("{$src}/" . PROC_OPEN_PATCH, true)', $driver, 'static-php-cli no longer applies the patch.');
-        self::assertStringContainsString("'deploy/linux/frankenphp-build.php', PROC_OPEN_PATCH];", $driver, 'The sources tar leaves the patch out.');
-        self::assertStringContainsString('"$LINUX_DIR/php-proc-open-posix-spawn.patch" | sha256sum', $script, 'A changed patch would keep the old binary.');
+        self::assertStringContainsString('$phpPatches = platform() === MACOS ? [PCNTL_PATCH] : [PROC_OPEN_PATCH, PCNTL_PATCH];', $driver, 'static-php-cli no longer applies the patch on Linux.');
+        self::assertStringContainsString('SourcePatcher::patchFile(" . var_export("{$src}/{$phpPatch}", true)', $driver, 'static-php-cli no longer applies the patch.');
+        self::assertStringContainsString("'deploy/linux/frankenphp-build.php', PROC_OPEN_PATCH, PCNTL_PATCH];", $driver, 'The sources tar leaves the patch out.');
+        self::assertStringContainsString('"$LINUX_DIR/php-proc-open-posix-spawn.patch" "$LINUX_DIR/php-pcntl-signal-thread.patch" | sha256sum', $script, 'A changed patch would keep the old binary.');
         self::assertStringContainsString("starts children with fork()", $driver, 'The build no longer refuses a binary that forks.');
+    }
+
+    /**
+     * A php-cli with a PHP signal handler set survives SIGINT and SIGTERM, on Linux and macOS.
+     *
+     * FrankenPHP runs PHP on a thread of its own beside Go's threads, which take SIGINT and
+     * SIGTERM. Unpatched, PHP's pcntl handler ran on such a thread, read the PHP thread's globals
+     * where that thread has none, and the process ended with a segmentation fault, so Ctrl+C on a
+     * run never canceled it. The patch passes such a signal to the thread that set the handler. It
+     * is a build input of both systems, travels in the sources tar, and the payload refuses a
+     * runtime whose php-cli does not survive the signals.
+     */
+    public function testAPhpCliSignalHandlerRunsOnThePhpThread(): void
+    {
+        $patch = $this->read('deploy/linux/php-pcntl-signal-thread.patch');
+        $driver = $this->read(self::DRIVER);
+
+        self::assertStringStartsWith("--- a/ext/pcntl/pcntl.c\n+++ b/ext/pcntl/pcntl.c\n", $patch);
+        self::assertStringContainsString("+\tif (!tsrm_is_managed_thread()) {", $patch, 'The handler no longer looks for a thread with no PHP.');
+        self::assertStringContainsString("+\t\t\tpthread_kill(pcntl_handler_thread, signo);", $patch, 'The signal is no longer passed to the PHP thread.');
+        self::assertStringContainsString("const PCNTL_PATCH = 'deploy/linux/php-pcntl-signal-thread.patch';", $driver);
+        self::assertStringContainsString("'deploy/macos/check-runtime.php', 'deploy/linux/frankenphp-build.php', PCNTL_PATCH]", $driver, 'The macOS sources tar leaves the patch out.');
+        foreach (['deploy/linux/build-frankenphp.sh', 'deploy/macos/build-frankenphp.sh'] as $script) {
+            self::assertStringContainsString('php-pcntl-signal-thread.patch', $this->read($script), "A changed patch would keep the old binary of {$script}.");
+        }
+        self::assertStringContainsString('check-php-cli-signals.php', $this->read('deploy/linux/stage-payload.sh'), 'The payload no longer refuses a runtime whose php-cli dies of a signal.');
+        self::assertStringContainsString('check-php-cli-signals.php', $this->read('.github/ci/runtime-checks.sh'));
     }
 
     /**

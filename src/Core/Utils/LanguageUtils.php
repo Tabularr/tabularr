@@ -518,6 +518,30 @@ class LanguageUtils
     }
 
     /**
+     * A language's name as a sentence that lists a run's languages writes it, as in "the run works
+     * only on English or undetermined tracks". It is the name {@see displayName()} gives, or the name
+     * of the code's ISO 639-1 form when that gives none, as English for `eng`, and the code as
+     * written when neither names it. `und` is named "undetermined", in lower case because it names
+     * no language, where {@see displayName()} leaves it out so that a track with no language is
+     * named by its other facts. A blank code answers ''.
+     */
+    public function listedName(string $code): string
+    {
+        $value = trim($code);
+        if (strtolower($value) === 'und') {
+            return strtolower(self::SPECIAL_CODES['und']);
+        }
+        $name = $this->displayName($value);
+        if ($name === '' || strcasecmp($name, $value) === 0) {
+            $iso2 = $this->normalizeToIso2($value);
+            $isoName = $iso2 === null ? '' : $this->displayName($iso2);
+            $name = $isoName !== '' ? $isoName : $value;
+        }
+
+        return $name;
+    }
+
+    /**
      * The display name for a raw language code, which reports and notices write.
      *
      * A regional override in {@see SettingsRegistry::REGIONAL_LANGUAGE_NAMES} wins, so

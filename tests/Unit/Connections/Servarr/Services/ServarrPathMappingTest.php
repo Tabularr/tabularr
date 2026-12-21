@@ -40,6 +40,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Connections\ServarrSyncGraph;
 
 /**
  * Sonarr/Radarr paths are translated before they are matched, exactly as Plex's are.
@@ -838,7 +839,7 @@ final class ServarrPathMappingTest extends TestCase
             $probeRepository->method('recordUnmatched')->willReturn(Result::successWithInt(0, '', LogLevel::Debug)->withCategory('test'));
         }
 
-        return new ServarrSyncService(
+        return ServarrSyncGraph::service(
             $logger,
             $contextProcessor,
             $bulkClient,

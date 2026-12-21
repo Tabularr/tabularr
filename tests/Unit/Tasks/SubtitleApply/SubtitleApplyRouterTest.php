@@ -644,7 +644,7 @@ Hello.
         $options = $this->launched(0, 'options');
         self::assertTrue($options['convert_to_mkv'] ?? null);
         self::assertArrayNotHasKey(SubtitleApplyRouter::CONVERT_ONLY_NEEDED, $options, 'The task declares no such option.');
-        self::assertSame(['mkv', 'mp4', 'avi'], $options['include_extensions'] ?? null, 'The run takes the AVI its plan names.');
+        self::assertSame(['mkv', 'mp4', 'm4v', 'avi'], $options['include_extensions'] ?? null, 'The run takes the AVI its plan names.');
         self::assertSame([$avi => false, $mp4 => true, $image => false], $this->keptContainers(0));
 
         $this->apply(SubtitleApplyAction::Embed, $sources, ['convert_to_mkv' => true]);
@@ -670,7 +670,7 @@ Hello.
         foreach (SubtitleFormat::EXTENSIONS as $extension) {
             $reason = in_array($extension, ['sup', 'idx'], true) ? SubtitleApplyGates::IMAGE_BASED
                 : ($extension === 'srt' ? 'The file is already SRT.'
-                    : (in_array($extension, ['ass', 'vtt'], true) ? '' : 'Only ASS and WebVTT files convert to SRT.'));
+                    : (in_array($extension, ['ass', 'ssa', 'vtt'], true) ? '' : 'Only ASS, SSA, and WebVTT files convert to SRT.'));
             yield $extension => [$extension, $reason];
         }
     }

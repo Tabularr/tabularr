@@ -164,8 +164,8 @@ final class RemovePlexmatchFiles extends AbstractPlexmatchTask implements Settle
     #[\Override]
     protected function processSeries(PlexmatchRun $run, string $titlePath, TaskRunFile $taskRunFile): PlexmatchResult
     {
-        return $run->remove($titlePath, function () use ($taskRunFile): ?Result {
-            $claim = $this->claimFileForMutation($taskRunFile);
+        return $run->remove($titlePath, function () use ($titlePath, $taskRunFile): ?Result {
+            $claim = $this->claimFileForMutation($taskRunFile, $this->seriesFilesAlong($titlePath, $taskRunFile));
 
             return $claim->isFailureOrNoOp() ? $claim : null;
         });
