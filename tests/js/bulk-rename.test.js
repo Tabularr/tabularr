@@ -359,6 +359,49 @@ describe('refreshPreview() — status / apply state', () => {
         expect(status.textContent).toBe('1 of 2 selected will be renamed.', 'The reason does not come back with the old rules.');
     });
 
+    it('keeps the reason a launch was refused when no file is left to rename', () => {
+        const root = buildDialog([], {'br-find': 'old', 'br-replace': 'new'});
+        const reason = 'This server runs no jobs, because APP_DISABLE_JOBS is set.';
+        const status = root.querySelector('#br-status');
+        status.textContent = reason;
+        status.classList.add('is-error');
+        status.setAttribute('data-br-refusal', '');
+
+        refreshPreview(root);
+        refreshPreview(root);
+
+        expect(status.textContent).toBe(reason);
+        expect(status.classList.contains('is-error')).toBe(true);
+    });
+
+    /** A preset's error takes the refusal's place, so the next preview may write over it. */
+    it('lets the preview write over a preset error that took the place of a refused launch', async () => {
+        global.fetch = vi.fn(() => Promise.resolve({ok: false, status: 422,
+            json: () => Promise.resolve({ok: false, error: 'A preset of that name exists.'}),
+        }));
+        const root = buildDialog(
+            [{original: 'old-a.mkv', dir: '/d'}, {original: 'keep.mkv', dir: '/d'}],
+            {'br-find': 'old', 'br-replace': 'new'},
+        );
+        const status = root.querySelector('#br-status');
+        status.textContent = 'This server runs no jobs, because APP_DISABLE_JOBS is set.';
+        status.classList.add('is-error');
+        status.setAttribute('data-br-refusal', '');
+        initBulkRenameDialog(root);
+        refreshPreview(root);
+
+        root.querySelector('#br-preset-saveas').click();
+        root.querySelector('#br-preset-name').value = 'Old to new';
+        root.querySelector('#br-preset-saveas-confirm').click();
+        await flush();
+        expect(status.textContent).toBe('A preset of that name exists.');
+
+        refreshPreview(root);
+
+        expect(status.textContent).toBe('1 of 2 selected will be renamed.');
+        expect(status.classList.contains('is-error')).toBe(false);
+    });
+
     it('marks changed rows, enables Apply, and shows the change count', () => {
         const root = buildDialog(
             [{original: 'old-a.mkv', dir: '/d'}, {original: 'keep.mkv', dir: '/d'}],
