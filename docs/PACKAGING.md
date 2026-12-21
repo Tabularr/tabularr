@@ -589,7 +589,7 @@ On the project's Mac, with Apple's command line tools and Homebrew:
 The work folders stay on the virtual machine's own disk, because a work folder shared from macOS
 loses part of what `configure` appends to its test files, and xz's `configure` then stops with
 "CFLAGS contains something that makes -Werror complain". On an M2 Pro with 10 cores, the two macOS
-builds took 14 minutes and the two aarch64 builds TIMING. The files then come to the build rig, where
+builds took 14 minutes and the two aarch64 builds 14 minutes as well. The files then come to the build rig, where
 their SHA-256 is compared with the Mac's, `deploy/macos/check-runtime.php` reads the macOS runtime
 again, and `python deploy/macos/pin-runtime.py deploy/macos/dist/frankenphp-mac-arm64` pins it. The
 aarch64 runtime's SHA-256 goes into `linux-aarch64` in `deploy/frankenphp.json`, and the runtime
