@@ -289,7 +289,10 @@ it was working on, the job's `current_media_file_id` or a row a claim set to pro
 skipped with "Canceled while the run was working on it". A season or title row takes the second
 reason when one of its files has it and the run finished none of the others. The Task Monitor's
 header counts each reason apart and neither as done, and a run from before the second reason, which
-gave every unfinished file the first, still counts all of them as not reached. The same sweep runs
+gave every unfinished file the first, still counts all of them as not reached. It counts the files
+done as the larger of two whole counts, the job's own result columns and the file list's tabs, and
+never adds the larger part of each, because Blocked lists the files a run checked, which the job's
+columns count as evaluated, beside files it skipped, so a sum of parts counts such a file twice. The same sweep runs
 where a cancel is recorded, because a terminated worker never reaches its own. A run that ended while its stage list still says it is finding files, which a run that works
 a page of titles at a time writes before its list is whole, keeps none of the rows its listing
 wrote: the sweep removes its file rows still queued and the season or title rows left with no

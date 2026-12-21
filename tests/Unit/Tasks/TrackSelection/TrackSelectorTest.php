@@ -90,6 +90,21 @@ final class TrackSelectorTest extends TestCase
         self::assertSame('the run works on Middle English or French tracks', $this->selector()->match($this->track(language: 'enm'), 4, new TrackSelectionRule(), ['enm', 'fr'])->because);
     }
 
+    /**
+     * A list that holds und names it undetermined, in lower case inside the sentence, rather than
+     * writing the code, as a file with a French track reads in a dry run of Clean Embedded Subtitles.
+     */
+    public function testAListWithUndNamesItUndetermined(): void
+    {
+        $left = $this->selector()->match($this->track(language: 'fr'), 4, new TrackSelectionRule(), ['en', 'und']);
+        self::assertSame('the run works only on English or undetermined tracks', $left->because);
+        self::assertSame(
+            'Tabularr did not pick subtitle 1 (French, ASS), because the run works only on English or undetermined tracks.',
+            TrackSelector::note('subtitle 1 (French, ASS)', false, $left->because),
+        );
+        self::assertSame('the run works on English or Japanese tracks', $this->selector()->match($this->track(), 4, new TrackSelectionRule(), ['eng', 'jpn'])->because);
+    }
+
     public function testPositionsUseKindOrderAndLastAndMissingPositionsMatchNothing(): void
     {
         self::assertTrue($this->selector()->match($this->track(position: 2), 4, new TrackSelectionRule(positions: ['2']))->selected);

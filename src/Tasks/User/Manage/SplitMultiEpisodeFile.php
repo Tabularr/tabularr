@@ -276,6 +276,18 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
     /** What the row of a split a person set the cuts of says, with the cuts. */
     private const string CUT_WHERE_SET = 'Cut at %s, where you set the %s.';
 
+    /**
+     * What the row of a split a person set one cut of says when the file was cut at a later
+     * keyframe, with where it was cut and where the cut was set.
+     */
+    private const string CUT_AFTER_SET = 'Cut at %s, at the first keyframe after %s, where you set the cut.';
+
+    /**
+     * What the row of a split a person set several cuts of says when at least one was made at a
+     * later keyframe, with where the file was cut and where the cuts were set.
+     */
+    private const string CUTS_AFTER_SET = 'Cut at %s, at the first keyframes at or after %s, where you set the cuts.';
+
     /** What a person's cut too near the end of the file fails with. */
     private const string CUT_PAST_THE_END = 'The last part would be shorter than a minute, so the file was not split.';
 
@@ -532,7 +544,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
 
             return ItemResult::skippedFile($skip->withDetail(FileReportDetail::text(self::waysToCut($plan)))->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
         }
-        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : sprintf(self::CUT_WHERE_SET, ListWords::joined(array_map(DurationFormatter::cutTenths(...), $plan->cuts)), CountFormatter::noun(count($plan->cuts), 'cut', 'cuts'))]);
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, null)]);
 
         $this->logger->debug(sprintf(
             'Duration: %.3f s | Episodes: %s | Cut points: %s',
@@ -588,8 +600,10 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return Result::commandFailure('Could not split the file')->withCause($cutResult);
         }
         // A part whose cut has no keyframe within reach starts on the first keyframe after it, and
-        // the segment list says where, so its row says how far.
-        $cutNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(array_map(static fn(SplitSegment $segment): float => $segment->startSeconds, $cutResult->getValue()))]);
+        // the segment list says where, so its row says how far. A cut a person set says where the
+        // file was cut when a stream copy cut it at a later keyframe.
+        $partStarts = array_map(static fn(SplitSegment $segment): float => $segment->startSeconds, $cutResult->getValue());
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, $partStarts), ...$plan->farCutNotes($partStarts)]);
 
         $subtitleParts = [];
         $timeless = [];
@@ -913,6 +927,33 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         $given = array_values(array_filter($reasons, static fn(?string $reason): bool => $reason !== null && $reason !== ''));
 
         return $given === [] ? null : implode(' ', $given);
+    }
+
+    /**
+     * What the row of a split a person set the cuts of says, as "Cut at 1:00.4, where you set the
+     * cut.". A stream copy starts each part on the first keyframe at or after its cut, so once the
+     * file is cut, a cut made at another tenth than the one set also says where the file was cut,
+     * as "Cut at 1:01.0, at the first keyframe after 1:00.4, where you set the cut.", in tenths as
+     * the Outputs panel gives each part's start. Before the cut, and for a part the segment list
+     * does not place, the cut is where it was set.
+     *
+     * @param list<float> $cuts The cuts as the person set them.
+     * @param list<float>|null $partStarts Where each part starts in the original, the first part included, or null before the cut.
+     */
+    private static function setCutsNote(array $cuts, ?array $partStarts): string
+    {
+        $set = array_map(DurationFormatter::cutTenths(...), $cuts);
+        $made = [];
+        foreach ($cuts as $position => $cut) {
+            $made[] = DurationFormatter::cutTenths($partStarts[$position + 1] ?? $cut);
+        }
+        if ($made === $set) {
+            return sprintf(self::CUT_WHERE_SET, ListWords::joined($set), CountFormatter::noun(count($cuts), 'cut', 'cuts'));
+        }
+
+        return count($cuts) === 1
+            ? sprintf(self::CUT_AFTER_SET, $made[0], $set[0])
+            : sprintf(self::CUTS_AFTER_SET, ListWords::joined($made), ListWords::joined($set));
     }
 
 

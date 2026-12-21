@@ -89,6 +89,14 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
     /** How many times the segment muxer ran, which is how many times the file was cut. */
     private int $segmentRuns = 0;
 
+    /**
+     * Where the segment muxer says each part starts and ends, as the segment list beside the parts
+     * names them, or empty to write no list, so each part takes its cut time.
+     *
+     * @var list<array{float, float}>
+     */
+    private array $listedParts = [];
+
     /** What gives the original's subtitle files and other sidecars their rows, when a test watches it. */
     private ?\App\MediaProcessing\Splitting\SplitSidecarRows $subtitleRows = null;
 
@@ -694,6 +702,44 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
         self::assertContains('Cut at 22:05.4, where you set the cut.', array_column(array_map(static fn($detail): array => ['text' => $detail->text], $outcome->report->details), 'text'));
     }
 
+    /**
+     * A stream copy starts a part on the first keyframe at or after its cut, so when that keyframe
+     * lies after the cut the person set, the note says where the file was cut as well, to the tenth
+     * as the Outputs panel gives it.
+     */
+    public function testASetCutMadeAtALaterKeyframeSaysWhereTheFileWasCut(): void
+    {
+        $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        $plan = \App\Tasks\Plans\SplitCutsPlan::fromArray(['version' => 1, 'entries' => [
+            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [1325400], 'episodes' => [1, 2]],
+        ]])->getValue();
+        $this->plans->initialize($plan, [$this->source => $plan->entries()[0]]);
+        $this->listedParts = [[0.0, 1326.042], [1326.042, 2700.0]];
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
+
+        self::assertTrue($outcome->isStaged());
+        self::assertSame(1326.042, $outcome->stagedFiles[1]->startSeconds);
+        $texts = array_map(static fn($detail): string => $detail->text, $outcome->report?->details ?? []);
+        self::assertContains('Cut at 22:06.0, at the first keyframe after 22:05.4, where you set the cut.', $texts);
+        self::assertNotContains('Cut at 22:05.4, where you set the cut.', $texts);
+    }
+
+    /** A set cut the file was cut at to the tenth keeps the note that says only where it was set. */
+    public function testASetCutMadeWhereItWasSetKeepsItsNote(): void
+    {
+        $this->plans = new \App\Tasks\Plans\TaskPlanRegistry();
+        $plan = \App\Tasks\Plans\SplitCutsPlan::fromArray(['version' => 1, 'entries' => [
+            ['media_file_id' => 7, 'path' => $this->source, 'cuts_ms' => [1325400], 'episodes' => [1, 2]],
+        ]])->getValue();
+        $this->plans->initialize($plan, [$this->source => $plan->entries()[0]]);
+        $this->listedParts = [[0.0, 1325.417], [1325.417, 2700.0]];
+
+        $outcome = $this->split(autoAccept: false, installer: self::createStub(StagedOutputInstaller::class), splitEvenly: false);
+
+        self::assertContains('Cut at 22:05.4, where you set the cut.', array_map(static fn($detail): string => $detail->text, $outcome->report?->details ?? []));
+    }
+
     /** A person's cut too near the end leaves a part shorter than a minute, so the file is not split. */
     public function testAPlanCutPastTheEndFails(): void
     {
@@ -1054,6 +1100,10 @@ final class SplitMultiEpisodeFileStagingTest extends TestCase
             $template = (string) end($argv);
             for ($i = 0; $i <= count(explode(',', (string) $times)); $i++) {
                 file_put_contents(str_replace(['%03d', '%%'], [str_pad((string) $i, 3, '0', STR_PAD_LEFT), '%'], $template), 'segment ' . $i);
+            }
+            if ($this->listedParts !== []) {
+                $list = (string) ($argv[array_search('-segment_list', $argv, true) + 1] ?? '');
+                file_put_contents($list, implode("\n", array_map(static fn(array $part): string => sprintf('part.mkv,%.6f,%.6f', $part[0], $part[1]), $this->listedParts)) . "\n");
             }
 
             return Result::success();

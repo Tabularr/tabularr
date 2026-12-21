@@ -1491,6 +1491,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — The count at the top of the Task Monitor counts each file once.** A run that checks
+  files whose reason says the task could not do its work, such as Find Abnormal Episode Size on files
+  with no size, counted each of them twice, so a canceled run read "5,000 of 5,000 files" with 35
+  more files not reached. It now reads "4,965 of 5,000 files" beside the 35.
+- **Processing — A note that lists a run's languages names undetermined tracks.** A file that a run
+  limited to English and undetermined tracks left out read "because the run works only on English or
+  und tracks.", and "No English SRT subtitle" left the undetermined tracks out. They now read "English
+  or undetermined".
+- **Processing — The note of a split whose cut you set says where the file was cut.** A cut set at
+  1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
+  the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
+  1:00.4, where you set the cut."
 - **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
   shows each file it finished with that file's own result, the file it was working on as "Canceled
   while the run was working on it", and the files it never reached as "Not reached before the run was
