@@ -1056,7 +1056,9 @@ runs, where a handler of SIGINT or SIGTERM crashes the bundled runtime's `php-cl
 FrankenPHP's threads takes the signal. `RunStopWrites::writeNow()` first rolls back a transaction the signal came in, which
 the process never commits because it ends, so the results and the run's end are written on their
 own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
-`writeNow()` before it marks the files not reached. A second
+`writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run
+started on the command line, whose default action would end the process before it wrote what it
+holds. A second
 Cancel of a job whose request went unheeded force-cancels it. A worker that survives also
 reads the flag through `isCancelRequested()` before and after `execute()`, and a batch run reads
 it between two files through `TaskDeadline::stopAsked()`, so the flag alone stops a run whose

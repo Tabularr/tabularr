@@ -22,7 +22,10 @@ final class BatchProgressBridgeSignalTest extends TestCase
 {
     use \Tests\Support\Logging\AssertsNormalLogs;
 
-    /** Registration installs one handler for both signals and teardown restores their defaults. */
+    /**
+     * Registration installs one handler for Ctrl+C, SIGTERM, and the stop signal that the page's
+     * Cancel sends, and teardown restores their defaults.
+     */
     public function testSignalHandlersInstallAndResetTogether(): void
     {
         require dirname(__DIR__, 3) . '/Support/Tasks/CliSignalFunctions.php';
@@ -38,15 +41,17 @@ final class BatchProgressBridgeSignalTest extends TestCase
             $bridge->teardown();
         }
         self::assertSame([
-            true, true, [[SIGINT, $handler], [SIGTERM, $handler]],
-            [[SIGINT, $handler], [SIGTERM, $handler], [SIGINT, SIG_DFL], [SIGTERM, SIG_DFL]], null, $level,
+            true, true, [[SIGINT, $handler], [SIGTERM, $handler], [SIGUSR1, $handler]],
+            [[SIGINT, $handler], [SIGTERM, $handler], [SIGUSR1, $handler], [SIGINT, SIG_DFL], [SIGTERM, SIG_DFL], [SIGUSR1, SIG_DFL]], null, $level,
         ], [CliSignalFunctions::$async, is_callable($handler), $installed, CliSignalFunctions::$handlers, (new ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge), ob_get_level()], 'signal-hooks');
     }
     /**
      * The signal handler writes the results the run holds, then marks the files it did not reach,
      * and exits its child process after recording an informational cancellation.
      */
-    public function testSignalCancellationProducesNoHealthEvent(): void
+    #[\PHPUnit\Framework\Attributes\TestWith(['SIGINT', 'SIGINT (Ctrl+C)'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['SIGUSR1', 'SIGUSR1 (Cancel)'])]
+    public function testSignalCancellationProducesNoHealthEvent(string $signal, string $named): void
     {
         $root = dirname(__DIR__, 4);
         $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . ';'
@@ -80,12 +85,12 @@ final class BatchProgressBridgeSignalTest extends TestCase
                         fwrite(STDOUT, json_encode($logger->entries, JSON_THROW_ON_ERROR));
                     });
                     $handler = (new \ReflectionProperty($bridge, 'signalHandler'))->getValue($bridge);
-                    $handler(SIGINT);
+                    $handler(constant(getenv('PROBE_SIGNAL')));
                 }
             };
             $probe->runProbe();
             PHP;
-        $process = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code]);
+        $process = new \Symfony\Component\Process\Process([PHP_BINARY, '-r', $code], env: ['PROBE_SIGNAL' => $signal]);
         self::assertSame(130, $process->run(), $process->getErrorOutput());
         $entries = json_decode($process->getOutput(), true, flags: JSON_THROW_ON_ERROR);
         $logger = new \Tests\Support\Logging\SpyLogger();
@@ -101,7 +106,7 @@ final class BatchProgressBridgeSignalTest extends TestCase
         $this->assertNormalLog($logger, 'The task is being canceled after a stop signal.');
         $info = $logger->messagesAt(\App\Core\Models\LogLevel::Info);
         self::assertSame(['The results the run held are written.', 'The files not reached are marked.'], array_values(array_filter($info, static fn(string $line): bool => str_starts_with($line, 'The results') || str_starts_with($line, 'The files'))), 'the results the run held are written before its unreached files are marked');
-        self::assertContains('Stop signal: SIGINT (Ctrl+C). Task run: 42.', $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
+        self::assertContains('Stop signal: ' . $named . '. Task run: 42.', $logger->messagesAt(\App\Core\Models\LogLevel::Debug));
     }
 
 }

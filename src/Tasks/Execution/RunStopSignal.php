@@ -10,7 +10,8 @@ use App\Tasks\Batch\Progress\RunStopWrites;
 
 /**
  * The signal that asks a task worker to stop, SIGUSR1, which Cancel and a run's time limit send
- * before they end the worker ({@see TaskLifecycleService}).
+ * before they end the worker ({@see TaskLifecycleService}). A run on the command line takes it in
+ * {@see \App\Tasks\Cli\BatchProgressBridge}, which handles it as it handles Ctrl+C.
  *
  * The worker's handler writes the results its run holds and has not written yet, through
  * {@see RunStopWrites}, and then ends the worker as SIGTERM would, so a canceled run keeps every
