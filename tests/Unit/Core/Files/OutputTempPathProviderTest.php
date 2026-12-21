@@ -214,6 +214,30 @@ final class OutputTempPathProviderTest extends TestCase
         self::assertNotSame($first->getValue(), $second->getValue());
     }
 
+    /**
+     * Two outputs of one file draw the same eight characters once in 4.29 billion draws, and an earlier
+     * output that still waits in Staged Files then lost its bytes to the later one, which nobody can get
+     * back. Every name is drawn again while a file or folder of that name is in the folder.
+     */
+    public function testAnOutputThatDrawsTheNameOfOneThatWaitsTakesAnotherAndBothAreKept(): void
+    {
+        $provider = $this->provider(segments: ['aaaa1111', 'aaaa1111', 'aaaa1111', 'bbbb2222', 'cccc3333', 'cccc3333', 'dddd4444']);
+
+        $first = (string) $provider->forSource($this->source)->getValue();
+        file_put_contents($first, 'the first output');
+        $second = (string) $provider->forSource($this->source)->getValue();
+        file_put_contents($second, 'the second output');
+        mkdir(dirname($first) . '/.Movie.2020.cccc3333.mkv');
+        $held = $provider->heldPathFor($second, $this->source);
+
+        self::assertSame('.Movie.2020.aaaa1111.mkv', basename($first));
+        self::assertSame('.Movie.2020.bbbb2222.mkv', basename($second));
+        self::assertSame('.Movie.2020.dddd4444.mkv', basename($held), 'A folder of the name counts as a file of it.');
+        self::assertStringEqualsFile($first, 'the first output');
+        self::assertStringEqualsFile($second, 'the second output');
+        rmdir(dirname($first) . '/.Movie.2020.cccc3333.mkv');
+    }
+
     //  The free-space pre-check
 
     /**
@@ -607,6 +631,7 @@ final class OutputTempPathProviderTest extends TestCase
         ?DirectoryWriteAccess $directoryWriteAccess = null,
         ?HeldOutputTemps  $heldOutputTemps = null,
         ?\Closure         $freeSpaceBy = null,
+        array             $segments = [],
     ): OutputTempPathProvider {
         $config = new class (
             $rawPlacement ?? ($placement ?? TempPlacement::Beside)->value,
@@ -648,6 +673,7 @@ final class OutputTempPathProviderTest extends TestCase
             $freeSpace,
             $heldOutputTemps ?? new FixedHeldOutputTemps([]),
             $freeSpaceBy,
+            $segments,
         ) extends OutputTempPathProvider {
             public function __construct(
                 Config            $config,
@@ -658,6 +684,8 @@ final class OutputTempPathProviderTest extends TestCase
                 private readonly float|false $freeSpace,
                 HeldOutputTemps   $heldOutputTemps,
                 private readonly ?\Closure $freeSpaceBy,
+                /** @var list<string> The characters each new name draws in turn, after which they are random. */
+                private array $segments,
             ) {
                 parent::__construct($config, $registry, $resultHandler, $logger, $directoryWriteAccess, \Tests\Support\FileTransferFactory::sameDevice(), $heldOutputTemps);
             }
@@ -675,6 +703,13 @@ final class OutputTempPathProviderTest extends TestCase
                 $free = ($this->freeSpaceBy)($directory);
 
                 return is_float($free) ? $free : false;
+            }
+
+            /** Random characters cannot be drawn twice on purpose, so the test gives the ones each name draws. */
+            #[\Override]
+            protected function drawSegment(): string
+            {
+                return array_shift($this->segments) ?? parent::drawSegment();
             }
         };
     }

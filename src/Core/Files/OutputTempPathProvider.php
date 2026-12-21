@@ -147,7 +147,7 @@ class OutputTempPathProvider
             }
         }
 
-        $path = $root . DIRECTORY_SEPARATOR . $this->nameFor($namePath, $extension);
+        $path = $root . DIRECTORY_SEPARATOR . $this->nameFor($root, $namePath, $extension);
 
         // Best-effort: a bookkeeping row that will not save is not a reason to refuse to
         // process the file. The scan's backstop sweeps what this would have recorded.
@@ -219,7 +219,7 @@ class OutputTempPathProvider
     public function heldPathFor(string $tempPath, string $sourcePath): string
     {
         $path = dirname($tempPath) . DIRECTORY_SEPARATOR
-            . $this->nameFor($sourcePath, pathinfo($tempPath, PATHINFO_EXTENSION));
+            . $this->nameFor(dirname($tempPath), $sourcePath, pathinfo($tempPath, PATHINFO_EXTENSION));
         $this->registry->remember($path, $sourcePath)->log($this->resultHandler, __METHOD__);
 
         return $path;
@@ -327,26 +327,46 @@ class OutputTempPathProvider
     }
 
     /**
-     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name.
+     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name that no file
+     * or folder in `$folder` has.
      *
      * The stem's own extension is dropped rather than kept, so a source called
-     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two.
+     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two. The eight
+     * characters are drawn again while the name is taken, because an earlier output of the same
+     * file that waits in Staged Files has the same stem and extension, and a write under its name
+     * would replace a staged output that nobody can get back.
      */
-    private function nameFor(string $sourcePath, ?string $extension): string
+    private function nameFor(string $folder, string $sourcePath, ?string $extension): string
     {
         $stem = pathinfo($sourcePath, PATHINFO_FILENAME);
-        $suffix = TempDirectoryNames::uniqueSegment();
         $ext = ltrim($extension ?? pathinfo($sourcePath, PATHINFO_EXTENSION), '.');
 
-        // A source with no extension at all is rare but real, and a trailing dot would be
-        // a worse name than none.
-        return TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
+        do {
+            $suffix = $this->drawSegment();
+            // A source with no extension at all is rare but real, and a trailing dot would be
+            // a worse name than none.
+            $name = TempDirectoryNames::waitingName($stem, $ext === '' ? '.' . $suffix : '.' . $suffix . '.' . $ext);
+            $taken = WindowsLongPath::forPhp($folder . DIRECTORY_SEPARATOR . $name);
+        } while (file_exists($taken) || is_link($taken));
+
+        return $name;
+    }
+
+    /**
+     * The eight hex characters of a new output's name.
+     *
+     * One of the two seams on this class, because a test cannot draw the same characters twice
+     * from {@see TempDirectoryNames::uniqueSegment()}. Production never overrides it.
+     */
+    protected function drawSegment(): string
+    {
+        return TempDirectoryNames::uniqueSegment();
     }
 
     /**
      * How much room the chosen root has left.
      *
-     * The only seam on this class. A development host has hundreds of gigabytes free, so
+     * One of the two seams on this class. A development host has hundreds of gigabytes free, so
      * the refusal below is unreachable from a test that cannot say otherwise. Production
      * never overrides it.
      */
