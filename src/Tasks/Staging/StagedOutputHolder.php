@@ -132,9 +132,10 @@ class StagedOutputHolder
         }
 
         $this->logger->info(sprintf(
-            NameMark::fromStars('Staged %s output file(s) for %s. Accept or reject them in *Staged Files*.'),
-            CountFormatter::format($outputs),
+            NameMark::fromStars('Staged %s for %s. Accept or reject %s in *Staged Files*.'),
+            CountFormatter::withNoun($outputs, 'output file', 'output files'),
             LogText::name(basename($sourcePath)),
+            $outputs === 1 ? 'it' : 'them',
         ), LogCategory::forClass(self::class));
         $this->notifier->changed($replaced === null ? [$stageResult->getValue()] : [$stageResult->getValue(), $replaced->id]);
 

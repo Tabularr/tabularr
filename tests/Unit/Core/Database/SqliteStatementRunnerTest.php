@@ -125,7 +125,7 @@ final class SqliteStatementRunnerTest extends TestCase
             self::assertMatchesRegularExpression('/ in \d+(\.\d)? ms\.$/', $message);
         }
         self::assertStringStartsWith('all: loaded in ', $messages[0]);
-        self::assertStringStartsWith('write: executed (2 row(s) affected) in ', $messages[8]);
+        self::assertStringStartsWith('write: executed (2 rows affected) in ', $messages[8]);
     }
 
     /**

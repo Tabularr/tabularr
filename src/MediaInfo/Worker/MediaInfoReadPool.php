@@ -285,9 +285,9 @@ final class MediaInfoReadPool
         $pause = self::WINDOWS_POLL_FIRST_MICROSECONDS;
 
         $this->logger->verbose(sprintf(
-            'Reading %s file(s) with up to %s MediaInfo process(es) at once, %s each.%s',
-            CountFormatter::format($queued),
-            CountFormatter::format($concurrency),
+            'Reading %s with up to %s at once, %s each.%s',
+            CountFormatter::withNoun($queued, 'file', 'files'),
+            CountFormatter::withNoun($concurrency, 'MediaInfo process', 'MediaInfo processes'),
             DurationFormatter::words($deadline),
             $pace === null ? '' : ' ' . $pace->summary(),
         ), LogCategory::forClass(self::class));
@@ -492,8 +492,8 @@ final class MediaInfoReadPool
         }
         $queued += count($more);
         $this->logger->debug(sprintf(
-            'Queue topped up with %s file(s); %s queued in this run.',
-            CountFormatter::format(count($more)),
+            'Queue topped up with %s; %s queued in this run.',
+            CountFormatter::withNoun(count($more), 'file', 'files'),
             CountFormatter::format($queued),
         ), LogCategory::forClass(self::class));
 

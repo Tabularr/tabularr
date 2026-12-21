@@ -230,7 +230,7 @@ final class TitleTagSatelliteMirror
             $changed++;
         }
 
-        return Result::successWithInt($changed, sprintf('%s satellite row(s) read back.', CountFormatter::format($changed)), LogLevel::Debug);
+        return Result::successWithInt($changed, sprintf('%s read back.', CountFormatter::withNoun($changed, 'satellite row', 'satellite rows')), LogLevel::Debug);
     }
 
     /**
@@ -425,7 +425,7 @@ final class TitleTagSatelliteMirror
             $changed += $result->getValue();
         }
 
-        return Result::successWithInt($changed, sprintf('%s Servarr tag column(s) refreshed.', CountFormatter::format($changed)), LogLevel::Debug);
+        return Result::successWithInt($changed, sprintf('%s refreshed.', CountFormatter::withNoun($changed, 'Servarr tag column', 'Servarr tag columns')), LogLevel::Debug);
     }
 
     /**

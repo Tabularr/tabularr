@@ -16,6 +16,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Files\MediaWriteTransaction;
@@ -344,7 +345,7 @@ class PeopleCreditRouter
         }
 
         if ($routed > 0) {
-            $this->logger->verbose('Routed credits for ' . $routed . ' track(s).', LogCategory::forClass(self::class));
+            $this->logger->verbose('Routed credits for ' . CountFormatter::withNoun($routed, 'track', 'tracks') . '.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($routed, 'Routing complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

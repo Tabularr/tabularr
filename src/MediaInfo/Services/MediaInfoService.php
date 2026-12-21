@@ -545,10 +545,10 @@ class MediaInfoService
                 $nextChunk++;
                 if ($chunkCount > 1) {
                     $this->logger->verbose(sprintf(
-                        'Populate chunk %d/%s: fetching %s candidate row(s).',
+                        'Populate chunk %d/%s: fetching %s.',
                         $nextChunk,
                         CountFormatter::format($chunkCount),
-                        CountFormatter::format(count($chunk)),
+                        CountFormatter::withNoun(count($chunk), 'candidate row', 'candidate rows'),
                     ), LogCategory::forClass(self::class));
                 }
 
@@ -619,7 +619,7 @@ class MediaInfoService
 
         if ($dropped > 0) {
             $this->logger->verbose(
-                'Skipped ' . $dropped . ' file(s) excluded from enrichment by library settings.',
+                'Skipped ' . CountFormatter::withNoun($dropped, 'file', 'files') . ' excluded from enrichment by library settings.',
                 LogCategory::forClass(self::class),
             );
         }
@@ -972,9 +972,9 @@ class MediaInfoService
         $readPace = $this->readPaceUpTo(max(1, $this->config->getMediaInfoWorkers()));
 
         $this->logger->verbose(sprintf(
-            'Dispatching %s stale media_file(s) to %s concurrent MediaInfo read(s).',
-            CountFormatter::format($expectedPayloadCount),
-            CountFormatter::format($poolWorkers),
+            'Dispatching %s to %s.',
+            CountFormatter::withNoun($expectedPayloadCount, 'stale media file', 'stale media files'),
+            CountFormatter::withNoun($poolWorkers, 'concurrent MediaInfo read', 'concurrent MediaInfo reads'),
         ), LogCategory::forClass(self::class));
 
         // The pool asks for the next batch the moment its queue runs dry, so the checking of

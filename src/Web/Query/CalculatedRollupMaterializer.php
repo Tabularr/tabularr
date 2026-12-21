@@ -148,8 +148,8 @@ class CalculatedRollupMaterializer
 
         $state->useMaterializedCalcRollups = true;
         $this->logger->debug(sprintf(
-            'Materialized %s rollup(s) (%s), %s of them found stored, %s after waiting for another worker, in %.1fms.',
-            CountFormatter::format(count($this->materializedKeys)),
+            'Materialized %s (%s), %s of them found stored, %s after waiting for another worker, in %.1fms.',
+            CountFormatter::withNoun(count($this->materializedKeys), 'rollup', 'rollups'),
             implode(', ', $this->materializedKeys),
             CountFormatter::format($reused + $waited),
             CountFormatter::format($waited),

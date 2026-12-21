@@ -694,7 +694,7 @@ final class TaskJobOrphanReconcileTest extends TestCase
         self::assertSame(1, $result->getValue());
         $notices = $this->spy->messagesAt(LogLevel::Notice);
         self::assertCount(1, $notices, 'the repair is announced exactly once');
-        self::assertStringContainsString('Reconciled 1 orphaned job(s)', $notices[0]);
+        self::assertStringContainsString('Reconciled 1 orphaned job', $notices[0]);
         self::assertSame(
             [],
             $this->spy->messagesAt(LogLevel::Debug),

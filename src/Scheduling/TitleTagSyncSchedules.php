@@ -94,7 +94,7 @@ final class TitleTagSyncSchedules implements TagSyncScheduleStore
         }
         ksort($intervals);
 
-        return Result::successWithArray($intervals, sprintf('%s tag sync schedule(s).', CountFormatter::format(count($intervals))), LogLevel::Debug);
+        return Result::successWithArray($intervals, sprintf('%s.', CountFormatter::withNoun(count($intervals), 'tag sync schedule', 'tag sync schedules')), LogLevel::Debug);
     }
 
     /** @return Result<null> */

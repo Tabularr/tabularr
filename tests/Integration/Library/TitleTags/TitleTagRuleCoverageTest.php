@@ -390,7 +390,7 @@ final class TitleTagRuleCoverageTest extends TestCase
                 ? ['success', ['rules' => 0, 'titles' => 0, 'assignments' => 0, 'failures' => ['The rule "Movies" was not applied. Evaluation refused.']]]
                 : ['failure', $statsFailure ? 'database_failure' : 'invalid_argument_failure'],
             match (true) {
-                $queued       => 'Reconciled 0 rule(s) across 0 title outcome(s). The rule "Movies" was not applied. Evaluation refused.',
+                $queued       => 'Reconciled 0 rules across 0 title outcomes. The rule "Movies" was not applied. Evaluation refused.',
                 $statsFailure => 'Rule evaluation and status recording failed.',
                 default       => 'Evaluation refused.',
             },

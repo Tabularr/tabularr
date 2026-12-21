@@ -144,10 +144,10 @@ final class UploadController
         }
 
         $this->logger->info(sprintf(
-            'Queued upload #%d of %s file(s), %d byte(s), into %s.',
+            'Queued upload #%d of %s, %s, into %s.',
             $jobId,
-            CountFormatter::format($summary['files']),
-            $summary['bytes'],
+            CountFormatter::withNoun($summary['files'], 'file', 'files'),
+            CountFormatter::withNoun($summary['bytes'], 'byte', 'bytes'),
             LogText::path($uploadPlan->destinationDir),
         ), LogCategory::forClass(self::class));
 

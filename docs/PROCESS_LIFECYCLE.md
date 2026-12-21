@@ -955,8 +955,8 @@ two processes.
    or restarts and at debug when none did, so a person reads it in the log at the default level.
    It gives the web server's memory, read of the whole process by `WebServerMemory` before the
    first probe and again once every worker that restarts answers a request again, as "Idle
-   release: 2 of 2 worker(s) released their caches, and 2 worker(s) restart to give the rest
-   back to the system, in 2 probe(s). The web server held 261.20 MB before the release and
+   release: 2 of 2 workers released their caches, and 2 workers restart to give the rest
+   back to the system, in 2 probes. The web server held 261.20 MB before the release and
    225.87 MB after the restarts." A restarted worker answers with an ID the release has not met,
    and the release asks in rounds, a pause of `SettingsRegistry::IDLE_RELEASE_RESTART_POLL_MS`
    apart, for at most `SettingsRegistry::IDLE_RELEASE_RESTART_WAIT_SECONDS`. A reading taken a

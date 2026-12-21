@@ -79,7 +79,7 @@ class TaskPresetBuiltInSync
             return $written;
         }
 
-        $this->logger->info('Wrote ' . CountFormatter::format($written->getValue()) . ' built-in task preset change(s).', LogCategory::forClass(self::class));
+        $this->logger->info('Wrote ' . CountFormatter::withNoun($written->getValue(), 'built-in task preset change', 'built-in task preset changes') . '.', LogCategory::forClass(self::class));
         return $written;
     }
 

@@ -138,7 +138,7 @@ class LibraryRepository
 
         $ids = array_values(array_map(RowCast::int(...), $fetchResult->getValue()));
 
-        return Result::successWithArray($ids, 'Listed ' . count($ids) . ' hidden library id(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($ids, 'Listed ' . CountFormatter::withNoun(count($ids), 'hidden library ID', 'hidden library IDs') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -195,7 +195,7 @@ class LibraryRepository
             ];
         }
 
-        return Result::successWithArray($rows, 'Listed ' . count($rows) . ' library key(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($rows, 'Listed ' . CountFormatter::withNoun(count($rows), 'library key', 'library keys') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**
@@ -1055,8 +1055,8 @@ class LibraryRepository
             'chunks'       => $chunks,
             'duration_ms'  => $durationMs,
         ], sprintf(
-            'Recomputed media file library affinity: %s row(s) in %s, %.0f ms.',
-            CountFormatter::format($updatedRows),
+            'Recomputed media file library affinity: %s in %s, %.0f ms.',
+            CountFormatter::withNoun($updatedRows, 'row', 'rows'),
             CountFormatter::withNoun($chunks, 'write', 'writes'),
             $durationMs,
         ), LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

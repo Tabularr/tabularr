@@ -944,10 +944,10 @@ class SchemaMigrator
             // construction sites stay free of a stub for it.
             $this->upgradeAnnouncement = sprintf('Database upgraded to schema version %d.', self::SCHEMA_VERSION);
             $this->logger->verbose(sprintf(
-                'Database migrated forward to schema version %d (%.2fms), and analyzed %s table(s) that had no statistics or an index without them.',
+                'Database migrated forward to schema version %d (%.2fms), and analyzed %s that had no statistics or an index without them.',
                 self::SCHEMA_VERSION,
                 ($this->monotonicClock->now() - $startedAt) * 1000,
-                CountFormatter::format(count($analyzed)),
+                CountFormatter::withNoun(count($analyzed), 'table', 'tables'),
             ), LogCategory::forClass(self::class));
         } finally {
             // The watch's shutdown function holds it for the rest of the process, so the walk

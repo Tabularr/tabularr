@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\TrackEdit\Issues;
 
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Tasks\Plans\TrackEditEntry;
 use App\Tasks\Plans\TrackSpecFactory;
 use App\Tasks\Plans\TrackTitleEdit;
@@ -202,6 +203,26 @@ final class TrackMetadataIssueEvaluatorTest extends TestCase
         $groups = $this->find(TrackIssueCode::CompetingForcedSubtitles, $issues);
         self::assertCount(1, $groups);
         self::assertCount(2, $groups[0]->tracks);
+    }
+
+    /**
+     * A MOV holds only the languages of QuickTime's own table and no Commentary flag, so the dialog
+     * says an edit to Zulu or a commentary track cannot be held, which an MP4 holds.
+     */
+    public function testAMovSaysWhatItCannotHold(): void
+    {
+        $english = $this->track(2, default: true);
+        $zulu = $this->track(2, language: 'zu', default: true);
+        $commentary = $this->track(2, default: true, flags: ['commentary' => true]);
+        $german = $this->track(2, language: 'de', default: true);
+
+        $issues = $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$zulu], $this->source([$english], 'mov')));
+        self::assertCount(1, $issues);
+        self::assertSame(NameMark::fromStars('A MOV file cannot hold this edit, because it cannot hold the language Zulu. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $issues[0]->message);
+        self::assertCount(1, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$commentary], $this->source([$english], 'mov'))));
+        self::assertCount(0, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$german], $this->source([$english], 'mov'))));
+        self::assertCount(0, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$zulu], $this->source([$english], 'mp4'))));
+        self::assertCount(0, $this->find(TrackIssueCode::MovCannotHold, $this->evaluate([$zulu], $this->source([$zulu], 'mov'))), 'A language the dialog leaves is the file\'s own.');
     }
 
     public function testMp4RefusalUsesActualDefaultProjection(): void

@@ -12,6 +12,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 
@@ -111,7 +112,7 @@ class WatchScopeRecord
             }
         }
 
-        return Result::success('Watch scope recorded for ' . count($measured) . ' path(s).', LogLevel::Debug)
+        return Result::success('Watch scope recorded for ' . CountFormatter::withNoun(count($measured), 'path', 'paths') . '.', LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::class));
     }
 

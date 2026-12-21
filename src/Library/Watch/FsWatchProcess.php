@@ -12,6 +12,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Platform\HostPlatform;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 
 /**
@@ -125,7 +126,7 @@ final class FsWatchProcess implements WatchBackend
         stream_set_blocking($this->stdout, false);
         stream_set_blocking($this->stderr, false);
 
-        return Result::success('Filesystem monitoring started for ' . count($this->paths) . ' folder(s).')->withCategory(LogCategory::forClass(self::class));
+        return Result::success('Filesystem monitoring started for ' . CountFormatter::withNoun(count($this->paths), 'folder', 'folders') . '.')->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

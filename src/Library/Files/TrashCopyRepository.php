@@ -20,6 +20,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\RowCast;
 use App\Library\Cleanup\TrashLocations;
@@ -392,7 +393,7 @@ class TrashCopyRepository
             $rewritten += $updated->getValue();
         }
         if ($rewritten > 0) {
-            $this->logger->debug('Rewrote ' . $rewritten . ' trash copy path(s) as absolute paths.', LogCategory::forClass(self::class));
+            $this->logger->debug('Rewrote ' . CountFormatter::withNoun($rewritten, 'trash copy path', 'trash copy paths') . ' as absolute paths.', LogCategory::forClass(self::class));
         }
 
         return Result::successWithInt($rewritten, 'Trash copy paths checked.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));

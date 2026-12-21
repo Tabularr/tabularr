@@ -21,6 +21,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\DirectoryTools;
 use App\Core\Utils\PathNormalizer;
@@ -152,7 +153,7 @@ class TrashRetentionSweeper
         $unresolvable = 0;
 
         $cutoff = DbClock::fromTimestamp(time() - $retentionDays * 86400);
-        $this->logger->debug('Expiring trash older than ' . $retentionDays . ' day(s) (cutoff=' . $cutoff . ').', LogCategory::forClass(self::class));
+        $this->logger->debug('Expiring trash older than ' . CountFormatter::withNoun($retentionDays, 'day', 'days') . ' (cutoff=' . $cutoff . ').', LogCategory::forClass(self::class));
 
         $mediaResult = $this->expireTrashedMediaFiles($cutoff, $roots, $unresolvable);
         if ($mediaResult->isFailure()) {
@@ -170,12 +171,12 @@ class TrashRetentionSweeper
         }
 
         return Result::successWithInt($deleted, sprintf(
-            'Expired %d trashed file(s) older than %d day(s) '
-            . '(%d media file(s), %d backup copy(ies)).',
-            $deleted,
-            $retentionDays,
-            $mediaResult->getValue(),
-            $backupResult->getValue(),
+            'Expired %s older than %s '
+            . '(%s, %s).',
+            CountFormatter::withNoun($deleted, 'trashed file', 'trashed files'),
+            CountFormatter::withNoun($retentionDays, 'day', 'days'),
+            CountFormatter::withNoun($mediaResult->getValue(), 'media file', 'media files'),
+            CountFormatter::withNoun($backupResult->getValue(), 'backup copy', 'backup copies'),
         ), $deleted > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -318,7 +319,7 @@ class TrashRetentionSweeper
         }
 
         return Result::success(
-            'Marked ' . count($mediaFileIds) . ' trash pointer(s) as ' . $reason . '.',
+            'Marked ' . CountFormatter::withNoun(count($mediaFileIds), 'trash pointer', 'trash pointers') . ' as ' . $reason . '.',
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

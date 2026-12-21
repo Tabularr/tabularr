@@ -639,7 +639,7 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
             $timing?->artistListRead($listStarted);
         }
         if ($knownArtists === null) {
-            $this->logger->verbose(sprintf('Artist map loaded: %s artist(s).', CountFormatter::format(count($artistMap))), LogCategory::forClass(ServarrSyncService::class));
+            $this->logger->verbose(sprintf('Artist map loaded: %s.', CountFormatter::withNoun(count($artistMap), 'artist', 'artists')), LogCategory::forClass(ServarrSyncService::class));
         }
         $artistListWasRead = $this->fetchFailures->count() === $resolveFailuresBefore;
 
@@ -840,9 +840,9 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
                     );
                     if (count($inScope) !== count($albumToTitleId)) {
                         $this->logger->debug(sprintf(
-                            'First fill scope: %s of %d matched album(s) requested for artist %d.',
+                            'First fill scope: %s of %s requested for artist %d.',
                             CountFormatter::format(count($inScope)),
-                            count($albumToTitleId),
+                            CountFormatter::withNoun(count($albumToTitleId), 'matched album', 'matched albums'),
                             $artistId,
                         ), LogCategory::forClass(ServarrSyncService::class));
                     }
@@ -1085,16 +1085,16 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         }
         if ($unanswerable > 0) {
             $this->logger->verbose(sprintf(
-                'Left %s placed album title(s) unrecorded, because an artist with files has not answered within the TTL. The next scan asks again.',
-                CountFormatter::format($unanswerable),
+                'Left %s unrecorded, because an artist with files has not answered within the TTL. The next scan asks again.',
+                CountFormatter::withNoun($unanswerable, 'placed album title', 'placed album titles'),
             ), LogCategory::forClass(ServarrSyncService::class));
         }
         if ($skipped > 0) {
             $this->logger->debug(sprintf(
-                '%d of %d album title(s) undecorated this pass '
+                '%d of %s undecorated this pass '
                 . '(%d could not be placed with any Lidarr artist, %d of them unanswered; the rest matched an artist but no track file).',
                 $skipped,
-                count($requestedTitleIds),
+                CountFormatter::withNoun(count($requestedTitleIds), 'album title', 'album titles'),
                 count($resolution['unresolvedTitleIds']),
                 count($unansweredUnplaced),
             ), LogCategory::forClass(ServarrSyncService::class));
@@ -1121,9 +1121,9 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         if ($this->bulkTrackFetchWins($artist, $artistId, count($albumIds))
             && $this->lidarrTrackClient->warmArtistCache($context, $artistId, $albumIds)) {
             $this->logger->debug(sprintf(
-                'Bulk track fetch for artist %d: 1 call covering %d album(s).',
+                'Bulk track fetch for artist %d: 1 call covering %s.',
                 $artistId,
-                count($albumIds),
+                CountFormatter::withNoun(count($albumIds), 'album', 'albums'),
             ), LogCategory::forClass(ServarrSyncService::class));
             return;
         }
@@ -1135,10 +1135,10 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         $seeded = $this->lidarrTrackClient->warmAlbumCache($context, $albumIds);
         if ($seeded > 0) {
             $this->logger->debug(sprintf(
-                'Concurrent per-album track fetch for artist %d: %d of %d album(s) prefetched.',
+                'Concurrent per-album track fetch for artist %d: %d of %s prefetched.',
                 $artistId,
                 $seeded,
-                count($albumIds),
+                CountFormatter::withNoun(count($albumIds), 'album', 'albums'),
             ), LogCategory::forClass(ServarrSyncService::class));
         }
     }
@@ -1162,9 +1162,9 @@ final class LidarrSyncAdapter implements ServarrSyncAdapter
         $knownTracks = Cast::toInt($statistics['totalTrackCount'] ?? 0);
         if ($knownTracks < 1 || $knownTracks > SettingsRegistry::LIDARR_TRACK_BULK_MAX_KNOWN_TRACKS) {
             $this->logger->debug(sprintf(
-                'Per-album track fetch for artist %d: %s known track(s) over the %d bulk ceiling.',
+                'Per-album track fetch for artist %d: %s over the %d bulk ceiling.',
                 $artistId,
-                CountFormatter::format($knownTracks),
+                CountFormatter::withNoun($knownTracks, 'known track', 'known tracks'),
                 SettingsRegistry::LIDARR_TRACK_BULK_MAX_KNOWN_TRACKS,
             ), LogCategory::forClass(ServarrSyncService::class));
             return false;

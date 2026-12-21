@@ -162,7 +162,7 @@ final class ConnectionPathMappingController
 
         return Response::json([
             'ok'       => true,
-            'message'  => sprintf('Saved %s path mapping(s).', CountFormatter::format(count($saved))),
+            'message'  => sprintf('Saved %s.', CountFormatter::withNoun(count($saved), 'path mapping', 'path mappings')),
             'count'    => count($saved),
             'mappings' => $saved,
         ]);

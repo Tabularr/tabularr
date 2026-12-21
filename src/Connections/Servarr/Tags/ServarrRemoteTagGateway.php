@@ -491,9 +491,9 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         return Result::successWithObject(
             new RemoteTagSnapshot($catalog, $membership, true, $namedRoles, $rules),
             sprintf(
-                '%s remote tag(s) and %s read from %s.',
-                CountFormatter::format(count($catalog)),
-                $rules === null ? 'no auto tagging rules' : CountFormatter::format(count($rules)) . ' auto tagging rule(s)',
+                '%s and %s read from %s.',
+                CountFormatter::withNoun(count($catalog), 'remote tag', 'remote tags'),
+                $rules === null ? 'no auto tagging rules' : CountFormatter::withNoun(count($rules), 'auto tagging rule', 'auto tagging rules'),
                 LogText::name($target->name),
             ),
             LogLevel::Debug,
@@ -638,9 +638,10 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         }
 
         $error = sprintf(
-            '%d of %s item(s) were refused. %s',
+            '%d of %s %s refused. %s',
             $refused,
-            CountFormatter::format(count($byRemoteId)),
+            CountFormatter::withNoun(count($byRemoteId), 'item', 'items'),
+            $refused === 1 ? 'was' : 'were',
             $chunkError,
         );
 
@@ -697,10 +698,10 @@ final class ServarrRemoteTagGateway implements RemoteTagGateway
         }
         if ($reverted !== []) {
             return Result::successWithObject($outcome, sprintf(
-                '%s took the change to tag %s back on %s item(s).',
+                '%s took the change to tag %s back on %s.',
                 LogText::name($target->name),
                 LogText::name($tag->label),
-                CountFormatter::format(count($reverted)),
+                CountFormatter::withNoun(count($reverted), 'item', 'items'),
             ), LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         }
 

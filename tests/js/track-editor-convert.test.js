@@ -12,6 +12,7 @@ import {confirmAsk, confirmDialog} from "app/confirm";
 import {askToConvert} from "app/convert-to-mkv";
 import {formatCounts} from "app/track-editor-model";
 import {submitEditTracks} from "app/track-editor";
+import {appState} from "app/state";
 import {mountDialog} from "./support/edit-tracks-dialog.js";
 
 /** Answers every request. @type {import("vitest").Mock} */
@@ -30,7 +31,7 @@ function trackRow(id, uid, type) {
 
 
 function fileHtml(id, container) {
-    const converts = ["mkv", "mp4"].includes(container) ? "0" : "1";
+    const converts = ["mkv", "mp4", "mov"].includes(container) ? "0" : "1";
     return `<div class="et-file" data-supported="1" data-converts="${converts}" data-media-file-id="${id}" data-path="${id}.${container}" data-container="${container}">
         <div class="et-tracks">${trackRow(0, `f${id}-v`, "video")}${trackRow(1, `f${id}-a`, "audio")}</div></div>`;
 }
@@ -82,14 +83,14 @@ describe("Convert Unsupported Videos to MKV in Edit Tracks", () => {
         expect(row().hidden).toBe(true);
 
         document.body.innerHTML = "";
-        await open([1, "mkv"], [2, "avi"], [3, "mov"], [4, "avi"]);
+        await open([1, "mkv"], [2, "avi"], [3, "webm"], [4, "avi"]);
         expect(row().hidden).toBe(false);
         expect(box().checked).toBe(false);
-        expect(document.getElementById("et-convert-count").textContent).toBe("For 2 AVI and 1 MOV");
+        expect(document.getElementById("et-convert-count").textContent).toBe("For 2 AVI and 1 WebM");
     });
 
     it("sends the option and asks nothing with the check on, and leaves out a video with no edit", async () => {
-        await open([1, "mkv"], [2, "avi"], [3, "mov"]);
+        await open([1, "mkv"], [2, "avi"], [3, "webm"]);
         await editLanguage("f2-a");
         box().checked = true;
 
@@ -150,6 +151,45 @@ describe("Convert Unsupported Videos to MKV in Edit Tracks", () => {
         confirmAsk.mockResolvedValue({choice: "cancel"});
         await submitEditTracks(document.getElementById("edit-tracks-save"));
         expect(confirmAsk).toHaveBeenCalledOnce();
+    });
+});
+
+describe("A MOV in Edit Tracks", () => {
+    beforeEach(() => {
+        appState.editedByFfmpeg = ["mp4", "m4v", "mov"];
+        appState.movTrackLimits = {containers: ["mov"], held: ["de", "deu", "en", "eng", "ger"], unheld: {zu: "the language Zulu"}, flags: {commentary: "the Commentary flag"}};
+    });
+
+    afterEach(() => {
+        appState.editedByFfmpeg = [];
+        appState.movTrackLimits = {containers: [], held: [], unheld: {}, flags: {}};
+    });
+
+    it("is edited in its own container while it holds the edit", async () => {
+        await open([6, "mov"]);
+        await editLanguage("f6-a", "de");
+
+        expect(row().hidden).toBe(true);
+        expect(document.querySelector('[data-issue-code="mov_cannot_hold"]')).toBeNull();
+    });
+
+    it("needs the conversion for a language QuickTime's table does not hold, and asks with the check off", async () => {
+        await open([6, "mov"]);
+        await editLanguage("f6-a", "zu");
+
+        expect(row().hidden).toBe(false);
+        expect(document.getElementById("et-convert-count").textContent).toBe("For 1 MOV");
+        confirmAsk.mockResolvedValue({choice: "cancel"});
+        await submitEditTracks(document.getElementById("edit-tracks-save"));
+        expect(confirmAsk).toHaveBeenCalledOnce();
+        expect(launched()).toEqual([]);
+    });
+
+    it("needs the conversion for a Commentary flag", async () => {
+        await open([6, "mov"]);
+        await clickFlag("f6-a", "commentary");
+
+        expect(row().hidden).toBe(false);
     });
 });
 

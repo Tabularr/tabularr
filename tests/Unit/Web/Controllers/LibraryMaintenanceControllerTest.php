@@ -425,7 +425,7 @@ final class LibraryMaintenanceControllerTest extends TestCase
             'running' => ['ok' => false, 'error' => 'Scan already running for these paths.',
                 'data' => ['queued' => [], 'scanned_paths' => ['/media/movies']]],
             default => ['ok' => true, 'message' => $outcome === 'duplicate'
-                ? 'This scan is already queued, so nothing was added.' : 'Queued scan for 1 folder(s).',
+                ? 'This scan is already queued, so nothing was added.' : 'Queued scan for 1 folder.',
                 'data' => ['queued' => [['paths' => ['/media/movies'], 'job_id' => 73]],
                     'queued_count' => $outcome === 'duplicate' ? 0 : 1, 'scanned_paths_count' => 1,
                     'task_key' => TaskKeys::scan('scan-and-update'),

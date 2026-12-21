@@ -145,7 +145,7 @@ class StagedOutputDecisions
             $jobIds[] = Cast::toInt(is_array($payload) ? ($payload['job_id'] ?? 0) : 0);
         }
 
-        return Result::successWithArray($jobIds, sprintf('Accepting %s staged output(s).', CountFormatter::format(count($rows))))
+        return Result::successWithArray($jobIds, sprintf('Accepting %s.', CountFormatter::withNoun(count($rows), 'staged output', 'staged outputs')))
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 
@@ -246,7 +246,7 @@ class StagedOutputDecisions
             ))->withCategory(LogCategory::forClass(self::CATEGORY));
         }
 
-        return Result::successWithInt($rejected, sprintf('Rejected %d staged output(s).', $rejected), $rejected > 0 ? LogLevel::Info : LogLevel::Debug)
+        return Result::successWithInt($rejected, sprintf('Rejected %s.', CountFormatter::withNoun($rejected, 'staged output', 'staged outputs')), $rejected > 0 ? LogLevel::Info : LogLevel::Debug)
             ->withCategory(LogCategory::forClass(self::CATEGORY));
     }
 

@@ -99,11 +99,11 @@ class RuntimeLogCapper
         $expired = $this->expireWindowsWorkerLogs();
 
         return Result::successWithInt($reclaimed, sprintf(
-            'Truncated %d oversized runtime log(s) reclaiming %d byte(s); '
-            . 'expired %d per-job bootstrap log(s).',
-            $truncated,
-            $reclaimed,
-            $expired,
+            'Truncated %s reclaiming %s; '
+            . 'expired %s.',
+            CountFormatter::withNoun($truncated, 'oversized runtime log', 'oversized runtime logs'),
+            CountFormatter::withNoun($reclaimed, 'byte', 'bytes'),
+            CountFormatter::withNoun($expired, 'per-job bootstrap log', 'per-job bootstrap logs'),
         ), $truncated + $expired > 0 ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
@@ -175,7 +175,7 @@ class RuntimeLogCapper
         }
 
         if ($deleted > 0) {
-            $this->logger->debug('Expired ' . $deleted . ' per-job bootstrap log(s).', LogCategory::forClass(self::class));
+            $this->logger->debug('Expired ' . CountFormatter::withNoun($deleted, 'per-job bootstrap log', 'per-job bootstrap logs') . '.', LogCategory::forClass(self::class));
         }
 
         return $deleted;

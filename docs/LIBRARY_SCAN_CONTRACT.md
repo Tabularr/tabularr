@@ -4347,7 +4347,7 @@ Rule 1's proof has to be about what the pass wrote rather than what it saw. The 
 music pass proved its coverage from the tracks it fetched, because a track names the album it
 belongs to. Emby then answered the album-by-id fetch with zero items on every batch, because
 a user context suppresses `MusicAlbum` there and returns HTTP 200 with no error, and the pass
-declared "261 album(s) … no full walk needed" having written no album row at all. The tracks
+declared "261 albums … no full walk needed" having written no album row at all. The tracks
 really had arrived, so the proof held, and it was proving the wrong thing. Where a proof is
 indirect like this, the fetch it stands in for needs its own floor. Here, a targeted batch
 that returns none of the IDs it asked for is a failed page, because every one of them came

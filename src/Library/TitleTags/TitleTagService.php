@@ -318,8 +318,8 @@ final class TitleTagService
             return Result::successWithInt(
                 $carried->added,
                 sprintf(
-                    'Title tags merged; %s saved preset reference(s) updated.',
-                    CountFormatter::format($rewritten->getValue()),
+                    'Title tags merged; %s updated.',
+                    CountFormatter::withNoun($rewritten->getValue(), 'saved preset reference', 'saved preset references'),
                 ),
             );
         });

@@ -240,7 +240,7 @@ final class MediaServerSweepRepositoryTest extends TestCase
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(8, $result->getValue());
         self::assertSame([], $this->satelliteRowsByLibrary(10));
-        self::assertStringContainsString('across 2 title(s) in 2 library(ies)', $result->getMessage());
+        self::assertStringContainsString('across 2 titles in 2 libraries', $result->getMessage());
     }
 
     /**

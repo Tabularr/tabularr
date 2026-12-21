@@ -279,8 +279,8 @@ final class TitleTagChanges
 
         return Result::successWithObject(
             $outcome,
-            sprintf('%s tag(s) turned on and %s off.', CountFormatter::format($added), CountFormatter::format($removed))
-                . ($lost > 0 ? sprintf(' %s removal(s) read from a connection lost to a later addition.', CountFormatter::format($lost)) : ''),
+            sprintf('%s turned on and %s off.', CountFormatter::withNoun($added, 'tag', 'tags'), CountFormatter::format($removed))
+                . ($lost > 0 ? sprintf(' %s read from a connection lost to a later addition.', CountFormatter::withNoun($lost, 'removal', 'removals')) : ''),
             $outcome->changed() === 0 ? LogLevel::Debug : LogLevel::Verbose,
         );
     }

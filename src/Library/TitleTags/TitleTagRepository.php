@@ -460,7 +460,7 @@ final class TitleTagRepository
             $changed += $saved->getValue();
         }
 
-        return Result::successWithInt($changed, sprintf('Appearance set for %s tag(s).', CountFormatter::format($changed)), $changed === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithInt($changed, sprintf('Appearance set for %s.', CountFormatter::withNoun($changed, 'tag', 'tags')), $changed === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /**

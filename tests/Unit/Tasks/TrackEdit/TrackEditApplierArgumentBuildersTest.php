@@ -7,6 +7,7 @@ namespace Tests\Unit\Tasks\TrackEdit;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\LanguageUtils;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\Models\MediaInfoAudio;
 use App\MediaInfo\Models\MediaInfoRecord;
@@ -636,6 +637,87 @@ final class TrackEditApplierArgumentBuildersTest extends TestCase
         $result = $this->applier()->apply($this->item('mkv'), $this->entry($tracks, $record), $record, false);
 
         self::assertTrue($result->isSuccess());
+    }
+
+    /**
+     * A MOV keeps a language only by the code of QuickTime's own table, so German is written as
+     * `ger`, Dutch as `dut`, Chinese as `chi`, and Greek as `gre` there, where an MP4 takes the
+     * `deu`, `nld`, `zho`, and `ell` FFmpeg's MOV muxer would write as no language.
+     */
+    #[DataProvider('quickTimeLanguages')]
+    public function testAMovGetsTheLanguageCodeOfQuickTimesTable(string $language, string $inMov, string $inMp4): void
+    {
+        $entry = $this->entry([
+            $this->spec(1, StreamKind::Audio, $language, new TrackTitleEdit('leave', ''), []),
+        ]);
+
+        self::assertSame(['-map', '0:1', '-metadata:s:0', 'language=' . $inMov, '-f', 'mov'], $this->applier()->buildFfmpegArgs($entry, null, 'mov'));
+        self::assertSame(['-map', '0:1', '-metadata:s:0', 'language=' . $inMp4, '-f', 'mp4'], $this->applier()->buildFfmpegArgs($entry, null, 'mp4'));
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function quickTimeLanguages(): iterable
+    {
+        yield 'German' => ['de', 'ger', 'deu'];
+        yield 'Dutch' => ['nl', 'dut', 'nld'];
+        yield 'Chinese' => ['zh', 'chi', 'zho'];
+        yield 'Greek' => ['el', 'gre', 'ell'];
+        yield 'French' => ['fr', 'fra', 'fra'];
+        yield 'Czech' => ['cs', 'ces', 'ces'];
+        yield 'Swedish, whose code in the table is its own' => ['sv', 'sve', 'swe'];
+        yield 'Irish, whose code in the table is its own' => ['ga', 'iri', 'gle'];
+        yield 'a regional tag' => ['de-AT', 'ger', 'deu'];
+        yield 'a three-letter code' => ['deu', 'ger', 'deu'];
+        yield 'English' => ['en', 'eng', 'eng'];
+    }
+
+    /**
+     * An edit that needs a language QuickTime's table does not hold, or a flag a MOV cannot hold,
+     * leaves the MOV as it is, with the reason, and is one that only an MKV holds.
+     *
+     * @param array<string, TrackFlagEdit> $flags
+     */
+    #[DataProvider('editsAMovCannotHold')]
+    public function testAMovIsNotEditedWhenItCannotHoldTheEdit(?string $language, array $flags, string $reason): void
+    {
+        $entry = $this->entry([
+            self::specFor(0, StreamKind::Video),
+            $this->spec(1, StreamKind::Audio, $language, new TrackTitleEdit('set', 'Second'), $flags),
+            $this->spec(2, StreamKind::Text, null, new TrackTitleEdit('leave'), ['default' => TrackFlagEdit::On]),
+        ]);
+
+        $result = $this->applier()->apply($this->item('mov'), $entry, $this->sourceRecord(), false);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, $result->getValue());
+        self::assertSame(NameMark::fromStars('A MOV file cannot hold this edit, because it cannot hold ' . $reason . '. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $result->getMessage());
+        self::assertTrue($this->applier()->needsMkv('mov', $entry, $this->sourceRecord()));
+        self::assertFalse($this->applier()->needsMkv('mp4', $entry, $this->sourceRecord()), 'An MP4 holds the edit.');
+    }
+
+    /** @return iterable<string, array{?string, array<string, TrackFlagEdit>, string}> */
+    public static function editsAMovCannotHold(): iterable
+    {
+        yield 'Zulu' => ['zu', [], 'the language Zulu'];
+        yield 'Filipino, which Tabularr names Tagalog' => ['fil', [], 'the language code "fil"'];
+        yield 'Croatian, whose entry in the table no code matches' => ['hr', [], 'the language Croatian'];
+        yield 'the Commentary flag' => [null, ['commentary' => TrackFlagEdit::On], 'the *Commentary* flag'];
+        yield 'the Forced flag' => [null, ['forced' => TrackFlagEdit::On], 'the *Forced* flag'];
+        yield 'the Hearing Impaired flag' => [null, ['hearing_impaired' => TrackFlagEdit::On], 'the *Hearing Impaired (SDH)* flag'];
+        yield 'the Visually Impaired flag' => [null, ['visual_impaired' => TrackFlagEdit::On], 'the *Visually Impaired (AD)* flag'];
+    }
+
+    /** A MOV holds a German language, a title, and a Default flag, and the edit is written. */
+    public function testAMovThatHoldsTheEditIsEditedWithFfmpeg(): void
+    {
+        $entry = $this->entry([
+            self::specFor(0, StreamKind::Video),
+            $this->spec(1, StreamKind::Audio, 'de', new TrackTitleEdit('set', 'German Dub'), ['default' => TrackFlagEdit::On, 'commentary' => TrackFlagEdit::Off]),
+            $this->spec(2, StreamKind::Text, null, new TrackTitleEdit('leave'), ['default' => TrackFlagEdit::On]),
+        ]);
+
+        self::assertSame(TrackEditApplier::MODE_FFMPEG, $this->applier()->decideMode('mov', $entry, $this->sourceRecord()));
+        self::assertFalse($this->applier()->needsMkv('mov', $entry, $this->sourceRecord()));
     }
 
     /**

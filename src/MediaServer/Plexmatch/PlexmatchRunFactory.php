@@ -10,6 +10,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
 use App\MediaServer\MediaServerPause;
+use App\MediaServer\Notify\RescanConnections;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\WatchHistory\WatchHistoryRestorer;
@@ -38,6 +39,7 @@ class PlexmatchRunFactory
         private readonly SeriesWriters $writers,
         private readonly MediaServerPause $pause,
         private readonly PlexmatchNoLineRepository $noLines,
+        private readonly RescanConnections $rescanConnections,
     ) {}
 
     /** @return Result<PlexmatchRun> */
@@ -51,7 +53,7 @@ class PlexmatchRunFactory
         return Result::successWithObject(new PlexmatchRun(
             $options,
             $this->decider,
-            new PlexmatchPlaces($this->readers, $this->connections, $this->series, $this->placeFactory, $this->resultHandler, $this->pause),
+            new PlexmatchPlaces($this->readers, $this->connections, $this->series, $this->placeFactory, $this->resultHandler, $this->pause, $this->rescanConnections),
             $this->records,
             $this->series,
             $this->disk,

@@ -85,7 +85,7 @@ final class ReleaseInfoController
     public function dialogPost(Request $request): Response
     {
         $fileIds = Cast::toPositiveIntList((array) $request->getBodyParam('file_ids', []));
-        $this->logger->debug(NameMark::fromStars('*Release Info* dialogPost: ') . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
+        $this->logger->debug(NameMark::fromStars('*Release Info* dialogPost: ') . CountFormatter::withNoun(count($fileIds), 'file', 'files'), LogCategory::forClass(self::class));
         if ($fileIds === []) {
             return $this->dialogError('No files selected.');
         }

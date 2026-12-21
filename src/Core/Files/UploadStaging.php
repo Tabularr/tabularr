@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 
 /**
  * The staging files a browser upload writes into, one per uploaded file, and the rules for
@@ -275,8 +276,8 @@ final class UploadStaging
         if (!$intact) {
             $this->cutBack($handle, $offset);
             $this->logger->notice(sprintf(
-                'Discarded a damaged chunk of %d byte(s) at offset %d of %s.',
-                $written,
+                'Discarded a damaged chunk of %s at offset %d of %s.',
+                CountFormatter::withNoun($written, 'byte', 'bytes'),
                 $offset,
                 LogText::path($stagingPath),
             ), LogCategory::forClass(self::class));

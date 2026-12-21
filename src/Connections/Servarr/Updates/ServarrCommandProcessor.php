@@ -17,6 +17,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
 
 /**
@@ -180,11 +181,11 @@ class ServarrCommandProcessor
 
         $command = $sent->getValue();
         $this->logger->verbose(sprintf(
-            'Waiting for %s command %d (%s) over %d folder(s).',
+            'Waiting for %s command %d (%s) over %s.',
             LogText::name($context->getConnectionName()),
             $command->id,
             LogText::name($command->name),
-            count($folders),
+            CountFormatter::withNoun(count($folders), 'folder', 'folders'),
         ));
 
         return $this->commandWaiter->wait($context, $command);

@@ -12,12 +12,14 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaInfo\Database\MediaInfoRepository;
 use App\MediaInfo\Models\MediaInfoRecord;
+use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\MediaServer\Notify\AskConnectionsOptionsResolver;
 use App\MediaTable\Presets\UiPresetRepository;
@@ -134,7 +136,7 @@ final class TrackEditorController
             }
             $fileIds = $selection->getValue();
         }
-        $this->logger->debug('editTracksDialogPartial: ' . count($fileIds) . ' file(s)', LogCategory::forClass(self::class));
+        $this->logger->debug('editTracksDialogPartial: ' . CountFormatter::withNoun(count($fileIds), 'file', 'files'), LogCategory::forClass(self::class));
         if ($fileIds === []) {
             return $this->dialogError('No files selected.');
         }
@@ -399,7 +401,8 @@ final class TrackEditorController
                 }
             }
             $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
-            $refusal = $converts ? null : Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record));
+            $refusal = $converts ? null : (Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record))
+                ?? MovTrackLimits::refusalReason($container, TrackEditDefaultProjection::written($entry)));
             if ($refusal !== null) {
                 return Result::invalidArgumentFailure($refusal)->withCategory(LogCategory::forClass(self::class));
             }

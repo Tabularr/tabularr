@@ -299,7 +299,7 @@ final class TrackEditLaunchPlanner
         }
         return Result::successWithObject(
             new TrackEditLaunchCompilation(['version' => 2, 'entries' => $entries], $skipped, $left, $removedTracks, $filesLosingTracks, $convertedFiles),
-            sprintf('Preset plan compiled for %s file(s), %s skipped.', CountFormatter::format(count($entries)), CountFormatter::format(count($skipped))),
+            sprintf('Preset plan compiled for %s, %s skipped.', CountFormatter::withNoun(count($entries), 'file', 'files'), CountFormatter::format(count($skipped))),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }
@@ -325,8 +325,8 @@ final class TrackEditLaunchPlanner
     private static function presetSkip(TrackCompilationPreview $preview): ?TrackEditPresetSkip
     {
         foreach ($preview->notes as $note) {
-            if (in_array($note->code, [TrackCompilationNoteCode::FileSkipped, TrackCompilationNoteCode::Mp4WithoutDefault], true) && $note->kind !== null) {
-                return new TrackEditPresetSkip($note->code, $note->kind);
+            if ($note->code->skipsTheFile() && $note->kind !== null) {
+                return new TrackEditPresetSkip($note->code, $note->kind, $note->unheld);
             }
         }
 
@@ -418,7 +418,7 @@ final class TrackEditLaunchPlanner
 
         return Result::successWithInt(
             $total,
-            sprintf('Folder scope holds %s file(s); within the launch ceiling.', CountFormatter::format($total)),
+            sprintf('Folder scope holds %s; within the launch ceiling.', CountFormatter::withNoun($total, 'file', 'files')),
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
     }

@@ -18,6 +18,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DisplayUtils;
 use App\Core\Utils\RowCast;
 
@@ -322,10 +323,10 @@ class TaskLogRepository
         );
 
         if ($committed === false) {
-            return Result::databaseFailure('writeFileLogBatch transaction failed: ' . count($entries) . ' file log(s) not stored.')->withCategory(LogCategory::forClass(self::class));
+            return Result::databaseFailure('writeFileLogBatch transaction failed: ' . CountFormatter::withNoun(count($entries), 'file log', 'file logs') . ' not stored.')->withCategory(LogCategory::forClass(self::class));
         }
 
-        return Result::successWithArray($results, 'writeFileLogBatch stored ' . count(array_filter($results)) . ' file log(s).', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray($results, 'writeFileLogBatch stored ' . CountFormatter::withNoun(count(array_filter($results)), 'file log', 'file logs') . '.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     // Reads.

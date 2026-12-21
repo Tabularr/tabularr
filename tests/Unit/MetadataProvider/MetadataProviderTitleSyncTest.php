@@ -28,6 +28,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\NullWorkProgress;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\LanguageUtils;
@@ -1390,7 +1391,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         self::assertGreaterThan(2, count($this->provider->searched), 'The film found nowhere is searched again without its year and in its retried forms.');
         self::assertSame(count($this->provider->searched) + count($this->provider->fetched), $stats->requests, 'Every search, detail read and fetch the pass sent is counted.');
-        self::assertStringContainsString(sprintf('%d request(s)', $stats->requests), $stats->summary('TMDB'));
+        self::assertStringContainsString(CountFormatter::withNoun($stats->requests, 'request', 'requests'), $stats->summary('TMDB'));
     }
 
     public function testThePassCountsEachConversionAsARequest(): void

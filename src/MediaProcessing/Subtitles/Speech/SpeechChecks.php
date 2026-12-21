@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -266,7 +267,7 @@ class SpeechChecks
             $settled[] = new SpeechCheckRow($row->key, $row->subject, $row->audioStream, $row->askedByPerson, $row->askedAt, $check, $row->videoPath);
         }
 
-        return Result::successWithObject(new SpeechChecksRun($settled, $extracting), 'Ran ' . count($settled) . ' check(s) against the audio.', LogLevel::Debug);
+        return Result::successWithObject(new SpeechChecksRun($settled, $extracting), 'Ran ' . CountFormatter::withNoun(count($settled), 'check', 'checks') . ' against the audio.', LogLevel::Debug);
     }
 
     /**

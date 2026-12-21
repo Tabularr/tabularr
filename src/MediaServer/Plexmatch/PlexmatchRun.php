@@ -47,10 +47,9 @@ class PlexmatchRun
         return $this->claimed(SeriesWriters::WRITE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->writeSeries($titlePath));
     }
 
-    /** @param null|callable(): (Result<mixed>|null) $hold Asked right before the first change, and why there may be none, or null. */
-    public function remove(string $titlePath, ?callable $hold = null): PlexmatchResult
+    public function remove(string $titlePath): PlexmatchResult
     {
-        return $this->claimed(SeriesWriters::REMOVE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->removeSeries($titlePath, $hold));
+        return $this->claimed(SeriesWriters::REMOVE_PLEXMATCH, $titlePath, fn(): PlexmatchResult => $this->removeSeries($titlePath));
     }
 
     /**
@@ -87,11 +86,10 @@ class PlexmatchRun
         if ($owner === PlexmatchOwner::SomeoneElse) {
             return $this->someoneElses($record);
         }
-        $places = $this->places->of($series->id)->log($this->resultHandler, __METHOD__);
-        if ($places->isFailure()) {
-            return PlexmatchResult::failed($places);
+        $places = $this->places($series, $titlePath);
+        if ($places instanceof PlexmatchResult) {
+            return $places;
         }
-        $places = $places->getValue()['places'];
         if ($places !== [] && !$this->options->dryRun) {
             $series = $this->current($series);
         }
@@ -143,6 +141,28 @@ class PlexmatchRun
         }
 
         return $done->withDetails($this->settle($series, $places, $titlePath, $expected, $now));
+    }
+
+    /**
+     * Where Plex shows the series, or, for a series no Plex server lists yet, such as one Sonarr just
+     * imported, each Plex library whose own folder holds the series folder, in the order it gives a
+     * series it adds. Plex's first library scan of the folder then adds the series and places every
+     * episode by its line.
+     *
+     * @return list<PlexmatchPlace>|PlexmatchResult the places, or why there are none to be had
+     */
+    private function places(PlexmatchSeries $series, string $titlePath): array|PlexmatchResult
+    {
+        $held = $this->places->of($series->id)->log($this->resultHandler, __METHOD__);
+        if ($held->isFailure()) {
+            return PlexmatchResult::failed($held);
+        }
+        if ($held->getValue()['places'] !== []) {
+            return $held->getValue()['places'];
+        }
+        $covering = $this->places->covering($series->id, $titlePath)->log($this->resultHandler, __METHOD__);
+
+        return $covering->isFailure() ? PlexmatchResult::failed($covering) : $covering->getValue();
     }
 
     /**
@@ -220,8 +240,7 @@ class PlexmatchRun
         return $read['details'];
     }
 
-    /** @param null|callable(): (Result<mixed>|null) $hold */
-    private function removeSeries(string $titlePath, ?callable $hold): PlexmatchResult
+    private function removeSeries(string $titlePath): PlexmatchResult
     {
         $found = $this->look($titlePath);
         if ($found->isFailure()) {
@@ -250,10 +269,6 @@ class PlexmatchRun
         if ($found->isFailure() && $this->options->saveWatchHistory) {
             // The watch history cannot be saved, and an emptied file moves it at Plex's next scan.
             return PlexmatchResult::failed($found);
-        }
-        $held = $hold === null ? null : $hold();
-        if ($held !== null) {
-            return PlexmatchResult::held($held);
         }
         $places = $found->isSuccess() ? $found->getValue()['places'] : [];
         $asked = $places !== [] || ($found->isSuccess() && $found->getValue()['gone']);
@@ -378,7 +393,8 @@ class PlexmatchRun
         if (!$this->options->saveWatchHistory) {
             return null;
         }
-        foreach ($places as $place) {
+        // A series a library does not list yet has no watch history there to save.
+        foreach (array_filter($places, static fn(PlexmatchPlace $place): bool => $place->show->isListed()) as $place) {
             if ($this->options->refresh && !PlexmatchWatchHistory::allowed($place->connection)) {
                 return PlexmatchResult::refused(PlexmatchRefusal::WatchHistoryNotAllowed, $place->connection->name);
             }
@@ -406,6 +422,11 @@ class PlexmatchRun
         $details = [];
         $all = true;
         foreach ($places as $place) {
+            if (!$place->show->isListed()) {
+                $all = false;
+                $details[] = $this->scanNotListed($place, $titlePath);
+                continue;
+            }
             $before = $place->reader->episodes($place->connection, $place->baseUrl, $place->show->remoteId)->log($this->resultHandler, __METHOD__);
             $folder = self::serverFolder($place, $titlePath, $before->isSuccess() ? array_map(strval(...), array_keys($before->getValue())) : []);
             $asked = $place->reader->scanFolder($place->connection, $place->baseUrl, $place->library->key, $folder)->log($this->resultHandler, __METHOD__);
@@ -439,6 +460,23 @@ class PlexmatchRun
         }
 
         return ['placed' => $all, 'details' => array_values(array_unique($details))];
+    }
+
+    /**
+     * Asks a library that does not list the series yet for a library scan of the series folder, which
+     * adds the series and places each episode by its line. Plex answers before it has done so, and no
+     * series is there to wait on, so the file keeps its owed read, and the next run that asks Plex
+     * sees it read.
+     */
+    private function scanNotListed(PlexmatchPlace $place, string $titlePath): string
+    {
+        $candidates = (new PathMapper($place->connection->pathMappings))->toRemoteCandidates($titlePath);
+        $folder = rtrim($place->library->holdsFolder($candidates) ?? $candidates[0], '/');
+        $asked = $place->reader->scanFolder($place->connection, $place->baseUrl, $place->library->key, $folder)->log($this->resultHandler, __METHOD__);
+
+        return $asked->isSuccess() && $asked->getValue() === true
+            ? $place->connection->name . ' does not list the series yet. It was asked to scan the series folder, which adds the series and places each episode at the number its line gives.'
+            : $place->connection->name . ' does not list the series yet, and places each episode at the number its line gives when it adds the series at its next scan.';
     }
 
     /**
