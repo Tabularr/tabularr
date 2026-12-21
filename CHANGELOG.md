@@ -378,8 +378,9 @@ All notable changes to this project are documented here. The format follows
   again and lists it as Damaged when its bytes changed while its size and modified time stayed the
   same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
   does. A file
-  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
-  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  a program changed, such as an upgrade by Sonarr, is listed as Changed without being read, and its
+  row offers Record File Checksums to record it again. A file only a task of Tabularr rewrote since,
+  such as Remux, is left with "Rewritten by", the task, and the date, and counted apart. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
@@ -1503,6 +1504,11 @@ All notable changes to this project are documented here. The format follows
   1:00.4 that the copy made at the next keyframe read "Cut at 1:00.4, where you set the cut.", while
   the Outputs panel read 1:01.0. The note now reads "Cut at 1:01.0, at the first keyframe after
   1:00.4, where you set the cut."
+- **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
+  Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
+  file showed two lines in the file's File History, the change, such as "Checksum recorded", and
+  "Changed" below it, both with the run's sentence, and its database kept a row for each. It now
+  keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
 - **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
   shows each file it finished with that file's own result, the file it was working on as "Canceled
   while the run was working on it", and the files it never reached as "Not reached before the run was
