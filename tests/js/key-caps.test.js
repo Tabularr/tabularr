@@ -9,7 +9,7 @@
 
 import {afterEach, describe, expect, it} from "vitest";
 
-import {ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement, namedChord} from "app/key-caps";
+import {addsToSelection, ariaCommandKey, chordKeys, chordText, commandKey, keyCapsElement, namedChord, opensTheMenu} from "app/key-caps";
 
 describe("reading a chord", () => {
     it("labels the named keys a person reads differently", () => {
@@ -88,5 +88,30 @@ describe("drawing key caps", () => {
 
     it("writes a key as text, never as markup", () => {
         expect(keyCapsElement(["<"]).querySelector("kbd")?.innerHTML).toBe("&lt;");
+    });
+});
+
+describe("a click on a row", () => {
+    afterEach(() => {
+        delete document.documentElement.dataset.commandKey;
+    });
+
+    const click = (/** @type {{ctrlKey?: boolean, metaKey?: boolean}} */ keys) => ({ctrlKey: false, metaKey: false, ...keys});
+
+    it("adds the row with Cmd on a Mac, and leaves a Ctrl+click to the menu, as macOS sends it as a right-click", () => {
+        document.documentElement.dataset.commandKey = "Cmd";
+        expect(addsToSelection(click({metaKey: true}))).toBe(true);
+        expect(addsToSelection(click({ctrlKey: true}))).toBe(false);
+        expect(addsToSelection(click({ctrlKey: true, metaKey: true}))).toBe(false);
+        expect(opensTheMenu(click({ctrlKey: true}))).toBe(true);
+        expect(opensTheMenu(click({metaKey: true}))).toBe(false);
+        expect(addsToSelection(click({}))).toBe(false);
+    });
+
+    it("adds the row with Ctrl or the Windows key elsewhere, and opens no menu", () => {
+        expect(addsToSelection(click({ctrlKey: true}))).toBe(true);
+        expect(addsToSelection(click({metaKey: true}))).toBe(true);
+        expect(addsToSelection(click({}))).toBe(false);
+        expect(opensTheMenu(click({ctrlKey: true}))).toBe(false);
     });
 });

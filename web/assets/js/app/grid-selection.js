@@ -14,6 +14,7 @@ import {onMediaGrid, rowFocusKey} from "app/media-grid";
 import {requestJson} from "app/json-request";
 import {extractErrorMessage, NOT_REACHED} from "app/core";
 import {updatePanelLayout} from "app/panel-layout";
+import {addsToSelection, opensTheMenu} from "app/key-caps";
 import {collectFilterParams} from "app/presets";
 import {clearRowFocus, focusRowKey, getFocusedKey, installRowHand, whileRangeLoads} from "app/row-focus";
 import {clearChecksForPlainClick, nextRangeRequest, rangeRequestCurrent} from "app/row-selection";
@@ -193,13 +194,18 @@ function onClick(grid, detail) {
         return;
     }
     const {row, index, columnKey, act, event} = detail;
+    // A Ctrl+click on a Mac is the row menu's right-click, which the menu takes.
+    if (opensTheMenu(event)) {
+        detail.preventDefault();
+        return;
+    }
     const onBox = columnKey === "__select" && grid.checkboxesShown;
     // A tag chip or a path crumb acts as it does, and its click selects nothing.
     if (act && !onBox) {
         return;
     }
     const shift = event.shiftKey;
-    const ctrl = event.ctrlKey || event.metaKey;
+    const ctrl = addsToSelection(event);
     const folder = row.kind === "folder";
     const key = rowFocusKey(row);
 

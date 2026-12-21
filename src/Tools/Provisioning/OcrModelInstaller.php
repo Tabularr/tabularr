@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Config\AppDataRoot;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\FailureCause;
@@ -45,7 +46,7 @@ final class OcrModelInstaller
                 ->withCategory(LogCategory::forClass(self::class));
         }
         $target = OcrModels::directory();
-        $staging = ManagedToolPaths::stagingRoot() . DIRECTORY_SEPARATOR . 'tessdata-' . bin2hex(random_bytes(6));
+        $staging = ManagedToolPaths::stagingRoot() . DIRECTORY_SEPARATOR . AppDataRoot::OCR_MODELS_FOLDER . '-' . bin2hex(random_bytes(6));
         if (!self::makeDirectory($target) || !self::makeDirectory($staging)) {
             return Result::fileSystemFailure('Tabularr could not create the folder ' . LogText::path($target)
                 . NameMark::fromStars(' for the models, so nothing was downloaded. Check that the account Tabularr runs as can write to its data folder, then press *Install* again.'))
