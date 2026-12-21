@@ -162,7 +162,7 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame('Renamed and moved to Season 01', $outcomes['Show - S02E02 - Title 22.mkv']->report?->summary);
         self::assertSame('The file already has its number in the order', $outcomes['Show - S01E01 - Title 11.mkv']->report?->summary);
         self::assertSame(
-            ['Show - S02E01 - Title 21.mkv', 'Show - S02E01 - Title 21.en.srt', 'Show - S02E02 - Title 22.mkv'],
+            ['Show - S02E01 - Title 21.en.srt', 'Show - S02E01 - Title 21.mkv', 'Show - S02E02 - Title 22.mkv'],
             array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves),
         );
         self::assertSame(
@@ -783,6 +783,54 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame(['Show - S02E01 - Title 21.mkv'], $seen['Show - S02E01 - Title 21.mkv'] ?? null);
     }
 
+    /**
+     * A worker killed right after a video moved leaves its subtitle's move in the list for Undo, because the
+     * subtitle is written down in the same write as the video's move, before it, and Finish Stopped Renames
+     * then moves the subtitle to the name the list gives it.
+     */
+    public function testASidecarIsWrittenDownWithItsVideoBeforeTheVideoMoves(): void
+    {
+        $this->twoSeasonsIntoOne();
+        file_put_contents($this->show . '/Season 02/Show - S02E01 - Title 21.en.srt', 'subtitle');
+        $seen = [];
+        $this->transfer = $this->transferThat(function (string $from) use (&$seen): void {
+            $seen[basename($from)] ??= array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves);
+        });
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame(['Show - S02E01 - Title 21.en.srt', 'Show - S02E01 - Title 21.mkv'], $seen['Show - S02E01 - Title 21.mkv'] ?? null, 'the subtitle is in the list before its video moves');
+        self::assertSame(
+            ['Show - S02E01 - Title 21.en.srt', 'Show - S02E01 - Title 21.mkv', 'Show - S02E02 - Title 22.mkv'],
+            array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves),
+            'each move is in the list once',
+        );
+        self::assertSame($this->show . '/Season 01/Show - S01E03 - Title 21.mkv', $this->moves[0][RenameMoveList::SIDECAR_OF_KEY] ?? null);
+    }
+
+    /**
+     * Files that trade names are written down with every subtitle beside them before the first of them is
+     * renamed, so a worker killed in the middle of the trade leaves every subtitle in the list for Undo.
+     */
+    public function testTheSidecarsOfATradeAreWrittenDownBeforeTheFirstFileIsRenamed(): void
+    {
+        $this->episode('Season 01/Show S01E01.mkv', 1, [1], ['a']);
+        $this->episode('Season 01/Show S01E02.mkv', 1, [2], ['b']);
+        file_put_contents($this->show . '/Season 01/Show S01E01.en.srt', 'subtitle of one');
+        file_put_contents($this->show . '/Season 01/Show S01E02.en.srt', 'subtitle of two');
+        $this->order = [[1, 2, 'a'], [1, 1, 'b']];
+        $first = null;
+        $this->transfer = $this->transferThat(function () use (&$first): void {
+            $first ??= array_map(static fn(array $move): string => basename(Cast::toString($move['old_path'] ?? '')), $this->moves);
+        });
+
+        $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertIsArray($first);
+        self::assertEqualsCanonicalizing(['Show S01E01.mkv', 'Show S01E01.en.srt', 'Show S01E02.mkv', 'Show S01E02.en.srt'], $first, 'every file and subtitle is in the list before the first rename');
+        self::assertCount(4, $this->moves, 'each move is in the list once');
+    }
+
     /** A rename the undo could not find again is not made, because Undo is what the task promises. */
     public function testAFileWhoseUndoEntryCannotBeWrittenKeepsItsName(): void
     {
@@ -868,7 +916,11 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
 
             return $real->move($from, $to, $options);
         });
-        $transfer->method('rename')->willReturnCallback($real->rename(...));
+        $transfer->method('rename')->willReturnCallback(static function (string $from, string $to) use ($real, $onMove): Result {
+            $onMove($from);
+
+            return $real->rename($from, $to);
+        });
         $transfer->method('createDirectory')->willReturnCallback($real->createDirectory(...));
 
         return $transfer;
@@ -954,8 +1006,20 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
             if ($this->undoListRefuses) {
                 return Result::databaseFailure('database or disk is full');
             }
+            // The run's other lists, such as whether it asked connections to rescan, are not moves.
+            if ($list !== RenameMoveList::LIST_KEY) {
+                return Result::successWithInt(1);
+            }
             $this->moves[] = Cast::toStringKeyedArray($item);
             $this->movesSince[count($this->moves) - 1] = time();
+
+            return Result::successWithInt(1);
+        });
+        $results->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position, ?array $item): Result {
+            if ($item === null) {
+                $this->moves = array_values(array_diff_key($this->moves, [$position => true]));
+                $this->movesSince = array_values(array_diff_key($this->movesSince, [$position => true]));
+            }
 
             return Result::successWithInt(1);
         });

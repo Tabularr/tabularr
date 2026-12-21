@@ -9,6 +9,7 @@ use App\Core\Files\NetworkShareLookup;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
+use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\Realtime\Mercure\MercurePublisher;
@@ -637,14 +638,17 @@ final class RenameUndoLauncherTest extends TestCase
     public function testTheUndoOfAShorteningGivesBackEveryNameInTheShorterFolderAndLeavesEachTooLongNameToTheRun(): void
     {
         $long = str_repeat('a', 252) . '.mkv';
+        // Undo follows a folder move the disk shows made, so the shorter folder is there and the long one is gone.
+        $tv = PathNormalizer::normalize($this->createTemporaryDirectory('undo-shortening'));
+        mkdir($tv . '/Short Folder/Season 01', 0777, true);
         $moves = [
             RenameMoveList::LIST_KEY => [
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E01 - Long Title.en.srt', 'new_path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'sidecar_of' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv'],
-                ['old_path' => '/tv/Long Folder/Season 01/Show - S01E02.mkv', 'new_path' => '/tv/Short.../Season 01/Show - S01E02.mkv'],
-                ['old_path' => '/tv/Other/' . $long, 'new_path' => '/tv/Other/Short.mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E01 - Long Title.mkv', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E01 - Long Title.en.srt', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....en.srt', 'sidecar_of' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv'],
+                ['old_path' => $tv . '/Long Folder/Season 01/Show - S01E02.mkv', 'new_path' => $tv . '/Short Folder/Season 01/Show - S01E02.mkv'],
+                ['old_path' => $tv . '/Other/' . $long, 'new_path' => $tv . '/Other/Short.mkv'],
             ],
-            RenameMoveList::FOLDERS_KEY => [['old_path' => '/tv/Long Folder', 'new_path' => '/tv/Short...']],
+            RenameMoveList::FOLDERS_KEY => [['old_path' => $tv . '/Long Folder', 'new_path' => $tv . '/Short Folder']],
         ];
         $files = self::createStub(MediaFileRepository::class);
         $files->method('findMediaFileIdentityByPath')->willReturn(FileRowLookup::found(['id' => 4]));
@@ -660,8 +664,8 @@ final class RenameUndoLauncherTest extends TestCase
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([
-            ['media_file_id' => 4, 'path' => '/tv/Other/Short.mkv', 'new_name' => $long],
-            ['media_file_id' => 4, 'path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....mkv', 'new_name' => 'Show - S01E01 - Long Title.mkv', 'sidecars' => [['path' => '/tv/Short.../Season 01/Show - S01E01 - Lo....en.srt', 'new_name' => 'Show - S01E01 - Long Title.en.srt']]],
+            ['media_file_id' => 4, 'path' => $tv . '/Other/Short.mkv', 'new_name' => $long],
+            ['media_file_id' => 4, 'path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....mkv', 'new_name' => 'Show - S01E01 - Long Title.mkv', 'sidecars' => [['path' => $tv . '/Short Folder/Season 01/Show - S01E01 - Lo....en.srt', 'new_name' => 'Show - S01E01 - Long Title.en.srt']]],
         ], Cast::toStringKeyedArray($launched['plan'] ?? null)['entries'] ?? null);
     }
 

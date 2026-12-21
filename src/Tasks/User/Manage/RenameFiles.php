@@ -45,6 +45,7 @@ use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MetadataProvider\SearchMatchHolds;
 use App\Tasks\Batch\Contracts\BatchProgressListener;
 use App\Tasks\Batch\Contracts\KeepsFilesTogetherInterface;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\ProvidesOwnFilesInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
@@ -135,7 +136,7 @@ use App\Tasks\User\Rename\TradingFile;
     acceptedSharedOptions: ['check_file_use'],
     optionsSchema      : [LongNamesTaskOption::FIELD],
 )]
-class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
+class RenameFiles extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, KeepsFilesTogetherInterface, RunCompletionProcessorInterface, ProvidesOwnFilesInterface, UsesDetailedMediaInfoInterface
 {
     use SkipsSearchMatchedTitles;
 
@@ -599,6 +600,15 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
         $fitted = $this->fittedName($plan, $path, $name, LongNamesTaskOption::override($this->taskRunOptions));
 
         return ($entry->newFolder !== '' ? $entry->newFolder : dirname($path)) . '/' . ($fitted->isSuccess() ? $fitted->getValue() : $name);
+    }
+
+    /** A run asks connections to rescan as its plan says, which the dialog or the Undo set, so its own Undo asks the same. */
+    #[\Override]
+    protected function askedConnectionsForUndo(): bool
+    {
+        $plan = $this->taskPlanRegistry->getPlan();
+
+        return $plan instanceof RenamePlan ? $plan->askConnections : parent::askedConnectionsForUndo();
     }
 
     /** Notify for the completed renames once output reconciliation has finished. */
@@ -1154,12 +1164,14 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
 
                 return Result::fileSystemFailure('The data folder took no note of the rename')->withCategory($logCategory);
             }
-            // Written first, because the process may end right after the rename. A rename the list
-            // did not take is not made, because Undo could not find it.
-            $listed = RenameMoveList::record(
+            // Written first, with the sidecars that follow the file, because the process may end right
+            // after the rename. A rename the list did not take is not made, because Undo could not find it.
+            $written = $this->sidecarFiles->movesWrittenDown($owed->getValue());
+            $listed = RenameMoveList::recordWithSidecars(
                 $resultRecorder,
                 $realPath,
                 $newPath,
+                $written,
                 $item?->getValue() ?? 0,
                 array_intersect_key($plexmatch['places'] ?? [], [$realPath => true] + $entry->plexPlaces),
             );
@@ -1175,11 +1187,13 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             } finally {
                 // A step that threw short of the new name leaves no entry for the undo to list.
                 if ($renamed === null && RenameMoveList::dropLastUnlessMade($resultRecorder, $newPath)) {
+                    RenameMoveList::settleSidecars($resultRecorder, $written, [], $newPath);
                     $renumberRun?->stayed();
                 }
             }
             if ($renamed->isFailure()) {
                 RenameMoveList::dropLast($resultRecorder);
+                RenameMoveList::settleSidecars($resultRecorder, $written, [], $newPath);
                 $renumberRun?->stayed();
                 $this->sidecarFiles->settle($owed->getValue());
                 return Result::fileSystemFailure(
@@ -1204,14 +1218,17 @@ class RenameFiles extends AbstractBatchProcessor implements KeepsFilesTogetherIn
             }
             $builder->withOutput(new OutputFile($newPath, OutputKind::Move, plexPlaces: $entry->plexPlaces));
 
-            // Each sidecar's move names its video's new path, so Undo moves it back with the video.
+            // Each sidecar's move names its video's new path, so Undo moves it back with the video. The list
+            // holds the ones written with the video's move already, less those that did not move.
             $landed = $folder === dirname($realPath) && !array_any($sidecars, static fn(SidecarMove $move): bool => $move->isFolder) ? $this->sidecarFiles->move($sidecars) : $this->followingSidecars->move($sidecars);
             if ($folder !== dirname($realPath)) {
                 $this->fileTransfer->removeCreatedFolders($this->leftFolders($plan, dirname($realPath)));
             }
+            foreach (RenameMoveList::settleSidecars($resultRecorder, $written, $landed, $newPath) as $move) {
+                RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
+            }
             foreach ($landed as $move) {
                 $this->logger->info('Renamed sidecar ' . LogText::path($move->oldPath) . ' to ' . LogText::name(basename($move->newPath)), $logCategory);
-                RenameMoveList::recordSidecar($resultRecorder, $move->oldPath, $move->newPath, $newPath);
                 $this->folderListing?->moved($move->oldPath, $move->newPath);
                 $this->noteMoved($move->oldPath, $move->newPath);
                 array_map($builder->withOutput(...), OutputFile::movedSidecars([$move]));

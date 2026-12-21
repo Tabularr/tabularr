@@ -274,6 +274,47 @@ final class RenameFromTemplateTest extends TestCase
         self::assertSame([['old_path' => $this->tmp, 'new_path' => $plan->newTitlePath()]], $this->undoListItems(RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY));
     }
 
+    /**
+     * A worker killed after the run wrote the title folder's move down and before the folder moved leaves the
+     * move in the list until Finish Stopped Renames takes it back. Undo Rename reads only the folder moves the
+     * disk shows made, so an Undo launched before then looks for the renamed file in the folder it is in.
+     */
+    public function testWithTitleFoldersOnAWorkerKilledBeforeTheFolderMovedLeavesUndoTheFilesWhereTheyAre(): void
+    {
+        $item = $this->taskRunFile($this->makeFile('old.mkv'), 13);
+        $plan = new TitleFolderTemplatePlan($this->tmp, TitleFolderTemplateState::Changes, 'Show (2020)');
+        $folders = $this->createMock(TitleFolderTemplateRename::class);
+        $folders->method('titlePathOf')->willReturn($this->tmp);
+        $folders->method('plan')->willReturn($plan);
+        $folders->method('holdIfInUse')->willReturn(false);
+        $folders->expects(self::once())->method('move')->willReturnCallback(static function (): never {
+            // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed before the folder moved)
+            throw new \RuntimeException('The worker is killed before the folder moved.');
+        });
+        $task = $this->task(['template' => '{Series Title}', RenameFromTemplate::OPTION_RENAME_TITLE_FOLDERS => true], [13 => TemplateContext::fromArray(['seriestitle' => 'Show'], MediaKind::Series)], folders: $folders);
+        self::assertTrue($task->prepareDiscovery()->isSuccess());
+        $batch = new BatchContext([$item]);
+        $batch->setResultRecorder($this->undoListRecorder());
+
+        try {
+            $task->processBatch($batch);
+            self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
+        } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
+        }
+
+        self::assertDirectoryDoesNotExist($plan->newTitlePath());
+        self::assertSame([['old_path' => $this->tmp, 'new_path' => $plan->newTitlePath()]], $this->undoListItems(RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY), 'the move is in the list');
+        $values = [RenameMoveList::LIST_KEY => $this->undoListItems(RenameMoveList::GROUP_KEY, RenameMoveList::LIST_KEY), RenameMoveList::FOLDERS_KEY => $this->undoListItems(RenameMoveList::GROUP_KEY, RenameMoveList::FOLDERS_KEY)];
+        self::assertSame([], RenameMoveList::foldersMadeFromGroupValues($values), 'Undo follows no folder move the disk does not show made');
+        $moves = RenameMoveList::followingFolders(RenameMoveList::fromGroupValues($values), RenameMoveList::foldersMadeFromGroupValues($values));
+        self::assertNotSame([], $moves);
+        foreach ($moves as $move) {
+            self::assertSame($this->tmp, dirname($move['new_path']), 'Undo looks for the renamed file in the folder it is in');
+        }
+    }
+
     /** A title folder that did not move is taken back out of the list, so Undo looks for the files where they are. */
     public function testWithTitleFoldersOnAFolderThatDidNotMoveIsNotInTheList(): void
     {

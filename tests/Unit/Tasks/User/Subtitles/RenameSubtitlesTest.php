@@ -148,6 +148,37 @@ final class RenameSubtitlesTest extends TestCase
         self::assertSame('renamed', $task->changeVerb);
     }
 
+    /**
+     * A run of a plan knows each new name before it works on the file, so a batch writes the renames of its
+     * files down with one sync before the first of them is renamed, which a worker killed at any point then
+     * leaves in the list for Undo, and each file's own step writes no rename again.
+     */
+    public function testABatchWritesTheRenamesOfItsFilesDownBeforeTheFirstIsRenamed(): void
+    {
+        $task = $this->task(['new_name' => 'Show - S01E04.en.sdh.srt']);
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item, bool $isSynced = false) use (&$appended): Result {
+            $appended[] = [$list, $item, $isSynced];
+
+            return Result::success();
+        });
+        $recorder = new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $moves = static function () use (&$appended): array {
+            return array_values(array_filter($appended, static fn(array $append): bool => $append[0] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY));
+        };
+
+        self::assertTrue($task->writeMovesAhead([$this->source], $recorder)->isSuccess());
+        self::assertSame([[\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $this->source, 'new_path' => $this->dir . '/Show - S01E04.en.sdh.srt'], true]], $moves(), 'the rename is on the disk before the file is renamed');
+
+        $batch = new \App\Tasks\Batch\Models\BatchContext([new TaskRunFile($this->source)]);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+
+        self::assertFileExists($this->dir . '/Show - S01E04.en.sdh.srt');
+        self::assertCount(1, $moves(), 'the file\'s own step writes no rename again');
+    }
+
     public function testAnUntrackedFileTakesItsNewNameAndIsRegistered(): void
     {
         $result = $this->task(['new_name' => 'Show - S01E04.en.sdh.srt'])->processItem(new TaskRunFile($this->source));
