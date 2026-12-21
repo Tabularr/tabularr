@@ -25,13 +25,13 @@ A player and a media server read a subtitle track's language from its tag. A tra
 <!-- task:summary de89cee9 -->
 
 1. It looks in the library database for videos whose media information lists a subtitle track with no language. A video the scan has not read yet is missed, unless the run reads the disk: a run a trigger or an API call starts, or one with *File List Source* set to *Disk*.
-2. It reads an MKV's subtitle tracks with mkvmerge, and an MP4's or an M4V's with FFprobe beside its stored media information, and takes each one tagged `und` or with no tag. An MP4 or an M4V whose stored media information is older than the file is left until a scan reads it again, because its tracks may not be the file's.
+2. It reads an MKV's subtitle tracks with mkvmerge, and an MP4's, an M4V's, or a MOV's with FFprobe beside its stored media information, and takes each one tagged `und` or with no tag. An MP4, an M4V, or a MOV whose stored media information is older than the file is left until a scan reads it again, because its tracks may not be the file's.
 3. A PGS, VobSub, or DVB image-based subtitle is read with Tesseract when Tesseract runs and at least one of its models is installed, and otherwise keeps its tag with a row that says what reads it. A VobSub track of an MP4 or an M4V is first copied alone into an MKV file in the temp folder, and a DVB track is copied out as a transport stream there, and each copy is deleted once the track is read. Tesseract reads pictures of the cues that Tabularr draws into a folder of the temp folder. When the temp folder's disk has no room for the copy or the pictures, the video fails with a line that names the folder, its free space, and the space they need. *Stop* deletes the copy and the pictures of a run at once, and *Clean Up Tabularr Data* deletes what a run ended some other way left behind once it is a day old.
 4. It copies each text track out of the video and reads which language it reads as. Of an image-based track, Tesseract reads 60 cues spread over the track with every installed model at once, and their text is read the same way. Fewer cues left more tracks unsure, and no number of cues set a wrong language.
 5. A track Tabularr is not sure of keeps its tag, and the row says why: too little text, two languages in its lines, another language in more than a third of its cues, two close languages that read alike, or few words of a language Tabularr knows. The row names the language it reads most like. A track of one language with a few cues of another, such as a song, is still set.
 6. When *Languages to Set* lists languages and a track reads as another one, the track keeps its tag.
 7. For an MKV, it writes each language into the file's header with mkvpropedit, where the file stands.
-8. For an MP4 or an M4V, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place.
+8. For an MP4, an M4V, or a MOV, it writes a new file with FFmpeg that copies every track and carries the new languages, and installs it in the original's place. A MOV keeps only the languages of QuickTime's own list, so a MOV whose subtitle reads as a language not on it, such as Zulu, is skipped with "A MOV file cannot hold the language Zulu. Convert this video to MKV first".
 
 The task monitor's line says "Set the language of 2 subtitle tracks", with a tag for each track, such as "Subtitle 1: English", and a line for each track it left.
 
@@ -39,7 +39,7 @@ The task monitor's line says "Set the language of 2 subtitle tracks", with a tag
 
 The task never holds its output in *Staged Files*, because a language it is not sure of is never written, so there is nothing to look at before it applies. An MKV is edited where it stands, so [the trash](/manual/tasks/trash) keeps no copy of it. The run stores the track properties it changed, and *Restore* on the old version in [File History](/manual/tasks/file-history) writes them back with mkvpropedit.
 
-For an MP4 or an M4V, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
+For an MP4, an M4V, or a MOV, the original moves to the trash and the new file takes its path, and *Restore* in *File History* puts the original back while the trash keeps it.
 
 ## What it needs
 

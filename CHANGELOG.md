@@ -707,12 +707,30 @@ All notable changes to this project are documented here. The format follows
   which deleted the whole folder. The command deletes your library database, settings, logs, backups,
   and the tools Tabularr downloaded, as the Windows uninstaller does, keeps every file you put in
   `/var/lib/tabularr` yourself and lists it, and deletes the folder only when nothing else is left in it.
+  It also lists each folder where your settings had Tabularr keep its database, backups, logs, or other
+  data outside `/var/lib/tabularr`, and deletes nothing in it.
+- **Deploy — Removing Tabularr from a Mac deletes only what Tabularr made.** The Mac guide's and the
+  Homebrew guide's steps to remove everything ran `rm -rf` on `~/Library/Application Support/Tabularr`,
+  which deleted the files you put there yourself too. They now run the command the Linux packages name,
+  from the app or from Homebrew's server before either is removed, which keeps and lists your own files.
+  Homebrew's message after the install names the backups and that command.
 - **Deploy — The texts about deleting your data name the backups.** The Windows uninstaller, Setup's
   removal, the Linux packages' messages, and the install guides say that deleting your data deletes its
   backups too, as it always did.
 - **UI — A click with a key is written with a plus sign.** Edit Subtitles' hint, the manual, and the
   docs write "Ctrl+click", "Cmd+click", and "Shift+click", as the rest of Tabularr does.
 
+- **Tasks — Edit Tracks edits a MOV.** Edit Tracks, Mark Commentary Tracks, Set Languages of
+  Undetermined Audio Tracks, Name Tracks from MediaInfo, Set File Titles from Media Titles, and Set
+  Languages of Undetermined Subtitle Tracks take a MOV and keep it a MOV, and a MOV keeps the title,
+  the language, and the Default flag they set. A MOV holds only the languages of QuickTime's own list,
+  so Tabularr writes German as `ger` there, and holds no Forced, Hearing Impaired, Visually Impaired,
+  or Commentary flag. An edit that needs a language or a flag a MOV cannot hold makes an MKV while
+  Convert Unsupported Videos to MKV is on, and the MOV is skipped with the reason while it is off,
+  as an MP4 that would lose its Default track is. The Edit Tracks dialog says so as soon as you make
+  the edit. A copy of a MOV that another program wrote keeps a language that FFmpeg reads under its
+  other code, such as `deu` for German. A preset or schedule of these tasks that holds the old
+  *Required Extensions* takes MOV too, and one whose list you changed keeps it.
 - **Tasks — Embed Subtitles embeds into an M4V, and Convert Subtitle Files and Clean Subtitle Files
   take SSA.** Embed Subtitles puts a text subtitle into an M4V as it does into an MP4, and the M4V
   keeps its container. Convert Subtitle Files and Convert in Edit Subtitles turn an SSA file into

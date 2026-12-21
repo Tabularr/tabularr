@@ -297,7 +297,7 @@ final class InstallTextsFollowTheCodeTest extends TestCase
      */
     public function testEveryTextOfTheKeptDataNamesTheToolsTabularrDownloaded(): void
     {
-        $files = ['deploy/windows/installer/tabularr.iss', 'deploy/debian/postrm', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install'];
+        $files = ['deploy/windows/installer/tabularr.iss', 'deploy/debian/postrm', 'deploy/debian/control', 'deploy/rpm/tabularr.spec', 'deploy/arch/tabularr.install'];
         foreach ($files as $file) {
             $text = (string) preg_replace(['/"\s*echo\s+"/', "/'\s*\+\s*'/"], ' ', $this->flat($file));
             $found = preg_match_all('/database, settings, .{0,80}/', $text, $matches);
@@ -404,6 +404,81 @@ final class InstallTextsFollowTheCodeTest extends TestCase
         self::assertStringContainsString('"#{Dir.home}/Library/Application Support/Tabularr"', $formula);
         self::assertStringNotContainsStringIgnoringCase('claim', $formula);
         self::assertStringContainsString('http://localhost:' . SettingsRegistry::defaultInt('server.port') . ' in your browser right away', $formula);
+    }
+
+    /**
+     * Every Linux and Windows install guide names the backups among the data it keeps, and every Linux
+     * guide names the command its package's removal names, says that the command lists the folders the
+     * settings place outside the data root, and deletes nothing with `rm -r`, as the Mac guides do.
+     */
+    public function testEveryInstallGuideNamesTheBackupsAndTheCommandThatDeletesOnlyTabularrsNames(): void
+    {
+        $guides = 'site/content/guides/getting-started/';
+        $outside = 'It also lists any folder where you had Tabularr keep its database, backups, or other data outside';
+        foreach (['debian-and-ubuntu', 'fedora-rocky-and-rhel', 'opensuse', 'arch-linux'] as $linux) {
+            $guide = $this->read($guides . $linux . '.md');
+            self::assertStringContainsString("\n\$ sudo bash " . self::DELETE_SCRIPT . "\n", $guide, $linux);
+            self::assertDoesNotMatchRegularExpression('~\brm -r\S* [^\n]*/var/lib/tabularr\b~', $guide, $linux);
+            self::assertStringContainsString($outside . ' `' . self::LINUX_DATA . '`', $guide, $linux);
+        }
+        foreach (['mac-app', 'homebrew-on-a-mac'] as $mac) {
+            self::assertStringContainsString($outside . ' that folder', $this->read($guides . $mac . '.md'), $mac);
+        }
+        foreach (['debian-and-ubuntu', 'fedora-rocky-and-rhel', 'opensuse', 'arch-linux', 'windows-installer'] as $page) {
+            $text = $this->flat($guides . $page . '.md');
+            $found = preg_match_all('/database, settings, .{0,80}/', $text, $matches);
+            self::assertGreaterThan(0, $found, "{$page} names the kept data nowhere, so this test reads nothing there.");
+            foreach ($matches[0] as $said) {
+                self::assertMatchesRegularExpression('/\bbackups\b/', $said, "{$page} names the kept data without the backups.");
+            }
+        }
+    }
+
+    /**
+     * Only the installs a removal names the deletion script for carry it: the Linux packages, the Mac
+     * app, and Homebrew's server, which all take the payload the Linux stager keeps it in. The
+     * container image leaves it out, because a container is removed with its image and no removal
+     * message names it there, and so does the Windows install, which deletes with its own script.
+     */
+    public function testOnlyTheInstallsThatNameTheDeletionScriptCarryIt(): void
+    {
+        self::assertMatchesRegularExpression('~^RUN rm -rf \./deploy/windows (?:[^\n]*\\\\\n)*[^\n]*\./deploy/delete-data-root\.sh~m', $this->read('deploy/docker/Dockerfile'));
+        self::assertMatchesRegularExpression("~^\\s*'delete-data-root\\.sh',~m", $this->read('deploy/windows/installer/build-installer.ps1'));
+        self::assertStringContainsString('deploy/linux/stage-payload.sh', $this->read('deploy/macos/stage-payload.sh'));
+    }
+
+    /**
+     * The Mac's removals delete only what Tabularr made in the data root, as a Linux removal does: the
+     * Mac guide and the Homebrew guide run `deploy/delete-data-root.sh` from where the app and Homebrew's
+     * server keep it, before either is removed, and no line deletes the whole data root. The caveats name
+     * the backups and the same command, and every one of these texts names the backups.
+     */
+    public function testTheMacRemovalsDeleteOnlyWhatTabularrMade(): void
+    {
+        $data = '(?:"Application Support/Tabularr"|Application\\\\ Support/Tabularr|"[^"]*Application Support/Tabularr")';
+        $guides = [
+            'site/content/guides/getting-started/mac-app.md' => '/Applications/Tabularr.app/Contents/Resources/server/deploy/delete-data-root.sh',
+            'site/content/guides/getting-started/homebrew-on-a-mac.md' => '/opt/homebrew/opt/tabularr/libexec/deploy/delete-data-root.sh',
+        ];
+        foreach ($guides as $file => $script) {
+            $guide = $this->read($file);
+            $section = substr($guide, (int) strpos($guide, "### Remove everything\n"));
+            self::assertDoesNotMatchRegularExpression('~\brm -r\S*[^\n]*' . $data . '(?=\s|$)~', $section, "{$file} deletes the whole data root, a person's own files included.");
+            self::assertStringContainsString("\n\$ bash {$script}\n", $section, $file);
+            self::assertMatchesRegularExpression('~The `bash` line deletes your settings, databases, logs, backups, and the tools Tabularr downloaded~', $section, $file);
+        }
+        // The app keeps the server's program files in Contents/Resources/server, Homebrew in libexec, and
+        // both take deploy/delete-data-root.sh from the payload the Linux stager keeps it in.
+        self::assertStringContainsString('mv "$WORK/tabularr" "$APP/Contents/Resources/server"', $this->read('deploy/macos/build-app.sh'));
+        self::assertStringContainsString('mv "$WORK/tabularr" "$app/Contents/Resources/server"', $this->read('deploy/macos/assemble-app.sh'));
+        self::assertMatchesRegularExpression('~\|/deploy/delete-data-root\\\\\.sh\$~', $this->read('deploy/rpm/build-rpm.sh'));
+        $homebrew = $this->read('site/content/guides/getting-started/homebrew-on-a-mac.md');
+        self::assertLessThan(strpos($homebrew, "\n\$ brew uninstall tabularr\n", (int) strpos($homebrew, '### Remove everything')), strpos($homebrew, "\n\$ bash /opt/homebrew/opt/tabularr/libexec/"), 'The command runs before Homebrew removes it.');
+
+        $formula = $this->read('deploy/homebrew/tabularr.rb');
+        self::assertStringContainsString('libexec.install Dir["*"]', $formula);
+        self::assertStringContainsString("        bash #{opt_libexec}/deploy/delete-data-root.sh\n", $formula);
+        self::assertMatchesRegularExpression('~databases, settings, logs, backups, and the tools it\s+downloaded~', $formula);
     }
 
     /**

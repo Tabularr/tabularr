@@ -121,7 +121,7 @@ final class TrackIssueCollectionTest extends TestCase
 
     public function testEveryProducerHasExplicitClassification(): void
     {
-        self::assertCount(9, TrackCompilationNoteCode::cases());
+        self::assertCount(10, TrackCompilationNoteCode::cases());
         foreach (TrackCompilationNoteCode::cases() as $code) {
             self::assertSame(TrackIssueBlocking::None, TrackPresetIssueMapper::noteCode($code)->blocking());
         }

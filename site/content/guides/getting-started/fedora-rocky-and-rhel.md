@@ -331,7 +331,7 @@ Nothing failed. Tabularr gives an open page 5 seconds before it stops and then c
 
 `sudo dnf remove tabularr` removes Tabularr and keeps `/var/lib/tabularr`, because it holds your library database, settings, logs, backups, and the tools Tabularr downloaded, and a later install picks it up again. Your library files are never touched.
 
-After the removal, the command below deletes your library database, settings, logs, backups, and the tools Tabularr downloaded as well, which cannot be undone. It deletes only what Tabularr made in `/var/lib/tabularr`, and the folder itself once nothing else is left in it, so a file you put there yourself stays, and the command lists each one it left.
+After the removal, the command below deletes your library database, settings, logs, backups, and the tools Tabularr downloaded as well, which cannot be undone. It deletes only what Tabularr made in `/var/lib/tabularr`, and the folder itself once nothing else is left in it, so a file you put there yourself stays, and the command lists each one it left. It also lists any folder where you had Tabularr keep its database, backups, or other data outside `/var/lib/tabularr`, and deletes nothing in it.
 
 ```console title="Delete the data as well"
 $ sudo bash /var/lib/tabularr-removed/delete-data-root.sh

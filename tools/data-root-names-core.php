@@ -143,36 +143,38 @@ final class LinuxDataRootNamesTable
             $rule = AppDataRoot::kind($kind);
             $regex = self::filesRegex($rule);
             if ($regex !== null) {
-                $files[] = '    [' . $kind . ']=' . self::quote($regex);
+                $files[] = '    ' . self::quote($kind) . ') REPLY=' . self::quote($regex) . ' ;;';
             }
             foreach ($rule['folders'] as $folder => $folderKind) {
                 $folder = (string) $folder;
                 if (preg_match('/[{(\[\\\\]/', $folder) === 1) {
                     $dirs[] = '    ' . self::quote($kind) . ' ' . self::quote(self::regexOf($folder)) . ' ' . self::quote($folderKind);
                 } else {
-                    $own[] = '    [' . self::quote($kind . '/' . $folder) . ']=' . self::quote($folderKind);
+                    $own[] = '    ' . self::quote($kind . '/' . $folder) . ') REPLY=' . self::quote($folderKind) . ' ;;';
                 }
             }
             if ($rule['logs']) {
-                $logs[] = '    [' . $kind . ']=1';
+                $logs[] = '    ' . self::quote($kind) . ') return 0 ;;';
             }
             if ($rule['record'] !== '') {
-                $records[] = '    [' . $kind . ']=' . self::quote($rule['record']);
+                $records[] = '    ' . self::quote($kind) . ') REPLY=' . self::quote($rule['record']) . ' ;;';
             }
         }
         $names = array_map(static fn(string $log): string => self::quote(basename($log, '.log')), [...LogOrigin::APPLICATION_NAMES, ...AppDataRoot::RETIRED_LOGS]);
+        // Each table is a function with a case statement rather than an associative array, because the
+        // bash 3.2 a Mac runs the script with has no associative arrays.
         $lines = [
             DataRootNamesTable::BEGIN,
-            '# The pattern the whole name of a file Tabularr stores matches, by the kind of its folder.',
-            'declare -A KIND_FILES=(', ...$files, ')',
-            '# The kind of each folder whose name alone makes it Tabularr\'s, by the kind and the name.',
-            'declare -A KIND_OWN=(', ...$own, ')',
+            '# The pattern the whole name of a file Tabularr stores matches, by the kind of its folder, in REPLY.',
+            'kind_files() {', '    case $1 in', ...$files, '    *) REPLY= ;;', '    esac', '}',
+            '# The kind of each folder whose name alone makes it Tabularr\'s, by the kind and the name, in REPLY.',
+            'kind_own() {', '    case $1 in', ...$own, '    *) REPLY= ;;', '    esac', '}',
             '# The kind of each folder named by a pattern, as the kind of its folder, the pattern, and its kind.',
             'KIND_DIRS=(', ...$dirs, ')',
-            '# The kinds whose files are logs, told from another program\'s logs by their first line.',
-            'declare -A KIND_LOGS=(', ...$logs, ')',
-            '# The file without which a folder of the kind is not Tabularr\'s.',
-            'declare -A KIND_RECORD=(', ...$records, ')',
+            '# Whether the files of a kind are logs, told from another program\'s logs by their first line.',
+            'kind_logs() {', '    case $1 in', ...$logs, '    esac', '    return 1', '}',
+            '# The file without which a folder of the kind is not Tabularr\'s, in REPLY.',
+            'kind_record() {', '    case $1 in', ...$records, '    *) REPLY= ;;', '    esac', '}',
             'WRITE_PROBE=' . self::quote(self::regexOf(AppDataRoot::WRITE_PROBE)),
             'LOG_NAMES=(' . implode(' ', $names) . ')',
             DataRootNamesTable::END,
