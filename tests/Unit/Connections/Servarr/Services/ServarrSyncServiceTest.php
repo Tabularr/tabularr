@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Config\SettingsRegistry;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
@@ -52,6 +51,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use Tests\Support\Clock\UnbrokenTimes;
 
 final class ServarrSyncServiceTest extends TestCase

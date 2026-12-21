@@ -87,6 +87,7 @@ final class ServarrItemReconcileTest extends TestCase
     private array $written = [];
 
     private int $placed = 0;
+    private bool $holdsRow = false;
     private int $tagWrites = 0;
 
     protected function setUp(): void
@@ -202,7 +203,8 @@ final class ServarrItemReconcileTest extends TestCase
     /** A series whose tag a person renamed in Sonarr marks its title changed, though its row already holds its data. */
     public function testARenamedTagMarksTheTitleChanged(): void
     {
-        $this->series(1, 'Ippo');
+        $this->series(1, 'Ippo', ['connection_id' => 1, 'remote_id' => 7, 'title' => 'Ippo', 'tags' => '[5]', 'remote_updated_at' => '2026-12-01 00:00:00']);
+        $this->holdsRow = true;
         $this->items[7]['tags'] = [5];
         $this->tags = [['id' => 5, 'label' => 'new name']];
         $this->heldTagNames = [5 => 'old name'];
@@ -341,7 +343,7 @@ final class ServarrItemReconcileTest extends TestCase
         $customFormats->method('list')->willReturn(Result::successWithArray([]));
 
         $titleRepository = self::createStub(MediaManagerTitleRepository::class);
-        $titleRepository->method('holdsTitle')->willReturn(Result::successWithBool(false));
+        $titleRepository->method('holdsTitle')->willReturnCallback(fn(): Result => Result::successWithBool($this->holdsRow));
         $titleRepository->method('upsertTitle')->willReturnCallback(function (int $titleId): Result {
             $this->written[] = $titleId;
             return Result::success('written', LogLevel::Debug)->withCategory('test');

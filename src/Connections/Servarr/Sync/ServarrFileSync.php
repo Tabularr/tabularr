@@ -189,7 +189,8 @@ final class ServarrFileSync
 
             $fileWrites[] = ['id' => $mediaFileId, 'size' => $file->size, 'title_id' => $titleIdByRemoteFileId[$file->id] ?? $mediaTitleId, 'data' => [
                 'remote_file_id'         => (string) $file->id,
-                'remote_added_at'        => ServarrProviderInstant::normalize($this->logger, 
+                'remote_added_at'        => ServarrProviderInstant::normalize(
+                    $this->logger,
                     $file->dateAdded ?: null,
                     'mediamanager_files.remote_added_at',
                 ),

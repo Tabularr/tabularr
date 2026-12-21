@@ -217,7 +217,8 @@ final class ServarrItemMapper
             'rating_metacritic' => $metacriticRaw,
             'rating_rt_critic'  => $rtRaw !== null ? (int) round($rtRaw) : null,
             'rating_community'  => $community,
-            'remote_added_at'   => ServarrProviderInstant::normalize($this->logger, 
+            'remote_added_at'   => ServarrProviderInstant::normalize(
+                $this->logger,
                 ($apiItem['added'] ?? '') !== '' ? (string) $apiItem['added'] : null,
                 'mediamanager_titles.remote_added_at',
             ),

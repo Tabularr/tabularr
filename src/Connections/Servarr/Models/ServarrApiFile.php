@@ -15,7 +15,7 @@ use App\Core\Utils\Cast;
  * carrying `seasonNumber`, `sceneName`, `indexerFlags` and a nested `quality` array, rather
  * than the columns of a table. {@see \App\MediaManager\Models\MediaManagerFileRecord} is the
  * separate `mediamanager_files` row model, and
- * {@see \App\Connections\Servarr\Services\ServarrSyncService::syncFiles()} derives that row's
+ * {@see \App\Connections\Servarr\Sync\ServarrFileSync::syncFiles()} derives that row's
  * payload from this DTO.
  *
  * Immutable by construction. Instances are handed out of the client's

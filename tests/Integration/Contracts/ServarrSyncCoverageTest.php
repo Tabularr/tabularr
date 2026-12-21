@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Contracts;
 
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
 use App\Connections\Servarr\Clients\LidarrTrackFileClient;
@@ -40,6 +39,7 @@ use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 
 /** Pins scan scope and retry behavior through recorded Servarr responses. */

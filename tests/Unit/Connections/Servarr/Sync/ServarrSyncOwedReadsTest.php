@@ -78,7 +78,7 @@ final class ServarrSyncOwedReadsTest extends TestCase
     /** Only Lidarr's owed reads are priced, at the slowest pace of their connections, and nothing is priced while no pace is known. */
     public function testOwedReadsArePricedAtTheirConnectionsPaceForLidarrAlone(): void
     {
-        $this->due = ['/music/M2M/Shades of Purple', '/music/M2M/The Big Room'];
+        $this->due = ['/music/M2M/Shades of Purple', '/music/M2M/The Big Room', '/movies/Zulu (1964)'];
         $this->rows = [['id' => 10, 'title_path' => '/music/M2M/Shades of Purple', 'artist_remote_id' => 3], ['id' => 20, 'title_path' => '/music/M2M/The Big Room', 'artist_remote_id' => 0]];
         $fence = ScanFence::everyLibrary();
 

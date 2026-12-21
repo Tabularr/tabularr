@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
 use App\Connections\Servarr\Clients\LidarrTrackFileClient;
@@ -41,6 +40,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 
 /**
  * Sonarr/Radarr paths are translated before they are matched, exactly as Plex's are.

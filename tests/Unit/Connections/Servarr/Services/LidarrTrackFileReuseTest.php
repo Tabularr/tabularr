@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\LidarrTrackClient;
 use App\Connections\Servarr\Clients\LidarrTrackFileClient;
@@ -42,6 +41,7 @@ use App\MediaManager\Repositories\MediaManagerTitleAbsenceRepository;
 use App\MediaManager\Repositories\MediaManagerTitleRepository;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 
 /** Verifies shared track-file responses through both real file clients. */
 final class LidarrTrackFileReuseTest extends TestCase

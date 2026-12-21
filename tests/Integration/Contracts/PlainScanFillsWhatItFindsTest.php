@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Contracts;
 
-use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use App\Config\Model\MediaKind;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\ConnectionRegistry;
@@ -67,6 +66,7 @@ use App\MediaServer\Sync\MediaServerOwedReads;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncPipeline;
 use App\MediaServer\ValueObjects\MediaServerLibraryState;
+use Tests\Fixtures\Servarr\ServarrSyncGraph;
 use Tests\Support\Contracts\RecordedSyncDatabaseTest;
 use Tests\Support\FakeMediaServerSyncAdapter;
 
