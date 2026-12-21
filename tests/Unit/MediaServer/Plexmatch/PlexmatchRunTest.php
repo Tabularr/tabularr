@@ -703,12 +703,17 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
     public function testASeriesPlexDoesNotListYetKeepsEveryRule(string $case, PlexmatchRefusal $refusal): void
     {
         $this->exec($case === 'another' ? 'UPDATE mediaserver_titles SET matched_another_work = 1' : 'DELETE FROM mediaserver_titles');
-        if ($case !== 'unread-library') {
-            $this->walked('7');
+        $libraries = match ($case) {
+            'unread-library' => [],
+            'two'            => ['7', '8'],
+            default          => ['7'],
+        };
+        foreach ($libraries as $library) {
+            $this->walked($library);
         }
         match ($case) {
             'tvdb'      => $this->plex->defaultOrder = 'tvdbAiring',
-            'two'       => [$this->plex->moreLibraries = [['8', 'tmdbGroup-g1']], $this->walked('8')],
+            'two'       => $this->plex->moreLibraries = [['8', 'tmdbGroup-g1']],
             'nfo'       => $this->plex->readsNfo = true,
             'unread'    => $this->exec('DELETE FROM metadataprovider_episode_orders'),
             'fits'      => $this->exec('UPDATE metadataprovider_episode_orders SET at_number = 4, at_another = 0'),
