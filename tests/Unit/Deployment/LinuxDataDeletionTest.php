@@ -189,7 +189,7 @@ final class LinuxDataDeletionTest extends TestCase
         $sockets = [];
         foreach (['runtime/' . AppDataRoot::ADMIN_SOCKET, 'runtime/my-own.sock'] as $name) {
             $socket = stream_socket_server('unix://' . $root . '/' . $name, $errorCode, $error);
-            self::assertNotFalse($socket, $error);
+            self::assertNotFalse($socket, $error ?? 'PHP gave no reason.');
             $sockets[] = $socket;
         }
         array_map(fclose(...), $sockets);
