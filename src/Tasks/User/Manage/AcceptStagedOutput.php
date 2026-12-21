@@ -236,7 +236,7 @@ class AcceptStagedOutput extends AbstractBatchProcessor implements RelocatesSour
                 $this->outputsToMark[spl_object_id($taskRunFile)] = $staged;
             }
         }
-        $this->notifier->changed();
+        $this->notifier->changed([$staged->id]);
         $this->jobLifecycle->updateJobFileStatus(
             $staged->jobId,
             $staged->mediaFileId,

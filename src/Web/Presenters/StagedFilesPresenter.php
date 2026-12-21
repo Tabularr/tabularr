@@ -52,6 +52,7 @@ use App\Web\Config\Icon;
  * @phpstan-type StagedSubtitleView array{name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, size: string, missing: bool}
  * @phpstan-type StagedOutputView array{index: int, name: string, path: string, copyPath: string, copyTip: string, copyLabel: string, extension: string, isPart: bool, startSeconds: float|null, lengthSeconds: float|null, start: string, length: string, size: string, missing: bool, answered: bool, placed: bool, editCues: bool, subtitles: list<StagedSubtitleView>}
  * @phpstan-type StagedRowView array{id: int, jobId: int, taskKey: string, taskLabel: string, stagedAt: string, mediaFileId: int, fileName: string, path: string, extension: string, tags: list<array{text: string, kind: string}>, isSplit: bool, originalBytes: int, outputBytes: int, size: array{added: bool, changed: bool, original: string, output: string, percent: string, diff: string, state: string, fill: float, tip: string}, acceptTip: string, outputs: list<StagedOutputView>, subtitleOutputs: list<array{name: string, format: string, viewUrl: string, compareUrl: string, editFileId: int, editStagedId: int, editTrack: int}>, cuts: list<array{at: string, share: float, width: float, label: string}>, subtitlesTrashedWhole: list<string>, hasChanges: bool, reviewReason: string|null, notes: list<string>, accepting: bool, installing: bool, trashed: bool, originalInTrash: int|null, adjustments: list<array{label: string, tip: string, kind: string, editor: string, item: string}>, rerunnable: bool}
+ * @phpstan-type StagedStandInView array{id: int, standIn: true, accepting: bool}
  * @phpstan-type StagedPageView array{
  *     totals: array{count: int, originals: string, outputs: string, change: string, state: string, replaces: bool, added: string},
  *     installing: int,
@@ -61,8 +62,8 @@ use App\Web\Config\Icon;
  *     filter: array{task: string, job: int, search: string, runLabel: string},
  *     pagination: array{page: int, pageSize: int, total: int, totalPages: int, rangeStart: int, rangeEnd: int},
  *     sort: array{column: string, direction: string, headers: array<string, array{next: string, arrow: string, aria: string}>},
- *     rows: list<StagedRowView>,
- *     installingRows: list<StagedRowView>,
+ *     rows: list<StagedRowView|StagedStandInView>,
+ *     installingRows: list<StagedRowView|StagedStandInView>,
  * }
  */
 final class StagedFilesPresenter
@@ -84,7 +85,7 @@ final class StagedFilesPresenter
     ) {}
 
     /**
-     * @param array{total: int, page: int, rows: list<StagedOutput>, installing: list<StagedOutput>} $page The page's rows in order, how many rows the query's filter names, the page they are, and the rows being installed that the page lists apart.
+     * @param array{total: int, page: int, rows: list<StagedOutput|int>, installing: list<StagedOutput|int>} $page The page's rows in order, how many rows the query's filter names, the page they are, and the rows being installed that the page lists apart. A row given by its ID alone is one the page already shows as it is, which the view draws as a stand-in.
      * @param array<int, TaskJob> $jobs The staging runs, by job id.
      * @param array<int, true> $beingAccepted The rows an unfinished Accept run covers.
      * @param array<int, true> $beingInstalled The rows whose own run is putting the output in place now.
@@ -117,9 +118,14 @@ final class StagedFilesPresenter
         $offset = ($current - 1) * $query->pageSize;
         $presented = ['rows' => [], 'installing' => []];
         $trashAnswers = [];
-        $stats = $this->outputStats([...$page['rows'], ...$page['installing']]);
+        $stats = $this->outputStats(array_values(array_filter([...$page['rows'], ...$page['installing']], static fn(StagedOutput|int $row): bool => $row instanceof StagedOutput)));
         foreach (['rows', 'installing'] as $list) {
             foreach ($page[$list] as $row) {
+                if (is_int($row)) {
+                    // The page keeps its own row, and the answer says only whether the row is being accepted.
+                    $presented[$list][] = ['id' => $row, 'standIn' => true, 'accepting' => isset($beingAccepted[$row]) || isset($beingInstalled[$row])];
+                    continue;
+                }
                 if ($row->report !== null) {
                     $row = self::shownAs($row, ReportFormatNames::shown($row->report, $friendlyLabels));
                 }

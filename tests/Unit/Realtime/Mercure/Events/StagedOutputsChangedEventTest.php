@@ -34,4 +34,13 @@ final class StagedOutputsChangedEventTest extends TestCase
         self::assertSame(MercureEvents::STAGED_OUTPUTS_CHANGED, $payload['event_type']);
         self::assertSame($count, $payload['count']);
     }
+
+    /** A message that knows which rows it is about names them, so an open page reads only those. */
+    public function testAMessageNamesTheRowsItIsAboutWhenItKnowsThem(): void
+    {
+        $payload = (new StagedOutputsChangedEvent(5, [41, 40]))->toArray();
+
+        self::assertSame(['version', 'event_type', 'count', 'ids'], array_keys($payload));
+        self::assertSame([41, 40], $payload['ids']);
+    }
 }

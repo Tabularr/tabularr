@@ -14,7 +14,9 @@ declare(strict_types=1);
  * The content is patched in place rather than replaced (`data-live-morph`), because a run
  * stages files while the person works on the page, so a row already shown stays the same
  * element with its open panel, its focus, and the page's scroll, and only new rows arrive and
- * gone rows leave. `staged-files.js` draws the open panels and the open run menu again after
+ * gone rows leave. A read for a message that named its rows draws only those, as `staged-files.js`
+ * asks, and an answer that stood in for a row the page does not hold has it read the whole list
+ * (`live-morph-incomplete`). `staged-files.js` draws the open panels and the open run menu again after
  * each patch.
  *
  * @param array<string, mixed> $staged The {@see \App\Web\Presenters\StagedFilesPresenter} view model.
@@ -22,7 +24,7 @@ declare(strict_types=1);
 ?>
 <div class="sf-page" id="staged-files" data-staged-page
      hx-get="/partials/staged"
-     hx-trigger="staged-outputs-changed from:body delay:300ms, staged-refilter, live-updates-opened from:body"
+     hx-trigger="staged-outputs-changed from:body delay:300ms, staged-refilter, live-morph-incomplete, live-updates-opened from:body"
      hx-include="#staged-files [data-staged-param], #staged-files input[name='page_size']"
      hx-target="this"
      hx-swap="innerHTML"

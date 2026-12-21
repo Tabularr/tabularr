@@ -30,11 +30,18 @@
  * patch runs in the capture phase, before any `htmx:beforeSwap` listener on the body.
  */
 
-import {morphChildren, morphElement} from "app/dom-morph";
+import {MORPH_SAME_ATTRIBUTE, morphChildren, morphElement} from "app/dom-morph";
 import {firstControl, markPlace, neighborOf} from "app/focus-place";
 
 /** The attribute a live region carries to be patched rather than replaced. */
 export const LIVE_MORPH_ATTRIBUTE = "data-live-morph";
+
+/**
+ * The event a live region receives when an answer that drew only some of its rows stood in for a
+ * row the region does not hold, so the region reads all of it again, which it names in its
+ * `hx-trigger`.
+ */
+export const LIVE_MORPH_INCOMPLETE_EVENT = "live-morph-incomplete";
 
 /**
  * Elements a script builds or fills the inside of. A `data-script-filled` element holds what a
@@ -173,20 +180,39 @@ export function patchLiveRegion(target, html, select = "", extra = {}) {
     const held = heldFocus([target, ...swapped.map(({live}) => live), ...outOfBand.map(([live]) => live)]);
     swapped.forEach((pair) => patchSwapOutOfBand(pair, options));
     outOfBand.forEach(([live, part]) => patchSwapOutOfBand({live, part, inner: false}, options));
+    /** @type {string[]} */
+    const missing = [];
     if (self === null) {
         /** @type {Element[]} */
         const changed = [];
-        morphChildren(target, content, {...options, changed});
+        morphChildren(target, content, {...options, changed, missing});
         processChanged(changed);
     } else {
         // A patch writes every attribute of the response, so the opt-in rides along with it, and
         // HTMX reads the region again only when the answer changed its attributes.
         self.setAttribute(LIVE_MORPH_ATTRIBUTE, "");
-        morphElement(target, self, options);
+        morphElement(target, self, {...options, missing});
         window.htmx?.process(target);
     }
     keepFocusNear(held);
+    readWholeWhenIncomplete(target, missing);
     return true;
+}
+
+/**
+ * Has the region read all of itself again when the answer stood in for a row it does not hold,
+ * because the row's place stays empty until then. A stand-in inside a part the patch put in
+ * whole, which no live row paired with, is taken out the same way.
+ *
+ * @param {Element} target the live region
+ * @param {string[]} missing the keys of the stand-ins no live row answered
+ */
+function readWholeWhenIncomplete(target, missing) {
+    const strays = Array.from(target.querySelectorAll(`[${MORPH_SAME_ATTRIBUTE}]`));
+    strays.forEach((stray) => stray.remove());
+    if (missing.length > 0 || strays.length > 0) {
+        target.dispatchEvent(new CustomEvent(LIVE_MORPH_INCOMPLETE_EVENT));
+    }
 }
 
 /**

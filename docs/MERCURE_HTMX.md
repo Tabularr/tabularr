@@ -447,6 +447,17 @@ as the person left them. Metadata Matches patches its page box that way after a 
 Unhide (`app/review-matches-refill`): each title row and card that stays keeps its open Details,
 the rows below move up, and the focus moves to the same button of the next row.
 
+A server that knows which rows of a long list changed draws only those, and answers each other row
+with a stand-in: an empty element with the row's ID and `data-morph-same`, which `app/dom-morph`
+pairs with the live row and keeps as it is, inside and attributes, in the place the answer gives it.
+The attribute names the classes the server decides by the row's place or by other runs, such as the
+first row's and a row being accepted, and the stand-in's own classes say which of them the row has,
+so the patch changes only those and leaves the classes a script gave the row. The page sends the
+IDs of the rows it holds with such a read, so the server stands in only for those. A stand-in for a
+row the page does not hold puts nothing in, and `app/live-morph` then raises `live-morph-incomplete`
+on the region, which names it in its `hx-trigger` and reads all of itself again. Staged Files reads
+this way for the rows a message named, as [LIVE_ROW_UPDATES.md](LIVE_ROW_UPDATES.md#lists-the-server-draws) says.
+
 A patch pairs elements by ID and pairs the rest by position, so each item of a list in such a
 region carries an ID of its own, such as `sidebar-task-<job>` and `sched-row-<schedule>`.
 Without one, an item that ends hands its node to the next, and a bar slides from one task's

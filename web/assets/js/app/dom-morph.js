@@ -25,12 +25,23 @@
  * element whose attributes it changed, because those are all HTMX has to read again after it. An
  * element left as it was keeps what HTMX read from it, so reading every row of a long list after
  * each patch would only cost time.
+ *
+ * A server that draws only the rows of a list that changed answers each other row with a stand-in,
+ * an empty element with the row's key and `data-morph-same`, which keeps the live row where the
+ * answer puts it, with its inside and its attributes as they are. The attribute names the classes
+ * the server decides by the row's place, such as the first row's, and the stand-in's own classes say
+ * which of them the row has, so the patch changes those alone and leaves a class a script gave the
+ * row. A stand-in for a row the page does not hold puts nothing in, and its key goes into
+ * `missing`, when given, so the caller can read the whole list instead.
  */
 
-/** @typedef {{opaque?: string, keep?: string, changed?: Element[]}} MorphOptions */
+/** @typedef {{opaque?: string, keep?: string, changed?: Element[], missing?: string[]}} MorphOptions */
 
 /** The attribute a list's rows carry to pair by where they have no id. */
 export const MORPH_KEY_ATTRIBUTE = "data-morph-key";
+
+/** The attribute of a stand-in for a live row that stays as it is, which names the classes it decides. */
+export const MORPH_SAME_ATTRIBUTE = "data-morph-same";
 
 /**
  * The key an element pairs by, '' for one that pairs by position.
@@ -117,6 +128,11 @@ export function morphChildren(current, next, options = {}) {
             blank.remove();
         }
         const match = matchFor(incoming, cursor, byId);
+        const standIn = incoming instanceof Element && keyOf(incoming) !== "" && incoming.hasAttribute(MORPH_SAME_ATTRIBUTE);
+        if (standIn && match === null) {
+            options.missing?.push(keyOf(incoming));
+            continue;
+        }
         // When only text and keyed elements the new markup no longer holds lie between the cursor
         // and the match, they leave rather than the match moving back to the cursor, because a
         // move takes the element out of the page for a moment, which takes the focus off it in
@@ -139,6 +155,10 @@ export function morphChildren(current, next, options = {}) {
             cursor = cursor.nextSibling;
         } else {
             current.insertBefore(match, cursor);
+        }
+        if (standIn && match instanceof Element) {
+            takePlaceClasses(match, /** @type {Element} */ (incoming));
+            continue;
         }
         if (match instanceof Element && incoming instanceof Element && options.keep && keyOf(match) !== "" && match.matches(options.keep)) {
             continue;
@@ -197,6 +217,22 @@ function onlyLeavingBefore(cursor, match, incomingIds) {
         }
     }
     return false;
+}
+
+/**
+ * Gives a live row the classes its stand-in decides, which the stand-in's attribute names, as the
+ * stand-in has them, and changes no other class, so a row whose classes are already right is not
+ * touched and the browser styles nothing again.
+ *
+ * @param {Element} live
+ * @param {Element} standIn
+ */
+function takePlaceClasses(live, standIn) {
+    for (const name of (standIn.getAttribute(MORPH_SAME_ATTRIBUTE) ?? "").split(/\s+/)) {
+        if (name !== "" && live.classList.contains(name) !== standIn.classList.contains(name)) {
+            live.classList.toggle(name, standIn.classList.contains(name));
+        }
+    }
 }
 
 /** @param {Element} current @param {Element} next */

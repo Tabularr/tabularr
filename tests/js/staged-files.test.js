@@ -510,3 +510,65 @@ describe('a live refresh of the Staged files page', () => {
         }
     });
 });
+
+/**
+ * A read the messages of a run cause names the rows they named and the rows the page shows, so the
+ * server draws only those rows, and any other read, or a message that named no rows, reads the
+ * whole list.
+ */
+describe('what a read of the Staged files page asks for', () => {
+    /** @param {string} type @returns {Record<string, string>} the parameters the read sends */
+    const configure = (type) => {
+        const parameters = {};
+        document.dispatchEvent(new CustomEvent('htmx:configRequest', {detail: {elt: document.getElementById('staged-files'), triggeringEvent: new Event(type), parameters}}));
+        return parameters;
+    };
+    const told = (ids) => document.body.dispatchEvent(new CustomEvent('staged-outputs-changed', {bubbles: true, detail: ids === undefined ? {count: 3} : {count: 3, ids}}));
+    const answered = () => document.getElementById('staged-files').dispatchEvent(new CustomEvent('htmx:afterRequest', {bubbles: true, detail: {successful: true, elt: document.getElementById('staged-files')}}));
+
+    beforeEach(() => {
+        buildPage([row(30, 10, 9), row(20, 10, 9), row(10, 10, 9)]);
+        configure('staged-refilter');
+        answered();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('names the rows the messages named and the rows the page shows', () => {
+        told([40]);
+        told([20, 40]);
+
+        expect(configure('staged-outputs-changed')).toEqual({changed: '20,40', shown: '30,20,10'});
+        answered();
+        told([50]);
+        expect(configure('staged-outputs-changed')).toEqual({changed: '50', shown: '30,20,10'});
+    });
+
+    it('reads the whole list after a message that named no rows, a filter, or an answer that stood in for a row it lacks', () => {
+        told([40]);
+        told(undefined);
+        expect(configure('staged-outputs-changed')).toEqual({});
+        answered();
+        told([40]);
+        expect(configure('staged-refilter')).toEqual({});
+        answered();
+        told([40]);
+        expect(configure('live-morph-incomplete')).toEqual({});
+    });
+
+    it('asks again for the rows of a read that was replaced before its answer came', () => {
+        told([40]);
+        configure('staged-outputs-changed');
+        told([50]);
+
+        expect(configure('staged-outputs-changed')).toEqual({changed: '40,50', shown: '30,20,10'});
+    });
+
+    it('reads the whole list when the messages named more rows than the page shows', () => {
+        told([40, 41, 42, 43]);
+
+        expect(configure('staged-outputs-changed')).toEqual({});
+    });
+});
