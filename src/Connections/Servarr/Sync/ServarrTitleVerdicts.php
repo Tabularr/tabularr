@@ -15,7 +15,7 @@ use App\MediaManager\Repositories\MediaManagerTitleRepository;
 /**
  * Judges a connection's titles without a match: whether it has none of the titles of the pass,
  * which library folders it has none of, and which of those titles it has under another path.
- * The reconcile's closing warnings read the judgement, and the title-by-title reconcile takes it
+ * The reconcile's closing warnings read the judgment, and the title-by-title reconcile takes it
  * while the catalogs are still held.
  *
  * @phpstan-import-type TitleVerdicts from ServarrSyncPass

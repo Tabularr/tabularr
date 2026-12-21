@@ -222,7 +222,7 @@ final class AmericanSpellingTest extends TestCase
         'flavour', 'flavours', 'flavoured', 'humour', 'labour', 'rumour', 'savour',
         'vapour', 'endeavour', 'armour',
         'licence', 'defence', 'offence', 'offences', 'pretence', 'practise',
-        'theatre', 'judgement', 'acknowledgement', 'artefact', 'artefacts', 'analogue',
+        'theatre', 'judgment', 'acknowledgement', 'artefact', 'artefacts', 'analogue',
         'programme', 'whilst', 'amongst', 'fulfil', 'enrol', 'instil',
         'skilful', 'wilful', 'marvellous', 'traveller', 'counsellor', 'jeweller',
         'metre', 'metres', 'litre', 'storey', 'mould', 'sceptic', 'aluminium',
