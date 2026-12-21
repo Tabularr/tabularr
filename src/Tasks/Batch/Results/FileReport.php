@@ -202,6 +202,12 @@ final readonly class FileReport
         return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $isCause);
     }
 
+    /** This report with another summary and all else kept. */
+    public function withSummary(string $summary): self
+    {
+        return new self($summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+    }
+
     public function withDetail(FileReportDetail $detail): self
     {
         return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);

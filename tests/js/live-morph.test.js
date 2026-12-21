@@ -401,3 +401,50 @@ describe('patchLiveRegion() and the focus', () => {
         expect(document.activeElement?.id).toBe('find-ungrouped');
     });
 });
+
+describe('patchLiveRegion() and HTMX', () => {
+    /** A list of rows as Staged Files draws them, each with a request inside, newest first. */
+    const rows = (ids) => '<div class="list">' + ids.map((id) => `<div id="row-${id}" class="row${id === ids[0] ? ' row--lead' : ''}">`
+        + `<span>${id}</span><button hx-get="/compare/${id}">Compare</button></div>`).join('') + '</div>';
+
+    afterEach(() => {
+        delete window.htmx;
+    });
+
+    it('has HTMX read only what the patch added or changed, not every row again', () => {
+        /** @type {Element[]} */
+        const processed = [];
+        window.htmx = {process: (element) => processed.push(element)};
+        document.body.innerHTML = `<div id="staged" data-live-morph>${rows([3, 2, 1])}</div>`;
+        const region = /** @type {HTMLElement} */ (document.getElementById('staged'));
+
+        expect(patchLiveRegion(region, rows([4, 3, 2]))).toBe(true);
+
+        // Row 4 is new, and row 3 lost the lead class row 4 took, so HTMX reads those two and no other.
+        expect(processed.map((element) => element.id).sort()).toEqual(['row-3', 'row-4']);
+        expect(region.querySelectorAll('.row').length).toBe(3);
+    });
+
+    it('has HTMX read nothing when the answer is the same', () => {
+        /** @type {Element[]} */
+        const processed = [];
+        window.htmx = {process: (element) => processed.push(element)};
+        document.body.innerHTML = `<div id="staged" data-live-morph>${rows([3, 2, 1])}</div>`;
+
+        patchLiveRegion(/** @type {HTMLElement} */ (document.getElementById('staged')), rows([3, 2, 1]));
+
+        expect(processed).toEqual([]);
+    });
+
+    it('has HTMX read a button whose request changed, and an element that took a kebab\'s place', () => {
+        /** @type {Element[]} */
+        const processed = [];
+        window.htmx = {process: (element) => processed.push(element)};
+        document.body.innerHTML = '<div id="r" data-live-morph><button id="go" hx-get="/a">Go</button><div id="k" data-combo=\'{"a":1}\'><input></div></div>';
+
+        patchLiveRegion(/** @type {HTMLElement} */ (document.getElementById('r')), '<button id="go" hx-get="/b">Go</button><div id="k" data-combo=\'{"a":2}\'></div>');
+
+        expect(processed.map((element) => element.id).sort()).toEqual(['go', 'k']);
+        expect(processed.every((element) => element.isConnected)).toBe(true);
+    });
+});

@@ -179,10 +179,10 @@ Otherwise the new file takes the original's place and the original goes to [the 
 With *Skip on Later Runs* checked, the task passes over that file on every later run. To let it process the file again:
 
 1. Open the run that staged the file on the {page:Tasks}.
-2. Find the file's row, which says the file was rejected in *Staged Files*.
+2. Find the file's row, which says "Rejected in Staged Files, and skipped on later runs".
 3. Choose *Allow Again* on the row.
 
-*Allow Again* stays on that row for as long as the task passes over the file, and a later run that passed over the file offers it on its *Skipped* tab too. Once you choose it in either place, or bring the file back with *Return to Staged Files*, the button leaves the row of the run that staged the file.
+*Allow Again* stays on that row for as long as the task passes over the file, and a later run that passed over the file offers it on its *Skipped* tab too. Once you choose it in either place, or bring the file back with *Return to Staged Files*, the button leaves the row of the run that staged the file, and the row says only "Rejected in Staged Files", on every open page. When you reject the file again with *Skip on Later Runs*, the row says again that the task skips it. Under that line, the row names the change the task had staged, such as "Staged change: Split into 2 parts", without saying that it waits here, because it no longer does.
 
 ## Return to Staged Files
 

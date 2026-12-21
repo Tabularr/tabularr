@@ -175,7 +175,7 @@
 
 /* The header strip is a `list-head`, a subgrid of the table like a row. A subgrid's side
    padding insets its edge cells as a row's first and last cells do, so the inset stands in
-   for that padding. The rule under it replaces the first item's top divider. */
+   for that padding. Its bottom edge is the divider above the first row. */
 .sf-list-head {
     --list-head-inset: var(--space-10);
 
@@ -187,12 +187,6 @@
     display: flex;
 }
 
-.sf-list-head + .sf-item,
-.sf-list-head + .sf-group,
-.sf-group + .sf-item {
-    border-top: 0;
-}
-
 /* The heading over the rows being installed, and the one over the rows that wait below them. They
    show only while a file is being installed, and start at the file's column. */
 .sf-group {
@@ -201,6 +195,16 @@
     color: var(--text-muted);
     font-size: var(--text-caption);
     font-weight: 600;
+}
+
+/* The first row under the header or under a heading, and the first heading, which the server
+   marks, have no divider above them, because the header or the heading draws it. A rule that chose
+   them by the element before them would have the browser restyle every later row each time a row
+   came or went before them, about 100 ms for 500 rows. The rule stands after the row's and the
+   heading's own, because it is as specific as they are and must win over them. */
+.sf-item--lead,
+.sf-group--lead {
+    border-top: 0;
 }
 
 /* The size header's two sorts stand over what they sort: the percentage at the start of the

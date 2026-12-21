@@ -441,6 +441,30 @@ class TaskFileHistoryRepository
     }
 
     /**
+     * How many files a canceled run was working on when it was canceled, which its Skipped tab
+     * lists with the reason {@see JobListedFileRepository::CANCELED_WHILE_WORKING_REASON}, so the
+     * Task Monitor's header counts them apart from the files the run finished and from those it
+     * never reached. A run canceled before that reason existed gave none.
+     *
+     * @return Result<int>
+     */
+    public function canceledWhileWorkingCountForJob(int $jobId): Result
+    {
+        return $this->sqliteStatementRunner->fetchScalarInt(
+            'SELECT COUNT(1) FROM "runtime"."job_listed_files" l
+             JOIN "runtime"."job_file_reasons" r ON r.job_id = l.job_id AND r.reason_id = l.reason_id
+             WHERE l.job_id = :job_id AND l.state = :skipped AND r.summary = :reason',
+            [
+                ':job_id'  => [$jobId, SQLITE3_INTEGER],
+                ':skipped' => [JobFileState::Skipped->value, SQLITE3_INTEGER],
+                ':reason'  => [JobListedFileRepository::CANCELED_WHILE_WORKING_REASON, SQLITE3_TEXT],
+            ],
+            'canceledWhileWorkingCountForJob',
+            LogCategory::forClass(self::class),
+        );
+    }
+
+    /**
      * How many files each of these runs of one task could not do its work on. A run with none is
      * left out. The no-op prune clears these files, so an older run counts none.
      *

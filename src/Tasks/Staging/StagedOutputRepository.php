@@ -343,21 +343,28 @@ class StagedOutputRepository implements HeldOutputTemps
         }
         $installing = [':installing' => [self::idsJson($installingIds), SQLITE3_TEXT]];
         $waits = 's.id NOT IN (SELECT value FROM json_each(:installing))';
-        $replaced = self::replacedBytesSql();
+        // Each row's files are read once, in `d`, because the sums below use what a row replaces
+        // several times, and reading a row's files again for each sum read every waiting row's
+        // JSON about eleven times, which took 455 ms of a 720 ms read of 20,000 rows.
+        $takes = self::takesOriginalSql();
+        $trashed = self::trashedBytesSql();
         // A row replaces a file when it takes the original away or sends a file at one of its
         // names to the trash, as StagedFilesPresenter decides, and every other row only adds files,
         // whose size the page counts apart from the originals and the outputs.
-        $replaces = '(' . $replaced . ' > 0 OR ' . self::takesOriginalSql() . ')';
+        $replaces = '(d.replaced > 0 OR d.takes)';
         // The order a task or a run first appears in when the rows are read newest first.
         $newest = "MAX(s.staged_at || '|' || printf('%020d', s.id))";
-        /* sql-identifier: replacedBytesSql(), takesOriginalSql() and $waits are fixed SQL text of this class */
+        /* sql-identifier: takesOriginalSql(), trashedBytesSql() and $waits are fixed SQL text of this class */
         $totals = $this->sqliteStatementRunner->fetchOne(
-            "SELECT COUNT(*) AS waiting, COALESCE(SUM({$replaced}), 0) AS originals,
-                    COALESCE(SUM(CASE WHEN {$replaces} THEN s.bytes ELSE 0 END), 0) AS outputs,
-                    COALESCE(SUM(CASE WHEN {$replaces} THEN 0 ELSE s.bytes END), 0) AS added,
+            "WITH f AS MATERIALIZED (SELECT s.bytes, s.source_size, s.review_reason, {$takes} AS takes, {$trashed} AS trashed
+                                       FROM staged_outputs s WHERE {$waits}),
+                  d AS MATERIALIZED (SELECT bytes, review_reason, takes, (CASE WHEN takes THEN source_size ELSE 0 END) + trashed AS replaced FROM f)
+             SELECT COUNT(*) AS waiting, COALESCE(SUM(d.replaced), 0) AS originals,
+                    COALESCE(SUM(CASE WHEN {$replaces} THEN d.bytes ELSE 0 END), 0) AS outputs,
+                    COALESCE(SUM(CASE WHEN {$replaces} THEN 0 ELSE d.bytes END), 0) AS added,
                     COALESCE(SUM(CASE WHEN {$replaces} THEN 1 ELSE 0 END), 0) AS replacing,
-                    COALESCE(SUM(s.review_reason IS NOT NULL), 0) AS needs_look
-               FROM staged_outputs s WHERE {$waits}",
+                    COALESCE(SUM(d.review_reason IS NOT NULL), 0) AS needs_look
+               FROM d",
             $installing,
             'waitingSummary',
             LogCategory::forClass(self::CATEGORY),
@@ -510,14 +517,22 @@ class StagedOutputRepository implements HeldOutputTemps
      */
     private static function replacedBytesSql(): string
     {
+        return "(CASE WHEN " . self::takesOriginalSql() . " THEN s.source_size ELSE 0 END + " . self::trashedBytesSql() . ")";
+    }
+
+    /**
+     * The size each file of row `s` sends to the trash, except part 1's own entry and an archive
+     * entry of the original itself, the part of {@see replacedBytesSql()} besides the original.
+     */
+    private static function trashedBytesSql(): string
+    {
         $files = self::rowFilesSql();
         $archivesOriginal = self::archivesOriginalSql();
 
-        return "(CASE WHEN " . self::takesOriginalSql() . " THEN s.source_size ELSE 0 END
-            + COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
+        return "COALESCE((SELECT SUM(COALESCE(CAST(json_extract(f.value, '$.source_size') AS INTEGER), 0))
                FROM {$files}
                 AND json_extract(f.value, '$.role') <> '" . StagedFileRole::ReplacedPart->value . "'
-                AND NOT {$archivesOriginal}), 0))";
+                AND NOT {$archivesOriginal}), 0)";
     }
 
     /**

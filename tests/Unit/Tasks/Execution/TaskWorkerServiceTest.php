@@ -97,6 +97,9 @@ final class TaskWorkerServiceTest extends TestCase
  * @var list<string>
  */
     private array $callOrder = [];
+
+    /** @var list<string> The sweep of the run's files and its canceled write, in the order they ran. */
+    private array $endingOrder = [];
     /** @var list<bool> Whether each run began as the one the process was started for. */
     private array $runsOfTheCommandLine = [];
 
@@ -158,6 +161,8 @@ final class TaskWorkerServiceTest extends TestCase
         self::assertSame('canceled', $this->markFinished['status']);
         if ($cancelAt === 2) {
             self::assertSame('info', $this->emittedLevel);
+            // The canceled write clears the file the run was working on, which the sweep names.
+            self::assertSame(['sweep', 'emit canceled'], $this->endingOrder);
         }
     }
 
@@ -271,6 +276,7 @@ final class TaskWorkerServiceTest extends TestCase
         $this->emittedMessages = [];
         $this->capturedCounts = null;
         $this->callOrder = [];
+        $this->endingOrder = [];
         $this->runsOfTheCommandLine = [];
         $this->handoverDuringExecute = null;
         $this->handoverRegistry = new WriterHandoverRegistry();
@@ -312,7 +318,11 @@ final class TaskWorkerServiceTest extends TestCase
         $lifecycle->method('markClaimedRunning')->willReturn(Result::successWithInt($hasEnded ? 0 : 1, '', LogLevel::Debug));
         $lifecycle->method('launchRetriesOf')->willReturn(Result::successWithInt($launchRetries, '', LogLevel::Debug));
         $lifecycle->method('updateWorkerPid')->willReturn(Result::successWithInt(1, '', LogLevel::Debug));
-        $lifecycle->method('finalizeUnresolvedJobFiles')->willReturn(Result::successWithInt(0, '', LogLevel::Debug));
+        $lifecycle->method('finalizeUnresolvedJobFiles')->willReturnCallback(function (): Result {
+            $this->endingOrder[] = 'sweep';
+
+            return Result::successWithInt(0, '', LogLevel::Debug);
+        });
         $lifecycle->method('returnToQueue')->willReturnCallback(
             function (int $jobId, string $notBefore, string $line) use ($stopAskedBeforeTheWait): Result {
                 if ($stopAskedBeforeTheWait) {
@@ -391,6 +401,9 @@ final class TaskWorkerServiceTest extends TestCase
             function (string $status, int $percent, string $message, ?string $file = null, string $level = 'info', array $extra = []): void {
                 $this->emittedLevel = $level;
                 $this->emittedMessages[] = $message;
+                if ($status === 'canceled') {
+                    $this->endingOrder[] = 'emit canceled';
+                }
                 // The terminal emit is the last one (100% completed / 0% failed).
                 if (in_array($status, ['completed', 'completed_with_errors', 'failed'], true)) {
                     $this->emittedMessage = $message;

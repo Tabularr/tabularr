@@ -238,6 +238,29 @@ final class StagedOutputDecisionsTest extends TestCase
         self::assertSame(1, $result->getValue());
     }
 
+    /**
+     * A Reject with Skip on Later Runs tells the open task monitors of every run that rejected the
+     * file, because the skip that stands again makes each such row say the file is skipped and
+     * offer Allow Again, and a Reject without it tells none of them.
+     */
+    public function testRejectWithSkipOnLaterRunsTellsTheRunsThatRejectedTheFile(): void
+    {
+        $split = TaskKeys::of(SplitMultiEpisodeFile::class);
+        foreach ([[true, 1, 40], [false, 0, 50]] as [$skip, $told, $file]) {
+            $repository = self::createStub(StagedOutputRepository::class);
+            $repository->method('keepRejectedOutput')->willReturn(Result::success());
+            $repository->method('dropRejectedOutputWithoutCopies')->willReturn(Result::success());
+            $repository->method('findMany')->willReturn(Result::successWithArray([$this->row(1, 12, $file)]));
+            $repository->method('idsBeingAccepted')->willReturn(Result::successWithArray([]));
+            $repository->method('delete')->willReturn(Result::successWithInt(1));
+            $repository->method('recordRejection')->willReturn(Result::successWithInt(1));
+            $notifier = $this->createMock(StagedOutputNotifier::class);
+            $notifier->expects(self::exactly($told))->method('skipChanged')->with($split, 40);
+
+            self::assertSame(1, self::assertSucceeded($this->decisions($repository, notifier: $notifier)->reject([1], $skip)));
+        }
+    }
+
     /** With a trash directory the parts move there, as any file the app removes does. */
     public function testRejectMovesThePartsToTheTrashWhenOneIsSet(): void
     {
@@ -637,7 +660,7 @@ final class StagedOutputDecisionsTest extends TestCase
             $repository = $this->createMock(StagedOutputRepository::class);
             $repository->expects(self::once())->method('allowAgain')->with($split, 40)->willReturn(Result::successWithInt($lifted));
             $notifier = $this->createMock(StagedOutputNotifier::class);
-            $notifier->expects(self::exactly($told))->method('rejectionLifted')->with($split, 40);
+            $notifier->expects(self::exactly($told))->method('skipChanged')->with($split, 40);
 
             self::assertSame($lifted, self::assertSucceeded($this->decisions($repository, jobs: $jobs, notifier: $notifier)->allowAgain(14, 40)));
         }

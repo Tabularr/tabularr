@@ -720,6 +720,10 @@ All notable changes to this project are documented here. The format follows
   While a run stages several files a second, an open Staged Files page reads its list at most once a
   second and once more when the run stops staging, and a hidden tab reads once when it is shown
   again, so many open tabs no longer read the list for every file.
+- **Tasks — Staged Files keeps up with a fast run without holding up the page.** A read of a long
+  list costs the browser and the server about a third of what it did, and while you turn the wheel,
+  scroll, or type, the list waits until half a second after you stop before it reads again, so a
+  wheel turn and a typed letter are answered at once.
 - **UI — A conversion's report on Staged Files leaves out the sentence about its sizes.** The row
   shows both sizes, so the report of Convert to MKV, Convert to MP4, and Remux there no longer repeats
   them as "4.49 GB to 4.47 GB, about the same size". The task monitor, which shows no sizes, keeps it.
@@ -1487,6 +1491,24 @@ All notable changes to this project are documented here. The format follows
   of one file could draw the same eight characters of a waiting name, and the later output then replaced the
   earlier one in Staged Files, so the earlier output was lost. A name that a file or folder already has is drawn
   again.
+- **Tasks — A rejected file's row says it is skipped on later runs only while it is.** The row of
+  the run that staged a file you rejected with Skip on Later Runs says "Rejected in Staged Files, and
+  skipped on later runs" while the task passes over the file, and only "Rejected in Staged Files" on
+  every open page once Allow Again or Return to Staged Files lets the task process it again. A row
+  you accepted or rejected no longer says that its output waits in Staged Files.
+- **Processing — A split's cut far from where it was expected names the time it was expected at.**
+  The row says "Cut at 4:50, at a black screen 0:39 before the expected 5:29." in place of "0:39 from
+  where the cut was expected", so the distance can be checked, and a cut later than expected says
+  "after". The Staged Files row of such a cut gives the distance once, in its reason.
+- **Processing — A cut you set reads as you set it.** A cut set to 5:10.00 in Adjust Cuts read "Cut
+  at 5:09.9, where you set the cut." on its row, and now reads 5:10.0.
+- **Diagnostics — The message of a split names the file that was split.** File Changed by Task
+  said "split Show - S01E25 - Title.mkv", the first part, and now names the file the parts replaced,
+  such as "split Show - S01E25-E26 - Title.mkv", in a webhook, a script, and a chat message.
+- **Tasks — A file a canceled run was working on says so.** Its row said "Not reached before the
+  run was canceled", and now says "Canceled while the run was working on it", for a file, a season,
+  or a title in every task. The Task Monitor counts it apart, in a line such as "1 file was canceled
+  while the run was working on it", and the files the run never reached keep their own line.
 - **UI — Option with a letter and Cmd with an arrow work on a Mac.** A key such as Alt+L, chosen
   on another computer, did nothing on a Mac, where Option types another character, and could not be
   recorded there. Cmd with an arrow key also moves a cue's start and end on the sound of Edit
@@ -1503,6 +1525,19 @@ All notable changes to this project are documented here. The format follows
 - **Desktop — A Mac update that could not copy the new app says why.** A full disk is named with the
   space the update needs and the space that is free, also when it fills up during the download, and a
   folder this account may not write to is named with what you can do about it.
+- **UI — Edit Subtitles offers Fix for a WebVTT file, and the Fix step previews it.** Fix Subtitle Files
+  fixes WebVTT files, but Edit Subtitles turned Fix off for one, saying "Fix reads SRT subtitles only.", and
+  the Fix step said "The subtitle must be an SRT file." when an address opened it on one. The step now
+  shows the fix as the task writes it, in WebVTT with the file's header, notes, and cue settings, and Fix
+  writes what it shows.
+- **Tasks — Fix Subtitle Files can leave the fix of a WebVTT file to wait in Staged Files.** With Finished
+  Output set to Always Wait, the run failed on a WebVTT file with "Could not write the staged subtitle".
+- **UI — The Rename, Release Info, Move, Copy, Bulk Rename, and Delete dialogs act on the file that took
+  the place of a replaced one.** When a task replaced a file while one of these dialogs was open, Rename
+  said "The file is no longer in the library.", Release Info said "None of the selected files is in the
+  library.", Move and Copy said "The library holds no file of this selection.", Bulk Rename found no files
+  to rename, and Delete said "There is nothing to delete." They now change the new file, and a task you
+  start from such a dialog names the new file too.
 - **Library — A converted file keeps its details in Sonarr and Radarr.** When a task installed its new
   file under another extension or another file name, as Convert to MKV installs an MP4 as an MKV,
   Sonarr and Radarr made the new file a record of their own at their next library scan, and its

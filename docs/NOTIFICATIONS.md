@@ -196,7 +196,9 @@ Target and Folder name the first path's last segment and "and N more". Target re
 Staged Files by its video's file name and "in Staged Files", from `stagedCopyVideos`, because the copy
 waits under a name Tabularr gave it. A `file.changed` sentence,
 and its `fileName`, name the file as it is after the run: the first version the change produced,
-or the version a trash or a removal ended. A rename names the file before it too, as in
+or the version a trash, a removal, or a split ended. A split names the file that was split, as in
+"split Show - S01E25-E26.mkv", because its parts are several files that replace the one a person
+knows, and `files` lists the parts. A rename names the file before it too, as in
 "renamed a.mkv to b.mkv", and an added sidecar names itself.
 
 `ChatMessageChoices` holds what a chat or push target chose per event under its
