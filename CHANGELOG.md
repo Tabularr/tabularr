@@ -1491,6 +1491,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — Ctrl+C and a stop of Tabularr keep every file a run finished.** Ctrl+C on a task run
+  started on the command line with `bin/run.php` crashed the run on Linux and left it running on a
+  Mac, so the run never wrote where it stopped. It now cancels the run as Cancel on the Tasks page
+  does. A stop of Tabularr's service, as an update makes, now writes the results a running task held
+  in memory, up to 100 files or one second of quick files, which read "Not reached before the run was
+  canceled" before.
 - **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
   shows each file it finished with that file's own result, the file it was working on as "Canceled
   while the run was working on it", and the files it never reached as "Not reached before the run was
