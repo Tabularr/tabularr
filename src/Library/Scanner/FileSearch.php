@@ -867,6 +867,17 @@ class FileSearch
     }
 
     /**
+     * The library paths this scan's walks gave up on so far because they stayed silent, which the
+     * scan keeps the rows of, without forgetting them as {@see takeGivenUpRoots()} does.
+     *
+     * @return list<string>
+     */
+    public function givenUpRoots(): array
+    {
+        return array_values(array_unique($this->givenUpRoots));
+    }
+
+    /**
      * The library paths this scan's walks gave up on because they stayed silent, and forgets
      * them and the folders already opened again, so the next scan starts afresh.
      *

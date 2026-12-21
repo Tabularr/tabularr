@@ -145,12 +145,14 @@ final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
         $line = $this->lineOfANewFile(FilePlace::entries($this->titleId, [$entry]));
 
         self::assertSame($free, $line, 'The line of the oldest file the scan found gone is free.');
-        self::assertSame(0, CountedFiles::$asked, 'No copy is asked about.');
+        self::assertSame(1, CountedFiles::$asked, 'Only the file of that line, which the walk did not list, is asked about.');
     }
 
     /**
-     * While a scan runs that found every live file gone that is gone from the disk, every place of
-     * the random rounds answers what the read before answered, without asking the disk.
+     * While a scan runs that found every live file gone that is gone from the disk, and that did not
+     * list some files that are still on the disk, as a file outside the libraries, every place of the
+     * random rounds answers what the read before answered, and asks the disk about no file but those
+     * the walk did not list.
      */
     public function testWhileAScanRunsEveryAnswerIsTheAnswerOfTheReadBefore(): void
     {
@@ -158,7 +160,7 @@ final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
         mt_srand(860);
         $first = $this->episode();
         $second = $this->episode(2);
-        $kinds = ['gone', 'on disk', 'live but gone from the disk', 'on disk and gone', 'no file'];
+        $kinds = ['gone', 'on disk', 'live but gone from the disk', 'on disk and gone', 'no file', 'on disk but not walked'];
         $gone = $this->service(PathsGoneFromTheDisk::class);
         for ($round = 0; $round < 40; $round++) {
             $this->exec('SAVEPOINT round');
@@ -175,16 +177,17 @@ final class NewVersionStopsAtTheFirstFreeLineTest extends TestCase
             for ($line = 0, $lines = mt_rand(0, 12); $line < $lines; $line++) {
                 $links = [[$first], [$first, $second], [$second, $first], [], null][mt_rand(0, 4)];
                 $kind = $kinds[mt_rand(0, count($kinds) - 1)];
-                $made = $this->line($links, $kind);
-                if ($kind === 'live but gone from the disk') {
+                $made = $this->line($links, $kind === 'on disk but not walked' ? 'on disk' : $kind);
+                if ($kind === 'live but gone from the disk' || $kind === 'on disk but not walked') {
                     $gone->add([CountedFiles::PREFIX . $made . '.mkv']);
                 }
             }
+            $notListed = count($gone->pathsFrom(0));
             foreach ($places as $name => [$place, $links]) {
                 $expected = $this->readBefore($links);
                 CountedFiles::$asked = 0;
                 self::assertSame($expected, $this->lineOfANewFile($place), "Round $round, $name.");
-                self::assertSame(0, CountedFiles::$asked, "Round $round, $name asks the disk nothing.");
+                self::assertLessThanOrEqual($notListed, CountedFiles::$asked, "Round $round, $name asks the disk only about the files the walk did not list.");
             }
             $gone->end();
             $this->exec('ROLLBACK TO round');
