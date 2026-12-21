@@ -45,7 +45,7 @@ final class RenamedFileRecordsHealthCheckTest extends TestCase
         self::assertCount(1, $issues);
         self::assertSame([HealthSeverity::Warning, 'Lab Sonarr does not have the details of renamed files yet', false], [$issues[0]->severity, $issues[0]->title, $issues[0]->dismissable]);
         self::assertSame(
-            'Tabularr renamed 2 files of 28 Days Haunted (2022) and has not given Lab Sonarr their quality, languages, and release group yet, because Lab Sonarr did not answer. Check that Lab Sonarr is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
+            'Tabularr renamed 2 files of 28 Days Haunted (2022) and has not given their quality, languages, and release group back to Lab Sonarr yet, because Lab Sonarr did not answer. Check that Lab Sonarr is running and that Tabularr can reach it. Tabularr tries again by itself, at most 15 minutes after the last attempt.',
             $issues[0]->message,
         );
     }
@@ -61,7 +61,7 @@ final class RenamedFileRecordsHealthCheckTest extends TestCase
         $issues = $this->issues();
 
         self::assertCount($limit + 1, $issues);
-        self::assertSame('The renamed files of 2 more titles wait for the same.', $issues[$limit]->message);
+        self::assertSame('The renamed files of 2 more titles wait for their details too.', $issues[$limit]->message);
         self::assertCount($limit + 1, array_unique(array_map(static fn(HealthIssue $issue): string => $issue->key, $issues)));
     }
 

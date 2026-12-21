@@ -104,6 +104,24 @@ final class HttpClientHandleConfigurationTest extends TestCase
         self::assertSame(SettingsRegistry::HTTP_TIMEOUT_SECONDS, $client->option(CURLOPT_TIMEOUT));
     }
 
+    /**
+     * A download given `stall_seconds` has no time limit as a whole and ends when it stands still
+     * that long, because a large file over a slow connection still moves.
+     */
+    public function testADownloadThatMayStandStillHasNoTimeLimitAsAWhole(): void
+    {
+        $client = $this->client();
+        $sink = fopen('php://memory', 'w+b');
+        self::assertIsResource($sink);
+        $client->getToStream(self::URL, $sink, [], ['stall_seconds' => 60]);
+        fclose($sink);
+
+        self::assertSame(0, $client->option(CURLOPT_TIMEOUT));
+        self::assertSame(SettingsRegistry::DOWNLOAD_STALL_BYTES_PER_SECOND, $client->option(CURLOPT_LOW_SPEED_LIMIT));
+        self::assertSame(60, $client->option(CURLOPT_LOW_SPEED_TIME));
+        self::assertSame(SettingsRegistry::HTTP_CONNECT_TIMEOUT_SECONDS, $client->option(CURLOPT_CONNECTTIMEOUT));
+    }
+
     public function testAPerRequestTimeoutOverridesTheDefault(): void
     {
         $client = $this->client();

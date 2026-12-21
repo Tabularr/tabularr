@@ -1059,8 +1059,11 @@ evidence is in the private `verify/waiting-files-stay-out-of-media-servers-2026-
 | Plex 1.43.6.11212 on Windows 11, on its own disk and on an SMB share | A library scan that names the hidden folder | Listed 2 to 10 s after the scan | Not listed |
 | Plex 1.43.6.11212 on Windows 11, on its own disk and on an SMB share | A library scan of the title's folder or of the whole library, and Scan My Library Automatically | Not listed | Not listed |
 | Jellyfin 12.4.0 on Windows 11, on its own disk and on an SMB share | Every request above, and its real time monitoring | Not listed | Not listed |
-| Emby 4.10.3.0 on Windows 11, on its own disk and on an SMB share | A library scan that names the hidden folder, the title's folder, or the file, and a library scan of the whole library | Listed 1 to 97 s after the scan | Listed, as fast |
-| Emby 4.10.3.0 on Windows 11 | Its real time monitoring of an SMB share whose files were written through the share | Listed 92 s after the write | Listed, as fast |
+| Emby 4.10.3.0 on Windows 11, on its own disk and on an SMB share, a hidden folder without an `.ignore` file | A library scan that names the hidden folder, the title's folder, or the file, and a library scan of the whole library | Listed 1 to 97 s after the scan | Listed, as fast |
+| Emby 4.10.3.0 on Windows 11, a hidden folder without an `.ignore` file | Its real time monitoring of an SMB share whose files were written through the share | Listed 92 s after the write | Listed, as fast |
+| Emby 4.10.3.0 on Windows 11, on its own disk and on an SMB share, the hidden folder holding the empty `.ignore` file Tabularr writes | A library scan that names the hidden folder, the title's folder, or the file, and a library scan of the whole library | Not listed | Not listed |
+| Emby 4.10.3.0 on Windows 11, the hidden folder holding the `.ignore` file | Its real time monitoring of an SMB share, whose files were written through the share or on the disk that serves it | Not listed | Not listed |
+| Plex 1.43.6.11212 and Jellyfin 12.4.0 on Windows 11, the hidden folder holding the `.ignore` file | The requests above, and Plex's Scan My Library Automatically | Plex listed it 2 to 13 s after a library scan that names the hidden folder, as without the file, and nothing else did | Not listed |
 | Plex 1.43.6.11212, Jellyfin 12.4, and Emby 4.10.3.0 on Debian 13, the library on an SMB share | The requests and the monitoring above | Plex listed it after a library scan that names the hidden folder, and nothing else did | Not listed |
 | Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3, Lidarr 3.1.0 | A rescan of the title, and Manual Import of the title's folder | Not listed | Not listed |
 | Sonarr 4.0.20 and 5.0.0, Radarr 6.3.0 and 7.0.3 | Manual Import of the hidden folder itself, which only a person asks for | Offered | Offered |
@@ -1075,10 +1078,30 @@ libraries, for a video and a song in `.tmp/` and in a `.trading-names` folder un
 the dot and under the name with the dot, on each guest's own disk and on an SMB share that 1612 serves,
 written through the share and on the disk that serves it. Emby on Windows reads a name with a dot as
 any other name, and it lists such a file even when Windows' Hidden attribute is set on the file, on its
-folder, or on both. An `.ignore` file in the hidden folder, empty or with `*`, and an `.embyignore` with
-`*`, kept the file out of it for the 150 s each was read. Its real time monitoring of the share listed no
-waiting file when the files were written on the disk that serves the share, though it listed the file in
-the title's folder at once. Emby on Debian monitors an NFS 4.2 share in real time, and listed the file
+folder, or on both. An empty `.ignore` file in the hidden folder keeps the folder out of it, so
+`FileTransfer::createDirectory()` writes one into every `.tmp/` and every `.trading-names` folder before
+the first file goes in, on every system, because the computer Emby runs on counts, and a Tabularr on
+Linux can write to a share that Emby on Windows reads. Plex lists no name with a dot in front, so
+Tabularr writes no `.plexignore`. `WaitingFolders` says how the file is written and taken away again.
+
+With the `.ignore` file in each hidden folder, measured on 1613 on 2026-12-21 for a video and a song in
+`.tmp/` and in a `.trading-names` folder under both names, Emby listed no waiting file on its own disk or
+on the share, after a library scan that names the hidden folder, the title's folder, or the file, or one
+of the whole library, and through its real time monitoring of the share, whether the files were written
+through the share or on the disk that serves it, while it listed the file in the title's folder 1 to 97 s
+after each request and 71 to 94 s after each write. Jellyfin listed no waiting file, and Plex listed a name
+without the dot after a library scan that names the hidden folder, as it does without the `.ignore` file,
+and no name with the dot. A Tabularr on 1612 that staged a copy on the disk that serves the share showed
+the whole path. A version that writes no `.ignore` file left its `.tmp/` without one, and Emby on 1613
+listed the copy 93 s after a library scan of the title's folder. The version that writes it, laid over that
+one, gave the folder its `.ignore` file as the background runner started, and Emby listed the copy no more
+88 to 93 s after the next library scan of the title's folder. A copy that version staged had its `.ignore`
+file before the copy was written, no server listed it, and Accept and Reject each took the `.tmp/` away
+with its file.
+
+Emby's real time monitoring of the share on Windows listed no waiting file when the files were written on the disk
+that serves the share, even without the `.ignore` file, though it listed the file in the title's folder
+at once. Emby on Debian monitors an NFS 4.2 share in real time, and listed the file
 in the title's folder 71 to 91 s after it was written and no file in a hidden folder. Jellyfin's real time monitoring on Debian, and Emby's of its own disk on Windows, listed
 not even the file in the title's folder within 130 s, so they are not measured, and neither is a library
 scan that names a file in Plex, which listed not even that file on either system. The evidence is in the
@@ -1087,9 +1110,9 @@ private `verify/waiting-runs-show-their-video-and-windows-servers-2026-12-20/`.
 None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
 staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
 characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under
-either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex, and a
-`.plexignore` with `*` did, but a file of that kind would have to be written into every `.tmp/` before
-the first file and would keep that folder from being removed when it empties.
+either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex from listing a
+name without the dot, and a `.plexignore` with `*` did, but Plex lists no name with the dot in front, so
+Tabularr writes no `.plexignore`.
 
 An output that waited under a media name before the dot came may be listed in Plex already, as a
 second version of the episode it is cut from or as the episode itself. It was measured with 60

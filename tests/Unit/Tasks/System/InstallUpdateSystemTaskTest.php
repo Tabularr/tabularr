@@ -345,6 +345,26 @@ final class InstallUpdateSystemTaskTest extends TestCase
         self::assertSame(4242, $this->awaitedPid);
     }
 
+    /**
+     * A second Install Update, pressed while the first ran, runs in the old server once the first
+     * has put the new app in its place, because the old server stops only when the new one answers.
+     * It installs nothing again, which would close the window the first one opened.
+     */
+    public function testAReleaseThatIsInItsPlaceAlreadyIsNotInstalledAgain(): void
+    {
+        $this->route = UpdateRoute::MacApp;
+        $this->installer->method('installedAlready')->willReturnCallback(static fn(\App\Updates\Release $release): bool => $release->version === '9.9.9-beta');
+        $this->installer->expects(self::never())->method('download');
+        $this->installer->expects(self::never())->method('launch');
+        $events = [];
+
+        $result = $this->task()->execute($this->context(), $this->recordingReporter($events));
+
+        $message = 'Tabularr 9.9.9-beta is installed already and starts in a moment, so it was not installed again.';
+        self::assertSame([ResultStatus::Success, $message], [$result->getStatus(), $result->getMessage()]);
+        self::assertSame(['running', 100, $message, null, 'info'], end($events));
+    }
+
     // Refusals
 
     public function testANonWindowsInstallRefusesBeforeAnythingElse(): void

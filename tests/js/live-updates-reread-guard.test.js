@@ -38,6 +38,7 @@ const EXEMPT = {
     'task-monitor-actions.js': 'counts the open run\'s elapsed time on a timer and only reads a frame to stop counting, and the monitor reads the run again on open',
     'events-page.js': 'a flush only offers the New Events button and never changes the table, and the next flush offers it again',
     'staged-files.js': 'only asks the Staged Files region to read again when a run ends an install, and the region reads itself again on open',
+    'presets.js': 'app/mercure calls its fetchTable only to read the table again when a title\'s tags change, and app/row-mutation reads the table\'s rows again on open',
     'review-matches-refill.js': 'only takes away a card another tab decided, and a card a missed update leaves keeps a Confirm that changes nothing and says so, while the view\'s counts read again on open',
 };
 
@@ -84,11 +85,38 @@ function raisedEvents() {
 const events = raisedEvents();
 
 /**
- * @param {string} source
- * @returns {boolean} whether a module registers on the stream or listens for an event app/mercure raises
+ * The modules app/mercure hands a live update to by calling one of their functions, rather than
+ * by an event, such as app/row-mutation, which changes the table's rows. The stream itself and
+ * the helpers that only log, read the page's state, or read a task's key are left out.
+ *
+ * @returns {string[]} the file names of those modules under web/assets/js/app
  */
-function hearsLiveUpdate(source) {
-    return source.includes('onMercureEvent(')
+function calledModules() {
+    const source = readFileSync(path.join(JS_ROOT, 'mercure.js'), 'utf8');
+    const helpers = new Set(['mercure-stream', 'debug', 'core', 'state', 'dom']);
+    /** @type {string[]} */
+    const called = [];
+    for (const match of source.matchAll(/^import \{([^}]+)\} from "app\/([^"]+)";/gm)) {
+        const names = match[1].split(',').map((name) => name.trim()).filter((name) => name !== '');
+        const body = source.replace(match[0], '');
+        if (!helpers.has(match[2]) && names.some((name) => new RegExp(`\\b${name}\\(`).test(body))) {
+            called.push(`${match[2]}.js`);
+        }
+    }
+    return called.sort();
+}
+
+const called = calledModules();
+
+/**
+ * @param {string} source
+ * @param {string} [name] the module's file name under web/assets/js/app
+ * @returns {boolean} whether a module registers on the stream, listens for an event app/mercure
+ *   raises, or is called by app/mercure when a live update arrives
+ */
+function hearsLiveUpdate(source, name = '') {
+    return called.includes(name)
+        || source.includes('onMercureEvent(')
         || events.some((event) => source.includes(`addEventListener("${event}"`) || source.includes(`addEventListener('${event}'`));
 }
 
@@ -106,6 +134,10 @@ describe('everything a live update refreshes reads its state again when live upd
     it('finds the events app/mercure raises', () => {
         expect(events).toContain('script-tasks-updated');
         expect(events).toContain('task-progress-event');
+    });
+
+    it('finds the modules app/mercure calls when a live update arrives', () => {
+        expect(called).toContain('row-mutation.js');
     });
 
     it('raises live-updates-opened on each open', () => {
@@ -157,7 +189,7 @@ describe('everything a live update refreshes reads its state again when live upd
                 return;
             }
             const source = readFileSync(file, 'utf8');
-            if (hearsLiveUpdate(source) && !rereadsOnOpen(source)) {
+            if (hearsLiveUpdate(source, name) && !rereadsOnOpen(source)) {
                 missing.push(name);
             }
         });
@@ -165,7 +197,7 @@ describe('everything a live update refreshes reads its state again when live upd
     });
 
     it('lists no exemption for a module that no longer hears a live update', () => {
-        const stale = Object.keys(EXEMPT).filter((name) => !hearsLiveUpdate(readFileSync(path.join(JS_ROOT, name), 'utf8')));
+        const stale = Object.keys(EXEMPT).filter((name) => !hearsLiveUpdate(readFileSync(path.join(JS_ROOT, name), 'utf8'), name));
         expect(stale).toEqual([]);
     });
 });

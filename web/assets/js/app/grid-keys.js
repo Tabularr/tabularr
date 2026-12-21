@@ -8,7 +8,7 @@
  */
 
 import {openDetailForFile} from "app/detail-panel";
-import {selectRangeTo, setGridAnchor, gridRangeStart, toggleRowAt} from "app/grid-selection";
+import {gridAnchorIndex, selectRangeTo, setGridAnchor, gridRangeStart, toggleRowAt} from "app/grid-selection";
 import {gridRowElement} from "app/grid-row-element";
 import {rowFocusKey} from "app/media-grid";
 import {updatePanelLayout} from "app/panel-layout";
@@ -84,6 +84,20 @@ export function currentIndex(grid) {
 }
 
 /**
+ * The index of the row the keys stand on: the focused row, else the row the last click or key
+ * acted on, or -1. A click that unchecks a row leaves no row focused, so Space checks that row
+ * again and an arrow moves on from it, as after any other click. A menu item's key acts on the
+ * focused row alone, so a row a click unchecked is never its target.
+ *
+ * @param {MediaGrid} grid
+ * @returns {number}
+ */
+function keysIndex(grid) {
+    const index = currentIndex(grid);
+    return index >= 0 ? index : gridAnchorIndex(grid);
+}
+
+/**
  * How many rows one screen of the grid holds, less one, so a page move keeps a row in view.
  *
  * @param {MediaGrid} grid
@@ -105,7 +119,7 @@ export function moveBy(grid, delta, extend) {
     if (grid.rowCount === 0) {
         return false;
     }
-    const index = currentIndex(grid);
+    const index = keysIndex(grid);
     const wanted = index < 0 ? 0 : Math.min(grid.rowCount - 1, Math.max(0, index + delta));
     if (wanted !== index) {
         void land(grid, wanted, extend);
@@ -141,7 +155,7 @@ export function moveToEdge(grid, direction, extend) {
  * @param {boolean} extend
  */
 async function land(grid, index, extend) {
-    const from = currentIndex(grid);
+    const from = keysIndex(grid);
     const seq = ++moveSeq;
     pendingIndex = index;
     const row = await rowWhenHeld(grid, index);
@@ -254,17 +268,18 @@ function focused(grid) {
 }
 
 /**
- * Checks or unchecks the focused row, as a click on its box does.
+ * Checks or unchecks the row the keys stand on, as a click on its box does.
  *
  * @param {MediaGrid} grid
  * @returns {boolean}
  */
 export function toggleRow(grid) {
-    const current = focused(grid);
-    if (current === null) {
+    const index = keysIndex(grid);
+    const row = index >= 0 ? grid.rowAt(index) : null;
+    if (row === null) {
         return false;
     }
-    toggleRowAt(grid, current.row, current.index);
+    toggleRowAt(grid, row, index);
     return true;
 }
 

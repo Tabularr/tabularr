@@ -84,19 +84,47 @@ class KeptFileRecords
     /**
      * Does the same as {@see keep()} for a file that a task replaced with its output at another path, once the
      * output is in place: Convert to MKV installs an MP4 as an MKV, a version tag gives a remuxed file a new file
-     * name, and Join Video Parts installs the first part as the joined file. The media manager still records the
-     * old path, and its next library scan would make the new file a record of its own from its name and its
-     * picture, so the new file gets the details and the episode, the movie, or the tracks of the file it replaced.
+     * name, and Join Video Parts installs the joined parts as one file. The media manager still records the old
+     * path, and its next library scan would make the new file a record of its own from its name and its picture,
+     * so the new file gets the details and the episode, the movie, or the tracks of the file it replaced.
      *
+     * A join replaces several parts, and Sonarr and Radarr list at most one file for an episode or a movie, which
+     * need not be the first part, so the joined file takes the record of the first part in their order that the
+     * media manager lists, or that Tabularr last read for a media manager that does not answer.
+     *
+     * @param list<string> $laterParts The paths of the other parts the output replaced, in their order.
      * @return Result<null>
      */
-    public function keepReplaced(string $oldPath, string $newPath): Result
+    public function keepReplaced(string $oldPath, string $newPath, array $laterParts = []): Result
     {
+        $oldPath = $this->listedPartOf([$oldPath, ...$laterParts]) ?? $oldPath;
         if (PathNormalizer::onDiskKey($oldPath) === PathNormalizer::onDiskKey($newPath)) {
             return Result::noOp('A file replaced at its own path keeps its record.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         return $this->keepAll([$oldPath => $newPath], RenamedFilePlace::Held, 0, true);
+    }
+
+    /**
+     * The first of the parts that the media manager of its title lists, or that Tabularr last read for a media
+     * manager that does not answer, or null when it records none of them.
+     *
+     * @param non-empty-list<string> $parts
+     */
+    private function listedPartOf(array $parts): ?string
+    {
+        if (count($parts) === 1) {
+            return $parts[0];
+        }
+        foreach ($parts as $part) {
+            $titlePath = $this->titlePaths->getTitlePath($part);
+            $records = $titlePath === '' ? null : $this->recordsOf($titlePath);
+            if ($records?->isSuccess() === true ? $records->getValue()->at($part) !== null : $records?->isFailure() === true && $this->knownOf($part) !== null) {
+                return $part;
+            }
+        }
+
+        return null;
     }
 
     /**

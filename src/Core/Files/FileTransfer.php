@@ -816,6 +816,12 @@ class FileTransfer
     public function createDirectory(string $directory, string $what = 'folder'): Result
     {
         if ($directory === '' || is_dir(WindowsLongPath::forPhp($directory))) {
+            // A folder a file waits in that an older version made has no `.ignore` file yet, which
+            // it gets before the next file goes in, where Tabularr may write.
+            if (WaitingFolders::isWaitingFolder($directory) && $this->refuseUnwritable(TransferOptions::labeled('Could not mark the ' . $what), $directory) === null) {
+                $this->markWaitingFolder($directory);
+            }
+
             return Result::successWithArray([], 'The folder exists.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
@@ -858,6 +864,8 @@ class FileTransfer
             if ($note !== '') {
                 $notes[] = $note;
             }
+            // A folder a file waits in gets its `.ignore` file before any file goes in.
+            $this->markWaitingFolder($folder);
         }
 
         if ($notes === []) {
@@ -875,7 +883,8 @@ class FileTransfer
      * removed.
      *
      * A folder that holds anything stays, because `rmdir()` refuses it, so a folder another
-     * file reached in the meantime is never taken.
+     * file reached in the meantime is never taken. A folder a file waits in that holds only its
+     * `.ignore` file counts as empty, as {@see removeEmptyWaitingFolder()} says.
      * A symbolic link or junction stays even when its target is empty.
      *
      * @param list<string> $folders Folders {@see createDirectory()} returned, from one call or several.
@@ -894,7 +903,7 @@ class FileTransfer
             if (FilesystemLink::isLink($folder)) {
                 continue;
             }
-            if (@rmdir(WindowsLongPath::forPhp($folder))) {
+            if (WaitingFolders::isWaitingFolder($folder) ? $this->removeEmptyWaitingFolder($folder) : @rmdir(WindowsLongPath::forPhp($folder))) {
                 $removed[] = $folder;
             }
         }
@@ -3504,13 +3513,74 @@ class FileTransfer
     }
 
     /**
+     * Writes the empty `.ignore` file into a folder a file waits in that has none, with the group and
+     * mode its folder implies, and answers whether the folder has one now. Any other folder, a folder
+     * that is not there, and a link are left alone, and an `.ignore` file that is there is never
+     * written over. {@see WaitingFolders} says why the file is there.
+     */
+    public function markWaitingFolder(string $directory): bool
+    {
+        if (!WaitingFolders::isWaitingFolder($directory) || FilesystemLink::isLink($directory) || !is_dir(WindowsLongPath::forPhp($directory))) {
+            return false;
+        }
+        $file = $directory . DIRECTORY_SEPARATOR . WaitingFolders::IGNORE_FILE;
+        $phpFile = WindowsLongPath::forPhp($file);
+        if (is_file($phpFile)) {
+            return true;
+        }
+        // The x mode never replaces a file another process wrote a moment before.
+        $handle = @fopen($phpFile, 'x');
+        if ($handle === false) {
+            return is_file($phpFile);
+        }
+        fclose($handle);
+        $note = $this->inheritedPermissions->settlePlacedFile($file, null);
+        if ($note !== '') {
+            $this->logger->notice($note, LogCategory::forClass(self::class));
+        }
+
+        return true;
+    }
+
+    /**
+     * Removes a folder a file waits in that holds nothing but its `.ignore` file, the file first,
+     * and answers whether the folder is gone.
+     *
+     * A folder that holds anything else, a person's own file included, keeps its file and stays.
+     * When a file arrives between the removal of the `.ignore` file and the folder's, `rmdir()`
+     * refuses the folder, which gets its `.ignore` file again, so the file that arrived never waits
+     * in a folder without one.
+     */
+    public function removeEmptyWaitingFolder(string $directory): bool
+    {
+        if (!WaitingFolders::isWaitingFolder($directory) || FilesystemLink::isLink($directory)) {
+            return false;
+        }
+        $phpDirectory = WindowsLongPath::forPhp($directory);
+        if (!is_dir($phpDirectory)) {
+            return true;
+        }
+        $entries = @FolderListing::scan($phpDirectory);
+        if ($entries === false || !WaitingFolders::holdsNothingElse($entries)) {
+            return false;
+        }
+        @unlink(WindowsLongPath::forPhp($directory . DIRECTORY_SEPARATOR . WaitingFolders::IGNORE_FILE));
+        if (@rmdir($phpDirectory)) {
+            return true;
+        }
+        $this->markWaitingFolder($directory);
+
+        return false;
+    }
+
+    /**
      * Drop the staging directory once it is empty, so library folders do not accumulate
-     * empty `.tmp` directories. `rmdir()` only removes an empty directory, so a worker
-     * that just staged into it keeps it, which is not an error and is not reported.
+     * empty `.tmp` directories. Only a directory that holds nothing but its `.ignore` file goes,
+     * so a worker that just staged into it keeps it, which is not an error and is not reported.
      */
     private function pruneStagingDirectory(string $stagingDirectory): void
     {
-        @rmdir(WindowsLongPath::forPhp($stagingDirectory));
+        $this->removeEmptyWaitingFolder($stagingDirectory);
     }
 
     /**

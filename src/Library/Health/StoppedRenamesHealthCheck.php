@@ -68,7 +68,7 @@ final class StoppedRenamesHealthCheck implements HealthCheck
 
         return [
             ...array_slice($issues, 0, SettingsRegistry::STOPPED_RENAME_HEALTH_LIMIT),
-            new HealthIssue(self::KEY . '.more', HealthSeverity::Warning, 'More files wait for their file names', sprintf('Tabularr could not finish the names that %s of stopped tasks left either.', CountFormatter::withNoun($more, 'more rename', 'more renames'))),
+            new HealthIssue(self::KEY . '.more', HealthSeverity::Warning, 'More files wait for their file names', sprintf('Tabularr could not finish %s that stopped tasks left either.', CountFormatter::withNoun($more, 'more rename', 'more renames'))),
         ];
     }
 
@@ -78,7 +78,7 @@ final class StoppedRenamesHealthCheck implements HealthCheck
         $aside = $waiting[0] ?? $trade->asides[0] ?? null;
         $names = array_map(static fn(NameTradeMember $member): string => basename($member->oldPath), $trade->members);
         $what = $aside === null
-            ? 'A task was stopped while ' . implode(' and ', array_slice($names, 0, 2)) . ' traded file names. They do not have them yet'
+            ? 'A task was stopped while ' . self::listed($names) . ' traded file names, and the trade is not finished yet'
             : sprintf('A task was stopped in the middle of a rename, and %s waits in the hidden folder %s', basename($aside->home), PathNormalizer::forDisplay(dirname($aside->aside)));
 
         return self::issue('trade.' . $trade->id, self::TRADE_TITLE, $what, $trade->note->why);
@@ -100,6 +100,18 @@ final class StoppedRenamesHealthCheck implements HealthCheck
             PathNormalizer::forDisplay(dirname($owed->videoPath)),
             $count === 1 ? 'has' : 'have',
         ), $owed->note->why);
+    }
+
+    /**
+     * The file names of a trade, two of them by name and the rest counted, as "A.mkv, B.mkv, and 3 more files".
+     *
+     * @param list<string> $names
+     */
+    private static function listed(array $names): string
+    {
+        $more = count($names) - 2;
+
+        return $more < 1 ? implode(' and ', $names) : $names[0] . ', ' . $names[1] . ', and ' . CountFormatter::withNoun($more, 'more file', 'more files');
     }
 
     private static function issue(string $key, string $title, string $what, string $why): HealthIssue

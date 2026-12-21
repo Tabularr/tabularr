@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Connections\Servarr\Updates;
 
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Services\ServarrSyncService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -54,10 +55,16 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         private readonly ServarrRefreshPassGuard $refreshPassGuard,
         private readonly ServarrSyncService      $titleReads,
         private readonly KeptFileRecords         $fileRecords,
+        /**
+         * The series and movies the run read for the titles whose files it renames. Optional for the tests that
+         * build the coordinator without one, and the container names it.
+         */
+        private readonly ?ServarrRunTitleReads   $runReads = null,
     ) {}
 
     public function beginRun(): void
     {
+        $this->runReads?->open();
         $this->servarrProcessor->beginRun();
         $this->fileRecords->beginRun();
     }
@@ -69,6 +76,8 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             $this->fileRecords->endRun();
         } catch (\Throwable $e) {
             $this->logger->error('endRun could not give renamed files their records again: ' . $e->getMessage(), LogCategory::forClass(self::class));
+        } finally {
+            $this->runReads?->close();
         }
     }
 
@@ -224,6 +233,10 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         // Lidarr is waited for only where a file of the album was renamed, whose records the album gets back.
         $waits = $reads !== null && $title !== '' && $this->fileRecords->waitsFor($title);
         $isAsked = $this->servarrProcessor->rescan($title !== '' ? $title : $path, $reads, $waits);
+        if ($title !== '') {
+            // A library scan gives renamed files new IDs, so the steps after it read the title again.
+            $this->runReads?->forgetTitle($title);
+        }
         if ($waits && $isAsked) {
             $this->fileRecords->settle($title);
         }

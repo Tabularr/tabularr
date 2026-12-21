@@ -677,9 +677,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- **Docs — The Staged Files page says that Emby on Windows lists a file that waits.** The page said that
-  Plex, Jellyfin, and Emby list no file that waits in Staged Files. Emby running on Windows lists such a file
-  after a library scan of its folder, while Emby on Linux, Plex, and Jellyfin list none.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -699,6 +696,13 @@ All notable changes to this project are documented here. The format follows
   anything of it is used. Install External Tools no longer has a time limit of 30 minutes, so the
   Speech Language Model, about 200 MB, also installs over a slow connection, and a download that
   stands still for a minute still ends.
+- **Deploy — The download of an update stops only when it stands still.** Install Update stopped
+  after an hour, so the Windows installer, the Mac disk image, or a Linux package that came over a
+  slow connection was never installed. A download now goes on as long as it moves, and one that
+  stands still for a minute stops with a sentence that says so, which the Last Update line on
+  Settings → Status shows. The next Install Update downloads the update again from its first byte.
+  On Linux, Tabularr waits for its updater as long as the updater says it is still at work, and
+  stops waiting after ten minutes in which the updater said nothing.
 - **Desktop — On a Mac, Tabularr comes back from an update the way it was.** Install Update always
   opened a window, also when you started it from another computer. Now a window opens only if one was
   open, the menu bar icon comes back alone if only it was there, and nothing shows if you had quit
@@ -1479,6 +1483,50 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **UI — Space works after a Ctrl+click.** After a Ctrl+click, a Cmd+click on a Mac, took the check
+  off a row or checked a folder, Space and Ctrl+Space checked no row, or the row of an earlier click.
+  They now act on the row clicked last, in every table and list whose rows are checked.
+- **Deploy — Deleting the data on Windows leaves no tool folder.** When the uninstaller deleted
+  Tabularr's data, it left the folders of the Dolby Vision tool, Tesseract and its language models,
+  and the Speech Language Model, a download Tabularr kept to go on with later, and the folder of
+  any tool a later version adds. It also left four entries of the runtime folder: the locks of the
+  folder counts, the records of the scans under way, the saved list of tasks, and the folder the
+  service and the tray icon pass an update through. It now deletes every tool, download, and runtime
+  file Tabularr put there, and still leaves a folder Tabularr did not install.
+- **Desktop — A second Install Update on a Mac installs nothing again.** Install Update chosen a
+  second time while the first ran installed the same version again once the first had finished,
+  which closed the window that had just opened again, and macOS could then ask whether to open
+  Tabularr. Now the second run says that the version is installed already.
+- **Settings — A tool download that stood still says so.** A download from Settings → Media Tools
+  that stood still for a minute said that the download server could not be reached, although it
+  had been reached.
+- **Library — A joined file keeps the details of the part Sonarr or Radarr listed.** Join Video Parts gave
+  the joined file the quality, languages, release group, and edition that Sonarr or Radarr had for the
+  first part, so where they listed another part, the joined file got new details read from its file
+  name. The joined file now keeps the details of whichever part they listed.
+- **UI — Reorder Files works for a series of more than about 500 files.** The dialog sent two values for
+  every file of the series, and a form keeps at most 1,000 values, so for a long series every button of
+  the dialog was refused. It now sends them in one request body that has no such limit.
+- **UI — The selection bar of Title Tags works on a full page of 500 links.** A connection's Imported list
+  sent two values for each checked link, so with every link of a 500 row page checked, Set Group,
+  Set Appearance, Archive, and Direction were refused. Each action now sends only the values it reads.
+- **UI — A tab whose live updates were down shows the new file names.** A tab that lost its
+  live connection while a rename, a move, or a task ran kept the files' old names, the task's queued and
+  running marks on its rows, and the folder totals as they were, until the page was loaded again, because
+  nothing replays what a tab missed. When the connection comes back, the table now reads its rows again,
+  the rows of a task that ended meanwhile show how it ended, and the folders ask for their totals again.
+  A page loaded while a task works also reads its rows once more as soon as its live updates open.
+- **Performance — A rename asks Sonarr and Radarr for each title twice.** A run that renamed files read
+  the series or the movie of each title four times, to keep the files' details, for the library scan,
+  to give the details back, and to read the title into the library. It now reads it once before the files
+  move and once after the library scan.
+- **Tasks — Emby on Windows lists no file that waits in Staged Files.** Emby running on Windows reads a
+  file whose name starts with a dot like any other, so after a library scan of a title's folder it listed a
+  file that waited in Staged Files, or one that waited while files traded names, as an episode or a movie
+  of its own. Tabularr now puts an empty file named `.ignore` into each folder it makes for a file that
+  waits, before the file goes in, which keeps Emby out of the folder, and takes it away with the folder.
+  It does so on every system, because the computer Emby runs on counts, not the one Tabularr runs on. A
+  folder that already holds a file that waits gets its `.ignore` file when Tabularr starts after the update.
 - **Tasks — A run of Edit Subtitle Tracks in Staged Files names the video of its copy.** The Task Dashboard,
   the task monitor, the task chips, and a chat notification named the copy by the path it waits under, such as
   `.tmp/.Show - S01E08.101188f8.mkv`, and now say "Show - S01E08.mkv in Staged Files". A task event's webhook

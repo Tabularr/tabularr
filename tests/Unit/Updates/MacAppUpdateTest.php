@@ -104,6 +104,40 @@ final class MacAppUpdateTest extends TestCase
         );
     }
 
+    /**
+     * The app in its place is replaced while the old server still runs, so a second Install Update
+     * that this server runs then must see the new app's version rather than its own.
+     */
+    public function testTheVersionIsTheOneOfTheAppInItsPlace(): void
+    {
+        file_put_contents($this->app . '/Contents/Info.plist', <<<'PLIST'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <plist version="1.0">
+            <dict>
+                <key>CFBundleIdentifier</key>
+                <string>com.tabularr.tabularr</string>
+                <key>CFBundleShortVersionString</key>
+                <string>0.2.0</string>
+                <key>CFBundleVersion</key>
+                <string>26377</string>
+            </dict>
+            </plist>
+            PLIST);
+
+        self::assertSame('0.2.0.26377', $this->update()->appVersion());
+    }
+
+    public function testAnAppWhoseVersionCannotBeReadHasNone(): void
+    {
+        self::assertNull($this->update()->appVersion(), 'no Info.plist');
+
+        file_put_contents($this->app . '/Contents/Info.plist', "bplist00\x01\x02");
+        self::assertNull($this->update()->appVersion(), 'a binary property list');
+
+        file_put_contents($this->program . '/app-location', '');
+        self::assertNull($this->update()->appVersion(), 'no app');
+    }
+
     private function update(bool $macApp = true): MacAppUpdate
     {
         return new MacAppUpdate($this->program, $macApp, $this->root . '/vol');

@@ -18,7 +18,7 @@ Use it when your library holds the extra files a release came with, such as a `D
 
 A release often brings more than its video: notes, links to the site it came from, `.exe` and `.lnk` files that are never safe to open, `.sfv`, `.md5`, and `.par2` files that check or repair a download, and a short sample of the video. Nothing that plays your library reads them. The task moves them to the trash, where they wait until the trash is emptied and can be restored.
 
-It never moves a file that Plex, Jellyfin, Emby, Kodi, Sonarr, Radarr, Lidarr, or Bazarr reads: an NFO file, a subtitle, a picture, an audio file such as a theme song, a disc image, a playlist, a cue sheet, or a `.plexmatch` file. It leaves a file named after a video or an audio file beside it too, because Plex and Jellyfin read a track's lyrics from a `.txt` of the track's name.
+It never moves a file that Plex, Jellyfin, Emby, Kodi, Sonarr, Radarr, Lidarr, or Bazarr reads: an NFO file, a subtitle, a picture, an audio file such as a theme song, a disc image, a playlist, a cue sheet, or a `.plexmatch`, `.plexignore`, or `.ignore` file. It leaves a file named after a video or an audio file beside it too, because Plex and Jellyfin read a track's lyrics from a `.txt` of the track's name.
 
 <!-- fold What is a sample? -->
 A sample is a minute or two cut from a release's video, so you can check its picture before you download the whole thing. Its name usually ends with the word `sample`, or it sits in a folder named `Sample`. Sonarr and Radarr do not import it, and Plex and Jellyfin do not show it, so once the release is in your library it is only taking space.

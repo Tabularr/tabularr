@@ -13,6 +13,7 @@ use App\Connections\Servarr\FileRecords\DroppedFileRecord;
 use App\Connections\Servarr\FileRecords\FileRecordPlan;
 use App\Connections\Servarr\FileRecords\FileRecordPlanner;
 use App\Connections\Servarr\Models\ServarrContext;
+use App\Connections\Servarr\Resolution\ServarrRunTitleReads;
 use App\Connections\Servarr\Resolution\ServarrTitleResolver;
 use App\Connections\Servarr\Updates\ServarrCommandProcessor;
 use App\Core\Logging\LogCategory;
@@ -65,6 +66,12 @@ final class ServarrFileRecords implements MediaManagerFileRecords
          * tests that build the service without one, and the container names it.
          */
         private readonly ?ConnectionRunWatch $runWatch = null,
+        /**
+         * Keeps the series or the movie read before the files move for the library scan, and the one read after
+         * it for the read into the library. Optional for the tests that build the service without one, and the
+         * container names it.
+         */
+        private readonly ?ServarrRunTitleReads $runReads = null,
     ) {}
 
     public function types(): array
@@ -85,7 +92,8 @@ final class ServarrFileRecords implements MediaManagerFileRecords
 
     public function putBack(string $titlePath, array $files): Result
     {
-        $title = $this->titleAt($titlePath);
+        // The library scan gave the renamed files new IDs, and Radarr names the file it shows by its ID.
+        $title = $this->titleAt($titlePath, again: true);
         if ($title->isNoOp()) {
             return Result::successWithArray([], 'The media manager holds no such title any more.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
@@ -247,11 +255,14 @@ final class ServarrFileRecords implements MediaManagerFileRecords
      *
      * @return Result<array{context: ServarrContext, id: int, item: array<string, mixed>}>
      */
-    private function titleAt(string $titlePath): Result
+    private function titleAt(string $titlePath, bool $again = false): Result
     {
         $context = $this->contexts->create($titlePath);
         if ($context === null) {
             return self::none($titlePath);
+        }
+        if ($again) {
+            $this->runReads?->forget($context, $titlePath);
         }
         if ($this->runWatch?->mayAsk($context->getConnectionKey(), basename($titlePath)) === false) {
             $why = rtrim($this->runWatch->briefly($context->getConnectionKey()), '.');
@@ -275,6 +286,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
             }
             $item = $read->getValue();
             $id = Cast::toInt($item['id'] ?? 0);
+            $this->runReads?->remember($context, $titlePath, $item);
         }
 
         return $id < 1 ? self::none($titlePath)

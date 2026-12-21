@@ -36,6 +36,12 @@ class ServarrTitleResolver
         private readonly TitlePathResolver $titlePaths,
         private readonly ResultHandler $resultHandler,
         private readonly ServarrTitleHolder $holder,
+        /**
+         * What the open run read for the titles whose files it renames, which a library scan of such a
+         * title takes rather than asking again. Optional for the tests that build the resolver without
+         * one, and the container names it.
+         */
+        private readonly ?ServarrRunTitleReads $runReads = null,
     ) {}
 
     /**
@@ -56,6 +62,11 @@ class ServarrTitleResolver
             $titlePath = $path;
         }
         $context = $context->withTitlePath($titlePath);
+        // The run that renames the title's files read the item a moment ago and found it held here.
+        $kept = $this->runReads?->recall($context, $titlePath);
+        if ($kept !== null) {
+            return Result::successWithArray($kept, 'The run read the item already.', LogLevel::Debug);
+        }
 
         $connectionId = $context->getDbId();
         if ($connectionId !== null && $connectionId > 0) {

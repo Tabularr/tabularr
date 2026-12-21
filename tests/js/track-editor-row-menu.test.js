@@ -55,6 +55,14 @@ describe('opening', () => {
         expect(document.activeElement).toBe(menu().querySelector('[data-et-like="0"]'));
     });
 
+    it('says Cmd+click on a Mac, where a click with Ctrl held is a right-click', () => {
+        document.documentElement.dataset.commandKey = 'Cmd';
+        press(button('a2'));
+        delete document.documentElement.dataset.commandKey;
+
+        expect(menu().querySelector('.callout--guide').textContent).toBe('Replaces the selection. Cmd+click adds to it.');
+    });
+
     it('closes from its own button and from a press outside', () => {
         press(button('a2'));
         press(button('a2'));

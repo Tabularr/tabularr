@@ -236,6 +236,19 @@ final class SignAppScriptTest extends TestCase
         self::assertStringContainsString('this script runs on the Linux build rig', $process->getErrorOutput());
     }
 
+    /** Each step is its own run, so one given with another signs nothing, and one alone says nothing about it. */
+    public function testTwoStepsAtOnceSignNothing(): void
+    {
+        $process = $this->runScript(['--app', $this->root . '/x.app.tar.gz', '--image', $this->root . '/x.dmg'], []);
+
+        self::assertSame(1, $process->getExitCode());
+        self::assertStringContainsString('--app, --image and --server are separate steps, so give one', $process->getErrorOutput());
+        self::assertSame([], $this->recordedCalls());
+
+        $alone = $this->runScript(['--app', $this->root . '/x.app.tar.gz'], []);
+        self::assertStringNotContainsString('syntax error', $alone->getErrorOutput());
+    }
+
     public function testTheImageIsSignedNotarizedAndStapled(): void
     {
         file_put_contents($this->native('Tabularr-0.1.0.10500-beta.dmg'), 'image');
