@@ -25,6 +25,14 @@ const _fallback = {
      */
     previewFormats: {image: [], video: [], audio: [], text: []},
     /**
+     * The containers Edit Tracks writes again whole with ffmpeg, as
+     * `App\MediaProcessing\Formats\VideoContainers::editedByFfmpeg()` states them on the page. Such a
+     * video needs a Default track of each kind it keeps.
+     *
+     * @type {string[]}
+     */
+    editedByFfmpeg: [],
+    /**
      * The metadata sources this install can reach, as the server states them in
      * App\Config\Registry\ProviderAvailability. The scan menus filter their
      * provider entries on it.

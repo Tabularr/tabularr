@@ -370,6 +370,13 @@ final class TrackEditApplierTest extends TestCase
         self::assertSame(TrackEditApplier::MODE_FFMPEG, $this->applier()->decideMode('m4v', $this->entry($specs), $this->sourceRecord()), 'a title');
     }
 
+    /** A MOV is of the MP4 family, but Edit Tracks does not write one, because its muxer drops most languages. */
+    public function testAMovIsSkippedThoughItIsOfTheMp4Family(): void
+    {
+        $entry = $this->entry([$this->spec(0, StreamKind::Video, ['title_policy' => 'leave'])]);
+        self::assertSame(TrackEditApplier::MODE_SKIP, $this->applier()->decideMode('mov', $entry, $this->sourceRecord()));
+    }
+
     /** An MP4 is rewritten whole, so a plan that changes nothing is not written at all. */
     public function testAConformingMp4IsNoChange(): void
     {

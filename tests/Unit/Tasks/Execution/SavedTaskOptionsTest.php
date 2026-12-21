@@ -10,8 +10,12 @@ use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Jobs\TaskJob;
+use App\Tasks\User\Subtitles\CleanSubtitleFiles;
+use App\Tasks\User\Subtitles\ConvertSubtitles;
+use App\Tasks\User\Subtitles\EmbedSubtitles;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\StubsTaskRegistry;
+use Tests\Support\Tasks\TaskKeys;
 
 /**
  * Mirrors: src/Tasks/Execution/SavedTaskOptions.php
@@ -56,6 +60,40 @@ final class SavedTaskOptionsTest extends TestCase
         self::assertSame(['include_extensions' => ['vtt']], SavedTaskOptions::forRun($fix, ['include_extensions' => ['vtt']], 0));
         self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::forRun($fix, ['include_extensions' => ['srt']], TaskOptionHistory::VERSION), 'A set saved since the change keeps srt alone.');
         self::assertSame(['include_extensions' => ['srt']], SavedTaskOptions::asRan($fix, ['include_extensions' => ['srt']]), 'A run that started keeps what it ran with.');
+    }
+
+    /**
+     * Clean Subtitle Files and Convert Subtitle Files took SSA into their Required Extensions default
+     * in version 2, and Embed Subtitles took M4V. A set saved in version 1 that holds the old default takes the new one, and a set saved
+     * since keeps what it holds.
+     *
+     * @return iterable<string, array{class-string, list<string>, string}>
+     */
+    public static function widenedDefaults(): iterable
+    {
+        yield 'Convert Subtitle Files' => [ConvertSubtitles::class, ['srt', 'ass', 'vtt'], 'ssa'];
+        yield 'Clean Subtitle Files' => [CleanSubtitleFiles::class, ['srt', 'ass'], 'ssa'];
+        yield 'Embed Subtitles' => [EmbedSubtitles::class, ['mkv', 'mp4'], 'm4v'];
+    }
+
+    /**
+     * @param class-string $class
+     * @param list<string> $old
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('widenedDefaults')]
+    public function testASavedSetHoldingTheOldDefaultExtensionsTakesTheWidenedOne(string $class, array $old, string $added): void
+    {
+        $task = new TaskRegistry()->get(TaskKeys::of($class));
+        self::assertNotNull($task);
+
+        self::assertSame([], SavedTaskOptions::forRun($task, ['include_extensions' => $old], 1));
+        self::assertSame(['include_extensions' => [$old[0]]], SavedTaskOptions::forRun($task, ['include_extensions' => [$old[0]]], 1), 'A list a person changed stays.');
+        self::assertSame(['include_extensions' => $old], SavedTaskOptions::forRun($task, ['include_extensions' => $old], TaskOptionHistory::VERSION), 'A set saved since keeps what it holds.');
+        $default = $task->getDefaultOptions()['include_extensions'] ?? null;
+        self::assertIsArray($default);
+        foreach ([...$old, $added] as $extension) {
+            self::assertContains($extension, $default, 'The default holds the old list and the added extension.');
+        }
     }
 
     /** The earlier default belongs to Fix Subtitle Files, so another task's saved srt alone is kept. */
