@@ -25,13 +25,13 @@ const _fallback = {
      */
     previewFormats: {image: [], video: [], audio: [], text: []},
     /**
-     * The containers of the MP4 family, as `App\MediaProcessing\Formats\VideoContainers::MP4_FAMILY`
-     * states them on the page. Edit Tracks writes a video of this family again whole, and such a video
-     * needs a Default track of each kind it keeps.
+     * The containers Edit Tracks writes again whole with ffmpeg, as
+     * `App\MediaProcessing\Formats\VideoContainers::editedByFfmpeg()` states them on the page. Such a
+     * video needs a Default track of each kind it keeps.
      *
      * @type {string[]}
      */
-    mp4Family: [],
+    editedByFfmpeg: [],
     /**
      * The metadata sources this install can reach, as the server states them in
      * App\Config\Registry\ProviderAvailability. The scan menus filter their

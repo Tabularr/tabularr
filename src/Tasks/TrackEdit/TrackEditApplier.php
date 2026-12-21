@@ -207,10 +207,10 @@ final class TrackEditApplier
      */
     public function decideMode(string $container, TrackEditEntry $entry, MediaInfoRecord $record): string
     {
-        $isMp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, $container);
-        if (!$isMp4 && $container !== 'mkv') {
+        if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
             return self::MODE_SKIP;
         }
+        $isMp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, $container);
 
         return match ($this->change($entry, $this->sourceTracks($record, $container))) {
             null => self::MODE_NOCHANGE,

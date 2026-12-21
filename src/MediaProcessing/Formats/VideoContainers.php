@@ -22,12 +22,14 @@ final class VideoContainers
 {
     /**
      * Edit Tracks sets a track's language, name, and flags: mkvpropedit for MKV, and an ffmpeg
-     * stream copy that writes the name as `handler_name` for MP4, M4V, and MOV, each with its own
-     * muxer as {@see MP4_FAMILY} says. AVI keeps no language or default flag.
+     * stream copy that writes the name as `handler_name` for MP4 and M4V. ffmpeg's MOV muxer keeps a
+     * track's name and Default flag too, but it keeps only the languages of QuickTime's own table,
+     * written by that table's codes, and no Commentary flag, so Edit Tracks does not offer MOV. AVI
+     * keeps no language or default flag.
      *
      * @var list<string>
      */
-    public const array EDIT_TRACKS = ['mkv', 'mp4', 'm4v', 'mov'];
+    public const array EDIT_TRACKS = ['mkv', 'mp4', 'm4v'];
 
     /**
      * A task that removes, cleans, fixes, or converts a track rewrites the file: mkvmerge for MKV,
@@ -58,11 +60,23 @@ final class VideoContainers
      * The MP4 family, which ffmpeg writes with one muxer code and MediaInfo reads with one parser:
      * a track's language is kept as three letters, a stream copy keeps a Default track of each
      * kind, and a track's name is its `handler_name`. A MOV is written by the `mov` muxer and an MP4
-     * or an M4V by the `mp4` one, as {@see \App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat::ffmpegMuxer()} says.
+     * or an M4V by the `mp4` one, as {@see \App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat::ffmpegMuxer()} says,
+     * and the `mov` muxer keeps fewer languages and flags, as {@see EDIT_TRACKS} says.
      *
      * @var list<string>
      */
     public const array MP4_FAMILY = ['mp4', 'm4v', 'mov'];
+
+    /**
+     * The containers Edit Tracks writes again whole with ffmpeg for any edit, which the browser's
+     * Edit Tracks reads from the page: the MP4 family it offers.
+     *
+     * @return list<string>
+     */
+    public static function editedByFfmpeg(): array
+    {
+        return array_values(array_intersect(self::EDIT_TRACKS, self::MP4_FAMILY));
+    }
 
     /**
      * Extract Subtitles reads an embedded track out with mkvextract, which reads Matroska only.

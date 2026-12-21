@@ -121,7 +121,7 @@ final class TrackPresetResultServiceTest extends TestCase
     {
         $this->file('D:/media/a.flac');
 
-        self::assertSame(NameMark::fromStars('*Edit Tracks* changes MKV, MP4, M4V, and MOV files only.'), $this->service()->result(['version' => 2], 5)->getMessage());
+        self::assertSame(NameMark::fromStars('*Edit Tracks* changes MKV, MP4, and M4V files only.'), $this->service()->result(['version' => 2], 5)->getMessage());
     }
 
     public function testAFileWithNoMediaInfoIsReported(): void

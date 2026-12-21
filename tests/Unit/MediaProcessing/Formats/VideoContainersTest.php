@@ -29,14 +29,14 @@ final class VideoContainersTest extends TestCase
     {
         self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, '.MKV'));
         self::assertTrue(VideoContainers::has(VideoContainers::REWRITE_TRACKS, 'mov'));
-        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'avi'));
+        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
         self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
         self::assertFalse(VideoContainers::has(VideoContainers::PREVIEW, ''));
     }
 
     public function testEachRefusalNamesItsList(): void
     {
-        self::assertSame('MKV, MP4, M4V, and MOV', VideoContainers::named(VideoContainers::EDIT_TRACKS));
+        self::assertSame('MKV, MP4, and M4V', VideoContainers::named(VideoContainers::EDIT_TRACKS));
         self::assertStringContainsString(VideoContainers::named(VideoContainers::EDIT_TRACKS), SubtitleApplyGates::TRACK_EDIT_CONTAINER);
         self::assertStringContainsString(str_replace(', and ', ', or ', VideoContainers::named(VideoContainers::REWRITE_TRACKS)), SubtitleActionRules::CONTAINER_NOT_REWRITABLE);
         self::assertStringContainsString(str_replace(' and ', ' or ', VideoContainers::named(VideoContainers::EMBED_INTO)), SubtitleActionRules::EMBED_CONTAINER);
@@ -74,29 +74,31 @@ final class VideoContainersTest extends TestCase
     }
 
     /**
-     * Embed Subtitles takes an M4V and Edit Tracks a MOV, each checked with FFmpeg and read back with
-     * MediaInfo on a lab guest. A MOV stays out of Embed Subtitles, because FFmpeg warns that
-     * QuickTime may not play a MOV with an embedded subtitle.
+     * Embed Subtitles takes an M4V, checked with FFmpeg and read back with MediaInfo on a lab guest. A
+     * MOV stays out of Embed Subtitles, because FFmpeg warns that QuickTime may not play a MOV with an
+     * embedded subtitle, and out of Edit Tracks, because FFmpeg's MOV muxer drops most languages and
+     * the Commentary flag.
      */
-    public function testEmbedTakesAnM4vAndEditTracksAMov(): void
+    public function testEmbedTakesAnM4vAndNeitherTakesAMov(): void
     {
         self::assertTrue(VideoContainers::has(VideoContainers::EMBED_INTO, 'm4v'));
         self::assertFalse(VideoContainers::has(VideoContainers::EMBED_INTO, 'mov'));
-        self::assertTrue(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
+        self::assertFalse(VideoContainers::has(VideoContainers::EDIT_TRACKS, 'mov'));
+        self::assertSame(['mp4', 'm4v'], VideoContainers::editedByFfmpeg());
         self::assertSame([], array_diff(VideoContainers::EDIT_TRACKS, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Edit Tracks writes a container mkvpropedit or the MP4 family muxers write.');
         self::assertSame([], array_diff(VideoContainers::EMBED_INTO, ['mkv', ...VideoContainers::MP4_FAMILY]), 'Embed Subtitles writes a container mkvmerge or the MP4 family muxers write.');
     }
 
-    /** The browser's Edit Tracks reads the MP4 family the page writes, and the JavaScript tests run on it. */
-    public function testTheBrowserReadsTheMp4FamilyFromThePage(): void
+    /** The browser's Edit Tracks reads the containers it writes with ffmpeg from the page, and the JavaScript tests run on them. */
+    public function testTheBrowserReadsTheContainersEditedByFfmpegFromThePage(): void
     {
         $root = dirname(__DIR__, 4);
-        $fixture = (string) file_get_contents($root . '/tests/Fixtures/mp4-family.json');
-        self::assertSame(VideoContainers::MP4_FAMILY, json_decode($fixture, true));
-        self::assertStringContainsString('VideoContainers::MP4_FAMILY', (string) file_get_contents($root . '/src/Web/Views/layout.php'));
+        $fixture = (string) file_get_contents($root . '/tests/Fixtures/edited-by-ffmpeg.json');
+        self::assertSame(VideoContainers::editedByFfmpeg(), json_decode($fixture, true));
+        self::assertStringContainsString('VideoContainers::editedByFfmpeg()', (string) file_get_contents($root . '/src/Web/Views/layout.php'));
         foreach (['track-editor.js', 'track-editor-modified.js'] as $module) {
             $source = (string) file_get_contents($root . '/web/assets/js/app/' . $module);
-            self::assertStringContainsString('appState.mp4Family', $source, $module);
+            self::assertStringContainsString('appState.editedByFfmpeg', $source, $module);
             self::assertSame(0, preg_match('/\["mp4", "m4v"/', $source), $module . ' lists the MP4 family itself.');
         }
     }

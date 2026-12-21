@@ -370,12 +370,11 @@ final class TrackEditApplierTest extends TestCase
         self::assertSame(TrackEditApplier::MODE_FFMPEG, $this->applier()->decideMode('m4v', $this->entry($specs), $this->sourceRecord()), 'a title');
     }
 
-    /** A MOV is of the MP4 family, so a change goes to ffmpeg and a plan that changes nothing is not written. */
-    public function testAMovIsEditedAsTheMp4FamilyIs(): void
+    /** A MOV is of the MP4 family, but Edit Tracks does not write one, because its muxer drops most languages. */
+    public function testAMovIsSkippedThoughItIsOfTheMp4Family(): void
     {
         $entry = $this->entry([$this->spec(0, StreamKind::Video, ['title_policy' => 'leave'])]);
-        self::assertSame(TrackEditApplier::MODE_FFMPEG, $this->applier()->decideMode('mov', $entry, $this->sourceRecord()));
-        self::assertSame(TrackEditApplier::MODE_NOCHANGE, $this->applier()->decideMode('mov', $this->entry($this->conformingSpecs('en')), $this->sourceRecord()));
+        self::assertSame(TrackEditApplier::MODE_SKIP, $this->applier()->decideMode('mov', $entry, $this->sourceRecord()));
     }
 
     /** An MP4 is rewritten whole, so a plan that changes nothing is not written at all. */
@@ -661,7 +660,7 @@ final class TrackEditApplierTest extends TestCase
         self::assertTrue($result->isSuccess());
         self::assertSame(\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, $result->getValue());
         self::assertStringContainsString('Convert Unsupported Videos to MKV', $result->getMessage());
-        $this->assertNormalResult($result, NameMark::fromStars('An MP4, M4V, or MOV video cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'));
+        $this->assertNormalResult($result, NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'));
     }
 
     public function testReorderedMp4PlanPassesDefaultsInOutputOrder(): void

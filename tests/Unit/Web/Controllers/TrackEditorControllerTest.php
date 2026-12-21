@@ -252,7 +252,7 @@ final class TrackEditorControllerTest extends TestCase
 
         $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan]));
         self::assertSame(400, $response->getStatusCode());
-        self::assertStringContainsString(NameMark::fromStars('An MP4, M4V, or MOV video cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $response->getBody());
+        self::assertStringContainsString(NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $response->getBody());
 
         $response = $this->controller->editTracksLaunch(new Request('POST', '/', body: ['plan' => $plan, 'convert_to_mkv' => true]));
         self::assertSame(200, $response->getStatusCode());

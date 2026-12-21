@@ -227,7 +227,7 @@ function clientIssuesForFile(file) {
     }
     const missing = missingMp4Default(file);
     if (missing !== "" && !convertsUnsupported()) {
-        issues.push({...localSafetyIssue(id, "mp4_defaults_cleared", `An MP4, M4V, or MOV video cannot hold this edit, because it needs a Default ${missing} track. Turn on ${CONVERT_LABEL} to edit it.`),
+        issues.push({...localSafetyIssue(id, "mp4_defaults_cleared", `An MP4 cannot hold this edit, because it needs a Default ${missing} track. Turn on ${CONVERT_LABEL} to edit it.`),
             severity: "warning", blocking: "none"});
     }
     return issues;
@@ -240,7 +240,7 @@ function clientIssuesForFile(file) {
  * @returns {string}
  */
 function missingMp4Default(file) {
-    if (!appState.mp4Family.includes(file.container)) {
+    if (!appState.editedByFfmpeg.includes(file.container)) {
         return "";
     }
     const kinds = new Map();

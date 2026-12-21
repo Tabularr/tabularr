@@ -17,7 +17,7 @@ final class Mp4TrackDefaults
     {
         $kind = self::refusedKind($container, $streams);
 
-        return $kind === null ? null : sprintf(NameMark::fromStars('An MP4, M4V, or MOV video cannot hold this edit, because it needs a *Default* %s track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $kind);
+        return $kind === null ? null : sprintf(NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* %s track. Turn on *Convert Unsupported Videos to MKV* to edit it.'), $kind);
     }
 
     /**

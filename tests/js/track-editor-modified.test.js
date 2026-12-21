@@ -418,7 +418,6 @@ describe("the edits that write a new video", () => {
         ["mp4", "a title", retitle, true],
         ["m4v", "a removed track", remove, true],
         ["mp4", "nothing", nothing, false],
-        ["mov", "a title", retitle, true],
     ])("%s, %s", (container, name, edit, expected) => {
         expect(after(container, edit)).toBe(expected);
     });

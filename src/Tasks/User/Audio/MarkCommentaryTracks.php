@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Audio;
 
-use App\Tasks\Execution\TaskOptionHistory;
 use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
@@ -76,7 +75,7 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
     triggerable  : Triggerable::Yes,
     keepsNoCopy  : true,
     fileHistoryRestores: true,
-    description  : 'The commentary flag is set on audio tracks whose title says they are a commentary, so a player never picks one as the main audio, in MKV, MP4, M4V, and MOV files.',
+    description  : 'The commentary flag is set on audio tracks whose title says they are a commentary, so a player never picks one as the main audio, in MKV, MP4, and M4V files.',
     icon         : 'fa-microphone-lines',
     category     : 'audio',
     changeVerb   : 'marked',
@@ -102,16 +101,9 @@ use App\Tasks\TrackEdit\TrackSnapshotService;
     ],
     mutatesFiles : true,
     leavesDiscTreesWhole: true,
-    // Required Extensions was MKV, MP4, and M4V before version 2, when MOV joined the containers
-    // Edit Tracks writes. A preset or schedule saved before then holds that list because the Run
-    // Task panel saves every value it shows, so it takes MOV too, while one that holds any other
-    // list keeps it.
-    sharedOptionEarlierDefaults: [
-        'include_extensions' => [['version' => 2, 'value' => ['mkv', 'mp4', 'm4v'], 'saved' => TaskOptionHistory::FOLLOW]],
-    ],
     toolsFor: [
         'An MKV' => [ExternalTool::MkvPropEdit],
-        'An MP4, M4V, or MOV' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
+        'An MP4 or M4V' => [ExternalTool::Ffmpeg, ExternalTool::MediaInfo],
         ToolFiles::UNREAD => [ExternalTool::MediaInfo],
         ToolFiles::NO_MEDIAINFO_TRACKS => [ExternalTool::Ffprobe],
     ],
@@ -133,7 +125,7 @@ class MarkCommentaryTracks extends AbstractBatchProcessor
     private const string NEGATION = '/\b(no|without|sans|ohne|sin|senza|zonder|bez|non)\s*[-:]?\s*$/iu';
 
     #[SkipReason(when: 'The file is not an MKV, an MP4, or an M4V, which are the containers that hold a commentary flag Tabularr can write.', blocked: true)]
-    private const string OTHER_CONTAINER = 'Commentary flags are set in MKV, MP4, M4V, and MOV files only. Convert this video to MKV first';
+    private const string OTHER_CONTAINER = 'Commentary flags are set in MKV, MP4, and M4V files only. Convert this video to MKV first';
 
     #[SkipReason(when: 'No track the run looks at has a title that holds a word of *Words That Name a Commentary*.')]
     private const string NO_COMMENTARY_TITLE = 'No track title names a commentary';

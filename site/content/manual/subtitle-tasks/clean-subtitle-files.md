@@ -1,6 +1,6 @@
 ---
 title: Clean Subtitle Files
-description: Clean Subtitle Files removes the advertisements and credits that subtitle sites and fan groups add to the SRT and ASS files beside your videos, and repairs broken characters, music notes, and stray numbers in the text.
+description: Clean Subtitle Files removes the advertisements and credits that subtitle sites and fan groups add to the SRT, ASS, and SSA files beside your videos, and repairs broken characters, music notes, and stray numbers in the text.
 order: 3
 covers:
   - task:4b48ea81
@@ -92,7 +92,7 @@ A dry run shows what a real run would remove, as "Would remove 2 ad cues", and c
 
 <!-- task:needs 4b48ea81 -->
 
-The cleaner is part of Tabularr and needs no tool. It reads SRT and ASS. In an ASS file it ignores the `{…}` style tags while it scores a cue, and it writes the file back as ASS, with each note line such as `; Timed by` still before the event it stood before. An SRT cue's position after its times, such as `X1:100 X2:500 Y1:10 Y2:40`, stays too.
+The cleaner is part of Tabularr and needs no tool. It reads SRT, ASS, and SSA. In an ASS or SSA file it ignores the `{…}` style tags while it scores a cue, and it writes the file back in its own format, with each note line such as `; Timed by` still before the event it stood before. An SRT cue's position after its times, such as `X1:100 X2:500 Y1:10 Y2:40`, stays too.
 
 A Sonarr, Radarr, or Bazarr trigger names the video it imported, so the task cleans the subtitles beside it, such as `Show - S01E01.en.srt` beside `Show - S01E01.mkv`. An import of a whole season starts many runs at once, and they run side by side. [Bazarr](/guides/connections/bazarr) covers the trigger that runs after each subtitle download.
 

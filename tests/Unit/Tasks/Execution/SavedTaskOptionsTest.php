@@ -10,15 +10,9 @@ use App\Tasks\Execution\SavedTaskOptions;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRegistry;
 use Tests\Support\Tasks\TaskKeys;
-use App\Tasks\User\Audio\MarkCommentaryTracks;
-use App\Tasks\User\Audio\SetUndeterminedAudioLanguages;
-use App\Tasks\User\Convert\EditTracks;
-use App\Tasks\User\Convert\NameTracksFromMediaInfo;
-use App\Tasks\User\Convert\SetFileTitlesFromMediaTitles;
 use App\Tasks\User\Subtitles\CleanSubtitleFiles;
 use App\Tasks\User\Subtitles\ConvertSubtitles;
 use App\Tasks\User\Subtitles\EmbedSubtitles;
-use App\Tasks\User\Subtitles\SetLanguagesOfUndeterminedSubtitleTracks;
 use App\Tasks\Jobs\TaskJob;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Tasks\StubsTaskRegistry;
@@ -70,8 +64,7 @@ final class SavedTaskOptionsTest extends TestCase
 
     /**
      * Clean Subtitle Files and Convert Subtitle Files took SSA into their Required Extensions default
-     * in version 2, Embed Subtitles took M4V, and Edit Tracks and the tasks that write through it took
-     * MOV. A set saved in version 1 that holds the old default takes the new one, and a set saved
+     * in version 2, and Embed Subtitles took M4V. A set saved in version 1 that holds the old default takes the new one, and a set saved
      * since keeps what it holds.
      *
      * @return iterable<string, array{class-string, list<string>, string}>
@@ -81,12 +74,6 @@ final class SavedTaskOptionsTest extends TestCase
         yield 'Convert Subtitle Files' => [ConvertSubtitles::class, ['srt', 'ass', 'vtt'], 'ssa'];
         yield 'Clean Subtitle Files' => [CleanSubtitleFiles::class, ['srt', 'ass'], 'ssa'];
         yield 'Embed Subtitles' => [EmbedSubtitles::class, ['mkv', 'mp4'], 'm4v'];
-        yield 'Edit Tracks' => [EditTracks::class, ['mkv', 'mp4', 'm4v'], 'mov'];
-        yield 'Mark Commentary Tracks' => [MarkCommentaryTracks::class, ['mkv', 'mp4', 'm4v'], 'mov'];
-        yield 'Set Undetermined Audio Languages' => [SetUndeterminedAudioLanguages::class, ['mkv', 'mp4', 'm4v'], 'mov'];
-        yield 'Name Tracks from MediaInfo' => [NameTracksFromMediaInfo::class, ['mkv', 'mp4', 'm4v'], 'mov'];
-        yield 'Set File Titles from Media Titles' => [SetFileTitlesFromMediaTitles::class, ['mkv', 'mp4', 'm4v'], 'mov'];
-        yield 'Set Languages of Undetermined Subtitle Tracks' => [SetLanguagesOfUndeterminedSubtitleTracks::class, ['mkv', 'mp4', 'm4v'], 'mov'];
     }
 
     /**

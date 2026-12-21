@@ -48,9 +48,8 @@ final class TrackEditConversionTest extends TestCase
      *
      * @param list<string> $listed
      */
-    #[TestWith([['mkv', 'mp4', 'm4v', 'mov'], true])]
-    #[TestWith([['.M4V', 'mov', 'mkv', 'MP4', 'mp4'], true])]
-    #[TestWith([['mkv', 'mp4', 'm4v'], false])]
+    #[TestWith([['mkv', 'mp4', 'm4v'], true])]
+    #[TestWith([['.M4V', 'mkv', 'mp4', 'mp4'], true])]
     #[TestWith([['mkv', 'mp4'], false])]
     #[TestWith([['mkv', 'mp4', 'm4v', 'mp3'], false])]
     #[TestWith([['mkv'], false])]

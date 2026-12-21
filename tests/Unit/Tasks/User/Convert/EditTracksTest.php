@@ -356,7 +356,7 @@ final class EditTracksTest extends TestCase
      */
     #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Audio, 'No audio track other than a commentary track matches ' . NameMark::OPEN . 'Tracks to Keep' . NameMark::CLOSE . ', and the preset skips such a file, because its ' . NameMark::OPEN . 'If None Match' . NameMark::CLOSE . ' setting is ' . NameMark::OPEN . 'Skip the File' . NameMark::CLOSE])]
     #[\PHPUnit\Framework\Attributes\TestWith(['file_skipped', StreamKind::Text, 'No subtitle track other than a commentary track matches ' . NameMark::OPEN . 'Tracks to Keep' . NameMark::CLOSE . ', and the preset skips such a file, because its ' . NameMark::OPEN . 'If None Match' . NameMark::CLOSE . ' setting is ' . NameMark::OPEN . 'Skip the File' . NameMark::CLOSE])]
-    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'An MP4, M4V, or MOV video cannot hold this edit, because it needs a ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' subtitle track. Turn on ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' to edit it'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['mp4_without_default', StreamKind::Text, 'An MP4 cannot hold this edit, because it needs a ' . NameMark::OPEN . 'Default' . NameMark::CLOSE . ' subtitle track. Turn on ' . NameMark::OPEN . 'Convert Unsupported Videos to MKV' . NameMark::CLOSE . ' to edit it'])]
     public function testAFileAPresetSkipsIsSkippedWithTheReason(string $code, StreamKind $kind, string $reason): void
     {
         $this->mediainfoService->method('getMediaInfo')->willReturn(Result::successWithObject($this->conformingRecord()));
@@ -836,7 +836,7 @@ final class EditTracksTest extends TestCase
     public function testTheOptionWidensTheTasksOwnExtensions(): void
     {
         $taken = null;
-        $this->runOptions->method('getIncludeExtensions')->willReturn(\App\MediaProcessing\Formats\VideoContainers::EDIT_TRACKS);
+        $this->runOptions->method('getIncludeExtensions')->willReturn(['mkv', 'mp4', 'm4v']);
         $this->runOptions->method('replaceIncludeExtensions')->willReturnCallback(static function (array $extensions) use (&$taken): void {
             $taken = $extensions;
         });
@@ -846,7 +846,7 @@ final class EditTracksTest extends TestCase
 
         $this->taskRunOptions->initialize([TrackEditConversion::OPTION => true]);
         self::assertTrue($this->task()->prepareDiscovery()->isSuccess());
-        self::assertContains('avi', (array) $taken);
+        self::assertContains('mov', (array) $taken);
         self::assertNotContains('mp3', (array) $taken);
     }
 }
