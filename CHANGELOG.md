@@ -378,8 +378,9 @@ All notable changes to this project are documented here. The format follows
   again and lists it as Damaged when its bytes changed while its size and modified time stayed the
   same, which a failing disk, a bad cable, or faulty memory does and a program's write almost never
   does. A file
-  a program changed, such as an upgrade by Sonarr or a task of Tabularr, is listed as Changed
-  without being read, and its row offers Record File Checksums to record it again. A renamed or
+  a program changed, such as an upgrade by Sonarr, is listed as Changed without being read, and its
+  row offers Record File Checksums to record it again. A file only a task of Tabularr rewrote since,
+  such as Remux, is left with "Rewritten by", the task, and the date, and counted apart. A renamed or
   moved file keeps its checksum. Read Speed Limit leaves a player its share of the disk, and Check
   Again After lets runs with a time limit work through a large library over several nights.
 - **Tasks — Four new tasks set the languages of undetermined subtitles and the titles of tracks and
@@ -677,6 +678,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A schedule whose time came in the 15 minutes before Tabularr started runs once the first
+  five minutes after the start have passed.** Before, a restart or an update just after a schedule's time,
+  such as a daily library scan's, started that task at once, in the minutes when the first pages load. The
+  Tasks page shows when the run starts.
+- **UI — Run Task labels Compress Update Backups, Save Watch History, and Export Table View as CSV
+  "Tabularr's files".** Its tooltip reads "Works on Tabularr's own files, such as its backups, and changes
+  no media file." Compress Update Backups was labeled Modifies, whose tooltip promised a way back through
+  the trash, an undo, or File History, which it does not keep, and the other two Adds files.
 - **Docs — The Autoscan exclude line on the Staged Files page also leaves out the folder that files wait in
   while they trade names.** The line is now `'/\.(tmp|trash|[0-9a-f]{8}\.trading-names)(/|$)'`. With the
   line before, `'/\.(tmp|trash)(/|$)'`, Autoscan still watched that folder, so replace the line in Autoscan's
@@ -1494,6 +1503,11 @@ All notable changes to this project are documented here. The format follows
   Rename of the stopped run still gives every file its old name back, also a subtitle the run renamed and
   did not write down before it stopped.
 
+- **Tasks — File History lists a run of a Metadata task once.** A run of Record File Checksums,
+  Add Release Group Tags, Write NFO Files, or another task that changed only the records about a
+  file showed two lines in the file's File History, the change, such as "Checksum recorded", and
+  "Changed" below it, both with the run's sentence, and its database kept a row for each. It now
+  keeps the change alone, with the run's sentence, which halves what such a run adds to the database.
 - **Tasks — A canceled run keeps the result of every file it finished.** A run that is canceled now
   shows each file it finished with that file's own result, the file it was working on as "Canceled
   while the run was working on it", and the files it never reached as "Not reached before the run was
@@ -1507,6 +1521,11 @@ All notable changes to this project are documented here. The format follows
   stopped unexpectedly. Its worker process is no longer running." and the files it never reached as
   skipped. It now reads "The task stopped when Tabularr was stopped. Run it again to finish it.", with
   those files "Not reached before the run was canceled".
+- **Backup — A backup from before an update that stayed uncompressed is compressed after the next
+  start.** A backup stayed a `.db` file until the next update or a Run Task when Compress Backups was
+  turned on after the update, the run was stopped, or the backup waited beside the database because the
+  backup folder could not take it then. Now Compress Update Backups starts by itself five minutes after
+  Tabularr starts while such a backup waits and Compress Backups is on.
 - **UI — Bulk Rename, Move to Folder, and Move to Trash of many files reach a reverse
   proxy's limit no more.** Their answers named every file they changed in a header, which grew with the
   files until a reverse proxy such as nginx refused the answer, and a Bulk Rename of 5,000 files passed the

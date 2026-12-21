@@ -133,8 +133,13 @@ A file's checksum is the one on its own `media_files` row, or else the newest on
 an earlier version of it with the same `media_item_id`, closed with a reason that says a newer
 version took its place, so a rename keeps the checksum and a change at the file's own path finds
 the checksum it is compared with. A task of Tabularr that rewrites a file gives it a new size and
-modified time, so Check Files Against Checksums lists it as Changed until Record File Checksums
-reads it again. Both tasks stage nothing, because neither writes a copy of a file, and the read
+modified time and no checksum. Check Files Against Checksums then walks back from the file's row
+to the row its checksum is on through `FileChecksumRepository::rewriteByTabularr()`, and when
+every step that changed the size or modified time is a task's event from the row it took to the
+row it made, while the file on the disk still has the newest row's size and time, it leaves the
+file with "Rewritten by", the newest such task, and its date, rather than listing it as Changed. A
+step a scan found that changed them is another program's write, so the file reads Changed. Record
+File Checksums records the file at its next run. Both tasks stage nothing, because neither writes a copy of a file, and the read
 asks the run's `TaskDeadline` between two pieces of 1 MiB, so Stop and the time limits end it.
 
 [Check Keyframe Gaps](../site/content/manual/check-tasks/check-keyframe-gaps.md) and Check Browser Stream Skips find keyframes with

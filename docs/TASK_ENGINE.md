@@ -2311,7 +2311,8 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 | `StoppedRenamesDuty` | Finish Stopped Renames | No, it reads only the database, and a video in a hidden folder is missing everywhere until the task gave it a name |
 | `ConnectionDataClearDuty` | Clear Connection Data | No, it finishes a person's removal of a connection, whose data the pages show until it ends |
 | `FinishMediaServerReadsDuty` | Finish Media Server Reads | Yes for a run of files alone, because the files a scan left waiting can be most of a library after its first scan and a restart finds every read that fell due while Tabularr was down; no for a series read, which falls due at the time a person's Set Episode Order set |
-| `SchedulingDuty` | A schedule's task | No, a schedule's time is a person's choice: a schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour, but one due after the runner started, or in the `SCHEDULE_MISSED_GRACE_SECONDS` before it, fifteen minutes, runs at once, so a restart just after a schedule's time starts its task in the first minutes |
+| `SchedulingDuty` | A schedule's task | Yes for a schedule whose time fell in the `SCHEDULE_MISSED_GRACE_SECONDS`, fifteen minutes, before the first runner of a new launch started, as after a restart or an update just past a daily scan's time, whose run is queued at once with what is left of the wait; no for one due after that start, which a person's schedule set, and for one that a recycle within the launch passed, which runs at once. A schedule missed while Tabularr was down waits `SCHEDULE_MISSED_CATCHUP_DELAY_SECONDS`, an hour |
+| `CompressUpdateBackupsDuty` | Compress Update Backups | Yes, it reads a copy of the whole database. It looks once, in the first pass of the launch's first runner, and queues the task while a backup from before an update waits uncompressed and Compress Backups is on, so a copy an earlier update left plain waits no longer than the next start |
 | `ScanFeedFollowUpDuty` | Get Recent Changes from Managers and Servers | No, it follows a scan within minutes and reads only the feeds |
 | `RefusedShareScanDuty` | A library scan of the folders a share kept from a scan | No, it follows a share that answers again |
 | `HeldFolderDuty` | A library scan of the folders that scans left to a run that moved files and was stopped | No, it reads only those folders |
@@ -2320,7 +2321,16 @@ unchanged, so it queues nothing while its run waits, as it queues nothing while 
 
 The other duties start no task. Compress Update Backups, which `bin/migrate.php` queues after an
 update, launches through `AfterStartupLauncher` too, so it waits for the end of the same wait, or
-the whole wait when the runner has not started yet. Clean Up After Media Manager Upgrades, which a
+the whole wait when the runner has not started yet, and `CompressUpdateBackupsDuty` queues nothing
+beside that run. The duty's look is not repeated by a runner that a recycle starts after the wait
+has ended, so a run that fails is not queued again at every recycle.
+
+`SchedulingDuty` tells the two schedules in the grace apart by the launch's first start, which
+`RunnerStartupWait::firstStart()` reads on the monotonic clock. A due time before that start
+waits for the end of the wait, through `TaskHandler::launchDelayed()`, so the schedule moves on
+to its next time at once and the Schedules page does not read the occurrence as missed, and a
+runner that a recycle starts inside the wait queues it with what is left of the same wait. A due
+time between that start and the runner's own boot fell into a recycle's gap and fires at once. Clean Up After Media Manager Upgrades, which a
 webhook queues at any hour, does not wait.
 
 A person is never held by the wait. A person's Run Task queues a run of its own beside a run that
@@ -2422,9 +2432,11 @@ knows what a task does to their files before choosing it. `TaskEffect` names the
 every user task has, and `TaskDefinition::effect()` works it out from declarations, so no user
 task names its own. A system task that Run Task offers declares its effect as `systemEffect`,
 because its declarations do not say it: Library data for the scans and the tasks that read
-again what Tabularr knows, Connected apps for Sync Title Tags, Adds files for Save Watch History
-and Export Table View as CSV, and Irreversible for Find Unrecorded Trash Files, whose Delete
-removes files for good. `SystemTaskLabelsTest` fails a system task that Run Task offers with
+again what Tabularr knows, Connected apps for Sync Title Tags, Tabularr's files for Compress
+Update Backups, Save Watch History, and Export Table View as CSV, which work only on files in
+Tabularr's own folders, and Irreversible for Find Unrecorded Trash Files, whose Delete removes
+files for good. The website's page of a system task labeled Tabularr's files says the label's
+sentence, where another system task's page says whether it changes files in the libraries. `SystemTaskLabelsTest` fails a system task that Run Task offers with
 none. A system task that Run Task does not offer shows no labels and has none.
 
 | Effect | Label | Rule, tried in this order |
@@ -2432,6 +2444,7 @@ none. A system task that Run Task does not offer shows no labels and has none.
 | `ReportOnly` | Report only | `writesFiles` false and `changesConnectedApps` false |
 | `ConnectedApps` | Connected apps | `writesFiles` false and `changesConnectedApps` true |
 | `LibraryData` | Library data | Declared by a system task that changes no file and only updates what Tabularr knows |
+| `TabularrFiles` | Tabularr's files | Declared by a system task that writes only files in Tabularr's own folders, such as its backups, and changes no media file |
 | `AddsFiles` | Adds files | `mutatesFiles` false |
 | `Renames` | Renames | `renamesOnly` true |
 | `Irreversible` | Irreversible | `keepsNoCopy` true, `offersUndo` false, and `fileHistoryRestores` false |
