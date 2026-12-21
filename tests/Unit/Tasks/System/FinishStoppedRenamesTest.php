@@ -191,6 +191,12 @@ final class FinishStoppedRenamesTest extends TestCase
             true,
             true,
         ];
+        yield 'the library folder of a run\'s files is still away' => [
+            [new StoppedRename(0, [], 0, 'the folder /m/TV is not there now', false, false, [], true)],
+            NameMark::fromStars('The library still lists the files of a stopped run by their old file names, for the reason the *Status* page shows.'),
+            false,
+            false,
+        ];
         yield 'the details of renamed files are back' => [
             [],
             'Lab Sonarr keeps the details of 2 renamed files of Show.',
