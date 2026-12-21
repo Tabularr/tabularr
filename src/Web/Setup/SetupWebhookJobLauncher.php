@@ -31,7 +31,7 @@ class SetupWebhookJobLauncher
     public const string SCRIPT_NAME = 'setup-webhook-job';
 
     /** The jobs' raw stdout, under the runtime directory, capped by the log housekeeping. */
-    public const string LOG_FILE = 'setup-webhook-job.log';
+    public const string LOG_FILE = AppDataRoot::SETUP_WEBHOOK_JOB_LOG;
 
     /**
      * The arguments after the script's path. `cli_boot()` refuses an option it does not know, so a

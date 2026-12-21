@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Auth;
 
+use App\Config\AppDataRoot;
 use App\Core\Utils\Json;
 
 /**
@@ -17,7 +18,7 @@ use App\Core\Utils\Json;
 final readonly class RecoveryAccount
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'database-recovery-account';
+    public const string FILE_NAME = AppDataRoot::DATABASE_RECOVERY_ACCOUNT;
 
     public function __construct(private string $path) {}
 

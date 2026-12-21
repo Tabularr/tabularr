@@ -32,7 +32,7 @@ class ScriptTaskProbeLauncher
     public const string SCRIPT_NAME = 'script-task-probe';
 
     /** The probe run's raw stdout, under the runtime directory, capped by the log housekeeping. */
-    public const string LOG_FILE = 'script-task-probe.log';
+    public const string LOG_FILE = AppDataRoot::SCRIPT_TASK_PROBE_LOG;
 
     /** The arguments of a check of every file without an answer. A word is no option, so the option check of a CLI boot passes it. */
     public const array UNANSWERED_FILES = ['unanswered'];

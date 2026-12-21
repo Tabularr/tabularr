@@ -527,12 +527,12 @@ class Config
 
     public function getLogDir(): string
     {
-        return $this->logDir !== '' ? $this->logDir : $this->resolveDataSubDir('logs');
+        return $this->logDir !== '' ? $this->logDir : $this->resolveDataSubDir(AppDataRoot::LOGS_FOLDER);
     }
 
     public function getDbDir(): string
     {
-        return $this->dbDir !== '' ? $this->dbDir : $this->resolveDataSubDir('databases');
+        return $this->dbDir !== '' ? $this->dbDir : $this->resolveDataSubDir(AppDataRoot::DATABASES_FOLDER);
     }
 
     /**
@@ -542,7 +542,7 @@ class Config
      */
     public function getDbBackupDir(): string
     {
-        return $this->dbBackupDir !== '' ? $this->dbBackupDir : $this->resolveDataSubDir('backups');
+        return $this->dbBackupDir !== '' ? $this->dbBackupDir : $this->resolveDataSubDir(AppDataRoot::BACKUPS_FOLDER);
     }
 
     /**
@@ -574,12 +574,12 @@ class Config
      */
     public function getTempDir(): string
     {
-        return $this->tempDir !== '' ? $this->tempDir : $this->resolveDataSubDir('temp');
+        return $this->tempDir !== '' ? $this->tempDir : $this->resolveDataSubDir(AppDataRoot::TEMP_FOLDER);
     }
 
     public function getTranscodeDir(): string
     {
-        return $this->transcodeDir !== '' ? $this->transcodeDir : $this->resolveDataSubDir('transcode');
+        return $this->transcodeDir !== '' ? $this->transcodeDir : $this->resolveDataSubDir(AppDataRoot::TRANSCODE_FOLDER);
     }
 
     /**
@@ -601,7 +601,7 @@ class Config
             return '';
         }
         if ($this->transcodeDir === '') {
-            return $td . DIRECTORY_SEPARATOR . 'hls';
+            return $td . DIRECTORY_SEPARATOR . AppDataRoot::HLS_FOLDER;
         }
         return $td . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, self::HLS_IN_CHOSEN_FOLDER);
     }

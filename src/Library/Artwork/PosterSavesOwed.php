@@ -27,7 +27,7 @@ class PosterSavesOwed
     private const string BY_A_PERSON = 'person';
 
     /** The folder inside the runtime directory. */
-    public const string FOLDER = 'poster-saves-owed';
+    public const string FOLDER = AppDataRoot::POSTER_SAVES_OWED_FOLDER;
 
     private const string EXTENSION = '.ledger';
 

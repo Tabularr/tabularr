@@ -53,6 +53,12 @@ final class RootUpdaterTest extends TestCase
 
     private int $installExit = 0;
 
+    /** How often the download of the package says that it is still at work. */
+    private int $aliveCalls = 0;
+
+    /** How often it was said, each a `started` in the outcome file. */
+    private int $startedAgain = 0;
+
     protected function setUp(): void
     {
         $this->root = $this->createTemporaryDirectory('root-updater');
@@ -366,7 +372,31 @@ final class RootUpdaterTest extends TestCase
         $this->updater()->run();
 
         self::assertLessThanOrEqual(120, $this->timeouts[TabularrRootUpdater::FEED] ?? PHP_INT_MAX);
-        self::assertSame(3600, $this->timeouts['https://example.test/Tabularr.0.3.0.200-beta.amd64.deb'] ?? 0);
+        self::assertGreaterThan(0, $this->timeouts[TabularrRootUpdater::FEED] ?? 0);
+        // The package has no time limit as a whole, and a minute standing still ends its download.
+        self::assertSame(0, $this->timeouts['https://example.test/Tabularr.0.3.0.200-beta.amd64.deb'] ?? -1);
+    }
+
+    /** While the package downloads, the updater says `started` again, so the app knows it is still at work. */
+    public function testItSaysItIsStillAtWorkWhileThePackageDownloads(): void
+    {
+        $this->aliveCalls = 2;
+        $this->updater()->run();
+
+        self::assertSame(2, $this->startedAgain);
+    }
+
+    /** A download that stood still for a minute says so in the words the app's own download uses. */
+    public function testAPackageDownloadThatStoodStillSaysSo(): void
+    {
+        $this->served['https://example.test/Tabularr.0.3.0.200-beta.amd64.deb'] = TabularrRootUpdater::STOOD_STILL;
+
+        self::assertSame(1, $this->updater()->run());
+        self::assertSame(
+            "failed\nThe download of Tabularr 0.3.0.200-beta stood still for a minute, so it was stopped and nothing was installed."
+            . " Check the connection of this computer to the internet, and then choose Install Update again.\n",
+            $this->outcomeWithoutToken(),
+        );
     }
 
     /** A package manager that fails is a failure with its last words, and the service is started again. */
@@ -470,11 +500,19 @@ final class RootUpdaterTest extends TestCase
     {
         return new TabularrRootUpdater(
             $this->paths(),
-            function (string $url, string $target, int $maxBytes, int $timeoutSeconds = 0): ?string {
+            function (string $url, string $target, int $maxBytes, int $timeoutSeconds = 0, ?Closure $alive = null): ?string {
                 $this->ran[] = ['fetch', $url];
                 $this->timeouts[$url] = $timeoutSeconds;
                 if (!isset($this->served[$url])) {
                     return 'HTTP 404';
+                }
+                if ($this->served[$url] === TabularrRootUpdater::STOOD_STILL) {
+                    return TabularrRootUpdater::STOOD_STILL;
+                }
+                for ($call = 0; $call < $this->aliveCalls && $alive !== null; $call++) {
+                    @unlink($this->outcomeFile());
+                    $alive();
+                    $this->startedAgain += str_starts_with((string) @file_get_contents($this->outcomeFile()), "started\n") ? 1 : 0;
                 }
                 file_put_contents($target, $this->served[$url]);
 
@@ -536,6 +574,19 @@ final class RootUpdaterTest extends TestCase
 
     private function outcome(): string
     {
-        return (string) @file_get_contents($this->root . '/outcomes/outcome-' . self::INSTALLED . '.txt');
+        return (string) @file_get_contents($this->outcomeFile());
+    }
+
+    private function outcomeFile(): string
+    {
+        return $this->root . '/outcomes/outcome-' . self::INSTALLED . '.txt';
+    }
+
+    /** The outcome's state and detail, without the request's token. */
+    private function outcomeWithoutToken(): string
+    {
+        $lines = explode("\n", $this->outcome());
+
+        return $lines[0] . "\n" . ($lines[1] ?? '') . "\n";
     }
 }

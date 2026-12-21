@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\SeriesWriters;
 
+use App\Config\AppDataRoot;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -31,7 +32,7 @@ class SeriesWriters
     public const string LOCK_METADATA = 'Lock Titles and Summaries in Media Servers';
 
     /** What the lock's file adds to the claim's name. */
-    public const string LOCK = '.lock';
+    public const string LOCK = AppDataRoot::LOCK_SUFFIX;
     private const string EXTENSION = '.claim';
     /** Held while a claim is looked for and written, so no two runs take one series. */
     private const string GATE = 'claims.lock';

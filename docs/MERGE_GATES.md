@@ -278,11 +278,9 @@ Git does not ignore counts too. It then runs these.
   change in that folder and only the landing runs it.
 - The test files that read a constant a changed PHP file declares. A test that reads the constants of
   some names from every class of a folder declares the folder and the names with the `ReadsConstants`
-  attribute of `tests/Support/ReadsConstants.php`, such as
-  `#[ReadsConstants('src', 'FILE_NAME', 'DEFAULT_FILE_NAME', 'DB_FILE_NAME', 'KEY_FILE')]` on
-  `WindowsDataDeletionTest`, which checks that deleting all data knows every file a class keeps in
-  the data root. The check runs such a test with the guards when a changed PHP file in that folder
-  declares a constant of one of those names, because the class need not name the test.
+  attribute of `tests/Support/ReadsConstants.php`, such as `#[ReadsConstants('src', 'FILE_NAME')]`.
+  The check runs such a test with the guards when a changed PHP file in that folder declares a
+  constant of one of those names, because the class need not name the test.
 - The test files that list every table of a database, when a changed file is under
   `src/Core/Database/Schema` or `src/Core/Database/Migration`. Such a test queries `sqlite_master`
   for every table rather than one by its name, and checks a rule against the whole schema, as

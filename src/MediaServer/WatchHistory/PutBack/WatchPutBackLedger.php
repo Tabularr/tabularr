@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaServer\WatchHistory\PutBack;
 
+use App\Config\AppDataRoot;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
@@ -34,7 +35,7 @@ final class WatchPutBackLedger
     private const string PARKED = 'parked';
 
     /** What the lock's file adds to the ledger's name. */
-    public const string LOCK = '.lock';
+    public const string LOCK = AppDataRoot::LOCK_SUFFIX;
 
     /**
      * @param resource $handle open for reading and writing

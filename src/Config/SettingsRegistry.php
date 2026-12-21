@@ -2970,17 +2970,20 @@ final class SettingsRegistry
      */
     public const int SYSTEM_UPDATE_CHECK_RUN_TIME_LIMIT_SECONDS = 120;
     /**
-     * Time limit for Install Update, which downloads an installer of about 45 MB. It
-     * allows for a slow connection. {@see \App\Updates\UpdateInstaller} gives up on a
-     * stalled download much sooner.
+     * Install Update has no time limit, because how long its download takes depends on the
+     * connection, and the Mac's disk image is about 200 MB. A limit would stop a download that still
+     * moves. {@see \App\Updates\UpdateInstaller} gives up on one that stands still for
+     * {@see self::DOWNLOAD_STALL_SECONDS}, and every wait after the download has a limit of its own.
      */
-    public const int SYSTEM_INSTALL_UPDATE_RUN_TIME_LIMIT_SECONDS = 3600;
+    public const int SYSTEM_INSTALL_UPDATE_RUN_TIME_LIMIT_SECONDS = 0;
     /**
-     * How long {@see \App\Updates\UpdateInstaller} lets the installer download run. It is
-     * far longer than {@see self::HTTP_TIMEOUT_SECONDS}, which suits API calls rather than
-     * a large download on a slow connection.
+     * How long a large download, of an update or of a tool, may stand still before it is given up.
+     * Such a download has no time limit as a whole, because a slow connection makes it long and it
+     * still moves. Under {@see self::DOWNLOAD_STALL_BYTES_PER_SECOND} counts as standing still.
      */
-    public const int UPDATE_DOWNLOAD_TIMEOUT_SECONDS = 3600;
+    public const int DOWNLOAD_STALL_SECONDS = 60;
+
+    public const int DOWNLOAD_STALL_BYTES_PER_SECOND = 1024;
 
     /**
      * How long {@see \App\Core\Database\Migration\MigrationCoordinator} waits after a failed

@@ -102,7 +102,7 @@ final class WebDefinitions
             // Folder view's or a Flat view's lock never waits on its own lock file for a set.
             \App\Web\Query\SharedQuerySets::class => autowire()->constructorParameter(
                 'lock',
-                factory(static fn(): \App\Web\Query\FolderCountLock => new \App\Web\Query\FolderCountLock(AppDataRoot::runtimeDir() . '/shared-sets')),
+                factory(static fn(): \App\Web\Query\FolderCountLock => new \App\Web\Query\FolderCountLock(AppDataRoot::runtimeDir() . '/' . AppDataRoot::SHARED_SETS_FOLDER)),
             ),
             ViewRenderer::class => factory(function () {
                 // __DIR__ is src/Kernel/Definitions and the views live at src/Web/Views, so

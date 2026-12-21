@@ -28,7 +28,7 @@ use DateTimeInterface;
  */
 final class PortChangeNotice
 {
-    public const string FILE_NAME = 'port-changed.json';
+    public const string FILE_NAME = AppDataRoot::PORT_CHANGED;
 
     public function __construct(private readonly string $path) {}
 

@@ -108,8 +108,11 @@ die() {
 # rcodesign on Windows matches a scoped setting against a path spelled with backslashes, so the
 # nested code it signs there loses its hardened runtime and entitlements without an error.
 [ "$(uname -s)" = Linux ] || die "this script runs on the Linux build rig, because rcodesign elsewhere drops the settings of nested code"
-[ "$(( ${APP_INPUT:+1} + ${IMAGE:+1} + ${SERVER_INPUT:+1} ))" -le 1 ] \
-    || die "--app, --image and --server are separate steps, so give one"
+STEPS=0
+for STEP in "$APP_INPUT" "$IMAGE" "$SERVER_INPUT"; do
+    [ -z "$STEP" ] || STEPS=$((STEPS + 1))
+done
+[ "$STEPS" -le 1 ] || die "--app, --image and --server are separate steps, so give one"
 [ -n "$APP_INPUT" ] || [ -n "$IMAGE" ] || [ -n "$SERVER_INPUT" ] \
     || die "--app names the app tarball from build-app.sh --app-only, --image names the disk image, or --server names the server tarball"
 command -v "$RCODESIGN" >/dev/null || die "no rcodesign at $RCODESIGN; set RCODESIGN"

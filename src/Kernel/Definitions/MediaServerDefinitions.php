@@ -171,23 +171,23 @@ final class MediaServerDefinitions
             // a worker's dispatches when no lock file can be opened.
             RequestPacer::class => factory(function (Container $container): RequestPacer {
                 return new RequestPacer(
-                    AppDataRoot::runtimeDir() . '/pacing',
+                    AppDataRoot::runtimeDir() . '/' . AppDataRoot::PACING_FOLDER,
                     self::resolve($container, LoggerInterface::class),
                 );
             }),
 
             // The task workers leave their ledgers here, and the background runner looks here.
             RemovalLedgers::class => factory(static fn(Container $container): RemovalLedgers => new RemovalLedgers(
-                AppDataRoot::runtimeDir() . '/media-server-owed',
+                AppDataRoot::runtimeDir() . '/' . AppDataRoot::MEDIA_SERVER_OWED_FOLDER,
                 self::resolve($container, LoggerInterface::class),
             )),
             // Write NFO Files leaves its ledgers here, and the background runner asks the servers from them.
             NfoReadLedgers::class => factory(static fn(Container $container): NfoReadLedgers => new NfoReadLedgers(
-                AppDataRoot::runtimeDir() . '/nfo-reads-owed',
+                AppDataRoot::runtimeDir() . '/' . AppDataRoot::NFO_READS_OWED_FOLDER,
                 self::resolve($container, LoggerInterface::class),
             )),
             WatchPutBackLedgers::class => factory(static fn(Container $container): WatchPutBackLedgers => new WatchPutBackLedgers(
-                AppDataRoot::runtimeDir() . '/watch-history-owed',
+                AppDataRoot::runtimeDir() . '/' . AppDataRoot::WATCH_HISTORY_OWED_FOLDER,
                 self::resolve($container, LoggerInterface::class),
                 static function () use ($container): array {
                     $trades = self::resolve($container, OwedNameTradeRepository::class)->all()->log(self::resolve($container, ResultHandler::class), __METHOD__);
@@ -196,7 +196,7 @@ final class MediaServerDefinitions
                 },
             )),
             SeriesWriters::class => factory(static fn(Container $container): SeriesWriters => new SeriesWriters(
-                AppDataRoot::runtimeDir() . '/series-writers',
+                AppDataRoot::runtimeDir() . '/' . AppDataRoot::SERIES_WRITERS_FOLDER,
                 self::resolve($container, SeriesTwins::class),
                 self::resolve($container, WatchPutBackService::class),
             )),

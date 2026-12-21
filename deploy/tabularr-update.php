@@ -64,8 +64,23 @@ final class TabularrRootUpdater
 
     private const int FILE_BYTES = 1_073_741_824;
 
-    /** How long the package may take to download, which is the app's own limit for the Windows installer. */
-    private const int FILE_SECONDS = 3600;
+    /**
+     * The package's download has no time limit as a whole, because a slow connection makes it long
+     * and it still moves, and it is given up after {@see STALL_SECONDS} standing still, as the app's
+     * own downloads of an update and of a tool are.
+     */
+    private const int FILE_SECONDS = 0;
+
+    /** How long a download may stand still, at under {@see STALL_BYTES_PER_SECOND}, before it is given up. */
+    private const int STALL_SECONDS = 60;
+
+    private const int STALL_BYTES_PER_SECOND = 1024;
+
+    /** How often a download that is at work says `started` again, so the app knows it is. */
+    private const int ALIVE_SECONDS = 15;
+
+    /** What {@see download()} returns for a download that stood still, which the outcome says in a sentence of its own. */
+    public const string STOOD_STILL = 'stood still';
 
     /** The longest request the app writes: a channel name, a token, and their two line ends. */
     private const int REQUEST_BYTES = 128;
@@ -81,7 +96,10 @@ final class TabularrRootUpdater
     /** @var array<string, string> */
     private array $paths;
 
-    /** @var Closure(string, string, int, int): ?string Downloads a URL to a file within a size and a time, and returns why it could not or null. */
+    /**
+     * @var Closure(string, string, int, int, (Closure(): void)|null): ?string Downloads a URL to a file within a size and a time,
+     *      0 for none, calls the closure now and then while it is at work, and returns why it could not or null.
+     */
     private Closure $fetch;
 
     /** @var Closure(list<string>): array{int, string} Runs a program, and returns its exit code and output. */
@@ -515,7 +533,16 @@ final class TabularrRootUpdater
     private function checkedDownload(string $version, array $file, string $extension): string
     {
         $target = $this->cacheFile('Tabularr.' . preg_replace('/[^A-Za-z0-9.~-]/', '_', $version) . $extension);
-        $problem = ($this->fetch)($file['url'], $target . '.part', $file['size'] + 1_048_576, self::FILE_SECONDS);
+        $installed = $this->installedVersion();
+        // The time, which the app reads as a sign that the updater is still at work.
+        $alive = function () use ($installed): void {
+            $this->say($installed, 'started', gmdate('Y-m-d\\TH:i:s\\Z'));
+        };
+        $problem = ($this->fetch)($file['url'], $target . '.part', $file['size'] + 1_048_576, self::FILE_SECONDS, $alive);
+        if ($problem === self::STOOD_STILL) {
+            throw new TabularrUpdateStopped('failed', "The download of Tabularr {$version} stood still for a minute, so it was stopped and nothing was installed."
+                . ' Check the connection of this computer to the internet, and then choose Install Update again.');
+        }
         if ($problem !== null) {
             throw new TabularrUpdateStopped('failed', "Downloading {$version} failed: {$problem}");
         }
@@ -578,34 +605,47 @@ final class TabularrRootUpdater
         return mb_substr(implode(' ', $lines), -600);
     }
 
-    /** Downloads over HTTPS alone, with the certificate checked, and stops past the size and the time it may have. */
-    private static function download(string $url, string $target, int $maxBytes, int $seconds): ?string
+    /**
+     * Downloads over HTTPS alone, with the certificate checked, and stops past the size, past the
+     * time it may have, where `$seconds` is not 0, and once it stands still for a minute.
+     *
+     * @param (Closure(): void)|null $alive Called every {@see ALIVE_SECONDS} while it is at work.
+     */
+    private static function download(string $url, string $target, int $maxBytes, int $seconds, ?Closure $alive = null): ?string
     {
         $handle = @fopen($target, 'wb');
         if ($handle === false) {
             return 'it could not be written to ' . $target;
         }
         $tooLarge = false;
+        $saidAt = time();
         $curl = curl_init($url);
         curl_setopt_array($curl, [
             CURLOPT_FILE => $handle, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 5,
             CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_REDIR_PROTOCOLS_STR => 'https',
             CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_FAILONERROR => true,
             CURLOPT_CONNECTTIMEOUT => 30, CURLOPT_TIMEOUT => $seconds, CURLOPT_USERAGENT => 'Tabularr-Updater',
+            CURLOPT_LOW_SPEED_LIMIT => self::STALL_BYTES_PER_SECOND, CURLOPT_LOW_SPEED_TIME => self::STALL_SECONDS,
             CURLOPT_NOPROGRESS => false,
-            CURLOPT_XFERINFOFUNCTION => static function ($curl, int $total, int $received) use ($maxBytes, &$tooLarge): int {
+            CURLOPT_XFERINFOFUNCTION => static function ($curl, int $total, int $received) use ($maxBytes, &$tooLarge, $alive, &$saidAt): int {
                 $tooLarge = $received > $maxBytes;
+                if ($alive !== null && time() - $saidAt >= self::ALIVE_SECONDS) {
+                    $saidAt = time();
+                    $alive();
+                }
 
                 return $tooLarge ? 1 : 0;
             },
         ]);
         $done = curl_exec($curl);
         $error = curl_error($curl);
+        $stoodStill = curl_errno($curl) === CURLE_OPERATION_TIMEDOUT && (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE) > 0;
         fclose($handle);
 
         return match (true) {
             $done === true => null,
             $tooLarge      => 'it is larger than the ' . self::megabytes($maxBytes) . ' MB it may be, so the download was stopped',
+            $stoodStill    => self::STOOD_STILL,
             $error !== ''  => $error,
             default        => 'the download failed',
         };

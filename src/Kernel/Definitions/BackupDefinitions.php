@@ -90,7 +90,7 @@ final class BackupDefinitions
             // by the restore it reports.
             RestoreReportService::class         => factory(function (Container $container): RestoreReportService {
                 return new RestoreReportService(
-                    AppDataRoot::runtimeDir() . '/restore-report.json',
+                    AppDataRoot::runtimeDir() . '/' . AppDataRoot::RESTORE_REPORT,
                     self::resolve($container, MainDatabase::class),
                     self::resolve($container, SqliteRunnerFactory::class),
                     self::resolve($container, ResultHandler::class),

@@ -537,8 +537,8 @@ final class GateSession
     /**
      * Whether a changed PHP file in the declared folder, or below it, declares a constant of one of
      * the declared names. Such a test reads that constant from a class that need not name the test,
-     * so a check runs it with the guards. WindowsDataDeletionTest reads every `FILE_NAME` under src,
-     * and a check that did not choose it passed a branch that added one the landing then refused.
+     * so a check runs it with the guards, because otherwise a check could pass a branch that adds
+     * such a constant and the landing then refuses it.
      *
      * @param array{folder: string, names: list<string>}|null $declared from {@see self::declaredConstants()}
      * @param array<string,string> $sources the text of each changed PHP file that is still there

@@ -165,8 +165,8 @@ then opens your browser. ffmpeg, which converts files, comes from RPM Fusion on 
 Rocky, and RHEL and from Packman on openSUSE, and the install ends with the
 commands that add it.
 
-Your database, settings, and logs are in /var/lib/tabularr. Upgrading or
-removing the package keeps that folder.
+Your database, settings, logs, and the tools Tabularr downloaded are in
+/var/lib/tabularr. Upgrading or removing the package keeps that folder.
 
 %prep
 # Nothing to unpack, because the payload is staged before rpmbuild is invoked.
@@ -603,10 +603,11 @@ rmdir /opt/tabularr 2>/dev/null || true
 # The tabularr account is left in place. Deleting it would orphan every file under the
 # data root, and a later reinstall would hand those files to whatever uid the name gets next.
 if [ -d "$DATA_ROOT" ]; then
-    echo "Tabularr was removed. Your library database, settings, and logs are still"
-    echo "in $DATA_ROOT, so a later install picks them up again. Your media"
-    echo "files were not touched."
-    echo "To delete the database, settings, and logs as well, which cannot be undone:"
+    echo "Tabularr was removed. Your library database, settings, logs, and the tools"
+    echo "Tabularr downloaded are still in $DATA_ROOT, so a later install picks"
+    echo "them up again. Your media files were not touched."
+    echo "To delete the database, settings, logs, and the tools Tabularr downloaded as well,"
+    echo "which cannot be undone:"
     echo "    sudo rm -r $DATA_ROOT"
 fi
 exit 0

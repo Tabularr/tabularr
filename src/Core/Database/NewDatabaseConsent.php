@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Database;
 
+use App\Config\AppDataRoot;
+
 /**
  * The file in the runtime directory that says a person chose to start with a new database.
  *
@@ -14,7 +16,7 @@ namespace App\Core\Database;
 final readonly class NewDatabaseConsent
 {
     /** The file name inside the runtime directory. */
-    public const string FILE_NAME = 'new-database-consent';
+    public const string FILE_NAME = AppDataRoot::NEW_DATABASE_CONSENT;
 
     public function __construct(private string $path) {}
 

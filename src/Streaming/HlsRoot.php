@@ -32,6 +32,6 @@ final class HlsRoot
             return $configured;
         }
 
-        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . 'hls';
+        return AppDataRoot::runtimeDir() . DIRECTORY_SEPARATOR . AppDataRoot::HLS_FOLDER;
     }
 }

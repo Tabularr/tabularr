@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Security;
 
 use App\Auth\UserRepository;
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\ResultHandler;
 use App\Web\Http\Request;
@@ -34,7 +35,7 @@ class KnownBrowser
     public const string COOKIE = 'tabularr_known_browser';
 
     /** The file name of the signing key under the runtime directory. */
-    public const string KEY_FILE = 'known-browser.key';
+    public const string KEY_FILE = AppDataRoot::KNOWN_BROWSER_KEY;
 
     public function __construct(
         private readonly string         $keyPath,

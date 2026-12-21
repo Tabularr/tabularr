@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Config\AppDataRoot;
+
 /**
  * Which pinned Tesseract language models are in the data folder, and where.
  *
@@ -20,7 +22,7 @@ final class OcrModels
     /** The folder Tesseract is pointed at with `--tessdata-dir`. */
     public static function directory(): string
     {
-        return ManagedToolPaths::root() . DIRECTORY_SEPARATOR . 'tessdata';
+        return ManagedToolPaths::root() . DIRECTORY_SEPARATOR . AppDataRoot::OCR_MODELS_FOLDER;
     }
 
     /** The path of one model's file. */

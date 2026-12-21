@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\PlexProvider;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Files\PrivateDataFile;
 use App\Core\Logging\LogCategory;
@@ -24,7 +25,7 @@ use App\Core\Utils\Json;
 class PlexProviderKeyFile
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'plex-provider.json';
+    public const string FILE_NAME = AppDataRoot::PLEX_PROVIDER_KEY;
 
     public function __construct(
         private readonly string $path,

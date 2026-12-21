@@ -31,7 +31,7 @@ final class CurlToolDownloaderTest extends TestCase
         yield 'proxy resolution' => [CURLE_COULDNT_RESOLVE_PROXY, 0, 'the download server cannot be reached'];
         yield 'connection' => [CURLE_COULDNT_CONNECT, 0, 'the download server cannot be reached'];
         yield 'timeout' => [CURLE_OPERATION_TIMEDOUT, 0, 'the download server cannot be reached'];
-        yield 'stall after headers' => [CURLE_OPERATION_TIMEDOUT, 200, 'the download server cannot be reached'];
+        yield 'stall after headers' => [CURLE_OPERATION_TIMEDOUT, 200, 'its download stood still for a minute'];
         yield 'HTTP rejection' => [CURLE_HTTP_RETURNED_ERROR, 403, 'the download server returns an error'];
         yield 'HTTP outage' => [CURLE_HTTP_RETURNED_ERROR, 503, 'the download server returns an error'];
         yield 'HTTP without curl text' => [CURLE_OK, 404, 'the download server returns an error'];

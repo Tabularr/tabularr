@@ -188,7 +188,7 @@ The first two lines stop the server's background service and remove it with Tabu
 
 The two `tccutil` lines forget your answers about protected folders, disks, and shares, so Files & Folders in System Settings no longer lists Tabularr. They come before the `rm` lines because macOS finds Tabularr's name through Tabularr in the Trash and a file in the settings folder, and once both are gone it answers `No such bundle identifier`. If you also run the server with [Homebrew](homebrew-on-a-mac.md), skip the `launchctl`, `rm -f`, and first `tccutil` lines, because Homebrew's server uses the same service, and its answers are kept under the same name, so the line would forget them too.
 
-The `rm` lines delete your settings, databases, logs, and backups, then the window's own settings, cache, and web storage, and cannot be undone. `defaults delete` clears the window's preferences, and says `Domain ... not found` when there are none, and the last line deletes the empty file it leaves.
+The `rm` lines delete your settings, databases, logs, backups, and the tools Tabularr downloaded, then the window's own settings, cache, and web storage, and cannot be undone. `defaults delete` clears the window's preferences, and says `Domain ... not found` when there are none, and the last line deletes the empty file it leaves.
 
 <!-- fold What do `cd` and `rm -rf` do? -->
 

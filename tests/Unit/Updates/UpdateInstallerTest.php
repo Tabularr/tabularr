@@ -219,6 +219,27 @@ final class UpdateInstallerTest extends TestCase
     }
 
     /**
+     * A download that stood still for a minute says so in words a person reads, rather than in
+     * cURL's, and what to do.
+     */
+    public function testADownloadThatStoodStillSaysSo(): void
+    {
+        $this->httpClient->method('getToStream')->willReturn(
+            ['ok' => false, 'status' => 200, 'body' => '', 'error' => 'Operation too slow. Less than 1024 bytes/sec transferred the last 60 seconds', 'errno' => CURLE_OPERATION_TIMEDOUT, 'content_type' => ''],
+        );
+
+        $result = $this->installer()->download($this->release(), $this->artifact(hash('sha256', self::PAYLOAD)));
+
+        self::assertTrue($result->isFailure());
+        self::assertSame(
+            'The download of Tabularr 0.2.0-beta stood still for a minute, so it was stopped and nothing was installed. '
+            . NameMark::fromStars('Check the connection of this computer to the internet, and then choose *Install Update* again.'),
+            $result->getMessage(),
+        );
+        self::assertSame([], $this->stagedFiles());
+    }
+
+    /**
      * The folder a person is told to run the verified file from is spelled with one kind of
      * separator, because a command prompt reads a `/` inside a Windows path as the start of an option.
      */
@@ -287,10 +308,10 @@ final class UpdateInstallerTest extends TestCase
         // enormous is abandoned rather than filling the data root before the hash is reached.
         self::assertGreaterThan(0, $options['max_bytes'] ?? 0);
         // A publisher's download URL is a CDN redirect in every real deployment, and a
-        // 45 MB transfer needs a deadline of its own. Both were deletable with the suite
-        // green. Kills `UpdateInstaller.php:139:TrueValue` and `:137:ArrayItemRemoval`.
+        // download that stands still is given up rather than held for ever, while one that
+        // still moves has no time limit as a whole.
         self::assertTrue($options['follow_location'] ?? false);
-        self::assertGreaterThan(0, $options['timeout'] ?? 0);
+        self::assertGreaterThan(0, $options['stall_seconds'] ?? 0);
     }
 
     // Launching, and housekeeping
@@ -440,6 +461,27 @@ final class UpdateInstallerTest extends TestCase
         self::assertSame(
             NameMark::fromStars("*Install Update* downloads the disk image, checks it against the signed update feed and Apple's notarization, and replaces this Tabularr app with the new one. Tabularr stops for a moment and starts again on the new version, and a window that was open opens again."),
             $mac->installSentence(),
+        );
+    }
+
+    /**
+     * The Mac app in its place carries the release once the first Install Update replaced it, while
+     * the old server still runs, and only the Mac app is replaced before its server stops.
+     */
+    public function testAReleaseIsInstalledAlreadyWhenTheMacAppInItsPlaceCarriesIt(): void
+    {
+        $mac = $this->installerOn(HostDistribution::Homebrew, HostPlatform::MacOs, macApp: true);
+        file_put_contents(
+            $this->dataRoot . '/Applications/Tabularr.app/Contents/Info.plist',
+            "<plist><dict><key>CFBundleShortVersionString</key>\n<string>0.2.0</string>\n<key>CFBundleVersion</key>\n<string>26377</string></dict></plist>",
+        );
+
+        self::assertTrue($mac->installedAlready($this->release('0.2.0.26377-beta')));
+        self::assertFalse($mac->installedAlready($this->release('0.2.0.26378-beta')), 'a newer build');
+        self::assertFalse($mac->installedAlready($this->release('0.2.1-beta')), 'a version without a build number');
+        self::assertFalse(
+            $this->installerOn(HostDistribution::Windows, HostPlatform::Windows)->installedAlready($this->release('0.2.0.26377-beta')),
+            'Windows replaces the program files only after the server stopped',
         );
     }
 
@@ -655,7 +697,10 @@ final class UpdateInstallerTest extends TestCase
             /** @return array<string, mixed> */
             static function (string $url, mixed $sink, array $headers, array $options) use ($progress): array {
                 self::assertSame([], $headers);
-                self::assertSame(\App\Config\SettingsRegistry::UPDATE_DOWNLOAD_TIMEOUT_SECONDS, $options['timeout']);
+                // No time limit for the whole download, which a slow connection makes long, and a
+                // minute standing still ends it.
+                self::assertArrayNotHasKey('timeout', $options);
+                self::assertSame(\App\Config\SettingsRegistry::DOWNLOAD_STALL_SECONDS, $options['stall_seconds']);
                 self::assertSame(strlen(self::PAYLOAD) + 1_048_576, $options['max_bytes']);
                 self::assertSame($progress, $options['progress']);
                 self::assertIsResource($sink);

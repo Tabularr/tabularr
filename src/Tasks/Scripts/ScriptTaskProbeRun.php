@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Scripts;
 
+use App\Config\AppDataRoot;
 use App\Core\DataFolder\HandFilledFolder;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -32,10 +33,10 @@ use App\Tasks\Execution\TaskCatalogTable;
 class ScriptTaskProbeRun
 {
     /** The lock file's name in the runtime directory. */
-    public const string LOCK_FILE = 'script-task-probe.lock';
+    public const string LOCK_FILE = AppDataRoot::SCRIPT_TASK_PROBE_LOCK;
 
     /** The request file's name in the runtime directory, a line per run that met the lock held. */
-    public const string REQUEST_FILE = 'script-task-probe.request';
+    public const string REQUEST_FILE = AppDataRoot::SCRIPT_TASK_PROBE_REQUEST;
 
     /** The line a request to check every file writes, answered or not. */
     private const string EVERY_FILE = 'every';

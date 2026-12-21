@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core\Cache;
 
+use App\Config\AppDataRoot;
+
 /** Builds cache paths only beneath a nonempty application directory. */
 final class CachePaths
 {
@@ -15,7 +17,7 @@ final class CachePaths
             $baseDir = rtrim($dbDir, '/\\');
         }
 
-        return self::file(self::file($baseDir, 'cache'), $name);
+        return self::file(self::file($baseDir, AppDataRoot::CACHE_FOLDER), $name);
     }
 
     /** An empty directory or a filename containing separators disables the path. */

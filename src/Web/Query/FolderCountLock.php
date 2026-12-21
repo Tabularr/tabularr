@@ -111,7 +111,7 @@ class FolderCountLock
             @mkdir($this->directory, 0o775, true);
         }
         $stripe = hexdec(substr(hash('sha256', $key), 0, 4)) % self::STRIPES;
-        $handle = @fopen($this->directory . '/folder-count-' . $stripe . '.lock', 'c');
+        $handle = @fopen($this->directory . '/' . AppDataRoot::name(AppDataRoot::FOLDER_COUNT_LOCK, $stripe), 'c');
         if ($handle === false) {
             return null;
         }

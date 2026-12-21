@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Security;
 
+use App\Config\AppDataRoot;
 use App\MediaTable\Presets\PresetSource;
 
 /**
@@ -16,7 +17,7 @@ use App\MediaTable\Presets\PresetSource;
  */
 final readonly class PresetSourceSeal
 {
-    public const string KEY_FILE = 'preset-source-key';
+    public const string KEY_FILE = AppDataRoot::PRESET_SOURCE_KEY;
 
     private RuntimeKeyFile $keyFile;
 

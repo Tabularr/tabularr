@@ -147,7 +147,7 @@ final readonly class ReceivedSubtitleStaging
     /** Remove completed and partial files after the configured age. */
     public function pruneExpired(): void
     {
-        $root = AppDataRoot::runtimeDir() . '/subtitle-received';
+        $root = AppDataRoot::runtimeDir() . '/' . AppDataRoot::RECEIVED_SUBTITLES_FOLDER;
         $cutoff = time() - SettingsRegistry::SUBTITLE_RECEIVED_MAX_AGE_SECONDS;
         foreach (glob($root . '/*/*.json') ?: [] as $manifest) {
             $key = basename(dirname($manifest));
@@ -186,7 +186,7 @@ final readonly class ReceivedSubtitleStaging
 
     private function sessionDirectory(string $sessionKey): string
     {
-        return AppDataRoot::runtimeDir() . '/subtitle-received/' . $sessionKey;
+        return AppDataRoot::runtimeDir() . '/' . AppDataRoot::RECEIVED_SUBTITLES_FOLDER . '/' . $sessionKey;
     }
 
     private static function keyForSession(string $sessionId): ?string

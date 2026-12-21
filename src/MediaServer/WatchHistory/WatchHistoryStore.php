@@ -22,7 +22,7 @@ use App\Core\Utils\Json;
  */
 final class WatchHistoryStore
 {
-    public const string NAME_PREFIX = 'watch-history-';
+    public const string NAME_PREFIX = AppDataRoot::WATCH_HISTORY_SAVE_PREFIX;
 
     /** How many saves may share the second that names them. */
     public const int MOST_PER_SECOND = 999;
@@ -284,7 +284,7 @@ final class WatchHistoryStore
     /** A connection's key and a server's id are any text, so their hashes name the file. */
     private static function writeLogPath(string $connectionKey, string $serverId): string
     {
-        return AppDataRoot::watchHistoryDir() . '/written-' . substr(hash('sha256', $connectionKey), 0, 16) . '-' . substr(hash('sha256', $serverId), 0, 16) . '.jsonl';
+        return AppDataRoot::watchHistoryDir() . '/' . AppDataRoot::name(AppDataRoot::WATCH_HISTORY_WRITTEN, substr(hash('sha256', $connectionKey), 0, 16), substr(hash('sha256', $serverId), 0, 16));
     }
 
     /** Deletes a save's folder and the files a save writes. A folder that holds another file stays. */

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\PlexProvider;
 
+use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Utils\Cast;
 use App\Core\Utils\Json;
@@ -33,7 +34,7 @@ use App\Core\Utils\Json;
 class PlexProviderActivity
 {
     /** The file name under the runtime directory. */
-    public const string FILE_NAME = 'plex-provider-activity.json';
+    public const string FILE_NAME = AppDataRoot::PLEX_PROVIDER_ACTIVITY;
 
     /** The servers kept, so a caller that names itself anew each time adds no more. */
     private const int SERVERS_KEPT = 8;
