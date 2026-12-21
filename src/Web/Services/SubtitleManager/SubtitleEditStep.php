@@ -12,6 +12,7 @@ use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Editing\OneCueAtATime;
 use App\MediaProcessing\Subtitles\Editing\SubtitleCueEditor;
+use App\MediaProcessing\Subtitles\Inventory\SourceFingerprint;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
 use App\Realtime\Mercure\MercureSettings;
 use App\Realtime\Mercure\MercureTopics;
@@ -27,17 +28,16 @@ use App\Web\Services\Subtitles\SubtitlePreviewState;
  * from the embedded text cache, so the panel says the video is being read until it is.
  *
  * The editor keeps a person's cues in the page, so a redraw draws the person's list over the
- * file's own. The panel reads the file each time, so a list from an earlier version of the file
- * shows as the file is now once the person starts again, and the task that writes the list refuses
- * one whose cues the file no longer holds. A redraw that only brings the list on the left and the
- * footer up to date names the subtitles whose file's cues the page holds, and `cuesHeld` says that the
- * focused one's file is still the one they came from, so its cues are neither read nor sent again,
- * which a file of thousands would take seconds for. The panel names the format, because the editor writes the
- * text of a WebVTT cue for the video as the file will hold it, and whether the subtitle goes into a
- * video that shows one cue at a time, whose overlapping cues a save shortens and joins.
+ * file's own. A list of an earlier version of the file never gets here, because {@see SubtitleEditFit}
+ * takes it out first. A redraw that only brings the list on the left and the footer up to date names
+ * the text of each subtitle whose cues the page holds, and `cuesHeld` says that the focused one still
+ * has that text, so its cues are not sent again, which a subtitle of thousands would take seconds for.
+ * The panel names the format, because the editor writes the text of a WebVTT cue for the video as the
+ * file will hold it, and whether the subtitle goes into a video that shows one cue at a time, whose
+ * overlapping cues a save shortens and joins.
  *
  * @phpstan-type EditCue array{key: string, start: int, end: int, text: string}
- * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int}|null}
+ * @phpstan-type RowResult array{chips: list<array{text: string, kind: string}>, changed: bool, fingerprint: array{size: int, mtime: int, text?: string}|null}
  * @phpstan-type EditPanel array{focus: string, videoName: string, name: string, position: int, total: int, previous: string, next: string, state: string, reason: string, videoId: int, format: string, oneCueAtATime: bool, language: string, mercureUrl: string, cuesHeld: bool, cues: list<EditCue>}
  */
 final readonly class SubtitleEditStep
@@ -63,7 +63,7 @@ final readonly class SubtitleEditStep
 
     /**
      * @param list<string> $excluded
-     * @param list<string> $held the subtitles whose file's cues the page holds
+     * @param array<array-key, string> $held the text of each subtitle whose cues the page holds, as {@see SourceFingerprint} tells it
      * @return array{panel: EditPanel, results: array<string, RowResult>, focus: string}
      */
     public function panel(SubtitleApplyRequest $request, SubtitleApplyRouting $routing, SubtitleInventory $inventory, array $excluded, string $focus, array $held = []): array
@@ -82,7 +82,8 @@ final readonly class SubtitleEditStep
             $results[$selection->key] = [
                 'chips' => [self::chip($selection)],
                 'changed' => $selection->editedCues !== null && !$selection->hasNoCueLeft(),
-                'fingerprint' => $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime],
+                // A subtitle that is not shown now keeps the date and the text the page knows.
+                'fingerprint' => $fingerprint === null ? null : new SourceFingerprint($fingerprint->size, $fingerprint->mtime, $selection->readText)->toPage(),
             ];
         }
         $focus = in_array($focus, $keys, true) ? $focus : ($keys[0] ?? '');
@@ -133,8 +134,10 @@ final readonly class SubtitleEditStep
             return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
         }
         $fingerprint = $read->fingerprint;
-        $sent = array_find($request->selections, static fn(SubtitleApplySelection $selection): bool => $selection->key === $focus)?->fingerprint();
-        if (in_array($focus, $held, true) && $fingerprint !== null && $sent !== null && $sent->equals($fingerprint)) {
+        if (isset($results[$focus])) {
+            $results[$focus]['fingerprint'] = $fingerprint?->toPage();
+        }
+        if ($fingerprint?->text !== null && ($held[$focus] ?? '') === $fingerprint->text) {
             $panel['state'] = 'ready';
             $panel['cuesHeld'] = true;
 
@@ -151,9 +154,6 @@ final readonly class SubtitleEditStep
         }
         $panel['state'] = 'ready';
         $panel['cues'] = $cues->getValue();
-        if (isset($results[$focus])) {
-            $results[$focus]['fingerprint'] = $fingerprint === null ? null : ['size' => $fingerprint->size, 'mtime' => $fingerprint->mtime];
-        }
 
         return ['panel' => $panel, 'results' => $results, 'focus' => $focus];
     }

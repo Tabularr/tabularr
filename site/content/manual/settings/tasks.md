@@ -145,8 +145,9 @@ A version's MediaInfo is kept when:
 
 - a task replaced it
 - a scan found the file changed at the same path, such as after a Sonarr or Radarr upgrade
+- a scan found the file gone and another video of the same movie or episode in its place, such as after an upgrade under another name
 - a Sonarr or Radarr upgrade replaced a file a task had renamed
 - an upload overwrote it
 - a restore put an older version back over it
 
-A file found missing, a duplicate record, and a library path you removed keep nothing, because no later version replaced them. A version replaced while the setting was 0 keeps nothing either, and raising the setting later doesn't bring it back.
+A file found missing with no other video in its place, a duplicate record, and a library path you removed keep nothing, because no later version replaced them. A version replaced while the setting was 0 keeps nothing either, and raising the setting later doesn't bring it back.

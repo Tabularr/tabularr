@@ -61,7 +61,7 @@ $diffKinds = ['scope' => 'subtitle-step', 'eyes' => true, 'also' => 'with change
             <?php if ($diff !== null && $panel['reason'] === ''): ?>
                 <div class="sm-vl-kinds"><?php include __DIR__ . '/_diff-kinds.php'; ?></div>
             <?php endif; ?>
-            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues">
+            <div class="sm-step-scroll sm-diff-scroll sm-vl-cues" data-list-scroll>
                 <?php if ($panel['state'] === 'pending'): ?>
                     <?= EmptyState::open(small: true, attributes: ['role' => 'status', 'data-step-pending' => true, 'data-video-id' => (string) (int) $panel['videoId'], 'data-mercure-url' => $panel['mercureUrl']]) ?>
                         <?= Spinner::html() ?>

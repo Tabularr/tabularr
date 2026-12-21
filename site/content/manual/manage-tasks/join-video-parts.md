@@ -54,7 +54,7 @@ The joined file keeps the tracks' titles, languages, and flags, the file's title
 
 Two parts can differ in a track's name or flags and still be joined. The joined file keeps part 1's, and the task monitor lists each difference under "Kept as in part 1".
 
-*Ask Connections to Rescan* starts on for this task, because the file your other apps had listed is gone after a join. Radarr, Sonarr, Plex, Jellyfin, and Emby are told about the joined file when the run ends, or after *Accept*. Turn it off in *Run Task* if you do not want a run to ask.
+*Ask Connections to Rescan* starts on for this task, because the file your other apps had listed is gone after a join. Radarr, Sonarr, Plex, Jellyfin, and Emby are told about the joined file when the run ends, or after *Accept*. Turn it off in *Run Task* if you do not want a run to ask. Where Radarr or Sonarr listed the first part, the joined file keeps the quality, languages, release group, and edition they had for it.
 
 A dry run reads the parts, makes every check, and reports "Would join 2 parts into Movie (1999).mkv". It joins nothing.
 

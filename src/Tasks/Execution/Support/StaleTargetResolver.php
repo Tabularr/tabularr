@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
-use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
-use App\Core\Utils\DbClock;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\DeleteReason;
+use App\Library\Files\LiveFileFinder;
 use App\Library\Files\MediaFileEventRepository;
 use App\Library\Files\MediaFileRepository;
 use App\Library\TitleHistory\TitleHistoryRepository;
@@ -63,13 +62,6 @@ use App\Tasks\Jobs\TaskQueueRepository;
 final class StaleTargetResolver
 {
     private const int MAX_CHAIN_HOPS = 10;
-
-    /**
-     * How long before a file left the file that replaced it can have been found, in seconds. A
-     * media manager places an upgrade before it removes the old file, and a scan can read the
-     * two hours apart.
-     */
-    private const int REPLACED_WITHIN_SECONDS = 86400;
 
     private const array TRASH_REASONS = [DeleteReason::TRASHED, DeleteReason::FOLDER_TRASHED];
 
@@ -186,7 +178,7 @@ final class StaleTargetResolver
         }
         $end = $chainRead->getValue();
         if ($end !== null && $end['deleted_at'] === null && $end['file_path'] !== '' && self::isOnDisk($end['file_path'])) {
-            return $removesFiles && !self::isSameContent($row, $end)
+            return $removesFiles && !LiveFileFinder::isSameContent($row, $end)
                 ? MovedTarget::left(MovedTargetState::Replaced, $end['file_path'])
                 : MovedTarget::at($end['file_path'], $end['id']);
         }
@@ -275,12 +267,12 @@ final class StaleTargetResolver
                 $onDisk['/' . $candidate['file_path']] = $candidate;
             }
         }
-        $same = array_values(array_filter($onDisk, static fn(array $candidate): bool => self::isSameContent($row, $candidate)));
+        $same = array_values(array_filter($onDisk, static fn(array $candidate): bool => LiveFileFinder::isSameContent($row, $candidate)));
         if (count($same) === 1) {
             return MovedTarget::at($same[0]['file_path'], $same[0]['id']);
         }
         $only = array_values($onDisk)[0] ?? null;
-        if ($only === null || count($onDisk) !== 1 || !self::canReplace($row, $only, $path)) {
+        if ($only === null || count($onDisk) !== 1 || !LiveFileFinder::canReplace($row, $only, $path)) {
             return MovedTarget::unknown();
         }
 
@@ -351,36 +343,5 @@ final class StaleTargetResolver
     private static function isOnDisk(string $path): bool
     {
         return file_exists(WindowsLongPath::forPhp($path));
-    }
-
-    /**
-     * Whether two rows hold the same bytes, as a scan tells a moved file: one edge hash and one size.
-     *
-     * @param array{edge_hash?: string, file_size?: int} $one
-     * @param array{edge_hash?: string, file_size?: int} $other
-     */
-    private static function isSameContent(array $one, array $other): bool
-    {
-        return ($one['edge_hash'] ?? '') !== '' && ($one['edge_hash'] ?? '') === ($other['edge_hash'] ?? '') && ($one['file_size'] ?? 0) === ($other['file_size'] ?? 0);
-    }
-
-    /**
-     * Whether the candidate can be a new version of the file: of the same kind, and found when the
-     * file left or later. A row that says neither, as an old one does, rules nothing out.
-     *
-     * @param array{deleted_at?: string|null, file_extension?: string} $row
-     * @param array{file_path: string, created_at?: string, file_extension?: string} $candidate
-     */
-    private static function canReplace(array $row, array $candidate, string $path): bool
-    {
-        $was = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-        $is = strtolower(pathinfo($candidate['file_path'], PATHINFO_EXTENSION));
-        if ($was !== $is && !(FileTypeService::isPrimaryMediaExtension($was) && FileTypeService::isPrimaryMediaExtension($is))) {
-            return false;
-        }
-        $found = DbClock::parse($candidate['created_at'] ?? '');
-        $left = DbClock::parse($row['deleted_at'] ?? '') ?? time();
-
-        return $found === null || $found >= $left - self::REPLACED_WITHIN_SECONDS;
     }
 }

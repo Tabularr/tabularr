@@ -14,8 +14,9 @@ vi.mock('app/subtitle-step-player', () => ({
 vi.mock('app/toast', () => ({toast: {info: vi.fn(), success: vi.fn(), warning: vi.fn(), error: vi.fn()}}));
 
 const {paintEdit, resetEdit} = await import('app/subtitle-step-edit');
-const {applySources, beginStep, cuesOf, setFocus, stepRequest} = await import('app/subtitle-step-table');
+const {applySources, beginStep, cuesOf, setFingerprint, setFocus, setHeld, stepRequest} = await import('app/subtitle-step-table');
 const {installActionDelegation} = await import('app/actions');
+const {WHOLE} = await import('app/subtitle-step-rows');
 
 installActionDelegation();
 
@@ -111,7 +112,12 @@ const list = () => document.querySelector('[data-edit-table]');
 const rows = () => [...document.querySelectorAll('[data-edit-row]')];
 const row = (index) => document.querySelector(`[data-edit-row="${index}"]`);
 const box = (index, field = 'text') => row(index)?.querySelector(`[data-edit-field="${field}"]`);
-const press = (action) => document.querySelector(`[data-action="subtitles.edit-${action}"]`).click();
+/** A press takes the focus to the button, as a browser does. */
+const press = (action) => {
+    const button = document.querySelector(`[data-action="subtitles.edit-${action}"]`);
+    button.focus();
+    button.click();
+};
 const scrollTo = (top) => {
     list().scrollTop = top;
     list().dispatchEvent(new Event('scroll'));
@@ -215,7 +221,7 @@ describe('a long list of cues', () => {
         scrollTo(0);
         expect(box(2).value, 'the cue after the deleted ones').toBe('Cue 1002');
         box(2).style.height = '160px';
-        press('undo');
+        document.querySelector('[data-action="subtitles.edit-undo"]').click();
         await settle();
         expect(box(2).value).toBe('Cue 3');
         scrollTo(1001 * ROW);
@@ -336,16 +342,62 @@ describe('a long list of cues', () => {
     });
 });
 
+/** The cue whose row is at the top of the list, and how far past its top the list is scrolled. */
+const atTop = () => {
+    const first = rows().find((r) => r.getBoundingClientRect().bottom > HEAD + 0.5);
+    return {text: first.querySelector('textarea').value, within: HEAD - first.getBoundingClientRect().top};
+};
+
+describe('a list that grows past the length that is drawn whole, or shrinks to it', () => {
+    it('stays where it is scrolled when an undone deletion makes it long again', async () => {
+        open(WHOLE + 2);
+        // Two changes, because the Undo button keeps the focus only while there is more to undo.
+        row(1).cells[4].click();
+        press('delete');
+        row(2).cells[4].click();
+        press('delete');
+        expect(rows().length).toBe(WHOLE);
+        scrollTo(30 * ROW + 7);
+        const before = atTop();
+        press('undo');
+        await settle();
+
+        expect(document.querySelector('.sm-edit-table').getAttribute('aria-rowcount')).toBe(String(WHOLE + 2));
+        expect(document.querySelector('[data-edit-table] tr[aria-hidden]')).not.toBeNull();
+        expect(atTop()).toEqual(before);
+    });
+
+    it('stays where it is scrolled when a deletion done again makes it short', async () => {
+        open(WHOLE + 2);
+        row(1).cells[4].click();
+        press('delete');
+        row(2).cells[4].click();
+        press('delete');
+        row(3).cells[4].click();
+        press('delete');
+        press('undo');
+        press('undo');
+        scrollTo(30 * ROW + 7);
+        const before = atTop();
+        press('redo');
+
+        expect(rows().length).toBe(WHOLE);
+        expect(atTop()).toEqual(before);
+    });
+});
+
 describe('the request that draws step 2 again', () => {
     it('sends one cue for an edited list rather than all of them, and says the page holds the file\'s cues', async () => {
         open(10000);
+        setFingerprint(KEY, {size: 9, mtime: 9, text: 'f'.repeat(32)});
+        setHeld(KEY);
         box(5).value = 'New words';
         box(5).dispatchEvent(new Event('change', {bubbles: true}));
         await settle();
         const request = stepRequest();
 
         expect(request.sources[0].cues).toEqual([{start: 0, end: 800, text: 'Cue 1', from: 'c0'}]);
-        expect(request.held_cues).toEqual([KEY]);
+        expect(request.held_cues).toEqual({[KEY]: 'f'.repeat(32)});
         expect(applySources()[0].cues.length).toBe(10000);
     });
 

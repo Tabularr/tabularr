@@ -136,9 +136,14 @@ describe("Escape in a text box of the dialog", () => {
         start.value = "0:00:01.000";
         start.focus();
         start.value = "soon";
+        /** @type {string[]} */
+        const measured = [];
+        root.addEventListener("input", () => measured.push(start.value));
         pressEscape();
         expect(closed).toEqual([]);
         expect(start.value).toBe("0:00:01.000");
+        // The row's measures follow what the box holds, so they are asked for again.
+        expect(measured).toEqual(["0:00:01.000"]);
         expect(document.activeElement).toBe(root.querySelector(".sm-edit-play"));
     });
 
@@ -198,6 +203,18 @@ describe("the edits a save was asked for", () => {
         expect(table.settleEdits("72", [{id: 9, path: "/a"}, {id: 40, path: "/b"}])).toBe(0);
         table.beginStep("edit", [video, file, waiting]);
         expect(table.restoreEdits()).toBe(0);
+    });
+
+    it("follow their subtitle into the video the run wrote, which has another ID", () => {
+        table.beginStep("edit", [video]);
+        table.setCues(video, cues);
+        table.keepEdits([{kind: "embedded", sources: [video], job: null}]);
+        expect(table.unsavedKeys()).toEqual([video]);
+        table.renameSources({[video]: "embedded:80:uid:77"});
+        table.beginStep("edit", ["embedded:80:uid:77"]);
+
+        expect(table.restoreEdits()).toBe(1);
+        expect(table.cuesOf("embedded:80:uid:77")).toEqual(cues);
     });
 
     it("are kept at once where no run was started for them", () => {

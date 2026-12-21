@@ -9,6 +9,7 @@
  */
 
 import {glide, movedByPerson} from "app/subtitle-step-follow";
+import {tellGlides} from "app/subtitle-step-rows";
 
 /**
  * @typedef {{row: HTMLElement | null, top: number, at: number}} Goal the row the list glides to, where the
@@ -227,3 +228,5 @@ document.addEventListener("scroll", (event) => {
         goal.at = list.scrollTop;
     }
 }, true);
+
+tellGlides({glidingTo, scrolledByPage});

@@ -11,8 +11,10 @@ use App\Web\Controllers\FileServeController;
 use App\Web\Controllers\FileStreamController;
 use App\Web\Controllers\FileSubtitleController;
 use App\Web\Controllers\SubtitleApplyController;
+use App\Web\Http\PlayedFile;
 use App\Web\Http\Request;
 use App\Web\Http\Response;
+use App\Web\Services\Files\CurrentFile;
 use App\Web\Services\Files\PlaybackSource;
 
 final class FileRoutes
@@ -27,13 +29,15 @@ final class FileRoutes
         \App\Web\Controllers\PlayerPreferencesController $playerPreferencesController,
         SubtitleApplyController $subtitleApplyController,
         FileCompareController $compareController,
+        CurrentFile $current,
     ): void {
         // File operations
         $router->post('/ui/files/{mediaFileId}/restore', fn(Request $request): Response => $actionsController->restore($request));
 
-        // File preview streaming
-        $router->get('/ui/files/{mediaFileId}/serve', fn(Request $request): Response => $serveController->serve($request));
-        $router->get('/ui/files/{mediaFileId}/download', fn(Request $request): Response => $serveController->download($request));
+        // File preview streaming. A page goes on with the file that took the place of the one it opened,
+        // and a player with the one it plays.
+        $router->get('/ui/files/{mediaFileId}/serve', fn(Request $request): Response => $serveController->serve($request->getStringQuery(PlayedFile::QUERY) === '1' ? $request : $current->routed($request)));
+        $router->get('/ui/files/{mediaFileId}/download', fn(Request $request): Response => $serveController->download($current->routed($request)));
         $router->get('/ui/files/{mediaFileId}/trashed-serve', fn(Request $request): Response => $serveController->serveTrashedVersion($request));
         $router->get('/ui/files/{mediaFileId}/trashed-mediainfo', fn(Request $request): Response => $mediainfoController->trashedVersionMediaInfo($request));
         $router->get('/ui/trash-copies/{id}/serve', fn(Request $request): Response => $serveController->serveTrashCompanion($request));
@@ -47,9 +51,9 @@ final class FileRoutes
         $router->get('/partials/tasks/{id}/nfo-compare', fn(Request $request): Response => $compareController->nfo($request));
         $router->get('/partials/tasks/{id}/written/{eventId}', fn(Request $request): Response => $compareController->written($request));
         $router->get('/partials/tasks/{id}/written-row/{rowId}', fn(Request $request): Response => $compareController->writtenRow($request));
-        $router->get('/ui/files/{mediaFileId}/mediainfo', fn(Request $request): Response => $mediainfoController->mediainfo($request));
-        $router->get('/ui/files/{mediaFileId}/subtitles', fn(Request $request): Response => $subtitleController->subtitles($request));
-        $router->get('/ui/files/{mediaFileId}/subtitle-vtt', fn(Request $request): Response => $subtitleController->subtitleVtt($request));
+        $router->get('/ui/files/{mediaFileId}/mediainfo', fn(Request $request): Response => $mediainfoController->mediainfo($current->routed($request)));
+        $router->get('/ui/files/{mediaFileId}/subtitles', fn(Request $request): Response => $subtitleController->subtitles($current->routed($request)));
+        $router->get('/ui/files/{mediaFileId}/subtitle-vtt', fn(Request $request): Response => $subtitleController->subtitleVtt($current->routed($request)));
         $router->get('/ui/files/{mediaFileId}/hls/{audioTrack}/probe', fn(Request $request): Response => $streamController->hlsProbe($request));
         // POST, not GET. Stopping a session kills a process and deletes its files, and a
         // GET that does that is reachable from an <img> tag on any page sharing this

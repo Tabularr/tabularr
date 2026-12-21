@@ -6,6 +6,7 @@ namespace App\Web\Controllers;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Http\RequestJson;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -42,6 +43,7 @@ use App\Web\Services\SubtitleManager\SubtitleAction;
 use App\Web\Services\SubtitleManager\SubtitleCleanStep;
 use App\Web\Services\SubtitleManager\SubtitleConvertStep;
 use App\Web\Services\SubtitleManager\SubtitleCoverStep;
+use App\Web\Services\SubtitleManager\SubtitleEditFit;
 use App\Web\Services\SubtitleManager\SubtitleEditStep;
 use App\Web\Services\SubtitleManager\SubtitleFileActionStep;
 use App\Web\Services\SubtitleManager\SubtitleFixStep;
@@ -89,6 +91,7 @@ final class SubtitleManagerController
         private readonly NewSubtitleStrip $newSubtitleStrip,
         private readonly SubtitleLabelCues $labelCues,
         private readonly EditorAdjustment $editorAdjustment,
+        private readonly SubtitleEditFit $editFit,
     ) {}
 
     /** GET /partials/subtitles */
@@ -210,7 +213,12 @@ final class SubtitleManagerController
         return $values;
     }
 
-    /** GET /partials/subtitles/tree, which refreshes the tree region and the header's count. */
+    /**
+     * GET /partials/subtitles/tree, which refreshes the tree region and the header's count.
+     *
+     * `unsaved_keys` names the subtitles whose edits the page still holds, and the answer says which
+     * key each of them has now, because a run that wrote their video again gave it a new ID.
+     */
     public function tree(Request $request): Response
     {
         $scope = SubtitleManagerScope::fromRequest($request);
@@ -219,8 +227,11 @@ final class SubtitleManagerController
             return Response::html(self::noteHtml(ReaderMessage::of($tree)), 400);
         }
 
+        $unsaved = RequestJson::decodeValue($request->getStringQuery('unsaved_keys', '[]'), $unreadable);
+
         return Response::html($this->viewRenderer->render('partials/subtitle-manager-tree.php', [
             'tree' => $tree->getValue(),
+            'renamedKeys' => $this->treeService->renamed(Cast::toNonEmptyStringList($unsaved)),
             'viewState' => $this->viewState->read(),
             'outOfBand' => true,
         ]));
@@ -252,9 +263,12 @@ final class SubtitleManagerController
      * The body is an Apply request, per {@see SubtitleApplyRequest}, plus `excluded`, the
      * subtitles unchecked on the left, `selected`, the rows selected in the panel, and for a
      * previewed action `focus`, the subtitle the panel previews, and `preset`, the preset
-     * the options came from. Edit also sends `held_cues`, the subtitles whose file's cues the page
-     * holds, which are left out of the answer. The answer holds three parts the modal places: the header's
-     * line, the body and the footer.
+     * the options came from. Edit also sends `held_cues`, the text of each subtitle whose cues the page
+     * holds, as `fingerprint.text` tells it, and the cues are left out of the answer while it is the
+     * subtitle's text. The answer names each subtitle whose edits fit its file no longer, which
+     * {@see SubtitleEditFit} finds and the page then shows apart, and the new key of each subtitle whose
+     * video was replaced, which the page goes on with. It holds three parts the modal places: the
+     * header's line, the body and the footer.
      */
     public function step(Request $request): Response
     {
@@ -286,6 +300,17 @@ final class SubtitleManagerController
         if ($inventory->isFailure()) {
             return $this->stepError('The selected subtitles could not be listed.', 500);
         }
+        $fitted = $this->editFit->bring($all, $inventory->getValue(), applies: false);
+        $all = $fitted['request'];
+        // What else the page names its subtitles by has their keys of now too.
+        $keyNow = $inventory->getValue()->keyNow(...);
+        $excluded = array_map($keyNow, $excluded);
+        $selected = array_map($keyNow, Cast::toNonEmptyStringList($body['selected'] ?? []));
+        $heldCues = [];
+        foreach (Cast::toStringKeyedArray($body['held_cues'] ?? []) as $key => $text) {
+            $heldCues[$keyNow($key)] = Cast::toString($text);
+        }
+        $focus = $keyNow(Cast::toString($body['focus'] ?? ''));
 
         $included = array_values(array_filter($all->selections, static fn($selection): bool => !in_array($selection->key, $excluded, true)));
         $routing = new SubtitleApplyRouting([], [], inventory: $inventory->getValue());
@@ -308,25 +333,25 @@ final class SubtitleManagerController
             $nameChanges[$selection->key] = $selection->nameChange ?? new SubtitleNameChange();
         }
         $clean = $action === SubtitleApplyAction::Clean
-            ? $this->cleanStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->cleanStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $fix = $action === SubtitleApplyAction::Fix
-            ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->fixStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $edit = $action === SubtitleApplyAction::Edit
-            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toNonEmptyStringList($body['held_cues'] ?? []))
+            ? $this->editStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, $heldCues)
             : null;
         $sync = $action === SubtitleApplyAction::Sync && $stepAction !== SubtitleAction::SpeechSync
-            ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->syncStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $convert = $action === SubtitleApplyAction::Convert
-            ? $this->convertStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->convertStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $cover = $action === SubtitleApplyAction::Cover
-            ? $this->coverStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->coverStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $speech = $stepAction === SubtitleAction::SpeechSync
-            ? $this->speechStep->panel($all, $routing, $inventory->getValue(), $excluded, Cast::toString($body['focus'] ?? ''), Cast::toString($body['preset'] ?? ''))
+            ? $this->speechStep->panel($all, $routing, $inventory->getValue(), $excluded, $focus, Cast::toString($body['preset'] ?? ''))
             : null;
         $actionPanel = $clean ?? $fix ?? $sync ?? $convert ?? $cover;
         // Sync to Audio and Edit draw panels of their own shape, so each is passed apart.
@@ -338,7 +363,7 @@ final class SubtitleManagerController
         if ($action === SubtitleApplyAction::Fix && is_array($body['preview_refused'] ?? null)) {
             foreach ($body['preview_refused'] as $key => $reason) {
                 if (is_string($key) && $reason === FixPreview::REFUSED_EMPTY && $inventory->getValue()->find($key) !== null) {
-                    $previewRefused[$key] = $reason;
+                    $previewRefused[$keyNow($key)] = $reason;
                 }
             }
         }
@@ -362,7 +387,7 @@ final class SubtitleManagerController
             $inventory->getValue(),
             array_map(static fn($selection): string => $selection->key, $all->selections),
             $excluded,
-            Cast::toNonEmptyStringList($body['selected'] ?? []),
+            $selected,
             $nameChanges,
             $ownPanel !== null ? $ownPanel['panel'] : $actionPanel['panel'] ?? $filePanel,
             $ownPanel !== null ? $ownPanel['results'] : $actionPanel['results'] ?? [],
@@ -380,13 +405,15 @@ final class SubtitleManagerController
             $presented['panel']['cues'] = $this->labelCues->of(
                 $inventory->getValue(),
                 array_column($presented['panel']['rows'] ?? [], 'key'),
-                Cast::toString($body['focus'] ?? ''),
+                $focus,
             );
         }
 
         return Response::html($this->viewRenderer->render('partials/subtitle-step.php', [
             'step' => $presented,
             'stepAction' => $stepAction,
+            'lostEdits' => $fitted['lost'],
+            'renamedKeys' => $fitted['renamed'],
             'askConnectionsData' => $answers['ask'],
             'askConnectionsDefaultChecked' => $answers['ask']['enabled'] && ($all->askConnections ?? true),
             'askConnectionsContext' => 'rename',

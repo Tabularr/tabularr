@@ -57,11 +57,16 @@ $kindToggles = [
     'embedded' => [Icon::SubtitleEmbedded->html(), 'Embedded', 'Show the subtitle tracks inside each video'],
     'image_based' => [Icon::SubtitleImageBased->html(), 'Image-based', 'Include the external and embedded subtitles whose cues are pictures'],
 ];
+/** @var array<string, string> $renamedKeys The key each subtitle with unsaved edits has now, by the one the page knows. */
+$renamedKeys ??= [];
 $kindCounts = $tree->kindCounts();
 $multiple = count($tree->videos) > 1;
 ?>
 <?php if ($outOfBand): ?>
     <?= Badge::html($tree->summary(), attributes: ['id' => 'subtitle-manager-count', 'hx-swap-oob' => 'true']) ?>
+<?php endif; ?>
+<?php if ($renamedKeys !== []): ?>
+    <span hidden data-renamed-keys="<?= ViewEscape::jsonAttribute($renamedKeys) ?>"></span>
 <?php endif; ?>
 <div class="sm-tools">
     <?= SearchField::open() ?>

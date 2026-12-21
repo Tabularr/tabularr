@@ -214,7 +214,7 @@ final readonly class SubtitleCueEditor
         // grows with them.
         $cues = $format instanceof SrtCueFormat && substr_count($decoded->text, '-->') > SettingsRegistry::SUBTITLE_MAX_CUES
             ? null
-            : CueFile::of($this->lines($text, $name), $format, "\n")?->cues() ?? self::unscanned($name);
+            : CueFile::cues($this->lines($text, $name), $format) ?? self::unscanned($name);
         if ($cues instanceof Result) {
             return $cues;
         }

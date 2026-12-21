@@ -1547,8 +1547,10 @@ A version with a successor keeps its curated MediaInfo in `media_file_snapshots`
 Tier-1 purge runs. A task's replacement, a scan's changed file, a restore's retired
 successor, a task output a media manager upgrade replaced and a file an upload overwrote take
 one. The last two keep their MediaInfo until the next scan of their folder purges it, so they
-take theirs when they are retired. A missing file, a duplicate row, and a removed path have no
-successor and take none. A snapshot is not part of the identity chain, and the Maintenance sweep that
+take theirs when they are retired. A video a scan finds missing takes one when another video of the same
+media item came in its place, as an upgrade under another name does, which
+`LiveFileSnapshotRepository::missingButReplaced()` tells. Any other missing file, a duplicate row, and a
+removed path have no successor and take none. A snapshot is not part of the identity chain, and the Maintenance sweep that
 expires it never touches a version.
 
 Deleting identity rows also fires the FTS triggers on `media_titles`, `media_entries`, and

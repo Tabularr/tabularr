@@ -66,7 +66,7 @@ The task has no reason of its own to leave a file alone. It remuxes every file a
 
 *Skip Processed Files* follows {setting:tasks.default_skip_processed}, which is on unless you turned it off, so a second run over the same folder remuxes only the files the first run did not finish. To remux a file again on purpose, turn *Skip Processed Files* off for that run.
 
-Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the media servers read the new file. With {setting:tasks.version_tag.enabled} on, the remuxed file takes a new name, and Sonarr and Radarr list the old name as missing until that rescan.
+Turn on *Ask Connections to Rescan* for the run, so Sonarr, Radarr, and the media servers read the new file. With {setting:tasks.version_tag.enabled} on, the remuxed file takes a new name, and Sonarr and Radarr list the old name as missing until that rescan. The file keeps the details Sonarr or Radarr had for it under its old name.
 
 ## Pitfalls and quirks
 

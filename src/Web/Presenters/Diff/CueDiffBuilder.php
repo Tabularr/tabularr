@@ -26,10 +26,30 @@ use App\Web\Presenters\SubtitlePreviewPresenter;
  * cell writes Empty instead of standing blank, as Fix asks for a cue it removes and for a cue
  * that shows nothing before and after the fix.
  */
-final class CueDiffBuilder
+final readonly class CueDiffBuilder
 {
     /**
-     * @param list<CueDiffGroup> $groups in row order
+     * @param array<CueDiffGroup>|\Closure(): iterable<CueDiffGroup> $groups
+     * @param array<string, DiffKind> $kinds by their keys
+     */
+    private function __construct(
+        private CueList $before,
+        private CueList $after,
+        private array|\Closure $groups,
+        private array $kinds,
+        private bool $markup,
+        private bool $timing,
+        private ?CueList $reference,
+        private bool $seekAfter,
+        private bool $markEmpty,
+    ) {}
+
+    /**
+     * The rows are built one at a time each time the diff's `each()` is read, because those of a
+     * long subtitle together take far more memory than its cues do.
+     *
+     * @param array<CueDiffGroup>|\Closure(): iterable<CueDiffGroup> $groups in row order, or what
+     *        gives them again each time, as a step of a long subtitle passes them
      * @param list<DiffKind> $kinds in chip order
      * @param bool $markup draw each cue's text as the file writes it, tags set apart
      * @param bool $timing measure each After cue's start and end against its source
@@ -37,92 +57,133 @@ final class CueDiffBuilder
      *        appears, rather than to its first Before cue
      * @param bool $markEmpty mark each cue that shows nothing, which its cell writes as Empty
      */
-    public static function build(CueList $before, CueList $after, array $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false, bool $markEmpty = false): CueDiff
+    public static function build(CueList $before, CueList $after, array|\Closure $groups, array $kinds, bool $markup = false, bool $timing = false, ?CueList $reference = null, bool $seekAfter = false, bool $markEmpty = false): CueDiff
     {
         $byKey = [];
         foreach ($kinds as $kind) {
             $byKey[$kind->key] = $kind;
         }
+        $builder = new self($before, $after, $groups, $byKey, $markup, $timing, $reference, $seekAfter, $markEmpty);
 
-        $rows = [];
         $counts = [];
+        $rowCount = 0;
         $sameCount = 0;
         $timingOnlyCount = 0;
-        $run = 0;
-        $inRun = false;
-        foreach ($groups as $pos => $group) {
-            $sameText = count($group->before) === 1 && count($group->after) === 1
-                && isset($before->cues[$group->before[0]], $after->cues[$group->after[0]])
-                && $before->cues[$group->before[0]]->markup === $after->cues[$group->after[0]]->markup;
-            $groupMarkup = $markup || $group->markup;
-            $words = ['before' => [], 'after' => []];
-            if ($group->markWords && count($group->before) === 1 && count($group->after) === 1
-                && isset($before->cues[$group->before[0]], $after->cues[$group->after[0]])) {
-                $words = self::words(self::shown($before->cues[$group->before[0]], $groupMarkup), self::shown($after->cues[$group->after[0]], $groupMarkup));
+        foreach ($builder->groups() as $group) {
+            $rowCount++;
+            foreach (array_unique($group->kinds) as $key) {
+                $counts[$key] = ($counts[$key] ?? 0) + 1;
             }
-            $beforeCues = [];
-            foreach ($group->before as $offset) {
-                if (isset($before->cues[$offset])) {
-                    $beforeCues[] = self::cue($before->cues[$offset], $groupMarkup, words: $words['before'], empty: $markEmpty && self::showsNothing($before->cues[$offset]));
-                }
-            }
-            $afterCues = [];
-            foreach ($group->after as $offset) {
-                if (!isset($after->cues[$offset])) {
-                    continue;
-                }
-                $against = match (true) {
-                    !$timing => null,
-                    $reference !== null => $reference->cues[$offset] ?? null,
-                    default => $sameText ? $before->cues[$group->before[0]] : null,
-                };
-                $afterCues[] = self::cue($after->cues[$offset], $groupMarkup, $against, $group->afterMarks[$offset] ?? '', $words['after'], $markEmpty && self::showsNothing($after->cues[$offset]));
-            }
-
-            $kindKeys = array_values(array_unique($group->kinds));
-            $changed = $kindKeys !== [];
-            $retimed = array_filter($afterCues, static fn(CueDiffCue $cue): bool => $cue->startDeltaMs !== 0 || $cue->endDeltaMs !== 0) !== [];
-            $timingOnly = $retimed && (!$changed || ($reference === null && $sameText));
-            if ($changed) {
-                $inRun = false;
-                foreach ($kindKeys as $key) {
-                    $counts[$key] = ($counts[$key] ?? 0) + 1;
-                }
-            } else {
-                $run += $inRun ? 0 : 1;
-                $inRun = true;
+            if ($group->kinds === []) {
                 $sameCount++;
-                $timingOnlyCount += $timingOnly ? 1 : 0;
+                $timingOnlyCount += array_any($group->after, fn(int $offset): bool => $builder->isRetimed($group, $offset)) ? 1 : 0;
             }
-
-            $primary = $changed ? ($byKey[$kindKeys[0]] ?? new DiffKind($kindKeys[0], $kindKeys[0], DiffTone::None)) : null;
-            $labels = array_map(static fn(string $key): string => ($byKey[$key] ?? null)->label ?? $key, $kindKeys);
-            $first = $beforeCues[0] ?? $afterCues[0] ?? null;
-            $rows[] = new CueDiffRow(
-                pos: $pos,
-                kind: $primary->key ?? CueDiffRow::SAME,
-                kinds: $kindKeys,
-                tone: $primary->tone ?? DiffTone::None,
-                dashed: $primary->dashed ?? false,
-                run: $changed ? 0 : $run,
-                before: $beforeCues,
-                after: $afterCues,
-                iconHtml: $primary->iconHtml ?? '',
-                label: $group->label !== '' ? $group->label : implode(', ', $labels),
-                reason: $group->reason,
-                notes: $group->notes,
-                choice: $group->choice,
-                startMs: ($seekAfter ? ($afterCues[0] ?? $first) : $first)->startMs ?? 0,
-                jumpMs: $first === null ? 0 : intdiv($first->startMs + $first->endMs, 2),
-                top: ($afterCues[0] ?? $first)->top ?? false,
-                timingOnly: $timingOnly,
-                labelTooltip: $changed ? $group->labelTooltip : '',
-                edit: $group->edit,
-                teach: $group->teach,
-            );
         }
 
-        return new CueDiff($rows, $kinds, $counts, $sameCount, $timingOnlyCount, $before->count(), $after->count());
+        return new CueDiff($builder->rows(...), $kinds, $counts, $rowCount, $sameCount, $timingOnlyCount, $before->count(), $after->count());
+    }
+
+    /** @return iterable<CueDiffGroup> */
+    private function groups(): iterable
+    {
+        return $this->groups instanceof \Closure ? ($this->groups)() : $this->groups;
+    }
+
+    /** @return \Generator<int, CueDiffRow> */
+    private function rows(): \Generator
+    {
+        $run = 0;
+        $inRun = false;
+        $pos = 0;
+        foreach ($this->groups() as $group) {
+            $changed = $group->kinds !== [];
+            $run += $changed || $inRun ? 0 : 1;
+            $inRun = !$changed;
+            yield $pos => $this->row($group, $pos, $changed ? 0 : $run);
+            $pos++;
+        }
+    }
+
+    private function row(CueDiffGroup $group, int $pos, int $run): CueDiffRow
+    {
+        $markup = $this->markup || $group->markup;
+        $isOneToOne = $this->isOneToOne($group);
+        $words = $group->markWords && $isOneToOne
+            ? self::words(self::shown($this->before->cues[$group->before[0]], $markup), self::shown($this->after->cues[$group->after[0]], $markup))
+            : ['before' => [], 'after' => []];
+        $beforeCues = [];
+        foreach ($group->before as $offset) {
+            if (isset($this->before->cues[$offset])) {
+                $beforeCues[] = self::cue($this->before->cues[$offset], $markup, words: $words['before'], empty: $this->markEmpty && self::showsNothing($this->before->cues[$offset]));
+            }
+        }
+        $afterCues = [];
+        foreach ($group->after as $offset) {
+            if (isset($this->after->cues[$offset])) {
+                $afterCues[] = self::cue($this->after->cues[$offset], $markup, $this->against($group, $offset), $group->afterMarks[$offset] ?? '', $words['after'], $this->markEmpty && self::showsNothing($this->after->cues[$offset]));
+            }
+        }
+
+        $kindKeys = array_values(array_unique($group->kinds));
+        $changed = $kindKeys !== [];
+        $primary = $changed ? ($this->kinds[$kindKeys[0]] ?? new DiffKind($kindKeys[0], $kindKeys[0], DiffTone::None)) : null;
+        $labels = array_map(fn(string $key): string => ($this->kinds[$key] ?? null)->label ?? $key, $kindKeys);
+        $first = $beforeCues[0] ?? $afterCues[0] ?? null;
+
+        return new CueDiffRow(
+            pos: $pos,
+            kind: $primary->key ?? CueDiffRow::SAME,
+            kinds: $kindKeys,
+            tone: $primary->tone ?? DiffTone::None,
+            dashed: $primary->dashed ?? false,
+            run: $run,
+            before: $beforeCues,
+            after: $afterCues,
+            iconHtml: $primary->iconHtml ?? '',
+            label: $group->label !== '' ? $group->label : implode(', ', $labels),
+            reason: $group->reason,
+            notes: $group->notes,
+            choice: $group->choice,
+            startMs: ($this->seekAfter ? ($afterCues[0] ?? $first) : $first)->startMs ?? 0,
+            jumpMs: $first === null ? 0 : intdiv($first->startMs + $first->endMs, 2),
+            top: ($afterCues[0] ?? $first)->top ?? false,
+            timingOnly: (!$changed || ($this->reference === null && $isOneToOne && $this->readsTheSame($group)))
+                && array_any($group->after, fn(int $offset): bool => $this->isRetimed($group, $offset)),
+            labelTooltip: $changed ? $group->labelTooltip : '',
+            edit: $group->edit,
+            teach: $group->teach,
+        );
+    }
+
+    /** Whether the group holds one cue on each side. */
+    private function isOneToOne(CueDiffGroup $group): bool
+    {
+        return count($group->before) === 1 && count($group->after) === 1
+            && isset($this->before->cues[$group->before[0]], $this->after->cues[$group->after[0]]);
+    }
+
+    /** Whether the one cue on each side of the group has the same markup. */
+    private function readsTheSame(CueDiffGroup $group): bool
+    {
+        return $this->before->cues[$group->before[0]]->markup === $this->after->cues[$group->after[0]]->markup;
+    }
+
+    /** The cue an After cue's timing is measured against, or null when it is measured against none. */
+    private function against(CueDiffGroup $group, int $offset): ?Cue
+    {
+        return match (true) {
+            !$this->timing => null,
+            $this->reference !== null => $this->reference->cues[$offset] ?? null,
+            default => $this->isOneToOne($group) && $this->readsTheSame($group) ? $this->before->cues[$group->before[0]] : null,
+        };
+    }
+
+    private function isRetimed(CueDiffGroup $group, int $offset): bool
+    {
+        $cue = $this->after->cues[$offset] ?? null;
+        $against = $cue === null ? null : $this->against($group, $offset);
+
+        return $against !== null && ($cue->startMs !== $against->startMs || $cue->endMs !== $against->endMs);
     }
 
     /**

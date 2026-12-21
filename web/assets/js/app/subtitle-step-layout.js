@@ -180,8 +180,13 @@ export function paintAutoScroll(scope, on) {
     }
 }
 
-/** @param {ParentNode} root */
-function paintFold(root) {
+/**
+ * Folds the list on the left to its rail, or opens it. Step 2 calls it before a drawn step enters the
+ * page as well, because the fold sets how wide the cues are, and so how high each of their rows is.
+ *
+ * @param {ParentNode} root
+ */
+export function paintFold(root) {
     const step = root.querySelector(".sm-step");
     const single = root.querySelectorAll(".sm-step-list .sm-si").length === 1;
     step?.classList.toggle("is-list-folded", folded ?? (single || isNarrowWindow()));

@@ -366,6 +366,19 @@ class Request
         }
     }
 
+    /**
+     * This request with `$values` as its query's list `$key`.
+     *
+     * @param list<int> $values
+     */
+    public function withQueryList(string $key, array $values): self
+    {
+        $request = clone $this;
+        $request->query[$key] = $values;
+
+        return $request;
+    }
+
     /** @return array<string, mixed> */
     public function getQueryParams(): array
     {

@@ -29,6 +29,7 @@ use App\MediaManager\FileRecords\FileRecordDetails;
 use App\MediaManager\FileRecords\ManagedFileRecord;
 use App\MediaManager\FileRecords\MediaManagerFileRecords;
 use App\MediaManager\FileRecords\OwedFileRecord;
+use App\MediaManager\FileRecords\RecordBeforeRename;
 use App\MediaManager\FileRecords\TitleFileRecords;
 use App\MediaManager\Repositories\MediaManagerSatelliteRepository;
 
@@ -86,7 +87,7 @@ final class ServarrFileRecords implements MediaManagerFileRecords
     {
         $title = $this->titleAt($titlePath);
         if ($title->isNoOp()) {
-            return Result::success('The media manager holds no such title any more.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithArray([], 'The media manager holds no such title any more.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
         if ($title->isFailure()) {
             return $title;
@@ -153,7 +154,37 @@ final class ServarrFileRecords implements MediaManagerFileRecords
             ), LogCategory::forClass(self::class));
         }
 
-        return Result::success('The renamed files have their records.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(self::keptOf($files->getValue(), $read->getValue()['records'], $planned->getValue()), 'The renamed files have their records.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * What each file's record was before its rename and what it is now, by the file's path, for the files whose
+     * record is the one this rename gave them. A file whose record a person or the media manager changed since
+     * is left out, and so is one whose earlier record nobody could read.
+     *
+     * @param non-empty-list<OwedFileRecord> $files
+     * @param list<FileRecordPlan> $plans
+     * @return array<string, RecordBeforeRename>
+     */
+    private static function keptOf(array $files, TitleFileRecords $records, array $plans): array
+    {
+        $planned = [];
+        foreach ($plans as $plan) {
+            $planned[$plan->path] = $plan->details;
+        }
+        $kept = [];
+        foreach ($files as $file) {
+            if ($file->own === null) {
+                continue;
+            }
+            $record = $records->at($file->newPath, $file->own->id);
+            $after = $planned[$file->newPath] ?? ($record?->id === $file->own->id ? $record->details : null);
+            if ($after !== null) {
+                $kept[$file->newPath] = new RecordBeforeRename($file->own->details, $after);
+            }
+        }
+
+        return $kept;
     }
 
     /**
