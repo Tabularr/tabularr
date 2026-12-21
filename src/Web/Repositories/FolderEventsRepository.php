@@ -183,8 +183,11 @@ class FolderEventsRepository
                 "SELECT ev.id, ev.media_file_id, ev.new_media_file_id, ev.job_id, ev.kind, ev.created_at,
                         -- The job names its task. The event's own key is stamped by its worker.
                         COALESCE(NULLIF(TRIM(j.task_key), ''), NULLIF(TRIM(ev.task_key), ''), '') AS task_key,
+                        -- A change to the file's records names what it changed in its detail, and
+                        -- carries the run's sentence too when it tells the run's change, so the
+                        -- detail comes first. Any other change has the sentence alone.
                         CASE WHEN json_valid(ev.details_json)
-                            THEN COALESCE(json_extract(ev.details_json, '$.summary'), json_extract(ev.details_json, '$.detail'), '')
+                            THEN COALESCE(json_extract(ev.details_json, '$.detail'), json_extract(ev.details_json, '$.summary'), '')
                             ELSE ''
                         END AS detail
                    FROM media_file_events ev LEFT JOIN jobs j ON j.id = ev.job_id
