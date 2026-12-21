@@ -335,9 +335,9 @@ the Windows Setup and every program and library it installs are signed. It write
 commit, and SHA-256, and it writes the sources archive of the Windows runtime with
 `deploy/notices/runtime-sources.py`, which stays the same until a pin moves. It ends by naming what
 the release still needs, which [PACKAGING.md](PACKAGING.md#install-shapes) lists, such as the Mac
-disk image. The release commit goes to GitHub first, because GitHub's macOS runner builds the Mac
-window from it with `.github/workflows/runtimes.yml`, and `deploy/macos/assemble-app.sh` then makes
-the image on the build rig, as PACKAGING.md "The macOS app" says.
+disk image. A Mac with Apple silicon builds the Mac window from the release commit with
+`.github/ci/runtime-build.sh macos-window`, and `deploy/macos/assemble-app.sh` then makes the image
+on the build rig, as PACKAGING.md "The macOS app" says.
 `deploy\repository\repository.ps1 sign -Version <version>` then signs the `.rpm` once, with the
 version as the package spells it.
 
