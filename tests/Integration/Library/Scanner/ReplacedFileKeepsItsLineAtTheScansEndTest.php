@@ -47,6 +47,7 @@ final class ReplacedFileKeepsItsLineAtTheScansEndTest extends EpisodeLibraryTest
         $this->scanFolders([$this->series]);
 
         $snapshots = $this->container()->get(LiveFileSnapshotRepository::class);
+        self::assertInstanceOf(LiveFileSnapshotRepository::class, $snapshots);
         self::assertTrue(property_exists($snapshots, 'newVersionRowsAtTheLaterPiece'));
         self::assertSame([0, 0], $snapshots->newVersionRowsAtTheLaterPiece, 'The scans read Season 1 after Season 01, and the new version had no row while the second one read it.');
         self::assertSame($line, $this->item('Goedam - S01E01 - 1080p.mkv'), 'The new version continues the line of the file a later piece found gone.');
