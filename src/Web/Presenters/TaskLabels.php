@@ -11,7 +11,7 @@ use App\Tasks\Execution\Models\TaskEffect;
 /**
  * The labels beside a task's name in Run Task, as text, a badge tone and a tooltip.
  *
- * The effect comes first, then Removes tracks, Removes files, Lossy, Experimental, Deprecated, Script, and
+ * The effect comes first, then Removes Tracks, Removes Files, Lossy, Experimental, Deprecated, Script, and
  * Detailed MediaInfo where they apply, then the name of each connected service the task works through, with a dot in that service's
  * color. The browser draws the list as it comes and words none of it. See docs/TASK_ENGINE.md "Task labels".
  */
@@ -22,12 +22,12 @@ final class TaskLabels
     public const string LOSSY_TITLE = 'Re-encodes audio or video, which can lower its quality.';
 
     /** The label of a task whose run can leave a video without some of the tracks it had. */
-    public const string REMOVES_TRACKS = 'Removes tracks';
+    public const string REMOVES_TRACKS = 'Removes Tracks';
 
     public const string REMOVES_TRACKS_TITLE = 'Removes tracks from the video and keeps the original video in the trash.';
 
     /** The label of a task whose run can take files out of the library with nothing in their place. */
-    public const string REMOVES_FILES = 'Removes files';
+    public const string REMOVES_FILES = 'Removes Files';
 
     public const string REMOVES_FILES_TITLE = 'Takes files or folders out of the library and puts nothing in their place under their names.';
 
@@ -87,7 +87,7 @@ final class TaskLabels
     }
 
     /**
-     * A warning stands out in the danger tone, as Removes tracks and Removes files do, so no label
+     * A warning stands out in the danger tone, as Removes Tracks and Removes Files do, so no label
      * looks riskier than it. Report only recedes, and every other effect reads plainly.
      */
     private static function toneOf(TaskEffect $effect): BadgeTone

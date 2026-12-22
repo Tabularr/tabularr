@@ -136,9 +136,24 @@ class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubt
         private readonly TrackRemovalWriter $removalWriter,
     ) {
         parent::__construct(
-            $config, $logger, $resultHandler, $mkvMergeProvider, $subtitleTrackProvider, $containerTracks, $subtitleHelper,
-            $extractor, $ocr, $modelCatalog, $models, $languageUtils, $languageMatcher, $tempPaths, $transfer, $liveFileQuery,
-            $taskRunOptions, $modelNeeds,
+            $config,
+            $logger,
+            $resultHandler,
+            $mkvMergeProvider,
+            $subtitleTrackProvider,
+            $containerTracks,
+            $subtitleHelper,
+            $extractor,
+            $ocr,
+            $modelCatalog,
+            $models,
+            $languageUtils,
+            $languageMatcher,
+            $tempPaths,
+            $transfer,
+            $liveFileQuery,
+            $taskRunOptions,
+            $modelNeeds,
         );
     }
 

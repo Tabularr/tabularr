@@ -12,7 +12,7 @@ use App\Web\Presenters\TaskLabels;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The user tasks Run Task labels Removes tracks and Removes files, held as lists so a change is a
+ * The user tasks Run Task labels Removes Tracks and Removes Files, held as lists so a change is a
  * reviewed diff, and the code each label must follow.
  *
  * Each label comes from the task's own declaration, removesTracks for the one and removesFiles or
@@ -97,7 +97,7 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
             }
         }
 
-        self::assertSame([], $unlabeled, 'These tasks remove tracks, so they declare removesTracks and Run Task labels them Removes tracks.');
+        self::assertSame([], $unlabeled, 'These tasks remove tracks, so they declare removesTracks and Run Task labels them Removes Tracks.');
     }
 
     /** A task whose code names a trash output shows the label, so a new one cannot leave it out. */
@@ -111,7 +111,7 @@ final class TaskRemovalLabelsInventoryTest extends TestCase
             }
         }
 
-        self::assertSame([], $unlabeled, 'These tasks send files to the trash with nothing in their place, so they declare takesFilesOut and Run Task labels them Removes files.');
+        self::assertSame([], $unlabeled, 'These tasks send files to the trash with nothing in their place, so they declare takesFilesOut and Run Task labels them Removes Files.');
     }
 
     /** Both labels are in the danger tone, right after the effect, and the Irreversible effect takes the same tone, so no label looks riskier than it. */

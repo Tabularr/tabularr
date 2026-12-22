@@ -277,7 +277,6 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/RenameSubtitles.php",
             "launch": {
@@ -352,7 +351,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/UpdateLibraryStatisticsSystemTask.php",
             "launch": {
@@ -411,7 +409,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -667,7 +664,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RereadReleaseFactsSystemTask.php",
             "launch": {
@@ -719,7 +715,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Fix/RepairUnreadableContainers.php",
             "launch": {
@@ -866,7 +861,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FindTrashFoldersSystemTask.php",
             "launch": {
@@ -918,7 +912,6 @@
                     "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ExportAsCsvSystemTask.php",
             "launch": {
@@ -990,7 +983,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -1897,7 +1889,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -1995,7 +1986,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/SyncTitleTagsSystemTask.php",
             "launch": {
@@ -2068,7 +2058,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindUntrackedEpisodeFiles.php",
             "launch": {
@@ -2181,7 +2170,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/WritePlexmatchFiles.php",
             "launch": {
@@ -2357,7 +2345,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MediaServerSyncSystemTask.php",
             "launch": {
@@ -2613,8 +2600,11 @@
                     "key": "languages",
                     "label": "Track Languages to Extract",
                     "type": "tag-input",
-                    "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
-                    "default": [],
+                    "description": "Only tracks in these languages are extracted, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to extract every language.",
+                    "default": [
+                        "en",
+                        "enm"
+                    ],
                     "heading": "Tracks"
                 },
                 {
@@ -3178,7 +3168,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/MoveEpisodesIntoSeasonFolders.php",
             "launch": {
@@ -3289,7 +3278,6 @@
                     "title": "Sonarr and Radarr keep a hand-set language, and no request hands it back to the file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/UpdateMediaManagerFileLanguages.php",
             "launch": {
@@ -3542,7 +3530,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/LockMetadataInPlex.php",
             "launch": {
@@ -3848,7 +3835,6 @@
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/EmbedSubtitles.php",
             "launch": {
@@ -4159,7 +4145,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/CopyFiles.php",
             "launch": {
@@ -4227,7 +4212,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/CleanTrackTitles.php",
             "launch": {
@@ -4402,7 +4386,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -4480,7 +4463,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildEpisodeMatchesSystemTask.php",
             "launch": {
@@ -6056,7 +6038,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindVideoStartOffsets.php",
             "launch": {
@@ -6176,7 +6157,6 @@
                     "title": "Waits for a file's Detailed MediaInfo before it titles the audio tracks with their format, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/NameTracksFromMediaInfo.php",
             "launch": {
@@ -6351,7 +6331,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ReadDetailedMediaInfoSystemTask.php",
             "launch": {
@@ -6409,7 +6388,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/InstallExternalToolsSystemTask.php",
             "launch": {
@@ -6468,7 +6446,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/EditSubtitleFiles.php",
             "launch": {
@@ -6758,7 +6735,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FileRestoreSystemTask.php",
             "launch": {
@@ -7123,7 +7099,6 @@
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/RemoveNonEnglishAudio.php",
             "launch": {
@@ -7299,7 +7274,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindAbnormalEpisodeSize.php",
             "launch": {
@@ -7443,7 +7417,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RereadMediaInfoSystemTask.php",
             "launch": {
@@ -7507,7 +7480,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindAudioStartOffsets.php",
             "launch": {
@@ -7622,7 +7594,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/AddToMediaManager.php",
             "launch": {
@@ -7737,7 +7708,6 @@
                     "title": "Re-encodes audio or video, which can lower its quality."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/FixIncompatibleAac.php",
             "launch": {
@@ -8031,7 +8001,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -9336,7 +9305,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/AcceptStagedOutput.php",
             "launch": {
@@ -9399,7 +9367,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/Remux.php",
             "launch": {
@@ -9539,7 +9506,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/SetFileTitlesFromMediaTitles.php",
             "launch": {
@@ -9730,7 +9696,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/RemoveAssTagsFromSrtFiles.php",
             "launch": {
@@ -9857,7 +9822,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindMixedVideoQuality.php",
             "launch": {
@@ -10401,7 +10365,6 @@
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/ConvertToMkv.php",
             "launch": {
@@ -10536,7 +10499,6 @@
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/ConvertVttToSrt.php",
             "launch": {
@@ -10818,7 +10780,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MediaServerSyncSystemTask.php",
             "launch": {
@@ -10870,7 +10831,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/AddReleaseGroupTags.php",
             "launch": {
@@ -10994,7 +10954,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RecordTrashMovesSystemTask.php",
             "launch": {
@@ -11046,7 +11005,6 @@
                     "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/CompressUpdateBackupsSystemTask.php",
             "launch": {
@@ -11092,7 +11050,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ReadSpeechProfilesSystemTask.php",
             "launch": {
@@ -11148,7 +11105,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/WatchHistoryRestoreSystemTask.php",
             "launch": {
@@ -11402,7 +11358,6 @@
                     "title": "Waits for a file's Detailed MediaInfo before it removes a track by its codec or its role, such as commentary, because a fast read can get those wrong."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Audio/RemoveAudioTracks.php",
             "launch": {
@@ -11883,7 +11838,6 @@
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/ConvertAssToSrt.php",
             "launch": {
@@ -12178,7 +12132,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindMixedResolution.php",
             "launch": {
@@ -12292,7 +12245,6 @@
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/RemoveNonEnglishSubtitles.php",
             "launch": {
@@ -12461,7 +12413,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/DeleteProviderDetailsSystemTask.php",
             "launch": {
@@ -12513,7 +12464,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/FixAssSubtitlePlayback.php",
             "launch": {
@@ -12632,7 +12582,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/MoveFiles.php",
             "launch": {
@@ -12900,7 +12849,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/UpdateCheckSystemTask.php",
             "launch": {
@@ -12952,7 +12900,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FetchOtherOrdersSystemTask.php",
             "launch": {
@@ -12998,7 +12945,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/WatchPutBackSystemTask.php",
             "launch": {
@@ -13050,7 +12996,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/ImportFiles.php",
             "launch": {
@@ -13121,7 +13066,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/RemovePlexmatchFiles.php",
             "launch": {
@@ -13306,7 +13250,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -13384,7 +13327,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/PruneHistoryAndLogsSystemTask.php",
             "launch": {
@@ -13436,7 +13378,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/WriteNfoFiles.php",
             "launch": {
@@ -13683,7 +13624,6 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/SyncTitleFolderName.php",
             "launch": {
@@ -13892,7 +13832,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/SetEpisodeOrderSystemTask.php",
             "launch": {
@@ -13980,7 +13919,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/BackupCopyRestoreSystemTask.php",
             "launch": {
@@ -14042,7 +13980,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -14121,7 +14058,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindMixedReleaseGroups.php",
             "launch": {
@@ -14224,7 +14160,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MeasureFolderSizesSystemTask.php",
             "launch": {
@@ -14270,7 +14205,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/CleanUpAfterUpgradesSystemTask.php",
             "launch": {
@@ -14334,7 +14268,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/AskSubtitleManagerSystemTask.php",
             "launch": {
@@ -14395,7 +14328,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Fix/RepairDurationMismatch.php",
             "launch": {
@@ -14846,7 +14778,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/UploadSubtitles.php",
             "launch": {
@@ -14897,7 +14828,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FinishRestoresSystemTask.php",
             "launch": {
@@ -14953,7 +14883,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/BackUpDatabaseSystemTask.php",
             "launch": {
@@ -15010,7 +14939,6 @@
                     "title": "Removes tracks from the video and keeps the original video in the trash."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/RemoveSubtitleTracks.php",
             "launch": {
@@ -15235,7 +15163,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RecentChangesSyncSystemTask.php",
             "launch": {
@@ -15305,7 +15232,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -15588,7 +15514,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MediaInfoSyncSystemTask.php",
             "launch": {
@@ -15645,7 +15570,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildFileAddedDatesSystemTask.php",
             "launch": {
@@ -15691,7 +15615,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/InstallUpdateSystemTask.php",
             "launch": {
@@ -15737,7 +15660,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/DatabaseOptimizeSystemTask.php",
             "launch": {
@@ -15794,7 +15716,6 @@
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/ConvertSubtitles.php",
             "launch": {
@@ -15992,7 +15913,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/CreateSupportExportSystemTask.php",
             "launch": {
@@ -16038,7 +15958,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/TrashEmptySystemTask.php",
             "launch": {
@@ -16116,7 +16035,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/SavePostersSystemTask.php",
             "launch": {
@@ -16163,7 +16081,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FileCleanupSystemTask.php",
             "launch": {
@@ -16390,7 +16307,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FinishMediaServerReadsSystemTask.php",
             "launch": {
@@ -16442,7 +16358,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/AddStreamingServiceTags.php",
             "launch": {
@@ -16566,7 +16481,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MatcherCalibrationSystemTask.php",
             "launch": {
@@ -16677,7 +16591,6 @@
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/DeleteTitle.php",
             "launch": {
@@ -16767,7 +16680,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindDuplicateEpisodeFiles.php",
             "launch": {
@@ -16910,7 +16822,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -17420,7 +17331,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/PurgeScannedDataSystemTask.php",
             "launch": {
@@ -17558,7 +17468,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindDuplicateMovieFiles.php",
             "launch": {
@@ -17713,7 +17622,6 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameTemporaryEpisodeNames.php",
             "launch": {
@@ -17889,7 +17797,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/EditEmbeddedSubtitles.php",
             "launch": {
@@ -18023,7 +17930,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindAbnormalEpisodeDuration.php",
             "launch": {
@@ -18182,7 +18088,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/AddSrtTrackFromAssOrVtt.php",
             "launch": {
@@ -18483,7 +18388,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/UploadFiles.php",
             "launch": {
@@ -18530,7 +18434,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -18907,7 +18810,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LookForNewOrdersSystemTask.php",
             "launch": {
@@ -18973,7 +18875,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/TrimSubtitlesToVideoDuration.php",
             "launch": {
@@ -19163,7 +19064,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/EditSubtitleTracksInStagedFiles.php",
             "launch": {
@@ -19427,7 +19327,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ConnectionDataClearSystemTask.php",
             "launch": {
@@ -19479,7 +19378,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindMixedStreamingPlatforms.php",
             "launch": {
@@ -19755,7 +19653,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FinishStoppedRenamesSystemTask.php",
             "launch": {
@@ -20392,7 +20289,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/TitleFolderReport.php",
             "launch": {
@@ -20524,7 +20420,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindTracksLongerThanVideo.php",
             "launch": {
@@ -20878,7 +20773,6 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameFilesInMediaManager.php",
             "launch": {
@@ -21089,7 +20983,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/SupportLogsExportSystemTask.php",
             "launch": {
@@ -21778,7 +21671,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MarkNewSubtitlesCheckedSystemTask.php",
             "launch": {
@@ -21839,7 +21731,6 @@
                     "title": "Changes file or folder names and leaves their contents as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameTitleFoldersFromTemplate.php",
             "launch": {
@@ -23095,7 +22986,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -23356,7 +23246,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryScanSystemTask.php",
             "launch": {
@@ -23521,7 +23410,7 @@
                     "key": "languages",
                     "label": "Track Languages to Extract",
                     "type": "tag-input",
-                    "description": "Only tracks in these languages are extracted. Leave blank to extract all languages.",
+                    "description": "Only tracks in these languages are extracted, English by default. Some releases tag English tracks enm, Middle English, which en does not cover, so enm is listed on its own. Clear the field to extract every language.",
                     "default": [
                         "en",
                         "enm"
@@ -23711,7 +23600,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/AddBlankForcedSubtitleTracks.php",
             "launch": {
@@ -23894,7 +23782,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/MediaServerSyncSystemTask.php",
             "launch": {
@@ -24186,7 +24073,6 @@
                     "title": "Takes files or folders out of the library and puts nothing in their place under their names."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/ConvertToMp4.php",
             "launch": {
@@ -24703,7 +24589,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindMixedAudioLanguage.php",
             "launch": {
@@ -24824,7 +24709,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildMusicCreditsSystemTask.php",
             "launch": {
@@ -24877,7 +24761,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ReadNewSubtitlesSystemTask.php",
             "launch": {
@@ -24930,7 +24813,6 @@
                     "title": "Updates what Tabularr knows of your library, from the files or the connected apps, and changes no file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/RebuildTitleMetadataSystemTask.php",
             "launch": {
@@ -24989,7 +24871,6 @@
                     "title": "Works on Tabularr's own files, such as its backups, and changes no media file."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/WatchHistorySaveSystemTask.php",
             "launch": {
@@ -25067,7 +24948,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/AskConnectionsToRescan.php",
             "launch": {
@@ -25200,7 +25080,6 @@
                     "title": "Waits for a file's Detailed MediaInfo before it renames the file when the template has an audio codec, audio channels, or dynamic range token, because a fast read can get those wrong. A token that names a column, such as the frame rate, waits too."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameFromTemplate.php",
             "launch": {
@@ -25365,7 +25244,6 @@
                     "title": "Waits for a file's Detailed MediaInfo before it renames the file by a template that has an audio codec, audio channels, or dynamic range token, because a fast read can get those wrong. A token that names a column, such as the frame rate, waits too."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Manage/RenameFiles.php",
             "launch": {
@@ -25834,7 +25712,6 @@
                     "title": "Changes each file where it stands, keeps no copy of the original, and has no undo."
                 }
             ],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/FindUnrecordedTrashSystemTask.php",
             "launch": {
@@ -25912,7 +25789,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindLowBitrateForResolution.php",
             "launch": {
@@ -26102,7 +25978,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/LibraryListExportSystemTask.php",
             "launch": {
@@ -26168,7 +26043,6 @@
                     "title": "Writes new files and leaves the files it reads as they are."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Convert/ExtractVideo.php",
             "launch": {
@@ -26301,7 +26175,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Report/ListLibraryFiles.php",
             "launch": {
@@ -26395,7 +26268,6 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Subtitles/RemoveAssTagsFromEmbeddedSrt.php",
             "launch": {
@@ -26574,7 +26446,6 @@
                     "title": "Changes Sonarr, Radarr, Lidarr, or a media server, and no file."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Metadata/UnlockMetadataInPlex.php",
             "launch": {
@@ -26743,7 +26614,6 @@
             "notice": "",
             "category": "system",
             "labels": [],
-            "search_terms": [],
             "scope": "system",
             "class_file": "src/Tasks/System/ChangeMediaLocationSystemTask.php",
             "launch": {
@@ -26953,7 +26823,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckKeyframeGaps.php",
             "launch": {
@@ -27058,7 +26927,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Check/CheckBrowserStreamSkips.php",
             "launch": {
@@ -27295,7 +27163,6 @@
                     "title": "Waits for a file's Detailed MediaInfo before it renames the file while Update Audio Tag is on, because a fast read can give DTS for a DTS-HD Master Audio track and TrueHD for a TrueHD track with Atmos."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Rename/RenameFromMediaInfo.php",
             "launch": {
@@ -27522,7 +27389,6 @@
                     "title": "Reads files and reports on them, and changes nothing."
                 }
             ],
-            "search_terms": [],
             "scope": "user",
             "class_file": "src/Tasks/User/Find/FindAbnormalEpisodeBitrate.php",
             "launch": {

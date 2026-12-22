@@ -2557,7 +2557,7 @@ none. A system task that Run Task does not offer shows no labels and has none.
   the tasks that have that way back, and the script check refuses both on a script task,
   because only a built-in task records either.
 - `removesTracks` marks a task whose run can leave a video without some of the tracks it had,
-  and adds a Removes tracks label right after the effect, beside it and never in its place, in the
+  and adds a Removes Tracks label right after the effect, beside it and never in its place, in the
   danger tone. Its tooltip says the run removes tracks from the video and keeps the original video
   in the trash. A track removal declares it, and so do Edit Tracks, the Convert tasks that put an
   SRT track in the place of the track they read or remove the image-based tracks their SRT files
@@ -2565,8 +2565,8 @@ none. A system task that Run Task does not offer shows no labels and has none.
   Remove Dolby Vision Layer and Convert Dolby Vision Profile 7 to 8.1 do not, because the layer
   they drop is part of the video track, which stays.
 - `removesFiles` and `takesFilesOut` mark a task whose run can take a file or a folder out of the
-  library and put nothing in its place under its name, and add a Removes files label after Removes
-  tracks, in the danger tone. `removesFiles` speaks for the files the task is given, as Move to
+  library and put nothing in its place under its name, and add a Removes Files label after Removes
+  Tracks, in the danger tone. `removesFiles` speaks for the files the task is given, as Move to
   Trash takes them, and `takesFilesOut` for every other such file: one the run sends to the trash
   as an `OutputKind::Trash`, `TrashConsumed`, or `TrashJoined` output, an original its new version
   replaces under another name, as Convert to MKV and Edit Tracks' conversion to MKV replace one,

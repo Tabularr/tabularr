@@ -821,9 +821,9 @@ A meaning takes one tone on every page. The element decides the tone from this t
 | A primary button, an active view toggle, a switch that is on | `accent`, through a control intent | `--ctl-primary-*`, `--ctl-active-*` |
 | A link, a focus ring, a selected edge | `accent` | `--accent-text`, `--ctl-focus-ring`, `--accent-border` |
 | A hovered, pressed, or selected item | The item states, tinted from the accent | `--bg-hover`, `--bg-active`, `--bg-selected`, `--bg-selected-hover` |
-| A delete button, an error, a failed row or task | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
+| A delete button, an error, a failed row or task, and the Irreversible, Removes Tracks, and Removes Files labels of a task in Run Task, which name the riskiest things a run does | `danger` | `--ctl-danger-*` or `--ctl-primary-danger-*` on a control, `--danger-text`, `--danger-icon`, `--danger-bg` |
 | A completed task, a healthy check | `success` | `--success-text`, `--success-icon`, `--success-bg` |
-| Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or Removes Tracks | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
+| Something wrong, or something that needs care before acting: a non-fatal problem, a failed or refused check, a run completed with errors, an action that cannot be taken back, a mark such as Experimental, Deprecated, Lossy, or the Removes Tracks badge of a track preset | `warning` | `--warning-text`, `--warning-icon`, `--warning-bg` |
 | News, a person's own choice, a limit, or an ordinary event: a newer release, an update of a tool, an override the person made, a feature the person turned off, a list cut at its limit, a file that moved or was renamed | `info` | `--info-text`, `--info-icon`, `--info-bg` |
 | Help: a help tip | `info`, as [Help widgets](#help-widgets) sets | `--info-icon`, `--info-bg` |
 | The help button and every other help question mark | Neither, the text color, as the top bar's help button has | `--ctl-ghost-text`, and `--ctl-ghost-text-hover` under the pointer and on focus |
