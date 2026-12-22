@@ -106,6 +106,32 @@ final class PlexmatchPlannerTest extends TestCase
         self::assertSame(['ep: S01E01: S02E01 - 1080p.mkv', 'ep: S01E01: S02E01 - 2160p.mkv'], self::lines($versions));
     }
 
+    /**
+     * 904 1: a release sample that no media manager lists, beside the episode's file that one lists,
+     * is left out of the plan, so the episode keeps its line and the sample gets none and is no file
+     * of the plan. Where no media manager lists the episode's file either, the sample is a video of
+     * the episode as any other, and both get the line, as two versions of one episode do.
+     */
+    public function testAReleaseSampleBesideAListedFileGetsNoLineAndIsLeftOut(): void
+    {
+        $episode = new PlexmatchSourceFile('Season 02/Naruto Shippuden - S02E01.mkv', [1], ['2:1'], listed: true);
+        $sample = new PlexmatchSourceFile('Season 02/Naruto.Shippuden.S02E01.sample.mkv', [1], ['2:1'], sample: true);
+        $next = new PlexmatchSourceFile('Season 02/Naruto Shippuden - S02E02.mkv', [2], ['2:2'], listed: true);
+
+        $plan = self::plan([$episode, $sample, $next], [1 => ['a'], 2 => ['b']], ['a' => [2, 33], 'b' => [2, 34]]);
+
+        self::assertSame(['ep: S02E33: Season 02/Naruto Shippuden - S02E01.mkv', 'ep: S02E34: Season 02/Naruto Shippuden - S02E02.mkv'], self::lines($plan));
+        self::assertSame(['Season 02/Naruto Shippuden - S02E01.mkv', 'Season 02/Naruto Shippuden - S02E02.mkv'], $plan->files);
+        self::assertSame(0, $plan->unsure);
+
+        $unlisted = new PlexmatchSourceFile('Season 02/Naruto Shippuden - S02E01.mkv', [1], ['2:1']);
+        self::assertSame(
+            ['ep: S02E33: Season 02/Naruto.Shippuden.S02E01.sample.mkv', 'ep: S02E33: Season 02/Naruto Shippuden - S02E01.mkv'],
+            self::lines(self::plan([$unlisted, $sample], [1 => ['a']], ['a' => [2, 33]])),
+            'Where no media manager lists the episode, the sample is a video of it as any other.',
+        );
+    }
+
     public function testAnOrderThatRepeatsANumberOrAnEpisodeGivesNoLine(): void
     {
         $order = new EpisodeOrderMembers(false, [self::member('a', 0, 1), self::member('b', 0, 1), self::member('c', 1, 1), self::member('c', 2, 1), self::member('d', 1, 2)]);

@@ -70,8 +70,17 @@ class ReleaseSampleRule
      */
     public function isNamedOrFiledAsSample(string $path): bool
     {
+        return self::isNamedOrFiledAsSampleIn($path, $this->titlePathResolver->getTitlePath($path));
+    }
+
+    /**
+     * {@see isNamedOrFiledAsSample()} for a reader that holds the video's title folder already, such
+     * as the episode map and the .plexmatch planner, which read a series' videos with their title.
+     */
+    public static function isNamedOrFiledAsSampleIn(string $path, string $titlePath): bool
+    {
         $path = PathNormalizer::normalize($path);
-        $titlePath = PathNormalizer::normalize($this->titlePathResolver->getTitlePath($path));
+        $titlePath = PathNormalizer::normalize($titlePath);
         $words = self::words(SidecarFiles::stem(basename($path)));
         $titleWords = $titlePath === '' ? [] : self::words(basename($titlePath));
         if ($words !== [] && $words[array_key_last($words)] === 'sample') {

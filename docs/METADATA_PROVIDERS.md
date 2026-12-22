@@ -1415,7 +1415,12 @@ holds that one episode alone and the episode has no other set, because only then
 whole episode. `EpisodeMapBuilderTest` holds that the schema step that gave each copy its own line
 changed nothing this reads. A subtitle beside the file is no copy, and neither is a file beside one part of an episode
 split in parts or beside a file of two episodes, nor a file Sonarr has on another episode, which
-`SonarrFilePlacer` puts on that episode.
+`SonarrFilePlacer` puts on that episode. A release's sample is no copy either where no media manager
+lists it and one lists the entry's file, because `ReleaseSampleRule::isNamedOrFiledAsSampleIn()`
+names it a sample, such as `Season 02/Naruto.Shippuden.S02E01.sample.mkv`, which the library keeps as
+a second video of its episode until Remove Release Leftover Files cleans it up, so the episode stays
+sure and keeps its `.plexmatch` line. Where no media manager lists either file, the sample is a copy
+as any other video of the episode.
 
 - The match rests on the entry's file alone, so a copy changes no match by itself. A copy is judged
   by the rule the entry's own file is judged by, `FileNamedOtherwise::copyNamesOther()`: its name

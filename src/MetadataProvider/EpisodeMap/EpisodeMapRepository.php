@@ -23,6 +23,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
+use App\Library\Files\ReleaseSampleRule;
 use App\Library\Identity\MediaItemKind;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
@@ -232,7 +233,8 @@ class EpisodeMapRepository
         // A side file's line holds its video's episodes, so the map reads the lines of the videos alone.
         /* sql-identifier: listsFile() is literal SQL over a column of this statement */
         $items = $this->runner->fetchAll(
-            'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mi.kind, mi.part_number, mf.id AS media_file_id, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed
+            'SELECT mei.media_entry_id, mei.media_item_id, mei.position, mi.kind, mi.part_number, mf.id AS media_file_id, mf.file_path, mf.filename, mf.file_extension, g.duration, ' . MediaManagerWinningRow::listsFile('mf.id') . ' AS listed,
+                    (SELECT title_path FROM media_titles WHERE id = me.media_title_id) AS title_path
                FROM media_entries me
               CROSS JOIN media_entry_items mei ON mei.media_entry_id = me.id
               CROSS JOIN media_items mi ON mi.id = mei.media_item_id
@@ -250,7 +252,7 @@ class EpisodeMapRepository
         $primary = array_fill_keys(FileTypeService::primaryMediaExtensions(), true);
         $setOf = self::setOfEachItem($items->getValue());
         $held = [];
-        /** @var array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos The video files of each item, by file. */
+        /** @var array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool, sample: bool}>> $videos The video files of each item, by file. */
         $videos = [];
         /** @var array<int, array<int, int>> $itemEntries The entries of each item, by the item's place on each. */
         $itemEntries = [];
@@ -262,7 +264,13 @@ class EpisodeMapRepository
             $itemEntries[$itemId][$entryId] = RowCast::int($row['position'] ?? null);
             if (isset($primary[strtolower(RowCast::string($row['file_extension'] ?? null))])) {
                 $fileId = RowCast::int($row['media_file_id'] ?? null);
-                $videos[$itemId][$fileId] ??= ['id' => $fileId, 'name' => RowCast::string($row['filename'] ?? null), 'seconds' => RowCast::nullableFloat($row['duration'] ?? null), 'listed' => RowCast::int($row['listed'] ?? null) === 1];
+                $videos[$itemId][$fileId] ??= [
+                    'id' => $fileId,
+                    'name' => RowCast::string($row['filename'] ?? null),
+                    'seconds' => RowCast::nullableFloat($row['duration'] ?? null),
+                    'listed' => RowCast::int($row['listed'] ?? null) === 1,
+                    'sample' => ReleaseSampleRule::isNamedOrFiledAsSampleIn(RowCast::string($row['file_path'] ?? null), RowCast::string($row['title_path'] ?? null)),
+                ];
             }
         }
         $sonarr = SonarrFilePlacement::ofTitles($this->runner, [$titleId]);
@@ -417,7 +425,7 @@ class EpisodeMapRepository
      * How much a file of an item is the item's own file: 2 for the file Sonarr has on one of the
      * item's episodes, 1 for one Sonarr keeps a record of, and 0 for any other.
      *
-     * @param array{id: int, name: string, seconds: float|null, listed: bool} $file
+     * @param array{id: int, name: string, seconds: float|null, listed: bool, sample: bool} $file
      * @param array<int, int> $entries The item's entries, by entry.
      */
     private static function rank(array $file, array $entries, SonarrFilePlacement $placement): int
@@ -438,8 +446,8 @@ class EpisodeMapRepository
      * because {@see \App\MediaManager\SonarrFilePlacer} puts it on Sonarr's episode.
      *
      * @param list<FileEpisode> $files
-     * @param array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool}>> $videos
-     * @param array<int, array{id: int, name: string, seconds: float|null, listed: bool}> $main
+     * @param array<int, array<int, array{id: int, name: string, seconds: float|null, listed: bool, sample: bool}>> $videos
+     * @param array<int, array{id: int, name: string, seconds: float|null, listed: bool, sample: bool}> $main
      * @param array<int, array<int, int>> $itemEntries
      * @return array<int, list<array{0: int, 1: string, 2: string}>> By entry.
      */
@@ -458,6 +466,11 @@ class EpisodeMapRepository
             foreach ($videos[$itemId] as $fileId => $file) {
                 $sonarrs = $placement->ofFile($fileId);
                 if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => $episode->entryId === $entryId))) {
+                    continue;
+                }
+                // A release's sample that no media manager lists, beside the episode's file that one
+                // lists, is no copy of the episode, so it does not make the episode one to review.
+                if ($file['sample'] && !$file['listed'] && $own['listed']) {
                     continue;
                 }
                 $copies[$entryId][] = [$fileId, $file['name'], $own['name']];
