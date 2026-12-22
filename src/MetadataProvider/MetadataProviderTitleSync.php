@@ -1452,7 +1452,7 @@ class MetadataProviderTitleSync
         $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         self::lineChanges($progress);
-        self::checkLine($progress, $note, 0, count($ids), $plural);
+        self::checkLine($progress, $note, 0, count($ids), $kind);
         $changed = [];
         $unknown = [];
         $done = 0;
@@ -1471,7 +1471,7 @@ class MetadataProviderTitleSync
             $context->stats->requests += $context->pass->answeredRequests() - $answered;
             $context->stats->unlistedDayChecks += count($chunk);
             $done += count($chunk);
-            self::checkLine($progress, $note, $done, count($ids), $plural);
+            self::checkLine($progress, $note, $done, count($ids), $kind);
         }
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
@@ -1482,9 +1482,10 @@ class MetadataProviderTitleSync
      * The line of a day's check with its own count of the titles asked, as a walk inside the step
      * counts, so the count leaves the line when the next line, which has none, replaces it.
      */
-    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, string $plural): void
+    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, MediaKind $kind): void
     {
-        $count = new ProgressCount($note, $done, $total, $total === 1 && $plural === 'movies' ? 'movie' : $plural);
+        $unit = $kind === MediaKind::Series ? 'series' : ($total === 1 ? 'movie' : 'movies');
+        $count = new ProgressCount($note, $done, $total, $unit);
         $progress->note($note . ': ' . $count->figure(), 0.0, $count);
     }
 
