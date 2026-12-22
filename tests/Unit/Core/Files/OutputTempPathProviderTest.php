@@ -70,7 +70,7 @@ final class OutputTempPathProviderTest extends TestCase
         $result = $this->provider(TempPlacement::Custom, '')->forDestination($folder . '/Movie.en.mka', $this->source);
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame(TempDirectoryNames::outputTempDirectoryFor($folder), dirname($result->getValue()));
-        self::assertSame('mka', pathinfo($result->getValue(), PATHINFO_EXTENSION));
+        self::assertSame('mka', TempDirectoryNames::extensionOf($result->getValue()));
         $lowSpace = $this->provider(freeSpace: 1023)->forDestination($folder . '/Movie.en.mka', $this->source);
         self::assertTrue($lowSpace->isFailure());
     }
@@ -164,22 +164,40 @@ final class OutputTempPathProviderTest extends TestCase
 
     //  The name
 
-    public function testTheNameIsADotTheStemAnEightHexSuffixAndTheRealExtensionLast(): void
+    public function testTheNameIsADotTheStemAnEightHexSuffixTheRealExtensionAndTheWaitingEnding(): void
     {
         $result = $this->provider()->forSource($this->source);
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertMatchesRegularExpression(
-            '/^\.Movie\.2020\.[0-9a-f]{8}\.mkv$/',
+            '/^\.Movie\.2020\.[0-9a-f]{8}\.mkv\.tabularr-part$/',
             basename($result->getValue()),
         );
     }
 
     /**
-     *  The extension is load-bearing. `FfmpegProcessor::applyTrackEdits()` and the
-     * container-preserving remux pass no `-f`, so ffmpeg picks the muxer from the output
-     * filename, which is why the old `_tmp` suffix had to go rather than merely being
-     * tidied away.
+     * A run that edits a waiting copy, such as the Edit step of Staged Files, writes its output beside the
+     * copy, named for the copy's format before its waiting ending, and an output of a copy that waits under
+     * the name an earlier version gave it is named the same way.
+     */
+    public function testAnOutputOfAWaitingCopyIsNamedForTheCopysFormat(): void
+    {
+        $copy = (string) $this->provider()->forSource($this->source)->getValue();
+        file_put_contents($copy, 'x');
+        $earlier = dirname($copy) . '/.Movie.2020.0badc0de.mkv';
+        file_put_contents($earlier, 'x');
+
+        $ofCopy = basename((string) $this->provider()->forSource($copy)->getValue());
+        $ofEarlier = basename((string) $this->provider()->forSource($earlier)->getValue());
+
+        self::assertMatchesRegularExpression('/^\.\.Movie\.2020\.[0-9a-f]{8}\.[0-9a-f]{8}\.mkv\.tabularr-part$/', $ofCopy);
+        self::assertMatchesRegularExpression('/^\.\.Movie\.2020\.0badc0de\.[0-9a-f]{8}\.mkv\.tabularr-part$/', $ofEarlier);
+        unlink($earlier);
+    }
+
+    /**
+     * The extension before the waiting ending names the output's format, which ToolOutputFormats tells
+     * FFmpeg and mkvmerge, since neither reads it past the ending.
      */
     /** A 254-character episode name made a 263-character remux output that mkvmerge could not create. */
     public function testASourceNameNearTheLimitGivesANameThatFits(): void
@@ -191,15 +209,15 @@ final class OutputTempPathProviderTest extends TestCase
         @unlink($source);
 
         self::assertLessThanOrEqual(255, strlen($name));
-        self::assertMatchesRegularExpression('/^\.n+~[0-9a-f]{8}\.[0-9a-f]{8}\.mkv$/', $name);
+        self::assertMatchesRegularExpression('/^\.n+~[0-9a-f]{8}\.[0-9a-f]{8}\.mkv\.tabularr-part$/', $name);
     }
 
-    public function testAForcedContainerReplacesTheExtensionAndStaysLast(): void
+    public function testAForcedContainerReplacesTheExtensionBeforeTheEnding(): void
     {
         $result = $this->provider()->forSource($this->source, 'mp4');
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertMatchesRegularExpression('/^\.Movie\.2020\.[0-9a-f]{8}\.mp4$/', basename($result->getValue()));
+        self::assertMatchesRegularExpression('/^\.Movie\.2020\.[0-9a-f]{8}\.mp4\.tabularr-part$/', basename($result->getValue()));
     }
 
     public function testTwoRequestsForOneSourceNeverCollide(): void
@@ -227,15 +245,15 @@ final class OutputTempPathProviderTest extends TestCase
         file_put_contents($first, 'the first output');
         $second = (string) $provider->forSource($this->source)->getValue();
         file_put_contents($second, 'the second output');
-        mkdir(dirname($first) . '/.Movie.2020.cccc3333.mkv');
+        mkdir(dirname($first) . '/.Movie.2020.cccc3333.mkv.tabularr-part');
         $held = $provider->heldPathFor($second, $this->source);
 
-        self::assertSame('.Movie.2020.aaaa1111.mkv', basename($first));
-        self::assertSame('.Movie.2020.bbbb2222.mkv', basename($second));
-        self::assertSame('.Movie.2020.dddd4444.mkv', basename($held), 'A folder of the name counts as a file of it.');
+        self::assertSame('.Movie.2020.aaaa1111.mkv.tabularr-part', basename($first));
+        self::assertSame('.Movie.2020.bbbb2222.mkv.tabularr-part', basename($second));
+        self::assertSame('.Movie.2020.dddd4444.mkv.tabularr-part', basename($held), 'A folder of the name counts as a file of it.');
         self::assertStringEqualsFile($first, 'the first output');
         self::assertStringEqualsFile($second, 'the second output');
-        rmdir(dirname($first) . '/.Movie.2020.cccc3333.mkv');
+        rmdir(dirname($first) . '/.Movie.2020.cccc3333.mkv.tabularr-part');
     }
 
     //  The free-space pre-check
@@ -293,7 +311,7 @@ final class OutputTempPathProviderTest extends TestCase
         self::assertTrue($refused->isFailure());
         self::assertTrue($issued->isSuccess(), $issued->getMessage());
         self::assertStringStartsWith('.Movie.2020.', basename($issued->getValue()));
-        self::assertStringEndsWith('.srt', $issued->getValue());
+        self::assertStringEndsWith('.srt.tabularr-part', $issued->getValue());
     }
 
     /**

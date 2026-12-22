@@ -312,6 +312,23 @@ final class FrankenPhpBuildRecipeTest extends TestCase
         }
         self::assertStringContainsString('check-php-cli-signals.php', $this->read('deploy/linux/stage-payload.sh'), 'The payload no longer refuses a runtime whose php-cli dies of a signal.');
         self::assertStringContainsString('check-php-cli-signals.php', $this->read('.github/ci/runtime-checks.sh'));
+
+        // The Mac's build leaves prepare() for prepareMacos(), so the patches are hooked in before it does.
+        $prepare = substr($driver, (int) strpos($driver, 'function prepare(array $recipe'), (int) strpos($driver, 'function prepareMacos(') - (int) strpos($driver, 'function prepare(array $recipe'));
+        $hook = strpos($prepare, 'SourcePatcher::patchPhpSrc();\n" . $hook');
+        self::assertIsInt($hook, 'prepare() no longer hooks the PHP patches into static-php-cli.');
+        self::assertLessThan((int) strpos($prepare, 'prepareMacos($recipe, $work);'), $hook, 'The Mac build leaves prepare() before the pcntl patch is hooked in.');
+    }
+
+    /** Every script the runtime checks run is in the checkout, so a check never fails for a file that went missing. */
+    public function testEveryScriptTheRuntimeChecksRunIsThere(): void
+    {
+        preg_match_all('~"\$ROOT/([A-Za-z0-9_./-]+\.php)"~', $this->read('.github/ci/runtime-checks.sh'), $scripts);
+
+        self::assertContains('deploy/linux/check-php-cli-signals.php', $scripts[1]);
+        foreach ($scripts[1] as $script) {
+            self::assertFileExists(dirname(__DIR__, 3) . '/' . $script);
+        }
     }
 
     /**

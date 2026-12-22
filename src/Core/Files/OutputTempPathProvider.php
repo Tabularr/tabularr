@@ -25,7 +25,7 @@ use App\Core\Utils\SettingsPath;
  * for mediainfo and ffprobe list files and for command wrappers. Those belong under the
  * data root because they are small, are not media, and are installed nowhere.
  *
- * The default placement writes `.tmp/.<stem>.<8 hex>.<ext>` beside the source, and a `custom`
+ * The default placement writes `.tmp/.<stem>.<8 hex>.<ext>.tabularr-part` beside the source, and a `custom`
  * placement writes it in the `.tmp/` of `temp_dir`, which can be a folder people keep other
  * files in. Beside makes the
  * install a rename rather than a cross-device copy, because on the `.deb`, the Docker
@@ -33,10 +33,12 @@ use App\Core\Utils\SettingsPath;
  * filesystems by construction. It needs write access to the media folder, which the
  * install itself needs anyway.
  *
- * The real extension is always last, because ffmpeg reads the container off the name. The
- * eight hex characters before it say the file is not one anybody meant to keep. The hidden
- * directory keeps the file out of Tabularr's own index, and the dot that starts the file's name
- * keeps Plex from listing it, which {@see TempDirectoryNames::waitingName()} explains.
+ * The real extension comes right before {@see TempDirectoryNames::WAITING_ENDING}, which no media
+ * server, media manager, or player reads, and {@see \App\Core\Process\ToolOutputFormats} tells
+ * FFmpeg and mkvmerge the format the real extension names, because neither chooses it from the
+ * ending. The eight hex characters before the extension say the file is not one anybody meant to
+ * keep. The hidden directory keeps the file out of Tabularr's own index, and
+ * {@see TempDirectoryNames::waitingName()} explains the rest of the name.
  *
  * The free-space check happens here, when the path is handed out, rather than when the
  * write fails. On an install whose data volume is smaller than one remux output that is
@@ -134,7 +136,7 @@ class OutputTempPathProvider
 
         // The output is of the kind of the file it is written as, which is the name's own unless
         // a conversion gives it another extension, as a subtitle file read from a video is.
-        $output = OutputRoom::outputOf($sourcePath, $extension ?? pathinfo($namePath, PATHINFO_EXTENSION));
+        $output = OutputRoom::outputOf($sourcePath, $extension ?? TempDirectoryNames::extensionOf($namePath));
         $spaceResult = $this->checkFreeSpace($root, $output, $sizedBy ?? [$sourcePath], $outputBytes);
         if ($spaceResult->isFailure()) {
             return $spaceResult;
@@ -219,7 +221,7 @@ class OutputTempPathProvider
     public function heldPathFor(string $tempPath, string $sourcePath): string
     {
         $path = dirname($tempPath) . DIRECTORY_SEPARATOR
-            . $this->nameFor(dirname($tempPath), $sourcePath, pathinfo($tempPath, PATHINFO_EXTENSION));
+            . $this->nameFor(dirname($tempPath), $sourcePath, TempDirectoryNames::extensionOf($tempPath));
         $this->registry->remember($path, $sourcePath)->log($this->resultHandler, __METHOD__);
 
         return $path;
@@ -327,19 +329,20 @@ class OutputTempPathProvider
     }
 
     /**
-     * `.<stem>.<8 hex>.<ext>`, with the real extension last, in one filesystem name that no file
-     * or folder in `$folder` has.
+     * `.<stem>.<8 hex>.<ext>.tabularr-part`, with the real extension before the waiting ending, in one
+     * filesystem name that no file or folder in `$folder` has.
      *
-     * The stem's own extension is dropped rather than kept, so a source called
-     * `Movie.2020.mkv` yields `.Movie.2020.a1b2c3d4.mkv` and not something with two. The eight
+     * The stem's own extension is dropped rather than kept, so a source called `Movie.2020.mkv`
+     * yields `.Movie.2020.a1b2c3d4.mkv.tabularr-part` and not something with two. The eight
      * characters are drawn again while the name is taken, because an earlier output of the same
      * file that waits in Staged Files has the same stem and extension, and a write under its name
      * would replace a staged output that nobody can get back.
      */
     private function nameFor(string $folder, string $sourcePath, ?string $extension): string
     {
-        $stem = pathinfo($sourcePath, PATHINFO_FILENAME);
-        $ext = ltrim($extension ?? pathinfo($sourcePath, PATHINFO_EXTENSION), '.');
+        // A waiting copy that a run edits is named for its format before its waiting ending.
+        $stem = pathinfo(TempDirectoryNames::withoutWaitingEnding($sourcePath), PATHINFO_FILENAME);
+        $ext = ltrim($extension ?? TempDirectoryNames::extensionOf($sourcePath), '.');
 
         do {
             $suffix = $this->drawSegment();

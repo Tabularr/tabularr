@@ -163,10 +163,13 @@ abstract class SeriesTextDatabaseTest extends LibraryMutationDatabaseTest
     {
         $now = self::NOW;
         $plotId = $plot === '' ? 'NULL' : (string) $this->sharedText($plot);
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, id_conflict, title, year, release_date, summary_id,
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, title, year, release_date, summary_id,
                 own_key, episodes_own_key, fetched_at, episodes_fetched_at, created_at, updated_at)
-            VALUES ({$titleId}, {$connectionId}, '{$service}', '9', '{$matchKind}', {$conflict}, '{$title}', 2020, '2020-03-04', {$plotId},
+            VALUES ({$titleId}, {$connectionId}, '{$service}', '9', '{$matchKind}', '{$title}', 2020, '2020-03-04', {$plotId},
                 {$ownKey}, {$ownKey}, '{$now}', '{$now}', '{$now}', '{$now}')");
+        if ($conflict === 1) {
+            $this->exec("INSERT INTO media_title_id_conflicts (media_title_id, connection_id) VALUES ({$titleId}, {$connectionId})");
+        }
     }
 
     protected function providerEpisode(int $titleId, int $connectionId, string $service, int $season, int $number, string $id, string $name, string $date, string $summary): void

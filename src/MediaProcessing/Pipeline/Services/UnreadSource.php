@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
 use App\Core\Process\UnreadInput;
@@ -53,7 +54,7 @@ class UnreadSource
         if ($said !== null || str_contains($toolOutput, 'Resyncing')) {
             return $said;
         }
-        if (!in_array(strtolower(pathinfo($output, PATHINFO_EXTENSION)), self::MATROSKA_OUTPUTS, true)) {
+        if (!in_array(strtolower(TempDirectoryNames::extensionOf($output)), self::MATROSKA_OUTPUTS, true)) {
             return null;
         }
 

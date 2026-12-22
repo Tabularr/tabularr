@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Utils\NameMark;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
@@ -130,7 +131,7 @@ final class SubtitleActionRules
     public function conversion(SubtitleAction $action, SubtitleSource $source, string $videoPath = ''): string
     {
         $path = $videoPath !== '' ? $videoPath : $source->path;
-        $container = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $container = strtolower(TempDirectoryNames::extensionOf($path));
 
         return match ($action) {
             SubtitleAction::Embed => $source->isExternal() && self::embedNeedsMkv($source->format, $container) ? $container : '',
@@ -197,7 +198,7 @@ final class SubtitleActionRules
         return match (true) {
             !$source->isExternal() => self::EMBED_EMBEDDED,
             !$source->format->canEmbed() => self::EMBED_FORMAT,
-            !VideoContainers::has(VideoContainers::EMBED_INTO, pathinfo($videoPath, PATHINFO_EXTENSION)) && !TrackEditConversion::isConvertible($videoPath) => self::EMBED_CONTAINER,
+            !VideoContainers::has(VideoContainers::EMBED_INTO, TempDirectoryNames::extensionOf($videoPath)) && !TrackEditConversion::isConvertible($videoPath) => self::EMBED_CONTAINER,
             default => '',
         };
     }
@@ -263,6 +264,6 @@ final class SubtitleActionRules
 
     private static function videoExtension(SubtitleSource $source): string
     {
-        return strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
+        return strtolower(TempDirectoryNames::extensionOf($source->path));
     }
 }

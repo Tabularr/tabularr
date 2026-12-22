@@ -92,7 +92,11 @@ final class NfoSchema
     /** The files Tabularr wrote, which a scan finds by their size and time where they moved. */
     public const string WRITTEN_STAT_INDEX = 'CREATE INDEX IF NOT EXISTS idx_nfo_files_written_stat ON nfo_files(file_size, file_mtime) WHERE written_hash IS NOT NULL';
 
-    /** Whether a media manager, a media server, a provider's record, or the folder names another id than the file. */
+    /**
+     * The type of the `id_conflict` V226NfoIdConflict gave `nfo_titles`, whether a media manager, a media
+     * server, a provider's record, or the folder names another id than the file, until
+     * V375SourceJudgmentTables moved it into {@see CurrentSchema::TITLE_ID_CONFLICTS}.
+     */
     public const string ID_CONFLICT = 'INTEGER NOT NULL DEFAULT 0 CHECK (id_conflict IN (0, 1))';
 
     /** Whether the row holds what the files of its season say together, in `season_title` and `season_summary_id`. */
@@ -178,7 +182,6 @@ final class NfoSchema
                 address_ids_json TEXT,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL,
-                id_conflict ' . self::ID_CONFLICT . ',
                 styles_json TEXT,
                 episode_group TEXT,
                 episode_group_name TEXT,

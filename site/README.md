@@ -757,7 +757,10 @@ built or sent, and names the file and the folders it looked in.
 On the host the files live in `uploads/runtime/<sha256>/`, apart from every upload, and each upload's web
 root reaches them by a link named `runtime`, so no switch, rollback, or deletion of an upload takes them
 away. The command asks the host which files it holds whole, sends only the others, and the host keeps a
-file only once its SHA-256 is the pin's. Nothing deletes a file of an older pin, because an older commit
+file only once its SHA-256 is the pin's. Each run sends a file into `uploads/.incoming` under a name of
+its own, so two runs that send one pin at the same time never write into the file the other checks and
+keeps, and what a broken send left there is removed by the next send once it has not grown for two
+minutes. Nothing deletes a file of an older pin, because an older commit
 still builds from it. The files take about 230 MB for each pin.
 
 ### What each website keeps on the host

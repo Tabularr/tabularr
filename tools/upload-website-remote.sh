@@ -13,7 +13,7 @@
 #   sh -s -- linktest FOLDER UPLOADS WEB_ROOT MODE KEPT NAME
 #   sh -s -- unlinktest FOLDER UPLOADS WEB_ROOT MODE KEPT NAME
 #   sh -s -- runtimes FOLDER UPLOADS WEB_ROOT MODE KEPT [SHA256/NAME ...]
-#   sh -s -- runtime  FOLDER UPLOADS WEB_ROOT MODE KEPT SHA256/NAME
+#   sh -s -- runtime  FOLDER UPLOADS WEB_ROOT MODE KEPT SHA256/NAME RUN
 #
 # FOLDER is the website's folder, which holds the web root, relative to the home folder. UPLOADS holds
 # one folder for each upload. MODE is symlink or rename. KEPT lists, with commas, what the website keeps
@@ -702,11 +702,14 @@ runtimes)
 
 runtime)
     # Keeps one runtime that arrived in .incoming, once its SHA-256 is the pin's. A file that arrived
-    # changed is removed, and nothing the host kept before is touched.
-    [ $# -eq 1 ] || fail "runtime takes SHA256/NAME"
+    # changed is removed, and nothing the host kept before is touched. RUN names the run that sent it,
+    # because each run sends into a file of its own, so a second run that sends the same pin at the same
+    # time never writes into the file this one checks and then moves to the address the website serves.
+    [ $# -eq 2 ] || fail "runtime takes SHA256/NAME RUN"
     pin_parts "$1"
+    printf '%s\n' "$2" | grep -q -x '[0-9a-f]\{1,32\}' || fail "$2 is no run"
     lock
-    PART="$UPLOADS/.incoming/runtime-$PIN_SHA.part"
+    PART="$UPLOADS/.incoming/runtime-$PIN_SHA-$2.part"
     [ -f "$PART" ] || fail "$PIN_NAME did not arrive"
     CLEANUP="$PART"
     sum=$(sha256sum "$PART" | cut -d' ' -f1)

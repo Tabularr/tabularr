@@ -83,7 +83,7 @@ kind_files() {
     'turns') REPLY='([A-Za-z0-9-]+\.turn)' ;;
     'startup') REPLY='((startup-issue\.txt|served)(\.[0-9]+\.tmp)?)' ;;
     'receivedfiles') REPLY='([0-9a-f]{32}\.json)' ;;
-    'uploads') REPLY='(upload-[0-9a-f]{32}-[0-9]+\.upload(\.complete)?|\.ignore)' ;;
+    'uploads') REPLY='((\.)?upload-[0-9a-f]{32}-[0-9]+(\.upload|\.tabularr-part)(\.complete)?|\.ignore)' ;;
     'texts') REPLY='(\.queue-lock|\.worker-[0-9]+\.lock|\.worker-[0-9]+\.reserved)' ;;
     'text') REPLY='(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' ;;
     'updates') REPLY='(Tabularr-[A-Za-z0-9._-]+(-setup\.exe|\.dmg)(\.part)?|setup\.log|update-app\.log|update-app\.run|setup-outcome-[A-Za-z0-9._-]+\.txt(\.new)?|root-update-request)' ;;

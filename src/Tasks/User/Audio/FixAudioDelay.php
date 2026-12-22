@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Files\FileTransfer;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\ConsoleLabel;
 use App\Core\Logging\LogCategory;
@@ -438,7 +439,7 @@ class FixAudioDelay extends AbstractBatchProcessor
         // suffix, so the only thing that knows where the output is, is whatever wrote it.
         $tempFile = Cast::toString($fixResult->getValue());
         $sourcePath = $taskRunFile->getRealPath();
-        $rejectedName = PathNormalizer::join(dirname($sourcePath), pathinfo($sourcePath, PATHINFO_FILENAME) . '.' . pathinfo($tempFile, PATHINFO_EXTENSION));
+        $rejectedName = PathNormalizer::join(dirname($sourcePath), pathinfo($sourcePath, PATHINFO_FILENAME) . '.' . TempDirectoryNames::extensionOf($tempFile));
         $trashFileResult = $this->trashPathProvider->getTrashVariantFile($sourcePath, $rejectedName, self::FAILED_OUTPUT_MARKER, TrashFolder::of(self::class))
             ->log($this->resultHandler, __METHOD__);
         if ($trashFileResult->isFailure()) {

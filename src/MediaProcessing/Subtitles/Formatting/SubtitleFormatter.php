@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Formatting;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\Result;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
@@ -53,7 +54,7 @@ class SubtitleFormatter implements SubtitleFormattingPolicy
     #[\Override]
     public function getOutputFileName(string $inputFile): Result
     {
-        $extension = strtolower(pathinfo($inputFile, PATHINFO_EXTENSION));
+        $extension = strtolower(TempDirectoryNames::extensionOf($inputFile));
         if (!isset($this->formatters[$extension])) {
             return Result::invalidFileExtensionFailure("Unsupported file extension: $extension");
         }

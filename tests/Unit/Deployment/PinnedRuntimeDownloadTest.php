@@ -183,6 +183,41 @@ final class PinnedRuntimeDownloadTest extends TestCase
     }
 
     /** A build that is given no runtime fetches one, and one that is given a runtime asks no address. */
+    /**
+     * The error of a build that found the pinned file nowhere says what each address answered, the reason
+     * a download failed included, such as a 404 or a name that does not resolve, not only that it failed.
+     */
+    public function testTheErrorSaysWhyEachAddressCouldNotBeRead(): void
+    {
+        $this->checkout('macos', null, null);
+        $mac = $this->runMac();
+        $this->checkout('windows', null, null);
+        $windows = $this->runWindows();
+
+        foreach (['macOS' => $mac, 'Windows' => $windows] as $build => $run) {
+            self::assertFalse($run['passed'], $run['text']);
+            $error = (string) preg_replace('/\s+/', ' ', str_replace('\\', '/', substr($run['text'], (int) strpos($run['text'], 'could not be downloaded'))));
+            self::assertSame(3, preg_match_all('~ could not be read: \S~', $error), "The {$build} error does not say why each of the three addresses could not be read: {$error}");
+        }
+        self::assertStringContainsString('could not be read: curl: (37)', (string) preg_replace('/\s+/', ' ', $mac['text']), 'curl names a file it could not open with its error 37.');
+    }
+
+    /** A checkout whose AppVersion names no website has no address for the website's copy, so both builds refuse before they download. */
+    public function testABuildRefusesAVersionThatNamesNoWebsite(): void
+    {
+        foreach (['macos', 'windows'] as $platform) {
+            $this->checkout($platform, self::PINNED, null);
+            $version = $this->dir . '/src/Core/AppVersion.php';
+            file_put_contents($version, (string) preg_replace('/^.*const string WEBSITE.*\n/m', '', (string) file_get_contents($version)));
+
+            $run = $platform === 'macos' ? $this->runMac() : $this->runWindows();
+
+            self::assertFalse($run['passed'], "The {$platform} build went on without a website: {$run['text']}");
+            self::assertStringContainsString('names no release or no website', $run['text']);
+            self::assertStringNotContainsString('downloading', $run['text']);
+        }
+    }
+
     public function testTheBuildsFetchOnlyWhatTheyAreNotGiven(): void
     {
         $installer = $this->read('deploy/windows/installer/build-installer.ps1');

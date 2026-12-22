@@ -195,7 +195,11 @@ final class LibrarySeeder
             $this->insert('metadataprovider_titles', [
                 'media_title_id'        => $id, 'connection_id' => self::CONNECTIONS[$service], 'service' => $service, 'provider_id' => Cast::toString($data['tmdb_id'] ?? $id), 'fetched_at' => $this->now, 'episodes_fetched_at' => $kind === 'series' ? $this->now : null,
                 'origin_countries_json' => $this->list($row, 'origin_countries'), 'spoken_languages_json' => $this->list($row, 'spoken_languages'), 'genres_json' => $this->list($row, 'genres'),
-            ] + $this->except($row, ['origin_countries', 'spoken_languages', 'genres']) + ['match_kind' => 'source_id', 'match_source' => 'radarr', 'title' => $name, 'year' => $data['release_year'] ?? null]);
+            ] + $this->except($row, ['origin_countries', 'spoken_languages', 'genres', 'id_conflict']) + ['match_kind' => 'source_id', 'match_source' => 'radarr', 'title' => $name, 'year' => $data['release_year'] ?? null]);
+            // A provider whose IDs conflict with the title's other sources has a row of its own there.
+            if ($this->int($row, 'id_conflict') === 1) {
+                $this->insert('media_title_id_conflicts', ['media_title_id' => $id, 'connection_id' => self::CONNECTIONS[$service]]);
+            }
         }
         $this->volumes($key, $id, $data);
     }

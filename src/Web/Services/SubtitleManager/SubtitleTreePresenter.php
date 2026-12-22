@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\WritePolicy;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
@@ -94,7 +95,7 @@ final readonly class SubtitleTreePresenter
         $keys = [];
         foreach ($paths as $path) {
             $keys[PathNormalizer::onDiskKey($path)] = true;
-            if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'sub') {
+            if (strtolower(TempDirectoryNames::extensionOf($path)) === 'sub') {
                 $keys[PathNormalizer::onDiskKey(substr($path, 0, -3) . 'idx')] = true;
             }
         }
