@@ -95,6 +95,15 @@ final class TvdbTitlesTest extends TestCase
         self::assertSame([], $http->sent);
     }
 
+    /** TheTVDB keeps no change list per title, so it answers that it has none and sends nothing. */
+    public function testNoTitleIsAskedAboutADayBecauseTheTvdbKeepsNoChangeListPerTitle(): void
+    {
+        $http = new ScriptedHttpClient([]);
+
+        self::assertNull($this->titles($http)->changedOnDay($this->connection(), MediaKind::Series, [1 => '81189'], gmdate('Y-m-d'), new MetadataProviderPass()));
+        self::assertSame([], $http->sent);
+    }
+
     public function testAFeedPageAnsweredWithAnErrorIsAFailedReadAndNotADayTooOldToList(): void
     {
         $http = new ScriptedHttpClient([TvdbAnswers::login(), TvdbAnswers::json(503, ['status' => 'failure'])]);

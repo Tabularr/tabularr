@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution\Support;
 
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\ProgressCount;
 use App\Library\Contracts\ScanProgressListener;
 use App\Library\ValueObjects\ScanPhase;
@@ -24,7 +25,7 @@ use Override;
  * {@see TaskProgressReporter::systemCount()}, which reads it as "2,550 of 3,181 checked", as a
  * running system task's count reads, so the line beside the bar says only which step runs.
  */
-final class TaskScanProgressListener implements ScanProgressListener
+final class TaskScanProgressListener implements ScanProgressListener, LineChangeListener
 {
     public function __construct(
         private readonly TaskProgressReporter $reporter,
@@ -32,6 +33,11 @@ final class TaskScanProgressListener implements ScanProgressListener
     ) {}
 
     #[Override]
+    public function writeNextLine(): void
+    {
+        $this->reporter->writeNextLine();
+    }
+
     public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?ProgressCount $checked = null): void
     {
         if ($checked !== null && $checked->total > 0) {
