@@ -51,6 +51,14 @@ final class QueryPlanAuditDecisionsTest extends TestCase
 
     private const string MARKER = '/* plan-audit-allow */';
 
+    /** The sweep of a canceled run's claim rows, as {@see \App\Tasks\Execution\History\JobListedFileRepository::resolveUnreached()} builds it. */
+    private const string CLAIM_SWEEP_LIST = self::MARKER . ' DELETE FROM "runtime"."job_listed_files" INDEXED BY idx_job_listed_files_path
+                 WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
+                     SELECT id FROM "runtime"."job_files" INDEXED BY idx_job_files_job WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed
+                 )';
+
+    private const string CLAIM_SWEEP_FILES = self::MARKER . ' DELETE FROM "runtime"."job_files" INDEXED BY idx_job_files_job WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed';
+
     private string $tmpDir;
     private SqliteConnection $db;
 
@@ -86,6 +94,37 @@ final class QueryPlanAuditDecisionsTest extends TestCase
                    AND job_id NOT IN (SELECT id FROM jobs)',
             'DELETE ' . self::MARKER . ' FROM \\"runtime\\".\\"{$table}\\"{$hint}',
         ];
+
+        yield 'JobListedFileRepository sweep of what a claim listed (job_listed_files)' => [
+            $root . 'Tasks/Execution/History/JobListedFileRepository.php',
+            self::CLAIM_SWEEP_LIST,
+            "'" . self::CLAIM_SWEEP_LIST,
+        ];
+
+        yield 'JobListedFileRepository sweep of what a claim listed (job_files)' => [
+            $root . 'Tasks/Execution/History/JobListedFileRepository.php',
+            self::CLAIM_SWEEP_FILES,
+            "'" . self::CLAIM_SWEEP_FILES . "'",
+        ];
+    }
+
+    /**
+     * The sweep of a canceled run's claim rows reads that run's rows alone: the list rows on the
+     * path index by the run and the job_files row, and the job_files rows on the index of the run.
+     * Without the hints the planner seeks the job_files rows by a media_file_id of 0, which reads
+     * the path rows of every run.
+     */
+    public function testTheSweepOfAClaimReadsOnlyTheRunsRows(): void
+    {
+        $list = $this->explain(str_replace(self::MARKER . ' ', '', self::CLAIM_SWEEP_LIST));
+        $this->assertStringContainsString('USING INDEX idx_job_listed_files_path (job_id=? AND job_file_id=?)', $list, 'Plan was: ' . $list);
+        $this->assertStringContainsString('idx_job_files_job (job_id=?)', $list, 'Plan was: ' . $list);
+
+        $files = $this->explain(str_replace(self::MARKER . ' ', '', self::CLAIM_SWEEP_FILES));
+        $this->assertStringContainsString('idx_job_files_job (job_id=?)', $files, 'Plan was: ' . $files);
+
+        $unhinted = $this->explain('DELETE FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed');
+        $this->assertStringContainsString('idx_job_files_media (media_file_id=?)', $unhinted, 'unhinted, the planner is expected to read every run\'s path rows, which the hint fixes. Plan was: ' . $unhinted);
     }
 
     /**

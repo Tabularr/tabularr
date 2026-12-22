@@ -95,7 +95,9 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('Preserve Watch History for This Series', $html);
         self::assertStringContainsString('Watch history stays as it is, because each file keeps its own watch marks.', $html);
         self::assertStringNotContainsString('set-episode-order-put-back', $html);
-        self::assertStringNotContainsString('Dry Run', $html);
+        // One series has Dry Run beside Set Order, as several series do, and neither is ready
+        // before the series is read.
+        self::assertMatchesRegularExpression('~<button class="btn btn--ghost" type="button" data-action="set-episode-order\.dry-run" data-set-order-dry-run disabled>Dry Run</button>\s*<button class="btn btn--primary" type="button" data-action="set-episode-order\.start" data-set-order-commit data-set-order-label="Set Order" disabled>Set Order</button>~', $html);
     }
 
     /**

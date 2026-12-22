@@ -680,6 +680,43 @@ final class TaskLifecycleServiceTest extends TestCase
     }
 
     /**
+     * Cancel of a run a person started with bin/run.php in a console on Windows sends no
+     * Ctrl+Break, because the person's other programs in that console would take it, so it waits
+     * as long as it waits for a worker it asked to stop while the run reads the cancel between two
+     * groups, writes what it holds, and ends itself. The process here ends itself 300 ms after it
+     * finds the cancel. Without the wait it was ended at once and wrote nothing.
+     */
+    #[\PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily('Windows')]
+    public function testCancelOfAConsoleRunOnWindowsWaitsForTheRunToEndItself(): void
+    {
+        $directory = $this->createTemporaryDirectory('windows-console-run-stop');
+        $code = '[, $dir] = $argv; file_put_contents($dir . "/run.pid", (string) getmypid());'
+            . 'for ($i = 0; $i < 600 && !is_file($dir . "/cancel.txt"); $i++) { usleep(50_000); }'
+            . 'usleep(300_000); file_put_contents($dir . "/held.txt", "written");';
+        $child = proc_open([PHP_BINARY, '-r', $code, '--', $directory], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+        self::assertIsResource($child);
+        try {
+            $pid = 0;
+            for ($attempt = 0; $attempt < 100 && $pid === 0; $attempt++) {
+                usleep(50_000);
+                $pid = (int) @file_get_contents($directory . '/run.pid');
+            }
+            self::assertGreaterThan(0, $pid);
+            $identity = \App\Core\Process\ProcessIdentity::of($pid);
+            file_put_contents($directory . '/cancel.txt', 'asked');
+
+            self::assertTrue($this->service()->terminateProcess($identity, onTheCommandLine: true));
+
+            self::assertSame('written', @file_get_contents($directory . '/held.txt'), 'The run was ended before it wrote the results it held.');
+            self::assertSame(\App\Core\Process\ProcessPresence::Gone, $identity->presence());
+        } finally {
+            proc_terminate($child);
+            array_map(fclose(...), $pipes);
+            proc_close($child);
+        }
+    }
+
+    /**
      * A stop of a run whose worker is already gone frees the worker's place as well, so it
      * starts the runs that wait. A queued run held no place, so its cancel starts nothing.
      */

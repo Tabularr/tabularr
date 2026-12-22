@@ -165,16 +165,17 @@ final readonly class ServerShow
             return $listed->name;
         }
 
-        return $this->knownNames[$orderId] ?? self::kindName($orderId);
+        return $this->knownNames[$orderId] ?? self::kindNameOf($orderId);
     }
 
     /**
-     * The name a card's season table gives the kind of order an id names: TMDB's or TheTVDB's own
+     * The name a card's season table gives the kind of order an id names, which a place that holds
+     * no read of the server names an order by: TMDB's or TheTVDB's own
      * order by its provider and kind, such as "TVDB DVD", a kind of order Jellyfin or Emby names by
      * its kind alone, such as "DVD", {@see UNNAMED_GROUP} for a TMDB episode group, and
      * {@see UNNAMED_ORDER} for any other.
      */
-    private static function kindName(string $orderId): string
+    public static function kindNameOf(string $orderId): string
     {
         $tvdb = array_search($orderId, self::TVDB_ORDERS, true);
 

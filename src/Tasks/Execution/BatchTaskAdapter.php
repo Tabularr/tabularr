@@ -606,7 +606,7 @@ final class BatchTaskAdapter implements ExecutableTask
                 $this->libraryChangeBroadcaster?->setUpdateObserver(null);
             }
 
-            $stages->processed();
+            $stages->processed($this->batchTaskFinalizer->failedCount());
             $reporter->emit('running', 95, BatchRunStages::FINALIZING_LINE, null, 'info');
 
             // The finalizer persists the result counts and the row events and returns the

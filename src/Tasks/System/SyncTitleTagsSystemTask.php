@@ -127,7 +127,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         if ($dryRun) {
             $stages->skip('rules');
         } else {
-            $stages->complete('rules');
+            $notApplied = count($rules === null ? [] : $rules->getValue()['failures']);
+            self::endStep($stages, 'rules', $rules === null ? 0 : $rules->getValue()['rules'], $notApplied);
         }
 
         $stopped = $this->deadline->runLimitFailure();
@@ -158,10 +159,11 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             // second drain, with what both drains sent.
             if ($drained->isFailure()) {
                 $sentences[] = ReaderMessage::of($drained);
+                $stages->completeWithErrors('queued-push', '');
             } else {
                 $sentCount += $drained->getValue()['sent'];
+                self::endStep($stages, 'queued-push', $drained->getValue()['sent'], $drained->getValue()['failed']);
             }
-            $stages->complete('queued-push');
         } else {
             $stages->skip('queued-push');
         }
@@ -192,7 +194,8 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             if ($outcomes === []) {
                 $stages->skip('remote-sync', 'No connected tags to read');
             } else {
-                $stages->complete('remote-sync', implode(', ', array_map(
+                $stopped = count(array_filter($outcomes, static fn(TagSyncConnectionOutcome $outcome): bool => $outcome->failed()));
+                self::endStep($stages, 'remote-sync', count($outcomes) - $stopped, $stopped, implode(', ', array_map(
                     static fn(TagSyncConnectionOutcome $outcome): string => $outcome->name,
                     $outcomes,
                 )));
@@ -283,14 +286,17 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
             if ($sentLater->isSuccess()) {
                 $sentCount += $sentLater->getValue()['sent'];
                 $sentences[] = TitleTagSender::drainSentence($sentCount, $queuedCount, $sentLater->getValue()['held']);
+                // The sends that wait after a failure, of either drain, are this step's failures,
+                // while the pushes of a held link wait for a person and are none.
+                self::endStep($stages, 'final-push', $sentLater->getValue()['sent'], $queuedCount);
             } else {
                 $sentences[] = ReaderMessage::of($sentLater);
+                $stages->completeWithErrors('final-push', '');
             }
             $waiting = array_values(array_filter(
                 array_map(static fn(array $mapping): array => ['count' => $mapping['waiting'], 'reason' => $mapping['waiting_reason']], $status->getValue()),
                 static fn(array $mapping): bool => $mapping['count'] > 0,
             ));
-            $stages->complete('final-push');
         } else {
             $stages->skip('final-push');
         }
@@ -459,6 +465,23 @@ final class SyncTitleTagsSystemTask implements ExecutableTask
         $ids = Cast::toUniquePositiveIntList($raw);
 
         return $ids === [] ? null : $ids;
+    }
+
+    /**
+     * Ends the step `$key`, which did `$held` parts of its work and failed `$failed`, with the check
+     * mark when nothing failed. A step where something failed ends with errors instead, and its
+     * count says how many parts of all it went through held, because a check mark says every part
+     * of the work was done.
+     */
+    private static function endStep(SimpleStageReporter $stages, string $key, int $held, int $failed, string $note = ''): void
+    {
+        if ($failed < 1) {
+            $stages->complete($key, $note);
+
+            return;
+        }
+        $stages->advance($key, $held, $held + $failed);
+        $stages->completeWithErrors($key, $note);
     }
 
     /**

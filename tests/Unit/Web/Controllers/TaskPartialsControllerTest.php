@@ -87,6 +87,9 @@ final class TaskPartialsControllerTest extends TestCase
     private CsrfService $csrfService;
     /** @var MockObject&ViewRenderer */
     private ViewRenderer $viewRenderer;
+
+    /** @var \Closure(?\App\Web\Repositories\RunInfoRecordNames=): TaskPartialsController Builds the controller, with the names Run Info shows for a run's rows or without them. */
+    private \Closure $buildController;
     /** @var MockObject&LoggerInterface */
     private LoggerInterface $logger;
     /** @var MockObject&TaskLogRepository */
@@ -130,7 +133,7 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskResults = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
         $this->taskResults->method('findGroupValues')->willReturn(Result::successWithArray([]));
         $this->targetNotices = self::createStub(\App\Web\Services\TaskTargetNotices::class);
-        $this->controller = new TaskPartialsController(
+        $this->buildController = fn(?\App\Web\Repositories\RunInfoRecordNames $recordNames = null): TaskPartialsController => new TaskPartialsController(
             $this->taskJobRepository,
             $this->taskFileHistoryRepository,
             $this->taskPresetRepository,
@@ -171,7 +174,9 @@ final class TaskPartialsControllerTest extends TestCase
             new \App\Web\Services\ExportedViewFiles($this->taskJobRepository, $this->taskRegistry, $this->resultHandler),
             $this->taskResults,
             $this->targetNotices,
+            recordNames: $recordNames,
         );
+        $this->controller = ($this->buildController)();
     }
 
     /**
@@ -1493,6 +1498,35 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame(TaskMonitorMode::Stages, $data['mode']);
         self::assertInstanceOf(StageSnapshot::class, $data['snapshot']);
         self::assertNotSame('', $data['liveUrl'], 'A running stage-mode run subscribes to its progress.');
+    }
+
+    /**
+     * The monitor hands Run Info the names of the rows a run's options hold, so a Set Episode
+     * Order run reads each series by its series title and its order rather than the stored option.
+     */
+    public function testTheMonitorHandsRunInfoTheNamesOfTheRowsARunHolds(): void
+    {
+        $dir = $this->createTemporaryDirectory('task-monitor-record-names');
+        $config = self::createStub(\App\Config\Config::class);
+        $config->method('getDbDir')->willReturn($dir);
+        $logger = self::createStub(LoggerInterface::class);
+        $main = new \App\Core\Database\MainDatabase(new \App\Core\Utils\SystemMonotonicClock(), $config, $logger);
+        (new \App\Core\Database\Schema\CurrentSchema($main, new \App\Core\Database\Schema\SchemaDdlOperations($main, $logger)))->create();
+        self::assertTrue((new \App\Core\Database\RuntimeDatabase($logger, $dir))->ensureAttached($main->getDb())->isSuccess());
+        self::assertTrue($main->getDb()->exec("INSERT INTO media_titles (id, title, title_path, kind, created_at, updated_at) VALUES (12, 'Dragon Ball Super', '/tv/Dragon Ball Super', 'series', 'now', 'now')"));
+        $factory = new \App\Core\Database\SqliteRunnerFactory();
+        $controller = ($this->buildController)(new \App\Web\Repositories\RunInfoRecordNames($main, $logger, $factory, new \App\MediaServer\EpisodeOrders\KeptOrderRepository($main, $logger, $factory), new ResultHandler($logger)));
+        $key = TaskKeys::of(\App\Tasks\System\SetEpisodeOrderSystemTask::class);
+        $this->withRealDefinitions();
+        $this->taskJobRepository->method('getById')->willReturn(Result::successWithObject($this->job(5, $key, 'completed', options: [\App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES => ['12=order:tvdbDvd']])));
+        $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([]));
+        $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
+
+        $data = $this->renderOf(fn() => $controller->taskMonitorPartial(new Request('GET', '/partials/task-monitor/5', routeParams: ['id' => '5'])));
+        $main->getDb()->close();
+
+        self::assertSame([\App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES => ['Dragon Ball Super: TVDB DVD']], $data['recordNames']);
     }
 
     public function testAJobThatHasWrittenFileRowsOpensTheFileMonitor(): void
