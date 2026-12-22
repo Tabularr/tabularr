@@ -869,7 +869,7 @@ final class UploadWebsiteTest extends TestCase
         $settings = $dir . '/website-upload.json';
         file_put_contents($settings, (string) json_encode(['websites' => ['site' => ['runtimes' => [$dir]] + self::settings()]]));
         $run = static function (string ...$words) use ($settings): array {
-            $process = proc_open([PHP_BINARY, self::REPOSITORY . '/tools/upload-website.php', ...$words, '--dry-run', '--config=' . $settings], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+            $process = proc_open([PHP_BINARY, self::REPOSITORY . '/tools/upload-website.php', ...array_values($words), '--dry-run', '--config=' . $settings], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
             self::assertIsResource($process);
             $out = (string) stream_get_contents($pipes[1]) . (string) stream_get_contents($pipes[2]);
             fclose($pipes[1]);
