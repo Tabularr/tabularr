@@ -91,7 +91,11 @@ reads.
 A running batch writes its tally so far with each coalesced progress write, so a dashboard
 read shows a running job's counts without counting its file rows.
 `TaskJobLifecycle::recordTerminal()` writes the final tally, sweeps the files that never
-resolved, and marks the job finished, in that order. A count that matters gets its own
+resolved, and marks the job finished, in that order. A run that ends because it read a stop, from
+Cancel, a time limit, or a stop whose signal never came, has its tally written by
+`TaskJobLifecycle::recordCounts()` before the canceled write, and a stop by signal writes the tally
+no progress write carried yet through `RunStopWrites`, because the canceled sentence on the Task
+Dashboard is made from these columns. A count that matters gets its own
 column through `SchemaMigrator` rather than being folded into another.
 
 ## Result profiles and words

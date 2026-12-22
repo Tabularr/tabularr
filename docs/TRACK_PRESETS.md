@@ -276,9 +276,10 @@ After step 11, an MP4, M4V, or MOV file whose kept tracks of one type are all kn
 default is skipped, as "Skip the File" describes. An MP4 requires a default track of each
 type it keeps, so a plan that clears every default of a type cannot be written there. A MOV is
 skipped as well when the presets set a language that QuickTime's own table does not hold, or turn
-on a Forced, Hearing Impaired, Visually Impaired, or Commentary flag, none of which a MOV holds, as
-`MovTrackLimits` says. With Convert Unsupported Videos to MKV on, either file becomes an MKV with
-the edit instead.
+on a Forced, Hearing Impaired, Visually Impaired, or Commentary flag, none of which a MOV holds, and
+an MP4, an M4V, or a MOV is skipped when the presets turn on the Original flag, which none of them
+holds, as `MovTrackLimits` says. With Convert Unsupported Videos to MKV on, each such file becomes
+an MKV with the edit instead.
 
 The result panel compiles the posted form of one preset on one file with this compiler. The
 launch compiles every preset on every file with it. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) compiles its chosen presets
