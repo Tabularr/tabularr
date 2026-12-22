@@ -391,10 +391,10 @@ describe('a live refresh of the Staged files page', () => {
 
     it('keeps what the person is looking at when a run stages a new file', () => {
         const root = document.getElementById('staged-files');
+        root.querySelector('#staged-row-3 [data-panel="changes"].sf-toggle').click();
         const outputsToggle = root.querySelector('#staged-row-2 [data-panel="outputs"].sf-toggle');
         outputsToggle.click();
         outputsToggle.focus();
-        root.querySelector('#staged-row-3 [data-panel="changes"].sf-toggle').click();
         const select = root.querySelector('#staged-row-3 .sf-row .sf-check');
         select.checked = true;
         select.dispatchEvent(new Event('change', {bubbles: true}));
@@ -413,9 +413,7 @@ describe('a live refresh of the Staged files page', () => {
         expect(document.activeElement).toBe(outputsToggle);
 
         const row3 = root.querySelector('#staged-row-3');
-        expect(row3.querySelector('[data-panel="changes"].sf-fold').hidden).toBe(false);
-        expect(row3.querySelector('[data-loaded-changes]')).not.toBeNull();
-        expect(window.htmx.ajax).toHaveBeenCalledTimes(1);
+        expect(row3.querySelector('[data-panel="changes"].sf-fold').hidden).toBe(true);
         expect(row3.querySelector('.sf-row .sf-check').checked).toBe(true);
         expect(row3.classList.contains('is-selected')).toBe(true);
 
@@ -428,6 +426,12 @@ describe('a live refresh of the Staged files page', () => {
         expect(root.querySelector('#staged-row-1')).toBeNull();
         expect([...root.querySelectorAll('[data-staged-row]')].map((element) => element.dataset.id)).toEqual(['4', '3', '2']);
         expect(root.querySelector('[data-waiting]').textContent).toBe('3 files');
+
+        // Row 3 closed when row 2 opened, and its Changes show at once when it opens again.
+        row3.querySelector('[data-panel="changes"].sf-toggle').click();
+        expect(row3.querySelector('[data-panel="changes"].sf-fold').hidden).toBe(false);
+        expect(row3.querySelector('[data-loaded-changes]')).not.toBeNull();
+        expect(window.htmx.ajax).toHaveBeenCalledTimes(1);
     });
 
     it('forgets the panel of a row that left, so it does not open when the row comes back', () => {
@@ -508,6 +512,101 @@ describe('a live refresh of the Staged files page', () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+});
+
+describe('the one open row of the Staged files page', () => {
+    beforeEach(() => {
+        window.htmx = {
+            trigger: vi.fn(),
+            process: vi.fn(),
+            ajax: vi.fn((method, url, {target}) => {
+                target.innerHTML = '<p data-loaded-changes>Audio track 2 removed</p>';
+            }),
+        };
+        document.body.innerHTML = `<div class="app-layout"><div class="sf-page" id="staged-files" data-staged-page data-live-morph>${liveContent([3, 2, 1])}</div></div>`;
+        installStagedFiles();
+    });
+
+    afterEach(() => {
+        stagedFilesState.selected = new Set();
+        stagedFilesState.open = null;
+        delete window.htmx;
+        document.body.innerHTML = '';
+    });
+
+    const toggle = (id, panel) => document.querySelector(`#staged-row-${id} [data-panel="${panel}"].sf-toggle`);
+    /** The open panels, as "row panel". */
+    const openPanels = () => [...document.querySelectorAll('.sf-fold')].filter((fold) => !fold.hidden)
+        .map((fold) => fold.closest('[data-staged-row]').dataset.id + ' ' + fold.dataset.panel);
+    const openRows = () => [...document.querySelectorAll('.is-open')].map((row) => row.dataset.id);
+
+    it('is closed by a panel that opens on another row, with its button, while the focus stays on the button pressed', () => {
+        toggle(3, 'outputs').click();
+        expect(openPanels()).toEqual(['3 outputs']);
+        toggle(1, 'changes').focus();
+        toggle(1, 'changes').click();
+
+        expect(openPanels()).toEqual(['1 changes']);
+        expect(openRows()).toEqual(['1']);
+        expect(toggle(3, 'outputs').getAttribute('aria-expanded')).toBe('false');
+        expect(toggle(3, 'outputs').classList.contains('btn--active')).toBe(false);
+        expect(document.activeElement).toBe(toggle(1, 'changes'));
+    });
+
+    it('changes between its two panels, and closes on a second click', () => {
+        toggle(2, 'outputs').click();
+        toggle(2, 'changes').click();
+        expect(openPanels()).toEqual(['2 changes']);
+        toggle(2, 'changes').click();
+        expect(openPanels()).toEqual([]);
+        expect(openRows()).toEqual([]);
+    });
+
+    /**
+     * Lays the page out as a browser would: six rows 100 high, an open panel as high as its place in
+     * the row says, 500 for Outputs and 40 for Changes, and the scroller 400 high at the window's top.
+     */
+    function layOut() {
+        document.getElementById('staged-files').innerHTML = liveContent([6, 5, 4, 3, 2, 1]);
+        const scroller = document.querySelector('.app-layout');
+        const all = [...document.querySelectorAll('[data-staged-row]')];
+        const height = (row) => 100 + (row.querySelector('.sf-fold[data-panel="outputs"]').hidden ? 0 : 500) + (row.querySelector('.sf-fold[data-panel="changes"]').hidden ? 0 : 40);
+        const sum = (some) => some.reduce((total, row) => total + height(row), 0);
+        let top = 0;
+        Object.defineProperty(scroller, 'scrollTop', {
+            get: () => Math.min(top, Math.max(0, sum(all) - 400)),
+            set: (value) => {
+                top = Math.min(Math.max(value, 0), Math.max(0, sum(all) - 400));
+            },
+        });
+        document.querySelectorAll('.sf-toggle').forEach((button) => {
+            button.getBoundingClientRect = () => ({top: sum(all.slice(0, all.indexOf(button.closest('[data-staged-row]')))) - scroller.scrollTop});
+        });
+        return scroller;
+    }
+
+    it.each([
+        ['a row in the middle', 4, 650, 50],
+        ['the last row, whose own panel is shorter than the one that closes', 1, 700, 300],
+    ])('leaves %s where it is on the screen when the panel above it closes', (_name, id, scrolled, place) => {
+        const scroller = layOut();
+        toggle(6, 'outputs').click();
+        scroller.scrollTop = scrolled;
+        expect(toggle(id, 'changes').getBoundingClientRect().top).toBe(place);
+        toggle(id, 'changes').click();
+
+        expect(toggle(id, 'changes').getBoundingClientRect().top).toBe(place);
+        expect(scroller.scrollTop).toBe(scrolled - 500);
+    });
+
+    it('does not scroll the page when the panel that closes is below the row pressed', () => {
+        const scroller = layOut();
+        toggle(4, 'outputs').click();
+        scroller.scrollTop = 100;
+        toggle(5, 'changes').click();
+
+        expect(scroller.scrollTop).toBe(100);
     });
 });
 

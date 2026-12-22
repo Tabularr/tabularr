@@ -34,6 +34,14 @@ use Closure;
  */
 final class FlatTrashPathProvider extends TrashPathProvider
 {
+    /**
+     * What the caller said of each copy it asked a place for, by the variant, so a test can say what the
+     * copy's record holds.
+     *
+     * @var array<string, TrashRecordHint|null>
+     */
+    public array $hints = [];
+
     /** @var Closure(): string */
     private Closure $trashDir;
 
@@ -102,6 +110,7 @@ final class FlatTrashPathProvider extends TrashPathProvider
      */
     public function getTrashVariantFile(string $anchorRealPath, string $backedUpRealPath, string $variant, TrashFolder $folder, ?TrashRecordHint $hint = null, ?WrittenFile $copy = null): Result
     {
+        $this->hints[$variant] = $hint;
         $basename = ltrim(basename($backedUpRealPath), '.');
         $extension = pathinfo($basename, PATHINFO_EXTENSION);
         $stem = pathinfo($basename, PATHINFO_FILENAME);

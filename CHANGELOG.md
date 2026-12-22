@@ -114,9 +114,12 @@ All notable changes to this project are documented here. The format follows
   checks for the room it needs before it writes anything: the size of the file, and its largest part
   once more for the pieces of video it joins.
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins say how a part starts.** Each has an
-  Exact Cuts switch that starts as the run had the option and that Apply sends, and a callout under
-  the strips that says where the part after the selected cut starts and why: exactly at the cut, with
-  the seconds re-encoded, or on a keyframe, because a copy can only start there. With Exact Cuts off,
+  Exact Cuts switch beside the legend that starts as the run had the option and that Apply sends, and
+  a callout below that says where the part after the selected cut starts and why: exactly at the cut,
+  with the seconds re-encoded said first, or on a keyframe, because a copy can only start there. Purple
+  diagonal lines on the strip of the selected cut mark what is re-encoded, from the cut to the next
+  keyframe with the few frames before the cut that need it, and Trim at the Joins marks only what the
+  Keep boxes leave to re-encode at the mark. With Exact Cuts off,
   a cut snaps to a keyframe, and the callout says where a snap moved it. A legend under the strips
   names each mark with a sample of it, and the preview plays with the player's own controls inside
   the video, whose seek bar follows the blue playhead.
@@ -767,6 +770,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **UI — Staged Files opens one row at a time, and its panel is drawn as part of the row.** Outputs
+  or Changes on a row closes the panel open on another, and the row you pressed stays where it is on
+  the screen when the panel above it closes. A teal line runs down the left side of the open row and
+  its panel, and a gap below the panel shows where it ends, so you see which file a panel is about.
+  A checked row keeps its own look while it is open.
+- **UI — New Subtitles lists only the subtitles that arrive from outside Tabularr.** A split listed
+  the subtitle track inside each part with the alert Video cut, though List Embedded Subtitles was
+  off, and an extracted subtitle, a subtitle file a task wrote, and a track a task added were listed
+  too. Nothing Tabularr itself writes or changes joins the page now, whatever its settings say, and
+  you check that work in Staged Files or in Edit Subtitles. A subtitle that waits still waits after
+  Tabularr splits, joins, syncs, fixes, or embeds it, one you marked as checked stays checked, and an
+  ignored one stays ignored, so the alerts Video cut and Timing changed are gone. Only a change from
+  outside Tabularr puts a checked subtitle back. The page and its count in the top bar also leave out
+  the subtitles an earlier version listed that were only Tabularr's own work, where the database can
+  tell, and a subtitle your own script task brings says From a script.
 - **Performance — Days TMDB cannot list cost one request a title, not one a day.** When TMDB lists
   too many changes on a day to read them all, Get Recent Changes from Metadata Providers fetches each
   of your movies again once, because a movie costs TMDB one request either way, and asks each series
@@ -1824,6 +1842,10 @@ All notable changes to this project are documented here. The format follows
   the file you were on. The list now keeps its place, *Tab* goes on to the next file, and a choice you
   make before the last one was answered is kept. A blank list opens at the episode the file is on now
   rather than at the first special.
+- **Settings — A long task name in a setting's description no longer covers the control beside it.**
+  In a window about 960 pixels wide, with *Show Advanced* on, the name Set Languages of Undetermined
+  Audio Tracks on Settings → Media Tools ran over the line that says no file is at the tool's path.
+  A name wider than its column now continues on a second line.
 - **Tasks — A file the time limit stopped is left for the next run, not failed.** When a run's
   *Time Limit Per Run* passed while a file was in work, such as a checksum read of a large file, the
   file was marked failed with "Stopped after 8 seconds, the time limit per run." and logged as an
@@ -1853,11 +1875,25 @@ All notable changes to this project are documented here. The format follows
   Order run's series read, for example, "Black Clover: TMDB Episode Group" when Tabularr kept a read
   of the series that no longer lists the group, though it holds the group's name. It now reads
   "Black Clover: TMDB Arcs".
-- **Processing — A MOV that a subtitle task skips for its languages leaves nothing in the trash.**
-  Clean Embedded Subtitles on a MOV holding a language QuickTime cannot hold, such as Filipino, kept
-  the original and cleaned copies of its subtitle track in the trash although it left the video as
-  it was. Those copies are now taken back, in every subtitle task that takes tracks out before it
-  writes them back.
+- **Tasks — A day TMDB cannot list costs nothing until it ended.** While TMDB listed too many
+  changes of the current day, each run of Get Recent Changes from Metadata Providers that day fetched
+  every movie and asked every series again, so a run every hour did it 24 times. The day is now left
+  for the first run after midnight UTC. A series whose answer failed also fetches its episode orders
+  again, which it missed until the series changed again.
+- **Processing — A subtitle task that leaves a video as it was leaves nothing in the trash.** Clean
+  Embedded Subtitles and the other tasks that take subtitle tracks out of a video kept the original,
+  cleaned, and converted copies of the tracks in the trash even when they never changed the video,
+  because the rewrite failed, changed nothing, or was refused, as a MOV holding a language QuickTime
+  cannot hold is, or because the run was stopped or reached a time limit. Those copies are now
+  deleted, those of a stopped run by Record Trash Moves. The copies of a video that was replaced, or
+  whose new version waits in Staged Files, stay.
+- **Tasks — Trim at the Joins puts its first mark on the first picture of the next part.** In a joined
+  file whose video starts after its sound, the dialog drew each join, and set the first mark, later than
+  the join by the time between the two, usually a frame or two, and showed the preview's times that much
+  late until a mark was set. It now reads where the video starts as it opens.
+- **Tasks — A copy in a trash whose drive is away keeps its record.** A task that took back a copy it
+  had kept in the trash counted a copy it could not see as deleted, so the Trash page never listed it
+  once the drive was back.
 - **Processing — A MOV whose video track says und is no longer refused by every subtitle rewrite.**
   FFmpeg writes `und` in a MOV as no language, and the check of the rewritten file then failed with
   "track 0 has language  where the plan has und", so Clean Embedded Subtitles and the other subtitle

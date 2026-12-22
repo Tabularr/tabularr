@@ -17,6 +17,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\DirectoryTools;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\SettingsPath;
@@ -285,6 +286,32 @@ class TrashLocations
             return null;
         }
         return PathNormalizer::normalize($resolved);
+    }
+
+    /**
+     * Deletes the copy at a trash path that its run takes back, with the empty folders it leaves
+     * below its trash. A copy that is gone counts as deleted while its trash answers, because a
+     * person may have restored or deleted it. False when the path is in no trash, when it is a link,
+     * when the trash does not answer, whose copy nobody can see, or when the disk refused.
+     */
+    public function deleteCopy(string $path): bool
+    {
+        $root = $this->rootOf($path);
+        if ($root === null) {
+            return false;
+        }
+        $native = WindowsLongPath::forPhp($path);
+        clearstatcache(true, $native);
+        if (!file_exists($native) && !is_link($native)) {
+            return $this->stillAnswers($root);
+        }
+        $resolved = $this->resolveEntry($path);
+        if ($resolved === null || !@unlink(WindowsLongPath::forPhp($resolved))) {
+            return false;
+        }
+        DirectoryTools::pruneEmptyParentsBelow(PathNormalizer::normalize($path), $root);
+
+        return true;
     }
 
     /**

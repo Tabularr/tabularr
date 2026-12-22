@@ -33,7 +33,7 @@ Each thousand is saved as it is marked, so a canceled or failed run keeps every 
 
 ### Undo
 
-There is no undo, because a checked subtitle waits again only when its file or its video changes, as with a mark made on the page.
+There is no undo, because a checked subtitle waits again only when its file or its video changes from outside Tabularr, as with a mark made on the page.
 
 ## What it needs
 

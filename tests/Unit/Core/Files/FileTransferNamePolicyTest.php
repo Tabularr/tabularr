@@ -159,7 +159,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\MediaProcessing\Subtitles\SubtitleFileInstall::install' => 'Archives the original subtitle and rewrites its unchanged library path.',
         'App\MediaProcessing\Subtitles\SubtitlesWorkflow::keepCleanedCopy' => 'Archives the cleaned subtitle in an internal trash path.',
         'App\MediaProcessing\Subtitles\SubtitlesWorkflow::cleanSubtitle' => 'Archives working subtitles in internal trash paths.',
-        'App\MediaProcessing\Subtitles\SubtitlesWorkflow::extractConvertCleanEmbed' => 'Archives extracted and converted working subtitles in internal trash paths.',
+        'App\MediaProcessing\Subtitles\SubtitlesWorkflow::convertCleanEmbed' => 'Archives extracted and converted working subtitles in internal trash paths.',
         'App\MediaProcessing\Subtitles\Trimming\SubtitleTrimmingPipeline::trimToDuration' => 'Trims internal working subtitles before their final names are checked for installation.',
         'App\Tasks\Staging\StagedOutputReturner::returnToStaged' => 'Moves a rejected output from the internal trash into a planned output temp.',
         'App\Tasks\Staging\StagedOutputReturner::putBack' => 'Rolls a failed return back to the internal trash path it came from.',

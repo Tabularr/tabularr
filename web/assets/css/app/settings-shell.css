@@ -208,7 +208,12 @@
     border-bottom: none;
 }
 
+/* A name in the row's text is as wide as this column at most, because in a window about 960
+   pixels wide a long task name is wider than the column and would stand over the row's control. */
 .settings-row-key {
+    --option-name-display: inline-block;
+    --option-name-white-space: normal;
+
     display: flex;
     flex-direction: column;
     gap: var(--space-2);

@@ -14,7 +14,7 @@ help:
 
 ## When to use it
 
-You never start it yourself. Tabularr starts it whenever a subtitle is listed on the [New Subtitles](../media-table/new-subtitles.md) page, whatever listed it: a library scan, the folder watcher, Bazarr, a task, or *List Existing Subtitles*. It reads each new subtitle once, so the page already shows the subtitle's alerts when you open it, and the page's *Alerts* filter finds it by them.
+You never start it yourself. Tabularr starts it whenever a subtitle is listed on the [New Subtitles](../media-table/new-subtitles.md) page, whatever listed it: a library scan, the folder watcher, an upload, Bazarr, or *List Existing Subtitles*. It reads each new subtitle once, so the page already shows the subtitle's alerts when you open it, and the page's *Alerts* filter finds it by them.
 
 ## What it does
 

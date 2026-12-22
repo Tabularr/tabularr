@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Files;
 
 use App\Config\Registry\LibraryRegistry;
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\PathAnswer;
 use App\Core\Logging\LogCategory;
@@ -22,7 +23,8 @@ use App\Library\Cleanup\TrashLocations;
 
 /**
  * Records a move into the trash whose owner ended before any ledger recorded it, from what the
- * disk shows now. It never deletes a file.
+ * disk shows now. It deletes no file but a copy of a subtitle track that a run kept for a change
+ * of its video and that is of no use because the run ended before the change.
  *
  * A copy that is not in the trash was never moved, so its record is taken back. A file held for
  * a title that a Delete Title run did not remove goes back where it was, so the title is as it
@@ -31,7 +33,9 @@ use App\Library\Cleanup\TrashLocations;
  * is the file's own move: its row is soft-deleted with the copy's path, as the run would have
  * done, and Restore puts it back. A file that went with another, such as a video's NFO file,
  * stays a copy of that file whether or not the library lists it, so restoring that file puts it
- * back. Every other copy becomes a backup copy, with the path it
+ * back. A copy of a subtitle track whose video is still the one the run began with, with no new
+ * version waiting in Staged Files, is deleted, as the run itself does when it leaves a video as
+ * it was. Every other copy becomes a backup copy, with the path it
  * came from, so Settings, Trash lists it and Empty and retention reach it.
  *
  * A trash root or a library that does not answer leaves the record for a later pass, because a
@@ -65,9 +69,11 @@ class OwedTrashRecordSettler
      * Settles one record whose owner ended.
      *
      * @param string $taskKey The task of the run that moved the file, for a copy's record.
+     * @param bool $newVersionWaits Whether a new version of the record's video waits in Staged
+     *        Files, or whether that could not be read, so a copy of its subtitle tracks stays.
      * @return Result<OwedTrashSettlement>
      */
-    public function settle(OwedTrashRecord $record, string $taskKey): Result
+    public function settle(OwedTrashRecord $record, string $taskKey, bool $newVersionWaits): Result
     {
         $root = $this->locations->rootOf($record->trashPath);
         if ($root !== null && !$this->rootAnswers($root)) {
@@ -92,6 +98,13 @@ class OwedTrashRecordSettler
             return $this->dropped($record, OwedTrashSettlement::NothingMoved);
         }
 
+        if ($record->videoBefore !== null && !$newVersionWaits) {
+            $takenBack = $this->takeBackWhereTheVideoStayed($record, $record->videoBefore, $taskKey);
+            if ($takenBack !== null) {
+                return $takenBack;
+            }
+        }
+
         $sourceGone = !self::holdsAnything($record->sourcePath);
         $library = $this->libraries->findLibraryOrWorkFolderPathForPath($record->sourcePath);
         if ($sourceGone && $library !== null && !is_dir(WindowsLongPath::forPhp($library->path))) {
@@ -110,6 +123,42 @@ class OwedTrashRecordSettler
         }
 
         return $this->recordMoved($record, $taskKey, $sourceGone, $library !== null);
+    }
+
+    /**
+     * Deletes the copy of a subtitle track whose run ended before it changed the video, so the Trash
+     * page lists no copy of a change that never happened, or null for a copy to record: the video is
+     * another one now, its original cannot go back, or the disk will not delete the copy.
+     *
+     * A run that ended inside its install left the video's name empty and the original in the
+     * trash. The original goes back first, because its own record comes after the copies', and the
+     * video is then as it was.
+     *
+     * @return Result<OwedTrashSettlement>|null
+     */
+    private function takeBackWhereTheVideoStayed(OwedTrashRecord $record, FileStamp $before, string $taskKey): ?Result
+    {
+        $asItWas = $before->matches(FileStamp::of($record->anchorPath));
+        if (!$asItWas && !self::holdsAnything($record->anchorPath)) {
+            $library = $this->libraries->findLibraryOrWorkFolderPathForPath($record->anchorPath);
+            if ($library !== null && !is_dir(WindowsLongPath::forPhp($library->path))) {
+                return self::outcome(OwedTrashSettlement::Waiting);
+            }
+            $setAside = $this->records->setAsideAt($record->anchorPath, $record->jobId);
+            if ($setAside->isFailure()) {
+                return $setAside;
+            }
+            foreach ($setAside->getValue() as $original) {
+                $settled = $this->settle($original, $taskKey, false)->log($this->resultHandler, __METHOD__);
+                $asItWas = $asItWas || ($settled->isSuccess() && $settled->getValue() === OwedTrashSettlement::PutBack);
+            }
+        }
+        if (!$asItWas || !$this->locations->deleteCopy($record->trashPath)) {
+            return null;
+        }
+        $this->logger->info('Deleted ' . LogText::path($record->trashPath) . ', a copy of a subtitle track of ' . LogText::path($record->anchorPath) . ', because the run that kept it ended before it changed the video.', LogCategory::forClass(self::class));
+
+        return $this->dropped($record, OwedTrashSettlement::TakenBack);
     }
 
     /**

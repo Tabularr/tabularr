@@ -60,7 +60,7 @@ enum NewSubtitleAlertKind: string
     /** The subtitle names no language, and its text reads as one. */
     case NoLanguageTag = 'no_language_tag';
 
-    /** The row waits again because its video changed or was cut, its file was replaced, or Tabularr changed its timing. */
+    /** The row waits again because its video or its file was replaced from outside Tabularr. */
     case VideoChanged = 'video_changed';
 
     /** Tabularr has not read the subtitle yet, found no cues in it, could not read its cues, or has no length for its video. */
@@ -123,7 +123,7 @@ enum NewSubtitleAlertKind: string
             self::MayBeForced => 'Subtitles that nothing marks as forced but have so few lines that they may be forced subtitles.',
             self::LinesMissing => 'Subtitles with no lines for a minute or more where a subtitle track inside the video in their language has many.',
             self::NoLanguageTag => 'Subtitles that name no language while their text reads as one.',
-            self::VideoChanged => 'Subtitles that wait again because their video changed or was cut, their file was replaced, or Tabularr changed their timing.',
+            self::VideoChanged => 'Subtitles that wait again because their video or their file was replaced after you checked them.',
             self::NotRead => 'Subtitles Tabularr has not read yet, holds no cues of, cannot read the cues of, or has no video length for.',
             self::NoAlerts => 'Subtitles with nothing that asks for a look, which show the green check.',
         };

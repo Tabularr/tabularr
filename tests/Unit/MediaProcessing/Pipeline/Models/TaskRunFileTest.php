@@ -205,4 +205,29 @@ final class TaskRunFileTest extends TestCase
     // Independent ItemState per instance (#6)
     // -------------------------------------------------------------------------
 
+
+    /**
+     * Only the copies of the file's tracks are taken back, past the ones kept before. A copy that names no
+     * track is the file itself, which an install moved, and it is never deleted.
+     */
+    public function testOnlyCopiesOfTracksAreTakenBack(): void
+    {
+        $file = new TaskRunFile('/media/show.mkv');
+        $file->addTrashFile('extracted_subtitle', 'earlier.srt', 2);
+        $file->addTrashFile('extracted_subtitle', 'track.srt', 3);
+        $file->addTrashFile('original', 'show.mkv');
+        $file->addTrashFile('cleaned_subtitle', 'held.srt', 3);
+        $asked = [];
+
+        $file->takeBackTrackCopies(1, static function (string $entry) use (&$asked): bool {
+            $asked[] = $entry;
+
+            return $entry !== 'held.srt';
+        });
+
+        self::assertSame(['track.srt', 'held.srt'], $asked);
+        $left = $file->getItemDataValue('__trash_files');
+        self::assertIsArray($left);
+        self::assertSame(['earlier.srt', 'show.mkv', 'held.srt'], array_column($left, 'filename'));
+    }
 }

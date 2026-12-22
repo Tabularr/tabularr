@@ -19,7 +19,6 @@ use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\RuntimeProcessContext;
 use App\Core\Process\WindowsLongPath;
-use App\Core\Utils\DirectoryTools;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\UniquePathBuilder;
@@ -524,25 +523,17 @@ class TrashPathProvider
 
     /**
      * Deletes a copy this run kept in the trash and takes back, named by the entry
-     * {@see toTrashRelative()} gave, with the empty folders it leaves below its trash. A copy that is
-     * gone already counts as taken back. False when the entry names no file inside a trash or the
-     * delete failed, so the copy and its record stay.
+     * {@see toTrashRelative()} gave, with the empty folders it leaves below its trash and the owed
+     * record of it. False when {@see TrashLocations::deleteCopy()} deleted nothing, so the copy and
+     * its record stay.
      */
     public function takeBackCopy(string $entry): bool
     {
         $path = $this->locations->recordedPath($entry);
-        $root = $path === null ? null : $this->locations->rootOf($path);
-        if ($path === null || $root === null) {
+        if ($path === null || !$this->locations->deleteCopy($path)) {
             return false;
         }
-        if (!file_exists(WindowsLongPath::forPhp($path))) {
-            return true;
-        }
-        $resolved = $this->locations->resolveEntry($entry);
-        if ($resolved === null || !@unlink(WindowsLongPath::forPhp($resolved))) {
-            return false;
-        }
-        DirectoryTools::pruneEmptyParentsBelow($path, $root);
+        $this->forgetMove($path);
 
         return true;
     }

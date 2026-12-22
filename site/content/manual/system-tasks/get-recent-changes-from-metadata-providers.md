@@ -79,6 +79,8 @@ TVDB lists about 15,000 changed episodes, 3,000 series, and 300 movies on a typi
 
 TMDB serves up to 1,000 pages of one day's list. On a day it lists more, as it did on December 20, 2026, with 1,704 pages of movie changes, Tabularr cannot read that day's list in full. It then fetches again each of your movies it fetched before that day ended, once, however many such days there were, because fetching a movie costs TMDB one request, as asking about it does. It asks each of your series whether it changed in those days, one request for each 14 days, and fetches again only the series that did and the series whose answer failed, because fetching a series costs more requests than asking. Your series are not asked about a day only TMDB's movie list was too long for. While it asks, the task's line says it is checking each series and how many of them it has asked, such as "Checking 0 of 43 series for Dec 20, 2026", and the task log keeps a warning that says TMDB listed too many changes on those days, with each day's number of pages.
 
+When the day TMDB cannot list is today, in UTC, a refresh leaves it for the first refresh after midnight UTC, because more can change before the day ends, and the task log says so.
+
 TVDB cannot be asked about one title, so after days its list is too long, every title of that kind is fetched again once.
 
 ### The age refetch is spread over 60 days

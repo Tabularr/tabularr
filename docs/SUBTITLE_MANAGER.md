@@ -1223,6 +1223,35 @@ aligner `SpeechProfile::forAligner()`. A test that keeps a profile stores
 
 ## Subtitle checks
 
+### What New Subtitles is for
+
+New Subtitles is where a person checks the subtitles that arrive from outside Tabularr, as the
+settings of its section say: a file or a video a library scan finds, a subtitle Bazarr downloads, a
+file a person uploads or imports, a file a person's own script task brings, a file a run reaches
+before any scan has found it, and what a person lists with List Existing Subtitles.
+
+Nothing that Tabularr's own work writes or changes ever joins the page, whatever the settings say.
+That is a subtitle or a track of a part Split Multi-Episode Files cut, a track a task added to a
+video, a subtitle a task extracted, converted, or read from pictures, and the tracks of a joined,
+trimmed, or converted video. A library scan that finds such a file later does not list it either.
+Staged Files and Edit Subtitles are where a person checks Tabularr's own work, and New Subtitles is
+not a staging area, so a new task never lists its output there to have it looked at.
+
+What the page holds keeps its state through Tabularr's own work. A subtitle that waits still waits
+after Tabularr splits, cuts, joins, retimes, fixes, or embeds it, because nobody has checked it yet,
+one a person checked stays checked, and an ignored one stays ignored. Only a person marks a subtitle
+as checked, so a carried check is always one a person made. Only a change from outside Tabularr puts
+a checked subtitle back, with Video changed or File replaced.
+
+| Where | How it holds the rule |
+|---|---|
+| `SubtitleChecks::subtitleArrived()`, `trackArrived()`, `trackFound()`, `listLibrary()` | The only calls that add a row, each for a subtitle from outside |
+| `SubtitleChecks::subtitleRewritten()`, `subtitleMadeFrom()`, `subtitlesJoined()`, `subtitleFollowed()`, `fileSplit()`, `videoRewritten()`, `trackRewritten()`, `trackJoined()` | Carry the row of a subtitle Tabularr worked on, and add none for one the page did not hold |
+| `TaskSubtitleTiming::isScript()` | Tells a person's script task, whose files arrive, from Tabularr's own tasks |
+| `TabularrsOwnWorkListsNothingTest` | Runs every built-in task that writes files through every kind of change, and fails when one adds a row or changes a state |
+
+### How a check is kept
+
 A subtitle check records that a person checked a subtitle for sync on its video, so the New
 Subtitles page can list the subtitles nobody has checked yet.
 `App\MediaProcessing\Subtitles\Checks\SubtitleChecks` is the one service every source calls,
@@ -1244,19 +1273,22 @@ hash is the key the caller gives the track's content.
 
 | When | Call | What it does |
 |---|---|---|
-| A scan finds a subtitle file, or an upload, an extraction, a task, or Bazarr writes one | `subtitleArrived($mediaFileId, $source, $earlierFileId)` | Follows a row the page holds through a rename, a move, or the same content written again. A caller that knows the row the file had before, as a scan knows it for a renamed or moved file and a task for a file it moved, passes it as `$earlierFileId`, and the row is then found by that file, so a subtitle moved to another library or title folder, which gives it another media item, keeps its row and its check. The check moves to the new item when the new item's video holds the content it was made on, or is copied there when another row still names it, so a later rewrite of the video does not reopen the row. New content at the path of a checked row replaced it from outside, so the row waits again. A file whose bytes an earlier row of its media item held is an existing subtitle under a new name, which stays off the page, unless it was checked on this video before: the page held it until another file took its row with its name, so it is listed as checked again. Anything else is listed, and it arrives checked when its content was checked on this video before. |
-| A run registers a subtitle file no scan has found yet | `subtitleArrived($mediaFileId, $source)`, through `TaskSubtitleCheckFollower::inputRegistered()` | Lists the file as the run reaches it, before the task rewrites it, because a file Tabularr registers for the first time is new to it. The run's options carry the job's trigger source, so a run Bazarr's hook started lists Bazarr's download with the Bazarr source, and any other run lists its file with the Task source. |
+| A scan finds a subtitle file, or an upload, an import, a person's script task, or Bazarr brings one | `subtitleArrived($mediaFileId, $source, $earlierFileId)` | Follows a row the page holds through a rename, a move, or the same content written again. A caller that knows the row the file had before, as a scan knows it for a renamed or moved file, passes it as `$earlierFileId`, and the row is then found by that file, so a subtitle moved to another library or title folder, which gives it another media item, keeps its row and its check. The check moves to the new item when the new item's video holds the content it was made on, or is copied there when another row still names it, so a later rewrite of the video does not reopen the row. New content at the path of a checked row replaced it from outside, so the row waits again. A file whose bytes an earlier row of its media item held is an existing subtitle under a new name, which stays off the page, unless it was checked on this video before: the page held it until another file took its row with its name, so it is listed as checked again. A file whose bytes the version before it at its own path held too, and whose version the page did not list, stays off as well, even where the page still holds an older subtitle that left the path, because a task wrote it there and only its date changed. Anything else is listed, and it arrives checked when its content was checked on this video before. |
+| A run registers a subtitle file no scan has found yet | `subtitleArrived($mediaFileId, $source)`, through `TaskSubtitleCheckFollower::inputRegistered()` | Lists the file as the run reaches it, before the task rewrites it, because a file Tabularr registers for the first time is new to it. The run's options carry the job's trigger source, so a run Bazarr's hook started lists Bazarr's download with the Bazarr source, and any other run lists its file with the Scan source. |
 | A Library Scan that a Bazarr trigger started finds a subtitle file | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr, $earlierFileId)`, because `LibraryScanSystemTask` calls `LibraryScanner::listNewSubtitlesAs()` before the walk and sets the scan's own source back after it | Bazarr 1.5 names only the video's folder when it calls its webhook, so the subtitle it downloaded is first found by the folder scan its trigger runs after the settle wait, and that scan lists it as Bazarr's, which raises Bazarr's toast. A row a scan lists as its own is read from the subtitle manager's history too, so it names Bazarr when the history holds its subtitle, but it raises no toast. |
 | Bazarr writes a subtitle, at a new path or over a file Tabularr already holds | `subtitleArrived($mediaFileId, NewSubtitleSource::Bazarr)`, through `BazarrSubtitleArrivals::written()` from the Bazarr hook | The hook collapses `..` and repeated separators in the path first, and it leaves alone a path whose extension is no subtitle's or that `LibraryPathGuard::isInsideLibrary()` places outside every library, with a notice that does not name the path. It registers a subtitle Tabularr does not hold yet through `LiveFileRegistrar` and reports it as soon as Bazarr calls, whatever task the trigger runs, because a trigger whose task runs on the video registers only the video, and no run registers a file that has its `media_files` row, as an upgrade's does. A trigger whose task runs on the subtitle then finds it registered, so its run lists it no second time. New content at the path of a checked subtitle waits again. |
-| A scan or a task reads a subtitle track inside a video | `trackArrived($videoFileId, $trackNumber, $trackHash, $source, $reason, $language)` | Lists the track once, for `$reason`, and checked when its key was checked on this video before. A track in a language the settings leave out gets no row. |
+| A scan reads a subtitle track inside a video, or a person's script task makes a video that holds one | `trackArrived($videoFileId, $trackNumber, $trackHash, $source, $language)` | Lists the track once, and checked when its key was checked on this video before. A track in a language the settings leave out gets no row. |
 | A scan finds a video with subtitle tracks | `trackFound($videoFileId, $trackNumber, $trackHash, $source, $language)` | Moves the row of the track at the same number on the media item's latest video that is gone, and a checked one waits again with the reason `VideoChanged`, while an ignored one stays ignored. Any other track arrives as `trackArrived()` lists it. |
-| Tabularr makes a new video from one whose tracks the page holds | `trackRewritten($oldVideoId, $oldNumber, $newVideoId, $newNumber, $trackHash, $how)` | `TrackRewrite::Kept` moves the row with its key and saves its check on the new video. `TimingChanged`, `VideoCut`, and `VideoChanged` give it the new key and put a checked row back on the list, and a row that waits keeps waiting. A track the page did not hold is left to the caller. |
+| Tabularr makes a new video from one whose tracks the page holds | `trackRewritten($oldVideoId, $oldNumber, $newVideoId, $newNumber, $trackHash, $how, $isPart)` | Moves the row with its state and saves its check on the new video. `TrackRewrite::Kept` keeps its key, and `Changed`, a retime, a cut, a split, or a join, gives it the new key, so its alerts are read again. With `$isPart` each part of a split gets a row of its own, and the original's row stays with the original for a Restore. `VideoChanged`, a video a person's script made, puts a checked row back on the list. A track the page did not hold is left to the caller. |
+| Join Video Parts joins a later part into the video of the first | `trackJoined($partId, $partNumber, $joinedId, $joinedNumber, $trackHash)` | Has the joined track wait when the track of any part waits, and otherwise keeps the state of the parts before. |
 | A scan finds a renamed or moved video | `tracksFollowed($oldVideoId, $newVideoId)` | Moves the rows of the video's tracks with their keys and their state, and to the new video's media item when the move changed it. |
 | A scan finds a video whose date changed | `tracksFollowedUnchanged($oldVideoId, $newVideoId)` | Does the same when the new row has the size and the edge hash of the old one, and answers whether it did, because a new date alone gives a file a new row while its tracks are the same. |
-| Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original | `subtitleCut($fromFileId, $partFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from | Gives the part the row of the subtitle it was cut from: a checked or waiting row waits with the reason `VideoCut`, an ignored one stays ignored, and a subtitle the page never held is listed as new when the settings keep its language. |
+| Split Multi-Episode Files installs a part's subtitle, cut from a subtitle file beside the original, or a task writes a subtitle again as another file and sends the first to the trash | `subtitleMadeFrom([$fromFileId], $newFileId)`, through `TaskSubtitleCheckFollower` from the `IndependentAdded` fact that names the file it was cut from, and through `fileSplit()` | Gives the new subtitle the row of the one it was made from, with its state and the check a person made. A subtitle the page never held stays off it. |
+| Join Video Parts writes a joined subtitle | `subtitlesJoined($joinedVideoId, $partFileIds, $joinedFileIds)` | Finds the subtitle of each part with the same name behind its video's name, such as `.en.srt`, and gives the joined one the row of the first that waits, or else of the first the page holds. `JoinedVideo` reads the parts from the facts of the batch. |
+| Tabularr moves a subtitle file, or a move brings one back into the library | `subtitleFollowed($newId, $oldId)` | Moves the row the page holds, also while List New Subtitles is off, and adds none. |
 | A person marks rows on the page, or chooses Still Fits the Video | `markChecked($ids, $kind)` | Reads each subtitle file again and records the check on the video it belongs to now, so the check holds the content the person looked at. |
-| Tabularr writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::TimingKept`, such as a cleaning that only removes lines, carries the check. `TimingChanged`, such as Retime Subtitle Files, or Basic Sync and Sync to Audio in Edit Subtitles, puts a checked subtitle back on the list and leaves one that waits waiting, because only a person marks a subtitle as checked. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it, because the page lists the subtitles that arrive and those changed from outside Tabularr, and a change Tabularr made is neither. |
-| Tabularr makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, puts the checked subtitles of the old and the new video back on the list. A media item with one live video has every subtitle put back, and one with several versions only the subtitles named after the cut version, which are the files in its folder whose names start with its name. A subtitle of the cut video that still waits, and that nobody ignored, is listed again as `videoArrived()` lists one, so Read New Subtitles reads it under the cut video. |
+| A task writes a new version of a subtitle file | `subtitleRewritten($oldId, $newId, $how)` | `SubtitleRewrite::ByTabularr`, such as a cleaning, Retime Subtitle Files, Basic Sync and Sync to Audio in Edit Subtitles, or a sync Tabularr asked Bazarr for, carries the row with its state, and a check a person made is saved for the new content. `ByScript`, a person's script task, puts a checked subtitle back with the reason `SubtitleReplaced`. The row takes the hash of the new content either way, so the page reads the subtitle's alerts again as it is after the change. A subtitle the page did not hold stays off it. |
+| A task makes a new video from another | `videoRewritten($oldId, $newId, $how)` | `VideoRewrite::TimingKept`, such as Edit Tracks, a remux, or a conversion that keeps the frame rate, carries every check on the old video to the new one. `Cut`, a task that cuts, splits, or joins, saves the check of each checked subtitle on the new video too, and lists each subtitle of the cut video again at the time of the cut with the state it has (`NewSubtitleRow::readAgain()`), except an ignored one, so Read New Subtitles reads it under the cut video. A media item with several versions has only the subtitles named after the cut version followed, which are the files in its folder whose names start with its name. `ByScript` puts the checked subtitles back as `videoArrived()` does. |
 | A scan finds a video for a media item | `videoArrived($videoFileId)` | Puts every checked subtitle of the item back on the list whose check is not on this video's content, with the reason `VideoChanged`, which offers Still Fits the Video. When the item has several live videos, such as two versions of a film, only the subtitles named after the arrived video are put back, so a second version leaves the checked subtitles of the first alone. A subtitle of the video that still waits, and that nobody ignored, keeps its reason and is listed again at the time of the scan (`NewSubtitleRow::listedAgain()`), so the alerts kept from the old video no longer hold and Read New Subtitles reads it, and asks for its check against the audio, under the new video. |
 | A video is back after it was gone, as when a scan finds it again or a person restores it | `videoCameBack($videoFileId)` | Marks every subtitle of the video's line as checked again that waits with the reason `VideoChanged` and was checked on this very video, with the time of that check, because the video and the subtitle are the ones a person checked. A subtitle that waits for another reason, or that was never checked on this video, keeps waiting. |
 | Tabularr embeds a subtitle file into a video | `subtitleEmbedded($subtitleFileId, $newVideoFileId, $trackNumber, $trackHash)` | Moves the subtitle's row and its check into the new track. |
@@ -1293,11 +1325,37 @@ set, and Waiting when neither is, so Ignored wins over the other two.
 - An ignored subtitle stays ignored when its file or its video changes, because every rule above
   that puts a checked row back on the list clears its check and keeps `ignored_at`. An arrival of
   an ignored row answers `Followed`, so Bazarr raises no toast for it.
-- A checked subtitle whose video changes waits again, as the rules above say.
+- A checked subtitle whose video or file changes from outside Tabularr waits again, as the rules
+  above say.
 - `ignore($selection)` sets `ignored_at` and clears the row's check, so `stopIgnoring($selection)`,
   which clears `ignored_at`, puts the row on Waiting, as Stop Ignoring's tooltip promises.
 - `markChecked()` and `markSelectionChecked()` end the ignoring of a row they check, because the
   person's latest choice wins.
+
+### Rows an earlier version listed
+
+Version 0.2.0-beta listed what some tasks wrote, so an install can hold rows that wait only because
+Tabularr's own work put them there. No schema step removes them, because every read of the page can
+leave them out: `SubtitleCheckRepository::MADE_BY_TABULARR` is the condition of such a row, `scope()`
+and every other read of the page's rows carry `ON_THE_PAGE`, and the top bar's count follows. The row
+stays in the table as if the page never held it, so a subtitle that arrives at the same file, or a
+List Existing Subtitles, takes it.
+
+| A row that waits | What the page does |
+|---|---|
+| From Extract Subtitles, unless its video was replaced from outside after a person checked it | Leaves it out, by its source |
+| A track with the source `task`, a cut or an added one, listed after the video it was first listed in came | Leaves it out, by its source, its key, and the time its video came |
+| A track of a cut video in a title that also holds a track from outside in a video a task made, or a subtitle file a run was the first to see | Keeps it, because it can be a later part of that one |
+| A subtitle file with the source `task` at a path where a task made a file, which an `added` event in `media_file_events` with `made_from` says, listed as that file came | Leaves it out, by the event |
+| A subtitle file with the source `task` and no such event | Keeps it, because a run that was the first to see a file gave it the same source, and so did a task's file that was renamed since |
+| A track with the source `task` that a task retimed after a person checked it, and a track of a video a script task made | Keeps it |
+| Any row from a scan, Bazarr, an upload, or a listing, whatever a task did to it since | Keeps it |
+
+A row a person checked or ignored is always kept. The reasons `video_cut` and `timing_changed`, which
+a task gave a checked subtitle then, name no case of `NewSubtitleReason` now and read as `New`, and
+`NewSubtitleAlertRepository` has such a row read once more, because its kept kinds say Video Changed.
+Stop Ignoring gives a row of one of those sources the source `library`, because a person puts it on
+the page then.
 
 ### What the settings keep
 
@@ -1497,7 +1555,7 @@ The Alerts menu of the toolbar narrows the list to one `NewSubtitleAlertKind`, w
 address but not in the remembered view. `SubtitleCheckRepository` filters it in the database with
 `(ALERT_KINDS & :filter_alert) <> 0`, where `NewSubtitleAlertRepository::ALERT_KINDS` reads the
 kept mask of the row and gives a row with none kept Not Read, plus Video Changed when its
-`reason_kind` is not `new`, because the reason is known without a read. The list, its count, the
+`reason_kind` is `video_changed` or `subtitle_replaced`, because the reason is known without a read. The list, its count, the
 status counts, Select All Shown, Move to Trash, and the arrivals line all go through `where()`, so
 they all follow the kind. `NewSubtitlesPage::alertMenu()` lists All with every row's count, then
 every kind with its count, and the partial draws a kind whose count is 0 muted with
@@ -1517,7 +1575,7 @@ live update or a row action changes the rows' alerts after the menu was drawn.
 | `may_be_forced` | The `may_be_forced` fact, a subtitle that may be forced |
 | `lines_missing` | The `lines_missing` fact, a stretch without lines |
 | `no_language_tag` | The `language` fact as a note |
-| `video_changed` | A `reason_kind` that is not `new` |
+| `video_changed` | A `reason_kind` of `video_changed` or `subtitle_replaced` |
 | `not_read` | A pending fact, `not_read`, `no_cues`, `unreadable`, or `no_video_length`, and a row whose kinds are not kept |
 | `audio_not_checked` | A row with no check against the audio, which draws Audio not checked in the muted color with why in its tooltip and offers Check Against Audio, or whose check waits |
 | `not_all_checked` | A `not_all_checked` fact of `SubtitleRowFacts`: the cleaner did not run, as on a track whose text is not read yet, an image subtitle, or a WebVTT file, or the language verdict is Undetermined, Unchecked, or Blank, drawn muted as Not all checked, Language unclear, Language not checked, or Blank subtitle |
@@ -1581,8 +1639,10 @@ owed video takes it with `takeOwedListings()` and lists its tracks, so no scan r
 again for this. A forced MediaInfo pass takes every owed video. A task reaches it from
 `TaskTrackCheckFollower`, which `BatchItemProcessor` calls after `repopulateMediaInfo()`, with the
 old video's tracks from its MediaInfo History snapshot, because the batch purges the old video's
-MediaInfo, and with `TaskSubtitleTiming` to say whether the task cut the video. Without a
-snapshot, which is when MediaInfo History keeps none, the old tracks are unknown.
+MediaInfo, and with `TaskSubtitleTiming` to say whether the task cut the video or is a person's
+script. Without a snapshot, which is when MediaInfo History keeps none, the old tracks are unknown.
+A video written again under another name, such as an MP4 file whose subtitles were embedded into an
+MKV file, is told from a plain rename by its snapshot or by what the task recorded.
 
 `EmbeddedTrackLineage` pairs each new track with the old track it holds: by UID, then by the same
 content in the same language, then by the same name, then by the same content in another language,
@@ -1596,12 +1656,12 @@ carry from how the video changed, `VideoChange::KeptTiming`, `Cut`, or `Outside`
 the task recorded in `EmbeddedTrackFacts` on the file's item data:
 
 - A track a task kept keeps its row and its check.
-- A track whose timing a task changed waits again when the page holds it, whether a task run or a
-  sync in Edit Subtitles changed it, because only a person marks a track as checked, and stays off
-  the page when the page did not hold it, because the page lists the subtitles that arrive and
-  those changed from outside Tabularr. Sync Embedded Subtitles and Fix Embedded Subtitles record
-  the tracks they retime.
-- Every track of a video a task cut, split, or joined waits again when it was checked.
+- A track whose timing a task changed, and every track of a video a task cut, split, or joined, keeps
+  its state and takes a new key, whether a task run or a sync in Edit Subtitles changed it, and stays
+  off the page when the page did not hold it. Sync Embedded Subtitles and Fix Embedded Subtitles
+  record the tracks they retime. Each part of a split takes the rows of the original.
+- A checked track of a video a person's script task made waits again, and its other tracks arrive as
+  those of a video a scan finds do.
 - A new track that no old track explains holds a file Embed Subtitles recorded. The new tracks stand
   in the order the files were embedded, so each is matched by its place when there are as many of
   them as embedded subtitles, and otherwise by its language when only one fits. A picture file
@@ -1615,19 +1675,16 @@ the task recorded in `EmbeddedTrackFacts` on the file's item data:
   rows the page holds on the old video, which `SubtitleChecks::trackKeysOf()` reads. A row
   follows the new track with the UID its key names, so the check of a removed track never passes
   to the track that took its number, and a row whose key names no UID follows the track at its
-  number. A cut puts every track back, a retime the task recorded puts its track back, and any
-  other track keeps its state. A file Embed Subtitles embedded is not found then,
-  so its track is a new one.
+  number. A file Embed Subtitles embedded is looked for among the last tracks, as many of them as it
+  embedded, because the tools add those after the tracks the video keeps.
 
 While List Embedded Subtitles is off, which is its default, a track that arrives inside a video
 gets no row, because subtitles inside a downloaded video were nearly always checked by the
-uploader or come from the streaming service the video came from. Such a track counts as checked,
-and a retime by a task leaves it off the page, as it leaves off a track the page never held while
-the switch is on, because a timing change Tabularr makes adds no subtitle to the page. A cut
-lists every track the page did not hold with `VideoCut`, whichever way the switch is set, and a
-file Tabularr embeds keeps its row either way. While the switch is on, a track in a new video is
-listed and a new track a task adds is listed. While List New Subtitles is off, nothing joins the
-page, and the rows it holds still follow their tracks.
+uploader or come from the streaming service the video came from. Such a track counts as checked.
+A file Tabularr embeds keeps its row whichever way the switch is set. While the switch is on, a track
+in a new video is listed, and a track a task added or cut is not, as "What New Subtitles is for" says.
+While List New Subtitles is off, nothing joins the page, and the rows it holds still follow their
+tracks.
 
 `SubtitleChecks::listLibrary()` lists every subtitle track MediaInfo read inside the library's
 videos too while List Embedded Subtitles is on, through `SubtitleCheckRepository::listLibraryTracks()`,
@@ -2026,7 +2083,7 @@ fixes it. `NewSubtitleAlertsTest` holds the step of every alert the page shows.
 | Long lines, Text errors (`check:long_lines`, `check:text_errors`) | Fix |
 | Reads as French as a warning, or French, no tag as a note (`language`) | Label |
 | May be forced (`may_be_forced`) | Label |
-| Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed, Video cut, Timing changed | Basic Sync |
+| Ends late, Starts after video, Stops early, a timing comparison that found a change, Video changed | Basic Sync |
 | Not read yet, No cues, Cues unreadable, Video not measured, a comparison that waits or is not sure, File replaced, Lines missing | None |
 
 Every alert of the row and of the strip is an alert chip, which `AlertChip` draws and

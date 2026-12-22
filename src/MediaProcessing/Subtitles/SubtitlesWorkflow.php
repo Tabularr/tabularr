@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
@@ -23,11 +24,12 @@ use App\Core\Utils\ResultHandler;
 use App\Library\Cleanup\TrashFailure;
 use App\Library\Cleanup\TrashFolder;
 use App\Library\Cleanup\TrashPathProvider;
+use App\Library\Files\TrashCopyRole;
 use App\Library\Files\TrashCopyTrack;
+use App\Library\Files\TrashRecordHint;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
-use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Subtitles\Analysis\AssStyling;
 use App\MediaProcessing\Subtitles\Analysis\AssSubtitleAnalyzer;
 use App\MediaProcessing\Subtitles\Cleaning\CleanFailure;
@@ -110,8 +112,29 @@ class SubtitlesWorkflow
         ?PlannedTracks          $planned = null,
         bool                    $finalize = true,
     ): Result {
-        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
-        $copiesBefore = $taskRunFile->trashFileCount();
+        return $this->takingBackCopiesOfNoChange($taskRunFile, fn(): Result => $this->convertCleanEmbed($taskRunFile, $tracks, $convertFrom, $convertTo, $extToClean, $langToClean, $options, $clean, $convertStyledAss, $planned, $finalize));
+    }
+
+    /**
+     * {@see extractConvertCleanEmbed()}, whose copies in the trash that method takes back when the video stays as it was.
+     *
+     * @param string[]|null $extToClean
+     * @param string[] $langToClean
+     * @return Result<SubtitleConversionOutcome>
+     */
+    private function convertCleanEmbed(
+        TaskRunFile               $taskRunFile,
+        SubtitleTrackCollection $tracks,
+        string                  $convertFrom,
+        string                  $convertTo,
+        ?array                  $extToClean,
+        array                   $langToClean,
+        ?SubtitleCleaningOptions $options,
+        bool                    $clean,
+        bool                    $convertStyledAss,
+        ?PlannedTracks          $planned,
+        bool                    $finalize,
+    ): Result {
         $extToClean ??= SubtitleFormat::cleanableExtensions();
 
         $originalCount = $tracks->count();
@@ -174,7 +197,7 @@ class SubtitlesWorkflow
             if ($canConvert && $track->getExtension() === $convertFrom) {
                 if (!$dryRun) {
                     $originalTrashResult = $this->trashPathProvider
-                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
+                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), self::trackCopyHint($taskRunFile, TrashCopyRole::ORIGINAL_SUBTITLE), OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
                     if ($originalTrashResult->isFailure()) {
                         return $originalTrashResult->getFailureReason() === TrashFailure::NoRoom
                             ? Result::fileSystemFailure('Could not keep the copy of the extracted subtitle in the trash')->withCause($originalTrashResult->log($this->resultHandler, __METHOD__))
@@ -213,7 +236,7 @@ class SubtitlesWorkflow
                 if (!$dryRun) {
                     // The converted copy is a courtesy, so a trash disk without its room leaves it out.
                     $convertedTrashResult = $this->trashPathProvider
-                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'CONVERTED', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
+                        ->getTrashVariantFile($taskRunFile->getRealPath(), $track->getSubtitleFile()->getRealPath(), 'CONVERTED', TrashFolder::ofTheRun(), self::trackCopyHint($taskRunFile, TrashCopyRole::CONVERTED_SUBTITLE), OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()));
                     if ($convertedTrashResult->isFailure() && $convertedTrashResult->getFailureReason() !== TrashFailure::NoRoom) {
                         return $convertedTrashResult;
                     }
@@ -287,7 +310,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailureOrNoOp()) {
             if ($embedResult->getStatus() === ResultStatus::Failure) {
                 return $embedResult;
@@ -494,8 +517,25 @@ class SubtitlesWorkflow
         ?PlannedTracks          $planned = null,
         bool                    $finalize = true,
     ): Result {
-        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
-        $copiesBefore = $taskRunFile->trashFileCount();
+        return $this->takingBackCopiesOfNoChange($taskRunFile, fn(): Result => $this->cleanEmbed($taskRunFile, $tracks, $extToClean, $langToClean, $options, $planned, $finalize));
+    }
+
+    /**
+     * {@see extractCleanEmbed()}, whose copies in the trash that method takes back when the video stays as it was.
+     *
+     * @param string[]|null $extToClean
+     * @param string[] $langToClean
+     * @return Result<SubtitleConversionOutcome>
+     */
+    private function cleanEmbed(
+        TaskRunFile               $taskRunFile,
+        SubtitleTrackCollection $tracks,
+        ?array                  $extToClean,
+        array                   $langToClean,
+        ?SubtitleCleaningOptions $options,
+        ?PlannedTracks          $planned,
+        bool                    $finalize,
+    ): Result {
         $extToClean ??= SubtitleFormat::cleanableExtensions();
 
         $this->logger->verbose('Starting extract-clean-embed...');
@@ -581,7 +621,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -632,8 +672,23 @@ class SubtitlesWorkflow
         bool                    $finalize = true,
         bool                    $retimes = false,
     ): Result {
-        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
-        $copiesBefore = $taskRunFile->trashFileCount();
+        return $this->takingBackCopiesOfNoChange($taskRunFile, fn(): Result => $this->fixEmbed($taskRunFile, $tracks, $planned, $fix, $finalize, $retimes));
+    }
+
+    /**
+     * {@see extractFixEmbed()}, whose copies in the trash that method takes back when the video stays as it was.
+     *
+     * @param callable(SubtitleTrack, string): Result<string> $fix
+     * @return Result<EmbeddedFixOutcome>
+     */
+    private function fixEmbed(
+        TaskRunFile             $taskRunFile,
+        SubtitleTrackCollection $tracks,
+        ?PlannedTracks          $planned,
+        callable                $fix,
+        bool                    $finalize,
+        bool                    $retimes,
+    ): Result {
         $extractResult = $this->extractCandidates(
             $taskRunFile,
             $tracks,
@@ -710,7 +765,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $changedTracks)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -790,8 +845,24 @@ class SubtitlesWorkflow
         ?array                  $langToTrim = ['en', 'enm'],
         bool                    $finalize = true,
     ): Result {
-        // The copies the trash held of this file before this pipeline, which a refused rewrite leaves.
-        $copiesBefore = $taskRunFile->trashFileCount();
+        return $this->takingBackCopiesOfNoChange($taskRunFile, fn(): Result => $this->trimEmbed($taskRunFile, $tracks, $videoDuration, $extToTrim, $langToTrim, $finalize));
+    }
+
+    /**
+     * {@see extractTrimEmbed()}, whose copies in the trash that method takes back when the video stays as it was.
+     *
+     * @param string[]|null $extToTrim
+     * @param string[]|null $langToTrim
+     * @return Result<SubtitleTrimOutcome>
+     */
+    private function trimEmbed(
+        TaskRunFile               $taskRunFile,
+        SubtitleTrackCollection $tracks,
+        float                   $videoDuration,
+        ?array                  $extToTrim,
+        ?array                  $langToTrim,
+        bool                    $finalize,
+    ): Result {
         $extToTrim ??= SubtitleFormat::trimmableExtensions();
 
         $this->logger->verbose("Starting extract → trim → embed pipeline (duration: {$videoDuration}s)");
@@ -869,7 +940,7 @@ class SubtitlesWorkflow
             );
         }
 
-        $embedResult = $this->rewriteTracks($taskRunFile, $trimmedTracks, $copiesBefore)->log($this->resultHandler, __METHOD__);
+        $embedResult = $this->rewriteTracks($taskRunFile, $trimmedTracks)->log($this->resultHandler, __METHOD__);
         if ($embedResult->isFailure()) {
             return $embedResult;
         }
@@ -937,7 +1008,7 @@ class SubtitlesWorkflow
 
         $originalTrashFile = '';
         $backupTaken = false;
-        $beforeWrite = function () use ($taskRunFile, $subtitleFile, &$originalTrashFile, &$backupTaken): Result {
+        $beforeWrite = function () use ($taskRunFile, $subtitleFile, $track, &$originalTrashFile, &$backupTaken): Result {
             // The cleaner rewrites a sidecar item where it stands, so the hard link policy
             // runs first. An embedded track is an extracted temp copy with one name.
             if ($taskRunFile->getRealPath() === $subtitleFile->getRealPath()) {
@@ -956,7 +1027,7 @@ class SubtitlesWorkflow
             // A sidecar's copy that a stopped run left there with the same bytes and time is taken
             // as this run's own, so the stop leaves one copy and not two.
             $originalTrashResult = $this->trashPathProvider
-                ->getTrashVariantFileReusing($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), copy: OutputRoom::trashCopyOf($subtitleFile->getRealPath()));
+                ->getTrashVariantFileReusing($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'ORIGINAL', TrashFolder::ofTheRun(), $track !== null ? self::trackCopyHint($taskRunFile, TrashCopyRole::ORIGINAL_SUBTITLE) : null, OutputRoom::trashCopyOf($subtitleFile->getRealPath()));
             if ($originalTrashResult->isFailure()) {
                 return $originalTrashResult;
             }
@@ -1095,7 +1166,7 @@ class SubtitlesWorkflow
         ?string $originalPath,
     ): void {
         $trashFile = $this->trashPathProvider
-            ->getTrashVariantFile($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'CLEANED', TrashFolder::ofTheRun(), copy: $track === null ? OutputRoom::trashCopyOf($subtitleFile->getRealPath()) : OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
+            ->getTrashVariantFile($taskRunFile->getRealPath(), $subtitleFile->getRealPath(), 'CLEANED', TrashFolder::ofTheRun(), $track !== null ? self::trackCopyHint($taskRunFile, TrashCopyRole::CLEANED_SUBTITLE) : null, $track === null ? OutputRoom::trashCopyOf($subtitleFile->getRealPath()) : OutputRoom::trashCopyOfTrack('subtitle', $taskRunFile->getRealPath()))
             ->log($this->resultHandler, __METHOD__);
         if ($trashFile->isFailure()) {
             return;
@@ -1130,12 +1201,18 @@ class SubtitlesWorkflow
     }
 
     /**
-     * @param TaskRunFile $taskRunFile
-     * @param SubtitleTrackCollection $tracks
+     * Installs the rewritten video at `$tempFile`. A task that calls it itself, after a pipeline that
+     * did not, passes in `$copiesBefore` how many copies the file had in the trash before that
+     * pipeline began, so an install that leaves the video as it was takes back the copies of its
+     * tracks, as the pipeline does for an install of its own.
+     *
      * @return Result<mixed>
      */
-    public function finalize(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks, string $tempFile): Result
+    public function finalize(TaskRunFile $taskRunFile, SubtitleTrackCollection $tracks, string $tempFile, ?int $copiesBefore = null): Result
     {
+        if ($copiesBefore !== null) {
+            return $this->takingBackCopiesOfNoChange($taskRunFile, fn(): Result => $this->finalize($taskRunFile, $tracks, $tempFile), $copiesBefore);
+        }
 
         // Trash the original, install the new version, rename sidecars and record the
         // transition on the item. All of it goes through the single install choke point.
@@ -1225,18 +1302,71 @@ Track %s",
     }
 
     /**
+     * Runs `$change`, which may keep copies of the video's subtitle tracks in the trash, and takes
+     * those copies back, files and records both, when it leaves the video as it was: a failure, a
+     * rewrite that finds nothing to change, or a throw. So the Trash page lists only copies of
+     * changes that happened. The first `$copiesBefore` copies are an earlier step's and stay.
+     *
+     * A rewritten video that the caller installs or holds in Staged Files keeps its copies, and so
+     * does a video that is no longer the one this step began with, because its install went partway.
+     * The video is compared by its size and its modified time, which a move to a trash on another
+     * drive and back keeps, while its number on the disk changes.
+     *
+     * A run that is stopped ends inside `$change`, so its copies are taken back by
+     * {@see \App\Library\Files\OwedTrashRecordSettler}, from the stamp {@see trackCopyHint()} gives.
+     *
+     * @template T
+     * @param \Closure(): Result<T> $change
+     * @return Result<T>
+     */
+    private function takingBackCopiesOfNoChange(TaskRunFile $taskRunFile, \Closure $change, ?int $copiesBefore = null): Result
+    {
+        $copiesBefore ??= $taskRunFile->trashFileCount();
+        $video = self::sizeAndTime($taskRunFile);
+        $changed = false;
+        try {
+            $result = $change();
+            $outcome = $result->isSuccess() ? $result->getValue() : null;
+            $changed = $result->isSuccess() && match (true) {
+                $outcome instanceof SubtitleConversionOutcome, $outcome instanceof EmbeddedFixOutcome, $outcome instanceof SubtitleTrimOutcome => $outcome->embeddedFile !== null,
+                default => true,
+            };
+
+            return $result;
+        } finally {
+            if (!$changed && self::sizeAndTime($taskRunFile) === $video) {
+                $taskRunFile->takeBackTrackCopies($copiesBefore, $this->trashPathProvider->takeBackCopy(...));
+            }
+        }
+    }
+
+    /** @return array{int, int}|null The size and the modified time of the video, or null when it is not there. */
+    private static function sizeAndTime(TaskRunFile $taskRunFile): ?array
+    {
+        $stamp = FileStamp::ofWithoutEdges($taskRunFile->getRealPath());
+
+        return $stamp === null ? null : [$stamp->size, $stamp->mtime];
+    }
+
+    /**
+     * What the record of a copy of an extracted track says: its role, and the video as it is before
+     * the run changes it, which tells a copy whose run was stopped before the change from one
+     * whose change happened.
+     */
+    private static function trackCopyHint(TaskRunFile $taskRunFile, string $role): TrashRecordHint
+    {
+        return new TrashRecordHint(role: $role, videoBefore: FileStamp::of($taskRunFile->getRealPath()));
+    }
+
+    /**
      * Puts the changed tracks back into the video. A Matroska track is addressed by its
      * mkvmerge id and UID, and any other container's by its position among the subtitle
      * streams, which is how the two track factories number them.
      *
-     * A MOV the rewrite refuses for a language QuickTime's table lacks is left as it was, so the
-     * copies this pipeline kept in the trash of its tracks, past the first `$copiesBefore`, are taken back,
-     * and the Trash page lists none for a file the run did not change.
-     *
      * @param list<SubtitleTrack> $changedTracks
      * @return Result<string> The temp path of the rewritten video.
      */
-    private function rewriteTracks(TaskRunFile $taskRunFile, array $changedTracks, int $copiesBefore): Result
+    private function rewriteTracks(TaskRunFile $taskRunFile, array $changedTracks): Result
     {
         $isMkv = strtolower($taskRunFile->getExtension()) === 'mkv';
         $rewrites = array_map(
@@ -1248,12 +1378,7 @@ Track %s",
             $changedTracks,
         );
 
-        $rewritten = $this->trackRewriter->rewrite($taskRunFile, $rewrites);
-        if (MovLanguageRefusal::in($rewritten) !== null) {
-            $taskRunFile->takeBackTrashFiles($copiesBefore, $this->trashPathProvider->takeBackCopy(...));
-        }
-
-        return $rewritten;
+        return $this->trackRewriter->rewrite($taskRunFile, $rewrites);
     }
 
     /**

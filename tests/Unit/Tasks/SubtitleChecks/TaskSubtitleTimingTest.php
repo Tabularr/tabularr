@@ -17,7 +17,7 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * Every built-in task that writes files says what it does to the timing of what it rewrites,
- * so a new task cannot carry a subtitle check by default, and the lists answer as they say.
+ * so a new task is never taken for a person's script, and the lists answer as they say.
  */
 final class TaskSubtitleTimingTest extends TestCase
 {
@@ -39,24 +39,29 @@ final class TaskSubtitleTimingTest extends TestCase
         }
         self::assertNotSame([], $writers, 'The task scan must find the tasks that write files.');
 
-        $sides = [...TaskSubtitleTiming::TIMING_KEPT, ...TaskSubtitleTiming::VIDEO_TIMING_CHANGED, ...TaskSubtitleTiming::SUBTITLE_TIMING_CHANGED];
+        $sides = [...TaskSubtitleTiming::TIMING_KEPT, ...TaskSubtitleTiming::VIDEO_TIMING_CHANGED];
         self::assertSame(array_values(array_unique($sides)), $sides, 'A task is on one side only.');
         sort($writers);
         sort($sides);
         self::assertSame($writers, $sides, 'Each task that writes files keeps the timing of what it rewrites or changes it. Put it on its side.');
     }
 
-    public function testARemuxCarriesAndAJoinPutsBack(): void
+    public function testARemuxKeepsTheTimingAndAJoinChangesIt(): void
     {
         self::assertSame(VideoRewrite::TimingKept, TaskSubtitleTiming::video(Remux::class));
         self::assertSame(VideoRewrite::Cut, TaskSubtitleTiming::video(JoinVideoParts::class));
-        self::assertSame(VideoRewrite::Cut, TaskSubtitleTiming::video('App\\Tasks\\Script\\SomeoneElsesScript'), 'A task nobody listed changes the timing.');
     }
 
-    /** A sync started from Edit Subtitles changes the timing as one from the Task Picker does, so only a person marks the subtitle as checked. */
-    public function testASyncChangesTheTimingWhereverItWasStarted(): void
+    /** What a built-in task writes is Tabularr's own work, and what a person's script task writes comes from outside. */
+    public function testATaskNobodyListedIsAPersonsScript(): void
     {
-        self::assertSame(SubtitleRewrite::TimingKept, TaskSubtitleTiming::subtitle(CleanSubtitleFiles::class));
-        self::assertSame(SubtitleRewrite::TimingChanged, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class));
+        $script = 'Tabularr\\ScriptTasks\\SomeoneElsesScript';
+        self::assertTrue(TaskSubtitleTiming::isScript($script));
+        self::assertSame(VideoRewrite::ByScript, TaskSubtitleTiming::video($script));
+        self::assertSame(SubtitleRewrite::ByScript, TaskSubtitleTiming::subtitle($script));
+
+        self::assertFalse(TaskSubtitleTiming::isScript(SyncSubtitleFiles::class));
+        self::assertSame(SubtitleRewrite::ByTabularr, TaskSubtitleTiming::subtitle(SyncSubtitleFiles::class));
+        self::assertSame(SubtitleRewrite::ByTabularr, TaskSubtitleTiming::subtitle(CleanSubtitleFiles::class));
     }
 }
