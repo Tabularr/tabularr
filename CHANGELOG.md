@@ -1449,9 +1449,6 @@ adds features and changes the database. The new tasks are:
   scrolled as far as those of the subtitle before. Each subtitle now keeps its own place.
 - **UI — The Column, Filter, and Style Preset Builders keep their name and description inside the
   window.** In a window 960 pixels wide or narrower, the end of the Description field was cut off.
-- **Tasks — Staged Files counts a file a task adds beside its original as added.** A row that adds a
-  file read as if it replaced the video, and the totals at the top counted it so. Such a row now
-  shows the size it adds, and Added counts the new files apart.
 - **Deploy — The install log of a Windows service no longer says the server did not stay up when it
   is still starting.** Setup stopped asking after 30 seconds, which a first start on a slow computer
   did not meet. It now waits up to 90 seconds.
@@ -1482,6 +1479,11 @@ adds features and changes the database. The new tasks are:
 - **Deploy — The command that reads the recovery code works in a folder whose name has a curly
   apostrophe.** On Windows, that command and the start of a task failed for a data folder whose path
   holds a curly quotation mark, such as `Pat’s`.
+- **Settings — Idle web workers give their memory back even while tabs are open.** With Idle Memory
+  Release on, a page that refreshes itself in an open tab counted as use, so the web workers kept
+  their memory. They now restart once nobody has opened a page, clicked, or typed for the idle time,
+  and pages the other workers answer meanwhile no longer wait. A video or audio that plays, and
+  typing in a dialog, now count as use. The log says how much memory each release gave back.
 - **Library — A new folder on a watched Windows share is scanned once.** A new title folder on a
   share that Tabularr watches from Windows started a second Library Scan of the same folder about 16
   seconds after the first.
