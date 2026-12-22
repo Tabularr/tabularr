@@ -27,6 +27,15 @@ final readonly class CalibrationOptions
         public string $seed,
     ) {}
 
+    /**
+     * The scope a run stores as `$stored`, as the run reads it: in lower case and without the spaces
+     * around it, so `ALL` covers every title as `all` does.
+     */
+    public static function scopeOf(string $stored): string
+    {
+        return strtolower(trim($stored));
+    }
+
     /** The library path id a `path:N` scope names, or null for another scope. */
     public function libraryPathId(): ?int
     {

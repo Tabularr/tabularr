@@ -65,7 +65,7 @@ describe('fitViewerToPicture', () => {
         Object.defineProperty(host, 'clientWidth', {get: () => px(dialog.style.getPropertyValue('--viewer-width')) - 2 || 1200});
         Object.defineProperty(host, 'offsetHeight', {get: () => px(dialog.style.getPropertyValue('--viewer-picture-height')) || 675});
         Object.defineProperty(dialog, 'offsetWidth', {get: () => host.clientWidth + 2});
-        Object.defineProperty(dialog, 'offsetHeight', {get: () => host.offsetHeight + 90});
+        Object.defineProperty(dialog, 'offsetHeight', {configurable: true, get: () => host.offsetHeight + 90});
 
         return {dialog, body, video};
     }
@@ -93,6 +93,37 @@ describe('fitViewerToPicture', () => {
         resizeWindow(1280, 800);
         expect(dialog.style.getPropertyValue('--viewer-width')).toBe('862px');
         expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('645px');
+    });
+
+    /**
+     * A preview window as a browser lays it out at its most: a 55 px header, a track bar that wraps
+     * to 93 px in a window narrower than 500 px and is 38 px otherwise, and a window no taller than
+     * 92% of the browser window, whose body scrolls what it cannot hold.
+     */
+    function cappedViewer() {
+        const {dialog, body, video} = viewer();
+        const host = /** @type {HTMLElement} */ (body.querySelector('.preview-shaka-host'));
+        const bar = () => (host.clientWidth < 500 ? 93 : 38);
+        const content = () => 55 + bar() + host.offsetHeight;
+        const shown = () => Math.min(content(), Math.floor(window.innerHeight * 0.92));
+        Object.defineProperty(dialog, 'offsetHeight', {get: shown});
+        Object.defineProperty(body, 'clientHeight', {get: () => shown() - 55});
+        Object.defineProperty(body, 'scrollHeight', {get: () => bar() + host.offsetHeight});
+
+        return {dialog, body, video};
+    }
+
+    it('counts a track bar that wraps in a narrow window, so a portrait picture fits with nothing to scroll', () => {
+        resizeWindow(1280, 800);
+        const {dialog, body, video} = cappedViewer();
+        Object.defineProperty(video, 'videoWidth', {configurable: true, value: 1080});
+        Object.defineProperty(video, 'videoHeight', {configurable: true, value: 1920});
+
+        stop = fitViewerToPicture(dialog, body);
+
+        expect(body.scrollHeight).toBeLessThanOrEqual(body.clientHeight);
+        expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('586px');
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('332px');
     });
 
     it('stops following the browser window once the preview closes', () => {

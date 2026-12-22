@@ -92,7 +92,7 @@ final class RunInfoRecordNames
                 continue;
             }
             if ($kind === RecordKind::CalibrationScope) {
-                $scope = trim(Cast::toString($options[$key]));
+                $scope = CalibrationOptions::scopeOf(Cast::toString($options[$key]));
                 $named = $scope === '' ? null : $this->calibrationScope($scope);
                 if ($named !== null) {
                     $names[$key] = [$named];
@@ -122,8 +122,9 @@ final class RunInfoRecordNames
     /**
      * Matcher Calibration's Title Scope in words: "A Sample of Titles", "Every Movie and Series", or
      * the folder of library path N for `path:N`, which reads {@see RowReference::LibraryFolder}'s
-     * gone label where the path is gone. A scope that is none of the three shows as it is, and null
-     * is a read that failed.
+     * gone label where the path is gone, from the scope as the run reads it,
+     * {@see CalibrationOptions::scopeOf()}. A scope that is none of the three shows as the run reads
+     * it, and null is a read that failed.
      */
     private function calibrationScope(string $scope): ?string
     {

@@ -31,6 +31,14 @@ final class FileExtensionTest extends TestCase
         yield 'a name with no extension' => ['README', '', 'README'];
         yield 'a trashed name with no extension' => ['README' . TrashDirectoryNames::SUFFIX, '', 'README'];
         yield 'a folder with a dot above a file with none' => ['/media/Mr. Robot/README', '', '/media/Mr. Robot/README'];
+        yield 'a waiting name with several dots' => ['/media/Mr. Robot (2015)/.tmp/.Mr. Robot - S01E01 - eps1.0_hellofriend.mov.a1b2c3d4.en.forced.srt' . TempDirectoryNames::WAITING_ENDING, 'srt', '/media/Mr. Robot (2015)/.tmp/.Mr. Robot - S01E01 - eps1.0_hellofriend.mov.a1b2c3d4.en.forced.srt'];
+        yield 'a trash copy of a waiting file, the endings the other way round' => ['.Dune.a1b2c3d4.mkv' . TrashDirectoryNames::SUFFIX . TempDirectoryNames::WAITING_ENDING, 'mkv', '.Dune.a1b2c3d4.mkv'];
+        // Tabularr writes its endings in lower case, so an ending in capitals is the file's own extension.
+        yield 'an ending in capitals is the extension' => ['Dune.mkv.TRASHED', 'TRASHED', 'Dune.mkv.TRASHED'];
+        // A name that is only an ending names no format, whatever the folder above it is named.
+        yield 'a name that is only the waiting ending' => ['/media/Show.S01/' . TempDirectoryNames::WAITING_ENDING, '', '/media/Show.S01/'];
+        yield 'a name that is only the trash ending' => ['/media/.trash/Movies.old/' . TrashDirectoryNames::SUFFIX, '', '/media/.trash/Movies.old/'];
+        yield 'a Windows name that is only the trash ending' => ['C:\\Media\\Movies.old\\' . TrashDirectoryNames::SUFFIX, '', 'C:\\Media\\Movies.old\\'];
     }
 
     #[DataProvider('names')]
