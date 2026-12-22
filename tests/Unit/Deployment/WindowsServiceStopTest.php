@@ -102,6 +102,38 @@ final class WindowsServiceStopTest extends TestCase
     }
 
     /**
+     * A task worker of the install is asked to write the results its run holds before the stop
+     * ends it, as SIGTERM asks a worker on Linux, with a Ctrl+Break of the hidden console it runs
+     * in. Without the ask the worker was ended at once and the results it held were lost.
+     */
+    public function testATaskWorkerWritesWhatItHoldsBeforeTheStopEndsIt(): void
+    {
+        $this->requireWindows();
+        $helper = explode("\n", $this->read('bin/windows/console-stop.php'));
+
+        [$output] = $this->stop(true, [
+            '$worker = Start-Process -FilePath "' . PHP_BINARY . '" -ArgumentList "`"$PSScriptRoot\app\bin\task-worker.php`" `"$PSScriptRoot\asked.txt`"" -WindowStyle Hidden -PassThru',
+            '$null = $worker.Handle',
+            'for ($i = 0; $i -lt 150 -and -not (Test-Path "$PSScriptRoot\asked.txt.ready"); $i++) { Start-Sleep -Milliseconds 100 }',
+        ], [
+            '"worker alive: $(-not $worker.WaitForExit(10000))"',
+            '"asked: $(Test-Path "$PSScriptRoot\asked.txt")"',
+            'if (-not $worker.HasExited) { $worker.Kill() }',
+        ], [
+            'app\bin\windows\console-stop.php' => $helper,
+            'app\bin\task-worker.php' => [
+                '<?php',
+                'sapi_windows_set_ctrl_handler(static function (int $event) use ($argv): void { file_put_contents($argv[1], "asked"); exit(0); });',
+                'file_put_contents($argv[1] . ".ready", "1");',
+                'for ($i = 0; $i < 600; $i++) { usleep(100000); }',
+            ],
+        ]);
+
+        self::assertStringContainsString('asked: True', $output, 'The stop ended the worker before it wrote what it held.');
+        self::assertStringContainsString('worker alive: False', $output);
+    }
+
+    /**
      * A start finds no log of the stopped service open, because WinSW would crash on it. The stop
      * waits for the copy of the output to end, and not without a limit.
      */
@@ -219,6 +251,9 @@ final class WindowsServiceStopTest extends TestCase
             '',
         ]));
         foreach ($files as $name => $lines) {
+            if (!is_dir(dirname($dir . '\\' . $name))) {
+                mkdir(dirname($dir . '\\' . $name), 0777, true);
+            }
             file_put_contents($dir . '\\' . $name, implode("\n", $lines) . "\n");
         }
         file_put_contents($dir . '\\launcher.ps1', implode("\n", [

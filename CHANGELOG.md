@@ -711,6 +711,10 @@ All notable changes to this project are documented here. The format follows
   of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
   at once allows. On a lab guest with 4 cores the 2,399 cues of one PGS track took 19 seconds rather
   than 62, with the same text for every cue.
+- **Deploy — The GitHub build of the macOS and Linux aarch64 runtimes signs what it built in a job of
+  its own.** Only that job, which runs no code of the build, may ask for the token that attests a
+  file as the workflow's, so no build step, build script, or source it downloads can attest a file
+  of its own choosing. The build rig checks each file's attestation as before.
 - **Tasks — Remove .plexmatch Files is labeled Removes files.** In *Run Task*, its label read "Adds
   files", whose tooltip says the task writes new files, though it deletes the `.plexmatch` files that
   Tabularr wrote. It now reads "Removes files", with the tooltip "Deletes files that Tabularr wrote and
@@ -1650,6 +1654,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
+  stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
+  in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,
+  so the files it finished in its last moment lost their result, 69 of 4,369 files in one measured
+  stop of the service. Each now asks the task to write what it holds first, as on Linux and macOS,
+  and a task run from a console that Ctrl+C stops ends canceled, with the files it did not reach
+  marked so, as it does on Linux, rather than failed.
 - **Connections — A run that restores watch history series by series waits once for a server that keeps
   no mark.** Write .plexmatch Files, Remove .plexmatch Files, Set Episode Order in Media Servers, and
   Restore Watch History After Renames put the marks of each series back on their own, and each waited up
