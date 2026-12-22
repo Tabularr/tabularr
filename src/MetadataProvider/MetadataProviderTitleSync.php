@@ -18,6 +18,7 @@ use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
 use App\Core\Progress\LineChangeListener;
+use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
@@ -1451,7 +1452,7 @@ class MetadataProviderTitleSync
         $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         self::lineChanges($progress);
-        $progress->advance(0, count($ids), $note);
+        self::checkLine($progress, $note, 0, count($ids), $plural);
         $changed = [];
         $unknown = [];
         $done = 0;
@@ -1470,11 +1471,21 @@ class MetadataProviderTitleSync
             $context->stats->requests += $context->pass->answeredRequests() - $answered;
             $context->stats->unlistedDayChecks += count($chunk);
             $done += count($chunk);
-            $progress->advance($done, count($ids), $note);
+            self::checkLine($progress, $note, $done, count($ids), $plural);
         }
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
         return ['changed' => $changed, 'unknown' => $unknown];
+    }
+
+    /**
+     * The line of a day's check with its own count of the titles asked, as a walk inside the step
+     * counts, so the count leaves the line when the next line, which has none, replaces it.
+     */
+    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, string $plural): void
+    {
+        $count = new ProgressCount($note, $done, $total, $total === 1 && $plural === 'movies' ? 'movie' : $plural);
+        $progress->note($note . ': ' . $count->figure(), 0.0, $count);
     }
 
     /**
