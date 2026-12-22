@@ -1453,10 +1453,11 @@ class MetadataProviderTitleSync
 
         // The line leads with what the run does and its count, because the Task Dashboard's row
         // shows two lines of it, and the warning above gives the reason in the run's log.
-        $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . DateFormatter::storedDay($day);
+        $dayText = DateFormatter::storedDay($day);
+        $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . $dayText;
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
         LineChange::before($progress);
-        self::checkLine($progress, $note, 0, count($ids), $kind);
+        self::checkLine($progress, $note, $dayText, 0, count($ids), $kind);
         $changed = [];
         $unknown = [];
         $done = 0;
@@ -1475,7 +1476,7 @@ class MetadataProviderTitleSync
             $context->stats->requests += $context->pass->answeredRequests() - $answered;
             $context->stats->unlistedDayChecks += count($chunk);
             $done += count($chunk);
-            self::checkLine($progress, $note, $done, count($ids), $kind);
+            self::checkLine($progress, $note, $dayText, $done, count($ids), $kind);
         }
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
@@ -1484,13 +1485,15 @@ class MetadataProviderTitleSync
 
     /**
      * The line of a day's check with its own count of the titles asked, as a walk inside the step
-     * counts, so the count leaves the line when the next line, which has none, replaces it.
+     * counts, so the count leaves the line when the next line, which has none, replaces it. The
+     * count comes right after the verb, as "Checking 0 of 43 movies for Dec 20, 2026", because the
+     * Task Dashboard's row shows the first two lines of the step's line, whose name leads it.
      */
-    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, MediaKind $kind): void
+    private static function checkLine(WorkProgressListener $progress, string $note, string $dayText, int $done, int $total, MediaKind $kind): void
     {
         $unit = $kind === MediaKind::Series ? 'series' : CountFormatter::noun($total, 'movie', 'movies');
         $count = new ProgressCount($note, $done, $total, $unit);
-        $progress->note($note . ': ' . $count->figure(), 0.0, $count);
+        $progress->note('Checking ' . $count->figure() . ' for ' . $dayText, 0.0, $count);
     }
 
     /**

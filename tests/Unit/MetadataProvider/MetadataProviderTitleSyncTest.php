@@ -2673,8 +2673,8 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
         self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks the 3 movies it fetched before that day ended whether each changed that day.', $warnings[0]);
-        self::assertContains('Checking each movie for ' . $day . ': 0 of 3 movies', $progress->lines, 'The line says why before the first movie is asked.');
-        self::assertContains('Checking each movie for ' . $day . ': 3 of 3 movies', $progress->lines);
+        self::assertContains('Checking 0 of 3 movies for ' . $day, $progress->lines, 'The line says why before the first movie is asked.');
+        self::assertContains('Checking 3 of 3 movies for ' . $day, $progress->lines);
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
         self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
     }
@@ -2714,7 +2714,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
-        $check = array_search('Checking each movie for ' . $day . ': 0 of 1 movie', $progress->events, true);
+        $check = array_search('Checking 0 of 1 movie for ' . $day, $progress->events, true);
         $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
         $read = array_search('reading the list of changes for ' . $day, $progress->events, true);
         self::assertIsInt($check);

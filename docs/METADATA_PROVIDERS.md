@@ -355,7 +355,7 @@ titles in the reference library on 2026-11-17.
   list names the changes of its seasons and episodes too.
   TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches every
   title of that kind fetched before the day ended, and no title of the other kind. The run's line
-  leads with what it does and its count, "Checking each movie for Dec 20, 2026: 0 of 43 movies",
+  leads with what it does and its count, "Checking 0 of 43 movies for Dec 20, 2026",
   because the Task Dashboard's row shows two lines of it, and the task log keeps one warning that
   says why, with the day's pages and the titles it asks, the day named in one form. The line that
   reads a day's list, the line that says the run checks titles, and the line that says it fetches

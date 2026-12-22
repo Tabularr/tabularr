@@ -1795,7 +1795,7 @@ All notable changes to this project are documented here. The format follows
   the movies that did are fetched again, where before every movie and series fetched before that day
   was fetched again. A day TheTVDB cannot list in full fetches again only the titles of its own kind.
   While a run checks titles, its line on the Task Dashboard says what it does and how many it has
-  asked, such as "Checking each movie for Dec 20, 2026: 0 of 43 movies", and the task log keeps one
+  asked, such as "Checking 0 of 43 movies for Dec 20, 2026", and the task log keeps one
   warning that says why, with the day's number of pages.
 - **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
   how long ago the run was last active, by the newest line the run logged, debug lines included, or
