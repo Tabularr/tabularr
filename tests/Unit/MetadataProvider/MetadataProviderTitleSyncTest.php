@@ -2665,11 +2665,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame(['movie:101', 'movie:103'], $this->sorted($this->provider->fetched), 'The movie that changed and the movie whose answer failed are fetched, and the series is not.');
         self::assertSame(3, $result->getValue()->unlistedDayChecks);
         self::assertSame(2, $result->getValue()->unlistedDayTitles);
+        self::assertStringContainsString('Days too long to list: 3 titles checked for the day, 2 of them fetched again because they changed or gave no answer.', $result->getValue()->summary('TMDB'));
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
         self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks each of the 3 movies it fetched before that day ended whether it changed that day.', $warnings[0]);
         self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day', $progress->lines);
+        self::assertContains([0, 3], $progress->counts, 'The line says why before the first movie is asked.');
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
         self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
     }
@@ -2710,6 +2712,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame(['movie:101'], $this->provider->fetched);
         self::assertSame([], $this->provider->dayChecks);
         self::assertSame(1, $stats->unlistedDayTitles);
+        self::assertStringContainsString('Days too long to list: 1 title fetched again.', $stats->summary('TMDB'));
         self::assertStringContainsString('so Tabularr fetches again each of the 1 movies it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
     }
 

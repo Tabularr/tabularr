@@ -363,8 +363,6 @@ class MetadataProviderTitleSync
         $firstUnread = null;
         // The days a kind could not be listed in full, each with what the provider said of it.
         $unlisted = [];
-        // The end of the last such day, which the titles answered unheld are still asked again before.
-        $unlistedBefore = null;
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
             $progress->note('reading the list of changes for ' . self::dayText($day->format('Y-m-d')));
             $context->stats->feedDays++;
@@ -372,7 +370,6 @@ class MetadataProviderTitleSync
                 $changed = $this->changedTitles($context, $titles, $kind, $day->format('Y-m-d'));
                 if ($changed instanceof Result && $changed->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
                     $unlisted[] = ['kind' => $kind, 'day' => $day, 'detail' => $changed->getMessage()];
-                    $unlistedBefore = max($unlistedBefore ?? '', $day->modify('+1 day')->format('Y-m-d H:i:s'));
                     continue;
                 }
                 if ($changed instanceof Result) {
@@ -431,7 +428,7 @@ class MetadataProviderTitleSync
                 $force[$titleId] = true;
                 $context->stats->askedOtherwise++;
             }
-            $unheld = $this->unheldIds->titlesAnsweredBefore($context->connectionId, $titles->idScheme(), max($staleBefore, $unlistedBefore ?? ''))->log($this->resultHandler, __METHOD__);
+            $unheld = $this->unheldIds->titlesAnsweredBefore($context->connectionId, $titles->idScheme(), $staleBefore)->log($this->resultHandler, __METHOD__);
             foreach ($unheld->isSuccess() ? $unheld->getValue() : [] as $titleId) {
                 $force[$titleId] ??= false;
             }
@@ -1450,7 +1447,8 @@ class MetadataProviderTitleSync
         }
 
         $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
-        $progress->note($note);
+        // The line says why before the first answer, because a chunk of titles takes seconds to ask.
+        $progress->advance(0, count($ids), $note);
         $changed = [];
         $unknown = [];
         $done = 0;

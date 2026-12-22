@@ -171,6 +171,7 @@ final class TmdbBatchAndFeedTest extends TestCase
 
         self::assertTrue($result->isFailure());
         self::assertSame(MetadataProviderFailure::FeedDayUnlisted, $result->getFailureReason(), $result->getMessage());
+        self::assertSame('TMDB listed 2 pages of movie changes on 2026-12-20 and refused page 2.', $result->getMessage());
     }
 
     /** A title's own change list is asked for the day alone, one request a title, and says whether the title changed that day. */

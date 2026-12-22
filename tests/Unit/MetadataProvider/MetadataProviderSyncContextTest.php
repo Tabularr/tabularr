@@ -40,6 +40,8 @@ final class MetadataProviderSyncContextTest extends TestCase
         $context->stats->endedBy = MetadataProviderFailure::RateLimited;
         $context->stats->endMessage = 'ended';
         $context->stats->factTitles = 4;
+        $context->stats->unlistedDayChecks = 7;
+        $context->stats->unlistedDayTitles = 2;
         $context->stats->noteFailure('/media/Movies/Film (2001)', MetadataProviderFailure::NotFound);
         $context->stats->noteFailure('/media/TV/Show (2010)', MetadataProviderFailure::Unreachable);
 
@@ -58,6 +60,7 @@ final class MetadataProviderSyncContextTest extends TestCase
         self::assertSame($context->stats->toSaved(), $again->stats->toSaved());
         self::assertSame($context->stats->summary('TMDB'), $again->stats->summary('TMDB'));
         self::assertSame(4, $again->stats->factTitles);
+        self::assertSame([7, 2], [$again->stats->unlistedDayChecks, $again->stats->unlistedDayTitles]);
         self::assertSame($context->stats->failureWarning('TMDB'), $again->stats->failureWarning('TMDB'), 'The warning names the titles the first process could not look up.');
         self::assertSame([5, 9], $again->stats->writtenTitleIds());
         self::assertSame([9], $again->stats->changedTitleIds());
