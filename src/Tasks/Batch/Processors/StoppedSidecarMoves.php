@@ -97,6 +97,10 @@ class StoppedSidecarMoves
         $pass = $this->pass = $this->newPass($dueOnly);
         $self = null;
         $inTrades = $this->nameTrades->members();
+        $isGone = fn(ProcessIdentity $writer): bool => ($this->presenceOf ?? StoppedWriters::presenceOf(...))($writer) === ProcessPresence::Gone;
+        // A file a case-only rename left at its temporary name gets its new name first, so its sidecars
+        // and its library row find it there.
+        $this->runLists->finishCaseRenames($pass, $inTrades, $isGone);
         $rows = $this->owedMoves->all()->log($this->resultHandler, __METHOD__);
         foreach ($rows->isSuccess() ? $rows->getValue() : [] as $owed) {
             // A run that is still at work moves its own sidecars, so this run leaves its files be.
@@ -143,7 +147,7 @@ class StoppedSidecarMoves
         }
         $this->nameTrades->finish($pass);
         // Once every sidecar and trade is finished, because a file the list names may be one of theirs.
-        $this->runLists->finish($pass, $inTrades, fn(ProcessIdentity $writer): bool => ($this->presenceOf ?? StoppedWriters::presenceOf(...))($writer) === ProcessPresence::Gone);
+        $this->runLists->finish($pass, $inTrades, $isGone);
         if ($pass->changes !== [] || $pass->facts !== []) {
             $this->updates->send($pass->changes, $pass->facts, $jobId);
         }

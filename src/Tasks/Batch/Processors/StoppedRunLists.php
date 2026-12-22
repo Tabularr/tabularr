@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Batch\Processors;
 
+use App\Core\Files\FileTransfer;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Process\ProcessIdentity;
@@ -57,6 +58,7 @@ class StoppedRunLists
         private readonly MovedTitleFolder        $titleFolders,
         private readonly ResultHandler           $resultHandler,
         private readonly LoggerInterface         $logger,
+        private readonly FileTransfer            $fileTransfer,
     ) {}
 
     /**
@@ -129,6 +131,63 @@ class StoppedRunLists
             $this->runs->rows->waits($run->id, $run->note, $why, $pass->now)->log($this->resultHandler, __METHOD__);
             $this->runs->rows->takeOver($run->id, $self, $run->writer)->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /**
+     * Gives each file and title folder that a stopped run left at the temporary name of a case-only rename
+     * the new name its list gives it. On a share that tells no letter case apart such a rename goes through
+     * a temporary name in the same folder, see {@see FileTransfer::caseRenameWaypointAmong()}, and a stop
+     * between its two renames leaves the file there, where the folder lists it by neither its old name nor
+     * its new one. It runs before the sidecars of a stopped run and its library rows are finished, so they
+     * find the video at its new name. A file a trade holds is the trade's to finish, and a folder that does
+     * not answer is left for the next attempt.
+     *
+     * @param list<string> $inTrades
+     * @param \Closure(ProcessIdentity): bool $isGone Whether the process that wrote a row has ended.
+     */
+    public function finishCaseRenames(StoppedRenamePass $pass, array $inTrades, \Closure $isGone): void
+    {
+        $this->listed = [];
+        $trading = array_fill_keys(array_map(PathNormalizer::normalize(...), $inTrades), true);
+        $rows = $this->runs->all()->log($this->resultHandler, __METHOD__);
+        foreach ($rows->isSuccess() ? $rows->getValue() : [] as $run) {
+            if ($run->note->jobId < 1 || !$isGone($run->writer) || ($pass->dueOnly && !$run->note->isDue($pass->now))) {
+                continue;
+            }
+            $values = $this->results->findGroupValues($run->note->jobId, RenameMoveList::GROUP_KEY)->log($this->resultHandler, __METHOD__);
+            if ($values->isFailure()) {
+                continue;
+            }
+            $moves = [
+                ...array_map(static fn(array $move): array => [$move['old_path'], $move['new_path'], false], RenameMoveList::fromGroupValues($values->getValue())),
+                ...array_map(static fn(array $folder): array => [$folder['old_path'], $folder['new_path'], true], RenameMoveList::foldersFromGroupValues($values->getValue())),
+            ];
+            foreach ($moves as [$oldPath, $newPath, $isFolder]) {
+                if ($oldPath === $newPath || dirname($oldPath) !== dirname($newPath) || isset($trading[$oldPath]) || isset($trading[$newPath])) {
+                    continue;
+                }
+                $names = $this->names(dirname($newPath));
+                if ($names === null || in_array(basename($oldPath), $names, true) || in_array(basename($newPath), $names, true)) {
+                    continue;
+                }
+                $waypoint = FileTransfer::caseRenameWaypointAmong(basename($newPath), $names);
+                if ($waypoint === null) {
+                    continue;
+                }
+                $from = dirname($newPath) . '/' . $waypoint;
+                $renamed = ($isFolder ? $this->fileTransfer->renameFolder($from, $newPath) : $this->fileTransfer->rename($from, $newPath))->log($this->resultHandler, __METHOD__);
+                unset($this->listed[dirname($newPath)]);
+                if ($renamed->isSuccess()) {
+                    $this->logger->info(sprintf(
+                        'Run #%d was stopped in the middle of a rename that changes only the letter case, so Tabularr gave %s its new name %s.',
+                        $run->note->jobId,
+                        basename($oldPath),
+                        basename($newPath),
+                    ), LogCategory::forClass(self::class));
+                }
+            }
+        }
+        $this->listed = [];
     }
 
     /**

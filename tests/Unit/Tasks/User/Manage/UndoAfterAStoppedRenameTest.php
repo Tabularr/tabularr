@@ -176,6 +176,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame([$new . '.en.srt', $new . '.mkv'], $this->liveFilePaths(), 'the library follows both files');
 
@@ -260,6 +261,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame([$this->folder . '/Cafe_.en_.srt', $this->folder . '/Cafe_.mkv'], $this->liveFilePaths(), 'the library follows both files');
 
@@ -327,6 +329,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv'], $this->names(), 'Finish Stopped Renames moves the subtitle beside its video');
 

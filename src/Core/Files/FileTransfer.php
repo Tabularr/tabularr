@@ -84,6 +84,9 @@ use App\Core\Utils\UnicodeLower;
  */
 class FileTransfer
 {
+    /** The ending of the temporary name a case-only rename passes through, see {@see caseRenameWaypointName()}. */
+    private const string CASE_RENAME_ENDING = '.case-rename-in-progress';
+
     /** The verification digest. The bundled PHP has it, and it costs nothing next to the I/O. */
     private const string HASH_ALGORITHM = 'xxh128';
 
@@ -2013,8 +2016,7 @@ class FileTransfer
         string          $destination,
         TransferOptions $options,
     ): ?Result {
-        $waypoint = \dirname($destination) . '/'
-            . FittedFileName::fit('', basename($destination), '.' . TempDirectoryNames::uniqueSegment() . '.case-rename-in-progress');
+        $waypoint = \dirname($destination) . '/' . self::caseRenameWaypointName(basename($destination), TempDirectoryNames::uniqueSegment());
 
         error_clear_last();
 
@@ -2052,6 +2054,35 @@ class FileTransfer
         clearstatcache(true, WindowsLongPath::forPhp($destination));
 
         return null;
+    }
+
+    /**
+     * The temporary name a case-only rename to the file name `$name` passes through, with the unique
+     * segment `$segment`, see {@see renameThroughAWaypoint()}.
+     */
+    private static function caseRenameWaypointName(string $name, string $segment): string
+    {
+        return FittedFileName::fit('', $name, '.' . $segment . self::CASE_RENAME_ENDING);
+    }
+
+    /**
+     * The one name of `$names`, the names a folder lists, that is the temporary name of a case-only
+     * rename to the file name `$name`, or null where the folder lists none or more than one. A run
+     * stopped between the two renames of {@see renameThroughAWaypoint()} leaves its file or folder under
+     * that name, which Finish Stopped Renames gives the new name, see
+     * {@see \App\Tasks\Batch\Processors\StoppedRunLists::finishCaseRenames()}.
+     *
+     * @param list<string> $names
+     */
+    public static function caseRenameWaypointAmong(string $name, array $names): ?string
+    {
+        $segment = str_repeat('0', strlen(TempDirectoryNames::uniqueSegment()));
+        $fitted = self::caseRenameWaypointName($name, $segment);
+        $pattern = '/^' . preg_quote(substr($fitted, 0, -strlen('.' . $segment . self::CASE_RENAME_ENDING)), '/')
+            . '\.[0-9a-f]{' . strlen($segment) . '}' . preg_quote(self::CASE_RENAME_ENDING, '/') . '$/D';
+        $found = array_values(array_filter($names, static fn(string $listed): bool => preg_match($pattern, $listed) === 1));
+
+        return count($found) === 1 ? $found[0] : null;
     }
 
     /**
