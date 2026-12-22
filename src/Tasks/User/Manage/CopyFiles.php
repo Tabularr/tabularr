@@ -35,7 +35,8 @@ use App\Tasks\Contracts\Task;
 use App\Tasks\Plans\CopyPlan;
 use App\Tasks\Plans\FileOpEntry;
 use App\Tasks\Plans\FileOperationNamePlanner;
-use App\Tasks\Plans\PlanDestinationsOfRun;
+use App\Tasks\Plans\PlanDestinations;
+use App\Tasks\Plans\PlanEntryInterface;
 use App\Tasks\Plans\TaskPlanRegistry;
 
 /**
@@ -93,7 +94,13 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
     private const string NAME_TAKEN = 'A file with the same name already exists at the destination';
 
     /** The plan's destinations grouped by folder, built once for the run's plan. */
-    private ?PlanDestinationsOfRun $planDestinations = null;
+    /** The names the plan gives files in the folder {@see destinationsIn()} read last, and its key. */
+    private ?PlanDestinations $destinations = null;
+    private string $destinationsFolder = '';
+
+    /** @var list<string> The paths of the plan's files in the folder {@see heldIn()} read last. */
+    private array $heldInFolder = [];
+    private string $heldFolder = '';
 
     public function __construct(
         Config                            $config,
@@ -109,30 +116,76 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         parent::__construct($config, $logger, $resultHandler);
     }
 
-    /** Notify for the destinations that exist once the reconciler has completed. */
+    /**
+     * Notify for the destinations that exist once the reconciler has completed, a page of the plan at a
+     * time, so a run whose plan is read in pages never holds every copy it made. The run's broadcaster
+     * asks each server about a folder once, however many pages name it.
+     */
     #[\Override]
     public function afterRun(): void
     {
         $plan = $this->taskPlanRegistry->getPlan();
+        $this->destinations = null;
+        $this->destinationsFolder = '';
+        $this->heldInFolder = [];
+        $this->heldFolder = '';
         if (!$plan instanceof CopyPlan || $this->runOptions->isDryRun()) {
             return;
         }
 
-        $destinations = [];
-        foreach ($plan->entries() as $entry) {
-            $path = $entry->newPath
-                ?? PathNormalizer::join($plan->destinationDir, basename($entry->path));
-            $path = $this->taskPlanRegistry->destinationFor($entry->path, $path);
-            if (is_file(WindowsLongPath::forPhp($path))) {
-                $destinations[] = $path;
+        foreach ($this->taskPlanRegistry->index()->pages() as $entries) {
+            $destinations = [];
+            foreach ($entries as $entry) {
+                if (!$entry instanceof FileOpEntry) {
+                    continue;
+                }
+                $path = $this->taskPlanRegistry->destinationFor($entry->path, $plan->newPathOf($entry));
+                if (is_file(WindowsLongPath::forPhp($path))) {
+                    $destinations[] = $path;
+                }
+            }
+            if ($destinations !== []) {
+                $this->libraryChangeBroadcaster->afterCopy(
+                    $destinations,
+                    $plan->askConnections,
+                );
             }
         }
-        if ($destinations !== []) {
-            $this->libraryChangeBroadcaster->afterCopy(
-                $destinations,
-                $plan->askConnections,
-            );
+    }
+
+    /**
+     * The names the plan gives files in `$folder`, read once for each folder the run copies files into,
+     * from the plan's entries that go there, so a plan read in pages is never held whole.
+     */
+    private function destinationsIn(string $folder, CopyPlan $plan): PlanDestinations
+    {
+        $key = PathNormalizer::onDiskKey($folder) . "\0" . spl_object_id($plan);
+        if ($this->destinations === null || $this->destinationsFolder !== $key) {
+            $this->destinationsFolder = $key;
+            $this->destinations = PlanDestinations::of(array_values(array_map(
+                static fn(PlanEntryInterface $entry): string => $entry instanceof FileOpEntry ? $plan->newPathOf($entry) : $entry->targetPath(),
+                $this->taskPlanRegistry->index()->into($folder),
+            )));
         }
+
+        return $this->destinations;
+    }
+
+    /**
+     * The paths of the plan's files in `$folder`, which a video there never takes along as a sidecar,
+     * because the plan copies each of them itself. Read once for each folder the run copies files from.
+     *
+     * @return list<string>
+     */
+    private function heldIn(string $folder, CopyPlan $plan): array
+    {
+        $key = PathNormalizer::onDiskKey($folder) . "\0" . spl_object_id($plan);
+        if ($this->heldFolder !== $key) {
+            $this->heldFolder = $key;
+            $this->heldInFolder = $this->taskPlanRegistry->index()->pathsIn($folder);
+        }
+
+        return $this->heldInFolder;
     }
 
     #[\Override]
@@ -159,7 +212,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
             return ItemResult::skippedReason(TaskSkip::of(self::ALREADY_THERE))->withCategory(LogCategory::forClass(self::class));
         }
         $requestedPath = $newPath;
-        $fitted = $this->namePlanner->fit($newPath, ($this->planDestinations ??= new PlanDestinationsOfRun())->of($plan), $realPath)->log($this->resultHandler, __METHOD__);
+        $fitted = $this->namePlanner->fit($newPath, $this->destinationsIn(dirname($newPath), $plan), $realPath)->log($this->resultHandler, __METHOD__);
         if ($fitted->isFailure()) {
             return Result::fileSystemFailure('The destination name cannot be written')->withCause($fitted);
         }
@@ -180,7 +233,7 @@ class CopyFiles extends AbstractBatchProcessor implements RunCompletionProcessor
         }
 
         // A video's subtitles and other sidecars are copied with it.
-        $sidecars = $plan->takeSidecars ? $this->followingSidecars->plan($realPath, $newPath, $plan) : [];
+        $sidecars = $plan->takeSidecars ? $this->followingSidecars->planHeld($realPath, $newPath, $this->heldIn(dirname($realPath), $plan)) : [];
 
         if ($this->runOptions->isDryRun()) {
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()

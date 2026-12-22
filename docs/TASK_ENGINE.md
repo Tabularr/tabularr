@@ -1499,8 +1499,8 @@ task says it knows the place of, and the registry is seeded again with the resol
 `processItem()` finds its entry by the file's real path. A task
 with `requiresPlan` cannot launch without one and never appears in the Run Task modal.
 
-A plan class that implements `PlanReadInPagesInterface`, which `MovePlan` does, is read in pages, so a
-move of 200,000 files never holds its plan whole. Its worker is given the plan without its entries, and
+A plan class that implements `PlanReadInPagesInterface`, which `MovePlan` and `CopyPlan` do, is read in
+pages, so a move or a copy of 200,000 files never holds its plan whole. Its worker is given the plan without its entries, and
 `BatchTaskAdapter` seeds `TaskPlanRegistry::initializeInPages()` with a `PlanEntriesInRows`, which reads
 the entries 2,000 at a time in the order of their path. The run's named files are the plan's paths a page
 at a time, each page re-resolved as a whole plan's paths are, and the registry looks up each file's entry
@@ -1510,9 +1510,13 @@ folder, the entries that go into a folder, and every entry a page at a time, and
 plan held whole, as a test or the command line launches one. Move Files works out the folders it moves
 whole, the files it tells Sonarr, Radarr, and the media servers about, the `.plexmatch` it carries, the
 names it fits, and the files it leaves behind from those pages, and writes down only the names it fitted.
-`StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it.
+`StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it. Copy
+Files reads the names it fits from the entries that go into the copy's folder, the files a video never
+takes along from the entries in its folder, and tells the copies it made a page of the plan at a time.
+Rename Files, Import Files, Upload Files, Upload Subtitles, Edit Tracks, the subtitle tasks, and Accept
+Staged Output read their plan whole from the rows until a large plan of one of them is measured.
 
-The dialog of Move Files writes the entries of a move of whole folders a page at a time into
+The dialogs of Move Files and Copy Files write the entries of a move or a copy of whole folders a page at a time into
 `PlanEntryDraft`, a temporary table of its request's own database connection, asks each page whether a
 destination is taken or not answering, asks the draft whether two files go to one path, and launches
 with the plan without its entries, `plan_from_draft`, and its folders as the run's list. `createJob()`

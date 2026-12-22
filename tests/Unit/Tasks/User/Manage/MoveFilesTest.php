@@ -27,6 +27,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\User\Manage\MoveFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\FileTransferFactory;
@@ -1064,7 +1065,15 @@ final class MoveFilesTest extends TestCase
      * and a subtitle that has not followed its moved video yet is written down for the next start to move.
      * The list on the disk is every write up to the last synced one, because a kill loses what was not synced.
      */
-    public function testARunKilledAtEachPointOfItsBatchLeavesUndoKnowingOnlyTheFilesThatMoved(): void
+    /** @return iterable<string, array{bool}> */
+    public static function wholeOrInPages(): iterable
+    {
+        yield 'a plan held whole' => [false];
+        yield 'a plan read in pages of two entries' => [true];
+    }
+
+    #[DataProvider('wholeOrInPages')]
+    public function testARunKilledAtEachPointOfItsBatchLeavesUndoKnowingOnlyTheFilesThatMoved(bool $inPages): void
     {
         $root = PathNormalizer::normalize($this->tmp);
         $destination = $root . '/kids/show/Season 01';
@@ -1078,9 +1087,15 @@ final class MoveFilesTest extends TestCase
             $moves[$subtitle] = "$destination/ep$number.en.srt";
         }
         $entries = array_map(static fn(string $video, int $index): array => ['media_file_id' => $index + 1, 'path' => $video, 'new_path' => $moves[$video]], $videos, array_keys($videos));
-        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $destination, 'take_sidecars' => true, 'entries' => $entries])->getValue();
-        self::assertInstanceOf(MovePlan::class, $plan);
-        $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        $raw = ['version' => 1, 'destination_dir' => $destination, 'take_sidecars' => true, 'entries' => $entries];
+        $db = null;
+        if ($inPages) {
+            $db = $this->seedInPages($raw, 2);
+        } else {
+            $plan = MovePlan::fromArray($raw)->getValue();
+            self::assertInstanceOf(MovePlan::class, $plan);
+            $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        }
         $owed = new \Tests\Support\Library\OwedSidecarMovesFactory();
         $this->fileRecords = new RecordingFileRecords();
 
@@ -1170,6 +1185,7 @@ final class MoveFilesTest extends TestCase
         foreach ($moves as $old => $new) {
             self::assertFileExists($new);
         }
+        $db?->close();
     }
 
     /**
