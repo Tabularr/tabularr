@@ -198,8 +198,8 @@ class EditorAdjustment
 
     /**
      * Whether Edit Subtitles opens this staged file itself, in the Edit step, rather than the
-     * original: a new subtitle file beside a video, as Convert Embedded Picture Subtitles to SRT
-     * Files writes one, which Edit Subtitles lists as waiting in Staged Files.
+     * original: a new subtitle file beside a video, as Add SRT Files from Image-Based Subtitles
+     * writes one, which Edit Subtitles lists as waiting in Staged Files.
      */
     public static function opensWaitingFile(StagedOutput $row, StagedFile $file): bool
     {
