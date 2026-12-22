@@ -730,6 +730,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — The rows of the image-based subtitle tasks say only what is missing.** In Staged Files
+  and the Task Monitor, a row of a task that reads image-based subtitles no longer names each SRT
+  file or counts its cues, and its reason for a look, that Tesseract can misread a cue, is the
+  tooltip of Needs a look rather than a line on every row. A track with a cue Tesseract read no
+  text in gets one line, such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and
+  the Outputs table of a row counts the cues of each subtitle in its Cues column.
+
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word

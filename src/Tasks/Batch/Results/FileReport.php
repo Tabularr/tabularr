@@ -125,6 +125,7 @@ final readonly class FileReport
      * @param list<FileReportDetail> $details
      * @param array<string, mixed> $adjustment
      * @param list<SubtitleOutput> $subtitleOutputs
+     * @param list<OutputCues> $outputCues How many cues each subtitle output holds, which Staged Files shows in its Outputs table.
      */
     public function __construct(
         public string $summary,
@@ -135,6 +136,7 @@ final readonly class FileReport
         public array  $adjustment = [],
         public array  $subtitleOutputs = [],
         public bool   $forConnection = false,
+        public array  $outputCues = [],
     ) {}
 
     /**
@@ -199,29 +201,29 @@ final readonly class FileReport
     /** This report, with whether the file failed only because the run could not read a connection. */
     public function causedByConnection(bool $isCause): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $isCause);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $isCause, $this->outputCues);
     }
 
     /** This report with another summary and all else kept. */
     public function withSummary(string $summary): self
     {
-        return new self($summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     public function withDetail(FileReportDetail $detail): self
     {
-        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, [...$this->details, $detail], $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     public function withCode(string $code): self
     {
-        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, $this->details, $code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     /** The report of a row that stands for `$subject`, such as a whole series, rather than for its file. */
     public function withSubject(string $subject): self
     {
-        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, $this->details, $this->code, trim($subject), $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     /**
@@ -232,13 +234,13 @@ final readonly class FileReport
      */
     public function withDetails(array $details): self
     {
-        return new self($this->summary, $details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, $details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     /** The report of a row that wrote the file it stands for, with the file's time and size right after the write. */
     public function withWritten(?WrittenStamp $written): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     /**
@@ -248,7 +250,7 @@ final readonly class FileReport
      */
     public function withAdjustment(array $adjustment): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment, $this->subtitleOutputs, $this->forConnection);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $adjustment, $this->subtitleOutputs, $this->forConnection, $this->outputCues);
     }
 
     /**
@@ -258,7 +260,29 @@ final readonly class FileReport
      */
     public function withSubtitleOutputs(array $outputs): self
     {
-        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $outputs, $this->forConnection);
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $outputs, $this->forConnection, $this->outputCues);
+    }
+
+    /**
+     * This report, with how many cues each subtitle output holds.
+     *
+     * @param list<OutputCues> $cues
+     */
+    public function withOutputCues(array $cues): self
+    {
+        return new self($this->summary, $this->details, $this->code, $this->subject, $this->written, $this->adjustment, $this->subtitleOutputs, $this->forConnection, $cues);
+    }
+
+    /** How many cues the output of this name holds, with its note, or null when the report does not say. */
+    public function cuesOf(string $output): ?OutputCues
+    {
+        foreach ($this->outputCues as $cues) {
+            if ($cues->output === $output) {
+                return $cues;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -328,6 +352,7 @@ final readonly class FileReport
             ...($this->written !== null ? ['written' => $this->written->toStored()] : []),
             ...($this->adjustment !== [] ? ['adjustment' => $this->adjustment] : []),
             ...($this->subtitleOutputs !== [] ? ['subtitle_outputs' => array_map(static fn(SubtitleOutput $o): array => $o->toArray(), $this->subtitleOutputs)] : []),
+            ...($this->outputCues !== [] ? ['output_cues' => array_map(static fn(OutputCues $c): array => $c->toArray(), $this->outputCues)] : []),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
 
         return $json === null ? '{"v":1,"summary":"","details":[]}' : $json;
@@ -364,6 +389,14 @@ final readonly class FileReport
             }
         }
 
+        $cues = [];
+        foreach (is_array($data['output_cues'] ?? null) ? $data['output_cues'] : [] as $item) {
+            $count = is_array($item) ? OutputCues::fromArray($item) : null;
+            if ($count !== null) {
+                $cues[] = $count;
+            }
+        }
+
         return new self(
             $data['summary'],
             $details,
@@ -372,6 +405,7 @@ final readonly class FileReport
             WrittenStamp::fromStored($data['written'] ?? null),
             is_array($data['adjustment'] ?? null) ? Cast::toStringKeyedArray($data['adjustment']) : [],
             $outputs,
+            outputCues: $cues,
         );
     }
 }

@@ -32,7 +32,7 @@ The task writes a new copy of the video without the image-based tracks and leave
 3. It writes each SRT file and holds it in *Staged Files*.
 4. It writes a copy of the video without the tracks it read, with mkvmerge for a Matroska file and FFmpeg for the MP4 family, and holds the copy on the same row. A track it did not read stays in the copy.
 
-The task monitor's line says "Read 1 image-based subtitle track as text", with a line for each SRT file and how many cues it holds, and a line that names the tracks Accept removes.
+The task monitor's line says "Read 1 image-based subtitle track as text". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and the *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each SRT file.
 
 ### Undo
 

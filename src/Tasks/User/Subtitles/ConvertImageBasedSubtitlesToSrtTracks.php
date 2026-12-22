@@ -14,8 +14,6 @@ use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\SubtitleTrackAddition;
 use App\Tasks\Batch\Results\FileReport;
-use App\Tasks\Batch\Results\FileReportDetail;
-use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
@@ -81,6 +79,8 @@ use App\Tasks\Contracts\Triggerable;
     models          : [TaskModel::TesseractEnglish],
     removesTracks   : true,
     searchTerms     : ['OCR', 'Tesseract', 'SUP', 'bitmap'],
+    // Every file waits for the same reason, that Tesseract can misread a cue.
+    reviewReasonForEveryFile: true,
 )]
 class ConvertImageBasedSubtitlesToSrtTracks extends AddSrtTrackFromImageBasedSubtitles
 {
@@ -102,22 +102,8 @@ class ConvertImageBasedSubtitlesToSrtTracks extends AddSrtTrackFromImageBasedSub
     protected function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
     {
         $noun = static fn(int $count): string => CountFormatter::withNoun($count, 'image-based subtitle track', 'image-based subtitle tracks');
-        if ($dryRun) {
-            $report = FileReport::summary('Would convert ' . $noun(count($planned)) . ' to SRT');
-            foreach ($planned as $entry) {
-                $report = $report->withDetail(FileReportDetail::text(ImageBasedTrackReader::trackName($entry['track']) . ' would become an SRT track, read with the ' . $entry['model']->language . ' model.'));
-            }
-        } else {
-            $report = FileReport::summary('Converted ' . $noun(count($read)) . ' to SRT');
-            foreach ($read as $entry) {
-                $report = $report->withDetail(FileReportDetail::text(ImageBasedTrackReader::trackName($entry['track']) . ' became an SRT track, which holds ' . CountFormatter::withNoun($entry['cues'], 'cue', 'cues') . '.'
-                    . ($entry['unread'] > 0 ? ' Tesseract read no text in ' . CountFormatter::withNoun($entry['unread'], 'cue, which is', 'cues, which are') . ' left out.' : '')));
-            }
-        }
-        foreach (SkipNote::details($notes) as $detail) {
-            $report = $report->withDetail($detail);
-        }
+        $report = FileReport::summary($dryRun ? 'Would convert ' . $noun(count($planned)) . ' to SRT' : 'Converted ' . $noun(count($read)) . ' to SRT');
 
-        return $report;
+        return $this->withCuesAndNotes($report, $read, $notes);
     }
 }

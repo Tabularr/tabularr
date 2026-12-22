@@ -116,6 +116,7 @@ class TaskDefinition
      * @param bool $removesTracks Whether a run can leave a video without some of the tracks it had.
      * @param bool $takesFilesOut Whether a run can take files or folders out of the library beyond what removesFiles says and put nothing in their place under their names.
      * @param list<string> $searchTerms The words a person may search for the task by that its name and description do not hold.
+     * @param bool $reviewReasonForEveryFile Whether the reason a run gives for holding a file for a look is the same for every file.
      */
     public function __construct(
         private readonly string $key,
@@ -203,6 +204,7 @@ class TaskDefinition
         private readonly bool $takesFilesOut = false,
         /** @var list<string> */
         private readonly array $searchTerms = [],
+        private readonly bool $reviewReasonForEveryFile = false,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -447,6 +449,15 @@ class TaskDefinition
     public function removesTracks(): bool
     {
         return $this->removesTracks;
+    }
+
+    /**
+     * Whether the reason a run gives for holding a file for a look is the same for every file, so
+     * Staged Files shows it as the tooltip of the Needs a look chip rather than under each row.
+     */
+    public function reviewReasonIsTheSameForEveryFile(): bool
+    {
+        return $this->reviewReasonForEveryFile;
     }
 
     /**

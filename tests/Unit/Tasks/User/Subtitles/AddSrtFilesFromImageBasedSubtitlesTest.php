@@ -27,6 +27,7 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\BlockedReasons;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Staging\StagedFileRole;
@@ -57,6 +58,9 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
     use CreatesTemporaryDirectories;
 
     private string $dir;
+
+    /** How many cues the OCR double says it read no text in. */
+    private int $unread = 0;
 
     private string|false $previousDataDir = false;
 
@@ -108,7 +112,18 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
         self::assertSame("1\n00:00:01,000 --> 00:00:02,500\nI'm here.\n\n2\n00:00:03,000 --> 00:00:04,000\n♪ Hello ♪\n", file_get_contents($file->tempPath));
         self::assertSame(['eng'], $this->reads);
         self::assertSame('Read 1 image-based subtitle track as text', $outcome->report?->summary);
-        self::assertSame(['Movie.en.srt holds 2 cues.'], self::lines($outcome));
+        self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
+        self::assertEquals([new OutputCues('Movie.en.srt', 2)], $outcome->report?->outputCues, 'the cue count goes with the file, to the Outputs table');
+    }
+
+    /** A track with a cue Tesseract read no text in gives the row one short line, and its file the same note. */
+    public function testACueLeftOutIsTheRowsOnlyLine(): void
+    {
+        $this->unread = 1;
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng')]);
+
+        self::assertSame(['Track 3 [EN]: 1 cue left out, Tesseract read no text in it.'], self::lines($outcome));
+        self::assertEquals([new OutputCues('Movie.en.srt', 2, '1 cue left out, Tesseract read no text in it.')], $outcome->report?->outputCues);
     }
 
     /**
@@ -369,7 +384,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
 
         self::assertTrue($outcome->wouldChange);
         self::assertSame([], $this->reads);
-        self::assertSame(['Subtitle 3 would become Movie.en.srt, read with the English model.'], self::lines($outcome));
+        self::assertSame([], self::lines($outcome), 'a dry run names no file and counts no cue');
     }
 
     /** @return list<string> Every line the logger was given. */
@@ -438,7 +453,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
         $ocr->method('read')->willReturnCallback(function (string $path, OcrModel $model): Result {
             $this->reads[] = $model->code;
 
-            return Result::successWithArray(['cues' => [[1000, 2500, "I'm here."], [3000, 4000, '♪ Hello ♪']], 'unread' => 0]);
+            return Result::successWithArray(['cues' => [[1000, 2500, "I'm here."], [3000, 4000, '♪ Hello ♪']], 'unread' => $this->unread]);
         });
 
         return new AddSrtFilesFromImageBasedSubtitles(

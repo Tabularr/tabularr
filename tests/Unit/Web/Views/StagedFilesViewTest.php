@@ -9,6 +9,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Library\Cleanup\TrashPathProvider;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Execution\TaskRegistry;
 use App\Tasks\Staging\StagedFile;
@@ -361,6 +362,36 @@ final class StagedFilesViewTest extends TestCase
             . 'data-tooltip="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles" aria-label="Edit the cues of Show S01E03\.es\.srt in Edit Subtitles">~',
             $html,
         );
+    }
+
+    /**
+     * A task that gives every file the same reason for a look, as the image-based subtitle tasks
+     * say Tesseract can misread a cue, shows it as the tooltip of Needs a look rather than a line
+     * under every row. The row says only what is missing, one line per track with cues left out,
+     * and the Outputs table counts each subtitle's cues and carries the same note.
+     */
+    public function testAnImageBasedRowSaysOnlyWhatIsMissingAndItsOutputsCountTheCues(): void
+    {
+        $season = $this->createTemporaryDirectory('staged-ocr-row') . '/Season 01';
+        mkdir($season . '/.tmp', 0777, true);
+        file_put_contents($season . '/.tmp/Show S01E03.1a2b3c4d.srt', "1\n00:00:01,000 --> 00:00:02,000\nHi\n");
+        file_put_contents($season . '/.tmp/Show S01E03.9f8e7d6c.srt', "1\n00:00:01,000 --> 00:00:02,000\nHola\n");
+        $report = FileReport::summary('Read 2 image-based subtitle tracks as text')
+            ->withDetail(FileReportDetail::text('Track 4 [ES]: 1 cue left out, Tesseract read no text in it.'))
+            ->withOutputCues([new OutputCues('Show S01E03.en.srt', 1157), new OutputCues('Show S01E03.es.srt', 980, '1 cue left out, Tesseract read no text in it.')]);
+        $html = $this->render([new StagedOutput(8, 12, TaskKeys::of(AddSrtFilesFromImageBasedSubtitles::class), 41, $season . '/Show S01E03.mkv', 2000, 1, [
+            new StagedFile($season . '/.tmp/Show S01E03.1a2b3c4d.srt', $season . '/Show S01E03.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+            new StagedFile($season . '/.tmp/Show S01E03.9f8e7d6c.srt', $season . '/Show S01E03.es.srt', StagedFileRole::Beside, OutputKind::AddIndependent),
+        ], 40, '2026-09-24 10:00:00', $report, AddSrtFilesFromImageBasedSubtitles::WAITS)], registry: new TaskRegistry());
+
+        self::assertStringNotContainsString('sf-warnline', $html, 'a reason the same for every row is no line under the row');
+        self::assertStringContainsString('data-tooltip="Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."', $html);
+        self::assertStringContainsString('data-needs-look', $html);
+        self::assertStringContainsString('<span>Track 4 [ES]: 1 cue left out, Tesseract read no text in it.</span>', $html);
+        $outputs = $this->panel($html, 'outputs');
+        self::assertMatchesRegularExpression('~<span>File</span><span>Cues</span>~', $outputs);
+        self::assertMatchesRegularExpression('~Show S01E03\.en\.srt.*?</span>\s*<span>1,157</span>~s', $outputs);
+        self::assertStringContainsString('Show S01E03.es.srt</bdi>: 1 cue left out, Tesseract read no text in it.', $outputs);
     }
 
     public function testARowThatOnlyAddsFilesReadsAsAddedWithNoShareOrBar(): void

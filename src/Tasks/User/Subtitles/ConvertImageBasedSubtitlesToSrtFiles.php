@@ -11,7 +11,6 @@ use App\Core\Files\OutputTempPathProvider;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\NameMark;
@@ -27,8 +26,6 @@ use App\MediaProcessing\Subtitles\Metadata\SubtitleTrackProvider;
 use App\MediaProcessing\Subtitles\Ocr\PictureSubtitleOcr;
 use App\MediaProcessing\Subtitles\SubtitleHelper;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
-use App\Tasks\Batch\Results\FileReport;
-use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\SkipReason;
 use App\Tasks\Batch\Results\TaskSkip;
@@ -108,6 +105,8 @@ use App\Tools\Provisioning\OcrModels;
     models          : [TaskModel::TesseractEnglish],
     removesTracks   : true,
     searchTerms     : ['OCR', 'Tesseract', 'SUP', 'bitmap'],
+    // Every file waits for the same reason, that Tesseract can misread a cue.
+    reviewReasonForEveryFile: true,
 )]
 class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubtitles
 {
@@ -211,19 +210,5 @@ class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubt
         }
 
         return [new StagedFile($held->tempPath, $held->finalPath, StagedFileRole::Replacement)];
-    }
-
-    #[\Override]
-    protected function withTheVideo(FileReport $report, array $tracks, bool $dryRun): FileReport
-    {
-        if ($tracks === []) {
-            return $report;
-        }
-        $names = array_map(static fn(SubtitleTrack $track): string => 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1), $tracks);
-        $count = CountFormatter::withNoun(count($tracks), 'image-based subtitle track', 'image-based subtitle tracks');
-
-        return $report->withDetail(FileReportDetail::text($dryRun
-            ? 'Would remove ' . $count . ' from the video once you accept the SRT files: ' . implode(', ', $names) . '.'
-            : 'Accept removes ' . $count . ' from the video: ' . implode(', ', $names) . '.'));
     }
 }

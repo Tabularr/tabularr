@@ -31,6 +31,7 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Execution\TaskRegistry;
@@ -107,7 +108,8 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertSame('Tesseract can misread a cue of an image-based subtitle, so the video waits for you to check its new SRT tracks.', $outcome->reviewReason);
         self::assertSame('Added 1 SRT track read from an image-based subtitle', $outcome->report?->summary);
-        self::assertSame(['Subtitle 3 became the SRT track English (Converted from PGS), which holds 1 cue.'], self::lines($outcome));
+        self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
+        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report?->outputCues, 'the cue count goes with the new track, to the Outputs table');
     }
 
     public function testAnMp4TrackIsAddressedByItsPlaceAmongTheSubtitles(): void

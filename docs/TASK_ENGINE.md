@@ -2247,6 +2247,16 @@ were.
 Accept writes run history for an output that replaces the original, because the event it writes
 is what a Restore follows from the original to the file in its place.
 
+
+A task whose reason for holding a file for a look is the same for every file, as the tasks that
+read image-based subtitles say that Tesseract can misread a cue, declares `reviewReasonForEveryFile`,
+and Staged Files shows the reason as the tooltip of the file's Needs a look chip rather than as a
+line under the row, because a line that says the same on every row is read by nobody. A reason
+about the file itself, such as a split's cut times, stays on the row.
+`ReviewReasonForEveryFileInventoryTest` holds the tasks that declare it. Such a task's report says
+only what is news on the row, and gives the cue count of each subtitle output as an `OutputCues`
+entry of the report, which the Outputs table shows in its Cues column with a note of the cues the
+run left out.
 ## Run Task modal eligibility
 
 The modal is a launch authoring surface rather than a catalog of every registered task. A

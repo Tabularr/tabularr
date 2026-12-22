@@ -32,7 +32,7 @@ The task writes a new copy of the video with the SRT tracks and leaves the origi
 3. It writes a new copy of the video in one pass, with each SRT track in the place of the track it was read from and every other track as it was, and checks the copy before it goes further.
 4. It holds the copy in *Staged Files*, and the original stays in place and in use.
 
-The task monitor's line says "Converted 1 image-based subtitle track to SRT", with a line for each new track and how many cues it holds.
+The task monitor's line says "Converted 1 image-based subtitle track to SRT". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and the *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each new track.
 
 ### Undo
 
@@ -86,7 +86,6 @@ Subtitle 1  English  PGS  English  Default
 
 ```text title="After, waiting in Staged Files"
 Converted 1 image-based subtitle track to SRT
-Subtitle 1 became an SRT track, which holds 1,412 cues.
 
 Subtitle 1  English  SRT  English  Default
 ```

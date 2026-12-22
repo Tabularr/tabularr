@@ -94,7 +94,8 @@ final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
             array_map(static fn($staged): array => [$staged->role, basename($staged->finalPath)], $outcome->stagedFiles),
         );
         self::assertSame($this->dir . '/.tmp/held.mkv', $outcome->stagedFiles[1]->tempPath);
-        self::assertContains('Accept removes 1 image-based subtitle track from the video: Subtitle 3.', self::lines($outcome));
+        self::assertSame('Subtitle 4 is tagged undetermined, so Tabularr does not know which language to read it in.', self::lines($outcome)[0], 'the row names no file and counts no cue');
+        self::assertCount(2, self::lines($outcome), 'the undetermined track and the step that reads its language, and nothing of the read track');
         self::assertSame(ConvertImageBasedSubtitlesToSrtFiles::WAITS_WITH_THE_VIDEO, $outcome->reviewReason);
     }
 
@@ -106,7 +107,7 @@ final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
         self::assertSame([], $this->removed);
         $outcome = $result->getValue();
         self::assertInstanceOf(ProcessOutcome::class, $outcome);
-        self::assertContains('Would remove 1 image-based subtitle track from the video once you accept the SRT files: Subtitle 3.', self::lines($outcome));
+        self::assertSame([], self::lines($outcome));
     }
 
     /** A container Tabularr removes no track from is left before a track is read, with the step that makes it an MKV file. */

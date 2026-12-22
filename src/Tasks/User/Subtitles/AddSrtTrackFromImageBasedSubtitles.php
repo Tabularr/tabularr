@@ -39,6 +39,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipNote;
 use App\Tasks\Batch\Results\SkipReason;
@@ -118,6 +119,8 @@ use App\Tools\Provisioning\OcrModel;
     ],
     models          : [TaskModel::TesseractEnglish],
     searchTerms: ['OCR', 'Tesseract', 'SUP', 'bitmap'],
+    // Every file waits for the same reason, that Tesseract can misread a cue.
+    reviewReasonForEveryFile: true,
 )]
 class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
@@ -364,8 +367,10 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     }
 
     /**
-     * What the run added or would add: a line for each new SRT track with its cues, and a line for
-     * each track it left as it is.
+     * What the run added or would add: the tracks it read, a line for each track whose cues
+     * Tesseract read no text in, and a line for each track it left as it is. The cue count of each
+     * new track and the note of the cues it left out go with the track, in the order the report's
+     * subtitle outputs list them, which the Outputs table of Staged Files shows.
      *
      * @param list<array{track: SubtitleTrack, model: OcrModel, name: string}> $planned
      * @param list<array{track: SubtitleTrack, name: string, cues: int, unread: int}> $read
@@ -374,17 +379,30 @@ class AddSrtTrackFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     protected function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
     {
         $noun = static fn(int $count): string => CountFormatter::withNoun($count, 'SRT track', 'SRT tracks') . ' read from ' . ($count === 1 ? 'an image-based subtitle' : 'image-based subtitles');
-        if ($dryRun) {
-            $report = FileReport::summary('Would add ' . $noun(count($planned)));
-            foreach ($planned as $entry) {
-                $report = $report->withDetail(FileReportDetail::text(ImageBasedTrackReader::trackName($entry['track']) . ' would become the SRT track ' . $entry['name'] . ', read with the ' . $entry['model']->language . ' model.'));
+        $report = FileReport::summary($dryRun ? 'Would add ' . $noun(count($planned)) : 'Added ' . $noun(count($read)));
+
+        return $this->withCuesAndNotes($report, $read, $notes);
+    }
+
+    /**
+     * The report with a line for each track whose cues Tesseract read no text in, the cue count of
+     * each new track, and a line for each track the run left as it is.
+     *
+     * @param list<array{track: SubtitleTrack, name: string, cues: int, unread: int}> $read
+     * @param list<SkipNote> $notes
+     */
+    protected function withCuesAndNotes(FileReport $report, array $read, array $notes): FileReport
+    {
+        $cues = [];
+        foreach ($read as $position => $entry) {
+            $cues[] = new OutputCues(OutputCues::track($position), $entry['cues'], $entry['unread'] > 0 ? OcrCuesLeftOut::note($entry['unread']) : '');
+            if ($entry['unread'] > 0) {
+                $number = ($entry['track']->getSourceKindOrder() ?? $entry['track']->getId()) + 1;
+                $report = $report->withDetail(FileReportDetail::text(OcrCuesLeftOut::line($number, $this->reader->languageCode($entry['track']), $entry['unread'])));
             }
-        } else {
-            $report = FileReport::summary('Added ' . $noun(count($read)));
-            foreach ($read as $entry) {
-                $report = $report->withDetail(FileReportDetail::text(ImageBasedTrackReader::trackName($entry['track']) . ' became the SRT track ' . $entry['name'] . ', which holds ' . CountFormatter::withNoun($entry['cues'], 'cue', 'cues') . '.'
-                    . ($entry['unread'] > 0 ? ' Tesseract read no text in ' . CountFormatter::withNoun($entry['unread'], 'cue, which is', 'cues, which are') . ' left out.' : '')));
-            }
+        }
+        if ($cues !== []) {
+            $report = $report->withOutputCues($cues);
         }
         foreach (SkipNote::details($notes) as $detail) {
             $report = $report->withDetail($detail);

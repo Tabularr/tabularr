@@ -39,7 +39,7 @@ The task writes a new copy of the video with the SRT tracks added and leaves the
 
 Each new track takes the language and the flags of the track it was read from, and a title that says so, such as "English (Converted from PGS)" beside a track titled English, or "Converted from VobSub" beside a track with no title. It is not the *Default* track, so a player shows what it showed before.
 
-The task monitor's line says "Added 1 SRT track read from an image-based subtitle", with a line for each new track and how many cues it holds.
+The task monitor's line says "Added 1 SRT track read from an image-based subtitle". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and the *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each new track.
 
 ### Undo
 
@@ -97,7 +97,6 @@ Subtitle 1  English  PGS  English  Default
 
 ```text title="After, waiting in Staged Files"
 Added 1 SRT track read from an image-based subtitle
-Subtitle 1 became the SRT track English (Converted from PGS), which holds 1,412 cues.
 
 Subtitle 1  English  PGS  English                         Default
 Subtitle 2  English  SRT  English (Converted from PGS)

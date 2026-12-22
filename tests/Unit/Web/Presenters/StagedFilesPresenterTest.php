@@ -961,7 +961,7 @@ final class StagedFilesPresenterTest extends TestCase
             'index' => 0, 'name' => 'final.SRT', 'path' => PathNormalizer::forDisplay('/tv/final.SRT'),
             'copyPath' => PathNormalizer::forDisplay($path), 'copyTip' => 'Copy the full path where the file waits now. Accept installs it at ' . PathNormalizer::forDisplay('/tv/final.SRT') . '.',
             'copyLabel' => 'Copy the full path where final.SRT waits now',
-            'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'answered' => true, 'placed' => false, 'editCues' => false, 'subtitles' => [],
+            'extension' => 'srt', 'isPart' => false, 'startSeconds' => null, 'lengthSeconds' => 5.5, 'start' => '', 'length' => '0:05', 'size' => '3 B', 'missing' => false, 'answered' => true, 'placed' => false, 'editCues' => false, 'cues' => '', 'cuesNote' => '', 'subtitles' => [],
         ], $view['outputs'][0]);
         $noDetails = new StagedOutput(2, 12, 'fix', 42, '/tv/input', 1, 1, [], 1, '', new FileReport(''));
         self::assertSame([], $this->present($this->presenter(), [$noDetails], [])['rows'][0]['tags']);

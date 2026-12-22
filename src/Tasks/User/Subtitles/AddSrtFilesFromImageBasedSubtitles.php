@@ -44,6 +44,7 @@ use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\OutputKind;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
@@ -72,7 +73,7 @@ use App\Tools\Provisioning\OcrModelSet;
  * television recording's DVB, with Tesseract and writes what it reads as an SRT file beside the video, which always waits in Staged
  * Files for a person to check, whatever Finished Output says. The image-based tracks stay in the
  * video. {@see ConvertImageBasedSubtitlesToSrtFiles} is this task with the tracks removed on Accept,
- * through the hooks {@see changesTheVideo()}, {@see stagedVideo()}, and {@see withTheVideo()}.
+ * through the hooks {@see changesTheVideo()} and {@see stagedVideo()}.
  *
  * Tesseract reads a track with the model of the track's language, which Tabularr downloaded, and
  * the text takes Fix Subtitles' repairs of what OCR misreads in the track's language, where that
@@ -134,6 +135,8 @@ use App\Tools\Provisioning\OcrModelSet;
     ],
     models          : [TaskModel::TesseractEnglish],
     searchTerms: ['OCR', 'Tesseract', 'SUP', 'bitmap'],
+    // Every file waits for the same reason, that Tesseract can misread a cue.
+    reviewReasonForEveryFile: true,
 )]
 class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implements ChecksFileNeedsInterface
 {
@@ -281,9 +284,7 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was converted.');
         }
         if ($this->runOptions->isDryRun()) {
-            $report = $this->withTheVideo(self::report($planned, [], $notes, true), array_column($planned, 'track'), true);
-
-            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
+            return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, [], $notes, true))->build());
         }
 
         $chosen = new SubtitleTrackCollection(array_map(static fn(array $entry): SubtitleTrack => $entry['track'], $planned));
@@ -334,7 +335,7 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
 
         return Result::successWithObject(
             ProcessOutcome::staged(...$files, ...$video)->needingALook($this->waits())
-                ->withReport($this->withTheVideo(self::report($planned, $read, $notes, false), array_column($read, 'track'), false)),
+                ->withReport($this->report($planned, $read, $notes, false)),
         );
     }
 
@@ -375,16 +376,6 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     protected function stagedVideo(TaskRunFile $taskRunFile, array $read): array|Result
     {
         return [];
-    }
-
-    /**
-     * The file's report with what the run does to the video, which is nothing here.
-     *
-     * @param list<SubtitleTrack> $tracks The tracks the run read, or would read in a dry run.
-     */
-    protected function withTheVideo(FileReport $report, array $tracks, bool $dryRun): FileReport
-    {
-        return $report;
     }
 
     /**
@@ -552,26 +543,30 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
     }
 
     /**
-     * What the run wrote or would write: a line for each SRT file with its cues, and a line for each
-     * track it left as it is.
+     * What the run wrote or would write: the tracks it read, a line for each track whose cues
+     * Tesseract read no text in, and a line for each track it left as it is. The cue count of
+     * each SRT file and the note of the cues it left out go with the file, which the Outputs table
+     * of Staged Files shows, so the row names no file and counts no cue that is not missing.
      *
      * @param list<array{track: SubtitleTrack, model: OcrModel, destination: string}> $planned
      * @param list<array{track: SubtitleTrack, name: string, cues: int, unread: int}> $read
      * @param list<SkipNote> $notes
      */
-    private static function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
+    private function report(array $planned, array $read, array $notes, bool $dryRun): FileReport
     {
         if ($dryRun) {
             $report = FileReport::summary('Would read ' . CountFormatter::withNoun(count($planned), 'image-based subtitle track', 'image-based subtitle tracks') . ' as text');
-            foreach ($planned as $entry) {
-                $report = $report->withDetail(FileReportDetail::text(self::trackName($entry['track']) . ' would become ' . basename($entry['destination']) . ', read with the ' . $entry['model']->language . ' model.'));
-            }
         } else {
             $report = FileReport::summary('Read ' . CountFormatter::withNoun(count($read), 'image-based subtitle track', 'image-based subtitle tracks') . ' as text');
+            $cues = [];
             foreach ($read as $file) {
-                $report = $report->withDetail(FileReportDetail::text($file['name'] . ' holds ' . $file['cues'] . ' cues.'
-                    . ($file['unread'] > 0 ? ' Tesseract read no text in ' . $file['unread'] . ($file['unread'] === 1 ? ' cue, which is' : ' cues, which are') . ' left out.' : '')));
+                $cues[] = new OutputCues($file['name'], $file['cues'], $file['unread'] > 0 ? OcrCuesLeftOut::note($file['unread']) : '');
+                if ($file['unread'] > 0) {
+                    $code = strtolower($this->languageUtils->normalizeToIso2($file['track']->getLanguageTag()) ?? '');
+                    $report = $report->withDetail(FileReportDetail::text(OcrCuesLeftOut::line(self::trackNumber($file['track']), $code, $file['unread'])));
+                }
             }
+            $report = $report->withOutputCues($cues);
         }
         foreach (SkipNote::details($notes) as $line) {
             $report = $report->withDetail($line);
@@ -580,8 +575,14 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         return $report;
     }
 
+    /** The track's number as the report's lines name it, 2 for the video's second subtitle track. */
+    private static function trackNumber(SubtitleTrack $track): int
+    {
+        return ($track->getSourceKindOrder() ?? $track->getId()) + 1;
+    }
+
     private static function trackName(SubtitleTrack $track): string
     {
-        return 'Subtitle ' . (($track->getSourceKindOrder() ?? $track->getId()) + 1);
+        return 'Subtitle ' . self::trackNumber($track);
     }
 }

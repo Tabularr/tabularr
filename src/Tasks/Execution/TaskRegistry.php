@@ -530,6 +530,7 @@ class TaskRegistry implements TaskLabels
             removesTracks: $attr->removesTracks,
             takesFilesOut: $attr->takesFilesOut,
             searchTerms: $attr->searchTerms,
+            reviewReasonForEveryFile: $attr->reviewReasonForEveryFile,
         );
     }
 

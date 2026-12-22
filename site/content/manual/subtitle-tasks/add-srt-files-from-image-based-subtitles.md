@@ -34,7 +34,7 @@ Measured on real English Blu-ray subtitles, one to three cues in a hundred still
 5. It reads every cue with Tesseract and the model of the track's language, repairs the text, and leaves out a cue in which Tesseract read no text, which the task monitor counts. A cue whose picture shows only dots is kept as `...`, because Tesseract reads no text in it.
 6. It writes the cues as an SRT file named after the video, the language, and the track's kind, such as `Movie (2020).en.srt` or `Movie (2020).en.forced.srt`, and holds it in *Staged Files*, whatever *Finished Output* says.
 
-The task monitor's line says "Read 1 image-based subtitle track as text", with a line for each SRT file and how many cues it holds.
+The task monitor's line says "Read 1 image-based subtitle track as text". A track with a cue Tesseract read no text in, and left out, gets a line such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and a track with none gets no line. The *Cues* column of *Outputs* on the *Staged Files* row counts the cues of each SRT file, with the same note under a file that has cues left out.
 
 ### Undo
 
@@ -90,7 +90,7 @@ A picture that shows two lines in two places, such as a sign at the top and dial
 
 ### An English Blu-ray film
 
-`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files* with "Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."
+`Heat (1995).mkv` holds two English PGS tracks, the full subtitles and the forced ones. With the defaults, the run writes `Heat (1995).en.srt` and `Heat (1995).en.forced.srt`, and both wait in *Staged Files*, where the tooltip of *Needs a look* says "Tesseract can misread a cue of an image-based subtitle, so the SRT file waits for you to check it in Edit Subtitles."
 
 ### A Spanish track without its model
 

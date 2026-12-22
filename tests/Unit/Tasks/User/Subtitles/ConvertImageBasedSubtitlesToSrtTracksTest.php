@@ -28,6 +28,7 @@ use App\MediaProcessing\Subtitles\SubtitlesWorkflow;
 use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use App\Tasks\Batch\Results\FileReportDetail;
+use App\Tasks\Batch\Results\OutputCues;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Subtitles\ConvertImageBasedSubtitlesToSrtTracks;
@@ -105,7 +106,8 @@ final class ConvertImageBasedSubtitlesToSrtTracksTest extends TestCase
         self::assertSame(1, $this->finalized);
         self::assertTrue($outcome->changed);
         self::assertSame('Converted 1 image-based subtitle track to SRT', $outcome->report?->summary);
-        self::assertSame(['Subtitle 3 became an SRT track, which holds 1 cue.'], self::lines($outcome));
+        self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
+        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report?->outputCues);
     }
 
     /** An SRT track an earlier Add run left beside the track does not stop the conversion, because the image-based track is what goes. */

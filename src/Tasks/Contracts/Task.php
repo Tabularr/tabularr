@@ -398,5 +398,11 @@ class Task
         // the name or the description already holds.
         /** @var list<string> */
         public readonly array              $searchTerms = [],
+        // reviewReasonForEveryFile: whether the reason a run gives for holding a file for a look is
+        // the same for every file, as the tasks that read image-based subtitles say that Tesseract
+        // can misread a cue, rather than a reason about the file itself, such as a split's cut
+        // times. Staged Files shows such a reason as the tooltip of the file's Needs a look chip,
+        // and a reason about the file as a line under its row. See docs/TASK_ENGINE.md "Staged output".
+        public readonly bool               $reviewReasonForEveryFile = false,
     ) {}
 }
