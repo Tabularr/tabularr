@@ -1006,7 +1006,7 @@ class TaskPartialsController
                 'chunk' => '', 'nextOffset' => -1, 'reset' => false, 'truncated' => false,
                 'terminal' => $terminal, 'waiting' => !$terminal, 'ended' => $terminal,
                 'workerStopped' => $workerStopped,
-                'progress' => $progress, 'lastActiveAge' => null,
+                'progress' => $progress, 'lastActiveAge' => $terminal ? null : $this->lastActiveAge($id, $job),
             ]);
         }
         $result = $this->logTailReader->read($path, $request->getIntQuery('offset', -1), $request->getStringQuery('identity'))
@@ -1015,7 +1015,6 @@ class TaskPartialsController
             return ApiResponder::error('Task log unavailable', 503, 'log_unavailable');
         }
         $chunk = $result->getValue();
-        $active = $this->liveLogSink->lastActiveAt($id, $job->updatedAt);
         return ApiResponder::ok([
             'chunk' => $chunk->chunk, 'nextOffset' => $chunk->nextOffset,
             'reset' => $chunk->reset, 'truncated' => $chunk->truncated,
@@ -1023,8 +1022,16 @@ class TaskPartialsController
             'identity' => $chunk->identity,
             'workerStopped' => $workerStopped,
             'progress' => $progress,
-            'lastActiveAge' => $active === 0 ? null : max(0, time() - $active),
+            'lastActiveAge' => $this->lastActiveAge($id, $job),
         ]);
+    }
+
+    /** The seconds since the run last showed it was working, or null when nothing says when. */
+    private function lastActiveAge(int $jobId, TaskJob $job): ?int
+    {
+        $active = $this->liveLogSink->lastActiveAt($jobId, $job->updatedAt);
+
+        return $active === 0 ? null : max(0, time() - $active);
     }
 
     /**

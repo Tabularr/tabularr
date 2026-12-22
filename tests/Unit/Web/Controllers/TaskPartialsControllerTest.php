@@ -1276,11 +1276,15 @@ final class TaskPartialsControllerTest extends TestCase
         $this->taskJobRepository->method('getById')->willReturn(Result::successWithObject(
             self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'running'])),
         ));
+        // A run that has logged only debug lines has no live file yet, and its mark says it works.
+        touch($this->liveDirectory . '/job-5.active', time() - 2);
         $response = $this->controller->taskLogTail(new Request('GET', '/ui/tasks/5/log-tail', routeParams: ['id' => 5]));
         self::assertSame(200, $response->getStatusCode());
         $data = self::responseData($response);
         self::assertTrue($data['waiting']);
         self::assertFalse($data['ended']);
+        self::assertIsInt($data['lastActiveAge']);
+        self::assertLessThan(60, $data['lastActiveAge']);
     }
 
     /** A finished run removed its live file, so the viewer can read the saved log at once. */
@@ -1290,7 +1294,7 @@ final class TaskPartialsControllerTest extends TestCase
             self::assertSucceeded(TaskJob::fromRow(['id' => 5, 'task_key' => TaskKeys::of(ConvertToMkv::class), 'status' => 'completed', 'latest_log_line' => 'Done'])),
         ));
         $data = self::responseData($this->controller->taskLogTail(new Request('GET', '/ui/tasks/5/log-tail', routeParams: ['id' => 5])));
-        self::assertSame([true, false, true, ''], [$data['terminal'], $data['waiting'], $data['ended'], $data['progress']]);
+        self::assertSame([true, false, true, '', null], [$data['terminal'], $data['waiting'], $data['ended'], $data['progress'], $data['lastActiveAge']]);
     }
 
     /** Asking for detail touches the running job's watch file, and asks a finished one nothing. */
