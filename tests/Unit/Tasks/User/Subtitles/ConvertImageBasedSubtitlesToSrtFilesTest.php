@@ -57,7 +57,7 @@ final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
 
     private string|false $previousDataDir = false;
 
-    /** @var list<list<?int>> The stream orders each removal was asked to remove. */
+    /** @var list<array<mixed>> The stream orders each removal was asked to remove. */
     private array $removed = [];
 
     protected function setUp(): void
@@ -154,7 +154,7 @@ final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
             self::assertSame('subtitle', $kind);
             self::assertTrue($file->holdsOutput(), 'the copy is held for Staged Files, never installed by the run');
             $this->removed[] = $orders;
-            $file->holdOutput(new HeldOutput($this->dir . '/.tmp/held.mkv', $file->getRealPath()));
+            self::assertTrue($file->holdOutput(new HeldOutput($this->dir . '/.tmp/held.mkv', $file->getRealPath()))->isSuccess());
 
             return Result::success();
         });

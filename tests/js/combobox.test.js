@@ -1855,7 +1855,7 @@ describe('search box (searchable)', () => {
             container,
             options: [
                 { value: 'clean', label: 'Clean Subtitle Files' },
-                { value: 'vtt', label: 'Convert VTT Subtitles to SRT Tracks', separator: true },
+                { value: 'vtt', label: 'Convert Embedded VTT to SRT', separator: true },
                 { value: 'scan', label: 'Library Scan' },
             ],
             selectedValue: '',
@@ -1892,7 +1892,7 @@ describe('search box (searchable)', () => {
 
         expect(document.activeElement).toBe(search());
         expect(search().placeholder).toBe('Search tasks');
-        expect(shownLabels()).toEqual(['Clean Subtitle Files', 'Convert VTT Subtitles to SRT Tracks', 'Library Scan']);
+        expect(shownLabels()).toEqual(['Clean Subtitle Files', 'Convert Embedded VTT to SRT', 'Library Scan']);
         expect(container.querySelectorAll('.menu-sep')).toHaveLength(1);
     });
 

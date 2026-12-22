@@ -109,7 +109,7 @@ final class AddSrtTrackFromImageBasedSubtitlesTest extends TestCase
         self::assertSame('Tesseract can misread a cue of an image-based subtitle, so the video waits for you to check its new SRT tracks.', $outcome->reviewReason);
         self::assertSame('Added 1 SRT track read from an image-based subtitle', $outcome->report?->summary);
         self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
-        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report?->outputCues, 'the cue count goes with the new track, to the Outputs table');
+        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report->outputCues, 'the cue count goes with the new track, to the Outputs table');
     }
 
     public function testAnMp4TrackIsAddressedByItsPlaceAmongTheSubtitles(): void

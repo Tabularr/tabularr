@@ -71,7 +71,7 @@ use App\Tools\Provisioning\OcrModels;
     ]),
     description     : 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text and written as SRT files beside it. When you accept them in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ', the image-based tracks are removed from the video.',
     changeVerb      : 'converted',
-    icon            : 'fa-closed-captioning',
+    icon            : 'fa-file-word',
     category        : 'subtitles',
     defaults        : [
         'include_extensions' => ContainerFormat::EXTENSIONS,
@@ -206,7 +206,7 @@ class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubt
         }
         $held = $taskRunFile->takeHeldOutput();
         if ($held === null) {
-            return Result::logicFailure('The video without its image-based subtitle tracks was not held for Staged Files');
+            return Result::logicFailure(NameMark::fromStars('The video without its image-based subtitle tracks was not held for *Staged Files*'));
         }
 
         return [new StagedFile($held->tempPath, $held->finalPath, StagedFileRole::Replacement)];

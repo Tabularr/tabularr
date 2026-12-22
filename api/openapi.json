@@ -7051,7 +7051,7 @@
                                         "type": "task.failed",
                                         "apiVersion": "v1",
                                         "occurredAt": "2026-11-03T14:22:05Z",
-                                        "message": "'Convert Embedded VTT to SRT' failed.",
+                                        "message": "'Convert VTT Subtitles to SRT Tracks' failed.",
                                         "app": {
                                             "name": "Tabularr",
                                             "version": "0.1.0.9177-beta"
@@ -7060,7 +7060,7 @@
                                             "job": {
                                                 "id": 43880,
                                                 "taskKey": "4f522198",
-                                                "taskName": "Convert Embedded VTT to SRT",
+                                                "taskName": "Convert VTT Subtitles to SRT Tracks",
                                                 "status": "failed",
                                                 "percent": 40,
                                                 "targetPaths": [

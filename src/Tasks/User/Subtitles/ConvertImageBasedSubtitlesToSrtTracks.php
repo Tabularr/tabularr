@@ -45,7 +45,7 @@ use App\Tasks\Contracts\Triggerable;
     ]),
     description     : 'The PGS, VobSub, and DVB subtitle tracks inside a video are read as text, and each becomes an SRT track in the place of the image-based track. The video waits in ' . NameMark::OPEN . 'Staged Files' . NameMark::CLOSE . ' for a person to check the new tracks.',
     changeVerb      : 'converted',
-    icon            : 'fa-glasses',
+    icon            : 'fa-arrow-right-arrow-left',
     category        : 'subtitles',
     defaults        : [
         'include_extensions' => ContainerFormat::EXTENSIONS,

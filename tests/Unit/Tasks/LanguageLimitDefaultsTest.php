@@ -61,14 +61,15 @@ final class LanguageLimitDefaultsTest extends TestCase
             $definition = TaskRegistry::fromAttribute($class, $attribute);
             foreach ($definition->getOptionsSchema() as $field) {
                 $catalog = is_array($field) ? ($field['suggest'] ?? null) : null;
+                $key = is_array($field) && is_string($field['key'] ?? null) ? $field['key'] : '';
                 if (!in_array($catalog, [ValueCatalog::SubtitleLanguage, ValueCatalog::AudioLanguage, ValueCatalog::Language], true)
-                    || in_array($field['key'], self::NO_LIMIT, true) || $field['key'] === 'cleaning_languages'
+                    || in_array($key, self::NO_LIMIT, true) || $key === 'cleaning_languages'
                     || in_array($definition->getLabel(), self::NOT_A_TRACK_LIMIT, true)) {
                     continue;
                 }
-                $name = $definition->getLabel() . ' ' . $field['key'];
+                $name = $definition->getLabel() . ' ' . $key;
                 $limits[] = $name;
-                $defaults[$name] = $definition->getDefaultOptions()[$field['key']] ?? null;
+                $defaults[$name] = $definition->getDefaultOptions()[$key] ?? null;
             }
         }
         sort($limits);

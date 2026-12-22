@@ -113,7 +113,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
         self::assertSame(['eng'], $this->reads);
         self::assertSame('Read 1 image-based subtitle track as text', $outcome->report?->summary);
         self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
-        self::assertEquals([new OutputCues('Movie.en.srt', 2)], $outcome->report?->outputCues, 'the cue count goes with the file, to the Outputs table');
+        self::assertEquals([new OutputCues('Movie.en.srt', 2)], $outcome->report->outputCues, 'the cue count goes with the file, to the Outputs table');
     }
 
     /** A track with a cue Tesseract read no text in gives the row one short line, and its file the same note. */
@@ -123,7 +123,8 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
         $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'eng')]);
 
         self::assertSame(['Track 3 [EN]: 1 cue left out, Tesseract read no text in it.'], self::lines($outcome));
-        self::assertEquals([new OutputCues('Movie.en.srt', 2, '1 cue left out, Tesseract read no text in it.')], $outcome->report?->outputCues);
+        self::assertNotNull($outcome->report);
+        self::assertEquals([new OutputCues('Movie.en.srt', 2, '1 cue left out, Tesseract read no text in it.')], $outcome->report->outputCues);
     }
 
     /**

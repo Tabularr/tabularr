@@ -107,7 +107,7 @@ final class ConvertImageBasedSubtitlesToSrtTracksTest extends TestCase
         self::assertTrue($outcome->changed);
         self::assertSame('Converted 1 image-based subtitle track to SRT', $outcome->report?->summary);
         self::assertSame([], self::lines($outcome), 'a track whose every cue was read gives the row no line');
-        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report?->outputCues);
+        self::assertEquals([new OutputCues(OutputCues::track(0), 1)], $outcome->report->outputCues);
     }
 
     /** An SRT track an earlier Add run left beside the track does not stop the conversion, because the image-based track is what goes. */
