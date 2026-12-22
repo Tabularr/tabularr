@@ -510,8 +510,10 @@
     line-height: 1.45;
 }
 
+/* The platform callout the list of tools opens with keeps the app's gap from the tools under it,
+   and card.css stands it apart from the card's top edge. */
 .managed-tools-list > .callout {
-    margin-block: var(--space-6);
+    margin-bottom: var(--space-4);
 }
 
 /* Show Advanced.
@@ -556,15 +558,6 @@
     display: none;
 }
 
-/* In a section card the status line sits above the rows of the card, or above the table
-   of a flush one. */
-.settings-page .card > .database-action-status:not(:empty) {
-    margin: var(--space-6) 0;
-}
-
-.settings-page .card--flush > .database-action-status:not(:empty) {
-    margin: var(--space-6) var(--space-9);
-}
 
 /* Field help stacked under a control spans the value column rather than sitting beside the
    control at its intrinsic width. */

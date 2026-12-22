@@ -58,7 +58,7 @@ $historyActionsHtml = Cast::toString(ob_get_clean());
 <section class="settings-section" id="history">
     <?= $sectionHead('history', $historyActionsHtml) ?>
     <div class="card card--flush" data-settings-form-exclude>
-        <div id="backup-actions-status" class="database-action-status" aria-live="polite"></div>
+        <div id="backup-actions-status" class="database-action-status card__status" aria-live="polite"></div>
         <div id="backup-list-table" data-live-morph hx-get="/partials/settings/backup-list" hx-trigger="load, refresh"
              hx-target="this" hx-swap="innerHTML">
             <p class="data-table-caption">Loading backups…</p>
