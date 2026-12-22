@@ -584,7 +584,7 @@ final class TaskProgressReporterTest extends TestCase
         $written = [];
         $jobRepository = self::createStub(TaskJobLifecycleRepository::class);
         $jobRepository->method('updateProgress')->willReturnCallback(static function (int $jobId, string $status, int $percent, ?string $line, ?string $raw = null, ?string $stages = null, ?int $file = null, ?TaskRunSummary $counts = null) use (&$written): Result {
-            $written[] = 'progress ' . ($counts?->evaluated ?? '-');
+            $written[] = 'progress ' . ($counts === null ? '-' : $counts->evaluated);
 
             return Result::success();
         });

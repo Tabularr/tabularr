@@ -376,7 +376,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     public function testACanceledRunStoresTheCountItReachedBeforeItEnds(): void
     {
         $this->buildWorker('cancel-during-counted');
-        $this->worker->runJob(1);
+        self::assertTrue($this->worker->runJob(1)->isNoOp());
 
         self::assertSame(['canceled', 12, 5, 7], [
             $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'),

@@ -723,6 +723,7 @@ final class TrackEditApplierArgumentBuildersTest extends TestCase
 
         $result = $this->applier()->apply($this->item($container), $entry, $this->sourceRecord(), false, offersConversion: true);
 
+        self::assertTrue($result->isSuccess());
         self::assertSame([\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, NameMark::fromStars($file . ' cannot hold this edit, because it cannot hold the *Original* flag. Turn on *Convert Unsupported Videos to MKV* to edit it.'), true], [
             $result->getValue(), $result->getMessage(), $this->applier()->needsMkv($container, $entry, $this->sourceRecord()),
         ]);

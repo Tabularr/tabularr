@@ -221,8 +221,9 @@ final class BatchProgressBridgeCallbacksTest extends TestCase
         $this->stopWrites->writeNow();
 
         $stopCounts = $this->observed['stopCounts'];
-        $last = $stopCounts[0][1] ?? null;
-        self::assertSame([0, 1, 42, 5], [$carried, count($stopCounts), $stopCounts[0][0] ?? null, $last instanceof TaskRunSummary ? $last->evaluated : null]);
+        $first = is_array($stopCounts[0] ?? null) ? $stopCounts[0] : [];
+        $last = $first[1] ?? null;
+        self::assertSame([0, 1, 42, 5], [$carried, count($stopCounts), $first[0] ?? null, $last instanceof TaskRunSummary ? $last->evaluated : null]);
     }
 
     /** An expired interval emits again and registration starts a fresh interval. */

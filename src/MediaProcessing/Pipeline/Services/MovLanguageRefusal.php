@@ -35,7 +35,12 @@ enum MovLanguageRefusal
             : null;
     }
 
-    /** The refusal anywhere in a failure's cause chain, or null. */
+    /**
+     * The refusal anywhere in a failure's cause chain, or null.
+     *
+     * @param \App\Core\Models\Result<mixed> $failure
+     * @return \App\Core\Models\Result<mixed>|null
+     */
     public static function in(\App\Core\Models\Result $failure): ?\App\Core\Models\Result
     {
         for ($result = $failure; $result !== null; $result = $result->getCause()) {
