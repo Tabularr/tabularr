@@ -13,8 +13,8 @@ declare(strict_types=1);
 <section class="settings-section" id="external-tools">
     <?= $sectionHead('external-tools') ?>
     <div class="card" data-settings-form-exclude>
-        <div id="managed-tools-status" class="settings-save-status"></div>
-        <div id="managed-tools-list" class="managed-tools-list" data-live-morph hx-get="/partials/settings/managed-tools"
+        <div id="managed-tools-status" class="card__status"></div>
+        <div id="managed-tools-list" class="managed-tools-list card__island" data-live-morph hx-get="/partials/settings/managed-tools"
              hx-trigger="load, refresh" hx-target="this" hx-swap="innerHTML">
             <p class="settings-row-desc">Checking installed tools…</p>
         </div>

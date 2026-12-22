@@ -98,7 +98,7 @@ final readonly class TrackEditPlan implements PlanInterface
                 return Result::invalidArgumentFailure("[TrackEditPlan] Track $index.$trackIndex must be an object.", LogLevel::Notice);
             }
             /** @var array<string, mixed> $rawTrack */
-            $track = self::parseTrack($rawTrack, "$index.$trackIndex");
+            $track = self::parseTrack($rawTrack, "$index.$trackIndex", $diagnosis);
             if ($track->isFailure()) {
                 return $track;
             }
@@ -194,10 +194,20 @@ final readonly class TrackEditPlan implements PlanInterface
     }
 
     /**
+     * Whether `$language` has the form of a language tag a track edit writes, such as `en`, `eng`, or
+     * `pt-BR`. A diagnosis keeps a language edit of any other form, because the Edit Tracks dialog
+     * sends what a person typed and its checks name such a language as a problem of its own.
+     */
+    public static function isLanguageTag(string $language): bool
+    {
+        return preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/', $language) === 1;
+    }
+
+    /**
      * @param array<string, mixed> $raw
      * @return Result<TrackSpec>
      */
-    private static function parseTrack(array $raw, string $path): Result
+    private static function parseTrack(array $raw, string $path, bool $diagnosis): Result
     {
         $allowed = ['source_stream_order', 'uid', 'stream_kind', 'language_edit', 'title_edit', 'flags'];
         foreach (array_keys($raw) as $key) {
@@ -211,7 +221,7 @@ final readonly class TrackEditPlan implements PlanInterface
             return Result::invalidArgumentFailure("[TrackEditPlan] Invalid stream identity at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $languageEdit = $raw['language_edit'] ?? null;
-        if ($languageEdit !== null && (!is_string($languageEdit) || preg_match('/^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/', $languageEdit) !== 1)) {
+        if ($languageEdit !== null && (!is_string($languageEdit) || (!$diagnosis && !self::isLanguageTag($languageEdit)))) {
             return Result::invalidArgumentFailure("[TrackEditPlan] Invalid language edit at " . LogText::path($path) . ".", LogLevel::Notice);
         }
         $title = self::parseTitleEdit($raw['title_edit'] ?? null, $path);

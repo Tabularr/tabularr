@@ -10,14 +10,17 @@ use App\MediaProcessing\Formats\QuickTimeLanguages;
 use App\MediaProcessing\Formats\VideoContainers;
 
 /**
- * What a MOV cannot hold of a track edit, which an MP4 holds: a language that QuickTime's own
- * table does not hold, as {@see QuickTimeLanguages} says, and the Forced, Hearing Impaired,
- * Visually Impaired, and Commentary flags, none of which FFmpeg's MOV muxer writes. Measured with
- * FFmpeg 7.1.6 and MediaInfo 25.04: the MP4 muxer kept all four flags and the MOV muxer none.
+ * What a video of the MP4 family cannot hold of a track edit. No MP4, M4V, or MOV holds the
+ * Original flag, which neither FFmpeg's MP4 muxer nor its MOV muxer writes, and a MOV also cannot
+ * hold a language that QuickTime's own table does not hold, as {@see QuickTimeLanguages} says, or
+ * the Forced, Hearing Impaired, Visually Impaired, and Commentary flags, none of which the MOV
+ * muxer writes. Measured with FFmpeg 7.1.6 and MediaInfo 25.04: the MP4 muxer kept those four
+ * flags and the MOV muxer none, and neither kept the Original flag.
  *
- * An edit that would leave a MOV with such a language or flag is treated as an MP4 edit that would
- * leave no Default track of a kind is, as {@see Mp4TrackDefaults} says: Edit Tracks converts the
- * video to MKV while Convert Unsupported Videos to MKV is on and skips it while it is off.
+ * An edit that would leave such a video with such a language or flag is treated as an MP4 edit
+ * that would leave no Default track of a kind is, as {@see Mp4TrackDefaults} says: Edit Tracks
+ * converts the video to MKV while Convert Unsupported Videos to MKV is on and skips it while it is
+ * off.
  *
  * A stream is a kept track as it would be written, its kind, its Default flag, its language tag,
  * and its flags, as {@see \App\Tasks\TrackEdit\TrackEditDefaultProjection::streams()} projects
@@ -33,8 +36,13 @@ final class MovTrackLimits
         'commentary' => 'Commentary',
     ];
 
-    /** Why Edit Tracks does not edit a MOV, with what it cannot hold in the hole. */
-    public const string REFUSAL = 'A MOV file cannot hold this edit, because it cannot hold %s. Turn on *Convert Unsupported Videos to MKV* to edit it.';
+    /** @var array<string, string> The flags no video of the MP4 family holds, with the name the Edit Tracks dialog gives each. */
+    public const array FAMILY_FLAGS = [
+        'original' => 'Original',
+    ];
+
+    /** Why Edit Tracks does not edit a video of the MP4 family, with the file's container and what it cannot hold in the holes. */
+    public const string REFUSAL = '%s cannot hold this edit, because it cannot hold %s. Turn on *Convert Unsupported Videos to MKV* to edit it.';
 
     private function __construct() {}
 
@@ -54,23 +62,36 @@ final class MovTrackLimits
     }
 
     /**
-     * What a MOV cannot hold of the edit, as "the language Zulu" or "the *Commentary* flag", or
-     * null when it holds all of it or the file is no MOV. A blank language and `und` are no
-     * language, which every container holds.
+     * Every flag a stream projects for these checks, the ones only a MOV cannot hold and the ones no
+     * video of the MP4 family holds.
+     *
+     * @return list<string>
+     */
+    public static function projectedFlags(): array
+    {
+        return [...array_keys(self::FLAGS), ...array_keys(self::FAMILY_FLAGS)];
+    }
+
+    /**
+     * What a video of the MP4 family cannot hold of the edit, as "the language Zulu" or "the
+     * *Commentary* flag", or null when it holds all of it or the file is of no such container. A
+     * blank language and `und` are no language, which every container holds.
      *
      * @param list<array{kind:string,default?:?bool,language?:string,flags?:array<string,?bool>}> $streams
      */
     public static function unheld(string $container, array $streams, LanguageUtils $languages = new LanguageUtils()): ?string
     {
-        if (!VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $container)) {
+        if (!VideoContainers::has(VideoContainers::MP4_FAMILY, $container)) {
             return null;
         }
+        $mov = VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $container);
+        $flags = $mov ? self::FLAGS + self::FAMILY_FLAGS : self::FAMILY_FLAGS;
         foreach ($streams as $stream) {
             $language = trim($stream['language'] ?? '');
-            if ($language !== '' && strtolower($language) !== 'und' && self::languageCode($language, $container, $languages) === null) {
+            if ($mov && $language !== '' && strtolower($language) !== 'und' && self::languageCode($language, $container, $languages) === null) {
                 return 'the language ' . self::languageName($language, $languages);
             }
-            foreach (self::FLAGS as $flag => $name) {
+            foreach ($flags as $flag => $name) {
                 if (($stream['flags'][$flag] ?? null) === true) {
                     return NameMark::fromStars('the *' . $name . '* flag');
                 }
@@ -78,6 +99,14 @@ final class MovTrackLimits
         }
 
         return null;
+    }
+
+    /** The file a refusal names, by its container, as "A MOV file" or "An MP4 file", read the way each is spoken. */
+    public static function fileOf(string $container): string
+    {
+        $name = strtoupper($container);
+
+        return ($name === 'MOV' ? 'A ' : 'An ') . $name . ' file';
     }
 
     /**
@@ -98,8 +127,8 @@ final class MovTrackLimits
     }
 
     /**
-     * Why Edit Tracks does not edit the file in its own container, or null when a MOV holds the
-     * edit or the file is no MOV.
+     * Why Edit Tracks does not edit the file in its own container, or null when the file holds the
+     * edit or is of no container of the MP4 family.
      *
      * @param list<array{kind:string,default?:?bool,language?:string,flags?:array<string,?bool>}> $streams
      */
@@ -107,7 +136,7 @@ final class MovTrackLimits
     {
         $unheld = self::unheld($container, $streams);
 
-        return $unheld === null ? null : sprintf(NameMark::fromStars(self::REFUSAL), $unheld);
+        return $unheld === null ? null : sprintf(NameMark::fromStars(self::REFUSAL), self::fileOf($container), $unheld);
     }
 
     /**
@@ -137,11 +166,13 @@ final class MovTrackLimits
     }
 
     /**
-     * What the Edit Tracks dialog needs to say what a MOV cannot hold before it asks the server:
-     * the containers it concerns, the tags a MOV holds as {@see heldTags()} lists them, what each
-     * tag Tabularr knows and a MOV does not hold is called, and what each flag is called.
+     * What the Edit Tracks dialog needs to say what a video of the MP4 family cannot hold before it
+     * asks the server: the containers whose languages and flags are QuickTime's, the tags a MOV holds
+     * as {@see heldTags()} lists them, what each tag Tabularr knows and a MOV does not hold is called,
+     * what each flag a MOV cannot hold is called, the containers of the family, what each flag none of
+     * them holds is called, and how a refusal names a file of each, as {@see fileOf()} does.
      *
-     * @return array{containers: list<string>, held: list<string>, unheld: array<string, string>, flags: array<string, string>}
+     * @return array{containers: list<string>, held: list<string>, unheld: array<string, string>, flags: array<string, string>, family: list<string>, familyFlags: array<string, string>, files: array<string, string>}
      */
     public static function forBrowser(LanguageUtils $languages = new LanguageUtils()): array
     {
@@ -160,6 +191,9 @@ final class MovTrackLimits
             'held' => self::heldTags($languages),
             'unheld' => $unheld,
             'flags' => array_map(static fn(string $name): string => 'the ' . $name . ' flag', self::FLAGS),
+            'family' => VideoContainers::MP4_FAMILY,
+            'familyFlags' => array_map(static fn(string $name): string => 'the ' . $name . ' flag', self::FAMILY_FLAGS),
+            'files' => array_combine(VideoContainers::MP4_FAMILY, array_map(self::fileOf(...), VideoContainers::MP4_FAMILY)),
         ];
     }
 

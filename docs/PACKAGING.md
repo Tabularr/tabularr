@@ -1166,7 +1166,8 @@ install, because after an upgrade the old server may still run.
   it, so a file a person put there stays and is listed. It runs its deletions as the tabularr account,
   or as the user and group that own the data root when the account is gone, follows no link, names
   each folder the settings place outside the data root without deleting anything in it, and deletes
-  its own copy once it ran. It runs with bash 3.2 too, because the Mac and Homebrew guides run it from
+  its own copy once the data root is gone, so the printed command runs again while anything is left,
+  as after a person moved their own files out. It runs with bash 3.2 too, because the Mac and Homebrew guides run it from
   the app or from Homebrew's server with the bash a Mac ships. An install deletes a copy an earlier removal
   left, and the message names the command only when the copy is there.
 - Root writes nothing below the data root in any of the three install scripts. The account

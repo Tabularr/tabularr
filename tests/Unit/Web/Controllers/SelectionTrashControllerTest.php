@@ -307,7 +307,7 @@ final class SelectionTrashControllerTest extends TestCase
     }
 
     /**
-     * With Dry Run checked, Files starts a dry run of Move to Trash, which moves nothing, so no row
+     * The Dry Run button of Files, which posts `dry_run`, starts a dry run of Move to Trash, which moves nothing, so no row
      * leaves the table and the selection stays.
      */
     public function testADryRunOfFilesLeavesEveryRowAndNamesItsRun(): void
@@ -327,7 +327,7 @@ final class SelectionTrashControllerTest extends TestCase
         self::assertSame(['files', 9, [], [], []], [$trigger['mode'], $trigger['jobId'], $trigger['fileIds'], $trigger['folderPaths'], $trigger['selectedFolders']]);
     }
 
-    /** With Dry Run checked, Titles starts a dry run of Delete Title with the choices made. */
+    /** The Dry Run button of Titles starts a dry run of Delete Title with the choices made. */
     public function testADryRunOfTitlesStartsADryRunOfDeleteTitle(): void
     {
         $this->shownIds = [1, 2, 3];
@@ -343,10 +343,11 @@ final class SelectionTrashControllerTest extends TestCase
     }
 
     /**
-     * Edit Options on a dry run opens the dialog on the run's choices with Dry Run on and Confirm
-     * Removal off, and the choices never reach the table filters the dialog posts with.
+     * Edit Options on a dry run opens the dialog on the run's choices with Confirm Removal off, and
+     * no Dry Run state, because the Dry Run button starts a dry run by itself. The choices never
+     * reach the table filters the dialog posts with.
      */
-    public function testEditOptionsOpensTheDialogOnTheDryRunsChoicesWithDryRunOn(): void
+    public function testEditOptionsOpensTheDialogOnTheDryRunsChoices(): void
     {
         $this->taskHandler->expects(self::never())->method('launch');
         $this->controller()->dialog($this->get([
@@ -355,7 +356,7 @@ final class SelectionTrashControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            ['confirm_removal' => false, 'dry_run' => true, 'ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => true, 'remove_from_media_manager' => false, 'add_list_exclusion' => false],
+            ['confirm_removal' => false, 'ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => true, 'remove_from_media_manager' => false, 'add_list_exclusion' => false, 'dry_run' => false],
             $this->at('choices'),
         );
         self::assertSame('filter=active', $this->at('filterQuery'));

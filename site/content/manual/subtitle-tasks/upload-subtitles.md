@@ -42,7 +42,7 @@ A subtitle you found yourself, or fixed in another program, needs to sit beside 
 4. It converts an ASS, SSA, or VTT file to SRT when the step said so, as {task:a5f62764} converts a file.
 5. It places the file beside the video and adds it to the library, then tells the media manager and the media servers about the new files when the step's options say so.
 
-The task monitor lists each placed file, "Uploaded Show - S01E01.en.srt", with "Replaced" or "Kept both" when a name was taken. A file it does not place has a row under the name it would have taken, with the reason and the uploaded file's name.
+The task monitor lists each placed file as "Uploaded", with "Replaced the file that was there" or "Kept both" when a name was taken. A file it does not place has a row under the name it would have taken, with the reason and the uploaded file's name.
 
 ### Undo
 
@@ -89,7 +89,7 @@ In the *Upload* step, `english.srt` and `english-sdh.ass` are matched to `Show -
 | `english.srt` | `Show - S01E01.en.srt` |
 | `english-sdh.ass` | `Show - S01E01.en.sdh.srt`, converted |
 
-The task monitor lists both, "Uploaded Show - S01E01.en.srt" and "Uploaded Show - S01E01.en.sdh.srt".
+The task monitor lists both, `Show - S01E01.en.srt` and `Show - S01E01.en.sdh.srt`, each "Uploaded".
 
 ### A name that is taken
 

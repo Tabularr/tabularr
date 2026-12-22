@@ -307,9 +307,10 @@ class UploadFiles extends AbstractBatchProcessor implements ProvidesOwnFilesInte
             $taskRunFile->addTrashFile(TrashCopyRole::REPLACED, $unlisted, originalPath: $entry->path);
         }
 
-        $report = FileReport::summary('Uploaded ' . basename($realPath));
+        // The row names the file, so the report says only what happened to it.
+        $report = FileReport::summary('Uploaded');
         if (array_key_exists($realPath, $this->replacedPaths)) {
-            $report = $report->withDetail(FileReportDetail::text('Replaced ' . basename($entry->path)));
+            $report = $report->withDetail(FileReportDetail::text('Replaced the file that was there'));
         } elseif ($entry->keptBoth) {
             $report = $report->withDetail(FileReportDetail::text('Kept both'));
         }

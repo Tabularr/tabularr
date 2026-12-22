@@ -23,7 +23,7 @@ $taskKeyRoles = $taskKeyRoles ?? null;
 <section class="settings-section" id="maintenance">
     <?= $sectionHead('maintenance') ?>
     <div class="card" data-settings-form-exclude>
-        <div id="maintenance-actions-status" class="database-action-status" aria-live="polite"></div>
+        <div id="maintenance-actions-status" class="database-action-status card__status" aria-live="polite"></div>
 
         <div class="settings-row" data-setting-key="database.optimize">
             <div class="settings-row-key">

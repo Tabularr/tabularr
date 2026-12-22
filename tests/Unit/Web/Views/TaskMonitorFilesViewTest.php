@@ -263,7 +263,8 @@ final class TaskMonitorFilesViewTest extends TestCase
         $counts = ['all' => 5, 'changed' => 1, 'unchanged' => 3, 'skipped' => 1, 'failed' => 0];
         $note = 'The list of skipped and unchanged files was cleared 30 days after this task finished. The files themselves were not touched.';
 
-        foreach ([TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Skipped] as $tab) {
+        // A Finder's related files are kept in the unchanged state, so the prune clears them too.
+        foreach ([TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Related, TaskMonitorTab::Skipped] as $tab) {
             $html = $this->render($job, tabCounts: $counts, tab: $tab, noopsClearedDays: 30);
             self::assertStringContainsString($note, $html, $tab->value);
             self::assertStringContainsString('Skipped and unchanged files cleared', $html, 'An empty page says it as its empty state.');

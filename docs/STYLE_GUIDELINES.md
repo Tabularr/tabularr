@@ -2822,6 +2822,15 @@ view writes, such as a list or a button, opens with `Callout::open()` and ends w
   its items with its gap and gives its callouts no margin. A callout in a flush card stands
   `--space-6` inside the card's edges. `CalloutsKeepTheirGapTest` reads every view and fails when
   a callout among other things in a block has no rule that spaces it.
+- A card's padding is thin at the top and the bottom, because each settings row brings its own
+  room and the arrival wash of a search is drawn on the row's own box, so card.css gives a callout
+  or a status box a script fills, first or last in a card, the room from the card's edge that the
+  card keeps at its sides, and `--space-4` from the rows beside it. That holds for a callout that
+  a block standing first in the card opens with, and for a box after a status box that is still
+  empty, which takes no room. A status box in a flush card stands `--space-6` inside its edges, as
+  a callout does. A screen's own stylesheet never places a callout or a status box at a card's
+  edge, and `CardEdgeRoomTest` fails when one does, or when a card's first child is a callout or a
+  status box card.css does not place.
 - In a footer or a status bar the row holds the buttons and their feedback too, so a filled
   callout grows into its share of the free width.
 - A callout wraps with `text-wrap: pretty`, so each line fills the box and the last line keeps

@@ -486,9 +486,8 @@ class IdleMemoryReleaser
         // gives the web server's memory before it and after the restarts, which is what the
         // release gave back.
         $message = sprintf(
-            'Idle release: %d of %s released their caches%s, in %s.%s',
-            $outcome->workersReleased,
-            CountFormatter::withNoun($outcome->workersAsked, 'worker', 'workers'),
+            '%s%s, in %s.%s',
+            self::releasedLine($outcome->workersReleased, $outcome->workersAsked),
             $outcome->workersRestarting > 0
                 ? sprintf(', and %s %s to give the rest back to the system', CountFormatter::withNoun($outcome->workersRestarting, 'worker', 'workers'), $outcome->workersRestarting === 1 ? 'restarts' : 'restart')
                 : '',
@@ -553,5 +552,11 @@ class IdleMemoryReleaser
             $message,
             LogLevel::Debug,
         )->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /** The opening of the idle release line, the workers that released their caches of those asked. */
+    private static function releasedLine(int $released, int $asked): string
+    {
+        return 'Idle release: ' . $released . ' of ' . CountFormatter::withNoun($asked, 'worker', 'workers') . ' released ' . CountFormatter::noun($released, 'its', 'their') . ' caches';
     }
 }

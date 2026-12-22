@@ -47,14 +47,12 @@ final class CheckBrowserStreamSkipsTest extends TestCase
         self::assertTrue($outcome->matched);
         self::assertSame('1 stream skip found, 10.0 s in all, over the limit of 0', $outcome->report?->summary);
         self::assertSame('First skip at 0:21', $outcome->report->details[0]->text);
-        self::assertSame('Keyframes: 3', $outcome->report->details[1]->text);
-        self::assertSame('Stream skip limit: 0', $outcome->report->details[2]->text);
-        $tags = $outcome->report->details[3];
+        $tags = $outcome->report->details[1];
         self::assertSame(FileReportDetail::TAGS, $tags->kind);
         self::assertSame('Skips', $tags->label);
         self::assertSame(FileReportTagTone::Found, $tags->tone);
         self::assertSame([['text' => '0:21 for 10.0 s', 'title' => '']], $tags->items);
-        self::assertCount(4, $outcome->report->details);
+        self::assertCount(2, $outcome->report->details);
         self::assertSame('Plex Web skips predicted.', $result->getMessage());
         self::assertSame(LogLevel::Debug, $result->getLogLevel());
         self::assertNotNull($result->getCategory());
@@ -78,9 +76,9 @@ final class CheckBrowserStreamSkipsTest extends TestCase
         self::assertFalse($outcome->matched);
         self::assertFalse($outcome->isSkipped());
         self::assertSame('1 stream skip found, 10.0 s in all, within the limit of 1', $outcome->report?->summary);
-        self::assertSame('Stream skip limit: 1', $outcome->report->details[2]->text);
-        self::assertSame(FileReportTagTone::Fact, $outcome->report->details[3]->tone);
-        self::assertSame([['text' => '0:21 for 10.0 s', 'title' => '']], $outcome->report->details[3]->items);
+        self::assertSame(['First skip at 0:21', ''], array_column($outcome->report->details, 'text'), 'The limit is the summary\'s, and the keyframes are no news.');
+        self::assertSame(FileReportTagTone::Fact, $outcome->report->details[1]->tone);
+        self::assertSame([['text' => '0:21 for 10.0 s', 'title' => '']], $outcome->report->details[1]->items);
     }
 
     public function testMoreSkipsThanTheLimitAreAMatch(): void
@@ -100,7 +98,7 @@ final class CheckBrowserStreamSkipsTest extends TestCase
         $outcome = $this->outcome($this->runTask(self::file(self::EPISODE), ['max_skips' => -3]));
 
         self::assertTrue($outcome->matched);
-        self::assertSame('Stream skip limit: 0', $outcome->report?->details[2]->text);
+        self::assertSame('1 stream skip found, 10.0 s in all, over the limit of 0', $outcome->report?->summary);
     }
 
     public function testOnlyTheFirstTwentySkipsAreListed(): void
@@ -113,9 +111,9 @@ final class CheckBrowserStreamSkipsTest extends TestCase
         $outcome = $this->outcome($this->runTask(self::file($keyframes)));
 
         self::assertSame('22 stream skips found, 220.2 s in all, over the limit of 0', $outcome->report?->summary);
-        self::assertCount(20, $outcome->report->details[3]->items);
-        self::assertSame('3:32 for 10.0 s', $outcome->report->details[3]->items[19]['text']);
-        self::assertSame('2 more skips not listed', $outcome->report->details[4]->text);
+        self::assertCount(20, $outcome->report->details[1]->items);
+        self::assertSame('3:32 for 10.0 s', $outcome->report->details[1]->items[19]['text']);
+        self::assertSame('2 more skips not listed', $outcome->report->details[2]->text);
     }
 
     public function testAVideoThatIsNotHevcIsSkipped(): void
@@ -129,7 +127,6 @@ final class CheckBrowserStreamSkipsTest extends TestCase
         $outcome = $this->outcome($this->runTask(self::file(self::EPISODE, cueEveryFrame: true)));
 
         self::assertSame('1 stream skip found, 10.0 s in all, over the limit of 0', $outcome->report?->summary);
-        self::assertSame('Keyframes: 3', $outcome->report->details[1]->text);
     }
 
     /** A muxer that cues fewer keyframes than it writes still has every keyframe start its segment. */

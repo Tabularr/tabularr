@@ -175,18 +175,17 @@ class FindVideoStartOffsets extends AbstractBatchProcessor
         usort($measured, static fn(array $a, array $b): int => $b['timestamp'] <=> $a['timestamp']);
         $track = $found[0] ?? $measured[0];
         $milliseconds = static fn(int $ns): string => rtrim(rtrim(number_format($ns / self::NS_PER_MS, 6, '.', ''), '0'), '.');
-        $minimum = FileReportDetail::text('Minimum start offset: ' . $milliseconds($threshold) . ' ms');
         if ($found === []) {
             $skip = $track['timestamp'] === 0 && $threshold === 0
                 ? TaskSkip::of(self::AT_ZERO)
                 : TaskSkip::of(self::UNDER, start: $milliseconds($track['timestamp']), minimum: $milliseconds($threshold));
 
-            return ItemResult::unchanged($skip->withDetail($minimum));
+            return ItemResult::unchanged($skip);
         }
         // A minimum of 0 leaves nothing to compare with, so the text compares the start with 0 ms instead.
         $summary = 'The video starts at ' . $milliseconds($track['timestamp']) . ' ms'
             . ($threshold === 0 ? ' instead of 0 ms' : ', at or over the minimum of ' . $milliseconds($threshold) . ' ms');
-        $report = FileReport::summary($summary)->withDetail($minimum);
+        $report = FileReport::summary($summary);
         $tags = array_map(static fn(array $value): array => ['text' => 'Track ' . $value['id'] . ' at ' . $milliseconds($value['timestamp']) . ' ms'], $found);
         $report = $report->withDetail(FileReportDetail::tags('Start offsets', $tags, FileReportTagTone::Found));
 

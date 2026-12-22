@@ -77,7 +77,7 @@ An episode encoded with a 20-second keyframe distance.
 |---|---|
 | *Long gap* | Longest keyframe gap 20.0 s, over 15.0 s |
 
-Below it, "Longest gap starts at 0:21:14", "Keyframes: 206", "Keyframe gap limit: 15.0 s", and "4 gaps over 15.0 s".
+Below it, "Longest gap starts at 0:21:14" and "4 gaps over 15.0 s".
 
 An episode with a keyframe every 2 seconds.
 

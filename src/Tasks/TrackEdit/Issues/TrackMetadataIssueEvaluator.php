@@ -9,6 +9,7 @@ use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ListWords;
 use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
+use App\Tasks\Plans\TrackEditPlan;
 use App\Tasks\TrackEdit\StreamKind;
 use App\Tasks\TrackEdit\TrackFlagState;
 use App\Tasks\TrackEdit\TrackLanguageNormalizer;
@@ -178,12 +179,20 @@ final class TrackMetadataIssueEvaluator
         foreach ($projection->source->tracks as $track) {
             $sources[$track->streamOrder] = $track;
         }
+        // A language the dialog sets that has no language tag's form is one Tabularr does not know,
+        // which the launch refuses, so it is a problem of its own track rather than a refused check.
+        foreach ($projection->tracks as $track) {
+            $tag = trim($track->languageTag());
+            if ($tag !== '' && $tag !== ($sources[$track->streamOrder] ?? null)?->languageTag() && !TrackEditPlan::isLanguageTag($tag)) {
+                $issues[] = $this->issue(TrackIssueCode::LanguageNotKnown, $id, [$track], $labels, 'Tabularr does not know the language "' . $tag . '". Enter a language code, such as en or eng, or choose one with the Pick language button.');
+            }
+        }
         $written = array_map(static fn(TrackSnapshot $track): array => [
             'kind' => $track->streamKind->value,
             'language' => $track->languageTag() === ($sources[$track->streamOrder] ?? null)?->languageTag() ? '' : $track->languageTag(),
             'flags' => array_map(
                 static fn(string $flag): ?bool => $track->flag($flag)->value() === ($sources[$track->streamOrder] ?? null)?->flag($flag)->value() ? null : $track->flag($flag)->value(),
-                array_combine(array_keys(MovTrackLimits::FLAGS), array_keys(MovTrackLimits::FLAGS)),
+                array_combine(MovTrackLimits::projectedFlags(), MovTrackLimits::projectedFlags()),
             ),
         ], $projection->tracks);
         $unheld = MovTrackLimits::refusalReason($projection->source->container, $written);
