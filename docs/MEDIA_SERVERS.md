@@ -1056,10 +1056,13 @@ hidden folder alone does not keep such a file out of Plex. A library scan of the
 library scan of one folder can read different things, because Plex leaves a hidden folder out of
 the list of subfolders it walks into, and a library scan that names the hidden folder itself starts
 inside it. A program that watches a library for Plex, such as Autoscan, asks for exactly that scan for
-every file that appears. In either scan Plex leaves out each file whose own name starts with a dot.
-So `TempDirectoryNames::waitingName()` puts a dot in front of every such name, and
-`WaitingNamesAreUnreadTest` holds that a name Tabularr gives a file before it is in its place starts
-with a dot or has an ending no server reads.
+every file that appears. In either scan Plex leaves out each video whose own name starts with a dot.
+A subtitle file is no item of its own in Plex, which gives it to the video it is named after when it
+reads that video's local media, and Plex then listed no subtitle file in `.tmp/` under either name, as
+the second table below says. No app listed a file of an ending it does not know in any round, so
+`TempDirectoryNames::waitingName()` puts a dot in front of every such name and `.tabularr-part` at its
+end, after the file's own extension, and `WaitingNamesAreUnreadTest` holds that every name Tabularr
+gives a file before it is in its place starts with the dot and ends in `.tabularr-part`.
 
 Measured on lab guest 1596 on 2026-12-20, in libraries of 60 series with 180 episodes, 60 movies, and
 40 albums, for a video, a song, a subtitle file, an NFO file, and a picture, while each was written
@@ -1128,10 +1131,41 @@ private `verify/waiting-runs-show-their-video-and-windows-servers-2026-12-20/`.
 
 None of the apps listed, in any round, a trashed copy, whose name ends in `.trashed`, a browser upload's
 staging file, whose name ends in `.upload`, or a copy to another disk, whose name ends in eight hex
-characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed nowhere under
-either name. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex from listing a
-name without the dot, and a `.plexignore` with `*` did, but Plex lists no name with the dot in front, so
-Tabularr writes no `.plexignore`.
+characters. A lone subtitle file, NFO file, or picture in a hidden folder was listed as no item of its own
+under either name, and the next table says which subtitle files Plex gave a movie while one waited in the
+movie's `.tmp/`. An empty `.ignore` and an `.embyignore` in the hidden folder did not stop Plex from
+listing a name without the dot, and a `.plexignore` with `*` did, but Plex lists no name with the dot in
+front, so Tabularr writes no `.plexignore`.
+
+Measured on lab guest 1676 on 2026-12-22, Plex 1.43.6.11212 on Ubuntu 24.04, in a movie library of 112
+movies with Scan My Library Automatically off, and on lab guest 1672 the same day with it and Run a
+Partial Scan When Changes Are Detected on. A subtitle file waited in a movie's `.tmp/` under each name,
+written as `FileTransfer` writes it, into `.tmp/.tmp/` under a staging name and then renamed into
+`.tmp/`, and a subtitle file named after the movie's video was put beside the video as a control. Plex's
+own database was read for the subtitles of the movie after each step. The evidence is in the private
+`verify/review-plan-pages-renames-ahead-and-held-files-2026-12-22/lab/plex/` and
+`verify/waiting-files-end-in-an-ending-no-app-reads-2026-12-22/`.
+
+| What Plex was asked | A subtitle file in `.tmp/` with a dot in front and `.srt` last | The same name with `.tabularr-part` after `.srt` | A subtitle file beside the video, `<video name>.en.srt` |
+|---|---|---|---|
+| A library scan of the title's folder, as Tabularr sends, with nothing that reads the movie, then 30 to 180 s | Not listed | Not listed | Not listed, on 1676 and for two movies on 1672 |
+| The same library scan, then one read of the movie, `GET /library/metadata/{rating key}`, as a Plex client asks when a person opens it | Not listed | Not listed | Listed at once |
+| One metadata refresh of the movie by its rating key, `PUT /library/metadata/{rating key}/refresh` | Not listed | Not listed | Listed within 3 s |
+| Plex's own watching for 120 s, and a library scan that names `.tmp/`, as Autoscan sends, with nothing that reads the movie (1672) | Not listed | Not listed | Not measured |
+
+A library scan of a folder whose videos did not change reads no other file in it, because Plex logs that
+it skips the folder as nothing has changed, and it only stores the folder's new modified time. Plex reads
+a movie's local media, the subtitle files beside its video included, in a metadata refresh of the movie,
+and when the movie is read while its last metadata refresh is older than the time Plex stored for its
+folder, which Plex logs as a last refresh older than the directory change time. So after a library scan
+of the movie's folder, a subtitle file put beside the movie is listed as soon as anything reads the
+movie, such as a person who opens it in Plex or one of Tabularr's own reads of the library, and a round
+that reads only Plex's database, as the round on 1672 did, sees no subtitle until then. A read in the same second as the
+last metadata refresh reads nothing, because Plex stores both times in whole seconds. Neither waiting name
+in `.tmp/` was listed after a metadata refresh or after a library scan and a read. On the maintainer's
+server on 2026-12-22, Plex showed an English SRT subtitle for a movie whose only subtitle file waited in
+its `.tmp/` under a name with a dot in front and `.srt` last, while a subtitle file of the same movie had
+waited there two days before under a name without the dot, so which of the two Plex read is not known.
 
 An output that waited under a media name before the dot came may be listed in Plex already, as a
 second version of the episode it is cut from or as the episode itself. It was measured with 60
@@ -1275,11 +1309,12 @@ reader, which hold it for the end of a run.
   and `NfoReadDuty` asks the reader once more after the last title of the run, from
   `MediaServerNfoReader::afterLedger()`, and counts the held titles as asked only then.
 
-- A folder renamed whole keeps its modified time, and Plex reads the subtitle files beside the
-  videos of a folder again in a library scan only when that time is newer than the one it stored.
-  So after a library scan of a renamed folder Plex finds each video by its contents ("Part rename
-  detected") and moves it to the new path, and keeps each external subtitle's stream with the old
-  path: `/library/streams/{id}` answers 404, playing with it burned in answers 500, and Plex holds no
+- A folder renamed whole keeps its modified time, which a library scan stores for the new folder, and
+  Plex reads the subtitle files beside a title's videos again only in a metadata refresh of the title, or
+  when the title is read while its last metadata refresh is older than that stored time, as "What each
+  app reads in a hidden folder" measures. So after a library scan of a renamed folder Plex finds each
+  video by its contents ("Part rename detected") and moves it to the new path, and keeps each
+  external subtitle's stream with the old path: `/library/streams/{id}` answers 404, playing with it burned in answers 500, and Plex holds no
   other row for the subtitle. A second library scan, either order with the old folder, a wait of
   five minutes, a library scan of the whole section, and an analyze of the show or of each episode
   change none of it. The same rename with the folders' times set to now, files moved one by one
