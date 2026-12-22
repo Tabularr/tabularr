@@ -821,11 +821,13 @@ file of a movie title does, and a film made under Other is on that item too once
 kind, as [A title's kind after its path's type changes](#a-titles-kind-after-its-paths-type-changes)
 says.
 
-A work folder keeps each file kept loose in it as a title of its own, as an Other path does, and a
-side file kept loose there joins the title of the video whose name it starts with in the same way,
-so `Clip.en.srt` beside `Clip.mkv` in a work folder is on the video's title and its line names the
-video's line, as a library's subtitle is. One that pairs with no video there keeps a title of its
-own, as every file a work folder keeps loose does. A side file in a title folder of a work folder or
+A work folder and a path of the Other type keep each video kept loose in them as a title of its
+own, and a side file kept loose there joins the title of the video whose name it starts with in the
+same way, because the name says which files belong together there as it does beside a film. So
+`Clip.en.srt` beside `Clip.mkv` in a work folder, and `birthday.en.srt` beside `birthday.mp4` on an
+Other path, are on their video's title and their line names the video's line, as a library's
+subtitle is. One that pairs with no video there keeps a title of its own, as every other file kept
+loose there does. A side file in a title folder of a work folder or
 of an Other path goes on the line of the video of its folder whose name it starts with, as it does in
 a series or a film's folder, because `MediaItemIdentityResolver` pairs a side file of a path with no
 kind by its name alone.
@@ -833,11 +835,11 @@ kind by its name alone.
 A side file that pairs with no film, such as `notes.txt` or a subtitle whose film is gone, is a file
 without a title, as [A file without a title](#a-file-without-a-title) describes, and it joins the
 film's title once the film's title is made. A file in a film's folder still makes the film's
-title, and a path of the Other type keeps a title for each file, because nothing there says which
-files belong together.
+title, and a path of the Other type keeps a title for each video and for each other file that
+pairs with no video.
 
-A library whose earlier scans made a title of a side file, such as "Alien en" beside "Alien", keeps
-that title. The next scan finds that the side file's title path is now its film's and relinks the
+A library whose earlier scans made a title of a side file, such as "Alien en" beside "Alien", or
+"birthday en" beside "birthday" on an Other path, keeps that title. The next scan finds that the side file's title path is now its film's and relinks the
 file there through `ScannedFilePipeline::applyRelink()`, which moves its row and writes no new
 one, so the file keeps its MediaInfo and its history. The title the file left keeps its ID, its
 tags, and its choices with no file in it, as every title whose files left does, and a scan never
@@ -1481,7 +1483,8 @@ the film kept loose whose name it starts with, as
 [A side file of a film kept loose joins the film's title](#a-side-file-of-a-film-kept-loose-joins-the-films-title)
 says, and otherwise is a file without a title too. Every other file makes a title, as before, so a
 poster in a movie folder with no film is still the movie, and a path of the Other type makes a
-title of each file.
+title of each file kept loose in it, except a side file that joins the video whose name it starts
+with.
 
 `TitleMakingFileRule` decides it. Audio and video are `FileTypeService`'s list plus the
 extensions a person added to the `audio` and `video` extension groups, through
