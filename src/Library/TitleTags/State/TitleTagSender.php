@@ -260,7 +260,8 @@ final class TitleTagSender
      *
      * @param list<int>|null $connectionIds
      * @param (callable(): bool)|null $keepGoing
-     * @return Result<int> the titles read
+     * @return Result<array{read: int, waiting: int}> the titles read, and the connections whose read
+     *     failed and waits for the next run
      */
     public function readUnreadServers(?array $connectionIds = null, ?callable $keepGoing = null): Result
     {
@@ -291,6 +292,7 @@ final class TitleTagSender
         }
 
         $read = 0;
+        $waiting = 0;
         foreach ($byConnection as $connectionId => $titleIds) {
             if ($keepGoing !== null && !$keepGoing()) {
                 break;
@@ -298,12 +300,13 @@ final class TitleTagSender
             $done = $this->readUnreadTitles($connectionId, $titleIds, $keepGoing);
             if ($done->isFailure()) {
                 $this->logger->info(sprintf('The first read of connection %d since the update waits for the next sync: %s', $connectionId, $done->getMessage()), $category);
+                $waiting++;
                 continue;
             }
             $read += $done->getValue();
         }
 
-        return Result::successWithInt($read, sprintf('%s read for the first time since the update.', CountFormatter::withNoun($read, 'title', 'titles')), $read === 0 ? LogLevel::Debug : LogLevel::Info);
+        return Result::successWithArray(['read' => $read, 'waiting' => $waiting], sprintf('%s read for the first time since the update.', CountFormatter::withNoun($read, 'title', 'titles')), $read === 0 ? LogLevel::Debug : LogLevel::Info);
     }
 
     /**
