@@ -15,19 +15,21 @@ const CHROME = {chromeWidth: 2, chromeHeight: 90};
 describe('pictureSize', () => {
     it.each([
         // A window of 3840 by 2160 gives a 16:9 picture far more than the old 1200 px.
-        [3840, 2160, 16 / 9, 3372, 1896],
-        [1920, 1080, 16 / 9, 1606, 903],
-        [1280, 800, 16 / 9, 1148, 645],
+        [3840, 2160, 16 / 9, 3371, 1896],
+        [1920, 1080, 16 / 9, 1605, 903],
+        [1280, 800, 16 / 9, 1147, 645],
         // A wide film is as wide as the window lets it be, and its height follows.
-        [3840, 2160, 2.39, 3530, 1476],
-        [1280, 800, 2.39, 1175, 491],
+        [3840, 2160, 2.39, 3528, 1476],
+        [1280, 800, 2.39, 1173, 491],
         // A 4:3 picture is as tall as the window lets it be.
-        [3840, 2160, 4 / 3, 2529, 1896],
-        [1280, 800, 4 / 3, 861, 645],
+        [3840, 2160, 4 / 3, 2528, 1896],
+        [1280, 800, 4 / 3, 860, 645],
     ])('fits a picture in a window of %i by %i at shape %f', (windowWidth, windowHeight, aspect, width, height) => {
         const size = pictureSize({windowWidth, windowHeight, aspect, ...CHROME});
 
         expect(size).toEqual({width, height});
+        // The player is as wide as the picture drawn at its height, to the pixel.
+        expect(Math.abs(size.width - size.height * aspect)).toBeLessThan(1);
         expect(size.width + CHROME.chromeWidth).toBeLessThanOrEqual(windowWidth * 0.92);
         expect(size.height + CHROME.chromeHeight).toBeLessThanOrEqual(windowHeight * 0.92);
     });
@@ -80,16 +82,16 @@ describe('fitViewerToPicture', () => {
 
         stop = fitViewerToPicture(dialog, body);
 
-        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('3374px');
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('3373px');
         expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('1896px');
 
         Object.defineProperty(video, 'videoWidth', {configurable: true, value: 1920});
         Object.defineProperty(video, 'videoHeight', {configurable: true, value: 1440});
         video.dispatchEvent(new Event('loadedmetadata'));
-        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('2531px');
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('2530px');
 
         resizeWindow(1280, 800);
-        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('863px');
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('862px');
         expect(dialog.style.getPropertyValue('--viewer-picture-height')).toBe('645px');
     });
 
@@ -100,6 +102,6 @@ describe('fitViewerToPicture', () => {
 
         resizeWindow(3840, 2160);
 
-        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('1608px');
+        expect(dialog.style.getPropertyValue('--viewer-width')).toBe('1607px');
     });
 });

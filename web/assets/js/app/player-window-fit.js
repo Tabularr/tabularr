@@ -25,9 +25,11 @@ export function pictureSize({windowWidth, windowHeight, chromeWidth, chromeHeigh
     const shape = Number.isFinite(aspect) && aspect > 0 ? aspect : DEFAULT_ASPECT;
     const widest = Math.max(0, windowWidth * ROOM - chromeWidth);
     const tallest = Math.max(0, windowHeight * ROOM - chromeHeight);
-    const width = Math.floor(Math.min(widest, tallest * shape));
+    const largest = Math.floor(Math.min(widest, tallest * shape));
+    const height = Math.floor(largest / shape);
 
-    return {width, height: Math.floor(width / shape)};
+    // The width follows the whole pixels of the height, so no column of the player is left beside the picture.
+    return {width: Math.min(largest, Math.round(height * shape)), height};
 }
 
 /**

@@ -86,6 +86,21 @@ final class FixPreviewTest extends TestCase
     }
 
     /**
+     * With Clean First on, the clean reads the WebVTT file's SRT copy under the file's own name with
+     * `srt` in place of `vtt`, so a staged or trashed WebVTT file is cleaned as an SRT file, not refused
+     * for the ending its name adds.
+     */
+    public function testAStagedOrTrashedWebVttFileIsCleanedFirst(): void
+    {
+        $vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello there.\n\n00:00:03.000 --> 00:00:04.000\nSubtitles by www.OpenSubtitles.org\n";
+        foreach (['/media/Show/.tmp/.Show.a1b2c3d4.en.vtt.tabularr-part', '/media/.trash/Show/Show.en.vtt.trashed'] as $name) {
+            $result = $this->fixture->preview->fromText($vtt, $name, [...self::ONE_LINE, 'clean_first' => true]);
+
+            self::assertTrue($result->isSuccess(), $name . ': ' . $result->getMessage());
+        }
+    }
+
+    /**
      * A preview for an MP4 track removes the overlaps Fix Embedded Subtitles removes there: the
      * sound description moved to the top joins its dialogue, and the row names the step.
      */

@@ -47,6 +47,14 @@ use App\Core\Utils\TempPathProvider;
  */
 final class TesseractReader
 {
+    /**
+     * The environment every Tesseract process reads with: one thread, because Tesseract's OpenMP
+     * threads over every core read slower than one thread does. One process read 400 cues on two
+     * cores in 35.70 s with its threads and in 10.88 s with one, at the same peak memory, and the
+     * processes read side by side each take a core of their own.
+     */
+    private const array ONE_THREAD = ['OMP_THREAD_LIMIT' => '1'];
+
     /** How many cues one Tesseract process reads. */
     public const int BATCH = 100;
 
@@ -151,7 +159,7 @@ final class TesseractReader
             // Each process prints its texts as one process does, into a file of its own.
             $runs[] = ['command' => $this->command(self::listOf($folder, $number), $language, $modelFolder), 'output' => $folder . DIRECTORY_SEPARATOR . self::prefix($number) . 'texts.out'];
         }
-        $ran = $this->concurrent->run($runs, count($runs), ['OMP_THREAD_LIMIT' => '1'])->log($this->resultHandler, __METHOD__);
+        $ran = $this->concurrent->run($runs, count($runs), self::ONE_THREAD)->log($this->resultHandler, __METHOD__);
         $texts = [];
         $failure = $ran->isFailure() ? Result::commandFailure('Tesseract could not read the cues')->withCause($ran) : null;
         foreach ($wave as $number => $batch) {
@@ -276,7 +284,11 @@ final class TesseractReader
         if ($written->isFailure()) {
             return $written;
         }
-        $ran = $this->commandRunner->run($this->command(self::listOf($folder, 0), $language, $modelFolder), logDebug: false);
+        $ran = $this->commandRunner->run(
+            $this->command(self::listOf($folder, 0), $language, $modelFolder),
+            [...(CommandRunner::inheritedEnvironment() ?? getenv()), ...self::ONE_THREAD],
+            logDebug: false,
+        );
         $output = $this->commandRunner->stdout();
         $this->commandRunner->clearOutput();
         foreach ($written->getValue() as $path) {
