@@ -347,15 +347,20 @@ titles in the reference library on 2026-11-17.
   docblock says how to check it, and it is the one value to change when TMDB raises it again.
 - A day a provider cannot list in full for one kind costs only the titles of that kind fetched
   before the day ended and not fetched already by the refresh. TMDB asks each of them about the
-  day at its own change list, `/movie/{id}/changes` or `/tv/{id}/changes` with the day as both
-  ends, one request a title, and fetches in full only the titles that changed that day and the
-  titles whose answer failed. A series' list names the changes of its seasons and episodes too.
+  day at its own change list, `/movie/{id}/changes` or `/tv/{id}/changes`, one request a title, and
+  fetches in full only the titles that changed that day and the titles whose answer failed. A
+  title's list counts its end date out, unlike a day's list, so the title is asked from the day to
+  the next day: on 2026-12-22 four movies TMDB's list of 2026-12-21 named answered no change with
+  that day as both ends, and their changes of that day from 2026-12-21 to 2026-12-22. A series'
+  list names the changes of its seasons and episodes too.
   TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches every
   title of that kind fetched before the day ended, and no title of the other kind. The run's line
-  says which day could not be listed and that each title of its kind is checked for it, and the
-  task log keeps one warning with the day's pages and the titles it asks. The line that says the
-  run checks titles and the line that says it fetches them are each written at once through
-  `LineChangeListener`, because the work after each reports nothing until its first chunk ends.
+  leads with what it does and its count, "Checking each movie for Dec 20, 2026: 0 of 43 movies",
+  because the Task Dashboard's row shows two lines of it, and the task log keeps one warning that
+  says why, with the day's pages and the titles it asks, the day named in one form. The line that
+  reads a day's list, the line that says the run checks titles, and the line that says it fetches
+  them are each written at once through `LineChange::before()`, because the work after each
+  reports nothing until its first chunk ends.
 - Only a refresh that finishes marks the feed, at its start or at the first day it could not
   read. A forced pass over every library that runs to its end marks it too, and one its scan
   stops does not. A plain scan and Scan & Update never do, because they fetch only what is
