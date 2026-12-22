@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -256,7 +257,7 @@ final class SubtitlePreviewController
             pathinfo($located->video->fileName(), PATHINFO_FILENAME),
             (string) ($source->streamOrder ?? 0),
             $source->languageCode !== '' ? $source->languageCode : 'und',
-            strtolower(pathinfo($file->path, PATHINFO_EXTENSION)),
+            strtolower(TempDirectoryNames::extensionOf($file->path)),
         ]);
     }
 

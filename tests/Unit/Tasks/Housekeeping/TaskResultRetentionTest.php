@@ -62,6 +62,19 @@ final class TaskResultRetentionTest extends TestCase
         );
     }
 
+    /**
+     * A Finder's related files stay listed after the prune, as its changed files do, so they are
+     * not counted a second time under Unchanged, and no file counts under two tabs.
+     */
+    public function testAFindersRelatedFilesAreNotCountedAgainAsUnchanged(): void
+    {
+        $job = $this->job(['status' => 'completed', 'result_total' => 10, 'result_evaluated' => 10]);
+
+        $counts = TaskResultRetention::countsAfterNoopPrune($job, ['all' => 5, 'changed' => 2, 'related' => 3, 'unchanged' => 0]);
+
+        self::assertSame([2, 3, 5], [$counts['changed'], $counts['related'], $counts['unchanged']]);
+    }
+
     /** A job whose own counts lag behind its list keeps the larger count. */
     public function testAListedCountAboveTheJobsCountStands(): void
     {

@@ -347,7 +347,8 @@ class PlexmatchSeriesRepository
     {
         /* sql-identifier: $where is one of two literals of this class, and the winning rows are MetadataProviderWinningRow's literals */
         $row = $this->runner->fetchOne(
-            'SELECT mt.id, mt.title, mt.title_path, d.status, p.episode_order AS tmdb_order, pm.episodes_fit AS tmdb_fit, v.episode_order AS tvdb_order, vm.episodes_fit AS tvdb_fit
+            'SELECT mt.id, mt.title, mt.title_path, d.status, p.episode_order AS tmdb_order, pm.episodes_fit AS tmdb_fit, v.episode_order AS tvdb_order, vm.episodes_fit AS tvdb_fit,
+                    NOT EXISTS (SELECT 1 FROM metadataprovider_titles r WHERE r.media_title_id = mt.id) AS read_by_no_scan
                FROM media_titles mt
                LEFT JOIN media_title_details d ON d.media_title_id = mt.id
                LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::rowIdSql('mt.id', ':tmdb') . '

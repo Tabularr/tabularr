@@ -6,6 +6,7 @@ namespace App\Web\Presenters;
 
 use App\Core\Files\DiskOps;
 use App\Core\Files\FileTypeService;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
@@ -310,7 +311,7 @@ final class StagedFilesPresenter
         $outputs = self::withPartSubtitles($outputs, $partSubtitles);
         $videoIndex = -1;
         foreach ($row->files as $index => $file) {
-            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(pathinfo($file->tempPath, PATHINFO_EXTENSION))) {
+            if ($file->role->holdsTemp() && FileTypeService::isPrimaryMediaExtension(TempDirectoryNames::extensionOf($file->tempPath))) {
                 $videoIndex = $index;
                 break;
             }

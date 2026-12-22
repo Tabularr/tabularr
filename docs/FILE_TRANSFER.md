@@ -359,8 +359,8 @@ another app keeps its hold, and the move then fails with what Windows says.
 
 | `temp_placement` | Output is written to | Install |
 |---|---|---|
-| `beside`, the default | `<source folder>/.tmp/.<stem>.<8 hex>.<ext>` | A rename, because the folder is the source's own |
-| `custom` | `<temp_dir>/.tmp/.<stem>.<8 hex>.<ext>` | A rename when `temp_dir` shares the device, and a verified copy of the whole output otherwise |
+| `beside`, the default | `<source folder>/.tmp/.<stem>.<8 hex>.<ext>.tabularr-part` | A rename, because the folder is the source's own |
+| `custom` | `<temp_dir>/.tmp/.<stem>.<8 hex>.<ext>.tabularr-part` | A rename when `temp_dir` shares the device, and a verified copy of the whole output otherwise |
 
 A blank `temp_dir` with `custom` has no fallback. The provider refuses it, and the settings save
 refuses to store it.
@@ -373,14 +373,29 @@ needs anyway.
 - `TempDirectoryNames::OUTPUT` is the one spelling of `.tmp`. The disk walk, the scan
   exclusions, and the watcher skip it, so a temp file is never indexed or scanned. A `temp_dir`
   inside a library is skipped by its path, through `AppFolderRule`.
-- The name starts with a dot, because a hidden folder alone keeps no file out of Plex. Plex reads the
-  files of `.tmp/` when a library scan names that folder, as a program that watches the library for
-  Plex asks, and it leaves out only a file whose own name starts with a dot.
-  `TempDirectoryNames::waitingName()` gives the name, with a hyphen after the dot where the stem starts
-  with an underscore, because Samba refuses a name that starts with `._` where its support for Macs is
-  on. `WaitingNamesAreUnreadTest` holds that every name given to a file before it is in its place starts
-  with a dot or has an ending no media server reads, and
-  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) has the measurements.
+- Every name Tabularr gives a file before it is in its place starts with a dot and ends in
+  `.tabularr-part`, after the file's own extension, because a hidden folder alone keeps no file out of
+  Plex. Plex reads the files of `.tmp/` when a library scan names that folder, as a program that watches
+  the library for Plex asks, and on 2026-12-22 it listed a waiting subtitle file whose name started with
+  a dot. No media server, media manager, or player reads a file of an extension it does not know, and
+  the dot hides the file in a person's file browser. `TempDirectoryNames::waitingName()` gives the name to
+  an output, a copy staged on another disk, a file that waits while files trade names, a browser
+  upload, and every other file that waits, with a hyphen after the dot where the stem starts with an
+  underscore, because Samba refuses a name that starts with `._` where its support for Macs is on.
+  `TempDirectoryNames::besideWaiting()` names what a tool writes beside a waiting output, such as the
+  splitter's parts and list, the joiner's chapters, a picture taken out of an MKV, and a track wrapped
+  for mkvmerge, with the ending last too. `WaitingNamesAreUnreadTest` holds every such name, and
+  [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder) has the measurements. A
+  file browser does not open a waiting file with a double click, because no program reads the ending.
+- `TempDirectoryNames::extensionOf()` reads a file's format from the extension before the ending, and
+  every reader of a waiting file takes its format from it: the processors, Staged Files and its preview
+  and Edit step, the subtitle converter, and a run that edits a waiting copy.
+  `ToolOutputFormats` tells FFmpeg and mkvmerge the format of every file they write under a waiting
+  name, in the arguments `CommandLine::spawnArgv()` gives each run, because FFmpeg chooses a container,
+  a segment's container, Blu-ray's form of a transport stream, and a picture's encoder by the last
+  extension, and mkvmerge chooses WebM by it. Each is told what it would have chosen from the
+  extension before the ending, so an output holds the same bytes under either name. An output whose
+  command states its format keeps it.
 - Each `.tmp/` and each `.trading-names` folder holds an empty `.ignore` file, because Emby on Windows reads
   a name with a dot as any other, and that file keeps Emby out of the folder. `FileTransfer::createDirectory()`
   writes it into such a folder as it makes the folder, and into one that is there without it before a file
@@ -394,10 +409,12 @@ needs anyway.
   to Emby on Windows alone, so Emby drops a copy it listed before the update, as
   [MEDIA_SERVERS.md](MEDIA_SERVERS.md#library-scans-and-metadata-refreshes) lists.
 - An output that was waiting before an update keeps the name it had, which every row and ledger names
-  in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` knows both
-  names, and so do the sweeps.
-- The real extension stays last, because ffmpeg reads the container off the name. The eight
-  random hex characters mark a file nobody meant to keep. At least one is a letter, so a date of
+  in full, so nothing is renamed at an update. `TempDirectoryNames::sourcesOfAppOutput()` and
+  `isStagingCopyName()` know the names of every version, so do the sweeps, and `extensionOf()` reads a
+  name without the ending by its last extension. A browser upload that an earlier version began goes
+  on into its file under the name it had.
+- The real extension comes right before the ending. The eight random hex characters before it mark a
+  file nobody meant to keep. At least one is a letter, so a date of
   eight digits is never read as one. `OutputTempPathProvider` draws the eight again while a file or
   folder of the drawn name is in the folder, because two outputs of one file that drew the same eight
   would otherwise share a path, and the later one would replace the earlier one that waits in Staged Files.
@@ -479,7 +496,8 @@ notes each `.tmp/` it prunes, and an entry there older than a day with no row is
 file name is the output name of a file in the folder that holds the `.tmp/`, as
 `TempDirectoryNames::sourcesOfAppOutput()` reads it, so a person's file named with eight hex
 characters the way an output is named stays when no file beside the folder has its name. A
-browser upload's staging files, named `upload-<16 hex>-<index>.upload` with a `.complete` marker
+browser upload's staging files, named `.upload-<16 hex>-<index>.tabularr-part`, or
+`upload-<16 hex>-<index>.upload` where an earlier version began the upload, with a `.complete` marker
 beside a finished one, are taken by that name instead, and only once every file of the same
 upload is older than a day and the upload's task has ended, which `UnfinishedUploads` answers
 from the queue. A running upload writes to one of its files at least once in its idle timeout,
@@ -577,7 +595,8 @@ second record is two installs clobbering each other and fails.
   original, so the new file gets that record after the manager's library scan, as
   [MEDIA_MANAGERS.md](MEDIA_MANAGERS.md) "Files Tabularr renames keep their records" says. A
   joined file names every part, which its `TrashJoined` outputs list, so it gets the record of the
-  first part the manager lists, even where it keeps the first part's own name.
+  first part the manager lists on an episode, a movie, or tracks, even where it keeps the first part's
+  own name.
 - Move, Trash, Add, and their kin are declared by the task as `OutputKind` outputs, because the
   destination is something the task knows. A declared Move or Add path missing from disk fails
   the item.
@@ -699,7 +718,7 @@ and the development machine never opens a guest's database.
    own error. A cell whose condition breaks the transfer and that ends with errors must leave
    the source whole, at its path or in the trash, at its original size.
 2. No staging residue. A file anywhere under the library root whose name ends in eight hex
-   characters, with or without an extension after them, fails the cell, and so does a `.tmp/`
+   characters, with or without an extension and the `.tabularr-part` ending after them, fails the cell, and so does a `.tmp/`
    that holds anything but its `.ignore` file. A `.tmp/` that holds only that file is reported as
    `residue=empty-.tmp` and passes.
 3. The identity chain is unchanged. The counts of `media_titles`, `media_volumes`,

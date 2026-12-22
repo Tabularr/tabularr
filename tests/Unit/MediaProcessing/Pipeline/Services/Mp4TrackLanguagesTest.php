@@ -70,8 +70,7 @@ final class Mp4TrackLanguagesTest extends TestCase
      * A copy into a MOV sets each language by the code of QuickTime's own table, because FFmpeg's
      * MOV muxer writes any other code as no language. A MOV that another program wrote can hold
      * `deu`, which FFmpeg reads as it is, so a track the copy leaves as it is keeps German as `ger`.
-     * A code the table already holds needs nothing, and a language the table does not hold has no
-     * code to set.
+     * A code the table already holds needs nothing.
      */
     public function testACopyIntoAMovSetsEachLanguageByTheCodeOfQuickTimesTable(): void
     {
@@ -81,8 +80,7 @@ final class Mp4TrackLanguagesTest extends TestCase
             ['index' => 1, 'codec_type' => 'audio', 'tags' => ['language' => 'deu']],
             ['index' => 2, 'codec_type' => 'audio', 'tags' => ['language' => 'ger']],
             ['index' => 3, 'codec_type' => 'audio', 'tags' => ['language' => 'zho']],
-            ['index' => 4, 'codec_type' => 'audio', 'tags' => ['language' => 'fil']],
-            ['index' => 5, 'codec_type' => 'subtitle', 'tags' => ['language' => 'eng']],
+            ['index' => 4, 'codec_type' => 'subtitle', 'tags' => ['language' => 'eng']],
         ]));
         $command = CommandLine::create('ffmpeg')->with('-i', '/media/a.mov', '-map', '0', 'out.mov');
 
@@ -93,6 +91,35 @@ final class Mp4TrackLanguagesTest extends TestCase
             ['ffmpeg', '-i', '/media/a.mov', '-metadata:s:1', 'language=ger', '-metadata:s:3', 'language=chi', '-map', '0', 'out.mov'],
             $prepared->getValue()->argv(),
         );
+    }
+
+    /**
+     * A language QuickTime's table does not hold has no code a MOV keeps, and FFmpeg would write
+     * the track with no language, so a copy into a MOV that keeps such a track refuses, naming the
+     * language, with a reason the batch reads to skip the file. A track the copy leaves out, or
+     * whose language the command sets itself, loses nothing.
+     */
+    #[TestWith(['fil', 'the language code "fil"'])]
+    #[TestWith(['zul', 'the language Zulu'])]
+    public function testACopyIntoAMovThatWouldLoseALanguageRefuses(string $code, string $named): void
+    {
+        $probe = self::createStub(FfprobeClient::class);
+        $probe->method('streamData')->willReturn(Result::successWithArray([
+            ['index' => 0, 'codec_type' => 'video', 'tags' => ['language' => 'und']],
+            ['index' => 1, 'codec_type' => 'audio', 'tags' => ['language' => 'eng']],
+            ['index' => 2, 'codec_type' => 'audio', 'tags' => ['language' => $code]],
+        ]));
+        $languages = new Mp4TrackLanguages(new LanguageUtils(), $probe);
+        $copy = static fn(string ...$arguments): Result => $languages->prepare(CommandLine::create('ffmpeg')->with('-i', '/media/a.mov', ...$arguments)->with('out.mov'), '/media/a.mov', 'mov');
+
+        $refused = $copy('-map', '0');
+        self::assertSame(
+            [true, 'A MOV file cannot hold ' . $named . '. Convert this video to MKV first', \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld],
+            [$refused->isFailure(), $refused->getMessage(), $refused->getFailureReason()],
+        );
+        self::assertTrue($copy('-map', '0', '-map', '-0:a:1')->isSuccess(), 'A copy that leaves the track out loses nothing.');
+        self::assertTrue($copy('-map', '0', '-metadata:s:2', 'language=eng')->isSuccess(), 'A copy that sets the track\'s language loses nothing.');
+        self::assertTrue($languages->prepare(CommandLine::create('ffmpeg')->with('-i', '/media/a.mov', '-map', '0', 'out.mkv'), '/media/a.mov', 'mkv')->isSuccess(), 'An MKV holds every language.');
     }
 
     public function testAProbeThatFailsStopsTheCopy(): void

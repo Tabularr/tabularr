@@ -18,7 +18,7 @@
 # root and could replace any folder there with a link, because root writes nothing below the data
 # root. When the account is gone, it deletes as the user and group that own the data root, so root
 # still writes nothing below it. Root then deletes the data root once it is empty, and the copy of this
-# script. On a Mac the data root belongs to the person, who runs it without sudo.
+# script once the data root is gone, so the command runs again while anything is left. On a Mac the data root belongs to the person, who runs it without sudo.
 #
 # It runs with the bash 3.2 that macOS ships, so it uses no associative array, and an array that may be
 # empty is expanded as ${name[@]+"${name[@]}"}, because bash before 4.4 calls an empty array unbound.
@@ -37,7 +37,7 @@ else
 fi
 DATA_ROOT=${DATA_ROOT%/}
 ACCOUNT=tabularr
-# Where the packages copy this script, which it deletes once it ran from there.
+# Where the packages copy this script, which it deletes once the data root is gone.
 REMOVED_COPY=/var/lib/tabularr-removed/delete-data-root.sh
 # This script by its whole path, because the run as the account starts it again from the folder /.
 SCRIPT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}
@@ -83,7 +83,7 @@ kind_files() {
     'turns') REPLY='([A-Za-z0-9-]+\.turn)' ;;
     'startup') REPLY='((startup-issue\.txt|served)(\.[0-9]+\.tmp)?)' ;;
     'receivedfiles') REPLY='([0-9a-f]{32}\.json)' ;;
-    'uploads') REPLY='(upload-[0-9a-f]{32}-[0-9]+\.upload(\.complete)?|\.ignore)' ;;
+    'uploads') REPLY='((\.)?upload-[0-9a-f]{32}-[0-9]+(\.upload|\.tabularr-part)(\.complete)?|\.ignore)' ;;
     'texts') REPLY='(\.queue-lock|\.worker-[0-9]+\.lock|\.worker-[0-9]+\.reserved)' ;;
     'text') REPLY='(\.lock|[A-Za-z0-9._-]+\.(json|srt|ass|ssa|vtt|sup|sub|idx|txt)(\.styling)?(\.[0-9a-f]+\.tmp)?)' ;;
     'updates') REPLY='(Tabularr-[A-Za-z0-9._-]+(-setup\.exe|\.dmg)(\.part)?|setup\.log|update-app\.log|update-app\.run|setup-outcome-[A-Za-z0-9._-]+\.txt(\.new)?|root-update-request)' ;;
@@ -468,6 +468,16 @@ delete_contents() {
     return 0
 }
 
+# Deletes the copy the packages left, and its folder, once the data root is gone, when root runs it
+# from there. The copy stays while the data root is still there, so the command the removal printed
+# runs again, as after a person moved their own files out of the data root, and deletes what is left.
+remove_copy() {
+    if [[ $(id -u) == 0 && $SCRIPT == "$REMOVED_COPY" && ! -e $DATA_ROOT && ! -L $DATA_ROOT ]]; then
+        rm -f -- "$REMOVED_COPY"
+        rmdir -- "${REMOVED_COPY%/*}" 2>/dev/null
+    fi
+}
+
 # The user and the group that own a path, as two numbers.
 owner_of() {
     local mode links user group rest
@@ -487,6 +497,7 @@ if [[ -L $DATA_ROOT ]]; then
 fi
 if [[ ! -e $DATA_ROOT ]]; then
     echo "$DATA_ROOT does not exist, so there is nothing to delete."
+    remove_copy
     exit 0
 fi
 if [[ ! -d $DATA_ROOT ]]; then
@@ -538,11 +549,7 @@ if [[ -z $left_text ]] && ! rmdir -- "$DATA_ROOT" 2>/dev/null; then
     left_text="    $REPLY (it could not be deleted)$NEWLINE"
 fi
 
-# The copy the packages left goes once it ran, and so does its folder.
-if [[ $(id -u) == 0 && $SCRIPT == "$REMOVED_COPY" ]]; then
-    rm -f -- "$REMOVED_COPY"
-    rmdir -- "${REMOVED_COPY%/*}" 2>/dev/null
-fi
+remove_copy
 
 if [[ -z $left_text ]]; then
     echo "Tabularr's data in $DATA_ROOT was deleted."

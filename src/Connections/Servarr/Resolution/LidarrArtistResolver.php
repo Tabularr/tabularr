@@ -1136,9 +1136,9 @@ class LidarrArtistResolver
         }
 
         $this->logger->debug(sprintf(
-            'Probing %s for their real file locations '
+            '%s'
             . '(%s; %d probed this TTL, %s).',
-            CountFormatter::withNoun(count($toProbe), 'Lidarr artist', 'Lidarr artists'),
+            self::probingLine(count($toProbe)),
             CountFormatter::withNoun(count($candidates), 'candidate', 'candidates'),
             $recentlyProbedCount,
             $bypassCache ? 'queued last' : 'skipped',
@@ -1230,5 +1230,11 @@ class LidarrArtistResolver
     private function pruneCutoff(): string
     {
         return DbClock::fromTimestamp(time() - (SettingsRegistry::MEDIAMANAGER_ARTIST_FOLDER_TTL_DAYS * 2 * 86400));
+    }
+
+    /** The opening of the line of the Lidarr artists probed for where their files really are. */
+    private static function probingLine(int $artists): string
+    {
+        return 'Probing ' . CountFormatter::withNoun($artists, 'Lidarr artist', 'Lidarr artists') . ' for ' . CountFormatter::noun($artists, 'its', 'their') . ' real file locations ';
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Naming;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Utils\PathNormalizer;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleInventory;
@@ -105,7 +106,7 @@ final readonly class NameAndLanguagePreview
     {
         $now = self::stateOf($source);
         $after = self::applied($now, $change);
-        $mp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, pathinfo($source->path, PATHINFO_EXTENSION));
+        $mp4 = VideoContainers::has(VideoContainers::MP4_FAMILY, TempDirectoryNames::extensionOf($source->path));
         $dropped = $mp4 && $change->original === SubtitleFlagChoice::On ? [SubtitleDroppedProperty::Original] : [];
 
         return new SubtitleNameOutcome($source->key(), $change, false, $now, $after, '', '', !$now->equals($after), false, '', $dropped);

@@ -64,6 +64,20 @@ final class TaskMonitorFilesViewTest extends TestCase
         self::assertMatchesRegularExpression('/id="task-monitor-state"[^>]*hidden/', $this->render($this->createJob(scopeFileCount: 1, total: 1, evaluated: 1)));
     }
 
+    /**
+     * A canceled run whose task ended it with a line of its own says that line, such as what a
+     * restore wrote, and one the worker or a forced cancel ended says that it stopped.
+     */
+    public function testACanceledRunSaysTheLineItsTaskEndedItWith(): void
+    {
+        $line = 'Canceled after 4 marks were written. 4 were not seen on the server yet.';
+        $own = self::assertSucceeded(TaskJob::fromRow(['id' => 44, 'task_key' => 'watch-restore', 'status' => 'canceled', 'error_message' => $line, 'latest_log_line' => $line]));
+        $worker = self::assertSucceeded(TaskJob::fromRow(['id' => 45, 'task_key' => 'watch-restore', 'status' => 'canceled', 'error_message' => 'Canceled by user.', 'latest_log_line' => 'The task is canceled by the user.']));
+
+        self::assertStringContainsString('<strong>Task canceled</strong> Canceled after 4&nbsp;marks were written. 4&nbsp;were not seen on the server yet.', $this->render($own));
+        self::assertStringContainsString('<strong>Task canceled</strong> The task stopped before it could finish.', $this->render($worker));
+    }
+
     public function testAQueuedNoticeKeepsTheInfoIcon(): void
     {
         $html = $this->render($this->createJob(scopeFileCount: 0, total: 0, status: 'queued'));
@@ -249,7 +263,8 @@ final class TaskMonitorFilesViewTest extends TestCase
         $counts = ['all' => 5, 'changed' => 1, 'unchanged' => 3, 'skipped' => 1, 'failed' => 0];
         $note = 'The list of skipped and unchanged files was cleared 30 days after this task finished. The files themselves were not touched.';
 
-        foreach ([TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Skipped] as $tab) {
+        // A Finder's related files are kept in the unchanged state, so the prune clears them too.
+        foreach ([TaskMonitorTab::All, TaskMonitorTab::Unchanged, TaskMonitorTab::Related, TaskMonitorTab::Skipped] as $tab) {
             $html = $this->render($job, tabCounts: $counts, tab: $tab, noopsClearedDays: 30);
             self::assertStringContainsString($note, $html, $tab->value);
             self::assertStringContainsString('Skipped and unchanged files cleared', $html, 'An empty page says it as its empty state.');

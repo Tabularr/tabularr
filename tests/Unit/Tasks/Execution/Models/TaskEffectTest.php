@@ -21,6 +21,8 @@ final class TaskEffectTest extends TestCase
         yield 'writing nothing reports only' => [['writesFiles' => false, 'mutatesFiles' => false], TaskEffect::ReportOnly];
         yield 'a connected app change writes no file' => [['writesFiles' => false, 'mutatesFiles' => false, 'changesConnectedApps' => true], TaskEffect::ConnectedApps];
         yield 'a new file beside the original adds files' => [['mutatesFiles' => false], TaskEffect::AddsFiles];
+        yield 'deleting files Tabularr wrote removes files' => [['mutatesFiles' => false, 'deletesWrittenFiles' => true], TaskEffect::RemovesFiles];
+        yield 'deleting files Tabularr wrote outranks adding files' => [['deletesWrittenFiles' => true, 'mutatesFiles' => false, 'writesFiles' => true], TaskEffect::RemovesFiles];
         yield 'a rename' => [['renamesOnly' => true], TaskEffect::Renames];
         yield 'a rename outranks an in-place edit' => [['renamesOnly' => true, 'keepsNoCopy' => true], TaskEffect::Renames];
         yield 'an edit with no copy and no undo' => [['keepsNoCopy' => true], TaskEffect::Irreversible];
@@ -86,6 +88,7 @@ final class TaskEffectTest extends TestCase
             fileHistoryRestores: $flag('fileHistoryRestores'),
             renamesOnly: $flag('renamesOnly'),
             changesConnectedApps: $flag('changesConnectedApps'),
+            deletesWrittenFiles: $flag('deletesWrittenFiles'),
             experimental: (string) ($declared['experimental'] ?? ''),
         );
     }

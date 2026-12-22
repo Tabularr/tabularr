@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Pipeline\Processors;
 use App\Config\SettingsRegistry;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\ProducedFile;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -229,7 +230,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track title update failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track title update failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -290,7 +291,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track language update failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track language update failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -335,8 +336,8 @@ class FfmpegProcessor implements RemuxProcessorInterface
             return Result::noOp('No track edits requested.', LogLevel::Debug);
         }
 
-        // The command below carries no `-f`, so ffmpeg chooses the muxer from the output
-        // filename. The temp name therefore ends in the real extension.
+        // The command below carries no `-f`, so the muxer is the one the output's own extension
+        // names, which ToolOutputFormats states, because the temp name ends in the waiting ending.
         $tempResult = $this->claimTempFile($taskRunFile, null);
         if ($tempResult->isFailure()) {
             return $tempResult;
@@ -365,7 +366,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Track edit failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Track edit failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -496,7 +497,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('AAC 6-channel layout fix failed: ' . $execResult->getMessage());
+            return Result::commandFailure('AAC 6-channel layout fix failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
         if ($unread !== null) {
@@ -807,7 +808,7 @@ class FfmpegProcessor implements RemuxProcessorInterface
             if ($interrupted) {
                 $this->cleanup();
             }
-            return Result::commandFailure('Trimming failed: ' . $execResult->getMessage());
+            return Result::commandFailure('Trimming failed: ' . $execResult->getMessage())->withCause($execResult);
         }
         $unread = $this->unreadSource();
 
@@ -1032,12 +1033,12 @@ class FfmpegProcessor implements RemuxProcessorInterface
             return strtolower($targetContainer);
         }
 
-        return strtolower((string) pathinfo($this->tempFile, PATHINFO_EXTENSION));
+        return strtolower((string) TempDirectoryNames::extensionOf($this->tempFile));
     }
 
     private function tempExtension(): string
     {
-        return strtolower((string) pathinfo($this->tempFile, PATHINFO_EXTENSION));
+        return strtolower((string) TempDirectoryNames::extensionOf($this->tempFile));
     }
 
     private function isMp4FamilyContainer(string $container): bool

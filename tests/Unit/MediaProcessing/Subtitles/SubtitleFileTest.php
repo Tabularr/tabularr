@@ -50,6 +50,16 @@ final class SubtitleFileTest extends TestCase
         $this->assertSame('ass', $file->getExtension());
     }
 
+    /** A subtitle file that waits for its place is of the format its name gives before the waiting ending. */
+    public function testAWaitingFileIsOfTheFormatBeforeItsEnding(): void
+    {
+        $file = new SubtitleFile('/media/subs/.tmp/.received-1.ASS.tabularr-part', new SubtitleCleanerFileData());
+
+        $this->assertSame('ass', $file->getExtension());
+        $this->assertSame('.received-1', $file->getFileName());
+        $this->assertSame('.received-1.ASS.tabularr-part', $file->getBaseName());
+    }
+
     // -------------------------------------------------------------------------
     // Path edge cases (same bug class as TaskRunFile. Now fixed)
     // -------------------------------------------------------------------------

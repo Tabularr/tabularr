@@ -143,7 +143,7 @@ final class TrackRecipeV2Compiler
         $written = array_map(static fn(TrackCompiledStream $track): array => [
             'kind' => $track->source->streamKind->value,
             'language' => $track->language === $track->source->language ? '' : $track->languageTag(),
-            'flags' => array_map(static fn(string $flag): ?bool => ($track->flags[$flag] ?? TrackFlagEdit::Leave)->value(), array_combine(array_keys(MovTrackLimits::FLAGS), array_keys(MovTrackLimits::FLAGS))),
+            'flags' => array_map(static fn(string $flag): ?bool => ($track->flags[$flag] ?? TrackFlagEdit::Leave)->value(), array_combine(MovTrackLimits::projectedFlags(), MovTrackLimits::projectedFlags())),
         ], array_values(array_filter($ordered, static fn(TrackCompiledStream $track): bool => !$track->removed)));
         $unheld = MovTrackLimits::unheld($snapshot->container, $written);
         if ($unheld !== null) {

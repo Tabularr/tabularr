@@ -226,6 +226,7 @@ final class FindVideoStartOffsetsTest extends TestCase
         self::assertSame([$matched, false, false], [$outcome->matched, $outcome->changed, $outcome->wouldChange]);
         self::assertNotNull($outcome->report);
         self::assertSame($summary, $outcome->report->summary);
+        self::assertSame([], array_values(array_filter(array_column($outcome->report->details, 'text'), static fn(mixed $text): bool => str_starts_with((string) $text, 'Minimum start offset'))), 'The summary says the minimum.');
         $actual = [];
         foreach ($outcome->report->details as $detail) {
             if ($detail->kind === FileReportDetail::TAGS) {

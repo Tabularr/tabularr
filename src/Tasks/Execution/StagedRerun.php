@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Execution;
 
 use App\Core\Files\FileTypeService;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -244,7 +245,7 @@ class StagedRerun
             $paths[$row->sourcePath] = true;
             foreach ($row->files as $file) {
                 if ($file->role === StagedFileRole::Archive && $file->tempPath !== $row->sourcePath
-                    && FileTypeService::isPrimaryMediaExtension(pathinfo($file->tempPath, PATHINFO_EXTENSION))) {
+                    && FileTypeService::isPrimaryMediaExtension(TempDirectoryNames::extensionOf($file->tempPath))) {
                     $partPaths[$file->tempPath] = true;
                 }
             }

@@ -1,7 +1,7 @@
 /**
- * The Delete dialog's own behavior: the Files, Folders and Titles switch, the removal
- * from Sonarr, Radarr or Lidarr held behind Confirm Removal, and Dry Run, which turns every
- * button into one that starts a dry run.
+ * The Delete dialog's own behavior: the Files, Folders and Titles switch, and the removal from
+ * Sonarr, Radarr or Lidarr held behind Confirm Removal. Each mode's Dry Run button posts
+ * `dry_run` itself, so it needs nothing here but the mode it follows.
  *
  * The server renders every mode, each in a fieldset, and this shows one and disables the
  * others, so a post carries the active mode's options alone. partials/ctx-dialog-trash.php
@@ -62,8 +62,9 @@ export function applyTrashMode(form, mode) {
 }
 
 /**
- * Sets the Titles button from the removal boxes: its label, its danger style, and whether
- * it can submit before Confirm Removal is checked.
+ * Sets the Titles buttons from the removal boxes: the label of the button that deletes, and
+ * whether it and the Dry Run button beside it can submit before Confirm Removal is checked,
+ * because the server refuses a removal that is not confirmed, a dry run's too.
  *
  * @param {Element} form
  */
@@ -76,39 +77,12 @@ function syncTitlesSubmit(form) {
     const confirm = form.querySelector("input[data-trash-confirm]");
     const removing = removal instanceof HTMLInputElement && !removal.disabled && removal.checked;
     const confirmed = removing && confirm instanceof HTMLInputElement && confirm.checked;
-    submit.textContent = dryRunOn(form) ? DRY_RUN_LABEL : String(removing ? submit.dataset.labelRemoval : submit.dataset.labelPlain);
+    submit.textContent = String(removing ? submit.dataset.labelRemoval : submit.dataset.labelPlain);
     submit.disabled = removing && !confirmed;
-}
-
-/** What every button of the dialog says while Dry Run is on. */
-const DRY_RUN_LABEL = "Dry Run";
-
-/** @param {Element} form @returns {boolean} whether Dry Run is checked */
-function dryRunOn(form) {
-    const box = form.querySelector("input[data-trash-dry-run]");
-    return box instanceof HTMLInputElement && box.checked;
-}
-
-/**
- * Sets every button from Dry Run: while it is on, each says Dry Run in the primary style, because
- * it moves nothing, and otherwise each names what it trashes or deletes in the danger style.
- *
- * @param {Element} form
- */
-export function syncTrashDryRun(form) {
-    const dry = dryRunOn(form);
-    form.querySelectorAll("button[type=\"submit\"][data-trash-mode-for]").forEach((button) => {
-        button.classList.toggle("btn--primary", dry);
-        button.classList.toggle("btn--danger", !dry);
-        const own = /** @type {HTMLElement} */ (button);
-        if (own.matches("[data-trash-titles-submit]")) {
-            return;
-        }
-        // A button drawn without its own label keeps the one it was drawn with.
-        own.dataset.labelPlain ??= String(own.textContent);
-        own.textContent = dry ? DRY_RUN_LABEL : own.dataset.labelPlain;
-    });
-    syncTitlesSubmit(form);
+    const dryRun = form.querySelector("button[data-trash-titles-dry-run]");
+    if (dryRun instanceof HTMLButtonElement) {
+        dryRun.disabled = submit.disabled;
+    }
 }
 
 /**
@@ -279,7 +253,7 @@ function restoreState(form, dialog, kept) {
     if (titlesHash === kept.titlesHash) {
         boxes.filter((box) => box.matches("[data-trash-confirm]")).forEach(restore);
     }
-    syncTrashDryRun(form);
+    syncTitlesSubmit(form);
     form.querySelectorAll("details").forEach((details, index) => {
         if (index < kept.open.length) {
             /** @type {HTMLDetailsElement} */ (details).open = kept.open[index];
@@ -317,12 +291,6 @@ registerActions({
     "trash.removal": (element) => {
         if (element instanceof HTMLInputElement) {
             onRemovalChange(element);
-        }
-    },
-    "trash.dry-run": (element) => {
-        const form = element.closest("[data-trash-dialog]");
-        if (form) {
-            syncTrashDryRun(form);
         }
     },
     "trash.confirm-removal": (element) => {

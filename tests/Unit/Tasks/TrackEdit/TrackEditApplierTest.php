@@ -657,11 +657,45 @@ final class TrackEditApplierTest extends TestCase
         $entry = new TrackEditEntry(1, 'movie.mp4', 'mkv', [
             $this->spec(0, StreamKind::Video), $this->spec(1, StreamKind::Audio, ['default' => false]),
         ], PlanSource::of($this->sourceRecord()));
-        $result = $applier->apply($item, $entry, $this->sourceRecord(), false);
+        $result = $applier->apply($item, $entry, $this->sourceRecord(), false, offersConversion: true);
         self::assertTrue($result->isSuccess());
         self::assertSame(\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, $result->getValue());
         self::assertStringContainsString('Convert Unsupported Videos to MKV', $result->getMessage());
         $this->assertNormalResult($result, NameMark::fromStars('An MP4 cannot hold this edit, because it needs a *Default* audio track. Turn on *Convert Unsupported Videos to MKV* to edit it.'));
+    }
+
+    /**
+     * A task without Convert Unsupported Videos to MKV, such as Mark Commentary Tracks, says why it
+     * skips in its own words, so the applier's sentence that names the option goes to the debug
+     * level there, for an MP4 that would lose its Default track and a MOV that cannot hold a flag.
+     */
+    public function testARefusalThatNamesTheConvertOptionIsDebugForATaskWithoutIt(): void
+    {
+        $applier = new TrackEditApplier(
+            self::createStub(MkvPropEditProcessor::class),
+            self::createStub(MkvMergeProcessor::class),
+            self::createStub(FfmpegProcessor::class),
+            self::createStub(LoggerInterface::class),
+            self::createStub(ResultHandler::class),
+            self::trackRecorder(),
+            new TrackLanguageNormalizer(new LanguageUtils()),
+            new TrackSourceMatcher(new TrackLanguageNormalizer(new LanguageUtils())),
+        );
+        $levels = [];
+        foreach (['mp4' => ['default' => false], 'mov' => ['commentary' => true]] as $extension => $flags) {
+            $item = self::createStub(TaskRunFile::class);
+            $item->method('getExtension')->willReturn($extension);
+            $entry = new TrackEditEntry(1, 'movie.' . $extension, $extension, [
+                $this->spec(0, StreamKind::Video), $this->spec(1, StreamKind::Audio, $flags),
+            ], PlanSource::of($this->sourceRecord()));
+            $result = $applier->apply($item, $entry, $this->sourceRecord(), false);
+            $levels[$extension] = [$result->getValue(), $result->getLogLevel()];
+        }
+
+        self::assertSame([
+            'mp4' => [\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, \App\Core\Models\LogLevel::Debug],
+            'mov' => [\App\Tasks\TrackEdit\TrackEditDisposition::Skipped, \App\Core\Models\LogLevel::Debug],
+        ], $levels);
     }
 
     public function testReorderedMp4PlanPassesDefaultsInOutputOrder(): void

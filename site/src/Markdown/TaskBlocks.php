@@ -35,6 +35,7 @@ final readonly class TaskBlocks
         'Renames'        => 'It renames files or folders and leaves what is in them alone.',
         'Modifies'       => 'It changes the files you give it and keeps a way back: the original goes to the trash, the run can be undone, or Restore in File History writes its edits back.',
         'Adds files'     => 'It adds new files and never changes the ones it reads.',
+        'Removes files'  => 'It deletes files that Tabularr wrote and leaves your videos as they are.',
         'Connected apps' => 'It works on %s and changes none of your files.',
         'Library data'   => 'It updates what Tabularr knows of your library and changes none of your files.',
         "Tabularr's files" => "It works on Tabularr's own files, such as its backups, and changes none of your media files.",

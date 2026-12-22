@@ -363,6 +363,13 @@ to Failed with the reason.
 | `Tasks\Facts\VideoPictures` | The picture a person watches in a file: its main video stream, its resolution, its dynamic range, and their search conditions. |
 | `Tasks\Logging\BatchLogPresenter` | The task log's title, season, and file headers. |
 
+The path `OutputTempPathProvider` gives an output ends in `.tabularr-part` after the output's own
+extension, such as `.Movie.a1b2c3d4.mkv.tabularr-part`, so no media server reads the file while it
+waits. A command a script runs through `CommandRunner` has the format of each output FFmpeg and
+mkvmerge write under such a path stated for it, so a script hands them the path as it is. A script
+that starts FFmpeg in another way names the format itself, such as `-f matroska`, because FFmpeg
+chooses it by the last extension.
+
 `FileTransfer` stays out, because a script installs its output through `FileInstaller`, and
 moving a library file is the plan-driven tasks' work. The repository folders that hold to the
 same set, `examples/script-tasks` and `src/Tasks/User/Find`, are listed on

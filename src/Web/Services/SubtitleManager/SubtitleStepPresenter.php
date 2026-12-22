@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogText;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -312,7 +313,7 @@ final readonly class SubtitleStepPresenter
         }
         $flagOnly = $outcome->now->hearingImpaired === $outcome->after->hearingImpaired
             && $outcome->now->hearingImpairedFlag !== $outcome->after->hearingImpairedFlag;
-        $lead = strtolower(pathinfo($source->path, PATHINFO_EXTENSION)) === 'mkv'
+        $lead = strtolower(TempDirectoryNames::extensionOf($source->path)) === 'mkv'
             ? 'Written into the video\'s header. The video is not re-encoded.'
             : 'The video is copied with the new properties, and the old video moves to the trash. It is not re-encoded.';
 

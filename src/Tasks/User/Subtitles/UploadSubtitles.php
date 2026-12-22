@@ -218,7 +218,7 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
         return Result::successWithObject((new ProcessOutcomeBuilder())
             ->markChanged()
             ->withOutput(new OutputFile($path, OutputKind::AddIndependent))
-            ->report($this->installedReports[PathNormalizer::onDiskKey($path)] ?? FileReport::summary('Uploaded ' . basename($path)))
+            ->report($this->installedReports[PathNormalizer::onDiskKey($path)] ?? FileReport::summary('Uploaded'))
             ->build());
     }
 
@@ -425,9 +425,10 @@ class UploadSubtitles extends AbstractBatchProcessor implements ProvidesOwnFiles
                 $this->unlistedReplaced[PathNormalizer::onDiskKey($target)] = $trashPath;
             }
             $this->staging->discard($received);
-            $report = FileReport::summary('Uploaded ' . basename($target));
+            // The row names the file, so the report says only what happened to it.
+            $report = FileReport::summary('Uploaded');
             if ($replacing) {
-                $report = $report->withDetail(FileReportDetail::text('Replaced ' . basename($target)));
+                $report = $report->withDetail(FileReportDetail::text('Replaced the file that was there'));
             } elseif (!PathNormalizer::equalsOnDisk($target, $entry->targetPath())) {
                 $report = $report->withDetail(FileReportDetail::text('Kept both'));
             }

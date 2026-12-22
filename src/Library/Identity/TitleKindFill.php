@@ -89,7 +89,7 @@ class TitleKindFill
             }
         }
         if ($filled !== []) {
-            $this->logger->info(sprintf('%s without a kind took the type of their path, so they are matched now.', CountFormatter::withNoun(count($filled), 'title', 'titles')), LogCategory::forClass(self::class));
+            $this->logger->info(self::filledLine(count($filled)), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($filled, 'Titles without a kind filled.', LogLevel::Debug);
@@ -141,5 +141,11 @@ class TitleKindFill
         $kind = $this->libraryRegistry->getMediaKindForPath($folder);
 
         return $kind === MediaKind::Movie || $kind === MediaKind::Series;
+    }
+
+    /** The line of the titles without a kind that took the type of their path. */
+    private static function filledLine(int $titles): string
+    {
+        return sprintf('%s without a kind took the type of %s, so %s matched now.', CountFormatter::withNoun($titles, 'title', 'titles'), CountFormatter::noun($titles, 'its path', 'their paths'), CountFormatter::noun($titles, 'it is', 'they are'));
     }
 }

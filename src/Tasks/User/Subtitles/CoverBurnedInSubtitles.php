@@ -425,9 +425,6 @@ final class CoverBurnedInSubtitles extends AbstractBatchProcessor implements Tas
     private function report(int $events, array $bridgedIndexes, bool $replaced, bool $dryRun): FileReport
     {
         $report = FileReport::summary(($dryRun ? 'Would cover ' : 'Covered ') . CountFormatter::withNoun($events, 'cue', 'cues'));
-        if ($bridgedIndexes !== []) {
-            $report = $report->withDetail(FileReportDetail::text('Closed ' . CountFormatter::withNoun(count($bridgedIndexes), 'gap', 'gaps')));
-        }
 
         return $replaced ? $report->withDetail(FileReportDetail::text($dryRun ? 'Would replace the earlier cover' : 'Replaced the earlier cover')) : $report;
     }

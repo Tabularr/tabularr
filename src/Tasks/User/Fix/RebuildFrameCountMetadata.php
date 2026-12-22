@@ -13,7 +13,6 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
-use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\MediaInfo\DetailedMediaInfoField;
@@ -27,7 +26,6 @@ use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
-use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ItemResult;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
@@ -218,7 +216,7 @@ class RebuildFrameCountMetadata extends AbstractBatchProcessor implements UsesDe
             (new ProcessOutcomeBuilder())
                 ->markChanged()
                 ->markNeedsUpdate()
-                ->report(FileReport::summary('Rebuilt the frame count')->withDetail(FileReportDetail::text(CountFormatter::withNoun($mediainfoResult->getValue()->general->frameCount ?? 0, 'frame', 'frames'))))
+                ->report(FileReport::summary('Rebuilt the frame count'))
                 ->build(),
         );
     }

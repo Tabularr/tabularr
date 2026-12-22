@@ -400,8 +400,8 @@ final class UploadSubtitlesCoverageTest extends TestCase
         $this->receive('received.' . $extension);
         $this->entry['convert_to_srt'] = true;
         $this->plan();
-        $input = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.' . ($extension === 'ssa' ? 'ass' : $extension);
-        $output = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.srt';
+        $input = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.' . ($extension === 'ssa' ? 'ass' : $extension) . '.tabularr-part';
+        $output = dirname($this->video) . '/.tmp/.received-' . $this->received->id . '.srt.tabularr-part';
         $pipeline = $this->createMock(SubtitleConversionPipeline::class);
         $pipeline->expects(self::once())->method('convertSubtitle')
             ->with(self::callback(static fn(SubtitleFile $file): bool => PathNormalizer::normalize($file->getRealPath()) === $input))
@@ -517,9 +517,9 @@ final class UploadSubtitlesCoverageTest extends TestCase
     /** @return iterable<string, array{string, string, bool}> */
     public static function reportPaths(): iterable
     {
-        yield 'new' => ['new', 'Uploaded Episode.en.srt', false];
-        yield 'keep both' => ['keep-both', 'Uploaded Episode.1.en.srt', false];
-        yield 'replace' => ['replace', 'Uploaded Episode.en.srt', false];
+        yield 'new' => ['new', 'Uploaded', false];
+        yield 'keep both' => ['keep-both', 'Uploaded', false];
+        yield 'replace' => ['replace', 'Uploaded', false];
         yield 'missing entry' => ['missing', 'The upload has no entry for this file', true];
     }
 
@@ -584,7 +584,7 @@ final class UploadSubtitlesCoverageTest extends TestCase
         }
         self::assertSame($tags, $actual);
 
-        $detail = $path === 'replace' ? 'Replaced Episode.en.srt' : ($path === 'keep-both' ? 'Kept both' : null);
+        $detail = $path === 'replace' ? 'Replaced the file that was there' : ($path === 'keep-both' ? 'Kept both' : null);
         self::assertSame($detail, $outcome->report->details[0]->text ?? null);
         self::assertStringEqualsFile($source, self::CONTENTS);
     }

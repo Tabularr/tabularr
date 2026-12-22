@@ -167,12 +167,10 @@ class ServarrFilesClient extends AbstractServarrClient
         }
         $this->reportedFieldDrift[$signature] = true;
 
-        $this->logger->warning(sprintf(
-            'Unknown %s %s from %s: %s. The files are ingested with unmapped fields ignored. Add those fields to the type metadata to store them.',
+        $this->logger->warning(self::unknownFieldsLine(
             $context->getType(),
-            CountFormatter::noun(count($fields), 'file field', 'file fields'),
             $context->getBaseUrl(),
-            implode(', ', $fields),
+            $fields,
         ), LogCategory::forClass(self::class));
     }
 
@@ -198,5 +196,22 @@ class ServarrFilesClient extends AbstractServarrClient
     private function hydrateFile(ServarrContext $context, array $data): ServarrApiFile
     {
         return ServarrApiFile::fromApiData($data, $context->getIdField());
+    }
+
+    /**
+     * The warning of the file fields a Servarr app sent that the type metadata does not map.
+     *
+     * @param list<string> $fields
+     */
+    private static function unknownFieldsLine(string $type, string $baseUrl, array $fields): string
+    {
+        return sprintf(
+            'Unknown %s %s from %s: %s. The files are ingested with unmapped fields ignored. %s',
+            $type,
+            CountFormatter::noun(count($fields), 'file field', 'file fields'),
+            $baseUrl,
+            implode(', ', $fields),
+            CountFormatter::noun(count($fields), 'Add that field to the type metadata to store it.', 'Add those fields to the type metadata to store them.'),
+        );
     }
 }
