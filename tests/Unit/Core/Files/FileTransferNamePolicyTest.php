@@ -29,6 +29,7 @@ final class FileTransferNamePolicyTest extends TestCase
         'App\MediaProcessing\Pipeline\Services\FileInstaller::keepBeside' => 'The unique destination derives from the fitted new-version path.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller::renameInPlace' => 'planNewVersionPath fits the version name. An unchanged name stays unchanged.',
         'App\Tasks\Batch\Processors\StoppedSidecarMoves::transfer' => 'Makes the sidecar moves a task wrote down through SidecarFiles::writeDown, whose names the task fitted before the video moved.',
+        'App\Tasks\Batch\Processors\StoppedRunLists::finishCaseRenames' => 'Gives a file that a stopped case-only rename left at its temporary name the new name the run fitted, which differs from the old one only in letter case.',
         'App\Tasks\Staging\StagedOutputInstaller::placePart' => 'fitPartNames fits every part through LongNamePolicy before placement.',
         'App\MediaProcessing\Pipeline\Services\FileInstaller::placeJoined' => 'joinedPath fits the joined name through fitNewVersionPath before the joined file is placed.',
         'App\Tasks\User\Manage\CopyFiles::processItem' => 'FileOperationNamePlanner fits the destination. Folder names only receive the 255-byte check.',
