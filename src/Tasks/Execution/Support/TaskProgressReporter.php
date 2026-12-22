@@ -18,9 +18,9 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskRunSummary;
-use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
 
 class TaskProgressReporter
