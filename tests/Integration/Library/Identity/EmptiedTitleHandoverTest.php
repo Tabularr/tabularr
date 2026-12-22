@@ -27,6 +27,7 @@ use App\Library\Identity\TitleHandoverRepository;
 use App\Library\ValueObjects\TitleMetadata;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\MigrationStates;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\TitleTagStackFactory;
@@ -132,6 +133,23 @@ final class EmptiedTitleHandoverTest extends TestCase
 
         self::assertSame(["$connectionId:4242:user:Matched"], $this->column("SELECT connection_id || ':' || provider_id || ':' || match_kind || ':' || title FROM metadataprovider_titles WHERE media_title_id = $album"));
         self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM metadataprovider_titles WHERE media_title_id = $artist"));
+    }
+
+    /**
+     * A copied record takes whether the files fit its order from the emptied title's record, as the
+     * record held it before the episode map's counts had a table of their own, and the map counts the
+     * rest again for the new title, because it holds other files.
+     */
+    #[DataProvider('providers')]
+    public function testACopiedProviderRecordTakesWhetherItsFilesFitItsOrder(int $connectionId, string $service): void
+    {
+        [$artist, [$album], $moves] = $this->artistSplitIntoAlbums(albums: 1);
+        $this->providerRecord($artist, $connectionId, $service);
+        self::assertTrue($this->db()->exec(EpisodeMapRows::set(['episodes_fit' => 1, 'episodes_at_number' => 9, 'episode_map_key' => 'k'], "media_title_id = $artist")));
+
+        self::assertSucceeded($this->handOverRelinks($moves, self::SINCE));
+
+        self::assertSame(['1::'], $this->column('SELECT COALESCE(episodes_fit, \'\') || \':\' || COALESCE(episodes_at_number, \'\') || \':\' || COALESCE(episode_map_key, \'\') FROM ' . EpisodeMapRows::FROM . " WHERE media_title_id = $album"));
     }
 
     /**
