@@ -17,6 +17,7 @@ use App\Core\Database\Migration\Steps\V365FileFirstModifiedTimes;
 use App\Core\Database\Migration\Steps\V366OwedWorkFromRuntimeIndexes;
 use App\Core\Database\Migration\Steps\V370CastSourceChangesCounted;
 use App\Core\Database\Migration\Steps\V373EpisodeMapTitles;
+use App\Core\Database\Migration\Steps\V374SourceJudgmentTables;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
@@ -261,7 +262,7 @@ final class TableChangeCountsTest extends TestCase
         self::assertTrue($this->db->exec('DROP TABLE main.app_table_changes'));
         // V279 counts the moved title pairs, which a database of its day held and V331 drops.
         self::assertTrue($this->db->exec('CREATE TABLE main.media_title_move_pairs (id INTEGER PRIMARY KEY, media_title_id INTEGER NOT NULL, new_media_title_id INTEGER NOT NULL, found_at TEXT NOT NULL, kept_apart_at TEXT)'));
-        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes(), new V370CastSourceChangesCounted(), new V373EpisodeMapTitles()];
+        $steps = [new V279TableChangeCounts(), new V280FilterTableChangeCounts(), new V284FetchTimesCountedWhenSet(), new V286FileSignaturesCounted(), new V288LibrariesCounted(), new V320MediaServerLibraryOrdersCounted(), new V365FileFirstModifiedTimes(), new V366OwedWorkFromRuntimeIndexes(), new V370CastSourceChangesCounted(), new V373EpisodeMapTitles(), new V374SourceJudgmentTables()];
         $logger = self::createStub(LoggerInterface::class);
         self::assertSame(279, $steps[0]->targetVersion());
 
@@ -270,8 +271,9 @@ final class TableChangeCountsTest extends TestCase
         }
         $counts = $this->counts();
         // V284 names the provider rows' counted columns as they were until V373 took eight of them
-        // away, so a run of it after V373 names them again and moves the count, which no update does.
-        foreach (array_filter($steps, static fn(object $step): bool => !$step instanceof V284FetchTimesCountedWhenSet) as $step) {
+        // away, and V373 names them with `id_conflict`, which V374 took away, so a run of either after
+        // the step that took a column names it again and moves the count, which no update does.
+        foreach (array_filter($steps, static fn(object $step): bool => !$step instanceof V284FetchTimesCountedWhenSet && !$step instanceof V373EpisodeMapTitles) as $step) {
             self::assertTrue($step->apply($this->db, new SchemaDdlOperations($this->main, $logger), $logger)->isSuccess());
         }
 

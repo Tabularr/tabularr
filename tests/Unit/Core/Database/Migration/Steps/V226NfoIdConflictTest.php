@@ -20,7 +20,7 @@ final class V226NfoIdConflictTest extends LibraryMutationDatabaseTest
 
     public function testTheFlagIsThereAndEachTitleAnNfoFileSpeaksForOwesAMerge(): void
     {
-        $this->exec('ALTER TABLE nfo_titles DROP COLUMN id_conflict');
+        // A fresh database keeps no `nfo_titles.id_conflict`, which V374SourceJudgmentTables moved, so V226 meets none.
         $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES (1, '/m/Film', 'movie', 'n', 'n'), (2, '/m/Other', 'movie', 'n', 'n'), (3, '/m/None', 'movie', 'n', 'n')");
         $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, media_title_id, file_size, file_mtime, created_at, updated_at) VALUES
             (1, '/m/Film/movie.nfo', 'movie', 1, 1, 1, 'n', 'n'), (2, '/m/Film/Film.nfo', 'movie', 1, 1, 1, 'n', 'n'), (3, '/m/Other/movie.nfo', 'movie', 2, 1, 1, 'n', 'n'), (4, '/m/Nowhere/movie.nfo', 'movie', NULL, 1, 1, 'n', 'n'), (5, '/m/None/movie.nfo', 'movie', 3, 1, 1, 'n', 'n')");
