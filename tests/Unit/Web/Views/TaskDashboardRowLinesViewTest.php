@@ -41,7 +41,7 @@ final class TaskDashboardRowLinesViewTest extends TestCase
 
         $html = $this->render($job, TaskResultProfile::Mutation);
 
-        self::assertMatchesRegularExpression('~<div class="td-row-log"[^>]*>Canceled after 3 files were modified\.</div>~', $html);
+        self::assertMatchesRegularExpression('~<div class="td-row-log"[^>]*>Canceled after going through 40 files, and 3 files were modified\.</div>~', $html);
     }
 
     private function render(TaskJob $job, TaskResultProfile $profile = TaskResultProfile::Mutation): string
