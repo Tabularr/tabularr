@@ -1630,11 +1630,15 @@ class MediaColumnReferenceCatalog
     /**
      * The value of `$group.$field` from `$alias."<column>"`, its physical column quoted, and
      * read through {@see fieldValueSql()}. A title field in `media_title_details` takes that
-     * table's alias beside `$alias`, and a provider field in the episode map's row reads that row
-     * through {@see ProviderEpisodeMapFields}.
+     * table's alias beside `$alias`, a provider field in the episode map's row reads that row
+     * through {@see ProviderEpisodeMapFields}, and ID Conflict reads its table through
+     * {@see IdConflictFields}.
      */
     private static function qualifiedColumn(string $alias, string $group, string $field): string
     {
+        if (IdConflictFields::holds($group, $field)) {
+            return IdConflictFields::columnSql($alias, $group);
+        }
         if (ProviderEpisodeMapFields::holds($group, $field)) {
             return self::fieldValueSql($group, $field, ProviderEpisodeMapFields::columnSql($alias, self::physicalColumn($group, $field)));
         }

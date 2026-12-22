@@ -16,6 +16,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\Json;
 use App\Core\Utils\RowCast;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
+use App\MetadataProvider\Support\TitleIdConflicts;
 
 /**
  * The reads and writes that hand an emptied title's matches to the new titles that took its
@@ -205,7 +206,7 @@ class TitleHandoverRepository
      */
     public function carryProviderRecords(int $fromTitleId, int $toTitleId, string $now): Result
     {
-        $columns = 'connection_id, service, provider_id, match_kind, match_source, match_scheme, match_external_id, match_score, id_conflict,
+        $columns = 'connection_id, service, provider_id, match_kind, match_source, match_scheme, match_external_id, match_score,
                     title, original_title, year, release_date, original_language, original_language_code, origin_countries_json,
                     spoken_languages_json, status, duration, certification, genres_json, studio, rating_tmdb, tvdb_id, tmdb_id, imdb_id,
                     fetched_at, failed_at, failure, created_at, episode_order, episode_order_name, episode_order_request,
@@ -232,6 +233,22 @@ class TitleHandoverRepository
         if ($copied->isFailure()) {
             return $copied;
         }
+        $heldIds = Json::encodeValue(array_map(RowCast::int(...), $held->getValue())) ?? '[]';
+        // Whether the record's IDs conflict with the title's other sources goes with the copy.
+        /* sql-identifier: the table is a literal of TitleIdConflicts, and every value is bound */
+        $conflicts = $this->runner->execute(
+            'INSERT OR IGNORE INTO ' . TitleIdConflicts::TABLE . ' (media_title_id, connection_id)
+             SELECT :to, c.connection_id FROM ' . TitleIdConflicts::TABLE . ' c
+              WHERE c.media_title_id = :from AND c.connection_id <> ' . TitleIdConflicts::NFO_FILE . '
+                AND c.connection_id IN (SELECT connection_id FROM metadataprovider_titles WHERE media_title_id = :from)
+                AND c.connection_id NOT IN (SELECT value FROM json_each(:held))',
+            $bindings + [':held' => [$heldIds, SQLITE3_TEXT]],
+            'carryProviderRecords ID conflict',
+            LogCategory::forClass(self::class),
+        );
+        if ($conflicts->isFailure()) {
+            return $conflicts;
+        }
         // Whether the files fit the record's order goes with the copy, and the episode map counts the
         // rest again for the new title, because it holds other files.
         /* sql-identifier: the map's table is a literal of EpisodeMapTitles, and every value is bound */
@@ -242,7 +259,7 @@ class TitleHandoverRepository
                JOIN ' . EpisodeMapTitles::TABLE . ' m ON m.provider_title_id = f.id AND m.episodes_fit IS NOT NULL
                JOIN metadataprovider_titles t ON t.media_title_id = :to AND t.connection_id = f.connection_id
               WHERE f.media_title_id = :from AND f.connection_id NOT IN (SELECT value FROM json_each(:held))',
-            $bindings + [':held' => [Json::encodeValue(array_map(RowCast::int(...), $held->getValue())) ?? '[]', SQLITE3_TEXT]],
+            $bindings + [':held' => [$heldIds, SQLITE3_TEXT]],
             'carryProviderRecords episode fit',
             LogCategory::forClass(self::class),
         );

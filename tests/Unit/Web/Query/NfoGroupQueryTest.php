@@ -116,7 +116,7 @@ final class NfoGroupQueryTest extends LibraryMutationDatabaseTest
 
     public function testAnIdConflictIsAColumnAndAFilterOfTheTitle(): void
     {
-        $this->exec('UPDATE nfo_titles SET id_conflict = 1 WHERE media_title_id = 2');
+        $this->exec('INSERT INTO media_title_id_conflicts (media_title_id, connection_id) VALUES (2, 0)');
 
         self::assertSame([1 => [0], 2 => [0], 3 => [0], 4 => [0], 5 => [0], 21 => [1], 22 => [1], 31 => [null]], $this->project(['nfo_title.id_conflict']));
         foreach ([false, true] as $onePage) {

@@ -268,9 +268,11 @@ purge's database 900 Plex titles sit in two sections and 12,000 Plex files have 
 
 ## An item that repeats an NFO file
 
-A server that reads an NFO file Tabularr wrote sends Tabularr's own values back. `echoes_nfo` of
-`mediaserver_titles`, `mediaserver_volumes`, and `mediaserver_entries` marks such a row, and no value of
-it reaches the merge. The library walk stores whether a Jellyfin or Emby library reads NFO files in
+A server that reads an NFO file Tabularr wrote sends Tabularr's own values back. A row of
+`mediaserver_titles`, `mediaserver_volumes`, or `mediaserver_entries` that does is marked by its ID in
+`mediaserver_title_nfo_echoes`, `mediaserver_volume_nfo_echoes`, or `mediaserver_entry_nfo_echoes`, which
+is Tabularr's judgment of the row rather than what the server gave, and no value of a marked row reaches
+the merge. Each table hangs off its row with `ON DELETE CASCADE`. The library walk stores whether a Jellyfin or Emby library reads NFO files in
 `mediaserver_libraries.reads_nfo`. Of an album, only a server whose descriptor says `readsAlbumNfo` reads
 the file, which Jellyfin does and Emby and Plex do not. The same holds for a tag Fill Missing Tags added to an
 album's file, which `NfoFilledMask` masks on Jellyfin's album row alone. [NFO_FILES.md "The loop"](NFO_FILES.md#the-loop) has the rule.
@@ -281,7 +283,7 @@ Plex shows in a library whose agent holds Tabularr's metadata provider the text 
 that text read back is no source of Plex's own. The sync keeps the IDs of those libraries on the
 connection as `mediaserver.provider_agent_libraries`, and in them the merge reads none of the fields
 `MediaServerProviderEcho` lists from Plex's rows, while the row's IDs and ratings still count. The row
-itself stays, unlike an `echoes_nfo` row, because Plex Series or Plex Movie matched the item and its IDs
+itself stays, unlike a row that repeats an NFO file, because Plex Series or Plex Movie matched the item and its IDs
 are Plex's own. `TitleCastEcho` treats Plex's cast there as an echo too, and a read of Plex,
 Jellyfin, or Emby keeps a metadata provider's credits of a title whose every item of those servers
 is an echo, in such a library or read from an NFO file Tabularr wrote. Only the items of a
