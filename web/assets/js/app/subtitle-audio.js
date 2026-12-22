@@ -8,6 +8,9 @@
  * the dialog stays open, so moving between the video's subtitles and steps keeps it, and a new
  * dialog starts over. The menu names each track as the Media page's player does, and only a
  * video with more than one audio track draws it. A switch resumes where the video was playing.
+ *
+ * The menu stands on a row of its own below the video, outside the video's black box, in the colors
+ * of the page's theme and the size of the small buttons below it.
  */
 
 import {createComboBox} from "app/combobox";
@@ -96,7 +99,8 @@ export function startingAudio(videoId, tracks, language, fallback, listened = nu
 
 /**
  * Draws the menu into `bar` for a video with more than one audio track, starting on `selected`,
- * and hides the bar otherwise. A pick switches the player's audio and is kept for the video.
+ * and hides the bar otherwise. A pick switches the player's audio and is kept for the video. The
+ * tooltip shows a track's whole name where its label shortens the title or the closed menu cuts it.
  *
  * @param {HTMLElement} bar
  * @param {number} videoId
@@ -112,13 +116,19 @@ export function drawAudioMenu(bar, videoId, tracks, selected, player, onPick = (
         return;
     }
     bar.hidden = false;
-    bar.innerHTML = `<label class="sm-audio-label"><i class="${iconClasses("music")}" aria-hidden="true"></i> Audio:</label><div class="sm-audio-combo"></div>`;
+    bar.innerHTML = `<span class="sm-audio-label" aria-hidden="true"><i class="${iconClasses("music")}" aria-hidden="true"></i> Audio</span><div class="sm-audio-combo"></div>`;
     const container = /** @type {HTMLElement} */ (bar.querySelector(".sm-audio-combo"));
     createComboBox({
         container,
-        options: tracks.map((track) => ({value: String(track.index), label: previewTrackLabel(track, "audio")})),
+        options: tracks.map((track) => {
+            const label = previewTrackLabel(track, "audio");
+            const whole = previewTrackLabel(track, "audio", 1, true);
+            return {value: String(track.index), label, ...(whole === label ? {} : {title: whole})};
+        }),
         selectedValue: String(selected),
-        className: "sm-audio-combobox",
+        className: "combobox--xs",
+        ariaLabel: "Audio",
+        clippedTooltip: true,
         onChange: (/** @type {string} */ value) => {
             const index = Number(value);
             if (!Number.isFinite(index)) {
@@ -133,7 +143,7 @@ export function drawAudioMenu(bar, videoId, tracks, selected, player, onPick = (
 
 /**
  * The bar the menu is drawn in, made once a player host and kept after its player, so the
- * menu sits below the video.
+ * menu stands below the video and comes between the player and the buttons for the Tab key.
  *
  * @param {HTMLElement} host
  * @returns {HTMLElement}
