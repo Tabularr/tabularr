@@ -86,13 +86,14 @@ final class SelectionTrashController
             return Response::html(InlineStatus::error(ReaderMessage::of($description)));
         }
 
-        // Edit Options on a dry run opens the dialog on the run's choices, with Dry Run on.
+        // Edit Options on a dry run opens the dialog on the run's choices, and its Dry Run button starts the next one.
         return $this->render($request, $selection, $description->getValue(), '', $request->getBoolQuery('edit') ? self::editedChoices($request) : [], $titleLocked);
     }
 
     /**
      * The choices Edit Options opens the dialog with, which the dry run made, each read from the
-     * query, with Dry Run on and Confirm Removal off, so a removal asks to be confirmed again.
+     * query, with Confirm Removal off, so a removal asks to be confirmed again. The dialog keeps no
+     * Dry Run state, because its Dry Run button posts `dry_run` itself.
      *
      * @return array<string, bool>
      */
@@ -103,7 +104,7 @@ final class SelectionTrashController
             $choices[$name] = $request->getBoolQuery($name);
         }
 
-        return ['confirm_removal' => false, 'dry_run' => true] + $choices;
+        return ['confirm_removal' => false] + $choices;
     }
 
     /** POST /partials/ctx-dialog/trash */
