@@ -75,6 +75,8 @@ use App\Tasks\Execution\TaskRunOptions;
     category     : 'rename',
     defaults     : [
         'skip_processed'         => false,
+        // Its tags are a video's tags, so a run on a folder never hands it the music beside the videos.
+        'include_extensions'     => ['@video'],
         'language_tag_folders'   => self::DEFAULT_LANGUAGE_TAG_FOLDERS,
         'language_tag_exclusions' => self::DEFAULT_LANGUAGE_TAG_EXCLUSIONS,
         'untagged_language'      => self::DEFAULT_UNTAGGED_LANGUAGE,
