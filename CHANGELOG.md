@@ -1830,6 +1830,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A file or series that needs nothing no longer counts as blocked.** Write .plexmatch
+  Files said that a series was blocked when every file was already at its own episode number, or
+  when no file had a sure episode, and Set Audio Languages in Media Manager said it of a file it
+  left because Allow Partial Language Updates is off. Such a file or series is no longer counted as
+  blocked, no longer listed on the Blocked tab, and no longer run again by Retry Blocked, also in a
+  run from before the update.
 - **Settings — A long task name in a setting's description no longer covers the control beside it.**
   In a window about 960 pixels wide, with *Show Advanced* on, the name Set Languages of Undetermined
   Audio Tracks on Settings → Media Tools ran over the line that says no file is at the tool's path.

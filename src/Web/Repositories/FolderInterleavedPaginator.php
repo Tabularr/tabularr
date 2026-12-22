@@ -20,11 +20,13 @@ use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\Library\Libraries\FolderGroupCountCacheRepository;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Models\MediaQueryState;
 use App\Web\Models\MediaTableRow;
 use App\Web\Query\FolderCountLock;
 use App\Web\Query\FolderGroupQueryBuilder;
 use App\Web\Query\FolderSetMaterializer;
+use App\Web\Query\FolderSliceQuery;
 use App\Web\Query\FolderStructureKeeper;
 use App\Web\Query\KeptFolderViews;
 use App\Web\Query\MediaTableQueryBuilder;
@@ -683,7 +685,7 @@ class FolderInterleavedPaginator
             // One statement for the whole page: the directories differ only in three
             // bound values, so the query is built (and prepared) once and re-bound per
             // directory. See FolderSliceQuery.
-            $sliceTemplate = $this->mediaTableQueryBuilder->buildFolderSliceQuery($state, $visibleColumnKeys);
+            $sliceTemplate = $this->inSavedYearOrder($this->mediaTableQueryBuilder->buildFolderSliceQuery($state, $visibleColumnKeys));
             foreach ($slices as $slice) {
                 $sliceQuery = $sliceTemplate->forDirectory(
                     $slice['group_label'],
@@ -699,6 +701,26 @@ class FolderInterleavedPaginator
         }
 
         return Result::successWithArray($rows);
+    }
+
+    /**
+     * The page's folder statement with the order Metadata Priority has now in place of every order it
+     * could have, read here once for the page. The statement runs once for each folder, and it reads
+     * the order from the settings each time otherwise. A page that shows neither the Year nor the
+     * Release Date reads no order. When the order cannot be read, the statement stays as it was built
+     * and shows the same years and dates, only slower.
+     */
+    private function inSavedYearOrder(FolderSliceQuery $slice): FolderSliceQuery
+    {
+        if (!ShownTitleIdentity::readsYearOrder($slice->sql)) {
+            return $slice;
+        }
+        $order = $this->sqliteStatementRunner
+            /* sql-identifier: ShownTitleIdentity::savedOrderSql(), whose text this code alone decides */
+            ->fetchScalarInt(ShownTitleIdentity::savedOrderSql(), [], 'year order', LogCategory::forClass(self::class))
+            ->log($this->resultHandler, __METHOD__);
+
+        return $order->isSuccess() ? $slice->inYearOrder($order->getValue()) : $slice;
     }
 
     /**

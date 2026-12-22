@@ -427,13 +427,15 @@
     }
 }
 
-/* Auto Match by Title stands beside the sentence above the list. */
+/* Auto Match by Title stands beside the sentence above the list. The bar keeps the gap to the list
+   itself, because the page puts a hidden element between the two. */
 .eo-reorder__intro {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4) var(--space-8);
+    margin-bottom: var(--space-6);
 }
 
 .eo-reorder__intro > .eo-rename__empty {
@@ -456,9 +458,4 @@
 .eo-rename__empty {
     margin-top: 0;
     color: var(--text);
-}
-
-/* Reorder Files's sentence above its list keeps a gap from the list. */
-.eo-reorder__intro + .eo-rename__list {
-    margin-top: var(--space-6);
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Query;
 
 use App\Core\Database\BuiltQuery;
+use App\MetadataProvider\Support\ShownTitleIdentity;
 
 /**
  * One page's folder-slice query, reusable across every directory on that page.
@@ -28,6 +29,9 @@ use App\Core\Database\BuiltQuery;
  *     evicts oldest first, so one folder page flushes hot statements out of it and gets
  *     nothing reusable back. Binding the two makes a whole page share one statement, one
  *     prepare and one cache entry across every execution.
+ *
+ * The LIMIT is a sum with the bound value in it, because SQLite reads a bare bound LIMIT while it
+ * plans and prepares the statement again for each folder with another number of files.
  */
 final readonly class FolderSliceQuery
 {
@@ -45,6 +49,17 @@ final readonly class FolderSliceQuery
         private string $limitParam,
         private string $offsetParam,
     ) {}
+
+    /**
+     * This page's query with each title's Year and Release Date read from the providers in the order
+     * numbered `$order` alone, which the page has just read, see
+     * {@see ShownTitleIdentity::inSavedOrder()}. A page that keeps no query past its own request
+     * shows a changed order on the next one.
+     */
+    public function inYearOrder(int $order): self
+    {
+        return new self(ShownTitleIdentity::inSavedOrder($this->sql, $order), $this->baseBindings, $this->directoryParam, $this->limitParam, $this->offsetParam);
+    }
 
     /**
      * This page's query bound to one directory's slice.

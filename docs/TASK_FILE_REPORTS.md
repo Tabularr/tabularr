@@ -192,13 +192,22 @@ its own identifier.
 A file is blocked when the task would have worked on it and something stopped the task, such as a
 name that is taken. The constant of such a reason is declared as
 `#[SkipReason(when: '…', blocked: true)]`. A reason that comes from an option the person set, such as
-Convert Video to MKV off, is an ordinary skip, and so is one for a file that needed nothing. A file
-the run found a fault in and left is blocked even where an option kept the fix from it. A run stores the reason as text, so
-`BlockedReasons::contain()` matches the text to the task's declarations, with each placeholder
-standing for any text. A second sentence is advice that names an option, so only the first has to
-match. An earlier run reads the same unless the first sentence has been reworded since, and nothing
-more is stored. `BlockedReasonsTest` holds that no ordinary reason matches. The engine's own blocked reasons, a
-tool that cannot run, and a read only refusal hold for every task.
+Convert Video to MKV off, is an ordinary skip, and so is one for a file that needed nothing. A file the run found a fault in and
+left is blocked even where an option kept the fix from it. A run stores the reason as text, so
+`BlockedReasons::contain()` matches the text to the task's declarations, the blocked and the
+ordinary ones alike, with each placeholder standing for any text.
+
+A placeholder can hold another reason's words, so a text can match two reasons, and the one with
+more text of its own decides. A second sentence of a blocked reason is advice that names an option,
+so the first alone has to match, unless an ordinary reason of the task opens with the same sentence.
+Then only the whole text tells the two apart, as for the reasons of Write .plexmatch Files that open
+with "No .plexmatch file was written."
+
+A run keeps the text it stored, so a blocked reason that is reworded gets its earlier words in
+`BlockedReasons::EARLIER`, and one no task gives any more goes into `NO_LONGER_GIVEN`.
+`BlockedReasonsTest` runs every declared reason of every task through `contain()` and `condition()`
+and holds that both give what the reason declares. The engine's own blocked reasons, a tool that
+cannot run, and a read only refusal hold for every task.
 
 The task monitor and the row lane draw a blocked file in the warning tone with
 `Icon::StatusBlocked`, whether its outcome is a skip or unchanged. `BlockedReasons::condition()` is
