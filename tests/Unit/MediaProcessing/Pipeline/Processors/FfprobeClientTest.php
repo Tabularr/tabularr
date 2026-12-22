@@ -418,8 +418,28 @@ final class FfprobeClientTest extends TestCase
         $result = $this->client->keyframeTimes(self::PATH, 145.0, 165.0);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['times' => [150.0, 160.0], 'frame' => 0.04], $result->getValue());
+        self::assertSame(['times' => [150.0, 160.0], 'frame' => 0.04, 'video_start' => 0.0], $result->getValue());
         self::assertStringContainsString('-read_intervals 145.040%165.040', $this->commands[1]);
+    }
+
+    /**
+     * The answer says how far after the start of the file its video starts, which a browser counts
+     * its times from: in an MP4 whose sound starts at zero and whose video 21 milliseconds later, the
+     * preview shows the frame at a time from the video's start that much later in the browser's own.
+     */
+    public function testKeyframeTimesSayHowFarAfterTheFilesStartItsVideoStarts(): void
+    {
+        $this->runAnswers([
+            '{"streams":[{"r_frame_rate":"25/1","start_time":"0.021333"}],"format":{"start_time":"0.000000"}}',
+            '{"packets":[{"pts_time":"62.421333","flags":"K__"}]}',
+        ]);
+
+        $result = $this->client->keyframeTimes(self::PATH, 45.0, 75.0);
+
+        self::assertTrue($result->isSuccess());
+        self::assertSame(0.021333, $result->getValue()['video_start']);
+        self::assertSame([62.4], $result->getValue()['times']);
+        self::assertStringContainsString('stream=r_frame_rate,start_time:format=start_time', $this->commands[0]);
     }
 
     /**
@@ -437,7 +457,7 @@ final class FfprobeClientTest extends TestCase
         $result = $this->client->keyframeTimes(self::PATH, 80.0, 110.0);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['times' => [92.0, 96.0, 98.0], 'frame' => 0.041667], $result->getValue());
+        self::assertSame(['times' => [92.0, 96.0, 98.0], 'frame' => 0.041667, 'video_start' => 0.0], $result->getValue());
         self::assertStringContainsString('-read_intervals 36081.400%36111.400', $this->commands[1]);
     }
 
@@ -457,7 +477,7 @@ final class FfprobeClientTest extends TestCase
         $result = $this->client->keyframeTimes(self::PATH, 81.0, 111.0);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['times' => [94.0, 96.0], 'frame' => 0.041667], $result->getValue());
+        self::assertSame(['times' => [94.0, 96.0], 'frame' => 0.041667, 'video_start' => 0.0], $result->getValue());
         self::assertStringNotContainsString('-skip_frame', $this->commands[0]);
         self::assertStringNotContainsString('-read_intervals', $this->commands[0]);
         self::assertStringNotContainsString('stream=', $this->commands[1]);
@@ -499,7 +519,7 @@ final class FfprobeClientTest extends TestCase
         $result = $this->client->videoPackets(self::PATH, 45.0, 75.0);
 
         self::assertTrue($result->isSuccess());
-        self::assertSame(['start' => 0.021, 'frame' => 0.04, 'packets' => [[57.6, true], [57.76, false], [57.68, false], [57.72, false]]], $result->getValue());
+        self::assertSame(['start' => 0.021, 'fileStart' => 0.021, 'frame' => 0.04, 'packets' => [[57.6, true], [57.76, false], [57.68, false], [57.72, false]]], $result->getValue());
         self::assertStringContainsString('-read_intervals 45.021%75.021', $this->commands[1]);
     }
 

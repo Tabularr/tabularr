@@ -329,6 +329,8 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     if (frame > 0) {
         dialog.frame = frame;
     }
+    // The browser counts from the start of the file, and the dialog from the start of its video.
+    preview?.setVideoStart(Number(response.data?.data?.video_start || 0), frame);
     const refusal = response.data?.data?.exact_refusal;
     dialog.refusal = typeof refusal === "string" ? refusal : "";
     dialog.unread = false;
@@ -754,15 +756,29 @@ function stretchScaleHtml(cut) {
 
 /**
  * The name a black screen or a nearly black screen carries inside its box on the stretch strip, on
- * one line where the box is wide enough and on two where it is narrower, which the box's own width
- * decides, so it holds at every window width. Its button's name and tooltip say the same for a
- * screen reader and for a box too narrow for any of it.
+ * one line where it has room and on two where it has less, which the label's own width decides, so
+ * it holds at every window width. Its button's name and tooltip say the same for a screen reader
+ * and for a box too narrow for any of it.
+ *
+ * The selected mark's line runs through the box when the mark lies in it, as it does by default at
+ * a black screen's middle, so there the label takes the wider side of the box and ends 2 pixels
+ * from the line, which is 4 pixels wide, and the line runs beside the name rather than through it.
  * @param {string} first
  * @param {string} second
+ * @param {number} start where the box starts
+ * @param {number} end where the box ends
  * @returns {string}
  */
-function boxLabelHtml(first, second) {
-    return `<span class="tla-box-label" aria-hidden="true"><span>${escapeHtml(first)}</span> <span>${escapeHtml(second)}</span></span>`;
+function boxLabelHtml(first, second, start, end) {
+    const mark = dialog.cuts[dialog.selected];
+    let style = "";
+    if (mark !== undefined && mark > start && mark < end) {
+        const share = (mark - start) / (end - start);
+        style = share >= 0.5
+            ? ` style="right: calc(${Number(((1 - share) * 100).toFixed(3))}% + 2px)"`
+            : ` style="left: calc(${Number((share * 100).toFixed(3))}% + 2px)"`;
+    }
+    return `<span class="tla-box-label"${style} aria-hidden="true"><span class="tla-box-label__text"><span>${escapeHtml(first)}</span> <span>${escapeHtml(second)}</span></span></span>`;
 }
 
 /**
@@ -784,7 +800,7 @@ function candidatesHtml(data, from, to, labeled = false) {
         const middle = (start + end) / 2;
         html += `<button type="button" class="tla-black" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
             + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
-            + ` aria-label="Move the ${escapeHtml(data.mark)} to the black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Black", "Screen") : ""}</button>`;
+            + ` aria-label="Move the ${escapeHtml(data.mark)} to the black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Black", "Screen", start, end) : ""}</button>`;
     });
     (data.faint ?? []).forEach(([start, end]) => {
         if (end < from || start > to) {
@@ -793,7 +809,7 @@ function candidatesHtml(data, from, to, labeled = false) {
         const middle = (start + end) / 2;
         html += `<button type="button" class="tla-faint" style="left: ${share(start, from, to)}; width: max(4px, calc(${share(end, from, to)} - ${share(start, from, to)}))"`
             + ` data-action="timeline.move" data-to="${middle}" data-tooltip="Nearly black screen from ${escapeHtml(at(start))} to ${escapeHtml(at(end))}"`
-            + ` aria-label="Move the ${escapeHtml(data.mark)} to the nearly black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Nearly Black", "Screen") : ""}</button>`;
+            + ` aria-label="Move the ${escapeHtml(data.mark)} to the nearly black screen at ${escapeHtml(at(middle))}">${labeled ? boxLabelHtml("Nearly Black", "Screen", start, end) : ""}</button>`;
     });
     (data.scenes ?? []).forEach((scene) => {
         if (scene < from || scene > to) {

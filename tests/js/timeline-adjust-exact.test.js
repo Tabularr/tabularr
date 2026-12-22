@@ -114,8 +114,9 @@ describe('The Exact Cuts switch and its callout', () => {
         expect(exactSwitch().closest('label')?.textContent?.trim()).toBe('Exact Cuts');
         expect(callout()).toBe('Part 2 starts exactly at the cut, because the 0.5 seconds from the cut to the next keyframe are re-encoded.');
         expect(document.querySelector('#timeline-adjust-modal .tla-exact .callout')?.classList.contains('callout--info')).toBe(true);
-        // The preview opens where the part starts, at the cut, and the part table starts it there.
-        await vi.waitFor(() => expect(player.seeks.at(-1) ?? player.options?.startSeconds).toBe(300));
+        // The preview opens where the part starts, at the cut, which the browser shows by a time one
+        // frame less 0.55 thousandths past it, and the part table starts it there.
+        await vi.waitFor(() => expect(player.seeks.at(-1) ?? player.options?.startSeconds).toBeCloseTo(300.03945, 6));
         expect(document.querySelector('#timeline-adjust-modal .tla-parts tbody tr:nth-child(2) td')?.textContent).toBe('5:00.00');
         expect(document.querySelector('#timeline-adjust-modal .tla-keyframe.is-landing')).toBeNull();
     });
