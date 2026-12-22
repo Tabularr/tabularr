@@ -31,7 +31,6 @@ use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Processors\NarrowsInBuffers;
 use App\Tasks\Batch\Results\FileReport;
-use App\Tasks\Batch\Results\FileReportDetail;
 use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Batch\Results\ProcessOutcomeBuilder;
 use App\Tasks\Batch\Results\SkipReason;
@@ -233,7 +232,7 @@ class RemoveEmptyTitleFolders extends AbstractBatchProcessor implements Provides
         $this->logger->info('Removed the empty ' . $kind . ' ' . LogText::path($path), LogCategory::forClass(self::class));
 
         return (new ProcessOutcomeBuilder())->markChanged()
-            ->report(FileReport::summary('Removed the empty ' . $kind)->withDetail(FileReportDetail::text('It held no file.')))
+            ->report(FileReport::summary('Removed the empty ' . $kind))
             ->build();
     }
 

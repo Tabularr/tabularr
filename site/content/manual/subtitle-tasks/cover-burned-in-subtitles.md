@@ -38,7 +38,7 @@ A run you start on a library or a folder looks in the library database for its f
 6. With *Keep Original Subtitle* off, the SRT moves to the trash once the cover is in place.
 7. With *Finished Output* at *Always Wait*, it does neither yet: the cover waits in [Staged Files](/manual/tasks/staged-files) beside the SRT, as [Undo](#undo) says.
 
-The task monitor's line says "Covered 2 cues", with "Closed 1 gap" when it joined boxes and "Replaced the earlier cover" when one was there.
+The task monitor's line says "Covered 2 cues", with "Replaced the earlier cover" when one was there.
 
 ### Undo
 

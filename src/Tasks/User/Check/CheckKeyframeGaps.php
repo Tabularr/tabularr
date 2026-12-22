@@ -152,10 +152,9 @@ class CheckKeyframeGaps extends AbstractBatchProcessor
             }
         }
 
+        // The summary or the reason says the limit, so the detail says only where the longest gap is.
         $details = [
             FileReportDetail::text('Longest gap starts at ' . DurationFormatter::position($longestStart)),
-            FileReportDetail::text('Keyframes: ' . CountFormatter::format(count($times))),
-            FileReportDetail::text('Keyframe gap limit: ' . self::seconds($limit)),
         ];
         if ($overLimit === 0) {
             // The answer leads, and the longest gap that gave it follows as its detail.
