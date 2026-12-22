@@ -36,6 +36,26 @@ final class SubtitleTrackReadsGoThroughTheReaderRuleTest extends RuleTestCase
         );
     }
 
+    /**
+     * The other ways code can write the same read: a codec option with a stream specifier, a selector
+     * inside an interpolated string, a mode named by a constant, a tool made in one method and the read
+     * added in another, mkvmerge's long options, and a selector of a second input.
+     */
+    public function testAReadWrittenInEveryOtherWayFailsToo(): void
+    {
+        $this->analyse(
+            [__DIR__ . '/../../PHPStan/data/subtitle-track-reads-other-ways.php'],
+            [
+                [$this->message('ExtractorWithAStreamSpecifier'), 18],
+                [$this->message('ExtractorWithAnInterpolatedSelector'), 29],
+                [$this->message('ExtractorWithAConstant'), 36],
+                [$this->message('ExtractorBuiltInTwoMethods'), 53],
+                [$this->message('ExtractorWithMkvmergesLongOptions'), 69],
+                [$this->message('ExtractorOfASecondInput'), 80],
+            ],
+        );
+    }
+
     public function testTheReaderADroppedTrackAToolListAnAudioReadAndCodeOutsideTheAppPass(): void
     {
         $this->analyse([__DIR__ . '/../../PHPStan/data/subtitle-track-reads-allowed.php'], []);
