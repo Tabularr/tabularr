@@ -300,7 +300,11 @@ still answers afterwards. `sameFileUnderAnotherCase()` recognizes it, and the re
 through a waypoint name. A caching network client can keep an entry for the new spelling that
 points at the old file, and a rename onto a name the client believes is the same file is a
 no-op it reports as success. The engine therefore waits, up to
-`TRANSFER_CASE_RENAME_WAIT_SECONDS`, until the client stops answering for that spelling.
+`TRANSFER_CASE_RENAME_WAIT_SECONDS`, until the client stops answering for that spelling. The waypoint
+is the new name with a unique segment and `.case-rename-in-progress` after it, so a run stopped between
+the two renames leaves the file under a name `FileTransfer::caseRenameWaypointAmong()` finds again by the
+new name its run's list gives, and Finish Stopped Renames gives the file that new name
+(`StoppedRunLists::finishCaseRenames()`) before it moves the sidecars and has the library follow.
 
 A task that has a title folder moved, by itself or through Sonarr or Radarr, asks
 `isTakenByAnother()` first. The names alone do not tell, because on a file system that tells case
