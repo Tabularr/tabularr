@@ -414,7 +414,7 @@ describe('The callout with Exact Cuts on', () => {
     it.each([
         ['one second', 301, [], '1 second is re-encoded, from the cut to the next keyframe, so Part 2 starts exactly at the cut.'],
         ['a single frame', 301.96, [], 'Less than 0.1 seconds is re-encoded, from the cut to the next keyframe, so Part 2 starts exactly at the cut.'],
-        ['a keyframe whose earlier pictures need it', 302, [[302, 301.88]], '0.1 seconds are re-encoded, just before the cut, so Part 1 ends exactly at the cut, and Part 2 starts on the keyframe there.'],
+        ['a keyframe whose earlier pictures need it', 302, [[302, 301.88]], '0.1 seconds are re-encoded at the end of Part 1, so it ends exactly at the cut, and Part 2 starts on the keyframe there.'],
     ])('says what is re-encoded first, for %s', async (_name, cut, from, text) => {
         TIMELINE.cuts = [cut];
         answer.from = from;
@@ -454,7 +454,7 @@ describe('Trim at the Joins', () => {
 
         // Stretch 1 ends at the mark, so only the frames before it that need a frame past it are written again.
         toggleKeep(0);
-        expect(callout()).toBe('0.2 seconds are re-encoded, just before the mark, so Stretch 1 ends exactly at the mark.');
+        expect(callout()).toBe('0.2 seconds are re-encoded at the end of Stretch 1, so it ends exactly at the mark.');
         expect(linesAt()?.[0]).toBeCloseTo(place(299.8), 2);
         expect(linesAt()?.[1]).toBeCloseTo(place(300), 2);
     });

@@ -773,7 +773,7 @@ function whatIsReencoded(data, cut) {
     if (!sides.after) {
         return span === null
             ? `Nothing is re-encoded, and ${before} ends exactly at the ${mark}.`
-            : `${words} re-encoded, just before the ${mark}, so ${before} ends exactly at the ${mark}.`;
+            : `${words} re-encoded at the end of ${before}, so it ends exactly at the ${mark}.`;
     }
     if (span === null) {
         return `Nothing is re-encoded, because the ${mark} is on a keyframe, and ${after} starts exactly there.`;
@@ -782,7 +782,7 @@ function whatIsReencoded(data, cut) {
         return `The seconds from the ${mark} to the next keyframe are re-encoded, so ${after} starts exactly at the ${mark}.`;
     }
     if (span.to - cut < 0.0005) {
-        return `${words} re-encoded, just before the ${mark}, so ${before} ends exactly at the ${mark}, and ${after} starts on the keyframe there.`;
+        return `${words} re-encoded at the end of ${before}, so it ends exactly at the ${mark}, and ${after} starts on the keyframe there.`;
     }
     return `${words} re-encoded, from the ${mark} to the next keyframe, so ${after} starts exactly at the ${mark}.`;
 }
