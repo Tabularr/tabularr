@@ -136,11 +136,11 @@ class LibraryStatisticsService
      * in the loop below.
      *
      * @param ?\Closure(): bool $shouldStop Stops between libraries without aggregating partial work.
-     * @param ?\Closure(int $completed, int $total, int $libraryId): void $onProgress
+     * @param ?\Closure(int $completed, int $total, int $libraryId, bool $saved): void $onProgress
      *        Called after each library is processed when $libraryId is null.
-     *        Receives (completedCount, totalCount, libraryId) so the caller can derive a
-     *        percentage and check off the library that just finished. Not called for a
-     *        single-library computation.
+     *        Receives (completedCount, totalCount, libraryId, saved) so the caller can derive a
+     *        percentage and check off the library that just finished, or say that its
+     *        statistics could not be saved. Not called for a single-library computation.
      *
      * @return array<string, mixed>
      */
@@ -161,13 +161,13 @@ class LibraryStatisticsService
                 return [];
             }
             $libStats = $this->calculator->computeStats($id);
-            $this->cache->save($id, $libStats)->log($this->resultHandler, __METHOD__);
+            $saved = $this->cache->save($id, $libStats)->log($this->resultHandler, __METHOD__)->isSuccess();
             $completed++;
             if ($onProgress !== null) {
                 // The id is the third argument, so a two-parameter callback still works
                 // and a caller keeping a stage per library can check off the right row
                 // instead of inferring it from a position in a count.
-                $onProgress($completed, $total, $id);
+                $onProgress($completed, $total, $id, $saved);
             }
         }
 

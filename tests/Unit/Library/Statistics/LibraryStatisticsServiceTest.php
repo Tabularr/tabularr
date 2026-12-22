@@ -322,6 +322,26 @@ final class LibraryStatisticsServiceTest extends TestCase
     }
 
     /**
+     * Each library's progress says whether its statistics were saved, so the task's step for a
+     * library whose save failed ends with errors rather than with the check mark.
+     */
+    public function testComputeAndSaveSaysWhetherEachLibrarysStatisticsWereSaved(): void
+    {
+        $this->seedOneLibraryWithOneTitle(1);
+        $this->seedOneLibraryWithOneTitle(2);
+        $this->cache->method('save')->willReturnCallback(
+            static fn(int $libraryId): Result => $libraryId === 2 ? Result::databaseFailure('database is locked') : Result::success(),
+        );
+
+        $saved = [];
+        $this->service()->computeAndSave(null, static function (int $completed, int $total, int $libraryId, bool $wasSaved) use (&$saved): void {
+            $saved[$libraryId] = $wasSaved;
+        });
+
+        self::assertSame([1 => true, 2 => false], $saved);
+    }
+
+    /**
      * Warming all libraries returns the aggregate of what it just computed, not the
      * first library's payload. The caller is the system task, and the numbers it reads
      * off this become the run's closing line on the dashboard. "all libraries: N

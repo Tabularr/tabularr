@@ -122,7 +122,7 @@ function one(id, {wish = "best", server = "Plex"} = {}) {
     document.body.innerHTML = `<div id="task-log-modal-anchor"><div id="set-episode-order-modal"><div data-set-order="set" data-set-order-server="${server}" data-set-order-connection="plex-1" data-set-order-group="" data-set-order-titles="${id}" data-set-order-page-size="20" data-set-order-read-batch="5" data-set-order-allowed>
         <div data-set-order-series="${id}" data-set-order-wish="${wish}"><p data-set-order-waiting="Reading the series from Plex…">Reading the series from Plex…</p></div>
         <div data-set-order-status></div>
-        <div class="modal-footer"><button data-action="modal.remove">Cancel</button><button data-set-order-commit data-set-order-label="Set Order">Set Order</button></div>
+        <div class="modal-footer"><button data-action="modal.remove">Cancel</button><button data-set-order-dry-run disabled>Dry Run</button><button data-set-order-commit data-set-order-label="Set Order" disabled>Set Order</button></div>
     </div></div></div>`;
 
     return document.querySelector("[data-set-order]");
@@ -876,6 +876,24 @@ describe("set-episode-order", () => {
         actions["set-episode-order.dry-run"](document.querySelector("[data-set-order-dry-run]"));
         await flush();
         expect(posted.at(-1).json.dry_run).toBe(true);
+        followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series would be set."});
+        expect(document.querySelector("[data-set-order-status]").textContent).toContain("would be set");
+    });
+
+    it("dry-runs one series from its own Dry Run, keeps the dialog open, and says the result", async () => {
+        const root = one(9);
+        const dry = () => document.querySelector("[data-set-order-dry-run]");
+        expect(dry().disabled).toBe(true);
+        answers = {9: block("order:a")};
+        actions["set-episode-order.opened"](root);
+        await settle();
+        expect([dry().disabled, commit().disabled]).toEqual([false, false]);
+
+        actions["set-episode-order.dry-run"](dry());
+        await flush();
+
+        expect(posted.at(-1)).toEqual({url: "/ui/set-episode-order", json: expect.objectContaining({connection: "plex-1", series: ["9=order:a"], dry_run: true})});
+        expect(document.getElementById("set-episode-order-modal")).not.toBeNull();
         followJob.mock.calls[0][1]({status: "completed", message: "The order of 1 series would be set."});
         expect(document.querySelector("[data-set-order-status]").textContent).toContain("would be set");
     });

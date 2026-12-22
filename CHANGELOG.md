@@ -105,6 +105,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **UI — Set Episode Order for one series has Dry Run.** The dialog that a series' card
+  under Episode Matching opens, and the one Edit Options opens again from a dry run of one series,
+  has Dry Run beside Set Order, as the dialog for several series has. It compares the series with the
+  order you chose, writes the result to the task's log, and changes nothing.
+
 - **Tasks — Convert Image-Based Subtitles to SRT Files and Convert Image-Based Subtitles to SRT
   Tracks leave no image-based track behind.** Convert Image-Based Subtitles to SRT Files writes the
   SRT files as Add SRT Files from Image-Based Subtitles does, and when you accept them in Staged
@@ -736,6 +741,13 @@ All notable changes to this project are documented here. The format follows
   library with only TMDB and TVDB connected listed MediaInfo alone there.
 
 ### Changed
+
+- **Tasks — Run Info names the series, titles, and files a run's options hold.** The Task Monitor's
+  Run Info showed a Set Episode Order run's series as their stored IDs, such as
+  "12=order:tmdbGroup-5b29e5d40e0a265fed0027dd". It now names each series by its series title and
+  the order by the name the dialog gave it, such as "Dragon Ball Super: The Movie Database (Sagas)",
+  and the titles of Restore Watch History, Look for New Orders, and Set Episode Order's Series to
+  Preserve, and the file of a restore of a version, by their names.
 
 - **UI — Adjust Cuts, Choose Where to Cut, and Trim at the Joins show the file in a preview of
   their own.** A small video beside the two strips opens paused on the keyframe the part
@@ -1755,6 +1767,20 @@ All notable changes to this project are documented here. The format follows
   how long ago the run was last active, by the newest line the run logged, debug lines included, or
   the newest change to its line on the Task Dashboard, so a run that writes only debug lines no
   longer looks stuck, and a run that did nothing for a long time still says so.
+- **Tasks — Cancel keeps the results of a run you started in a console on Windows.** Cancel on the
+  page of a run started with `bin/run.php` in a console ended the run at once on Windows, so the
+  results of the files it had finished and not yet written were lost. Such a run now reads the cancel
+  between two groups of files, writes what it holds, and ends canceled, as after a Ctrl+C, and Cancel
+  waits for it before it ends the process.
+- **Tasks — A step whose work failed in part no longer shows a check mark.** Process Files of every
+  file task showed the check mark when files of the run failed, and so did Sync Title Tags' Auto
+  Tagging, Send queued changes, Read connected tags, and Send remaining changes when a rule, a send,
+  or a connection failed, and Update Library Statistics' step of a library whose figures were not
+  saved. Each now ends done with errors, with its count saying how much of its work held.
+- **Tasks — A Ctrl+C of a run in a console prints no notices of the query checker.** The sweep that
+  marks the files a canceled run did not reach read the rows of every run, and the query checker
+  printed three notices about it in the console before the run ended. It now reads only the run's own
+  rows.
 
 - **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
   Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so

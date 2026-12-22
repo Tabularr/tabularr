@@ -43,6 +43,17 @@ final class BatchTaskFinalizerTest extends TestCase
         $this->assertSame('completed', $summary->terminalStatus());
     }
 
+    /** The failed files the run's Process Files step reads are the run's own failures so far. */
+    public function testTheFailedCountIsTheRunsFailuresSoFar(): void
+    {
+        $state = new ProcessState();
+        $finalizer = new BatchTaskFinalizer($state, self::createStub(LoggerInterface::class), new \App\Core\Logging\TaskLogCapture(), self::createStub(TaskLogRepository::class), new \App\Tasks\Execution\RunWait());
+        $state->incrementTotalFailed();
+        $state->incrementTotalFailed(forConnection: true);
+
+        $this->assertSame(2, $finalizer->failedCount());
+    }
+
     /**
  * The job-level log is written on the way out, once, with what the capture
  * buffer holds. Drop the call and a batch run's job log is simply empty - the
