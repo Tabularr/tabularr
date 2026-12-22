@@ -48,6 +48,9 @@ final class SchemaMigratorTest extends TestCase
         $logger = self::createStub(LoggerInterface::class);
         (new \App\Core\Database\Schema\CurrentSchema($main, new \App\Core\Database\Schema\SchemaDdlOperations($main, $logger)))->create();
         \Tests\Support\NamesBeforeTableFamilies::main($db);
+        // A database of v138 holds the provider row's `id_conflict`, which V174 made and the count
+        // triggers of later steps name, until V374 moves it.
+        \Tests\Support\Database\SourceJudgmentsOnTheSourceRows::columns($db);
         foreach (['media_files_generation_updated', 'media_files_generation_deleted', 'media_entry_items_generation_inserted', 'media_entry_items_generation_updated', 'media_entry_items_generation_deleted', 'media_items_generation_deleted'] as $trigger) {
             self::assertTrue($db->exec('DROP TRIGGER ' . $trigger));
         }

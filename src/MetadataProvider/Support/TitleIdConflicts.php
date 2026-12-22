@@ -74,7 +74,7 @@ final class TitleIdConflicts
                 ? 'INSERT OR IGNORE INTO ' . self::TABLE . ' (media_title_id, connection_id) VALUES (:media_title_id, :connection_id)'
                 : 'DELETE FROM ' . self::TABLE . ' WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':connection_id' => [$connectionId, SQLITE3_INTEGER]],
-            'title id conflict write',
+            'title ID conflict write',
             LogCategory::forClass(self::class),
         );
     }

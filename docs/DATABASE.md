@@ -823,7 +823,7 @@ episode map" has the rules of the table.
 own tables. A media server row's `echoes_nfo`, that the row repeats an NFO file Tabularr wrote, moves
 from `mediaserver_titles`, `mediaserver_volumes`, and `mediaserver_entries` into
 `mediaserver_title_nfo_echoes`, `mediaserver_volume_nfo_echoes`, and `mediaserver_entry_nfo_echoes`,
-which hold the id of each marked row and hang off it with `ON DELETE CASCADE`, see MEDIA_SERVERS.md "An
+which hold the ID of each marked row and hang off it with `ON DELETE CASCADE`, see MEDIA_SERVERS.md "An
 item that repeats an NFO file". The `id_conflict` of `metadataprovider_titles` and of `nfo_titles`, the
 same comparison of a source's IDs with the others', moves into one table, `media_title_id_conflicts`,
 a row for each source of a title that conflicts, keyed by the title and the provider row's connection,

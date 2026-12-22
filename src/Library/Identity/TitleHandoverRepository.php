@@ -243,7 +243,7 @@ class TitleHandoverRepository
                 AND c.connection_id IN (SELECT connection_id FROM metadataprovider_titles WHERE media_title_id = :from)
                 AND c.connection_id NOT IN (SELECT value FROM json_each(:held))',
             $bindings + [':held' => [$heldIds, SQLITE3_TEXT]],
-            'carryProviderRecords id conflict',
+            'carryProviderRecords ID conflict',
             LogCategory::forClass(self::class),
         );
         if ($conflicts->isFailure()) {

@@ -54,7 +54,9 @@ final class MediaFieldColumnsTest extends TestCase
         '{service}_volume' => ['not_sent'],
         '{service}_entry' => ['not_sent'],
         '{service}_file' => ['library_title'],
-        '{provider}_title' => ['linked', 'match_state', 'other_names'],
+        // ID Conflict reads media_title_id_conflicts beside the source's row. See IdConflictFields.
+        '{provider}_title' => ['linked', 'match_state', 'other_names', 'id_conflict'],
+        'nfo_title' => ['id_conflict'],
         '{provider}_details' => ['keywords', 'companies', 'ratings', 'lists'],
     ];
 

@@ -269,7 +269,7 @@ purge's database 900 Plex titles sit in two sections and 12,000 Plex files have 
 ## An item that repeats an NFO file
 
 A server that reads an NFO file Tabularr wrote sends Tabularr's own values back. A row of
-`mediaserver_titles`, `mediaserver_volumes`, or `mediaserver_entries` that does is marked by its id in
+`mediaserver_titles`, `mediaserver_volumes`, or `mediaserver_entries` that does is marked by its ID in
 `mediaserver_title_nfo_echoes`, `mediaserver_volume_nfo_echoes`, or `mediaserver_entry_nfo_echoes`, which
 is Tabularr's judgment of the row rather than what the server gave, and no value of a marked row reaches
 the merge. Each table hangs off its row with `ON DELETE CASCADE`. The library walk stores whether a Jellyfin or Emby library reads NFO files in
