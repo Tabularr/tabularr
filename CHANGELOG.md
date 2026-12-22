@@ -718,7 +718,6 @@ All notable changes to this project are documented here. The format follows
   log.** Mark Commentary Tracks and Set Languages of Undetermined Audio Tracks, which have no such
   option, say why they skip a file in their own words, and the sentence that names the option goes
   to the debug level there.
-
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word
@@ -1631,7 +1630,6 @@ All notable changes to this project are documented here. The format follows
 - **Diagnostics — A log line that refers back to a count of 1 reads in the singular.** Lines such as
   "1 changed file waits on a library ..., so they are not read" now say "it", "its", and "this" for
   a count of 1, as their verbs already did.
-
 - **Tasks — A move of whole folders no longer holds its plan whole, so its memory stays the same
   whatever the number of files.** The Move to Folder dialog built the plan of a move of whole folders
   in the request, so a move of 200,000 videos and 20,000 subtitles ran out of memory before it
