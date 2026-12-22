@@ -2624,10 +2624,14 @@ none. A system task that Run Task does not offer shows no labels and has none.
   as an `OutputKind::Trash`, `TrashConsumed`, or `TrashJoined` output, an original its new version
   replaces under another name, as Convert to MKV and Edit Tracks' conversion to MKV replace one,
   and an empty folder Remove Empty Title Folders removes. A file replaced under its own name, as a
-  rewrite replaces a video, does not count, because its new version takes its place.
+  rewrite replaces a video, does not count, because its new version takes its place. A task that
+  declares `deletesWrittenFiles` shows no Removes Files for what it declares through
+  `takesFilesOut`, because it deletes only files Tabularr wrote, which its Removes files effect
+  names, and no file of the library goes. Remove .plexmatch Files is such a task.
 - The Irreversible effect takes the danger tone too, so no label looks riskier than it.
 - `TaskRemovalLabelsInventoryTest` holds the tasks of both labels, and fails a task that removes
-  tracks through the shared track removal, or names a trash output in its code, without its label.
+  tracks through the shared track removal, or names a trash output in its code, without its label,
+  unless its effect is Removes files.
   The labels come from the declarations and never from a list of names, so a new task gets its
   label from what it declares.
 - `lossy` marks a task that re-encodes audio or video, and adds a Lossy label after the effect and
