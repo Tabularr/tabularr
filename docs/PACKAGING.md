@@ -658,7 +658,8 @@ A build that is given no runtime asks four places, and takes the first file with
 `build-installer.ps1` does this without `-FrankenPhpDir`, and `deploy/macos/fetch-runtime.sh` for
 `stage-payload.sh` without `--macos-frankenphp`. `TABULARR_RUNTIME_URL` names another folder of the
 website's copies for both, such as `file:///C:/runtime-copy` for a copy on the build machine. When no
-place has the pinned file, the build stops and names what each address answered. A build that is given
+place has the pinned file, the build stops and names what each address answered: another file by its
+SHA-256, or the reason the download failed, such as a 404, as curl or PowerShell gave it. A build that is given
 a runtime asks no address, and refuses one that is not the pinned one. Between two releases the last
 address names a release that can hold an older pin, or that is not out yet, so a pin that moved since
 the last release builds from the website's copy until the next one.
