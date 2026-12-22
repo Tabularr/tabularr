@@ -152,7 +152,7 @@ final class MatroskaSubtitleIndex
         foreach ($trackIds as $id) {
             $track = $entries[$id] ?? null;
             if ($track === null) {
-                return 'the file has no subtitle track with the id ' . $id;
+                return 'the file has no subtitle track numbered ' . $id;
             }
             if (!MkvExtractFormat::takes($track->codecId)) {
                 return 'the index way does not write the ' . $track->codecId . ' codec of track ' . $id;
@@ -621,7 +621,7 @@ final class MatroskaSubtitleIndex
     }
 
     /**
-     * The most ticks a time may count, so that every time in nanoseconds, nine times it for a PGS
+     * The largest time, in units of the timestamp scale, a block may have, so that every time in nanoseconds, nine times it for a PGS
      * time, and a time plus a duration stay whole numbers.
      */
     private static function maxTicks(int $scale): int

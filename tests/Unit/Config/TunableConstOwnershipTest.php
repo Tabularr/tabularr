@@ -299,7 +299,7 @@ final class TunableConstOwnershipTest extends TestCase
             => 'STAY: the name of the session file that holds a limit, not the limit itself, in the list of the data root names.',
         'Streaming/HlsOutputDuty.php::LIMIT_FILE'
             => 'STAY: the name of the session file that holds a limit, not the limit itself.',
-        'Streaming/MatroskaKeyframeIndex.php::DEFAULT_TIMESTAMP_SCALE'
+        'Streaming/MatroskaSegment.php::DEFAULT_TIMESTAMP_SCALE'
             => 'STAY: the TimestampScale the Matroska specification assigns a file that names '
              . 'none, one millisecond per tick. It is a fact about the file format, and a '
              . 'different value would misread every cue time in such a file.',
