@@ -742,6 +742,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Tasks — A run stopped at its time limit, and a canceled run, count every file they went
+  through.** Check Files Against Checksums over files with no checksum ended "Stopped after 15
+  seconds, the time limit per run, with 0 of 20,000 files done." after it went through 6,853 files,
+  because a skipped file counted as no file done. The line now reads "with 6,853 of 20,000 files gone
+  through, 0 checked", and a canceled run's line on the Task Dashboard says how many files it went
+  through, such as "Canceled after going through 12,603 files, before any file was checked.", for
+  every task that works on files.
+- **Tasks — Run Info names the backup copy a restore takes and the run a calibration grades
+  again, and counts the lists an option holds.** The Task Monitor's Run Info showed Copy to Restore
+  as a copy's ID, Run to Rescore as a number, and Upgrade Records and Selected Trash Rows as JSON. It
+  now shows the copy's file name, "Run #12", "2 replaced files", and "3 rows".
 - **Tasks — Run Info names the series, titles, and files a run's options hold.** The Task Monitor's
   Run Info showed a Set Episode Order run's series as their stored IDs, such as
   "12=order:tmdbGroup-5b29e5d40e0a265fed0027dd". It now names each series by its series title and
@@ -1741,6 +1752,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Tasks — A task's line says what it does when it starts long work.** A line written within a few
+  tenths of a second of the line before waited for the next one, so the Task Dashboard kept showing
+  the work before, such as "Compacted search indexes." while Optimize Databases vacuumed the main
+  database, until the long work reported again. Each line that starts work which reports nothing for
+  a while, in the system tasks, the library scan's steps, the media server and Lidarr reads, and the
+  metadata refresh, is now written at once.
+- **Tasks — A canceled run shows its Process files step stopped.** A run of a task worker that was
+  canceled between two groups of files showed a check mark over Process files, although the run did
+  not reach every file. The step now stays unended, which the Task Monitor shows as stopped, as it
+  does for a run canceled in a console.
+- **Matching — A release sample beside an episode no longer costs the episode its .plexmatch
+  line.** A sample such as `Naruto.Shippuden.S02E01.sample.mkv` beside the episode's file made the
+  episode one to review, so Write .plexmatch Files gave neither file a line and Plex placed the
+  episode by its file name. Where Sonarr lists the episode's file and not the sample, the sample is
+  no second video of the episode, so the episode keeps its line and the sample gets none. The episode
+  maps are built again after the update.
+- **Connections — Get Recent Changes from Metadata Providers sees the movies that changed on a day
+  TMDB listed too many changes.** A movie was asked about the day with the day as both ends of the
+  window, which TMDB answers with no change, so no movie was fetched again for such a day. Each
+  movie is now asked up to the next day, which TMDB answers with that day's changes.
 - **Library — A file that a task adds while a library scan of its folder runs is listed once.** A
   library scan decides that a file is new when it walks the folder and adds the file later, and Write
   .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
@@ -1766,8 +1797,10 @@ All notable changes to this project are documented here. The format follows
   up to 1,000 a day. On a day TMDB lists more than it serves, as 1,704 pages of movie changes on
   December 20, 2026, each movie is asked whether it changed that day, one request a movie, and only
   the movies that did are fetched again, where before every movie and series fetched before that day
-  was fetched again. A day TheTVDB cannot list in full fetches again only the titles of its own kind. While a run checks titles, its line on the Task Dashboard says which day TMDB could not list,
-  and the task log keeps one warning with the day's number of pages.
+  was fetched again. A day TheTVDB cannot list in full fetches again only the titles of its own kind.
+  While a run checks titles, its line on the Task Dashboard says what it does and how many it has
+  asked, such as "Checking each movie for Dec 20, 2026: 0 of 43 movies", and the task log keeps one
+  warning that says why, with the day's number of pages.
 - **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
   how long ago the run was last active, by the newest line the run logged, debug lines included, or
   the newest change to its line on the Task Dashboard, so a run that writes only debug lines no

@@ -1681,7 +1681,9 @@ closes capture, and discards incomplete output. A per-file stop lets the next fi
 A run limit prevents any further file from starting. Files not reached are `Skipped` with
 `FileReport::REASON_RUN_TIME_LIMIT`, including files in later batches. Finalization still
 runs, persists the counts, and ends the job as `JobLifecycle::Failed`. Its closing sentence
-names the duration, limit, and number of files done. A run fails this way only when the
+names the duration, the limit, and the files the run went through, the skipped ones too, with how
+many of them it checked where that is fewer, as "with 6,853 of 20,000 files gone through, 0
+checked", because a run over files it skips checks none and still goes through thousands. A run fails this way only when the
 limit stopped or skipped a file, which `TaskDeadline::markRunLimitApplied()` records. A
 clock that passes during the last file's install or the teardown stops nothing, and the run
 completes. A system task that fails after its limit passed reports the limit, and one that
