@@ -782,25 +782,37 @@ td.sm-ep {
     display: none;
 }
 
-/* The audio track menu below a player of Edit Subtitles, which app/subtitle-audio draws for a
-   video with more than one audio track, laid out as the Media page's audio selector. The player
-   above it takes the room the menu leaves, so the slot never scrolls. */
+/* The video's black box and the row of the audio track menu below it, which share the height of the
+   video's place. app/subtitle-audio draws the menu for a video with more than one audio track. A step
+   with no video to show has the box alone, drawn by the server. */
 .sm-step-player:not([hidden]) {
     display: flex;
     flex-direction: column;
 }
 
-.sm-step-player > .preview-player-wrap {
+.sm-step-screen {
     flex: 1 1 auto;
+    height: 100%;
     min-height: 0;
+    overflow: hidden;
+    border-radius: var(--sm-vl-radius);
+    background: var(--black);
 }
 
+/* The question whether to convert the video scrolls in a small box. The box itself never does, because a
+   scroll bar beside a player would narrow the picture. */
+.sm-step-screen > .preview-consent {
+    max-height: 100%;
+    overflow: auto;
+}
+
+/* The row stands on the ground of the panel, or of the preview column. */
 .sm-audio {
     display: flex;
     flex: 0 0 auto;
     align-items: center;
-    gap: var(--space-5);
-    padding: var(--space-3) var(--space-5);
+    gap: var(--space-4);
+    padding-top: var(--space-4);
     min-width: 0;
 }
 
@@ -811,8 +823,8 @@ td.sm-ep {
 .sm-audio-label {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-    font-size: var(--text-label);
+    gap: var(--space-2);
+    font-size: var(--text-caption);
     color: var(--text);
     white-space: nowrap;
 }
@@ -833,7 +845,8 @@ td.sm-ep {
 }
 
 /* The video keeps its player behind the sentence, so it goes on where it was with the next subtitle. */
-.sm-step-player[data-refused] > :not(.sm-step-player-refusal) {
+.sm-step-player[data-refused] > .sm-audio,
+.sm-step-player[data-refused] > .sm-step-screen > :not(.sm-step-player-refusal) {
     display: none;
 }
 

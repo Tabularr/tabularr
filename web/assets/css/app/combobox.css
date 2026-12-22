@@ -317,6 +317,15 @@
     --ctl-font-size: var(--ctl-font-size-compact);
 }
 
+/* The combobox beside `btn--xs` buttons, at their height and text size, as the Audio menu below the
+   video of Edit Subtitles is. */
+.combobox--xs {
+    --combobox-toggle-width: 22px;
+    --ctl-height: var(--ctl-height-xs);
+    --ctl-padding-x: var(--ctl-padding-x-compact);
+    --ctl-font-size: var(--text-caption);
+}
+
 /* A combobox as wide as its longest option and its chevron, as a native list is, such as Set
    Episode Order's Media Server, where a list across the whole row reads as a longer value. The
    width is combobox.js's, which measures every option, and `field-sizing` sizes the field to its
