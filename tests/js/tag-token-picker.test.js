@@ -173,6 +173,24 @@ describe("tag token picker", () => {
         expect(picker.getSelected()).toEqual([9]);
     });
 
+    it("gives a tag's tooltip and its × the words of a reason, without the marks of the names it carries", () => {
+        const node = host();
+        const sections = document.createElement("div");
+        node.after(sections);
+        createTagTokenPicker({
+            host: node,
+            name: "tag_ids[]",
+            options: [{...OPTIONS[0], tooltip: "Added by the \u2061Auto Tagging\u2062 rule “Anime”"}, OPTIONS[1]],
+            selected: [7],
+            sections: {host: sections},
+            locked: [{id: 9, reason: "Added by an \u2061Auto Tagging\u2062 rule.", onRemove: () => {}}],
+        });
+        const tooltips = [...document.querySelectorAll(".token-field-token")].map((token) => token.dataset.tooltip);
+        expect(tooltips.sort()).toEqual(["Added by an Auto Tagging rule.", "Added by the Auto Tagging rule “Anime”"]);
+        expect([...document.querySelectorAll(".token-field-remove")].map((button) => button.getAttribute("aria-label")))
+            .toContain("Added by an Auto Tagging rule.");
+    });
+
     it("draws each suggestion as the tag's chip, with its color and icon", async () => {
         const node = host();
         createTagTokenPicker({host: node, name: "tag_ids[]", options: OPTIONS, selected: []});
