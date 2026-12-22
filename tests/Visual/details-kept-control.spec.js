@@ -1,5 +1,5 @@
-import fs from "node:fs";
 import path from "node:path";
+import {DatabaseSync} from "node:sqlite";
 import {expect, test} from "./fixtures.js";
 import {preparePage, themeOf, waitForHtmxQuiet} from "./visual-helpers.js";
 
@@ -33,23 +33,23 @@ async function expectStill(control, summary) {
 
 /**
  * Setup offers Details to Keep only for a provider that has a connection, and the fixture has
- * none, because this build carries no TMDB key. The test gives its own worker's data root a TMDB
- * connection that is turned off, which reaches no service, and puts config.json back afterward,
- * so the tests that run after it on this worker see the fixture as it was.
+ * none, because this build carries no TMDB key. The test writes a TMDB connection that is turned
+ * off, which reaches no service, into the database of its own worker, and takes the row out
+ * afterward, so the tests that run after it on this worker see the fixture as it was. Settings →
+ * Connections would add and delete it too, but a delete there starts a task that clears the
+ * connection's data, and that task would then show on every picture of the Tasks page.
  */
 async function withTmdbConnection(visualFixtureDir, body) {
-    const config = path.join(visualFixtureDir, "config.json");
-    const original = fs.readFileSync(config, "utf8");
-    const settings = JSON.parse(original);
-    settings.connections = {
-        ...settings.connections,
-        "tmdb-visual": {id: "tmdb-visual", name: "TMDB", type: "themoviedb", enabled: false, api_key: "0000000000000000000000000000d00d"},
-    };
-    fs.writeFileSync(config, JSON.stringify(settings, null, 4));
+    const database = new DatabaseSync(path.join(visualFixtureDir, "tabularr.db"), {timeout: 5_000});
+    const remove = () => database.prepare("DELETE FROM connections WHERE config_key = ?").run("tmdb-visual");
     try {
+        remove();
+        database.prepare("INSERT INTO connections (config_key, name, type, enabled, api_key) VALUES (?, ?, ?, 0, ?)")
+            .run("tmdb-visual", "TMDB", "themoviedb", "0000000000000000000000000000d00d");
         await body();
     } finally {
-        fs.writeFileSync(config, original);
+        remove();
+        database.close();
     }
 }
 
