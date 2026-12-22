@@ -6,6 +6,7 @@ namespace App\Core\Process;
 
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
+use App\Core\Logging\ConsoleOutput;
 use App\Core\Platform\HostPlatform;
 use Closure;
 
@@ -179,13 +180,18 @@ final class WindowsConsoleStop
         if (!is_file($helper)) {
             return false;
         }
+        // Nothing reads the helper's console, so its log lines stay off it.
+        $environment = ProcessEnvironment::forChild([ConsoleOutput::ENV_VAR => '1']);
+        if ($environment->isFailure()) {
+            return false;
+        }
         $pipes = [];
         $process = @proc_open(
             [...PhpCliCommand::prefix(), $helper, (string) $pid],
             [0 => ['file', 'NUL', 'r'], 1 => ['file', 'NUL', 'w'], 2 => ['file', 'NUL', 'w']],
             $pipes,
             null,
-            null,
+            $environment->getValue(),
             ['bypass_shell' => true],
         );
         if (!is_resource($process)) {
