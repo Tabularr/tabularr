@@ -172,7 +172,8 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
         $dvb->setCodecId('S_DVBSUB');
         file_put_contents(OcrModels::directory() . '/spa.traineddata', 'spanish');
 
-        $outcome = $this->runOn('Movie.mp4', [$vobSub, $dvb]);
+        // A cleared Track Languages to Convert reads every language, the Spanish track too.
+        $outcome = $this->runOn('Movie.mp4', [$vobSub, $dvb], options: ['languages' => []]);
 
         self::assertTrue($outcome->isStaged());
         self::assertSame(['Movie.en.srt', 'Movie.es.srt'], array_map(static fn($file): string => basename($file->finalPath), $outcome->stagedFiles));
@@ -199,7 +200,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
      */
     public function testATrackWhoseModelIsNotInstalledNamesTheModelAndTheButtonThatInstallsIt(): void
     {
-        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'spa')]);
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'spa')], options: ['languages' => []]);
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame("Tesseract's Spanish model is not installed", $outcome->report?->summary);
@@ -249,7 +250,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
             '/tv/A.mkv' => [['format' => 'PGS', 'language' => 'en'], ['format' => 'PGS', 'language' => 'es']],
             '/tv/B.mkv' => [['format' => 'PGS', 'language' => 'es']],
         ];
-        $task = $this->task([], false);
+        $task = $this->task([], false, ['languages' => []]);
         $missing = $task->missingNeeds();
 
         self::assertSame(['tesseract-languages'], array_map(static fn($need): string => $need->key, $missing));
@@ -277,7 +278,7 @@ final class AddSrtFilesFromImageBasedSubtitlesTest extends TestCase
 
     public function testAnUndeterminedTrackAndALanguageWithNoModelAreNamed(): void
     {
-        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und'), $this->track(4, 'jpn')]);
+        $outcome = $this->runOn('Movie.mkv', [$this->track(3, 'und'), $this->track(4, 'jpn')], options: ['languages' => []]);
 
         self::assertTrue($outcome->isSkipped());
         self::assertSame('2 image-based subtitle tracks cannot be converted, for 2 different reasons', $outcome->report?->summary);

@@ -2684,6 +2684,7 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Add AC3 Track from DTS or TrueHD](../site/content/manual/audio-tasks/add-ac3-track-from-dts-or-truehd.md) | `add-ac3-track-from-dts-or-truehd` | `a0c5135a` | `AddAc3TrackFromDtsOrTrueHd` |
 | [Add Blank Forced Subtitle Tracks](../site/content/manual/subtitle-tasks/add-blank-forced-subtitle-tracks.md) | `add-blank-forced-subtitle-tracks` | `e14e526a` | `AddBlankForcedSubtitleTracks` |
 | [Add Release Group Tags](../site/content/manual/connection-tasks/add-release-group-tags.md) | `add-release-group-tags` | `5184af5c` | `AddReleaseGroupTags` |
+| [Add SRT Files from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles.md) | `add-srt-files-from-image-based-subtitles` | `38fe7369` | `AddSrtFilesFromImageBasedSubtitles` |
 | [Add SRT Tracks from ASS or VTT Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-ass-or-vtt-subtitles.md) | `add-srt-tracks-from-ass-or-vtt-subtitles` | `b8e4abd5` | `AddSrtTrackFromAssOrVtt` |
 | [Add SRT Tracks from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-tracks-from-image-based-subtitles.md) | `add-srt-tracks-from-image-based-subtitles` | `2cb5ac23` | `AddSrtTrackFromImageBasedSubtitles` |
 | [Add Stereo AAC Track](../site/content/manual/audio-tasks/add-stereo-aac-track.md) | `add-stereo-aac-track` | `ee4009d0` | `AddStereoAacTrack` |
@@ -2698,15 +2699,14 @@ keys on its `ConnectionTypeDescriptor`, which is why several rows below share a 
 | [Check Video Truncation](../site/content/manual/check-tasks/check-video-truncation.md) | `check-video-truncation` | `0efa4f47` | `CheckVideoTruncation` |
 | [Clean Embedded Subtitles](../site/content/manual/subtitle-tasks/clean-embedded-subtitles.md) | `clean-embedded-subtitles` | `d306d14d` | `CleanEmbeddedSubtitles` |
 | [Clean Subtitle Files](../site/content/manual/subtitle-tasks/clean-subtitle-files.md) | `clean-subtitle-files` | `4b48ea81` | `CleanSubtitleFiles` |
-| [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert ASS Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-ass-subtitles-to-srt-tracks.md) | `convert-ass-subtitles-to-srt-tracks` | `5ae46524` | `ConvertAssToSrt` |
-| [Add SRT Files from Image-Based Subtitles](../site/content/manual/subtitle-tasks/add-srt-files-from-image-based-subtitles.md) | `add-srt-files-from-image-based-subtitles` | `38fe7369` | `AddSrtFilesFromImageBasedSubtitles` |
+| [Convert Dolby Vision Profile 7 to 8.1](../site/content/manual/convert-tasks/convert-dolby-vision-profile-7-to-8-1.md) | `convert-dolby-vision-profile-7-to-8-1` | `56e572fc` | `ConvertDolbyVisionProfile7To81` |
 | [Convert Image-Based Subtitles to SRT Files](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-files.md) | `convert-image-based-subtitles-to-srt-files` | `e3d29fdc` | `ConvertImageBasedSubtitlesToSrtFiles` |
 | [Convert Image-Based Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-image-based-subtitles-to-srt-tracks.md) | `convert-image-based-subtitles-to-srt-tracks` | `fe2ebb3f` | `ConvertImageBasedSubtitlesToSrtTracks` |
-| [Convert VTT Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-vtt-subtitles-to-srt-tracks.md) | `convert-vtt-subtitles-to-srt-tracks` | `4f522198` | `ConvertVttToSrt` |
 | [Convert Subtitle Files](../site/content/manual/subtitle-tasks/convert-subtitle-files.md) | `convert-subtitle-files` | `a5f62764` | `ConvertSubtitles` |
 | [Convert to MKV](../site/content/manual/convert-tasks/convert-to-mkv.md) | `convert-to-mkv` | `4c0462e8` | `ConvertToMkv` |
 | [Convert to MP4](../site/content/manual/convert-tasks/convert-to-mp4.md) | `convert-to-mp4` | `e40c0c9c` | `ConvertToMp4` |
+| [Convert VTT Subtitles to SRT Tracks](../site/content/manual/subtitle-tasks/convert-vtt-subtitles-to-srt-tracks.md) | `convert-vtt-subtitles-to-srt-tracks` | `4f522198` | `ConvertVttToSrt` |
 | [Copy Files](../site/content/manual/manage-tasks/copy-files.md) | `copy-files` | `24498c2a` | `CopyFiles` |
 | [Cover Burned-in Subtitles](../site/content/manual/subtitle-tasks/cover-burned-in-subtitles.md) | `cover-burned-in-subtitles` | `47b73511` | `CoverBurnedInSubtitles` |
 | [Delete Title](../site/content/manual/manage-tasks/delete-title.md) | `delete-title` | `b03d51b3` | `DeleteTitle` |

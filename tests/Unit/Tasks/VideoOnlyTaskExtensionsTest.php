@@ -35,6 +35,8 @@ final class VideoOnlyTaskExtensionsTest extends TestCase
         'ee4009d0' => 'Add Stereo AAC Track',
         'b8e4abd5' => 'Add SRT Tracks from ASS or VTT Subtitles',
         '2cb5ac23' => 'Add SRT Tracks from Image-Based Subtitles',
+        'e3d29fdc' => 'Convert Image-Based Subtitles to SRT Files',
+        'fe2ebb3f' => 'Convert Image-Based Subtitles to SRT Tracks',
         '1bc47f76' => 'Mark Commentary Tracks',
         'cf3a9da4' => 'Set Languages of Undetermined Audio Tracks',
         '5184af5c' => 'Add Release Group Tags',

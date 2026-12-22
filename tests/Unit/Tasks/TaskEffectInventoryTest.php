@@ -51,6 +51,8 @@ final class TaskEffectInventoryTest extends TestCase
         'ConvertVttToSrt'                 => 'modifies',
         'CopyFiles'                       => 'adds-files',
         'AddSrtFilesFromImageBasedSubtitles' => 'adds-files',
+        'ConvertImageBasedSubtitlesToSrtFiles' => 'modifies',
+        'ConvertImageBasedSubtitlesToSrtTracks' => 'modifies',
         'CoverBurnedInSubtitles'          => 'modifies',
         'DeleteTitle'                     => 'modifies',
         'EditTracks'                      => 'modifies',

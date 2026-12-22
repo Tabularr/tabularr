@@ -29,6 +29,8 @@ final class TaskTriggerInventoryTest extends TestCase
         'Add Stereo AAC Track'                          => Triggerable::Yes,
         'Add SRT Tracks from ASS or VTT Subtitles'                 => Triggerable::Yes,
         'Add SRT Tracks from Image-Based Subtitles'      => Triggerable::Yes,
+        'Convert Image-Based Subtitles to SRT Files'     => Triggerable::Yes,
+        'Convert Image-Based Subtitles to SRT Tracks'    => Triggerable::Yes,
         'Mark Commentary Tracks'                        => Triggerable::Yes,
         'Set Languages of Undetermined Audio Tracks'    => Triggerable::Yes,
         'Add Release Group Tags'                        => Triggerable::Yes,

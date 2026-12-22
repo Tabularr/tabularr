@@ -31,6 +31,8 @@ final class TaskScheduleInventoryTest extends TestCase
         'Add Stereo AAC Track'                         => Schedulable::Yes,
         'Add SRT Tracks from ASS or VTT Subtitles'                => Schedulable::Yes,
         'Add SRT Tracks from Image-Based Subtitles'     => Schedulable::Yes,
+        'Convert Image-Based Subtitles to SRT Files'    => Schedulable::Yes,
+        'Convert Image-Based Subtitles to SRT Tracks'   => Schedulable::Yes,
         'Mark Commentary Tracks'                       => Schedulable::Yes,
         'Set Languages of Undetermined Audio Tracks'   => Schedulable::Yes,
         'Add Release Group Tags'                       => Schedulable::Yes,

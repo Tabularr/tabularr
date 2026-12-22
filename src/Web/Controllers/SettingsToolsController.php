@@ -383,7 +383,7 @@ final class SettingsToolsController
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->reinstallInstruction([HostPackage::Tesseract]);
         } elseif (!$runs) {
-            $desc = NameMark::fromStars('Optional. *Add SRT Files from Image-Based Subtitles* and *Add SRT Tracks from Image-Based Subtitles* need it.');
+            $desc = NameMark::fromStars('Optional. The four tasks that read image-based subtitles as text need it, such as *Add SRT Files from Image-Based Subtitles*.');
             $instruction = $this->packageManager->distribution === \App\Tools\Provisioning\HostDistribution::Windows
                 ? self::windowsTesseractInstruction()
                 : $this->packageManager->instruction([HostPackage::Tesseract]);

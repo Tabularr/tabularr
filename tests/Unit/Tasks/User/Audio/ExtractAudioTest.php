@@ -60,7 +60,7 @@ final class ExtractAudioTest extends TestCase
         self::assertSame(['aac'], $requests[0]->codecs);
         self::assertTrue($requests[0]->commentary);
         self::assertFalse($requests[0]->placement->hidden, 'The audio files are visible unless an option hides them.');
-        self::assertSame([], $requests[1]->languages);
+        self::assertSame(['en', 'enm'], $requests[1]->languages, 'A job that names no languages extracts English, the default.');
         self::assertSame([], $requests[1]->codecs);
         self::assertFalse($requests[1]->commentary);
         self::assertTrue($requests[1]->placement->hidden);
