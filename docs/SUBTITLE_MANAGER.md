@@ -2176,7 +2176,7 @@ what cannot be a partial.
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
-| `subtitle-audio.js` | The audio track menu of both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
+| `subtitle-audio.js` | The audio track menu below both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
 | `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
 | `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |
 | `subtitle-step-cover.js` | Cover's Position strip, the box drag on the video, its Before and After switch, and Jump to Cue |
@@ -2244,6 +2244,14 @@ size switch ends the title row, in a cell of its own, so it stays in one place a
 | Small | Fills a 320 px column at the right | Under the video | Under the controls, in the same column |
 | Large | 520 px wide, over the cues at the left | Beside the video | A 320 px column at the right |
 
+- A video with more than one audio track has the Audio menu on a row of its own below it, in the
+  colors of the panel and the size of the small buttons. The row takes its height from the video's
+  place rather than from the cues, so the place, `.sm-vl-slot`, keeps its size, and the black box in it,
+  `.sm-step-screen`, holds the player alone. A video with one audio track has no row, and its box
+  fills the place.
+- The text of a subtitle follows the width of the player, as
+  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#the-size-of-the-subtitles-text) says, so a line
+  of 42 characters stays on one line in the Small video too.
 - The sizes are fixed, and the cues take the room a wider or taller window adds. A panel under
   900 px wide puts a 240 px or 320 px video over the cues, and one under 520 px tall shows Large
   at 360 px.

@@ -7,8 +7,10 @@
  * same video, so a Keep, an option change, or the choice of another subtitle of the video never
  * restarts the stream, and {@link keepPlayer} gives the player the other subtitle. A host that
  * leaves the page takes its player with it, which stops the HLS sessions. Double-clicking a
- * cue in the diff plays the video from it. A video with more than one audio track gets the
- * audio track menu of `app/subtitle-audio` below it.
+ * cue in the diff plays the video from it.
+ *
+ * The host holds the video's black box, which {@link screenOf} makes, and below it the row of the
+ * audio track menu of `app/subtitle-audio`, for a video with more than one audio track.
  */
 
 import {extractErrorMessage} from "app/core";
@@ -350,6 +352,28 @@ async function subtitleRead(state) {
 }
 
 /**
+ * The black box a host shows its video in, made once a host. It is black in either theme, so everything
+ * drawn in it takes the dark theme's colors: the question whether to convert the video, the sentence
+ * about a subtitle too large to read, and the player with its own messages. The light theme's text
+ * measures 1.43 to 1 on that black. The row of the audio track menu stays outside it, in the colors
+ * of the page.
+ *
+ * @param {HTMLElement} host
+ * @returns {HTMLElement}
+ */
+function screenOf(host) {
+    const existing = host.querySelector(":scope > .sm-step-screen");
+    if (existing instanceof HTMLElement) {
+        return existing;
+    }
+    const screen = document.createElement("div");
+    screen.className = "sm-step-screen";
+    screen.dataset.theme = "dark";
+    host.prepend(screen);
+    return screen;
+}
+
+/**
  * Decides how the video plays, asking for conversion consent when it must, and mounts the
  * player with the focused subtitle. A subtitle too large to read shows the route's sentence
  * in the video's place instead.
@@ -362,11 +386,7 @@ async function mount(host, consent = {}) {
     if (videoId < 1) {
         return;
     }
-    // The video's place is black in either theme, so everything drawn in it takes the dark
-    // theme's colors: the question whether to convert the video, the sentence about a subtitle
-    // too large to read, and the player with its own messages. The light theme's text measures
-    // 1.43 to 1 on that black.
-    host.dataset.theme = "dark";
+    const screen = screenOf(host);
     const from = carried.get(videoId);
     carried.delete(videoId);
     consent = {...from?.consent, ...consent};
@@ -385,10 +405,10 @@ async function mount(host, consent = {}) {
         return;
     }
     if (state.refusal !== "") {
-        host.innerHTML = refusalHtml(state.refusal);
+        screen.innerHTML = refusalHtml(state.refusal);
         return;
     }
-    const playback = await decideVideoPlayback(host, state.abort, info?.data ?? null, {
+    const playback = await decideVideoPlayback(screen, state.abort, info?.data ?? null, {
         ...consent,
         onConvertOnce: (resolution) => {
             release(state);
@@ -402,14 +422,14 @@ async function mount(host, consent = {}) {
     if (playback.outcome !== "play" || state.abort.signal.aborted) {
         return;
     }
-    host.replaceChildren();
+    screen.replaceChildren();
     const subtitles = chosen.get(host) ?? state.source;
     state.shown = subtitles;
     state.tracks = info?.data?.audio_tracks ?? [];
     state.fallback = playback.audioIndex;
     const audioIndex = wantedAudio(host, state);
     state.audio = audioIndex;
-    state.player = mountVideoPlayer(host, {
+    state.player = mountVideoPlayer(screen, {
         mediaFileId: info?.data?.media_file_id ?? videoId,
         serveUrl: `/ui/files/${info?.data?.media_file_id ?? videoId}/serve`,
         canDirectPlay: playback.canDirectPlay,
@@ -452,11 +472,12 @@ function refusalHtml(sentence) {
  * @param {Mount} state
  */
 function showRefusal(host, state) {
-    host.querySelector(":scope > .sm-step-player-refusal")?.remove();
+    const screen = screenOf(host);
+    screen.querySelector(":scope > .sm-step-player-refusal")?.remove();
     const isRefused = state.refusal !== "";
     host.toggleAttribute("data-refused", isRefused);
     if (isRefused) {
-        host.insertAdjacentHTML("afterbegin", refusalHtml(state.refusal));
+        screen.insertAdjacentHTML("afterbegin", refusalHtml(state.refusal));
         hold(state);
     } else {
         goOn(state);

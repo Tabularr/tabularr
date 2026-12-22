@@ -1,0 +1,57 @@
+import {readFileSync} from "node:fs";
+import postcss from "postcss";
+import {describe, expect, it} from "vitest";
+
+/**
+ * The Audio menu of Edit Subtitles stands on a row of its own below the video, outside the black box,
+ * and the video and the row share the height the video's place has without the menu, so the cues keep
+ * their room. The menu is as tall as the small buttons below it.
+ */
+
+/** @param {string} file @param {string} selector @param {string} [container] the @container the rule stands in */
+function declared(file, selector, container = "") {
+    /** @type {Record<string, string>} */
+    const values = {};
+    postcss.parse(readFileSync(`web/assets/css/app/${file}`, "utf8")).walkRules((rule) => {
+        const within = rule.parent?.type === "atrule" ? rule.parent.params : "";
+        if (rule.selectors.includes(selector) && within === container) {
+            rule.walkDecls((decl) => {
+                values[decl.prop] = decl.value;
+            });
+        }
+    });
+
+    return values;
+}
+
+const WITH_ROW = ".sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden]))";
+
+describe("the Audio menu below the video of a step", () => {
+    it("leaves the black to the video's box and takes the panel's own ground", () => {
+        expect(declared("subtitle-step.css", ".sm-step-screen").background).toBe("var(--black)");
+        expect(declared("subtitle-step-layout.css", WITH_ROW)).toMatchObject({background: "none", overflow: "visible"});
+        expect(declared("subtitle-step.css", ".sm-audio").background).toBeUndefined();
+    });
+
+    it("takes its height from the video's place, which keeps its size", () => {
+        expect(declared("subtitle-step-layout.css", ".sm-vl-slot")["aspect-ratio"]).toBe("16 / 9");
+        expect(declared("subtitle-step-layout.css", WITH_ROW)["aspect-ratio"]).toBeUndefined();
+        expect(declared("subtitle-step.css", ".sm-step-screen")).toMatchObject({flex: "1 1 auto", "min-height": "0"});
+        expect(declared("subtitle-step.css", ".sm-audio").flex).toBe("0 0 auto");
+    });
+
+    it("hides what scrolls under it in Small, where the video stays in view", () => {
+        const small = `.sm-vl[data-video-size="small"] ${WITH_ROW}`;
+        expect(declared("subtitle-step-layout.css", small, "sm-vl (width >= 900px)").background).toBe("var(--bg-surface)");
+    });
+
+    it("is as tall as the small buttons, in their text size", () => {
+        expect(declared("combobox.css", ".combobox--xs")).toMatchObject({"--ctl-height": "var(--ctl-height-xs)", "--ctl-font-size": "var(--text-caption)"});
+        expect(declared("buttons.css", ".btn--xs")).toMatchObject({height: "var(--ctl-height-xs)", "font-size": "var(--text-caption)"});
+    });
+
+    it("goes with the video when a sentence takes the video's place", () => {
+        expect(declared("subtitle-step.css", ".sm-step-player[data-refused] > .sm-audio").display).toBe("none");
+        expect(declared("subtitle-step.css", ".sm-step-player[data-refused] > .sm-step-screen > :not(.sm-step-player-refusal)").display).toBe("none");
+    });
+});

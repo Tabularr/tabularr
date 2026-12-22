@@ -663,6 +663,19 @@ resized, when the video reads its first frame, and when the player puts a new vi
 A player in full screen is left to the browser. The audio player keeps the shell's medium size, and
 the players inside Edit Subtitles and Staged Files' Adjust Cuts keep their own rules.
 
+## The size of the subtitles' text
+
+The player draws the text of SRT and WebVTT subtitles itself, at the bottom or the top of the
+picture, in a size that follows the width of the player rather than the browser window.
+`.preview-shaka-host` in `preview.css` is a size container, and its `--preview-subtitle-size` is about
+12.5px in the Small video of Edit Subtitles, 17.5px in the Large one, and from about 1200px on 5
+percent of the height of a 16:9 picture as wide as the player. It is never smaller than 12px. In full
+screen it is 5 percent of the screen's height at most, because a screen wider than 16:9 leaves black
+beside the picture. ASS subtitles and image-based ones are drawn by renderers of their own, which size
+them with the picture.
+
+## Picture-in-Picture
+
 Picture-in-Picture, which Shaka's `p` key and the browser's own media controls open, uses the video
 element's own window, because `mountShakaControls()` turns Shaka's `documentPictureInPicture` off.
 Shaka's Document Picture-in-Picture window copies the page's styles in as two `<style>` elements with

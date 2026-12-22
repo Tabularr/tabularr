@@ -113,6 +113,20 @@ body.preview-modal-open {
     background: var(--black);
     position: relative; /* needed for JASSUB canvas absolute positioning */
     overflow: visible; /* Shaka sets overflow:hidden; we need visible for JASSUB canvas */
+
+    /* A subtitle's text follows the width of the player that shows it: about 12.5px in the Small video of
+       Edit Subtitles, where a line of 42 characters stays on one line, 17.5px in the Large one, and from
+       about 1200px on 5 percent of the height of a 16:9 picture as wide as the player. It is never smaller
+       than the smallest text of the app. */
+    --preview-subtitle-fit: max(0.75rem, 0.324rem + 2.37cqi, 2.8125cqi);
+    --preview-subtitle-size: var(--preview-subtitle-fit);
+
+    container: preview-player / inline-size;
+}
+
+/* A screen wider than 16:9 leaves black beside the picture, so its height bounds the text. */
+.preview-shaka-host:fullscreen {
+    --preview-subtitle-size: max(0.75rem, min(var(--preview-subtitle-fit), 5vh));
 }
 
 /* This lets the JASSUB canvas escape Shaka's container clipping.
@@ -210,7 +224,7 @@ body.preview-modal-open {
     text-align: center;
     color: var(--white);
     font-family: var(--font-ui);
-    font-size: clamp(0.85rem, 1.8vw, 1.1rem);
+    font-size: var(--preview-subtitle-size);
     font-weight: 500;
     line-height: 1.45;
     text-shadow: 1px 1px var(--space-1) var(--black),

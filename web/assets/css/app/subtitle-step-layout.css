@@ -81,6 +81,7 @@
     --sm-vl-side: 320px;
     --sm-vl-video: 520px;
     --sm-vl-cues: 150px;
+    --sm-vl-radius: var(--radius-lg);
 
     display: grid;
     grid-template:
@@ -148,8 +149,15 @@
     aspect-ratio: 16 / 9;
     /* Clipped rather than scrolled, so the rows it spans are never shorter than it. */
     overflow: clip;
-    border-radius: var(--radius-lg);
+    border-radius: var(--sm-vl-radius);
     background: var(--black);
+}
+
+/* With the row of the Audio menu below the video, the black is the video's box alone, and the row stands
+   on the panel. Nothing clips the menu's focus ring at the edge of the row. */
+.sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden])) {
+    overflow: visible;
+    background: none;
 }
 
 .sm-vl-controls {
@@ -174,10 +182,9 @@
     display: block;
 }
 
-/* The player fills the slot, whatever it mounts. */
+/* The player fills the slot, or what the Audio menu leaves of it, whatever it mounts. */
 .sm-vl-slot .sm-step-player {
     height: 100%;
-    overflow: auto;
 }
 
 .sm-vl-slot .preview-player-wrap,
@@ -329,12 +336,23 @@
     }
 
     .sm-vl[data-video-size="small"] .sm-vl-slot {
+        --sm-vl-radius: 0;
+
         position: sticky;
         top: 0;
         z-index: 1;
         flex-shrink: 0;
         width: 100%;
-        border-radius: 0;
+    }
+
+    /* The column scrolls under the row, which stays in view with the video. */
+    .sm-vl[data-video-size="small"] .sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden])) {
+        background: var(--bg-surface);
+    }
+
+    /* The video reaches both edges of the column, and the row lines up with the buttons below it. */
+    .sm-vl[data-video-size="small"] .sm-audio {
+        padding-inline: var(--space-5);
     }
 
     .sm-vl[data-video-size="small"] .sm-vl-controls {

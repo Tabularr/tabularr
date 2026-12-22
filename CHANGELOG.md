@@ -772,6 +772,14 @@ All notable changes to this project are documented here. The format follows
   once for every 14 such days, fetching only the series that changed. Before, it asked every title
   about every such day, one request a title a day. On a test library of 28 movies and 20 series after
   nine such days, a refresh sent 169 requests in 11 seconds where it sent 280 in 18 seconds.
+- **UI — The Audio menu of Edit Subtitles stands below the video.** For a video with more than one
+  audio track, the menu that chooses the track you hear was drawn inside the video's black box. It now
+  has a row of its own below the video, and the video is drawn a little larger. Point at the menu to
+  see a long track name in full.
+- **UI — The text of a subtitle follows the size of the video.** SRT and WebVTT subtitles had the same
+  text size in every player of a browser window. The text is now smaller in the Small video of Edit
+  Subtitles, so its lines no longer wrap where they should not, about the same in the Large one, and
+  larger in the video player, where it grows with the picture and in full screen.
 - **UI — The video player grows with your browser window.** The video player's window takes the
   largest size at which the whole picture fits the window, at the video's own shape, and follows the
   window when you resize it, so on a 4K screen a 16:9 video fills about 3,280 pixels of its width
