@@ -1178,4 +1178,4 @@ names such a connection, and a media server or a media manager a path names is a
 | `MediaManagerWebActionsExtensibilityTest` | `fakemanager`, installed through `FakeConnectionModule` with and without each port service, gets Lidarr's answer from Release Info, the version tag push, and the connections rescan without one, and reaches the fake with one. |
 | `MediaServerUpdateExtensibilityTest` | A media server installed through `FakeConnectionModule` gets its own force preset, scan-family task, Get Latest from All Libraries task, routes, and Settings → Libraries item, and an incremental walker is forced with a full walk. |
 | `MetadataSourceExtensibilityTest` | A media server installed through `FakeConnectionModule` ranks before `mediainfo`, renders in the metadata priority list, has its merge prefix and reaches the browser's media server list. |
-| `ConnectionTypeInventoryTest` | Today's types, ports, and marks, written out. With `LabMediaServicesToolingTest`, it is what fails for a new type until steps 5 and 6 are done. |
+| `ConnectionTypeInventoryTest` | Today's types, ports, and marks, written out. It is what fails for a new type until step 5 is done. |

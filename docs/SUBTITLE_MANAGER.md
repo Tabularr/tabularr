@@ -1728,8 +1728,8 @@ Repair Text Errors runs, and so does the clean first with its ad checks off, so 
 only its text corrections, and `TextErrors` counts a cue that either changes. A subtitle from a
 disc or a streaming service raises no `TextErrors`, because both repair only what no correct
 subtitle holds. The fixer repairs letters that a scan of English text misread, such as a lone
-lowercase i, `yOu`, or `Dont`, from the list of `OcrMisreadings`, which Convert Embedded Picture
-Subtitles to SRT Files repairs what Tesseract read with too, so `TextErrors` counts every
+lowercase i, `yOu`, or `Dont`, from the list of `OcrMisreadings`, which the tasks that read
+image-based subtitles repair what Tesseract read with too, so `TextErrors` counts every
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
@@ -2414,9 +2414,10 @@ took 39 and 53 ms before.
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
   for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
-- An MKV's text tracks are extracted with mkvextract, which opens Matroska alone and keeps the
-  header, styles, notes, identifiers, and settings of a WebVTT track, except a `D_WEBVTT/SUBTITLES`
-  track, which mkvextract refuses. ffmpeg extracts that one and every other container's tracks.
+- An MKV's text tracks that `EmbeddedSubtitleReader` does not read by the index are extracted with
+  mkvextract, which opens Matroska alone and keeps the header, styles, notes, identifiers, and
+  settings of a WebVTT track, except a `D_WEBVTT/SUBTITLES` track, which mkvextract refuses. ffmpeg
+  extracts that one and every other container's tracks.
 - An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
   default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
 - A subtitle that cannot be read is a failure of its file with the system's reason, through

@@ -3373,8 +3373,8 @@ return ItemResult::unchanged(TaskSkip::of(
   `SkipNote`s. A cause the person can act on, such as a tool, a model, a connection, a key, a
   setting, or a permission that is missing, is the reason itself, and the step says where to mend
   it. A general reason stands only where the parts give different causes, and then it says how
-  many parts and how many causes, as "{count} picture subtitle tracks cannot be converted, for
-  {reasons} different reasons". `SkipHeadlinesNameTheCauseTest` reads every declared reason of
+  many parts and how many causes, as "{count} image-based subtitle tracks cannot be converted,
+  for {reasons} different reasons". `SkipHeadlinesNameTheCauseTest` reads every declared reason of
   every task.
 - The constant sits on the task, on a parent the task extends, or in a trait it uses,
   because `tools/export-task-catalog.php` reads the class and its parents with their trait

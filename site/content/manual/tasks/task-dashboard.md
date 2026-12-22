@@ -97,7 +97,7 @@ Some runs carry a badge. *Dry run* changed no file, *Catch-up* is a scheduled ru
 | *Retry deferred files* | A finished run that passed over files another program had open, except a run of {task:eb7dd9e5}, which waits for those files and looks again by itself | Runs the task again on those files |
 | *Read Detailed MediaInfo and Run Again* | A finished run that left files out because their *Detailed MediaInfo* was not read yet | Runs the task again on those files, and the new run reads the *Detailed MediaInfo* of each file right before it works on it |
 | *Undo Rename* | A run that renamed files | Gives every file its previous name back, after asking |
-| *Undo Move* | A run of {task:1cd7fc9a} | Moves every file back to the folder it came from, after asking |
+| *Undo Move* | A run of {task:1cd7fc9a}, {task:61183c70}, or {task:70f261a3} that moved its files | Moves every file back to the folder it came from, after asking |
 | *Undo Lock* | A run of {task:20c92dd9} | Unlocks what that run locked, after asking |
 | *Mark Reviewed* | A run with errors, while the list shows *Failed* or *With errors* | Takes the run off the review list. Choosing it again puts the run back. |
 | The monitor button | Every run | Opens [the task monitor](task-monitor.md), with the result for each file, or for each season or title of a task that works on whole ones |

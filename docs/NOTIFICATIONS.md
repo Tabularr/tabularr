@@ -122,7 +122,7 @@ stored envelope and the current Tabularr Address.
 
 A target type is declared the way a connection type is. `NotificationTargetModule` lists its
 `NotificationTargetDescriptor`s and the `NotificationTargetSender` services, and
-`NotificationTargetTypes::install()` refuses a malformed or duplicate kind at boot.
+the constructor of `NotificationTargetTypes` refuses a malformed or duplicate kind at boot.
 `CoreDefinitions::NOTIFICATION_TARGET_MODULES` lists the modules.
 
 | Kind | Group | Sends |
