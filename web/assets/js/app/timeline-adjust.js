@@ -11,10 +11,12 @@
  * the strips draw. A black screen or a nearly black screen wide enough for its name carries it
  * inside its box. A cut is dragged on either strip, and its keys step it.
  *
- * The Exact Cuts switch under the strips starts at the run's option, and a callout beside it says
- * how the part after the selected cut starts, because a person does not know that a copy can only
+ * The Exact Cuts switch at the end of the legend's row starts at the run's option, and a callout below
+ * says how the part after the selected cut starts, because a person does not know that a copy can only
  * start on a keyframe. With it on, the part starts exactly at the cut, the cut stays where it is
- * put, and the callout gives the seconds from the cut to the next keyframe that are re-encoded.
+ * put, and the callout first gives the seconds that are re-encoded, which diagonal lines mark on the
+ * selected cut's stretch: from the cut to the next keyframe, and the few frames before the cut that
+ * need a frame past it.
  * With it off, or for a file Exact Cuts does not cut, whose reason the keyframes' answer gives, the
  * part starts on the first keyframe at or after the cut, so the cut snaps to a keyframe: a drag to
  * the nearest keyframe of its stretch, a click on a candidate and Move Cut Here to the keyframe the
@@ -88,7 +90,8 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
 const MINIMUM_TRIM_SECONDS = 1;
 
 /**
- * The dialog's state. `playhead` is where the preview is, `follows` whether it was put on the
+ * The dialog's state. `reencodedFrom` holds, for each stretch whose keyframes were read, every frame in
+ * it with the first frame that an exact cut there re-encodes. `playhead` is where the preview is, `follows` whether it was put on the
  * selected mark rather than by the person, `shown` the time of the frame the preview shows after its
  * last seek, and `stream` how the file reaches the browser, once the preview knows. `exact` is the
  * Exact Cuts switch, null for a task without it, `refusal` why the file keeps the cuts a copy makes,
@@ -98,12 +101,13 @@ const MINIMUM_TRIM_SECONDS = 1;
  * of the file its video starts, 0 until the keyframes' answer gives it, and `opened` ends once a dialog
  * that opens with no mark has read it.
  *
- * @type {{data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
+ * @type {{reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
  *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, exact: boolean|null, refusal: string|null, unread: boolean,
  *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>, videoStart: number, opened: Promise<void>}}
  */
 const dialog = {
+    reencodedFrom: new Map(),
     data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
     dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(), videoStart: 0, opened: Promise.resolve(),
 };
@@ -158,6 +162,7 @@ async function open(url, opener) {
     dialog.keeps = dialog.cuts.map(() => true).concat(true);
     dialog.selected = 0;
     dialog.keyframes = new Map();
+    dialog.reencodedFrom = new Map();
     dialog.frame = DEFAULT_FRAME_SECONDS;
     dialog.applying = false;
     dialog.opener = opener;
@@ -305,17 +310,61 @@ function nearestKeyframe(time) {
 }
 
 /**
- * The keyframes read near a cut are kept by the second they were read around.
+ * The keyframes read near a cut are kept by the second they were read around, and the ones read
+ * nearest the cut reach furthest past it.
  * @param {number} cut
  * @returns {number}
  */
 function keyOf(cut) {
-    for (const key of dialog.keyframes.keys()) {
-        if (Math.abs(key - cut) <= STRETCH_SECONDS - 3) {
-            return key;
-        }
+    const near = [...dialog.keyframes.keys()].filter((key) => Math.abs(key - cut) <= STRETCH_SECONDS - 3);
+    return near.length === 0 ? Math.round(cut) : near.reduce((best, key) => (Math.abs(key - cut) < Math.abs(best - cut) ? key : best));
+}
+
+/**
+ * Whether the keyframes near a cut are still to be read: none was read near it, or none of those read
+ * follows it and a read around the cut itself reaches further.
+ * @param {number} cut
+ * @returns {boolean}
+ */
+function unreadNear(cut) {
+    const key = keyOf(cut);
+    return !dialog.keyframes.has(key) || (!dialog.reading.has(key) && key !== Math.round(cut) && keyframeFrom(cut) === null);
+}
+
+/**
+ * Which sides of the selected mark an exact cut writes: the end of what is before it and the start of
+ * what is after it. A split writes both. A trim writes only a stretch that is kept, and only where the
+ * one on the other side of the mark is cut out, because two stretches kept in a row are copied as one.
+ * @returns {{before: boolean, after: boolean}}
+ */
+function writtenSides() {
+    if (!dialog.data?.removes) {
+        return {before: true, after: true};
     }
-    return Math.round(cut);
+    const before = dialog.keeps[dialog.selected] === true;
+    const after = dialog.keeps[dialog.selected + 1] === true;
+    return {before: before && !after, after: after && !before};
+}
+
+/**
+ * What Exact Cuts re-encodes at a place of the selected cut, in seconds of the file: from the first of
+ * the few frames before the cut that need a frame past it, to the keyframe the copy goes on from, which
+ * is Infinity when no keyframe read follows the cut. Null while the part does not start exactly at the
+ * cut, while the keyframes there are being read, and where nothing is re-encoded.
+ * @param {number} cut
+ * @param {number} [key] the read whose keyframes the strip shows
+ * @returns {{from: number, to: number}|null}
+ */
+function reencoded(cut, key = keyOf(cut)) {
+    const times = dialog.keyframes.get(key);
+    if (!exact() || times === undefined || dialog.reading.has(key)) {
+        return null;
+    }
+    const sides = writtenSides();
+    const first = (dialog.reencodedFrom.get(key) ?? []).find(([frame]) => frame >= cut - 0.0005)?.[1] ?? cut;
+    const from = sides.before ? Math.min(first, cut) : cut;
+    const to = sides.after ? Math.max(times.find((time) => time >= cut - 0.0005) ?? Infinity, cut) : cut;
+    return to - from < 0.0005 ? null : {from, to};
 }
 
 /**
@@ -324,12 +373,17 @@ function keyOf(cut) {
  */
 async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     const data = dialog.data;
-    if (!data || !data.keyframes || cut === undefined || dialog.keyframes.has(keyOf(cut))) {
+    if (!data || !data.keyframes || cut === undefined || !unreadNear(cut)) {
         return;
     }
     const around = Math.round(cut);
+    const readBefore = dialog.keyframes.has(keyOf(cut));
     dialog.keyframes.set(around, []);
     dialog.reading.add(around);
+    // The dialog shows what an earlier read near the cut said, which does not reach the next keyframe.
+    if (readBefore) {
+        draw();
+    }
     const query = new URLSearchParams({at: String(around), staged_id: String(data.staged_id ?? 0), file_id: String(data.media_file_id ?? data.play.file_id)});
     const response = await requestJson(`/ui/timeline/keyframes?${query}`);
     dialog.reading.delete(around);
@@ -352,6 +406,7 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     dialog.refusal = typeof refusal === "string" ? refusal : "";
     dialog.unread = false;
     dialog.keyframes.set(around, times);
+    dialog.reencodedFrom.set(around, Array.isArray(response.data?.data?.reencoded_from) ? response.data.data.reencoded_from : []);
     // A cut that snaps to a keyframe waited for these, so it snaps now.
     const snap = dialog.snap;
     if (snap !== null && !exact() && dialog.keyframes.has(keyOf(snap.at))) {
@@ -431,11 +486,13 @@ function scaffold(root, data) {
     preview?.destroy();
     // The preview runs beside both strips, from the top of the whole file's to the foot of the stretch,
     // and the stretch's times and the preview's buttons share the row below them. Under the times the
-    // legend names the marks, and the Exact Cuts switch and its callout say how the part starts.
+    // legend names the marks, with the Exact Cuts switch at the end of its row, and the callout below
+    // says how the part starts.
     body.innerHTML = '<div data-tla-top></div><div class="tla-cut"><div class="tla-cut__strips" data-tla-main></div>'
         + '<div class="tla-preview" data-tla-preview></div><div class="tla-cut__scale" data-tla-scale></div>'
         + '<div class="tla-cut__side"><div class="tla-preview-controls" data-tla-controls></div><p class="tla-preview-note" data-tla-note role="status"></p></div>'
-        + '<div class="tla-cut__below"><div data-tla-legend></div><div class="tla-exact" data-tla-exact></div></div></div>'
+        + '<div class="tla-cut__below"><div class="tla-legend-row"><div data-tla-legend></div><div class="tla-exact" data-tla-exact></div></div>'
+        + '<div class="tla-says" data-tla-says></div></div></div>'
         + "<div data-tla-table></div>";
     const host = body.querySelector("[data-tla-preview]");
     if (!(host instanceof HTMLElement)) {
@@ -469,8 +526,9 @@ function draw() {
     const controls = body?.querySelector("[data-tla-controls]");
     const table = body?.querySelector("[data-tla-table]");
     const legend = body?.querySelector("[data-tla-legend]");
-    const exactRow = body?.querySelector("[data-tla-exact]");
-    if (!data || !root || !body || !footer || !top || !main || !scale || !controls || !table || !legend || !exactRow) {
+    const exactSlot = body?.querySelector("[data-tla-exact]");
+    const says = body?.querySelector("[data-tla-says]");
+    if (!data || !root || !body || !footer || !top || !main || !scale || !controls || !table || !legend || !exactSlot || !says) {
         return;
     }
     const cut = dialog.cuts[dialog.selected];
@@ -485,8 +543,9 @@ function draw() {
     main.innerHTML = overviewHtml(data) + (cut === undefined ? noMarkHtml(data) : stretchHtml(data, cut));
     scale.innerHTML = cut === undefined ? "" : stretchScaleHtml(cut);
     controls.innerHTML = controlsHtml(data);
-    legend.innerHTML = legendHtml(data);
-    exactRow.innerHTML = exactHtml(data, cut);
+    legend.innerHTML = legendHtml(data, cut !== undefined && reencoded(cut) !== null);
+    exactSlot.innerHTML = exactSwitchHtml(data);
+    says.innerHTML = saysHtml(data, cut);
     table.innerHTML = data.removes ? stretchesHtml(data) : partsHtml(data);
     table.querySelectorAll("[data-tla-episode]").forEach((slot) => {
         if (!(slot instanceof HTMLElement)) {
@@ -620,17 +679,20 @@ function controlsHtml(data) {
 
 /**
  * The legend under the stretch: a small sample of each mark the strips draw with its name to its
- * right, each mark only where the dialog can draw it, named as its tooltip names it.
+ * right, each mark only where the dialog can draw it, named as its tooltip names it. The lines over
+ * what is re-encoded are named only while the strip draws them.
  * @param {TimelineData} data
+ * @param {boolean} lined whether the strip draws the lines
  * @returns {string}
  */
-function legendHtml(data) {
+function legendHtml(data, lined) {
     const startsOn = data.removes ? "Keyframe the stretch starts on" : "Keyframe the part starts on";
     /** @type {[string, string, boolean][]} */
     const marks = [
         ["cut", capitalized(data.mark), true],
         ["playhead", "Playhead", true],
         ["keyframe", "Keyframe", data.keyframes],
+        ["reencoded", "Re-encoded", lined],
         ["landing", startsOn, data.keyframes && !exact()],
         ["black", "Black screen", data.blacks.length > 0],
         ["faint", "Nearly black screen", (data.faint ?? []).length > 0],
@@ -645,27 +707,36 @@ function legendHtml(data) {
 }
 
 /**
- * The Exact Cuts switch and the callout that says how the part after the selected cut starts, for a
- * task with the switch. A task without it has no callout either, because its parts start where its
- * own rules say.
+ * The Exact Cuts switch, for a task that has it.
  * @param {TimelineData} data
- * @param {number|undefined} cut
  * @returns {string}
  */
-function exactHtml(data, cut) {
+function exactSwitchHtml(data) {
     if (dialog.exact === null || !data.keyframes) {
         return "";
     }
     const refused = typeof dialog.refusal === "string" && dialog.refusal !== "";
-    const toggle = toggleSwitchHtml({
+    return toggleSwitchHtml({
         checked: dialog.exact === true,
         caption: "Exact Cuts",
         small: true,
         attributes: {"data-tla-exact-switch": true, ...(refused ? {disabled: true} : {})},
     });
-    const text = cut === undefined ? "" : howItStarts(data, cut);
+}
+
+/**
+ * The callout that says how the part after the selected cut starts, for a task with the Exact Cuts
+ * switch. A task without it has no callout, because its parts start where its own rules say.
+ * @param {TimelineData} data
+ * @param {number|undefined} cut
+ * @returns {string}
+ */
+function saysHtml(data, cut) {
+    if (dialog.exact === null || !data.keyframes || cut === undefined) {
+        return "";
+    }
     // The reason a file keeps the cuts a copy makes names Exact Cuts with its marks, which markedHtml draws.
-    return toggle + (text === "" ? "" : calloutHtml(markedHtml(text), {tone: "info", icon: "status-info", small: true, markup: true, attributes: {role: "status"}}));
+    return calloutHtml(markedHtml(howItStarts(data, cut)), {tone: "info", icon: "status-info", small: true, markup: true, attributes: {role: "status"}});
 }
 
 /**
@@ -683,12 +754,7 @@ function howItStarts(data, cut) {
             : `Reading the keyframes near the ${mark}…`;
     }
     if (exact()) {
-        const next = keyframeFrom(cut);
-        if (next !== null && next - cut < 0.0005) {
-            return `${part} starts exactly at the ${mark}, which is on a keyframe, so nothing is re-encoded.`;
-        }
-        const words = next === null ? "seconds" : secondsWords(next - cut);
-        return `${part} starts exactly at the ${mark}, because the ${words} from the ${mark} to the next keyframe ${words === "1 second" ? "is" : "are"} re-encoded.`;
+        return whatIsReencoded(data, cut);
     }
     const start = landing(cut);
     const where = start === null ? `${part} starts on the first keyframe after the ${mark}` : `${part} starts on the keyframe at ${at(start)}`;
@@ -699,6 +765,55 @@ function howItStarts(data, cut) {
         ? `The ${mark} moved from ${at(dialog.moved.from)} to the keyframe at ${at(dialog.moved.to)}. `
         : "";
     return `${moved}${where}${why}.`;
+}
+
+/**
+ * What Exact Cuts re-encodes at the selected cut, said first, and where the parts then start and end.
+ * The seconds count the few frames before the cut too, as the row of the run counts them.
+ * @param {TimelineData} data
+ * @param {number} cut
+ * @returns {string}
+ */
+function whatIsReencoded(data, cut) {
+    const {mark} = data;
+    const name = data.removes ? "Stretch" : "Part";
+    const [before, after] = [`${name} ${dialog.selected + 1}`, `${name} ${dialog.selected + 2}`];
+    const sides = writtenSides();
+    if (!sides.before && !sides.after) {
+        const kept = dialog.keeps[dialog.selected] ? "kept" : "cut out";
+        return `Nothing is re-encoded at the ${mark}, because stretches ${dialog.selected + 1} and ${dialog.selected + 2} are both ${kept}.`;
+    }
+    const span = reencoded(cut);
+    const words = span === null ? "" : amountWords(span.to - span.from);
+    if (!sides.after) {
+        return span === null
+            ? `Nothing is re-encoded, and ${before} ends exactly at the ${mark}.`
+            : `${words} re-encoded at the end of ${before}, so it ends exactly at the ${mark}.`;
+    }
+    if (span === null) {
+        return `Nothing is re-encoded, because the ${mark} is on a keyframe, and ${after} starts exactly there.`;
+    }
+    if (span.to === Infinity) {
+        return `The seconds from the ${mark} to the next keyframe are re-encoded, so ${after} starts exactly at the ${mark}.`;
+    }
+    if (span.to - cut < 0.0005) {
+        return `${words} re-encoded at the end of ${before}, so it ends exactly at the ${mark}, and ${after} starts on the keyframe there.`;
+    }
+    return `${words} re-encoded, from the ${mark} to the next keyframe, so ${after} starts exactly at the ${mark}.`;
+}
+
+/**
+ * An amount of time with its verb, as "2.2 seconds are", "1 second is", or, for a frame or so that
+ * would round to nothing, "Less than 0.1 seconds is".
+ * @param {number} seconds
+ * @returns {string}
+ */
+function amountWords(seconds) {
+    if (seconds < 0.05) {
+        return "Less than 0.1 seconds is";
+    }
+    const words = secondsWords(seconds);
+    return `${words} ${words === "1 second" ? "is" : "are"}`;
 }
 
 /**
@@ -747,7 +862,8 @@ function stretchHtml(data, cut) {
     let html = `<div class="tla-stretch-head"><strong>${escapeHtml(capitalized(data.mark))} ${dialog.selected + 1} at ${escapeHtml(at(cut))}</strong>`
         + `<span class="tla-spacer"></span>${markActionsHtml(data)}`
         + `</div><div class="tla-stretch" data-tla-strip="stretch" data-from="${from}" data-to="${to}">`;
-    html += candidatesHtml(data, from, to, true);
+    // The lines come first, so every box and mark on the strip is drawn in front of them.
+    html += reencodedHtml(reencoded(cut), from, to) + candidatesHtml(data, from, to, true);
     for (const time of dialog.keyframes.get(keyOf(cut)) ?? []) {
         if (time >= from && time <= to) {
             html += `<button type="button" class="tla-keyframe${!exact() && start !== null && Math.abs(time - start) < 0.0005 ? " is-landing" : ""}" style="left: ${share(time, from, to)}"`
@@ -757,6 +873,52 @@ function stretchHtml(data, cut) {
     html += markerHtml(data, cut, dialog.selected, from, to);
     html += playheadHtml(from, to);
     return html + "</div>";
+}
+
+/**
+ * The diagonal lines over what is re-encoded, hidden while nothing is, so a drag can show them.
+ * @param {{from: number, to: number}|null} span
+ * @param {number} from
+ * @param {number} to
+ * @returns {string}
+ */
+function reencodedHtml(span, from, to) {
+    const place = reencodedPlace(span, from, to);
+    return `<span class="tla-reencoded" aria-hidden="true" style="left: ${place.left}; width: ${place.width}"${span === null ? " hidden" : ""}></span>`;
+}
+
+/**
+ * Where the lines lie on the strip, which they never leave.
+ * @param {{from: number, to: number}|null} span
+ * @param {number} from
+ * @param {number} to
+ * @returns {{left: string, width: string}}
+ */
+function reencodedPlace(span, from, to) {
+    const left = share(span?.from ?? from, from, to);
+    return {left, width: `calc(${share(span?.to ?? from, from, to)} - ${left})`};
+}
+
+/**
+ * Moves the lines with the selected cut while it is dragged on its stretch, and names them in the
+ * legend while they show.
+ * @param {number} cut
+ * @param {number} key the read whose keyframes the strip shows
+ * @param {number} from
+ * @param {number} to
+ */
+function dragReencoded(cut, key, from, to) {
+    const found = document.querySelector("#timeline-adjust-modal .tla-reencoded");
+    const legend = document.querySelector("#timeline-adjust-modal [data-tla-legend]");
+    if (!(found instanceof HTMLElement) || !legend || !dialog.data) {
+        return;
+    }
+    const span = reencoded(cut, key);
+    Object.assign(found.style, reencodedPlace(span, from, to));
+    if (found.hidden !== (span === null)) {
+        found.hidden = span === null;
+        legend.innerHTML = legendHtml(dialog.data, span !== null);
+    }
 }
 
 /**
@@ -1202,12 +1364,16 @@ function startDrag(event) {
     const to = Number(strip.dataset.to);
     const box = strip.getBoundingClientRect();
     const which = strip.dataset.tlaStrip;
+    const key = keyOf(dialog.cuts[dialog.dragging]);
     const move = (/** @type {PointerEvent} */ moved) => {
         const seconds = from + (Math.min(Math.max(moved.clientX - box.left, 0), box.width) / Math.max(box.width, 1)) * (to - from);
         dialog.cuts[dialog.dragging] = Math.round(seconds * 1000) / 1000;
         const live = document.querySelector(`#timeline-adjust-modal [data-tla-strip="${which}"] .tla-marker[data-index="${dialog.dragging}"]`);
         if (live instanceof HTMLElement) {
             live.style.left = share(seconds, from, to);
+        }
+        if (which === "stretch") {
+            dragReencoded(dialog.cuts[dialog.dragging], key, from, to);
         }
     };
     const end = () => {

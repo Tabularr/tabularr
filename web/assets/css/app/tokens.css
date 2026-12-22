@@ -370,6 +370,11 @@
     --playhead-bg: var(--info-bg);
     --playhead-content: var(--accent-content);
 
+    /* What Exact Cuts re-encodes on the strip of Adjust Cuts. It is the purple of the series, because
+       the strip's cut is yellow, its playhead and chapter marks blue, its keyframes gray, and the
+       keyframe a part starts on teal. */
+    --reencoded: var(--series-4);
+
     /* The categorical series colors the parts of one whole, such as a composition
        bar or a legend. They are analogous hues rotated off the accent rather than a
        second palette, so a chart reads as the same system in both themes and follows
