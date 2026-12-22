@@ -114,6 +114,50 @@ final class AwayStorageTest extends TestCase
         self::assertSame([$indexed], $unread->holding([$indexed . '/Show.mkv']));
     }
 
+    /**
+     * A share that is not mounted leaves its mount point behind as an empty folder on the computer's own
+     * disk, and a mount that no scan saw and no mount configuration names is not known as one, so a missing
+     * work folder whose nearest folder that is there lists nothing stays away. A move into it is refused then,
+     * rather than making its folders on the computer's own disk under the mount point.
+     */
+    public function testAMissingWorkFolderBelowAnEmptyFolderStaysAway(): void
+    {
+        mkdir($this->base . '/mnt/nas', 0777, true);
+        $work = $this->base . '/mnt/nas/Work';
+        $deeper = $this->base . '/mnt/nas/Media/Work';
+
+        self::assertSame([$work], $this->storage([], indexed: false, workFolders: [$work])->holding([$work . '/Show (2001)/Show - S01E01.mkv']));
+        self::assertSame([$deeper], $this->storage([], indexed: false, workFolders: [$deeper])->holding([$deeper . '/Show (2001)/Show - S01E01.mkv']));
+    }
+
+    /** A missing work folder whose nearest folder that is there does not open stays away, because nothing below it can be read. */
+    public function testAMissingWorkFolderBelowAFolderThatDoesNotOpenStaysAway(): void
+    {
+        mkdir($this->base . '/locked/inside', 0777, true);
+        file_put_contents($this->base . '/locked/Other.mkv', 'x');
+        $denied = \Tests\Support\Files\WindowsReadDeny::deny($this->base . '/locked', 'RD');
+        if (is_string($denied)) {
+            if (DIRECTORY_SEPARATOR === '\\') {
+                self::markTestSkipped($denied);
+            }
+            chmod($this->base . '/locked', 0o000);
+        }
+        try {
+            if (@opendir($this->base . '/locked') !== false) {
+                self::markTestSkipped('This account opens a folder whose reading is denied, as root does.');
+            }
+            $work = $this->base . '/locked/Work';
+
+            self::assertSame([$work], $this->storage([], indexed: false, workFolders: [$work])->holding([$work . '/Show.mkv']));
+        } finally {
+            if ($denied instanceof \Tests\Support\Files\WindowsReadDeny) {
+                $denied->lift();
+            } else {
+                chmod($this->base . '/locked', 0o777);
+            }
+        }
+    }
+
     /** A missing library folder is away whatever its parent folder answers, as the scan's pre-flight refuses it. */
     public function testAMissingLibraryFolderBelowAFolderThatAnswersStaysAway(): void
     {

@@ -94,6 +94,15 @@ class LibraryChangeBroadcaster
     }
 
     /**
+     * Writes down that the open run changed a file of the title at `$path` in place, so a run stopped before it
+     * asks about the title still has the title asked about, see {@see MediaServerNotifier::changingInPlace()}.
+     */
+    public function changingInPlace(string $path): void
+    {
+        $this->mediaServerNotifier->changingInPlace($path);
+    }
+
+    /**
      * Keeps a file the run is about to remove, so a run that is stopped still has the media servers
      * told. One that stays is named to {@see filePutBack()}.
      */

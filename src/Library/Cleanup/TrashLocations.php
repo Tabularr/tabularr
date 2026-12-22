@@ -225,6 +225,23 @@ class TrashLocations
     }
 
     /**
+     * The folders of `$folders` that answer within {@see SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS},
+     * asked at once, so a folder on a silent share holds no caller that reads the others.
+     *
+     * @param list<string> $folders
+     * @return list<string>
+     */
+    public function answeringFolders(array $folders): array
+    {
+        if ($folders === []) {
+            return [];
+        }
+        $answers = $this->pathAnswerPoller->silentPaths($folders, SettingsRegistry::PATH_ANSWER_PATIENCE_SECONDS);
+
+        return array_values(array_filter($folders, static fn(string $folder): bool => $answers->answerOf($folder) === PathAnswer::Answered));
+    }
+
+    /**
      * Whether a root that answered when a pass began still answers. A copy that reads as
      * missing under a root that has stopped answering was lost with its storage, not
      * removed, so nothing may be recorded about it.

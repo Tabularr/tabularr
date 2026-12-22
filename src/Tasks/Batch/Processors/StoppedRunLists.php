@@ -17,6 +17,7 @@ use App\Library\Rename\SidecarFiles;
 use App\Library\Rename\SidecarMove;
 use App\Library\Rename\StoppedRename;
 use App\Tasks\Results\TaskResultRepository;
+use App\Tasks\User\Rename\MovedTitleFolder;
 use App\Tasks\User\Rename\RenameMoveList;
 
 /**
@@ -53,13 +54,16 @@ class StoppedRunLists
         private readonly StoppedRunRecord        $runRecord,
         private readonly StoppedRenameFolders    $folders,
         private readonly SidecarFiles            $sidecarFiles,
+        private readonly MovedTitleFolder        $titleFolders,
         private readonly ResultHandler           $resultHandler,
         private readonly LoggerInterface         $logger,
     ) {}
 
     /**
      * Writes down the run of job `$jobId` of the task `$taskClass`, before its first file, when the task
-     * writes an Undo list, so a stop of the run leaves the record of it.
+     * writes an Undo list, so a stop of the run leaves the record of it. The record keeps the volume of each
+     * library folder, so a library folder that is the empty mount point of a share at the stop is told
+     * from the library folder itself.
      *
      * @param class-string $taskClass
      */
@@ -69,7 +73,7 @@ class StoppedRunLists
         if ($jobId < 1 || !in_array($taskClass, RenameMoveList::TASK_CLASSES, true)) {
             return;
         }
-        $written = $this->runs->write($jobId, ProcessIdentity::current(), time())->log($this->resultHandler, __METHOD__);
+        $written = $this->runs->write($jobId, ProcessIdentity::current(), time(), $this->folders->libraryFolders())->log($this->resultHandler, __METHOD__);
         $this->held = $written->isSuccess() ? $written->getValue() : 0;
     }
 
@@ -143,18 +147,23 @@ class StoppedRunLists
             return 'the data folder did not give back the list of what the run renamed';
         }
         $trading = array_fill_keys(array_map(PathNormalizer::normalize(...), $inTrades), true);
-        $moves = [];
-        foreach (RenameMoveList::fromGroupValues($values->getValue()) as $move) {
-            if ($move['old_path'] !== $move['new_path'] && !isset($trading[$move['old_path']]) && !isset($trading[$move['new_path']])) {
-                $moves[$move['old_path']] = $move['new_path'];
-            }
-        }
-        if ($moves === []) {
+        $listed = array_values(array_filter(
+            RenameMoveList::fromGroupValues($values->getValue()),
+            static fn(array $move): bool => $move['old_path'] !== $move['new_path'] && !isset($trading[$move['old_path']]) && !isset($trading[$move['new_path']]),
+        ));
+        $titleFolders = array_values(array_filter(RenameMoveList::foldersFromGroupValues($values->getValue()), static fn(array $folder): bool => $folder['old_path'] !== $folder['new_path']));
+        if ($listed === [] && $titleFolders === []) {
             return null;
         }
-        $away = $this->folders->whyLibraryAway(array_values(array_unique([...array_map(dirname(...), array_keys($moves)), ...array_map(dirname(...), $moves)])));
+        $paths = array_values(array_unique([...array_column($listed, 'old_path'), ...array_column($listed, 'new_path'), ...array_column($titleFolders, 'old_path'), ...array_column($titleFolders, 'new_path')]));
+        $away = $this->folders->whyLibraryAway(array_values(array_unique(array_map(dirname(...), $paths))), $run->note, $paths);
         if ($away !== null) {
             return $away;
+        }
+        [$movedFolders, $followedFolders] = $this->followTitleFolders($jobId, $titleFolders);
+        $moves = [];
+        foreach (RenameMoveList::followingFolders($listed, $movedFolders) as $move) {
+            $moves[$move['old_path']] = $move['new_path'];
         }
         $made = [];
         foreach ($moves as $oldPath => $newPath) {
@@ -188,16 +197,49 @@ class StoppedRunLists
                 $this->runRecord->writeBesideForUndo($jobId, $run->note, [$videoPath => $made[$videoPath]], [$videoPath => $written]);
             }
         }
-        if ($followed !== []) {
-            $pass->renames[] = new StoppedRename($jobId, $followed, 0, null, true, false, [], true);
+        if ($followed !== [] || $followedFolders !== []) {
+            $pass->renames[] = new StoppedRename($jobId, $followed, 0, null, true, false, [], true, $followedFolders);
             $this->logger->info(sprintf(
-                'Run #%d was stopped before the library listed %s by the file names the run gave them, so the library lists them by those now.',
+                'Run #%d was stopped before the library listed %s by the names the run gave them, so the library lists them by those now.',
                 $jobId,
-                CountFormatter::withNoun(count($followed), 'renamed file', 'renamed files'),
+                implode(' and ', array_filter([
+                    $followedFolders === [] ? '' : CountFormatter::withNoun(count($followedFolders), 'renamed title folder', 'renamed title folders'),
+                    $followed === [] ? '' : CountFormatter::withNoun(count($followed), 'renamed file', 'renamed files'),
+                ])),
             ), LogCategory::forClass(self::class));
         }
 
         return null;
+    }
+
+    /**
+     * Has the library follow each title folder of the run's list that the disk shows moved, as the run
+     * would have once the folder moved: the title and every file under the folder keep their rows at the
+     * new folder. A folder move the run wrote down and the disk does not show made, because the run was
+     * stopped before the folder moved, is taken back out of the list, so Undo looks for the files in the
+     * folder they are in.
+     *
+     * @param list<array{old_path: string, new_path: string}> $titleFolders
+     * @return array{list<array{old_path: string, new_path: string}>, array<string, string>} The folder moves the
+     *         disk shows made, and the new folder of each whose library rows followed it now, by its old one.
+     */
+    private function followTitleFolders(int $jobId, array $titleFolders): array
+    {
+        $moved = [];
+        $followed = [];
+        foreach ($titleFolders as $folder) {
+            $made = RenameMoveList::folderMoveOnDisk($folder);
+            if ($made === true) {
+                $moved[] = $folder;
+                if ($this->titleFolders->follow($folder['old_path'], $folder['new_path'])) {
+                    $followed[$folder['old_path']] = $folder['new_path'];
+                }
+            } elseif ($made === false) {
+                $this->runRecord->takeBackFolder($jobId, $folder['old_path'], $folder['new_path']);
+            }
+        }
+
+        return [$moved, $followed];
     }
 
     /**

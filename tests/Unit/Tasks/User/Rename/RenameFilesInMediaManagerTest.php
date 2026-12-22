@@ -34,6 +34,7 @@ use App\Tasks\Execution\Models\LongNamesTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Rename\ChosenEpisodes;
 use App\Tasks\User\Rename\RenameFilesInMediaManager;
+use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\Attributes\AllowMockObjectsWithoutExpectations;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -81,6 +82,12 @@ final class RenameFilesInMediaManagerTest extends TestCase
 
     private ?\App\Connections\Servarr\Clients\SonarrManualImportClient $manualImport = null;
     private ?\Tests\Support\Library\OwedNameTradesFactory $trades = null;
+
+    /** @var ?list<array<array-key, mixed>> The run's list for Undo, in the order it was written, when the run writes one. */
+    private ?array $undoList = null;
+
+    /** How many writes of {@see $undoList} were synced to the disk. */
+    private int $undoSyncs = 0;
 
     private string $titlePath = '';
     private ServarrContext $context;
@@ -361,6 +368,72 @@ final class RenameFilesInMediaManagerTest extends TestCase
         ], $followed);
         self::assertFileExists($new . '.trickplay/0.jpg');
         self::assertSame([$new . '.mkv', $new . '.trickplay/0.jpg'], array_map(static fn($output): string => $output->path, $outcome->outputs));
+    }
+
+    /**
+     * The run plans a title's renames from what Sonarr suggests before the first of them, so it writes the
+     * moves of the title's files down with one sync before Sonarr is asked to rename any, which a worker
+     * killed at any point then leaves in the list for Undo, and each file's own step writes no move again.
+     */
+    public function testATitlesRenamesAreWrittenDownWithOneSyncBeforeTheFirstIsAsked(): void
+    {
+        $one = $this->episode('E01 Old.mkv');
+        $two = $this->episode('E02 Old.mkv');
+        $plan = [
+            $one->getRealPath() => MediaManagerFileRename::rename(1329, $one->getRealPath(), $this->titlePath . '/Season 01/E01 New.mkv'),
+            $two->getRealPath() => MediaManagerFileRename::rename(1330, $two->getRealPath(), $this->titlePath . '/Season 01/E02 New.mkv'),
+        ];
+        $this->plan($plan);
+        $this->undoList = [];
+        $seen = null;
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(function (ServarrContext $context, int $itemId, array $fileIds) use ($plan, &$seen): Result {
+            $seen ??= [array_column($this->undoList ?? [], 'old_path'), $this->undoSyncs];
+            foreach ($plan as $rename) {
+                if ($fileIds === [$rename->fileId]) {
+                    rename($rename->oldPath, $rename->newPath);
+                }
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+
+        $this->runBatch([$one, $two]);
+
+        self::assertSame([[$one->getRealPath(), $two->getRealPath()], 1], $seen, 'both moves are on the disk, with one sync, before Sonarr renames the first');
+        self::assertSame([$one->getRealPath(), $two->getRealPath()], array_column($this->undoList, 'old_path'), 'each file\'s own step writes no move again');
+        self::assertSame(1, $this->undoSyncs);
+    }
+
+    /**
+     * The subtitle Sonarr renames with its video is in the run's list for Undo before Sonarr is asked to
+     * rename the video, so a worker killed while Sonarr renames leaves Undo knowing the subtitle, and the
+     * run writes it down once.
+     */
+    public function testASidecarSonarrRenamesIsWrittenDownWithItsVideoBeforeSonarrIsAsked(): void
+    {
+        $file = $this->episode('E01 [EN+JA].mkv');
+        $old = substr($file->getRealPath(), 0, -4);
+        $new = $this->titlePath . '/Season 01/E01 [JA]';
+        file_put_contents($old . '.en.srt', 'subtitle');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1329, $file->getRealPath(), $new . '.mkv')]);
+        $this->undoList = [];
+        $seen = null;
+        $this->commands->method('renameFilesAndWait')->willReturnCallback(function () use ($old, $new, &$seen): Result {
+            $seen = array_column($this->undoList ?? [], 'old_path');
+            foreach (['.mkv', '.en.srt'] as $ending) {
+                rename($old . $ending, $new . $ending);
+            }
+
+            return Result::successWithObject(ServarrCommandStatus::Completed);
+        });
+
+        $this->runBatch([$file]);
+
+        self::assertSame([$old . '.mkv', $old . '.en.srt'], $seen, 'the subtitle is in the list before Sonarr renames, after the video the title\'s plan wrote down ahead');
+        self::assertSame([
+            ['old_path' => $old . '.mkv', 'new_path' => $new . '.mkv'],
+            ['old_path' => $old . '.en.srt', 'new_path' => $new . '.en.srt', RenameMoveList::SIDECAR_OF_KEY => $new . '.mkv'],
+        ], $this->undoList, 'each move is in the list once');
     }
 
     /**
@@ -1196,9 +1269,45 @@ final class RenameFilesInMediaManagerTest extends TestCase
     private function runBatch(array $files, array $options = [], bool $notifyMediaServers = false, bool $dryRun = false, int $windowsPathLimit = 259, string $longNamesSetting = 'fit_file_names'): BatchContext
     {
         $batch = new BatchContext($files);
+        if ($this->undoList !== null) {
+            $batch->setResultRecorder($this->undoListRecorder());
+        }
         $this->task($options, $notifyMediaServers, $dryRun, $windowsPathLimit, $longNamesSetting)->processBatch($batch);
 
         return $batch;
+    }
+
+    /** A recorder of job 7 whose list for Undo is {@see $undoList}, which takes items back as the real list does. */
+    private function undoListRecorder(): \App\Tasks\Results\TaskResultRecorder
+    {
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item, bool $isSynced = false): Result {
+            if ($list === RenameMoveList::LIST_KEY) {
+                $this->undoList[] = $item;
+                $this->undoSyncs += $isSynced ? 1 : 0;
+            }
+
+            return Result::successWithInt(1);
+        });
+        $results->method('groupListItemsStartingWith')->willReturnCallback(function (string $group, string $list, string $field, string $prefix): Result {
+            $rows = [];
+            foreach ($this->undoList ?? [] as $index => $item) {
+                if (str_starts_with(\App\Core\Utils\Cast::toString($item[$field] ?? ''), $prefix)) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item, 'since' => null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $results->method('rewriteGroupListItem')->willReturnCallback(function (int $jobId, string $group, string $list, int $position, ?array $item): Result {
+            if ($item === null && $this->undoList !== null) {
+                $this->undoList = array_values(array_diff_key($this->undoList, [$position => true]));
+            }
+
+            return Result::successWithInt(1);
+        });
+
+        return new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), new SpyLogger(), 7);
     }
 
     private static function summary(ProcessOutcome $outcome): string
@@ -1345,5 +1454,34 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertCount(1, $this->fileRecords->kept);
         self::assertSame([$first->getRealPath() => $second->getRealPath(), $second->getRealPath() => $first->getRealPath()], $this->fileRecords->kept[0]['moves']);
         self::assertSame(RenamedFilePlace::Held, $this->fileRecords->kept[0]['place']);
+    }
+
+    /**
+     * What Sonarr records for the files cannot be written down, so no file is renamed: neither the files of a trade,
+     * which Tabularr renames in Sonarr's place, nor a file whose adjusted name Tabularr writes itself, and each says
+     * it could not be renamed.
+     */
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function testRecordsThatCannotBeWrittenDownRenameNoFile(bool $isTrade): void
+    {
+        $first = $this->episode('Show - S01E01.mkv');
+        $second = $this->episode('Show - S01E02.mkv');
+        foreach ([$first, $second] as $number => $file) {
+            file_put_contents($file->getRealPath(), 'video ' . $number);
+        }
+        $this->plan($isTrade ? [
+            $first->getRealPath()  => MediaManagerFileRename::rename(1, $first->getRealPath(), $second->getRealPath()),
+            $second->getRealPath() => MediaManagerFileRename::rename(2, $second->getRealPath(), $first->getRealPath()),
+        ] : [$first->getRealPath() => MediaManagerFileRename::rename(1, $first->getRealPath(), $this->titlePath . '/Season 01/Show (2020) - S01E01 (2020).mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->fileRecords = new RecordingFileRecords(fails: true);
+
+        $batch = $this->runBatch($isTrade ? [$first, $second] : [$first], ['rescan_first' => false, 'remove_repeated_year' => !$isTrade]);
+
+        self::assertSame(['video 0', 'video 1'], [file_get_contents($first->getRealPath()), file_get_contents($second->getRealPath())]);
+        $outcome = self::outcome($batch, $first);
+        self::assertFalse($outcome->changed);
+        self::assertStringContainsString('Could not rename the file', self::summary($outcome));
     }
 }

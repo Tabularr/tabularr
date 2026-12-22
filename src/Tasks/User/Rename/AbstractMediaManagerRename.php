@@ -321,6 +321,49 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             $this->partGroups($files),
         );
         $this->takeTurns($batch, $files);
+        $this->writeMovesAheadOfBatch($batch);
+    }
+
+    /**
+     * The new path of each file of the batch that the run renames on its own, in Sonarr or Radarr or in the
+     * app, as the batch's plan says, for the moves the batch writes down before the first of them. A file
+     * of a ring is in the list of its trade, and a file that keeps its name, is skipped, or whose new name
+     * another file has is left to its own step, which writes nothing for it.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        $moves = [];
+        foreach ($paths as $path) {
+            $planned = $this->planned[$path] ?? null;
+            if ($planned === null || !$planned->isMade() || $planned->kept !== null || $planned->rename->skipReason !== null
+                || $planned->fitted?->isFailure() === true || $planned->rename->newPath === $planned->rename->oldPath
+                || isset($this->rings[$path]) || $this->isNameTaken($planned->rename)) {
+                continue;
+            }
+            $moves[$path] = $planned->rename->newPath;
+        }
+
+        return $moves;
+    }
+
+    /** What Sonarr and Radarr record for each file the app renames itself, as its own step keeps it. */
+    #[\Override]
+    protected function keepRecordsAhead(array $moves): ?Result
+    {
+        $byApp = array_filter($moves, fn(string $newPath, string $oldPath): bool => $this->planned[$oldPath]->byApp ?? false, ARRAY_FILTER_USE_BOTH);
+
+        return $byApp === [] ? null : $this->fileRecords->keep($byApp, RenamedFilePlace::Held);
+    }
+
+    /**
+     * The title folders of the files the app renames itself, for the media servers. A rename Sonarr or
+     * Radarr makes is told as each one is asked for, because Tabularr asks the media manager about none.
+     */
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead(array_values(array_filter($moves, fn(array $move): bool => $this->planned[$move[0]]->byApp ?? false)));
     }
 
     /**
@@ -523,7 +566,7 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
             return $renamed;
         }
         $this->renamedAny = true;
-        $this->followMadeElsewhere($renamed->getValue()['elsewhere'], $rename->newPath);
+        $this->followMadeElsewhere($renamed->getValue()['elsewhere'], $rename->oldPath, $rename->newPath);
 
         return Result::successWithObject($this->changed($planned, $rename->newPath, $renamed->getValue()['moved']));
     }
@@ -635,9 +678,10 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
         if ($owed->isFailure()) {
             return Result::fileSystemFailure('Could not rename the file')->withCause($owed);
         }
-        // The files of a ring are in the list of the trade until they all have their names. The sidecars the
-        // app renames itself go into the list with the video, and those Sonarr or Radarr renames once they did.
-        $noted = $inRing ? null : $this->writeMovesForUndo([$rename->oldPath => $rename->newPath], $planned->byApp ? $this->sidecarFiles->movesWrittenDown($owed->getValue()) : [])->log($this->resultHandler, __METHOD__);
+        // The files of a ring are in the list of the trade until they all have their names. The sidecars go into
+        // the list with the video, those Sonarr or Radarr renames too, by the names the row expects them to get,
+        // and one that did not move there leaves the list again once the file's step ends.
+        $noted = $inRing ? null : $this->writeMovesForUndo([$rename->oldPath => $rename->newPath], $this->sidecarFiles->movesWrittenDown($owed->getValue()))->log($this->resultHandler, __METHOD__);
         if ($noted?->isFailure() === true) {
             $this->sidecarFiles->settle($owed->getValue());
 
@@ -843,17 +887,18 @@ abstract class AbstractMediaManagerRename extends AbstractBatchProcessor impleme
      * as the recovery of a stopped run has them follow, because Sonarr renames every file named
      * after the video that it knows of, and the next library scan would otherwise count each one
      * as missing. The sidecars the task renames itself are outputs of the rename instead, and a run
-     * that offers Undo writes these down for it here.
+     * that offers Undo writes down here each one that its list did not take with the video's move, as one
+     * Sonarr gave a name of its own format.
      *
      * @param list<SidecarMove> $elsewhere
      */
-    private function followMadeElsewhere(array $elsewhere, string $videoPath): void
+    private function followMadeElsewhere(array $elsewhere, string $oldVideoPath, string $videoPath): void
     {
         foreach ($elsewhere as $made) {
             foreach ($made->isFolder ? SidecarFiles::filesOf($made) : [$made->oldPath => $made->newPath] as $oldPath => $newPath) {
                 $this->libraryRows->follow($oldPath, $newPath);
             }
-            if ($this instanceof RecordsMovesForUndoInterface) {
+            if ($this instanceof RecordsMovesForUndoInterface && !$this->isSidecarWrittenDown($oldVideoPath, $made)) {
                 RenameMoveList::recordSidecar($this->getResultRecorder(), $made->oldPath, $made->newPath, $videoPath);
             }
         }

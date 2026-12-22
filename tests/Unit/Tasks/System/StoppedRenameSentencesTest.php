@@ -25,4 +25,18 @@ final class StoppedRenameSentencesTest extends TestCase
             'Rename Files #4 ended before the subtitles and other files of a video had their new file names, and they still have the old ones, because another program holds /s/Old.en.srt open. Tabularr tries again by itself: Old.mkv.',
         ], StoppedRenameSentences::of('Rename Files #4', [$trade, $beside]));
     }
+
+    /**
+     * The library that has the title folders a stopped run renamed only now names each folder, apart from
+     * the files it has by their new names, because a folder is no file.
+     */
+    public function testTitleFoldersTheLibraryHasNowAreNamedApartFromTheFiles(): void
+    {
+        $folders = new StoppedRename(4, ['/tv/Show (2020)/Old.mkv' => '/tv/Show (2020)/New.mkv'], 0, null, true, false, [], true, ['/tv/show' => '/tv/Show (2020)', '/tv/other' => '/tv/Other (2021)']);
+
+        self::assertSame([
+            'Rename from Template #4 ended before the library had the new names of 2 title folders. The library has them now: Show (2020), Other (2021).',
+            'Rename from Template #4 ended before the library had the new file name of one file. The library has it now: New.mkv.',
+        ], StoppedRenameSentences::of('Rename from Template #4', [$folders]));
+    }
 }

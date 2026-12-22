@@ -574,7 +574,10 @@ to reach.
   share's rows reads as not answering too: an `/etc/fstab` or systemd `.mount` point without its
   indexed files, a mount a scan recorded that is now an empty folder, an automount with
   nothing mounted over it, or a library or work folder that is missing or lists nothing while
-  files are indexed under it, as a share mounted by hand on the library folder itself leaves.
+  files are indexed under it, as a share mounted by hand on the library folder itself leaves. A
+  missing work folder with nothing indexed under it is gone instead, so a move into it makes its
+  folders, but only while the nearest folder above it that is there opens and lists something,
+  because an empty one is what a share that is not mounted leaves, even one no scan saw mounted.
   An upload asks again with each chunk. A path counts as a share when
   it is a UNC path, a mapped network drive, a network mount such as CIFS or NFS, a systemd or
   autofs automount point, mounted or idle, or a `/Volumes` path on a Mac, and a local disk is

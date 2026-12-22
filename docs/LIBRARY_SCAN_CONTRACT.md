@@ -1119,7 +1119,7 @@ sequence.
 | `sidecar-move` | The sidecar moves that follow a video a task moves, written before the video moves, with the number of the write as the subject | `SidecarFiles::writeDown()` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedSidecarMoves` |
 | `name-trade` | Files that trade names, with the one that waits in a hidden folder, written before each step, with the number of the write as the subject | `NameTrades` | The run itself, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedNameTrades` |
 | `file-record` | What Sonarr, Radarr, or Lidarr records for a file a task renames, written before the rename, with the number of the write as the subject | `KeptFileRecords::keep()` | The run itself, or Finish Stopped Renames, through `StoppedFileRecords` |
-| `rename-run` | A run of a task that writes an Undo list, written before its first file, with the number of the write as the subject and the run's job in the detail | `StoppedRunLists::begin()`, from `BatchProcessor` | The run itself once it ended whole, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedRunLists` |
+| `rename-run` | A run of a task that writes an Undo list, written before its first file, with the number of the write as the subject, and the run's job and the volume of each library folder that answers in the detail | `StoppedRunLists::begin()`, from `BatchProcessor` | The run itself once it ended whole, or Finish Stopped Renames or the next run of a task that writes files, through `StoppedRunLists` |
 | `speech-profile` | The speech profile of a video a subtitle sync asked for, with one attempt when it cannot be read | `SpeechProfileAsks::ask()` | Read Audio for Subtitle Checks |
 
 ## A scan over selected paths stays inside them
@@ -2677,14 +2677,33 @@ A scan walks each piece of its folders before it writes the new files of that pi
 of the piece that the walk did not find are known before any of them. The scan records their paths in
 `PathsGoneFromTheDisk` for the length of its walk, and `MediaIdentityRepository::lineOf()` reads them
 with the count of live files each line holds, `media_item_live_files`, rather than asking the disk
-about each live file of a place. A new file of an episode whose old file is gone then continues the
-old file's line, as an upgrade does, and a new copy of an episode whose every copy is still there gets
-a line of its own after one read of the place's lines, however many copies the place holds. The record
-is emptied when the walk ends, however it ends.
+about each live file of a place. A path the walk did not list is not always a file that is gone, because
+a file outside every library, in a work folder, or excluded from the walk is still there and the scan
+keeps its row live, so lineOf asks the disk about the recorded files of a line before it gives that
+line to a new file, as the scan's end asks about each missing file. The rows the scan keeps without
+asking the disk, beneath a folder the walk could not open, a linked folder whose target is gone, and a
+share that is away or silent, are not recorded, so no line of theirs is given away and nothing is asked
+on a share that does not answer. A new file of an episode whose old file is gone then continues the old
+file's line, as an upgrade does, and a new copy of an episode whose every copy the walk listed gets a
+line of its own after one read of the place's lines, however many copies the place holds. The record is
+emptied when the walk ends, however it ends.
+
+The record also holds the folders and files the scan covers and the pieces its walk has not read yet.
+A new file of a title whose folder the walk has not read whole, because a later piece holds part of it
+or because the scan covers only some of its folders, is held and written after the last piece, the
+videos and songs first and then their side files, as each piece writes its own. By then every live
+file of the title in the scan's folders is either read or recorded gone, so the new file continues the
+line of the file it replaced wherever in the title that file was. A full scan asks the disk only about
+the files it did not list, and a narrowed scan, such as one the folder watcher starts, asks the disk only about the
+live files of the new file's place outside its folders. A held file has no row until then, so no page
+shows it on a line it would leave, and a scan that stops before its last piece leaves it for the next
+scan, which finds it new.
 
 It passes [Am I allowed to add this?](#am-i-allowed-to-add-this): it reads nothing a scan did not
-read, because the walk and the piece's live rows are read already, and it marks nothing earlier,
-because the gone files are still marked at the scan's end.
+read, because the walk and the piece's live rows are read already, and the disk is asked only about
+the live files of a new file's own place that the walk did not list or that lie outside a narrowed
+scan's folders, which scales with the copies of that one file and not with the library. It marks
+nothing earlier, because the gone files are still marked at the scan's end.
 
 ## A scan leaves a running move alone
 

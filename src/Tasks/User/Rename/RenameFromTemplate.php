@@ -29,6 +29,7 @@ use App\MediaTable\Presets\UiPreset;
 use App\MediaTable\Presets\UiPresetRepository;
 use App\Tasks\Batch\Contracts\CarriesSidecarsInterface;
 use App\Tasks\Batch\Contracts\KeepsFilesTogetherInterface;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\OrdersFoundFilesInterface;
 use App\Tasks\Batch\Contracts\UsesDetailedMediaInfoInterface;
 use App\Tasks\Batch\Models\BatchContext;
@@ -116,7 +117,7 @@ use App\Tasks\User\Manage\RenameFiles;
     hiddenSharedOptions: ['update_version_tag'],
     leavesDiscTreesWhole: true,
 )]
-class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFilesInterface, KeepsFilesTogetherInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
+class RenameFromTemplate extends AbstractBatchProcessor implements KeepsItsOwnUndoListInterface, OrdersFoundFilesInterface, KeepsFilesTogetherInterface, CarriesSidecarsInterface, UsesDetailedMediaInfoInterface
 {
     // RenameFiles names this run's files and gives its reason for a title whose only match is a
     // search match, so the run declares that reason too, which counts the file as blocked and lists
@@ -452,13 +453,20 @@ class RenameFromTemplate extends AbstractBatchProcessor implements OrdersFoundFi
         if (!$claim->isHeld()) {
             return 'The title folder keeps its name. ' . TitleFolderFileUse::heldSentence($plan->titlePath, $claim);
         }
+        // The folder's move is written down before the folder moves, as each file's is, so a run stopped
+        // after the folder moved has Finish Stopped Renames find the files in it, and taken back when the
+        // folder stays.
+        $records = $plan->renamesTitleFolder();
+        if ($records) {
+            RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
+        }
         try {
             $moved = $this->titleFolders->move($plan, $this->runOptions->isAskConnectionsToRescan());
         } finally {
             $this->releaseFolder($claim);
         }
-        if ($plan->moved && $plan->renamesTitleFolder()) {
-            RenameMoveList::recordFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
+        if ($records && !$plan->moved) {
+            RenameMoveList::takeBackFolder($this->getResultRecorder(), $plan->titlePath, $plan->newTitlePath());
         }
 
         return $moved->isFailure()

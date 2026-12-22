@@ -140,6 +140,8 @@ final class AbstractBatchProcessorWritesMovesAheadTest extends TestCase
 
         self::assertSame("{$this->folder}/a (1).moved", $this->moves()[$first] ?? null);
         self::assertSame([RenameMoveList::LIST_KEY, ['old_path' => $first, 'new_path' => "{$this->folder}/a (1).moved"], true], end($this->appended));
+        $ofFirst = array_filter($this->appended, static fn(array $append): bool => $append[0] === RenameMoveList::LIST_KEY && ($append[1]['old_path'] ?? '') === $first);
+        self::assertCount(1, $ofFirst, 'the move written ahead under the name the file did not get is taken out');
     }
 
     /**

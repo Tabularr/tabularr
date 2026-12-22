@@ -275,6 +275,28 @@ final class OwedScanDutyTest extends TestCase
     }
 
     /**
+     * A title whose files a stopped run changed in place and did not ask about, as a series left between two
+     * seasons, is rescanned by Sonarr or Radarr in its folder, once, and a title the run told them of already,
+     * or one the run asked no media manager about, is not.
+     */
+    public function testSonarrAndRadarrRescanATitleAStoppedRunChangedInPlace(): void
+    {
+        $series = $this->holdingAFile('tv/Series');
+        $told = $this->holdingAFile('tv/Told');
+        $notAsked = $this->holdingAFile('tv/NotAsked');
+
+        $this->rescansOf(static function (RemovalLedger $ledger) use ($series, $told, $notAsked): void {
+            $ledger->changedInPlace($series, true);
+            $ledger->changedInPlace($series, true);
+            $ledger->changedInPlace($told, true);
+            $ledger->mediaManagersTold([$told]);
+            $ledger->changedInPlace($notAsked, false);
+        });
+
+        self::assertSame([$series], $this->rescanned);
+    }
+
+    /**
      * A title folder a stopped run moved every file out of is told through its new folder, as
      * {@see \App\Tasks\System\StoppedMoveTitles} tells it, so the duty asks for no rescan of it,
      * and none of the folder Sonarr would read as empty.

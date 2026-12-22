@@ -21,6 +21,8 @@ final readonly class RemovalLedgerContents
      *        to rescan, see {@see RemovalLedger::recordsKept()}
      * @param array<string, list<array{string, string}>> $plannedFiles the files of each move that only
      *        {@see RemovalLedger::planned()} wrote down, by the move's folders, each by the path it had and the one it gets
+     * @param list<array{folder: string, asksMediaManagers: bool}> $untoldChanges the title folders the run changed files of
+     *        in place and did not ask about, see {@see RemovalLedger::changedInPlace()}
      */
     public function __construct(
         public array $untold,
@@ -30,6 +32,7 @@ final readonly class RemovalLedgerContents
         public array $untoldMoves = [],
         public array $rescannedElsewhere = [],
         public array $plannedFiles = [],
+        public array $untoldChanges = [],
     ) {}
 
     /**
@@ -95,7 +98,7 @@ final readonly class RemovalLedgerContents
             return $files === null || array_any($files, static fn(array $file): bool => !$there[$file[0]] || $there[$file[1]]);
         }));
 
-        return new self($this->untold, $this->told, $this->held, $this->sent, $made, $this->rescannedElsewhere);
+        return new self($this->untold, $this->told, $this->held, $this->sent, $made, $this->rescannedElsewhere, [], $this->untoldChanges);
     }
 
     public static function requestKey(string $connectionId, string $key): string

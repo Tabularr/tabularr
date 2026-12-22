@@ -61,6 +61,7 @@ final class ShortenTitleFolderTest extends TestCase
     use CreatesTemporaryDirectories;
     use \Tests\Support\Tasks\GuardsTemporaryTransfers;
     use \Tests\Support\Tasks\HoldsFolderClaims;
+    use \Tests\Support\Tasks\RecordedUndoList;
 
     private const string FOLDER = 'A Journey Through Another World - Raising Kids W... (2024) {tvdb-442839}';
 
@@ -101,9 +102,6 @@ final class ShortenTitleFolderTest extends TestCase
     /** The limit that the episode at its floor fits in the shorter folder and nothing shorter does. */
     private SpyLogger $logger;
 
-    /** @var array<string, array<string, list<array<array-key, mixed>>>> What the run wrote down for Undo, by group and list. */
-    private array $undoGroups = [];
-
     /** Whether the run writes down its moves for Undo, as a run with a job does. */
     private bool $records = false;
 
@@ -129,7 +127,7 @@ final class ShortenTitleFolderTest extends TestCase
 
     /**
      * @param array<string, mixed> $options
-     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|null $manager what the media manager does, or null when none holds the title
+     * @param 'moves'|'refuses'|'elsewhere'|'moves unconfirmed'|'unconfirmed'|'never finishes'|'killed after it moved'|'killed before it moved'|null $manager what the media manager does, or null when none holds the title
      */
     private function runTask(BatchContext $batch, bool $dryRun, array $options, ?string $manager = 'moves'): void
     {
@@ -221,13 +219,7 @@ final class ShortenTitleFolderTest extends TestCase
             $single = new BatchContext($batch->getTaskRunFiles());
             $single->setTaskRunFiles([$file]);
             if ($this->records) {
-                $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
-                $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item): Result {
-                    $this->undoGroups[$group][$list][] = $item;
-
-                    return Result::success();
-                });
-                $single->setResultRecorder(new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(\App\Core\Logging\LoggerInterface::class), 7));
+                $single->setResultRecorder($this->undoListRecorder());
             }
             $this->task->processBatch($this->claims ? $this->claimsFiles($single) : $single);
             $batch->setOutcome($file, $single->getOutcome($file) ?? self::fail('no outcome for ' . basename($file->getRealPath())));
@@ -238,7 +230,8 @@ final class ShortenTitleFolderTest extends TestCase
      * A media manager that moves the folder on the disk, as Sonarr does, refuses the request, or
      * holds the title at another folder. `moves unconfirmed` moves it and then cannot be asked
      * whether the move finished, and `unconfirmed` accepts the request, moves nothing, and cannot
-     * be asked either.
+     * be asked either. `killed after it moved` moves it, and the worker is killed while it waits
+     * for the media manager to finish, and `killed before it moved` while it asks, before the folder moved.
      */
     private function renamer(string $does, bool $dryRun): MediaManagerFolderRenamer
     {
@@ -246,6 +239,10 @@ final class ShortenTitleFolderTest extends TestCase
         $renamer->method('moveTitleFolder')->willReturnCallback(function (string $titlePath, string $name) use ($does, $dryRun): Result {
             $this->asked[] = 'move ' . $name;
             $this->heldAtMove = $this->claimed;
+            if ($does === 'killed before it moved') {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed while it asks)
+                throw new \RuntimeException('The worker is killed before the media manager moved the folder.');
+            }
             if ($does === 'refuses') {
                 return Result::commandFailure('The media manager did not accept the title path update');
             }
@@ -259,13 +256,18 @@ final class ShortenTitleFolderTest extends TestCase
 
             return Result::successWithObject(new MediaManagerFolderRename($name, MediaManagerFolderRenameState::Requested, newTitlePath: $newPath, itemId: 5, managerId: 'tvdb-442839'));
         });
-        $renamer->method('awaitTitleFolderMove')->willReturn(
-            match (true) {
+        $renamer->method('awaitTitleFolderMove')->willReturnCallback(static function () use ($does): Result {
+            if ($does === 'killed after it moved') {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed while it waits)
+                throw new \RuntimeException('The worker is killed after the media manager moved the folder.');
+            }
+
+            return match (true) {
                 in_array($does, ['moves unconfirmed', 'unconfirmed'], true) => Result::commandFailure('Could not read the command queue of Main.'),
                 $does === 'never finishes'                                   => Result::runtimeFailure('Main did not finish within 10 minutes.'),
                 default                                                      => Result::success(),
-            },
-        );
+            };
+        });
 
         return $renamer;
     }
@@ -472,7 +474,7 @@ final class ShortenTitleFolderTest extends TestCase
 
         $this->runTask($batch, false, ['shorten_title_folder' => true]);
 
-        $groups = $this->undoGroups[\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY] ?? [];
+        $groups = array_map(array_values(...), $this->undoLists[\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY] ?? []);
         self::assertSame([['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]], $groups[\App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY] ?? null);
         $season = $this->root . '/' . self::SHORTER . '/Season 01/';
         self::assertSame([
@@ -482,6 +484,68 @@ final class ShortenTitleFolderTest extends TestCase
             \App\Tasks\User\Rename\RenameMoveList::fromGroupValues($groups),
             \App\Tasks\User\Rename\RenameMoveList::foldersFromGroupValues($groups),
         ));
+    }
+
+    /**
+     * The run writes the title folder's move down for Undo before it asks the media manager to move it, so a
+     * worker killed after the folder moved and before the library followed it leaves the folder in the run's
+     * list, and Finish Stopped Renames has the library follow it.
+     */
+    public function testAWorkerKilledAfterTheMediaManagerMovedTheFolderLeavesTheFolderInTheList(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->records = true;
+
+        try {
+            $this->runTask($batch, false, ['shorten_title_folder' => true], 'killed after it moved');
+            self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
+        } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
+        }
+
+        self::assertDirectoryExists($this->root . '/' . self::SHORTER);
+        self::assertSame(
+            [['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]],
+            $this->undoListItems(\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY, \App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY),
+        );
+    }
+
+    /**
+     * A worker killed while it asked the media manager to move the title folder, after the run wrote the move
+     * down and before the folder moved, leaves the move in the list until Finish Stopped Renames takes it back.
+     * Undo Rename reads only the folder moves the disk shows made, so it follows none of them.
+     */
+    public function testAWorkerKilledBeforeTheMediaManagerMovedTheFolderLeavesUndoNoFolderToFollow(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->records = true;
+
+        try {
+            $this->runTask($batch, false, ['shorten_title_folder' => true], 'killed before it moved');
+            self::fail('The run ends with its worker.');
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
+        } catch (\RuntimeException) {
+            // The run ends here, as its worker does.
+        }
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertDirectoryDoesNotExist($this->root . '/' . self::SHORTER);
+        $folders = $this->undoListItems(\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY, \App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY);
+        self::assertSame([['old_path' => $this->root . '/' . self::FOLDER, 'new_path' => $this->root . '/' . self::SHORTER]], $folders, 'the move is in the list');
+        self::assertSame([], \App\Tasks\User\Rename\RenameMoveList::foldersMadeFromGroupValues([\App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY => $folders]), 'Undo follows no folder move the disk does not show made');
+    }
+
+    /** A title folder the media manager did not move is taken back out of the list, so Undo looks for the files where they are. */
+    public function testAFolderTheMediaManagerDidNotMoveIsNotInTheList(): void
+    {
+        [, , $batch] = $this->twoEpisodes();
+        $this->records = true;
+
+        $this->runTask($batch, false, ['shorten_title_folder' => true], 'refuses');
+
+        self::assertDirectoryExists($this->root . '/' . self::FOLDER);
+        self::assertSame([], $this->undoListItems(\App\Tasks\User\Rename\RenameMoveList::GROUP_KEY, \App\Tasks\User\Rename\RenameMoveList::FOLDERS_KEY));
     }
 
     /**

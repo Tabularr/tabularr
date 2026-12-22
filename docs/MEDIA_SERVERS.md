@@ -1397,6 +1397,18 @@ reader, which hold it for the end of a run.
   before it gives the records back. A run that asks no connection to rescan, or a dry
   run, writes no move down. A run started again after a cancel sends the requests of the titles it
   changes again, as any run does.
+- A run that changes files in place, as a conversion or a subtitle fix does, and asks connections to
+  rescan, asks about a title only once every file of the title is done, so `GroupCompletionTracker`
+  writes the title folder down with a `RemovalLedger::changedInPlace()` line when the first of its
+  files changed, and the run's own request for the title is followed by a `movesTold()` line. A run
+  stopped before it asked, as one stopped between two seasons of a series, leaves the title owed:
+  `OwedScanDuty` sends each server the library scan of that title folder the run sends for a change in
+  place, made by the same client and named by the title folder itself, so a folder gone since is asked
+  for nowhere, and Sonarr or Radarr one `RescanSeries` or `RescanMovie` of it, never a metadata refresh.
+  A run that reads the stop between two batches ends as usual, and `askAboutUnfinishedTitles()` asks
+  about each title it changed and did not finish with the files it changed, as the title's completion
+  would have. A title the run changed nothing in is asked about nowhere, and a title whose files the
+  run moves is written down by its moves alone.
 - A rename that a stopped run left is finished by Finish Stopped Renames, or by a task that changes
   files and runs first. Once every file has its name, `LibraryChangeBroadcaster::afterStoppedMoves()`
   sends each media server one library scan of each folder the finish changed, as a finished rename

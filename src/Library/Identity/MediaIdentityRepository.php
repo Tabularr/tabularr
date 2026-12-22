@@ -1964,12 +1964,31 @@ class MediaIdentityRepository
      * reads each copy once, because no line fits there, but it reads them in one statement the
      * connection prepares once, where the two reads before bound the id of every line.
      *
+     * While a library scan runs, a place of a title whose folder the walk has read whole is read by
+     * {@see firstFreeLineByCount()}, which asks the disk about no file. A place of any other title
+     * is read here, and a live file counts as gone when the walk did not list it and the disk does not
+     * hold it, or when the scan has not read it and the disk does not hold it, so the disk is asked only
+     * about the files the walk did not list and those outside what the walk has read.
+     *
      * @return Result<int|null>
      */
     private function firstFreeLineAt(FilePlace $place): Result
     {
-        if ($this->goneFromTheDisk->isKept()) {
-            return $this->firstFreeLineByCount($place);
+        $gone = $this->goneFromTheDisk;
+        $isThere = static fn(string $path): bool => file_exists(WindowsLongPath::forPhp($path));
+        if ($gone->isKept()) {
+            $folder = $gone->hasWalkedEverything() ? Result::successWithString('') : $this->titleFolder($place->titleId);
+            if ($folder->isFailure()) {
+                return Result::databaseFailure($folder->getMessage());
+            }
+            if ($folder->getValue() === '' || $gone->hasWalkedAllOf($folder->getValue())) {
+                return $this->firstFreeLineByCount($place);
+            }
+            // A path the walk did not list is gone only when the disk says so too, as in
+            // firstFreeLineByCount(), because a file outside the libraries or in a work folder is still there.
+            $isThere = static fn(string $path): bool => $gone->holds($path)
+                ? file_exists(WindowsLongPath::forPhp($path))
+                : $gone->hasWalked($path) || file_exists(WindowsLongPath::forPhp($path));
         }
         $bindings = [':media_extensions' => [(string) Json::encodeValue(FileTypeService::primaryMediaExtensions()), SQLITE3_TEXT]];
         if ($place->entryIds !== []) {
@@ -2001,7 +2020,7 @@ class MediaIdentityRepository
         $line = null;
         $taken = false;
         $free = null;
-        $read = $this->sqliteStatementRunner->fetchUntil($sql, $bindings, 'firstFreeLineAt', static function (array $row) use (&$line, &$taken, &$free): bool {
+        $read = $this->sqliteStatementRunner->fetchUntil($sql, $bindings, 'firstFreeLineAt', static function (array $row) use (&$line, &$taken, &$free, $isThere): bool {
             $id = RowCast::int($row['line'] ?? null);
             if ($id !== $line) {
                 if ($line !== null && !$taken) {
@@ -2021,7 +2040,7 @@ class MediaIdentityRepository
             }
             // A live row whose path is gone from the disk counts as gone, because a scan that finds a
             // file Sonarr upgraded under a new name meets it before it marks the old path missing.
-            $taken = $taken || file_exists(WindowsLongPath::forPhp(RowCast::string($path)));
+            $taken = $taken || $isThere(RowCast::string($path));
 
             return true;
         }, LogCategory::forClass(self::class));
@@ -2033,11 +2052,33 @@ class MediaIdentityRepository
     }
 
     /**
+     * The folder of title `$titleId`, or an empty string where no title has that id.
+     *
+     * @return Result<string>
+     */
+    private function titleFolder(int $titleId): Result
+    {
+        $row = $this->sqliteStatementRunner->fetchOne(
+            'SELECT title_path FROM media_titles WHERE id = :id',
+            [':id' => [$titleId, SQLITE3_INTEGER]],
+            'titleFolder',
+            LogCategory::forClass(self::class),
+        );
+        if ($row->isFailure()) {
+            return Result::databaseFailure($row->getMessage());
+        }
+
+        return Result::successWithString($row->getValue() === null ? '' : RowCast::string($row->getValue()['title_path'] ?? null));
+    }
+
+    /**
      * The oldest line at `$place` whose file is gone while a library scan runs, or null: a line that
      * holds no live media file as `media_item_live_files` counts them, or whose every live media file
-     * is at a path the scan found gone from the disk, see {@see PathsGoneFromTheDisk}. Every other line
-     * holds a live file the scan read on the disk or did not reach, so no file is asked about and a
-     * place whose every line holds a live file reads only the count of each.
+     * is at a path the scan's walk did not list, see {@see PathsGoneFromTheDisk}, and that the disk
+     * does not hold either. The walk has read the whole folder of the place's title, so every other
+     * line holds a live file the scan read on the disk, only the files of a line the walk did not list
+     * are asked about, and a place whose every line holds a live file the walk listed reads only the
+     * count of each.
      *
      * @return Result<int|null>
      */
@@ -2097,7 +2138,12 @@ class MediaIdentityRepository
             if ($paths->isFailure()) {
                 return Result::databaseFailure($paths->getMessage());
             }
-            if (array_filter($paths->getValue(), fn(array $row): bool => !$this->goneFromTheDisk->holds(RowCast::string($row['file_path'] ?? null))) === []) {
+            // A path the walk did not list is gone only when the disk says so too, because a scan's
+            // record holds every live row of its scope that the walk did not list, and a file outside
+            // the libraries, in a work folder, or excluded from the walk is still on the disk, and the
+            // scan keeps its row live.
+            if (array_filter($paths->getValue(), fn(array $row): bool => !$this->goneFromTheDisk->holds($path = RowCast::string($row['file_path'] ?? null))
+                || file_exists(WindowsLongPath::forPhp($path))) === []) {
                 return Result::successWithNullableInt($line);
             }
         }

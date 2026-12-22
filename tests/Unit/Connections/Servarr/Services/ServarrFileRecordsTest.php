@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Connections\Servarr\Services;
 
+use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Servarr\Clients\LidarrAlbumClient;
 use App\Connections\Servarr\Clients\ServarrFetchFailureTracker;
 use App\Connections\Servarr\Clients\ServarrFileRecordClient;
@@ -326,6 +327,144 @@ final class ServarrFileRecordsTest extends TestCase
         self::assertNotContains('POST /command ManualImport', $this->sonarr->asked);
     }
 
+    /**
+     * Every answer the records wait on leaves them to wait, with the reason, and writes nothing, so the next try
+     * starts from the same records: a history that is not answered for a record Tabularr could not read before the
+     * rename, a file name Sonarr does not read, a read after the Manual Import, a Manual Import that did not put the
+     * files on their episodes, and a write that is not answered.
+     *
+     * @param \Closure(Sonarr): void $fault
+     */
+    #[DataProvider('faults')]
+    public function testASonarrThatFailsPartWayLeavesTheRecordsWaiting(\Closure $fault, string $rename, string $why): void
+    {
+        $this->library();
+        if ($rename === 'trade') {
+            $owed = $this->written([self::ONE => self::TWO, self::TWO => self::ONE], RenamedFilePlace::Held);
+        } elseif ($rename === 'unnumbered') {
+            $owed = $this->written([self::ONE => 'Holiday.mkv'], RenamedFilePlace::Named);
+        } else {
+            $known = ['id' => $this->sonarr->idOf(self::ONE), 'release_group' => 'ONE', 'edition' => '', 'quality' => 'WEBDL-1080p', 'languages' => ['German']];
+            $owed = [$this->owed(self::ONE, 'S01E01.mkv', RenamedFilePlace::Named, known: $known)];
+            $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        }
+        $fault($this->sonarr);
+
+        $back = $this->records()->putBack(Sonarr::FOLDER, $owed);
+
+        self::assertTrue($back->isFailure());
+        self::assertSame($why, $back->getMessage());
+        self::assertNotContains('PUT /episodefile/bulk', $this->sonarr->asked);
+    }
+
+    /** @return iterable<string, array{\Closure(Sonarr): void, string, string}> */
+    public static function faults(): iterable
+    {
+        yield 'the history of a record nobody could read' => [static function (Sonarr $sonarr): void {
+            $sonarr->refused = ['GET /history/series'];
+        }, 'unread', 'Lab Sonarr did not answer'];
+        yield 'a file name it does not read' => [static function (Sonarr $sonarr): void {
+            $sonarr->refused = ['GET /parse'];
+        }, 'unnumbered', 'Lab Sonarr did not answer'];
+        yield 'the read after the Manual Import' => [static function (Sonarr $sonarr): void {
+            $sonarr->goesAwayAfterImport = true;
+        }, 'trade', 'Lab Sonarr did not answer'];
+        yield 'a Manual Import that leaves the files on no episode' => [static function (Sonarr $sonarr): void {
+            $sonarr->takesEpisodes = false;
+        }, 'trade', 'Lab Sonarr did not take the details of ' . self::TWO];
+    }
+
+    public function testAWriteSonarrDoesNotAnswerLeavesTheRecordsWaiting(): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Named);
+        $this->sonarr->scan(['S01E01.mkv', self::TWO, self::THREE]);
+        $this->sonarr->refused = ['PUT /episodefile/bulk'];
+
+        $back = $this->records()->putBack(Sonarr::FOLDER, $owed);
+
+        self::assertTrue($back->isFailure());
+        self::assertSame('Lab Sonarr did not answer', $back->getMessage());
+        self::assertSame('', $this->sonarr->record('S01E01.mkv')['group'], 'the record waits as the scan left it');
+    }
+
+    /** A connection the run holds as not answering is asked nothing more, and the records wait with the run's reason. */
+    #[DataProvider('heldDown')]
+    public function testAConnectionTheRunHoldsDownIsAskedNothing(string $reason, string $why): void
+    {
+        $this->library();
+        $owed = $this->written([self::ONE => 'S01E01.mkv'], RenamedFilePlace::Named);
+        $watch = self::createStub(ConnectionRunWatch::class);
+        $watch->method('mayAsk')->willReturn(false);
+        $watch->method('briefly')->willReturn($reason);
+        $this->sonarr->asked = [];
+
+        $back = $this->records(watch: $watch)->putBack(Sonarr::FOLDER, $owed);
+
+        self::assertTrue($back->isFailure());
+        self::assertSame($why, $back->getMessage());
+        self::assertSame([], $this->sonarr->asked);
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function heldDown(): iterable
+    {
+        yield 'with its reason' => ['Lab Sonarr answered 503 three times in a row.', 'Lab Sonarr answered 503 three times in a row'];
+        yield 'without a reason' => ['', 'Lab Sonarr did not answer'];
+    }
+
+    /** A folder that no Sonarr, Radarr, or Lidarr connection holds has no records, and nothing is asked. */
+    public function testAFolderNoConnectionHoldsHasNoRecords(): void
+    {
+        $records = $this->records(isHeld: false);
+
+        self::assertTrue($records->read(Sonarr::FOLDER)->isNoOp());
+        self::assertTrue($records->putBack(Sonarr::FOLDER, [$this->owed(self::ONE, 'S01E01.mkv', RenamedFilePlace::Held)])->isSuccess());
+        self::assertSame([], $this->sonarr->asked);
+    }
+
+    /** A Manual Import names each file by Sonarr's own path, so one that two path mappings name is not imported. */
+    public function testAFileThatTwoPathMappingsNameIsNotImported(): void
+    {
+        $this->library();
+        $mappings = [['remote' => '/tv', 'local' => '/media'], ['remote' => '/shows', 'local' => '/media']];
+        $owed = $this->written([self::ONE => self::TWO, self::TWO => self::ONE], RenamedFilePlace::Held);
+
+        $back = $this->records(mappings: $mappings)->putBack(Sonarr::FOLDER, $owed);
+
+        self::assertTrue($back->isFailure());
+        self::assertSame('more than one path mapping of Lab Sonarr names the folder of ' . self::TWO, $back->getMessage());
+        self::assertNotContains('POST /command ManualImport', $this->sonarr->asked);
+    }
+
+    /**
+     * Join Video Parts installs the joined file under a name of its own and moves the parts away, and the joined file
+     * gets the record of the part Sonarr listed, whichever part that was, after Sonarr's library scan made a record
+     * of its own for the joined file.
+     */
+    #[DataProvider('listedParts')]
+    public function testAJoinedFileGetsTheRecordOfThePartSonarrListed(int $listed): void
+    {
+        $part = 'Show - S01E01 - part' . $listed . '.mkv';
+        $this->sonarr->has($part, [101], ['releaseGroup' => 'PART' . $listed]);
+        $before = $this->sonarr->record($part);
+        $records = $this->records()->read(Sonarr::FOLDER)->getValue();
+        $owed = [new OwedFileRecord(1, Sonarr::FOLDER, Sonarr::FOLDER . '/' . $part, Sonarr::FOLDER . '/Show - S01E01.mkv', RenamedFilePlace::Held, 5, 7, ['size' => 1, 'mtime' => 1, 'inode' => 1], $records->at(Sonarr::FOLDER . '/' . $part), null, null, ProcessIdentity::current())];
+        $this->sonarr->scan(['Show - S01E01.mkv']);
+
+        self::assertTrue($this->records()->putBack(Sonarr::FOLDER, $owed)->isSuccess());
+
+        self::assertEquals($before, $this->sonarr->record('Show - S01E01.mkv'));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function listedParts(): iterable
+    {
+        yield 'the first part' => [1];
+        yield 'the middle part' => [2];
+        yield 'the last part' => [3];
+    }
+
     /** @return array<string, array<string, mixed>> Three files with details of their own, by name. */
     private function library(): array
     {
@@ -393,7 +532,8 @@ final class ServarrFileRecordsTest extends TestCase
         return new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr');
     }
 
-    private function records(bool $resolves = true, ?NameTrades $trades = null, ?ServarrRunTitleReads $reads = null, int &$asked = 0): ServarrFileRecords
+    /** @param list<array{remote: string, local: string}> $mappings */
+    private function records(bool $resolves = true, ?NameTrades $trades = null, ?ServarrRunTitleReads $reads = null, int &$asked = 0, array $mappings = [], ?ConnectionRunWatch $watch = null, bool $isHeld = true): ServarrFileRecords
     {
         $logger = new SpyLogger();
         $handler = new ResultHandler($logger);
@@ -401,7 +541,7 @@ final class ServarrFileRecordsTest extends TestCase
         $meta = ServarrTypeMeta::forType('sonarr');
         self::assertNotNull($meta);
         $contexts = self::createStub(ServarrContextProcessor::class);
-        $contexts->method('create')->willReturn(new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', connectionKey: 'sonarr'));
+        $contexts->method('create')->willReturn($isHeld ? new ServarrContext($meta, Sonarr::FOLDER, 'http://sonarr', 'key', 5, 'Lab Sonarr', $mappings, connectionKey: 'sonarr') : null);
         $titles = self::createStub(ServarrTitleResolver::class);
         $titles->method('resolve')->willReturnCallback(function (ServarrContext $context, string $titlePath) use ($resolves, $reads, &$asked): Result {
             // The resolver gives back what the run already read of the title, as ServarrTitleResolver does.
@@ -447,6 +587,7 @@ final class ServarrFileRecordsTest extends TestCase
             $trades,
             $handler,
             $logger,
+            $watch,
             runReads: $reads,
         );
     }

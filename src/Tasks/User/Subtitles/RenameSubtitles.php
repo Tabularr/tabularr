@@ -32,6 +32,7 @@ use App\MediaProcessing\Subtitles\Naming\SubtitleNameConflict;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RunCompletionProcessorInterface;
+use App\Tasks\Batch\Contracts\WritesMovesAheadInterface;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Batch\Processors\AbstractBatchProcessor;
 use App\Tasks\Batch\Results\FileReport;
@@ -87,7 +88,7 @@ use App\Tasks\SubtitleApply\SubtitleFilePlanAdmission;
     sharedOptions        : false,
     acceptedSharedOptions: ['check_file_use', 'ask_connections_to_rescan'],
 )]
-class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RecordsMovesForUndoInterface
+class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionProcessorInterface, RecordsMovesForUndoInterface, WritesMovesAheadInterface
 {
     use SkipsFilesOffThePlan;
     use RefusesPlannedLineChoices;
@@ -124,6 +125,40 @@ class RenameSubtitles extends AbstractBatchProcessor implements RunCompletionPro
         private readonly LongNamePolicy               $longNamePolicy,
     ) {
         parent::__construct($config, $logger, $resultHandler);
+    }
+
+    /**
+     * The new path of each file the plan gives a new name, for the renames a batch writes down before its
+     * first file is renamed. A file whose new name is taken, a link, a file not on the disk, and one the plan
+     * keeps line choices for are left to their own step, which writes what it renames as it renames it, and
+     * a rename the step does not make leaves the list again.
+     */
+    #[\Override]
+    protected function movesAheadOf(array $paths): array
+    {
+        if (!$this->taskPlanRegistry->getPlan() instanceof SubtitleFilePlan) {
+            return [];
+        }
+        $moves = [];
+        foreach ($paths as $path) {
+            $entry = $this->taskPlanRegistry->entryForPath($path);
+            if (!$entry instanceof SubtitleFileEntry || $entry->newName === '' || $entry->newName === basename($path) || $this->planAdmission->carriesLineChoices($path)) {
+                continue;
+            }
+            $newPath = dirname($path) . '/' . $entry->newName;
+            if (is_link(WindowsLongPath::forPhp($path)) || !is_file(WindowsLongPath::forPhp($path)) || $this->holdsAnotherFile($path, $newPath)) {
+                continue;
+            }
+            $moves[$path] = $newPath;
+        }
+
+        return $moves;
+    }
+
+    #[\Override]
+    protected function announceMovesAhead(array $moves): void
+    {
+        $this->fileTransfer->announceMovesAhead($moves);
     }
 
     #[\Override]

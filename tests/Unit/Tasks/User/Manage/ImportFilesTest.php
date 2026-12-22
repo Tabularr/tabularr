@@ -139,6 +139,41 @@ final class ImportFilesTest extends TestCase
     }
 
     /**
+     * A moving import knows where each file goes from its plan, so a batch writes the moves of its files down
+     * with one sync before the first of them moves, which a worker killed at any point then leaves in the
+     * list for Undo, and each file's own step writes no move again.
+     */
+    public function testAMovingImportWritesTheMovesOfABatchDownBeforeTheFirstFileMoves(): void
+    {
+        $src = \App\Core\Utils\PathNormalizer::normalize($this->makeFile('drop/Show/a.mkv'));
+        $library = \App\Core\Utils\PathNormalizer::normalize($this->libRoot);
+        $newPath = $library . '/Show/Season 01/a.mkv';
+        $this->seed(ImportPlan::MODE_MOVE, $src, $newPath, $library);
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item, bool $isSynced = false) use (&$appended): Result {
+            $appended[] = [$list, $item, $isSynced];
+
+            return Result::success();
+        });
+        $recorder = new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $task = $this->task();
+
+        self::assertTrue($task->writeMovesAhead([$src], $recorder)->isSuccess());
+        $moves = static function () use (&$appended): array {
+            return array_values(array_filter($appended, static fn(array $append): bool => $append[0] === \App\Tasks\User\Rename\RenameMoveList::LIST_KEY));
+        };
+        self::assertSame([[\App\Tasks\User\Rename\RenameMoveList::LIST_KEY, ['old_path' => $src, 'new_path' => $newPath], true]], $moves(), 'the move is on the disk before the file moves');
+
+        $batch = new \App\Tasks\Batch\Models\BatchContext([new TaskRunFile($src)]);
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+
+        self::assertFileExists($newPath);
+        self::assertCount(1, $moves(), 'the file\'s own step writes no move again');
+    }
+
+    /**
  * A nested destination is the normal case for a dropped folder, and its subtree does
  * not exist yet. This is the test that would have caught `LibraryPathGuard::isWithin()`
  * being used on the entry's own path: it realpath()s and requires an existing directory,

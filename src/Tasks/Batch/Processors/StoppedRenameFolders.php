@@ -61,11 +61,16 @@ class StoppedRenameFolders
      * a disk or share that is not connected. A folder that is not there in a library folder that is there
      * is gone, as a title folder that was renamed is, so its files do not wait for it.
      *
+     * A library folder that is there on another volume than the run's record kept for it, see
+     * {@see libraryFolders()}, is the empty mount point of a share that is not connected, unless one of the
+     * run's files is in it, as on a library that moved to a new disk.
+     *
      * @param list<string> $folders
+     * @param list<string> $paths The paths the files of the run can have, before and after their renames.
      */
-    public function whyLibraryAway(array $folders): ?string
+    public function whyLibraryAway(array $folders, OwedRenameNote $note, array $paths): ?string
     {
-        $configured = array_map(static fn(string $folder): string => rtrim(PathNormalizer::normalize($folder), '/'), $this->locations->configuredFolders());
+        $configured = $this->configured();
         $roots = [];
         foreach (array_unique($folders) as $folder) {
             $within = array_filter($configured, static fn(string $root): bool => $folder === $root || str_starts_with($folder, $root . '/'));
@@ -77,12 +82,37 @@ class StoppedRenameFolders
             if ($this->locations->answerOf($root) !== PathAnswer::Answered) {
                 return 'the folder ' . LogText::path($root) . ' does not answer';
             }
-            if ($isConfigured && !is_dir(WindowsLongPath::forPhp($root))) {
+            if (!$isConfigured) {
+                continue;
+            }
+            if (!is_dir(WindowsLongPath::forPhp($root))) {
                 return 'the folder ' . LogText::path($root) . ' is not there now';
+            }
+            if ($this->locations->stateOfFolder($root, $note->volumes[$root] ?? '') === TrashRootJudgment::ELSEWHERE && !self::holdsOneOf($root, $paths)) {
+                return 'the folder ' . LogText::path($root) . ' is on another disk than before and holds none of the files';
             }
         }
 
         return null;
+    }
+
+    /**
+     * The library and work folders that answer, which the record of a run that renames files keeps the
+     * volume of when the run begins, so {@see whyLibraryAway()} tells the empty mount point of a share that
+     * is not connected from the library folder. A folder that does not answer keeps none, because reading
+     * its volume would wait on its share.
+     *
+     * @return list<string>
+     */
+    public function libraryFolders(): array
+    {
+        return $this->locations->answeringFolders(array_values(array_unique($this->configured())));
+    }
+
+    /** @return list<string> */
+    private function configured(): array
+    {
+        return array_map(static fn(string $folder): string => rtrim(PathNormalizer::normalize($folder), '/'), $this->locations->configuredFolders());
     }
 
     /** @param list<string> $paths */

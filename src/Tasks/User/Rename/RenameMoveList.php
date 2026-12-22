@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Rename;
 
+use App\Core\Files\FolderListing;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\SidecarFiles;
+use App\Library\Rename\SidecarMove;
 use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 
@@ -32,8 +34,8 @@ final class RenameMoveList
     public const string SIDECAR_OF_KEY = 'sidecar_of';
 
     /**
-     * The list of the title folders a rename of files moved after it renamed them, kept apart from
-     * the file moves so Undo's count of files leaves them out.
+     * The list of the title folders a rename of files moved, kept apart from the file moves so Undo's
+     * count of files leaves them out.
      */
     public const string FOLDERS_KEY = 'folders';
 
@@ -144,19 +146,29 @@ final class RenameMoveList
     }
 
     /**
-     * Records that the run renamed a title folder after it renamed files in it, when the run has a
-     * job, so Undo looks for each of those files in the folder's new name. Undo gives the files
-     * their names back there and leaves the folder's name.
+     * Records that the run renames a title folder, when the run has a job, before the folder moves,
+     * as each file's move is recorded before the file moves. Undo looks for each file the run renamed
+     * in the folder before the move in the folder's new name, gives the files their names back there,
+     * and leaves the folder's name. A run that is stopped after the folder moved leaves the move here,
+     * so Finish Stopped Renames has the library follow the folder, see
+     * {@see \App\Tasks\Batch\Processors\StoppedRunLists}.
      */
     public static function recordFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
     {
         $recorder?->appendToGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], isSynced: true);
     }
 
+    /** Takes a title folder's move that {@see recordFolder()} recorded back, because the folder did not move. */
+    public static function takeBackFolder(?TaskResultRecorder $recorder, string $oldFolder, string $newFolder): void
+    {
+        $recorder?->removeFromGroupList(self::GROUP_KEY, self::FOLDERS_KEY, ['old_path' => $oldFolder, 'new_path' => $newFolder], 'old_path');
+    }
+
     /**
      * The moves with each path under a title folder the run moved afterwards rewritten to where that
      * folder put it, so an undo finds every file where it is now and gives it its name back there.
-     * A run records a folder's move only after it renamed the files in it.
+     * A file the run renamed after the folder moved is written down in the folder's new name, which
+     * no rewrite reaches.
      *
      * @param list<array{old_path: string, new_path: string, sidecar_of?: string, item_id?: int, plexmatch?: array<string, string>}> $moves
      * @param list<array{old_path: string, new_path: string}> $folders
@@ -176,6 +188,49 @@ final class RenameMoveList
         }
 
         return $moves;
+    }
+
+    /**
+     * The title folder moves in a group's decoded values that the disk shows made, oldest first, which Undo
+     * follows. A run writes a folder's move down before the folder moves, so a run killed in between leaves a
+     * move that was not made in the list until Finish Stopped Renames takes it back, and an Undo launched
+     * before then looks for the files in the folder they are in.
+     *
+     * @param array<string, mixed> $groupValues
+     * @return list<array{old_path: string, new_path: string}>
+     */
+    public static function foldersMadeFromGroupValues(array $groupValues): array
+    {
+        return array_values(array_filter(self::foldersFromGroupValues($groupValues), static fn(array $folder): bool => self::folderMoveOnDisk($folder) === true));
+    }
+
+    /**
+     * Whether the disk shows a title folder's move made: true when the folder above lists the new folder by
+     * exactly its name and no longer the old one, false when it lists the old one and not the new one, so
+     * the move was not made, and null when it lists both or neither. A name another letter case of a folder
+     * answers for does not count, so a move that changed only the letter case is read too. Finish Stopped
+     * Renames and Undo both read a folder's move through this.
+     *
+     * @param array{old_path: string, new_path: string} $folder
+     */
+    public static function folderMoveOnDisk(array $folder): ?bool
+    {
+        $isThere = self::isFolderListed($folder['new_path']);
+        $hasLeft = !self::isFolderListed($folder['old_path']);
+
+        return match (true) {
+            $isThere && $hasLeft => true,
+            !$isThere && !$hasLeft => false,
+            default => null,
+        };
+    }
+
+    /** Whether the folder above `$folder` lists a folder by exactly its name. */
+    private static function isFolderListed(string $folder): bool
+    {
+        $entries = is_dir(WindowsLongPath::forPhp($folder)) ? @FolderListing::scan(WindowsLongPath::forPhp(dirname($folder))) : false;
+
+        return $entries !== false && in_array(basename($folder), $entries, true);
     }
 
     /**
@@ -274,6 +329,82 @@ final class RenameMoveList
     public static function recordSidecar(?TaskResultRecorder $recorder, string $oldPath, string $newPath, string $videoPath, bool $isSynced = false): bool
     {
         return $recorder === null || $recorder->appendToGroupList(self::GROUP_KEY, self::LIST_KEY, ['old_path' => $oldPath, 'new_path' => $newPath, self::SIDECAR_OF_KEY => $videoPath], $isSynced);
+    }
+
+    /**
+     * Records the move of a file with the sidecars that follow it, before the file moves: each sidecar
+     * first and the file's move last and synced, which takes them along, so a run stopped right after the
+     * file moved leaves Undo knowing the sidecars too. Answers whether the list took them all, and takes
+     * back what it wrote when it did not, because the caller then makes no move.
+     *
+     * @param list<SidecarMove> $sidecars
+     * @param array<string, string> $lines What the app's `.plexmatch` said before of files this move gives other numbers.
+     */
+    public static function recordWithSidecars(?TaskResultRecorder $recorder, string $oldPath, string $newPath, array $sidecars, int $itemId = 0, array $lines = []): bool
+    {
+        $written = [];
+        foreach ($sidecars as $sidecar) {
+            if (!self::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $newPath)) {
+                self::settleSidecars($recorder, $written, [], $newPath);
+
+                return false;
+            }
+            $written[] = $sidecar;
+        }
+        if (self::record($recorder, $oldPath, $newPath, $itemId, $lines)) {
+            return true;
+        }
+        self::settleSidecars($recorder, $written, [], $newPath);
+
+        return false;
+    }
+
+    /**
+     * Takes each sidecar move of `$written`, which {@see recordWithSidecars()} or {@see recordSidecarsAhead()}
+     * wrote down before it was made, out of the list again when it was not made: one that is not among
+     * `$landed` and whose file is still at its old path or is not at its new one. Gives the moves of
+     * `$landed` that `$written` does not hold, which the caller writes down as they were made.
+     *
+     * @param list<SidecarMove> $written
+     * @param list<SidecarMove> $landed
+     * @return list<SidecarMove>
+     */
+    public static function settleSidecars(?TaskResultRecorder $recorder, array $written, array $landed, string $videoPath): array
+    {
+        $pair = static fn(SidecarMove $move): string => PathNormalizer::normalize($move->oldPath) . "\0" . PathNormalizer::normalize($move->newPath);
+        $made = array_fill_keys(array_map($pair, $landed), true);
+        $known = array_fill_keys(array_map($pair, $written), true);
+        clearstatcache();
+        foreach ($written as $move) {
+            if (!isset($made[$pair($move)]) && (file_exists(WindowsLongPath::forPhp($move->oldPath)) || !file_exists(WindowsLongPath::forPhp($move->newPath)))) {
+                self::takeBackSidecar($recorder, $move->oldPath, $move->newPath, $videoPath);
+            }
+        }
+
+        return array_values(array_filter($landed, static fn(SidecarMove $move): bool => !isset($known[$pair($move)])));
+    }
+
+    /**
+     * Records the moves of sidecars that follow a video already at `$videoPath` before they are made, the
+     * last of them synced, so a run stopped while they move leaves Undo knowing each one. Answers whether
+     * the list took them all, and takes back what it wrote when it did not.
+     *
+     * @param list<SidecarMove> $sidecars
+     */
+    public static function recordSidecarsAhead(?TaskResultRecorder $recorder, array $sidecars, string $videoPath): bool
+    {
+        $written = [];
+        $last = array_key_last($sidecars);
+        foreach ($sidecars as $index => $sidecar) {
+            if (!self::recordSidecar($recorder, $sidecar->oldPath, $sidecar->newPath, $videoPath, isSynced: $index === $last)) {
+                self::settleSidecars($recorder, $written, [], $videoPath);
+
+                return false;
+            }
+            $written[] = $sidecar;
+        }
+
+        return true;
     }
 
     /** Takes one recorded sidecar move back, because it was not made. */
