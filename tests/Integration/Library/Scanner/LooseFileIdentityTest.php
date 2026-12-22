@@ -161,6 +161,26 @@ final class LooseFileIdentityTest extends TestCase
     }
 
     /**
+     * A side file kept loose in a work folder goes on the line of the video whose whole name it starts with,
+     * the longest such name, and never on a video whose name only begins the same, so of `Clip.mkv` and
+     * `Clip Extended.mkv` each subtitle finds its own, and `Clip Ext.en.srt` finds none.
+     */
+    public function testASideFileInAWorkFolderGoesOnTheLineOfTheVideoWhoseWholeNameItStartsWith(): void
+    {
+        $this->openLibrary();
+        foreach (['Clip.mkv', 'Clip Extended.mkv', 'Clip.en.srt', 'Clip Extended.en.srt', 'Clip Ext.en.srt'] as $name) {
+            $this->writeAt($this->work . '/' . $name);
+        }
+
+        $this->scan([$this->work]);
+
+        self::assertSame($this->itemOf('Work/Clip.mkv'), $this->videoLineNamedBy('Work/Clip.en.srt'));
+        self::assertSame($this->itemOf('Work/Clip Extended.mkv'), $this->videoLineNamedBy('Work/Clip Extended.en.srt'));
+        self::assertNull($this->videoLineNamedBy('Work/Clip Ext.en.srt'), 'A subtitle whose name only begins as a video\'s does names no video.');
+        self::assertSame(['Work/Clip Ext.en.srt', 'Work/Clip Extended.mkv', 'Work/Clip.mkv'], $this->titlePaths());
+    }
+
+    /**
      * On an Other path a side file kept loose joins the title of the video kept loose whose name it
      * starts with, as on a Movie path and in a work folder, so it is on its video's line, while each
      * video keeps a title of its own and a side file that pairs with no video keeps its own title.
