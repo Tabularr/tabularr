@@ -11,6 +11,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\MediaManager\FileRecords\KeptFileRecords;
 use App\MediaManager\MediaManagerChangeSink;
+use App\MediaManager\PathChanges;
 use App\MediaManager\TitleMoveWatch;
 
 /**
@@ -23,7 +24,8 @@ use App\MediaManager\TitleMoveWatch;
  * a non-title subfolder, goes to {@see ServarrProcessor::rescan()} of the new location. A
  * copy rescans the destination only, and the source is untouched.
  *
- * Each title is asked once for each call, however many of its files or folders changed, because
+ * Each title is asked once for each call, however many of its files or folders changed and however
+ * many pages its files come in, because
  * Sonarr and Radarr rescan a whole series or movie for each request and Lidarr rescans each folder
  * it is named. A rescan of a whole Lidarr root folder, which a track loose in it asks for, waits for
  * the end of the run and is sent once however many such tracks the run changed, and a call made
@@ -113,17 +115,18 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
     }
 
     /**
-     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     * @param list<array{kind: string, oldPath: string, newPath: string}>|PathChanges $pathChanges the changes,
+     *     whose files may come a page at a time, and each title is still asked once for all of them
      * @param bool $updateMediaManager Whether external Sonarr/Radarr/Lidarr updates are enabled.
      *                                 Local title-folder identity is always updated.
      */
-    public function afterMoveOrRename(array $pathChanges, bool $updateMediaManager = true, ?TitleMoveWatch $watch = null): void
+    public function afterMoveOrRename(array|PathChanges $pathChanges, bool $updateMediaManager = true, ?TitleMoveWatch $watch = null): void
     {
-        $this->inRun(fn() => $this->moveOrRename($pathChanges, $updateMediaManager, $watch));
+        $changes = $pathChanges instanceof PathChanges ? $pathChanges : PathChanges::of($pathChanges);
+        $this->inRun(fn() => $this->moveOrRename($changes, $updateMediaManager, $watch));
     }
 
-    /** @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges */
-    private function moveOrRename(array $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch): void
+    private function moveOrRename(PathChanges $pathChanges, bool $updateMediaManager, ?TitleMoveWatch $watch): void
     {
         /** @var array<string, true> $asked The rescans sent, by the folder each covers. */
         $asked = [];
@@ -131,10 +134,7 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
         $syncedTitles = [];
         $reads = new ServarrRescanReads();
 
-        foreach ($pathChanges as $change) {
-            if ($change['kind'] !== 'folder') {
-                continue;
-            }
+        foreach ($pathChanges->folders() as $change) {
             try {
                 $this->fileRecords->folderMoved($change['oldPath'], $change['newPath']);
                 $synced = $this->servarrProcessor->syncTitleFolderPath(
@@ -154,14 +154,13 @@ final class ServarrSyncCoordinator implements MediaManagerChangeSink
             }
         }
 
-        foreach ($updateMediaManager ? $pathChanges : [] as $change) {
-            if ($change['kind'] === 'folder') {
-                continue;
-            }
-            try {
-                $this->rescanOnce($change['newPath'], $asked, $reads, dirname($change['newPath']));
-            } catch (\Throwable $e) {
-                $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+        foreach ($updateMediaManager ? $pathChanges->filePages() : [] as $page) {
+            foreach ($page as $change) {
+                try {
+                    $this->rescanOnce($change['newPath'], $asked, $reads, dirname($change['newPath']));
+                } catch (\Throwable $e) {
+                    $this->logger->error('afterMoveOrRename failed for ' . LogText::path($change['newPath']) . ': ' . $e->getMessage(), LogCategory::forClass(self::class));
+                }
             }
         }
 

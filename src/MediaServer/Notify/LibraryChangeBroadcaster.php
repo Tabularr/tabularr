@@ -8,6 +8,7 @@ use App\Connections\Registry\ConnectionRunWatch;
 use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Process\WindowsLongPath;
 use App\MediaManager\MediaManagerChangeSink;
+use App\MediaManager\PathChanges;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaServer\Sync\MediaServerAppChangeReads;
 use Closure;
@@ -153,32 +154,27 @@ class LibraryChangeBroadcaster
      * are written down as told to them and `$mediaManagersTold` is called, before the media servers'
      * requests wait for their gap, so a run stopped in that wait asks Sonarr and Radarr nothing again.
      *
-     * The changed files are a list, or a closure that gives them a page at a time, as a move of
+     * The changes and the changed files are each a list, or come a page at a time, as a move of
      * 200,000 files gives them so as never to hold them all.
      *
-     * @param list<array{kind: string, oldPath: string, newPath: string}> $pathChanges
+     * @param list<array{kind: string, oldPath: string, newPath: string}>|PathChanges $pathChanges
      * @param list<string>|(Closure(): iterable<list<string>>) $changedFilePaths
      */
     public function afterMoveOrRename(
-        array $pathChanges,
+        array|PathChanges $pathChanges,
         bool $askConnections,
         array|Closure $changedFilePaths,
         ?TitleMoveWatch $watch = null,
         ?Closure $mediaManagersTold = null,
     ): void {
-        $path = $pathChanges[0]['newPath'] ?? '';
-        $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($pathChanges, $askConnections, $watch));
-        $folders = [];
-        foreach ($pathChanges as $change) {
-            $isFolder = $change['kind'] === 'folder';
-            $folders[] = $isFolder ? $change['oldPath'] : dirname($change['oldPath']);
-            $folders[] = $isFolder ? $change['newPath'] : dirname($change['newPath']);
-        }
-        $this->mediaServerNotifier->mediaManagersTold(array_values(array_unique($folders)));
+        $changes = $pathChanges instanceof PathChanges ? $pathChanges : PathChanges::of($pathChanges);
+        $path = $changes->first()['newPath'] ?? '';
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaManagers->afterMoveOrRename($changes, $askConnections, $watch));
+        $this->mediaServerNotifier->mediaManagersTold($changes->changedFolders());
         if ($mediaManagersTold !== null) {
             $mediaManagersTold();
         }
-        $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($pathChanges, $askConnections));
+        $this->withUpdate($path, $askConnections, fn() => $this->mediaServerNotifier->afterMoveOrRename($changes, $askConnections));
         if ($askConnections) {
             foreach (is_array($changedFilePaths) ? [$changedFilePaths] : $changedFilePaths() as $page) {
                 $this->appChangeReads->record($page);

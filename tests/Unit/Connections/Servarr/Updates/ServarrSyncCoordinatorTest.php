@@ -106,6 +106,47 @@ final class ServarrSyncCoordinatorTest extends TestCase
         ]);
     }
 
+    /**
+     * The end of a large move gives its file changes a page at a time, and each title is still rescanned
+     * once for all of them, after the folders that moved whole, and the titles are read again once.
+     */
+    public function testFileChangesThatComeInPagesRescanEachTitleOnceForTheWholeMove(): void
+    {
+        $processor = self::createStub(ServarrProcessor::class);
+        $processor->method('runIsOpen')->willReturn(true);
+        $processor->method('rescanScope')->willReturnCallback(static fn(string $path): string => preg_match('#^/media/[^/]+#', $path, $m) === 1 ? $m[0] : '');
+        $order = [];
+        $processor->method('syncTitleFolderPath')->willReturnCallback(static function (string $old, string $new) use (&$order): bool {
+            $order[] = 'folder ' . $new;
+
+            return true;
+        });
+        $processor->method('rescan')->willReturnCallback(static function (string $path, ?ServarrRescanReads $reads = null) use (&$order): bool {
+            $order[] = 'rescan ' . $path;
+            $reads?->add('sonarr', $path);
+
+            return true;
+        });
+        $reads = $this->createMock(ServarrSyncService::class);
+        $reads->expects(self::once())->method('syncChangedTitles')->with('sonarr', ['/media/Show A', '/media/Show B']);
+        $coordinator = new ServarrSyncCoordinator($processor, self::createStub(LoggerInterface::class), self::createStub(ServarrRefreshPassGuard::class), $reads, new RecordingFileRecords());
+
+        $coordinator->afterMoveOrRename(\App\MediaManager\PathChanges::inPages(
+            [['kind' => 'folder', 'oldPath' => '/old/Show C', 'newPath' => '/media/Show C']],
+            static fn(): \Generator => yield from [
+                [['kind' => 'file', 'oldPath' => '/old/a1.mkv', 'newPath' => '/media/Show A/Season 01/a1.mkv']],
+                [
+                    ['kind' => 'file', 'oldPath' => '/old/a2.mkv', 'newPath' => '/media/Show A/Season 01/a2.mkv'],
+                    ['kind' => 'file', 'oldPath' => '/old/b1.mkv', 'newPath' => '/media/Show B/b1.mkv'],
+                    ['kind' => 'file', 'oldPath' => '/old/c1.mkv', 'newPath' => '/media/Show C/c1.mkv'],
+                ],
+            ],
+            static fn(string $path): bool => true,
+        ));
+
+        self::assertSame(['folder /media/Show C', 'rescan /media/Show A', 'rescan /media/Show B'], $order);
+    }
+
     public function testAServarrExceptionDuringOneChangeDoesNotStopTheRest(): void
     {
         $servarrProcessor = $this->createMock(ServarrProcessor::class);

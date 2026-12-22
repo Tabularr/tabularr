@@ -491,6 +491,7 @@ final class MediaServerNotifierTest extends TestCase
         ?\App\Core\Files\FolderTimes $folderTimes = null,
         array $held = [],
         array $items = [],
+        ?ConnectionRegistry $connectionRegistry = null,
     ): array {
         $config = self::createStub(Config::class);
         $runOptions = self::createStub(RunOptions::class);
@@ -508,13 +509,16 @@ final class MediaServerNotifierTest extends TestCase
             $libraries->method('findLibraryPathForPath')->willReturn($libraryPath ?? $this->libraryPath());
         }
 
-        $registry = self::createStub(ConnectionRegistry::class);
-        $registry->method('getConnections')->willReturn($connections);
-        $registry->method('getConnection')->willReturnCallback(
-            static fn(?string $id): ?Connection => array_find($connections, static fn(Connection $connection): bool => $connection->id === $id),
-        );
         $baseUrl = $baseUrlSource ?? static fn(Connection $connection): string => 'http://' . $connection->id;
-        $registry->method('buildConnectionBaseUrl')->willReturnCallback($baseUrl);
+        $registry = $connectionRegistry;
+        if ($registry === null) {
+            $registry = self::createStub(ConnectionRegistry::class);
+            $registry->method('getConnections')->willReturn($connections);
+            $registry->method('getConnection')->willReturnCallback(
+                static fn(?string $id): ?Connection => array_find($connections, static fn(Connection $connection): bool => $connection->id === $id),
+            );
+            $registry->method('buildConnectionBaseUrl')->willReturnCallback($baseUrl);
+        }
         $serverKeys = self::createStub(ServerKeyReader::class);
         $serverKeys->method('current')->willReturnCallback(static fn(): ServerKeys => ServerKeys::group($connections, $baseUrl, $serverIds));
 
@@ -2960,6 +2964,169 @@ final class MediaServerNotifierTest extends TestCase
         $notifier->afterMoveOrRename([['kind' => 'folder', 'oldPath' => $root . '/Gone Show', 'newPath' => $root . '/Show']], true);
         $notifier->endRun();
         self::assertContains(['http://jellyfin', ['/srv/media']], $told->getArrayCopy(), 'A title folder that is gone is reached through the whole library.');
+    }
+
+    /**
+     * The end of a large move gives its file changes a page at a time, and each server is sent exactly
+     * what the whole list sends: a title folder whose files arrive over two pages is still new to
+     * Jellyfin and Emby, which the run's plan answers file by file, the folder the files left is one
+     * request whatever page each file was in, and a folder that held files before is sent as itself.
+     */
+    public function testAMoveWhoseChangesComeInPagesSendsEachServerWhatTheWholeListSends(): void
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('changes-in-pages'));
+        foreach (['Show B/Season 01/b1.mkv', 'Show B/Season 01/x.mkv', 'New C/y1.mkv', 'New C/y2.mkv', 'New C/Season 02/y3.mkv', 'Renamed D/d1.mkv', 'Movie A/a.mkv'] as $file) {
+            @mkdir(dirname($root . '/' . $file), 0777, true);
+            file_put_contents($root . '/' . $file, 'v');
+        }
+        $connection = static fn(string $id): Connection => new Connection(id: $id, name: ucfirst($id), type: $id, enabled: true, address: $id, port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        [$notifier, $plex, $jellyfin] = $this->notifier(
+            [$connection('jellyfin'), $connection('emby'), $connection('plex')],
+            libraryPath: new LibraryPath($root, 'series', 1, null, false, ['jellyfin', 'emby', 'plex']),
+            jellyfinFolders: ['/srv/media'],
+            held: [$root . '/Movie A' => 'series', $root . '/Show B' => 'series', $root . '/Old C' => 'series', $root . '/Old D' => 'series'],
+        );
+        $toPlex = $this->plexSections($plex, ['7' => ['/srv/media']]);
+        $told = new \ArrayObject();
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use ($told): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            $told->append([$baseUrl, array_map(static fn(array $update): string => $update['type']->value . ' ' . $update['path'], $updates)]);
+
+            return Result::success();
+        });
+        $folder = ['kind' => 'folder', 'oldPath' => $root . '/Old D', 'newPath' => $root . '/Renamed D'];
+        $files = [
+            ['kind' => 'file', 'oldPath' => $root . '/Movie A/z.mkv', 'newPath' => $root . '/Show B/Season 01/x.mkv'],
+            ['kind' => 'file', 'oldPath' => $root . '/Old C/y1.mkv', 'newPath' => $root . '/New C/y1.mkv'],
+            ['kind' => 'file', 'oldPath' => $root . '/Old C/y2.mkv', 'newPath' => $root . '/New C/y2.mkv'],
+            ['kind' => 'file', 'oldPath' => $root . '/Old C/y3.mkv', 'newPath' => $root . '/New C/Season 02/y3.mkv'],
+        ];
+        $sent = function (array|\App\MediaManager\PathChanges $changes) use ($notifier, $told, $toPlex): array {
+            $told->exchangeArray([]);
+            $toPlex->exchangeArray([]);
+            $notifier->beginRun();
+            $notifier->afterMoveOrRename($changes, true);
+            $notifier->endRun();
+
+            return ['jellyfin and emby' => $told->getArrayCopy(), 'plex' => $toPlex->getArrayCopy()];
+        };
+        $asked = [];
+        $inPages = \App\MediaManager\PathChanges::inPages(
+            [$folder],
+            static fn(): \Generator => yield from [[$files[0], $files[1]], [$files[2], $files[3]]],
+            static function (string $path) use ($files, &$asked): bool {
+                $asked[] = $path;
+
+                return in_array($path, array_column($files, 'newPath'), true);
+            },
+        );
+
+        $whole = $sent([$folder, ...$files]);
+        $paged = $sent($inPages);
+
+        self::assertSame($whole, $paged);
+        self::assertContains(['http://jellyfin', ['Modified /srv/media']], $whole['jellyfin and emby'], 'A title folder that holds only what arrived is reached through the whole library.');
+        self::assertContains(['http://jellyfin', ['Deleted /srv/media/Movie A', 'Created /srv/media/Show B/Season 01']], $whole['jellyfin and emby'], 'A folder that held files before is sent as itself.');
+        self::assertSame([$root . '/New C/Season 02/y3.mkv', $root . '/New C/y1.mkv', $root . '/New C/y2.mkv', $root . '/Show B/Season 01/b1.mkv'], self::sorted($asked), 'The run is asked about each file of the folder that arrived once, and about the first file of a folder that held files before.');
+    }
+
+    /**
+     * A move whose file changes come a page at a time holds a page of their events, so the requests of a
+     * move of 8,000 files take about the memory of a move of 1,000, while each server is still sent one
+     * request for each folder, or the one library scan of its whole library.
+     */
+    public function testAMoveWhoseChangesComeInPagesHoldsAPageOfThem(): void
+    {
+        $small = $this->peakOfAMoveInPages(1_000);
+        $large = $this->peakOfAMoveInPages(8_000);
+
+        self::assertSame($small['requests'], $large['requests']);
+        self::assertNotSame([], $large['requests']);
+        self::assertLessThan(512 * 1024, $large['peak'] - $small['peak'], sprintf('The run held %d KB for 1,000 changed files and %d KB for 8,000.', intdiv($small['peak'], 1024), intdiv($large['peak'], 1024)));
+    }
+
+    /**
+     * Tells a run of `$count` files moved from 40 folders into 40 others, 200 changes a page, to Jellyfin.
+     *
+     * @return array{requests: list<string>, peak: int}
+     */
+    private function peakOfAMoveInPages(int $count): array
+    {
+        $root = \App\Core\Utils\PathNormalizer::normalize($this->createTemporaryDirectory('move-in-pages'));
+        $connection = new Connection(id: 'jellyfin', name: 'Jellyfin', type: 'jellyfin', enabled: true, address: 'jellyfin', port: 1, ssl: false, baseUrl: '', apiKey: 'token', webUrl: '', pathMappings: [['remote' => '/srv/media', 'local' => $root]], scanRequests: \App\Connections\Registry\ScanRequests::All);
+        // Doubles that keep nothing of each call, because a stub of PHPUnit keeps every call it answers.
+        $libraryPath = new LibraryPath($root, 'series', 1, null, false, ['jellyfin']);
+        $libraries = new class ($libraryPath) extends LibraryRegistry {
+            public function __construct(private readonly LibraryPath $path) {}
+
+            #[\Override]
+            public function findLibraryPathForPath(string $path): ?LibraryPath
+            {
+                return $this->path;
+            }
+        };
+        $connections = new class ($connection) extends ConnectionRegistry {
+            public function __construct(private readonly Connection $connection) {}
+
+            #[\Override]
+            public function getConnections(): array
+            {
+                return [$this->connection];
+            }
+
+            #[\Override]
+            public function getConnection(?string $id): ?Connection
+            {
+                return $id === $this->connection->id ? $this->connection : null;
+            }
+
+            #[\Override]
+            public function buildConnectionBaseUrl(Connection $connection): string
+            {
+                return 'http://' . $connection->id;
+            }
+        };
+        [$notifier, , $jellyfin] = $this->notifier([$connection], libraryRegistry: $libraries, jellyfinFolders: ['/srv/media'], connectionRegistry: $connections);
+        $requests = [];
+        $jellyfin->method('notifyLibraryUpdates')->willReturnCallback(static function (string $baseUrl, string $token, array $updates) use (&$requests): Result {
+            /** @var list<array{path: string, type: MediaServerUpdateType}> $updates */
+            foreach ($updates as $update) {
+                $requests[] = $update['type']->value . ' ' . $update['path'];
+            }
+
+            return Result::success();
+        });
+        $pages = static function () use ($root, $count): \Generator {
+            for ($first = 0; $first < $count; $first += 200) {
+                $page = [];
+                for ($i = $first; $i < min($count, $first + 200); $i++) {
+                    $name = sprintf('/Season 01/Series %02d - S01E%04d - An Episode Title Here.mkv', $i % 40, $i);
+                    $page[] = ['kind' => 'file', 'oldPath' => sprintf('%s/Old %02d', $root, $i % 40) . $name, 'newPath' => sprintf('%s/New %02d', $root, $i % 40) . $name];
+                }
+                yield $page;
+            }
+        };
+        $changes = \App\MediaManager\PathChanges::inPages([], $pages, static fn(string $path): bool => true);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        $notifier->beginRun();
+        $notifier->afterMoveOrRename($changes, true);
+        $notifier->endRun();
+
+        return ['requests' => $requests, 'peak' => memory_get_peak_usage() - $before];
+    }
+
+    /**
+     * @param list<string> $paths
+     * @return list<string>
+     */
+    private static function sorted(array $paths): array
+    {
+        sort($paths);
+
+        return $paths;
     }
 
     /**

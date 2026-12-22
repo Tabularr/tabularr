@@ -15,6 +15,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\MediaManager\FileRecords\RenamedFilePlace;
+use App\MediaManager\PathChanges;
 use App\MediaManager\TitleMoveWatch;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaServer\Notify\LibraryChangeBroadcaster;
@@ -753,8 +754,8 @@ final class MoveFilesTest extends TestCase
         $notified = [];
         $broadcaster = self::createMock(LibraryChangeBroadcaster::class);
         $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(
-            static function (array $changes, bool $ask, \Closure $paths) use (&$notified): void {
-                $notified = ['changes' => $changes, 'paths' => self::changedFiles($paths)];
+            static function (PathChanges $changes, bool $ask, \Closure $paths) use (&$notified): void {
+                $notified = ['changes' => self::changes($changes), 'paths' => self::changedFiles($paths)];
             },
         );
         $task = $this->task(policy: $policy, broadcaster: $broadcaster);
@@ -834,8 +835,8 @@ final class MoveFilesTest extends TestCase
         $told = [];
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, \Closure $paths) use (&$told): void {
-            $told = ['changes' => $changes, 'files' => count(self::changedFiles($paths))];
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (PathChanges $changes, bool $ask, \Closure $paths) use (&$told): void {
+            $told = ['changes' => self::changes($changes), 'files' => count(self::changedFiles($paths))];
         });
         $task = $this->task(broadcaster: $broadcaster);
 
@@ -871,8 +872,8 @@ final class MoveFilesTest extends TestCase
         $told = [];
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes) use (&$told): void {
-            $told = $changes;
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (PathChanges $changes) use (&$told): void {
+            $told = self::changes($changes);
         });
         $task = $this->task(broadcaster: $broadcaster);
 
@@ -929,6 +930,65 @@ final class MoveFilesTest extends TestCase
         $db->close();
 
         return $grew;
+    }
+
+    /**
+     * The end of a run whose plan is read in pages gives the changes of a move that left its folders
+     * in part, one change for each file, a page at a time, so the media managers and the media servers
+     * are told of them while the run holds a page, for 2,500 changed files as for 300.
+     */
+    public function testTheEndOfARunWhosePlanIsReadInPagesGivesTheChangesOfFilesAPageAtATime(): void
+    {
+        $small = $this->peakWhileTheEndGivesItsChanges(300);
+        $large = $this->peakWhileTheEndGivesItsChanges(2_500);
+
+        self::assertSame(300, $small['changes']);
+        self::assertSame(2_500, $large['changes']);
+        self::assertLessThanOrEqual(100, $large['largest page'], 'Each page of changes holds at most a page of the plan.');
+        self::assertLessThan(512 * 1024, $large['peak'] - $small['peak'], sprintf('The end of the run held %d KB for 300 changed files and %d KB for 2,500.', intdiv($small['peak'], 1024), intdiv($large['peak'], 1024)));
+    }
+
+    /**
+     * Moves `$count` files that a run read in pages, 100 at a time, as files moved one by one rather than
+     * in whole folders, and reads what the end of the run gives the broadcaster as a media manager reads it.
+     *
+     * @return array{changes: int, largest page: int, peak: int}
+     */
+    private function peakWhileTheEndGivesItsChanges(int $count): array
+    {
+        $source = PathNormalizer::normalize($this->tmp . '/library-' . $count);
+        $moved = PathNormalizer::normalize($this->tmp . '/moved-' . $count);
+        $entries = [];
+        for ($i = 0; $i < $count; $i++) {
+            $relative = sprintf('/Series %02d (2001)/Season 01/Series %02d (2001) - S01E%03d - An Episode Title Here.mkv', $i % 25, $i % 25, intdiv($i, 25) + 1);
+            $entries[] = ['media_file_id' => $i + 1, 'path' => $source . $relative, 'new_path' => $moved . $relative];
+            @mkdir(dirname($moved . $relative), 0777, true);
+            file_put_contents($moved . $relative, 'v');
+        }
+        $this->registry = new TaskPlanRegistry();
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $moved, 'ask_connections_to_rescan' => true, 'entries' => $entries], 100);
+        unset($entries);
+        $told = ['changes' => 0, 'largest page' => 0, 'peak' => 0];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (mixed $changes) use (&$told): void {
+            $pages = is_array($changes) ? [$changes] : $changes->pages();
+            foreach ($pages as $page) {
+                $told['changes'] += count($page);
+                $told['largest page'] = max($told['largest page'], count($page));
+            }
+            $told['peak'] = memory_get_peak_usage();
+        });
+        $task = $this->task(broadcaster: $broadcaster);
+        gc_collect_cycles();
+        $before = memory_get_usage();
+        memory_reset_peak_usage();
+
+        $task->afterRun();
+
+        $db->close();
+        $told['peak'] -= $before;
+
+        return $told;
     }
 
     public function testCompletedFolderMoveUpdatesServarrAsOneTitlePathChange(): void
@@ -1783,10 +1843,10 @@ final class MoveFilesTest extends TestCase
         }
         $this->registry->initialize($plan, $entries);
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with(self::changesAre([
             ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($first), 'newPath' => PathNormalizer::normalize($dest . '/a.mkv')],
             ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($second), 'newPath' => PathNormalizer::normalize($dest . '/b.mkv')],
-        ], true, self::callback(static fn(\Closure $files): bool => self::changedFiles($files) === [PathNormalizer::normalize($dest . '/a.mkv'), PathNormalizer::normalize($dest . '/b.mkv')]));
+        ]), true, self::callback(static fn(\Closure $files): bool => self::changedFiles($files) === [PathNormalizer::normalize($dest . '/a.mkv'), PathNormalizer::normalize($dest . '/b.mkv')]));
         $task = $this->task(broadcaster: $broadcaster);
         self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
         self::assertTrue($task->processItem($this->taskRunFile($second))->isSuccess());
@@ -1875,7 +1935,7 @@ final class MoveFilesTest extends TestCase
         });
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
         $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes, bool $ask, \Closure $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (PathChanges $changes, bool $ask, \Closure $files, ?TitleMoveWatch $watch, ?\Closure $told) use (&$order): void {
             $order[] = 'media managers told';
             self::assertNotNull($told);
             $told();
@@ -1979,10 +2039,10 @@ final class MoveFilesTest extends TestCase
         }
         $this->registry->initialize($plan, $entries);
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with([
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with(self::changesAre([
             ['kind' => 'folder', 'oldPath' => PathNormalizer::normalize($root), 'newPath' => PathNormalizer::normalize($newRoot)],
             ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($loose), 'newPath' => PathNormalizer::normalize($looseDest)],
-        ], false);
+        ]), false);
         $task = $this->task(broadcaster: $broadcaster);
         foreach ([$first, $second, $loose] as $path) {
             self::assertTrue($task->processItem($this->taskRunFile($path))->isSuccess());
@@ -2023,7 +2083,7 @@ final class MoveFilesTest extends TestCase
             $changes[] = ['kind' => 'file', 'oldPath' => PathNormalizer::normalize($second), 'newPath' => PathNormalizer::normalize($secondDest)];
         }
         $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
-        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with($changes, false);
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->with(self::changesAre($changes), false);
         $task = $this->task(broadcaster: $broadcaster);
         self::assertTrue($task->processItem($this->taskRunFile($first))->isSuccess());
         if ($shape !== 'pending') {
@@ -2060,6 +2120,31 @@ final class MoveFilesTest extends TestCase
         ));
         $batch->setFileUseInspector(new \App\Library\FileUse\FileUseInspector([$probe]));
         (new \ReflectionProperty(\App\Tasks\Batch\Processors\AbstractBatchProcessor::class, 'currentBatch'))->setValue($task, $batch);
+    }
+
+    /**
+     * Every change the end of a run gave, the folders first and then each page of files.
+     *
+     * @return list<array{kind: string, oldPath: string, newPath: string}>
+     */
+    private static function changes(PathChanges $changes): array
+    {
+        $all = [];
+        foreach ($changes->pages() as $page) {
+            array_push($all, ...$page);
+        }
+
+        return $all;
+    }
+
+    /** @param list<array{kind: string, oldPath: string, newPath: string}> $expected */
+    private static function changesAre(array $expected): \PHPUnit\Framework\Constraint\Callback
+    {
+        return self::callback(static function (PathChanges $changes) use ($expected): bool {
+            self::assertSame($expected, self::changes($changes));
+
+            return true;
+        });
     }
 
     /**
