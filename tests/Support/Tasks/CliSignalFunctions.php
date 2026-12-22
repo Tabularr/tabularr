@@ -17,6 +17,30 @@ namespace Tests\Support\Tasks {
         public static bool $executionAsync = false;
         /** @var list<array{int, callable|int}> Each handler a task worker installed. */
         public static array $executionHandlers = [];
+        /**
+         * Whether the process takes a Ctrl+C and a Ctrl+Break of its console, as PHP's command line
+         * on Windows does. Off, a test on Windows reads the signal handlers as on Linux.
+         */
+        public static bool $windowsConsole = false;
+        /** @var list<callable|null> Each console handler set, and null for each one taken away. */
+        public static array $consoleHandlers = [];
+    }
+}
+
+namespace App\Core\Process {
+    use Tests\Support\Tasks\CliSignalFunctions;
+
+    /** Says whether PHP's console handler is there, which a test chooses. */
+    function function_exists(string $function): bool
+    {
+        return $function === 'sapi_windows_set_ctrl_handler' ? CliSignalFunctions::$windowsConsole : \function_exists($function);
+    }
+
+    /** Records each console handler without changing the console's own handling. */
+    function sapi_windows_set_ctrl_handler(?callable $handler, bool $add = true): bool
+    {
+        CliSignalFunctions::$consoleHandlers[] = $add ? $handler : null;
+        return true;
     }
 }
 

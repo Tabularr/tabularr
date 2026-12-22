@@ -136,6 +136,8 @@ final class AmericanSpellingTest extends TestCase
         'colourDescriptionPresent', 'colourDescriptionPresentSource', 'Colour',
         // SSA/ASS style fields
         'PrimaryColour', 'SecondaryColour', 'TertiaryColour', 'OutlineColour', 'BackColour',
+        // GitHub Actions' status function, which a job's `if:` calls as `cancelled()`
+        'cancelled',
         // PHPStan's CLI verb, namespace and RuleTestCase methods
         'analyse', 'Analyser', 'gatherAnalyserErrors', 'analysedPaths',
         // the HTML attribute, and a .NET event-args type

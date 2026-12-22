@@ -14,8 +14,8 @@
     A service pointed at frankenphp leaves that button doing nothing.
 
   - A service stop is a hard stop. WinSW runs deploy\windows\stop-service.ps1, which records
-    the stop and then ends the supervisor's tree, child before parent. The <stoparguments>
-    comment below has the account. The graceful drain lives on the in-app Restart and Shut
+    the stop, asks each task worker to write the results its run holds, and then ends the
+    supervisor's tree, child before parent. The <stoparguments> comment below has the account. The graceful drain lives on the in-app Restart and Shut
     down controls, which go through Caddy's admin endpoint.
 
   - `<onfailure restart>` covers a crash rather than a shutdown or a refused start. WinSW 2
@@ -83,9 +83,11 @@
     <!--
       A service stop runs deploy\windows\stop-service.ps1 through the <executable> above. It
       writes <data root>\runtime\stop-requested, which App\Core\Lifecycle\StopRecord reads, so a
-      task the stop cuts off ends canceled rather than failed, as under run-app.sh. It then ends
-      the supervisor's tree, child before parent, so frankenphp cannot outlive its supervisor and
-      hold the port.
+      task the stop cuts off ends canceled rather than failed, as under run-app.sh. It then asks
+      each task worker to write the results its run holds and end, with a Ctrl+Break of the
+      worker's console, as SIGTERM asks one on Linux, and waits up to five seconds for them. It
+      then ends the supervisor's tree, child before parent, so frankenphp cannot outlive its
+      supervisor and hold the port.
 
       Without this hook WinSW terminates each process in the tree, which no process can handle.
       Its Ctrl+C first reached the supervisor in one stop out of two on a Windows 11 guest and

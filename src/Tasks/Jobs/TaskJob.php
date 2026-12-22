@@ -521,6 +521,15 @@ final class TaskJob
         return in_array($this->status, TaskJobRepository::ERROR_STATUSES, true);
     }
 
+    /**
+     * Whether a person started the run with `bin/run.php`, whose process runs it in that person's
+     * console rather than in a task worker of Tabularr's own.
+     */
+    public function startedOnTheCommandLine(): bool
+    {
+        return $this->triggerSource === 'cli';
+    }
+
     /** Whether the run was launched as a dry run, which reports and changes no file. */
     public function isDryRun(): bool
     {

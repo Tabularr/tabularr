@@ -6,8 +6,10 @@
     WinSW runs this script as the manifest's <stoparguments> when the service manager stops the
     service, a system shutdown included. It first writes the stop record,
     <data root>\runtime\stop-requested, which App\Core\Lifecycle\StopRecord reads, so the orphan
-    sweep ends a task this stop cut off as canceled rather than failed. It then ends the
-    supervisor's process tree, each process after its children, as WinSW's own kill does, and the
+    sweep ends a task this stop cut off as canceled rather than failed. It then asks each task
+    worker to write the results its run holds and end, as SIGTERM does on Linux, with a Ctrl+Break
+    of the worker's console, which bin\windows\console-stop.php sends, and waits a few seconds for
+    them. It then ends the supervisor's process tree, each process after its children, as WinSW's own kill does, and the
     app's detached processes, whose parent has ended. With WMI stopped it reads the processes
     through the process API. It removes the startup problem, unless the supervisor refused to
     start and asked for this stop itself, because that refusal is why the service is down.
@@ -114,6 +116,61 @@ function Read-RefusedStart([string] $dataRoot) {
     return $refused
 }
 
+# How long the stop waits for the task workers it asked to end.
+$workerStopSeconds = 5
+
+# Asks each task worker of this install to write the results its run holds and end, and waits up
+# to $workerStopSeconds for them. A worker ended at once loses the results of the files it
+# finished in the last second or so, which it writes in groups. The Ctrl+Break goes through
+# console-stop.php run by the worker's own program, with the install's php.ini, which loads the
+# FFI it needs. A worker that was not asked, or did not end in time, is ended with the rest.
+function Request-TaskWorkerStops([string] $dataRoot) {
+    $helper = Join-Path $appRoot 'bin\windows\console-stop.php'
+    if (-not (Test-Path -LiteralPath $helper)) {
+        return
+    }
+    $script = ($appRoot + '\bin\task-worker.php').Replace('/', '\')
+    $processes = Get-ProcessCommandLines @('php.exe', 'frankenphp.exe')
+    if ($null -eq $processes) {
+        return
+    }
+    $workers = @($processes | Where-Object { $_.CommandLine -and $_.CommandLine.Replace('/', '\').Contains($script) })
+    if ($workers.Count -eq 0) {
+        return
+    }
+    $ini = Join-Path $dataRoot 'runtime\php'
+    if ($dataRoot -ne '' -and (Test-Path -LiteralPath (Join-Path $ini 'php.ini'))) {
+        $env:PHPRC = $ini
+    }
+    $asked = @()
+    foreach ($worker in $workers) {
+        try {
+            $process = [System.Diagnostics.Process]::GetProcessById($worker.ProcessId)
+            $program = $process.MainModule.FileName
+            $arguments = @($helper, "$($worker.ProcessId)")
+            if ([System.IO.Path]::GetFileName($program) -ieq 'frankenphp.exe') {
+                $arguments = @('php-cli') + $arguments
+            }
+            & $program @arguments | Out-Null
+            # 0xC000013A says it was sent too: the helper is on the worker's console when it sends.
+            if ($LASTEXITCODE -eq 0 -or $LASTEXITCODE -eq -1073741510) {
+                Write-Log "asked task worker (pid $($worker.ProcessId)) to write what it holds"
+                $asked += $process
+            } else {
+                $process.Dispose()
+            }
+        } catch {
+            # A worker that ended meanwhile, or one this account cannot read, is ended with the rest.
+        }
+    }
+    $waited = [System.Diagnostics.Stopwatch]::StartNew()
+    foreach ($process in $asked) {
+        $left = [Math]::Max(0, [int] ($workerStopSeconds * 1000 - $waited.ElapsedMilliseconds))
+        $null = $process.WaitForExit($left)
+        $process.Dispose()
+    }
+}
+
 # How long the stop waits for WinSW to close the service's logs.
 $logReleaseSeconds = 10
 
@@ -150,6 +207,11 @@ Write-StopRecord $dataRoot
 
 try {
     . (Join-Path $PSScriptRoot 'app-processes.ps1')
+    try {
+        Request-TaskWorkerStops $dataRoot
+    } catch {
+        Write-Log "could not ask the task workers to stop ($($_.Exception.Message))"
+    }
     # Read again until nothing is left, because a process ended here may have started another
     # since the list was read.
     $ended = @()

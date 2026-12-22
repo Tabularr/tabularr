@@ -97,7 +97,7 @@ class JobDeadlineDuty implements BackgroundDuty
         if ($asked->getValue() === 0) {
             return Result::noOp();
         }
-        if (!$this->tasks->terminateProcess($worker)) {
+        if (!$this->tasks->terminateProcess($worker, $job->startedOnTheCommandLine())) {
             return Result::commandFailure('Could not stop overdue task worker #' . $job->id . '.')->log($this->handler, __METHOD__);
         }
         $reason = ($job->deadlineReason ?? 'The task reached its time limit.')
