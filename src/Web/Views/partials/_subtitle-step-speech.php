@@ -245,6 +245,8 @@ $rowTooltip = match (true) {
                 <?php if ($ready): ?>
                     <div class="sm-step-player" data-step-player data-video-id="<?= (int) $panel['videoId'] ?>" data-source="<?= ViewEscape::escape($panel['focus']) ?>"
                          data-player-kind="<?= ViewEscape::escape($panel['playerKind']) ?>" data-step-keep="player:<?= (int) $panel['videoId'] ?>" data-step-keep-always hidden></div>
+                <?php else: ?>
+                    <div class="sm-step-screen"></div>
                 <?php endif; ?>
             </div>
         <?php endif; ?>
