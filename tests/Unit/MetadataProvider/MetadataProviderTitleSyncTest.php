@@ -2672,7 +2672,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
         $warnings = $spy->messagesAt(LogLevel::Warning);
         self::assertCount(1, $warnings, implode("\n", $warnings));
-        self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks each of the 3 movies it fetched before that day ended whether it changed that day.', $warnings[0]);
+        self::assertStringStartsWith('TMDB listed too many movie changes on ' . $day . ' to read them all, so Tabularr asks the 3 movies it fetched before that day ended whether each changed that day.', $warnings[0]);
         self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 0 of 3 movies', $progress->lines, 'The line says why before the first movie is asked.');
         self::assertContains('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day: 3 of 3 movies', $progress->lines);
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
@@ -2759,7 +2759,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertSame([], $this->provider->dayChecks);
         self::assertSame(1, $stats->unlistedDayTitles);
         self::assertStringContainsString('Days too long to list: 1 title fetched again.', $stats->summary('TMDB'));
-        self::assertStringContainsString('so Tabularr fetches again each of the 1 movies it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
+        self::assertStringContainsString('so Tabularr fetches again the 1 movie it fetched before that day ended.', implode("\n", $spy->messagesAt(LogLevel::Warning)));
     }
 
     public function testAPassWhoseAnswersCannotBeWrittenAsksTheProviderForNoFurtherChunk(): void

@@ -1433,14 +1433,14 @@ class MetadataProviderTitleSync
         }
         $ids = array_diff_key($held->getValue(), $force);
         $provider = $context->connection->name;
-        $plural = $kind === MediaKind::Series ? 'series' : 'movies';
+        $titlesAsked = $kind === MediaKind::Series ? CountFormatter::withNoun(count($ids), 'series', 'series') : CountFormatter::withNoun(count($ids), 'movie', 'movies');
         $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . self::dayText($day) . ' to read them all';
         // An empty list sends nothing, and says whether the provider keeps a change list per title.
         $asks = $titles->changedOnDay($context->connection, $kind, [], $day, $context->pass) !== null;
         $this->logger->warning(
             $asks
-                ? sprintf('%s, so Tabularr asks each of the %s %s it fetched before that day ended whether it changed that day. %s', $tooMany, number_format(count($ids)), $plural, $detail)
-                : sprintf('%s, so Tabularr fetches again each of the %s %s it fetched before that day ended. %s', $tooMany, number_format(count($ids)), $plural, $detail),
+                ? sprintf('%s, so Tabularr asks the %s it fetched before that day ended whether each changed that day. %s', $tooMany, $titlesAsked, $detail)
+                : sprintf('%s, so Tabularr fetches again the %s it fetched before that day ended. %s', $tooMany, $titlesAsked, $detail),
             LogCategory::forClass(self::class),
         );
         if (!$asks) {
@@ -1484,7 +1484,7 @@ class MetadataProviderTitleSync
      */
     private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, MediaKind $kind): void
     {
-        $unit = $kind === MediaKind::Series ? 'series' : ($total === 1 ? 'movie' : 'movies');
+        $unit = $kind === MediaKind::Series ? 'series' : CountFormatter::noun($total, 'movie', 'movies');
         $count = new ProgressCount($note, $done, $total, $unit);
         $progress->note($note . ': ' . $count->figure(), 0.0, $count);
     }
