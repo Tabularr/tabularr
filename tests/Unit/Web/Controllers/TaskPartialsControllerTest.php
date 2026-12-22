@@ -1479,6 +1479,38 @@ final class TaskPartialsControllerTest extends TestCase
         self::assertSame(3, $this->row($data, 'tabCounts')['all'], 'The shell paints the tab counts before its first pull.');
     }
 
+    /**
+     * A Finder's monitor counts its related files under a tab of their own, so it asks the history
+     * for them apart, and a task of any other kind asks for none.
+     *
+     */
+    #[\PHPUnit\Framework\Attributes\TestWith([TaskResultProfile::Finder, true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([TaskResultProfile::Mutation, false])]
+    public function testOnlyAFindersMonitorCountsItsRelatedFilesApart(TaskResultProfile $profile, bool $apart): void
+    {
+        $this->fileTableJob($this->job(5, TaskKeys::of(ConvertToMkv::class), 'completed'), failingCounts: true);
+        $this->taskRegistry->method('get')->willReturn($this->definition('A Task', 'user', snapshot: TaskResultSnapshot::forProfile($profile)));
+        $this->taskFileHistoryRepository->method('blockedCountsForJobs')->willReturn(Result::successWithArray([]));
+        $this->taskFileHistoryRepository->method('getFileHistoryPageForJob')->willReturn(Result::successWithArray(['rows' => []]));
+        $this->taskFileHistoryRepository->method('notReachedCountForJob')->willReturn(Result::successWithInt(0));
+        $this->taskFileHistoryRepository->method('canceledWhileWorkingCountForJob')->willReturn(Result::successWithInt(0));
+        $this->taskFileHistoryRepository->method('jobIdsWithFileHistory')->willReturn(Result::successWithArray([5]));
+        $this->taskLogRepository->method('jobIdsWithLogs')->willReturn(Result::successWithArray([]));
+        $this->taskJobRepository->method('progressStages')->willReturn(Result::successWithObject(StageSnapshot::empty()));
+        $asked = [];
+        $this->taskFileHistoryRepository->method('getTabCountsForJob')->willReturnCallback(static function (int $id, string $class, bool $relatedApart = false) use (&$asked): Result {
+            $asked[] = $relatedApart;
+
+            return Result::successWithArray(['all' => 1]);
+        });
+
+        $this->renderOf(fn() => $this->controller->taskMonitorPartial(
+            new Request('GET', '/partials/task-monitor/5', routeParams: ['id' => '5']),
+        ));
+
+        self::assertSame([$apart], array_values(array_unique($asked)));
+    }
+
     /** A dry run that Run for Real stopped hands its real runs to the footer of both monitor bodies. */
     public function testAStoppedDryRunHandsItsRealRunToTheFooter(): void
     {
