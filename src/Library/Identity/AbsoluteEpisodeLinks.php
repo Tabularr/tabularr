@@ -97,6 +97,6 @@ class AbsoluteEpisodeLinks
     /** The line of the videos named in absolute numbers that were joined to their episodes. */
     private static function joinedLine(int $videos, int $titleId): string
     {
-        return sprintf('Joined %s named in absolute numbers of title %d to their episodes.', CountFormatter::withNoun($videos, 'video', 'videos'), $titleId);
+        return sprintf('Joined %s named in absolute numbers of title %d to %s episodes.', CountFormatter::withNoun($videos, 'video', 'videos'), $titleId, CountFormatter::noun($videos, 'its', 'their'));
     }
 }

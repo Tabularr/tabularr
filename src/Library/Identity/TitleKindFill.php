@@ -146,6 +146,6 @@ class TitleKindFill
     /** The line of the titles without a kind that took the type of their path. */
     private static function filledLine(int $titles): string
     {
-        return sprintf('%s without a kind took the type of their path, so they are matched now.', CountFormatter::withNoun($titles, 'title', 'titles'));
+        return sprintf('%s without a kind took the type of %s, so %s matched now.', CountFormatter::withNoun($titles, 'title', 'titles'), CountFormatter::noun($titles, 'its path', 'their paths'), CountFormatter::noun($titles, 'it is', 'they are'));
     }
 }

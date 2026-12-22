@@ -2176,10 +2176,11 @@ final class MediaServerSyncPipeline
     private static function notLocatedLine(string $connection, int $titles): string
     {
         return sprintf(
-            '%s: %s %s not located at their folders, so no library was read.',
+            '%s: %s %s not located at %s, so no library was read.',
             $connection,
             CountFormatter::withNoun($titles, 'title', 'titles'),
             $titles === 1 ? 'was' : 'were',
+            CountFormatter::noun($titles, 'its folder', 'their folders'),
         );
     }
 
@@ -2187,11 +2188,13 @@ final class MediaServerSyncPipeline
     private static function unplacedLine(string $connection, string $library, int $unplaced, string $service): string
     {
         return sprintf(
-            '%s library "%s": %s %s a number no file of theirs holds, so they carry no %s data.',
+            '%s library "%s": %s %s a number no file of %s holds, so %s no %s data.',
             LogText::name($connection),
             LogText::name($library),
             CountFormatter::withNoun($unplaced, 'episode or track', 'episodes and tracks'),
             $unplaced === 1 ? 'names' : 'name',
+            CountFormatter::noun($unplaced, 'its own', 'their own'),
+            CountFormatter::noun($unplaced, 'it carries', 'they carry'),
             LogText::name($service),
         );
     }

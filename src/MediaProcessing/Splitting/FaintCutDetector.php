@@ -164,6 +164,6 @@ final class FaintCutDetector
     /** The line of the nearly black screens and scene changes found, and how many of each meet a silence. */
     private static function foundLine(int $blacks, int $silentBlacks, int $scenes): string
     {
-        return sprintf('Found %s, %d of them during a silence or in a file with no sound, and %s during a silence.', CountFormatter::withNoun($blacks, 'nearly black screen', 'nearly black screens'), $silentBlacks, CountFormatter::withNoun($scenes, 'scene change', 'scene changes'));
+        return sprintf('Found %s during a silence or in a file with no sound, out of %s in all, and %s during a silence.', CountFormatter::withNoun($silentBlacks, 'nearly black screen', 'nearly black screens'), CountFormatter::format($blacks), CountFormatter::withNoun($scenes, 'scene change', 'scene changes'));
     }
 }

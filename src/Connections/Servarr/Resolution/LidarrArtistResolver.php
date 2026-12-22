@@ -1235,6 +1235,6 @@ class LidarrArtistResolver
     /** The opening of the line of the Lidarr artists probed for where their files really are. */
     private static function probingLine(int $artists): string
     {
-        return 'Probing ' . CountFormatter::withNoun($artists, 'Lidarr artist', 'Lidarr artists') . ' for their real file locations ';
+        return 'Probing ' . CountFormatter::withNoun($artists, 'Lidarr artist', 'Lidarr artists') . ' for ' . CountFormatter::noun($artists, 'its', 'their') . ' real file locations ';
     }
 }

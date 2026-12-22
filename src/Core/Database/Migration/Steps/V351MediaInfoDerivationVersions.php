@@ -130,6 +130,6 @@ final class V351MediaInfoDerivationVersions implements MigrationStep
     /** The line of the files that wait for the background runner to work out their MediaInfo values. */
     private static function waitingLine(int $waiting): string
     {
-        return CountFormatter::withNoun($waiting, 'file', 'files') . ($waiting === 1 ? ' waits' : ' wait') . ' for the background runner to work out their MediaInfo values.';
+        return CountFormatter::withNoun($waiting, 'file', 'files') . ($waiting === 1 ? ' waits' : ' wait') . ' for the background runner to work out ' . CountFormatter::noun($waiting, 'its', 'their') . ' MediaInfo values.';
     }
 }

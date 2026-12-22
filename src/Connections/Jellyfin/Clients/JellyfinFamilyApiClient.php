@@ -1963,6 +1963,6 @@ class JellyfinFamilyApiClient
     /** The line that counts the items read with their people of those asked for. */
     private static function readWithPeopleLine(int $read, int $asked): string
     {
-        return $read . ' of ' . CountFormatter::withNoun($asked, 'item', 'items') . ' read with their people.';
+        return $read . ' of ' . CountFormatter::withNoun($asked, 'item', 'items') . ' read with ' . CountFormatter::noun($read, 'its', 'their') . ' people.';
     }
 }

@@ -901,10 +901,11 @@ class MediaFilterRuleResolver
     private static function unresolvedLine(string $field, array $unresolved): string
     {
         return sprintf(
-            '%s filter has unresolved %s: %s — these will match no rows.',
+            '%s filter has unresolved %s: %s — %s match no rows.',
             LogText::name($field),
             CountFormatter::noun(count($unresolved), 'name', 'names'),
             implode(', ', $unresolved),
+            CountFormatter::noun(count($unresolved), 'it will', 'these will'),
         );
     }
 }

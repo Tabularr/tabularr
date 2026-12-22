@@ -367,7 +367,7 @@ class CalculatedRollupMaterializer
     private static function materializedLine(array $keys, int $stored, int $waited, float $milliseconds): string
     {
         return sprintf(
-            'Materialized %s (%s), %s of them found stored, %s after waiting for another worker, in %.1fms.',
+            'Materialized %s (%s), and found %s stored, %s after waiting for another worker, in %.1fms.',
             CountFormatter::withNoun(count($keys), 'rollup', 'rollups'),
             implode(', ', $keys),
             CountFormatter::format($stored),

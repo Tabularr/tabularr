@@ -557,6 +557,6 @@ class IdleMemoryReleaser
     /** The opening of the idle release line, the workers that released their caches of those asked. */
     private static function releasedLine(int $released, int $asked): string
     {
-        return 'Idle release: ' . $released . ' of ' . CountFormatter::withNoun($asked, 'worker', 'workers') . ' released their caches';
+        return 'Idle release: ' . $released . ' of ' . CountFormatter::withNoun($asked, 'worker', 'workers') . ' released ' . CountFormatter::noun($released, 'its', 'their') . ' caches';
     }
 }

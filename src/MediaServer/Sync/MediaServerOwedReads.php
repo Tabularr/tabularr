@@ -1484,9 +1484,10 @@ class MediaServerOwedReads
     private static function unnamedLine(int $files): string
     {
         return sprintf(
-            '%s %s on a library a media server has scanned since, but its change feed named none of their titles, so they are not read and the scan counts toward their end.',
+            '%s %s on a library a media server has scanned since, but the server\'s change feed %s.',
             CountFormatter::withNoun($files, 'changed file', 'changed files'),
             $files === 1 ? 'waits' : 'wait',
+            CountFormatter::noun($files, 'did not name its title, so it is not read and the scan counts toward its end', 'named none of their titles, so they are not read and the scan counts toward their end'),
         );
     }
 
@@ -1494,11 +1495,12 @@ class MediaServerOwedReads
     private static function outsideLine(string $server, int $outside, int $inBound): string
     {
         return sprintf(
-            '%s: %d of %s %s outside its library folders, so no read waits on them.',
+            '%s: %d of %s %s outside its library folders, so no read waits on %s.',
             LogText::name($server),
             $outside,
             CountFormatter::withNoun($inBound, 'changed file', 'changed files'),
             $outside === 1 ? 'lies' : 'lie',
+            CountFormatter::noun($outside, 'it', 'them'),
         );
     }
 
@@ -1506,9 +1508,10 @@ class MediaServerOwedReads
     private static function notListedLine(int $files, int $reads, string $from): string
     {
         return sprintf(
-            '%s not listed by a media server yet, %s in all; their titles are read again from %s.',
+            '%s not listed by a media server yet, %s in all; %s read again from %s.',
             CountFormatter::withNoun($files, 'changed file', 'changed files'),
             CountFormatter::withNoun($reads, 'read', 'reads'),
+            CountFormatter::noun($files, 'its title is', 'their titles are'),
             $from,
         );
     }
@@ -1517,10 +1520,11 @@ class MediaServerOwedReads
     private static function firstFillLine(string $server, int $answered, int $late, int $moved, int $undecided): string
     {
         return sprintf(
-            '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on them; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
+            '%s: %s %s in a library this scan filled for the first time and the server has scanned, so no read waits on %s; %s newer than that scan wait, %s of titles the server holds at another folder wait, and %s wait for a library state the server did not give.',
             LogText::name($server),
             CountFormatter::withNoun($answered, 'changed file', 'changed files'),
             $answered === 1 ? 'lies' : 'lie',
+            CountFormatter::noun($answered, 'it', 'them'),
             CountFormatter::format($late),
             CountFormatter::format($moved),
             CountFormatter::format($undecided),
@@ -1531,8 +1535,9 @@ class MediaServerOwedReads
     private static function endedFirstFillLine(int $reads): string
     {
         return sprintf(
-            'Ended %s of a first fill, because the server scanned the library after those files arrived and did not list them.',
+            'Ended %s of a first fill, because the server scanned the library after %s.',
             CountFormatter::withNoun($reads, 'media-server read', 'media-server reads'),
+            CountFormatter::noun($reads, 'its file arrived and did not list it', 'their files arrived and did not list them'),
         );
     }
 
@@ -1540,9 +1545,10 @@ class MediaServerOwedReads
     private static function movedLine(int $files): string
     {
         return sprintf(
-            '%s %s on a library a media server has scanned or changed since, so their titles are read again.',
+            '%s %s on a library a media server has scanned or changed since, so %s read again.',
             CountFormatter::withNoun($files, 'changed file', 'changed files'),
             $files === 1 ? 'waits' : 'wait',
+            CountFormatter::noun($files, 'its title is', 'their titles are'),
         );
     }
 }

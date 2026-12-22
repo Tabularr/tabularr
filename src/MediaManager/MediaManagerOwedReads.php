@@ -128,9 +128,13 @@ class MediaManagerOwedReads
     private static function droppedLine(int $titles, int $reads, string $named): string
     {
         return sprintf(
-            NameMark::fromStars('Read %s %d times without their media manager listing every file, so they are no longer read on each scan. A change their media manager reports, or *Scan & Update*, reads them again: %s.'),
+            NameMark::fromStars('Read %s %d times without %s media manager listing every file, so %s no longer read on each scan. A change %s media manager reports, or *Scan & Update*, reads %s again: %s.'),
             CountFormatter::withNoun($titles, 'title', 'titles'),
             $reads,
+            CountFormatter::noun($titles, 'its', 'their'),
+            CountFormatter::noun($titles, 'it is', 'they are'),
+            CountFormatter::noun($titles, 'its', 'their'),
+            CountFormatter::noun($titles, 'it', 'them'),
             $named,
         );
     }

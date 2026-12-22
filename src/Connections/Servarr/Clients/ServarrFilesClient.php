@@ -206,11 +206,12 @@ class ServarrFilesClient extends AbstractServarrClient
     private static function unknownFieldsLine(string $type, string $baseUrl, array $fields): string
     {
         return sprintf(
-            'Unknown %s %s from %s: %s. The files are ingested with unmapped fields ignored. Add those fields to the type metadata to store them.',
+            'Unknown %s %s from %s: %s. The files are ingested with unmapped fields ignored. %s',
             $type,
             CountFormatter::noun(count($fields), 'file field', 'file fields'),
             $baseUrl,
             implode(', ', $fields),
+            CountFormatter::noun(count($fields), 'Add that field to the type metadata to store it.', 'Add those fields to the type metadata to store them.'),
         );
     }
 }

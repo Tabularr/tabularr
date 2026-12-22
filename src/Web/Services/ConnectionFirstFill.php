@@ -133,9 +133,10 @@ class ConnectionFirstFill implements ConnectionServingSave
     private static function queuedLine(int $libraries, string $scan): string
     {
         return sprintf(
-            'A connection started serving %s, so %s is queued over them.',
+            'A connection started serving %s, so %s is queued over %s.',
             CountFormatter::withNoun($libraries, 'library', 'libraries'),
             LogText::name($scan),
+            CountFormatter::noun($libraries, 'it', 'them'),
         );
     }
 }

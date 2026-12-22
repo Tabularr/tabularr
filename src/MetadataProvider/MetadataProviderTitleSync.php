@@ -1583,10 +1583,12 @@ class MetadataProviderTitleSync
     private static function settledLine(string $connection, int $titles): string
     {
         return sprintf(
-            NameMark::fromStars('%s answered %s with a failure %d times, so they are no longer owed. *Scan & Update* asks for them again.'),
+            NameMark::fromStars('%s answered %s with a failure %d times, so %s no longer owed. *Scan & Update* asks for %s again.'),
             LogText::name($connection),
             CountFormatter::withNoun($titles, 'title', 'titles'),
             SettingsRegistry::METADATA_PROVIDER_OWED_FETCH_FAILURE_LIMIT,
+            CountFormatter::noun($titles, 'it is', 'they are'),
+            CountFormatter::noun($titles, 'it', 'them'),
         );
     }
 }

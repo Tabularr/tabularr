@@ -2327,9 +2327,11 @@ final class PlexSyncService implements MediaServerSyncAdapter
     private static function albumsByArtistLine(string $section, int $albums): string
     {
         return sprintf(
-            'section "%s": Plex did not answer the read of %s by ID with those albums alone, so the albums are read by artist folder.',
+            'section "%s": Plex did not answer the read of %s by ID with %s alone, so %s read by artist folder.',
             $section,
             CountFormatter::withNoun($albums, 'album', 'albums'),
+            CountFormatter::noun($albums, 'that album', 'those albums'),
+            CountFormatter::noun($albums, 'the album is', 'the albums are'),
         );
     }
 
@@ -2337,9 +2339,10 @@ final class PlexSyncService implements MediaServerSyncAdapter
     private static function albumsByIdLine(string $section, int $asked, int $requests, int $covered, int $expected, string $notListed): string
     {
         return sprintf(
-            'section "%s": the read of %s by their Plex IDs in %s covered %s of %s, with no walk.%s',
+            'section "%s": the read of %s by %s in %s covered %s of %s, with no walk.%s',
             $section,
             CountFormatter::withNoun($asked, 'album', 'albums'),
+            CountFormatter::noun($asked, 'its Plex ID', 'their Plex IDs'),
             CountFormatter::withNoun($requests, 'request', 'requests'),
             CountFormatter::format($covered),
             CountFormatter::withNoun($expected, 'album', 'albums'),

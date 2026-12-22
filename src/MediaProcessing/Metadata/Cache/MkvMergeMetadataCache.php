@@ -401,9 +401,11 @@ class MkvMergeMetadataCache implements DatabaseInterface
     private static function keptLine(int $rows, string $table): string
     {
         return sprintf(
-            "Kept %s in metadata cache '%s' because their parent folder is unreachable. The drive may be offline. These rows are not pruned.",
+            "Kept %s in metadata cache '%s' because %s parent folder is unreachable. The drive may be offline. %s not pruned.",
             CountFormatter::withNoun($rows, 'row', 'rows'),
             LogText::name($table),
+            CountFormatter::noun($rows, 'its', 'their'),
+            CountFormatter::noun($rows, 'This row is', 'These rows are'),
         );
     }
 }

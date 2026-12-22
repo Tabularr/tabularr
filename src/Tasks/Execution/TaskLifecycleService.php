@@ -1185,7 +1185,7 @@ class TaskLifecycleService
     private static function endedOutsideLine(int $processes, int $sessionId, int $killed): string
     {
         return sprintf(
-            'terminateProcess: ended %s the worker pid=%d started outside its process group, %s of them with SIGKILL.',
+            'terminateProcess: ended %s the worker pid=%d started outside its process group, and ended %s with SIGKILL.',
             CountFormatter::withNoun($processes, 'process', 'processes'),
             $sessionId,
             CountFormatter::format($killed),

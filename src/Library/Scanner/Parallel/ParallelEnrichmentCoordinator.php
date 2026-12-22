@@ -455,6 +455,6 @@ class ParallelEnrichmentCoordinator
     /** The opening of the line of the sources wave 2 reads in lanes of their own. */
     private static function waveTwoLine(int $sources): string
     {
-        return 'Wave 2 reads ' . CountFormatter::withNoun($sources, 'source', 'sources') . ' in lanes of their own';
+        return 'Wave 2 reads ' . CountFormatter::withNoun($sources, 'source', 'sources') . ' in ' . CountFormatter::noun($sources, 'a lane of its own', 'lanes of their own');
     }
 }

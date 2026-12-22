@@ -247,9 +247,11 @@ final class ServarrSyncWrites
     private static function incompleteLine(int $titles, string $scopeLabel): string
     {
         return sprintf(
-            'Incomplete sync for %s under %s. A Servarr fetch failed, so their satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries them.',
+            'Incomplete sync for %s under %s. A Servarr fetch failed, so %s satellite data may be missing rows. Freshness stamps are withdrawn. The next quick sync retries %s.',
             CountFormatter::withNoun($titles, 'title', 'titles'),
             LogText::name($scopeLabel),
+            CountFormatter::noun($titles, 'its', 'their'),
+            CountFormatter::noun($titles, 'it', 'them'),
         );
     }
 }

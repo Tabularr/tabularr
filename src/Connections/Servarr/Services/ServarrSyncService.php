@@ -1289,15 +1289,16 @@ class ServarrSyncService implements MediaManagerScanSync
     /** The line of the titles left for wave 2, because their media info is still being read. */
     private static function deferredLine(int $titles): string
     {
-        return sprintf('Deferred %s to wave 2 — their media info is still being read this scan.', CountFormatter::withNoun($titles, 'title', 'titles'));
+        return sprintf('Deferred %s to wave 2 — %s media info is still being read this scan.', CountFormatter::withNoun($titles, 'title', 'titles'), CountFormatter::noun($titles, 'its', 'their'));
     }
 
     /** The line of the album titles no Lidarr artist or probe placed, which a later pass looks for. */
     private static function unplacedLine(int $titles): string
     {
         return sprintf(
-            'Left %s with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.',
+            'Left %s with no Lidarr artist and no probe answer unrecorded, so a later pass looks for %s again.',
             CountFormatter::withNoun($titles, 'album title', 'album titles'),
+            CountFormatter::noun($titles, 'it', 'them'),
         );
     }
 }

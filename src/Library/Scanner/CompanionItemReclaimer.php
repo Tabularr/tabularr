@@ -168,6 +168,6 @@ final class CompanionItemReclaimer
     /** The line of the side files given back to the video, the episode, or the extra they name. */
     private static function reclaimedLine(int $sideFiles): string
     {
-        return 'Gave ' . CountFormatter::withNoun($sideFiles, 'side file', 'side files') . ' the video, the episode, or the extra they name.';
+        return 'Gave ' . CountFormatter::withNoun($sideFiles, 'side file', 'side files') . ' the video, the episode, or the extra ' . CountFormatter::noun($sideFiles, 'it names', 'they name') . '.';
     }
 }

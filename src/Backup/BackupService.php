@@ -2335,6 +2335,6 @@ class BackupService
     /** The line that counts the backup rows a compressed archive replaced. */
     private static function droppedRowsLine(int $rows): string
     {
-        return 'Dropped ' . CountFormatter::withNoun($rows, 'backup row', 'backup rows') . ' superseded by the compressed archive they name.';
+        return 'Dropped ' . CountFormatter::withNoun($rows, 'backup row', 'backup rows') . ' superseded by the compressed archive ' . CountFormatter::noun($rows, 'it names', 'they name') . '.';
     }
 }

@@ -307,6 +307,6 @@ final class MediaServerScopeDispatch
     /** Why a read of unresolved titles walks only the libraries that hold them. */
     private static function splitLine(int $unresolved): string
     {
-        return sprintf('%s — walking only the libraries covering them', CountFormatter::withNoun($unresolved, 'unresolved title', 'unresolved titles'));
+        return sprintf('%s — walking only the libraries covering %s', CountFormatter::withNoun($unresolved, 'unresolved title', 'unresolved titles'), CountFormatter::noun($unresolved, 'it', 'them'));
     }
 }

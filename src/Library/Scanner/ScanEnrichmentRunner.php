@@ -3453,27 +3453,28 @@ class ScanEnrichmentRunner
     private static function owesLine(string $phase, int $due, int $titles, int $dueSeries): string
     {
         return sprintf(
-            '%s owes %s of the %s of its pass, %s of them series.',
+            '%s owes %s of the %s of its pass. Of what it owes, %s.',
             LogText::name($phase),
             CountFormatter::format($due),
             CountFormatter::withNoun($titles, 'title', 'titles'),
-            CountFormatter::format($dueSeries),
+            CountFormatter::withNoun($dueSeries, 'title is a series', 'titles are series'),
         );
     }
 
     /** The line of the earlier scans that stopped before their canonical merge. */
     private static function abandonedMergesLine(int $scans): string
     {
-        return sprintf('%s stopped before their canonical merge; this scan merges the whole library.', CountFormatter::withNoun($scans, 'earlier scan', 'earlier scans'));
+        return sprintf('%s stopped before %s canonical merge; this scan merges the whole library.', CountFormatter::withNoun($scans, 'earlier scan', 'earlier scans'), CountFormatter::noun($scans, 'its', 'their'));
     }
 
     /** The line of the titles merged early, which the final merge covers again. */
     private static function earlyMergeLine(int $titles, string $took): string
     {
         return sprintf(
-            'Merged %s the connection lanes finished in %s, before media info ended. The final merge covers them again.',
+            'Merged %s the connection lanes finished in %s, before media info ended. The final merge covers %s again.',
             CountFormatter::withNoun($titles, 'title', 'titles'),
             $took,
+            CountFormatter::noun($titles, 'it', 'them'),
         );
     }
 }
