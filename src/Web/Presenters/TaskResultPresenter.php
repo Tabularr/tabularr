@@ -496,10 +496,13 @@ final class TaskResultPresenter
 
     /**
      * What a canceled run did before it stopped, as the line under its task's name says it, such
-     * as "Canceled before any file was modified." or "Canceled after 3 series were set.", or ''
-     * for a system task, which counts no files. A task that changes files counts its changes, or
-     * in a dry run the files it found that would change, in its own noun and change verb. A finder
-     * or an inspection counts the files it checked, because what it found is no change.
+     * as "Canceled after going through 40 files, and 3 files were modified." or "Canceled before
+     * any file was modified.", or '' for a system task, which counts no files. A task that changes
+     * files counts its changes, or in a dry run the files it found that would change, in its own
+     * noun and change verb. A finder or an inspection counts the files it checked, because what it
+     * found is no change. The line counts the files the run went through, the skipped ones too,
+     * where they are more than what it counts, because a run that skipped every file it went
+     * through still went through them.
      */
     public function canceledSentence(TaskJob $job, TaskResultProfile $profile, TaskResultWording $wording): string
     {
@@ -508,12 +511,17 @@ final class TaskResultPresenter
         }
         [$job, $unitWording] = self::inReportedUnits($job, $profile, $wording, 0, null);
         $wording = $unitWording ?? $wording;
+        $goneThrough = max(0, $job->resultEvaluated) + max(0, $job->resultFailed) + max(0, $job->resultSkipped);
         if ($profile === TaskResultProfile::Finder || $profile === TaskResultProfile::Inspection) {
             $checked = max(0, $job->resultEvaluated) + max(0, $job->resultFailed);
 
-            return $checked === 0
-                ? 'Canceled before any ' . $wording->unit->noun() . ' was ' . $wording->processed . '.'
-                : 'Canceled after ' . $wording->items($checked) . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed . '.';
+            return self::canceledAfter(
+                $goneThrough,
+                $checked,
+                $wording,
+                'before any ' . $wording->unit->noun() . ' was ' . $wording->processed,
+                $wording->items($checked) . ' ' . ($checked === 1 ? 'was' : 'were') . ' ' . $wording->processed,
+            );
         }
         $dryRun = $job->isDryRun();
         $count = max(0, $dryRun ? $job->resultWouldChange : $job->resultChanged);
@@ -523,14 +531,37 @@ final class TaskResultPresenter
             $counted = $wording->items($count);
         }
         if ($dryRun) {
-            return $count === 0
-                ? 'Canceled before it found any ' . $one . ' that would be ' . $wording->changed . '.'
-                : 'Canceled after it found ' . $counted . ' that would be ' . $wording->changed . '.';
+            return self::canceledAfter(
+                $goneThrough,
+                $count,
+                $wording,
+                'before it found any ' . $one . ' that would be ' . $wording->changed,
+                'it found ' . $counted . ' that would be ' . $wording->changed,
+            );
         }
 
-        return $count === 0
-            ? 'Canceled before any ' . $one . ' was ' . $wording->changed . '.'
-            : 'Canceled after ' . $counted . ' ' . ($count === 1 ? 'was' : 'were') . ' ' . $wording->changed . '.';
+        return self::canceledAfter(
+            $goneThrough,
+            $count,
+            $wording,
+            'before any ' . $one . ' was ' . $wording->changed,
+            $counted . ' ' . ($count === 1 ? 'was' : 'were') . ' ' . $wording->changed,
+        );
+    }
+
+    /**
+     * The canceled line from what the run did, `$did` such as "3 files were modified", or `$none`
+     * when it did nothing, led by how many files it went through where those are more than what
+     * it did: "Canceled after going through 40 files, and 3 files were modified."
+     */
+    private static function canceledAfter(int $goneThrough, int $count, TaskResultWording $wording, string $none, string $did): string
+    {
+        if ($goneThrough <= $count) {
+            return 'Canceled ' . ($count === 0 ? $none : 'after ' . $did) . '.';
+        }
+        $after = 'Canceled after going through ' . $wording->items($goneThrough);
+
+        return $count === 0 ? $after . ', ' . $none . '.' : $after . ', and ' . $did . '.';
     }
 
     /**

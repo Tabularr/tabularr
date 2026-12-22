@@ -464,8 +464,13 @@ final readonly class TaskRunSummary implements TaskOutcome
             return $this->stoppedAtStart;
         }
         if ($this->runTimeLimitReachedSeconds > 0) {
+            // Every file the run went through counts, a skipped one too, because a run over files it
+            // skips, such as files with no checksum, checked none and still went through thousands.
+            $goneThrough = max(0, $this->evaluated + $this->failed + $this->skipped - $this->notReached);
+            $checked = $goneThrough === $this->evaluated ? '' : ', ' . CountFormatter::format($this->evaluated) . ' checked';
+
             return 'Stopped after ' . \App\Core\Utils\DurationFormatter::words($this->runTimeLimitReachedSeconds)
-                . ', the time limit per run, with ' . CountFormatter::format($this->evaluated) . ' of ' . CountFormatter::format($this->total) . ' files done.';
+                . ', the time limit per run, with ' . CountFormatter::format($goneThrough) . ' of ' . CountFormatter::format($this->total) . ' files gone through' . $checked . '.';
         }
         // First, and unconditionally: a task that worked out its own sentence has said
         // what it wants said, and every branch below is a paraphrase of the counts it
