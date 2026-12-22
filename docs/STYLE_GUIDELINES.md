@@ -2745,7 +2745,8 @@ line with an empty message, in the element its row needs, as
   field's own error. `inline-status--fade` fades a confirmation after 3.5 s, as the settings
   pages' Saved line does.
 - An empty line takes no room, so a script empties it rather than hiding it, and
-  `InlineStatus::html('')` draws an empty holder. In a dialog body the line keeps 8px from the
+  `InlineStatus::html('')` draws an empty holder. `busy: true` leads the line with the app's turning busy
+  icon, for a line that says work goes on, such as the run an Episode Matching card names. In a dialog body the line keeps 8px from the
   field above it. Footer feedback aligns to the right, immediately before the action buttons,
   and shares their row so a short confirmation does not change the footer's height. A long one
   wraps beside the buttons rather than push them onto a row of their own, as

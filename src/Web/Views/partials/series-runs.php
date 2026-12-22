@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Web\Config\Icon;
-use App\Web\Presenters\OptionName;
+use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\SeriesRun;
 
 /**
@@ -16,4 +15,4 @@ use App\Web\Presenters\SeriesRun;
  * @var list<SeriesRun> $seriesRuns
  */
 ?>
-<?php foreach ($seriesRuns as $seriesRun): ?><div class="inline-status inline-status--sm" role="status" data-card-run="<?= (int) $seriesRun->jobId ?>"><?= Icon::BusySpinner->html('fa-spin inline-status__icon') ?><span class="inline-status__text"><?= OptionName::marked($seriesRun->sentence()) ?></span></div><?php endforeach; ?>
+<?php foreach ($seriesRuns as $seriesRun): ?><?= InlineStatus::html($seriesRun->sentence(), small: true, attributes: ['role' => 'status', 'data-card-run' => (string) $seriesRun->jobId], busy: true) ?><?php endforeach; ?>
