@@ -34,6 +34,11 @@ final readonly class PlexmatchSeries
          * @var array<string, int>
          */
         public array $notKnown = [],
+        /**
+         * Whether no metadata provider holds a row for it, not even a failed one, so no library scan
+         * has read it, as when Sonarr just imported it. See {@see \App\Library\Scanner\NewTitleReads}.
+         */
+        public bool $readByNoScan = false,
     ) {}
 
     /**
@@ -58,6 +63,7 @@ final readonly class PlexmatchSeries
             $fit === null ? null : $fit === 1,
             RowCast::string($row['tmdb_order'] ?? null) === 'aired',
             RowCast::int($row['tvdb_fit'] ?? null) === 1 && RowCast::string($row['tvdb_order'] ?? null) === 'aired',
+            readByNoScan: RowCast::int($row['read_by_no_scan'] ?? null) === 1,
         );
     }
 }

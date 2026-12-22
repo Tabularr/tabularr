@@ -13,6 +13,7 @@ use App\Core\Utils\CountFormatter;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Library\Merge\MetadataMergeService;
+use App\Library\Scanner\NewTitleReads;
 use App\MediaServer\SeriesWriters\SeriesWriters;
 use App\MediaServer\Sync\MediaServerSync;
 use App\MediaServer\Sync\MediaServerSyncRequest;
@@ -40,6 +41,7 @@ class PlexmatchRun
         private readonly ResultHandler $resultHandler,
         private readonly SeriesWriters $writers,
         private readonly PlexmatchNoLineRepository $noLines,
+        private readonly NewTitleReads $reads,
     ) {}
 
     public function write(string $titlePath): PlexmatchResult
@@ -91,7 +93,7 @@ class PlexmatchRun
             return $places;
         }
         if ($places !== [] && !$this->options->dryRun) {
-            $series = $this->current($series);
+            $series = $this->current($this->readAsAScanWould($series));
         }
         $decided = $this->decider->decide($series, $places)->log($this->resultHandler, __METHOD__);
         if ($decided->isFailure()) {
@@ -185,6 +187,22 @@ class PlexmatchRun
         }
         $keys = array_values(array_unique(array_map(static fn(PlexmatchPlace $place): string => $place->connection->id, $places)));
         $this->noLines->remember($titleId, $keys, $cause, $decision->orderName)->log($this->resultHandler, __METHOD__);
+    }
+
+    /**
+     * The series once Tabularr has read what a library scan reads for a series it finds, for a series
+     * no scan has read yet, as one Sonarr just imported, whose run the import trigger starts before
+     * any scan. See {@see NewTitleReads}.
+     */
+    private function readAsAScanWould(PlexmatchSeries $series): PlexmatchSeries
+    {
+        if (!$series->readByNoScan) {
+            return $series;
+        }
+        $this->reads->read($series->titlePath);
+        $again = $this->decider->series($series->id)->log($this->resultHandler, __METHOD__);
+
+        return $again->isSuccess() && $again->getValue() instanceof PlexmatchSeries ? $again->getValue() : $series;
     }
 
     /**
