@@ -107,6 +107,37 @@ final class JobInputRepositoryTest extends TestCase
         self::assertSame(['/m/a/a.mkv', '/m/b/b.mkv'], array_column(array_column($page, 'entry'), 'path'), 'A page holds the entries in the order of their path.');
     }
 
+    /**
+     * A file name on Linux can hold bytes that are not UTF-8, which the stored plan and list keep as they
+     * are, so every reader of the entries and of the list gives the path back with those bytes, a page of
+     * a run's entries, the draft's shared destinations, and each path of the list included.
+     */
+    public function testAPathThatIsNotUtf8IsReadBackAsItWasWritten(): void
+    {
+        $odd = "/m/Caf\xE9/Caf\xE9 \xFF.mkv";
+        $entries = [['path' => $odd, 'new_path' => "/n/Caf\xE9 \xFF.mkv"], ['path' => '/m/a.mkv', 'new_path' => '/n/a.mkv']];
+        $id = self::assertSucceeded($this->lifecycle->createJob([
+            'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => 'test-task', 'target_paths' => [$odd, '/m/a.mkv'],
+            'plan' => ['version' => 1, 'destination_dir' => '/n', 'entries' => $entries],
+        ]));
+
+        self::assertSame($entries, $this->job($id)->plan()['entries'] ?? null, 'the whole plan');
+        $page = self::assertSucceeded($this->runs->planEntries()->pageByPath($id, null, 10));
+        self::assertEqualsCanonicalizing([$odd, '/m/a.mkv'], array_column(array_column($page, 'entry'), 'path'), 'a page of the entries, in the order of their path');
+        $listed = [];
+        self::assertSucceeded(\App\Tasks\Jobs\JobInputRepository::on((new SqliteRunnerFactory())->createStatementRunner($this->db, self::createStub(LoggerInterface::class)))->eachTargetPath($id, static function (string $path) use (&$listed): void {
+            $listed[] = $path;
+        }));
+        self::assertSame([$odd, '/m/a.mkv'], $listed, 'the list a path at a time');
+
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($this->db);
+        $draft = new \App\Tasks\Jobs\PlanEntryDraft($main, new SqliteRunnerFactory(), self::createStub(LoggerInterface::class));
+        self::assertSucceeded($draft->start());
+        self::assertSucceeded($draft->add([['path' => $odd, 'new_path' => "/n/Caf\xE9.mkv"], ['path' => '/m/b.mkv', 'new_path' => "/n/Caf\xE9.mkv"]], static fn(array $entry): ?string => is_string($entry['new_path'] ?? null) ? $entry['new_path'] : null));
+        self::assertSame(["/n/Caf\xE9.mkv"], self::assertSucceeded($draft->sharedDestinations(3)), 'the shared destinations of the draft');
+    }
+
     /** A launch that wrote its entries into the draft of its connection gives them to the run it inserts, and empties the draft. */
     public function testARunTakesTheEntriesOfTheDraft(): void
     {

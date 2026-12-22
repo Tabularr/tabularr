@@ -158,7 +158,7 @@ class PlanEntryDraft
 
         return Result::successWithArray(array_map(
             static function (array $row): string {
-                $entry = Json::decodeArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
+                $entry = Json::decodeStoredArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
                 $path = $entry['new_path'] ?? $entry['path'] ?? '';
 
                 return is_string($path) ? $path : '';
