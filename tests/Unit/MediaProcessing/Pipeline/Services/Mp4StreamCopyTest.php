@@ -89,6 +89,7 @@ final class Mp4StreamCopyTest extends TestCase
 
         $prepared = (new Mp4StreamCopy($chapters, $titles, $languages))->prepareSplit($command, 'a.mov', 'mov');
 
+        self::assertTrue($prepared->isFailure());
         self::assertSame(MovLanguageRefusal::NotHeld, $prepared->getFailureReason());
     }
 

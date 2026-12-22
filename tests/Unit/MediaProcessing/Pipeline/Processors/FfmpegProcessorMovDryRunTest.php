@@ -107,6 +107,7 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
     {
         $result = $this->processor()->applyTrackEdits(self::file('mov'), ['-map', '0', '-disposition:a:0', 'default']);
 
+        self::assertTrue($result->isFailure());
         self::assertSame('A MOV file cannot hold the language code "fil". Convert this video to MKV first', self::refusal($result));
         self::assertSame([1, 0], [$this->probes, $this->runs], 'one read of the tracks, and FFmpeg never runs');
     }
@@ -116,7 +117,8 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
     {
         $result = $this->processor()->applyTrackEdits(self::file('mov'), ['-map', '0', '-map', '-0:2'], mapsIndexes: true);
 
-        self::assertTrue($result->isDryRunNoOp(), $result->getMessage());
+        self::assertFalse($result->isFailure(), $result->getMessage());
+        self::assertTrue($result->isDryRunNoOp());
         self::assertSame(0, $this->runs);
     }
 
@@ -134,6 +136,7 @@ final class FfmpegProcessorMovDryRunTest extends TestCase
     {
         $result = $this->processor()->applyTrackEdits(self::file('mp4'), ['-map', '0']);
 
+        self::assertFalse($result->isFailure());
         self::assertTrue($result->isDryRunNoOp());
         self::assertSame([0, 0], [$this->probes, $this->runs]);
     }

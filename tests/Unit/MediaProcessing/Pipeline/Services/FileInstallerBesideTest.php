@@ -82,7 +82,7 @@ final class FileInstallerBesideTest extends TestCase
         self::assertTrue($kept->isFailure());
         self::assertSame('new', @file_get_contents($this->dir . '/output.ass'));
 
-        $this->installer()->installBeside($item, $this->dir . '/output.ass', $this->dir . '/Episode.en.ass');
+        self::assertTrue($this->installer()->installBeside($item, $this->dir . '/output.ass', $this->dir . '/Episode.en.ass')->isFailure());
         self::assertFileDoesNotExist($this->dir . '/output.ass');
     }
 

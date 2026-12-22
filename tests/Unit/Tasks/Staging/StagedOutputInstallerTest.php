@@ -569,7 +569,6 @@ final class StagedOutputInstallerTest extends TestCase
         return new StagedFile($this->source, $this->archivePath, StagedFileRole::Archive, OutputKind::Trash);
     }
 
-    /** @param list<StagedFile> $files */
     private function installer(): StagedOutputInstaller
     {
         return new StagedOutputInstaller(
@@ -583,6 +582,7 @@ final class StagedOutputInstallerTest extends TestCase
         );
     }
 
+    /** @param list<StagedFile> $files */
     private function install(array $files, FileTransfer $transfer, ?TaskRunFile $original = null): ProcessOutcome
     {
         $result = (new StagedOutputInstaller(

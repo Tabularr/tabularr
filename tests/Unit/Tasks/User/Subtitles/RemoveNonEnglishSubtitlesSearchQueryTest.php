@@ -15,7 +15,6 @@ use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Models\MediaInfoText;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\FileInstaller;
-use App\MediaProcessing\Pipeline\Services\TrackRemovalWriter;
 use App\Tasks\Batch\Models\SearchMode;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\User\Subtitles\RemoveNonEnglishSubtitles;
@@ -141,7 +140,7 @@ final class RemoveNonEnglishSubtitlesSearchQueryTest extends TestCase
             $installer,
             $taskOptions,
             new LanguageUtils(),
-            self::createStub(TrackRemovalWriter::class),
+            \Tests\Support\TrackRemovalWriterFactory::losingNothing(),
             new LanguageMatcher(new LanguageUtils()),
             LiveFileQueryFactory::create(),
             new \App\Tasks\Plans\TaskPlanRegistry(),

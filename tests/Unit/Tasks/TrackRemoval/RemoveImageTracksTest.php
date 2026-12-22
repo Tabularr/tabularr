@@ -31,7 +31,11 @@ use Tests\Support\Logging\SpyLogger;
 /** Exercises admission, current identities, dry runs and the attachment option at the task boundary. */
 final class RemoveImageTracksTest extends TestCase
 {
-    /** What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost. */
+    /**
+     * What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost.
+     *
+     * @var Result<mixed>|null
+     */
     private ?Result $dryRunAnswer = null;
     /** @var list<array{string, list<?int>, list<int>}> */
     private array $writes = [];

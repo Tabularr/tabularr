@@ -49,7 +49,11 @@ final class TrackRemovalTasksTest extends TestCase
     use CreatesTemporaryDirectories;
     private int $writes = 0;
 
-    /** What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost. */
+    /**
+     * What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost.
+     *
+     * @var Result<mixed>|null
+     */
     private ?Result $dryRunAnswer = null;
     /** @var list<?int> */
     private array $writtenOrders = [];
