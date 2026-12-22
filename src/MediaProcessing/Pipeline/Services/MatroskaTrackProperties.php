@@ -32,7 +32,7 @@ class MatroskaTrackProperties
     /** mkvpropedit's name of each flag, with the value Matroska gives a track that says nothing of it. */
     private const array FLAGS = [
         MatroskaTracks::ID_ENABLED => ['flag-enabled', 1],
-        MatroskaTracks::ID_DEFAULT => ['flag-default', 1],
+        MatroskaTracks::ID_DEFAULT_TRACK => ['flag-default', 1],
         MatroskaTracks::ID_FORCED => ['flag-forced', 0],
         MatroskaTracks::ID_HEARING_IMPAIRED => ['flag-hearing-impaired', 0],
         MatroskaTracks::ID_VISUAL_IMPAIRED => ['flag-visual-impaired', 0],
