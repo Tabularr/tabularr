@@ -72,6 +72,9 @@ would otherwise reconstruct from the diff. It follows CODING_STANDARDS
 [Prose — comments, docblocks and docs](CODING_STANDARDS.md#prose--comments-docblocks-and-docs),
 so a reader who has not seen the diff yet understands it on first reading.
 
+A commit or merge message says what changed and why, and never who asked for it or decided it.
+The messages are published with the code, so they name no person.
+
 ```
 MediaInfo: Make a style on a JSON column see the whole document
 Library: Stop a vanished directory from orphaning its rows

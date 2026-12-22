@@ -27,7 +27,7 @@ abstract class LibraryMutationDatabaseTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->db = new SqliteConnection($this->databasePath());
+        $this->db = $this->openDatabase($this->databasePath());
         $this->logger = self::createStub(LoggerInterface::class);
         (new SqliteConnectionFactory())->configure($this->db, $this->logger);
         $this->main = self::createStub(MainDatabase::class);
@@ -51,6 +51,12 @@ abstract class LibraryMutationDatabaseTest extends TestCase
     protected function databasePath(): string
     {
         return ':memory:';
+    }
+
+    /** The connection to that database. A test that reads the statements the code prepares opens one that records them. */
+    protected function openDatabase(string $path): SqliteConnection
+    {
+        return new SqliteConnection($path);
     }
 
     /** Executes fixture SQL and checks the seed before testing behavior. */

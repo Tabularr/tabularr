@@ -120,6 +120,58 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
     }
 
     /**
+     * A statement whose order was worked out before it was built gives each title the same year and
+     * date as the one that reads the order itself, and it reads the saved settings no more.
+     *
+     * @param array<string, string|null> $settings each setting's saved value, or null for none
+     */
+    #[DataProvider('yearOrders')]
+    public function testAStatementInTheSavedOrderGivesTheSameYearsAndDates(array $settings, ?int $yearOfBoth): void
+    {
+        foreach ($settings as $key => $value) {
+            $this->db->exec("DELETE FROM app_settings WHERE setting_key = '" . $key . "'");
+            if ($value !== null) {
+                $this->setting($key, $value);
+            }
+        }
+        $sql = 'SELECT mt.id, ' . ShownTitleIdentity::titleYearSql() . ' AS y, ' . ShownTitleIdentity::titleDateSql()
+            . ' AS d FROM media_titles mt LEFT JOIN media_title_details mtd ON mtd.media_title_id = mt.id ORDER BY mt.id';
+        self::assertTrue(ShownTitleIdentity::readsYearOrder($sql));
+
+        $inOrder = ShownTitleIdentity::inSavedOrder($sql, Cast::toInt($this->query(ShownTitleIdentity::savedOrderSql())[0]['year_order']));
+
+        $rows = $this->query($sql);
+        self::assertSame($yearOfBoth, $rows[1]['y'], 'The title both providers match.');
+        self::assertSame($rows, $this->query($inOrder));
+        self::assertFalse(ShownTitleIdentity::readsYearOrder($inOrder));
+        self::assertStringNotContainsString('app_settings', $inOrder);
+        self::assertLessThan(strlen($sql) / 3, strlen($inOrder), 'The statement holds the one order and not the others.');
+    }
+
+    /** @return iterable<string, array{array<string, string|null>, int|null}> */
+    public static function yearOrders(): iterable
+    {
+        $main = 'metadata.source_precedence';
+        $fields = 'metadata.field_precedence';
+        yield 'the shipped order' => [[], 2022];
+        yield 'no saved setting' => [[$main => null, $fields => null], 2022];
+        yield 'a main order with TMDB first' => [[$main => '["themoviedb","servarr","thetvdb"]', $fields => '{}'], 2023];
+        yield 'a main order with TheTVDB first' => [[$main => '["thetvdb","servarr","themoviedb"]', $fields => '{}'], 2022];
+        yield 'an order of its own over the main one' => [[$main => '["thetvdb","themoviedb"]', $fields => '{"release_year":["themoviedb","thetvdb"]}'], 2023];
+        yield 'TheTVDB left out' => [[$fields => '{"release_year":["servarr","themoviedb","-","thetvdb"]}'], 2023];
+        yield 'TMDB left out' => [[$fields => '{"release_year":["servarr","thetvdb","-","themoviedb"]}'], 2022];
+        yield 'both left out' => [[$fields => '{"release_year":["servarr","-","thetvdb","themoviedb"]}'], null];
+        yield 'settings no rule reads' => [[$main => 'not a list', $fields => 'not a map'], 2022];
+    }
+
+    /** A statement that shows neither the year nor the date stays as it is. */
+    public function testAStatementWithNoYearStaysAsItIs(): void
+    {
+        self::assertFalse(ShownTitleIdentity::readsYearOrder('SELECT mt.release_year FROM media_titles mt'));
+        self::assertSame('SELECT mt.release_year FROM media_titles mt', ShownTitleIdentity::inSavedOrder('SELECT mt.release_year FROM media_titles mt', 1));
+    }
+
+    /**
      * The TVDB ID and TMDB ID columns, and the detail panel, show the title's own ID, else the ID of
      * the provider row a search found, which stands on an ID of that kind and was fetched. A row of a
      * connection that is off shows nothing.

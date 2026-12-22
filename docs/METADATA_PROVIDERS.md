@@ -3146,22 +3146,26 @@ classifying it, and for a call of the page's provider image methods outside the 
 
 ### The year, date, and IDs a person sees
 
-A title whose only match is a search match has no year, no release date, and no IDs of its own,
-but what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
+A title whose only match is a search match has no year, no release date, and no IDs of its own, but
+what a person sees still shows the provider's. `ShownTitleIdentity::titleYearSql()` reads the
 title's own year, else the year of the winning row of each provider in the order the Year field has
 in Metadata Priority: the field's own order, else the main order, each completed as the merge
 completes an order that leaves a provider out, so TheTVDB comes before TMDB until a person puts TMDB
 first. A provider the Year field does not use gives no year. The statement reads the order from
-`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows on
-the next page. The media table's Year column with its filters, sorts, and comparisons, the Posters
-view, the title page, the statistics, the New Subtitles page, the tag editor, the watch history, and
-both searches read it. A search by a TMDB, TheTVDB, or IMDb ID finds a title by its own ID or by
-its winning provider row's, through `ShownTitleIdentity::idMatchSql()` and
-`providerTitleIdsSql()`. The TVDB ID and TMDB ID columns and the detail panel show the ID a confirmed
-provider row stands on, else the title's own, else, through `ShownTitleIdentity::idSql()`, the ID of
-the fetched provider row a search found that stands on an ID of that kind, while their filters and
-sorts read the title's own. A year from a confirmed match, an app, a media server, an NFO file, or
-the folder name is the title's own and wins over the provider's.
+`metadata.field_precedence` and `metadata.source_precedence` itself, once, so a saved change shows
+on the next page. The Folder view's page runs one statement for each folder it shows, so it reads
+the order once with `savedOrderSql()` and `inSavedOrder()` leaves only that order in the statement.
+A statement that counts or filters the files keeps reading the settings itself, because that read is
+what drops a kept count when the order changes. The media table's Year column with its filters,
+sorts, and comparisons, the Posters view, the title page, the statistics, the New Subtitles page,
+the tag editor, the watch history, and both searches read it. A search by a TMDB, TheTVDB, or IMDb
+ID finds a title by its own ID or by its winning provider row's, through
+`ShownTitleIdentity::idMatchSql()` and `providerTitleIdsSql()`. The TVDB ID and TMDB ID columns and
+the detail panel show the ID a confirmed provider row stands on, else the title's own, else, through
+`ShownTitleIdentity::idSql()`, the ID of the fetched provider row a search found that stands on an
+ID of that kind, while their filters and sorts read the title's own. A year from a confirmed match,
+an app, a media server, an NFO file, or the folder name is the title's own and wins over the
+provider's.
 
 `ShownTitleIdentity::titleDateSql()` reads the title's own release date, else the date of the
 provider whose year the title shows: for a title with no year of its own, the provider whose year

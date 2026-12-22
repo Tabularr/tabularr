@@ -29,7 +29,11 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  * main order, each completed as the merge completes an order that leaves a provider out, so TheTVDB
  * comes before TMDB until a person puts TMDB first. A provider the Year field does not use gives no
  * year. The order is read from the stored settings by the statement itself, so a saved change shows
- * on the next page. See docs/METADATA_PROVIDERS.md "The year, date, and IDs a person sees".
+ * on the next page, and a count kept of a filter by Year is dropped, because the statement that
+ * counted names the settings it read. A statement that is run many times for one page, as the Folder
+ * view's is for each folder, holds only the saved order instead: the page reads that order once with
+ * {@see savedOrderSql()} and puts it in place with {@see inSavedOrder()}.
+ * See docs/METADATA_PROVIDERS.md "The year, date, and IDs a person sees".
  *
  * Every argument is a code-built SQL expression.
  */
@@ -122,14 +126,83 @@ final class ShownTitleIdentity
      */
     private static function inYearOrder(\Closure $valueOf): string
     {
+        $reads = '';
+        foreach (self::sequences(ConnectionRole::MetadataProvider->types()) as $number => $sequence) {
+            $reads .= self::armStart($number) . match (count($sequence)) {
+                0 => 'NULL',
+                1 => $valueOf($sequence[0]),
+                default => 'COALESCE(' . implode(', ', array_map($valueOf, $sequence)) . ')',
+            };
+        }
+
+        return '(CASE ' . self::orderNumberSql() . $reads . ' END)';
+    }
+
+    /**
+     * The saved order, as the number of one of {@see sequences()}, for a page that reads it once
+     * before it builds a statement for {@see inSavedOrder()}. It gives one row, whose column is
+     * `year_order`. It is the expression every other statement reads the order through, so the two
+     * never disagree.
+     */
+    public static function savedOrderSql(): string
+    {
+        return 'SELECT ' . self::orderNumberSql() . ' AS year_order';
+    }
+
+    /** Whether `$sql` holds a year or a date that reads the providers' order from the settings. */
+    public static function readsYearOrder(string $sql): bool
+    {
+        return str_contains($sql, '(CASE ' . self::orderNumberSql());
+    }
+
+    /**
+     * `$sql` with each year and date of this class reading the providers in the order numbered
+     * `$order` alone, which is what {@see savedOrderSql()} just gave. The statement then holds
+     * neither the other orders nor a read of the settings, so nothing may keep it, or a count of
+     * it, past the request that read the order.
+     */
+    public static function inSavedOrder(string $sql, int $order): string
+    {
+        $head = '(CASE ' . self::orderNumberSql();
+        $last = count(self::sequences(ConnectionRole::MetadataProvider->types())) - 1;
+        // The last sequence is the empty one, so its arm is NULL and ends every such expression.
+        $tail = self::armStart($last) . 'NULL END)';
+        $offset = 0;
+        while (($start = strpos($sql, $head, $offset)) !== false) {
+            $end = strpos($sql, $tail, $start);
+            if ($end === false) {
+                break;
+            }
+            $value = 'NULL';
+            if ($order >= 0 && $order < $last) {
+                $from = (int) strpos($sql, self::armStart($order), $start) + strlen(self::armStart($order));
+                $value = substr($sql, $from, (int) strpos($sql, self::armStart($order + 1), $from) - $from);
+            }
+            $sql = substr($sql, 0, $start) . '(' . $value . ')' . substr($sql, $end + strlen($tail));
+            $offset = $start + strlen($value) + 2;
+        }
+
+        return $sql;
+    }
+
+    /** What stands before the value of the sequence numbered `$number` in {@see inYearOrder()}. */
+    private static function armStart(int $number): string
+    {
+        return ' WHEN ' . $number . ' THEN ';
+    }
+
+    /**
+     * The number of the sequence of {@see sequences()} the Year field reads now, as a subquery that
+     * names no outer column.
+     */
+    private static function orderNumberSql(): string
+    {
         $types = ConnectionRole::MetadataProvider->types();
-        $sequences = self::sequences($types);
         $rank = static fn(string $type): string => ConnectionInUseSql::providerTypeRank("'" . $type . "'", '_syo.o');
         $mark = "instr(_syo.o, '\"" . self::UNUSED_MARK . "\"')";
         $used = static fn(string $type): string => '(' . $mark . ' = 0 OR ' . $rank($type) . ' < 100 * ' . $mark . ')';
         $choices = [];
-        $reads = [];
-        foreach ($sequences as $number => $sequence) {
+        foreach (self::sequences($types) as $number => $sequence) {
             $conditions = [];
             foreach ($types as $type) {
                 $conditions[] = in_array($type, $sequence, true) ? $used($type) : 'NOT ' . $used($type);
@@ -138,16 +211,10 @@ final class ShownTitleIdentity
                 $conditions[] = $rank($sequence[$at - 1]) . ' < ' . $rank($sequence[$at]);
             }
             $choices[] = 'WHEN ' . implode(' AND ', $conditions) . ' THEN ' . $number;
-            $reads[] = 'WHEN ' . $number . ' THEN ' . match (count($sequence)) {
-                0 => 'NULL',
-                1 => $valueOf($sequence[0]),
-                default => 'COALESCE(' . implode(', ', array_map($valueOf, $sequence)) . ')',
-            };
         }
-        // A setting no rule reads, which no saved order holds, reads the providers in the catalog's order.
-        $choice = '(SELECT CASE ' . implode(' ', $choices) . ' ELSE 0 END FROM (SELECT ' . self::yearOrderSql() . ' AS o) _syo)';
 
-        return '(CASE ' . $choice . ' ' . implode(' ', $reads) . ' END)';
+        // A setting no rule reads, which no saved order holds, reads the providers in the catalog's order.
+        return '(SELECT CASE ' . implode(' ', $choices) . ' ELSE 0 END FROM (SELECT ' . self::yearOrderSql() . ' AS o) _syo)';
     }
 
     /**
