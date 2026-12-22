@@ -74,7 +74,7 @@ final class TableChangeCounts
         // refetch_due_by on every row it reads, and every other column with the value it holds,
         // so only a new value counts, and whether a title was fetched counts through `fetched` and
         // `episodes_fetched`.
-        'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'id_conflict', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'collection', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
+        'metadataprovider_titles' => ['columns' => ['id', 'media_title_id', 'connection_id', 'service', 'provider_id', 'match_kind', 'match_source', 'match_scheme', 'match_external_id', 'match_score', 'title', 'original_title', 'year', 'release_date', 'original_language', 'original_language_code', 'origin_countries_json', 'spoken_languages_json', 'status', 'duration', 'certification', 'genres_json', 'studio', 'rating_tmdb', 'tvdb_id', 'tmdb_id', 'imdb_id', 'failed_at', 'failure', 'created_at', 'episode_order', 'episode_order_name', 'episode_order_request', 'episode_order_source', 'episode_order_fell_back', 'episode_orders_json', 'episodes_failure', 'poster_path', 'backdrop_path', 'artwork_flags', 'banner_path', 'summary_id', 'tagline', 'asked_language', 'asked_country', 'own_key', 'episodes_asked_language', 'episodes_own_key', 'collection', 'networks_json', 'vote_count', 'wikidata_id', 'eidr_id', 'season_count', 'series_kind', 'in_production', 'last_air_date', 'next_air_date', 'next_season_number', 'next_episode_number', 'production_countries_json', 'homepage', 'adult', 'softcore', 'collection_id', 'budget', 'box_office', 'box_office_us', 'video', 'default_order_kind', 'order_randomized', 'slug', 'airs_days_json', 'airs_time', 'fetched', 'episodes_fetched'], 'inserts' => false, 'changed' => true],
         // What the episode map works out for each provider row, which a pass writes again only
         // when its key changed, with values that may be the ones the row holds. See V373EpisodeMapTitles.
         'metadataprovider_episode_map_titles' => ['columns' => ['provider_title_id', 'episodes_fit', 'episodes_at_number', 'episodes_at_another', 'episodes_at_special', 'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key'], 'inserts' => true, 'changed' => true],
@@ -128,6 +128,13 @@ final class TableChangeCounts
         'nfo_files' => ['columns' => null, 'inserts' => false],
         'nfo_titles' => ['columns' => null, 'inserts' => false],
         'nfo_volumes' => ['columns' => null, 'inserts' => false],
+        // Tabularr's judgments of what the sources gave, which the ID Conflict fields and the reads
+        // of a media server's rows that leave out the NFO files' echoes read. None has a sequence.
+        // See V374SourceJudgmentTables.
+        'media_title_id_conflicts' => ['columns' => null, 'inserts' => true],
+        'mediaserver_title_nfo_echoes' => ['columns' => null, 'inserts' => true],
+        'mediaserver_volume_nfo_echoes' => ['columns' => null, 'inserts' => true],
+        'mediaserver_entry_nfo_echoes' => ['columns' => null, 'inserts' => true],
         // The Unplaced Albums warning reads the owed media manager reads by their title folder and
         // their reads. Each read sets a due time and a detail, which nothing counted reads. See
         // V366OwedWorkFromRuntimeIndexes.

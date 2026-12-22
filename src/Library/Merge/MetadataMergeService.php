@@ -2644,7 +2644,7 @@ class MetadataMergeService
             $joins[] = "\n                LEFT JOIN mediaserver_entries " . $alias
                 . ' ON ' . $alias . '.id = ' . MediaServerWinningRow::subRowWinningIdSubquery(
                     'mediaserver_entries',
-                    'p.media_entry_id = me.id' . MediaServerWinningRow::servicePredicate('p', $service) . MediaServerNfoEcho::usedPredicate('p'),
+                    'p.media_entry_id = me.id' . MediaServerWinningRow::servicePredicate('p', $service) . MediaServerNfoEcho::usedPredicate('p', 'mediaserver_entries'),
                 );
             if ($echo !== null) {
                 $joins[] = MediaServerProviderEcho::join($echo, $alias);
@@ -2958,7 +2958,7 @@ class MetadataMergeService
             $joins[] = "\n                LEFT JOIN mediaserver_volumes " . $alias
                 . ' ON ' . $alias . '.id = ' . MediaServerWinningRow::subRowWinningIdSubquery(
                     'mediaserver_volumes',
-                    'p.media_volume_id = mv.id' . MediaServerWinningRow::servicePredicate('p', $service) . MediaServerNfoEcho::usedPredicate('p'),
+                    'p.media_volume_id = mv.id' . MediaServerWinningRow::servicePredicate('p', $service) . MediaServerNfoEcho::usedPredicate('p', 'mediaserver_volumes'),
                 );
             if ($echo !== null) {
                 $joins[] = MediaServerProviderEcho::join($echo, $alias);

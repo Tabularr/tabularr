@@ -232,7 +232,7 @@ class NfoSheetLoader
             /* sql-identifier: MediaServerNfoEcho builds static SQL over a literal alias */
             'SELECT s.media_entry_id, s.service AS source, s.tvdb_id, s.tmdb_id, s.imdb_id
                FROM media_entries me JOIN mediaserver_entries s ON s.media_entry_id = me.id
-              WHERE me.media_title_id = :id AND s.shown_episode IS NULL' . MediaServerNfoEcho::usedPredicate('s') . MediaServerWinningRow::inUsePredicate('s') . '
+              WHERE me.media_title_id = :id AND s.shown_episode IS NULL' . MediaServerNfoEcho::usedPredicate('s', 'mediaserver_entries') . MediaServerWinningRow::inUsePredicate('s') . '
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id
                                  AND t.remote_library_id IS s.remote_library_id AND t.matched_another_work = 1' . MediaServerWinningRow::inUsePredicate('t') . ')
               ORDER BY s.connection_id, s.id',

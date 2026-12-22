@@ -273,7 +273,7 @@ final class CurrentSchema
 
         // The metadata provider satellite and the matches a person confirmed. See
         // docs/METADATA_SOURCES.md "The sources".
-        foreach ([...self::metadataProviderStatements(), ...self::metadataProviderEpisodeStatements()] as $metadataProviderSql) {
+        foreach ([...self::metadataProviderStatements(true), ...self::metadataProviderEpisodeStatements()] as $metadataProviderSql) {
             /* sql-identifier: both lists hold only application-owned literal DDL */
             $this->db->exec($metadataProviderSql);
         }
@@ -1466,9 +1466,11 @@ final class CurrentSchema
                 }
             }
         }
-        // Whether a media server item repeats an NFO file Tabularr wrote. See MediaServerNfoEcho.
-        foreach (self::MEDIASERVER_ECHO_TABLES as $table) {
-            $this->ddl->addColumnIfMissing($table, 'echoes_nfo', self::MEDIASERVER_ECHOES_NFO);
+        // Which media server rows repeat an NFO file Tabularr wrote, and which source of a title names
+        // other IDs than the others. See V374SourceJudgmentTables.
+        foreach (self::sourceJudgmentStatements() as $sql) {
+            /* sql-identifier: sourceJudgmentStatements() returns only literal DDL */
+            $this->db->exec($sql);
         }
         $this->ddl->addColumnIfMissing('mediaserver_libraries', 'reads_nfo', self::MEDIASERVER_READS_NFO);
         $this->db->exec(self::SHOWN_EPISODE_INDEX);
@@ -4153,10 +4155,13 @@ SQL;
     /** The type of `mediaserver_titles.matched_another_work`, 1 when the item matched another work. */
     public const string MEDIASERVER_MATCHED_ANOTHER_WORK = 'INTEGER NOT NULL DEFAULT 0';
 
-    /** The tables whose rows may repeat an NFO file Tabularr wrote. */
+    /**
+     * The tables whose rows may repeat an NFO file Tabularr wrote, to which V229NfoWriter gave
+     * `echoes_nfo` until V374SourceJudgmentTables moved it into {@see NFO_ECHO_TABLES}.
+     */
     public const array MEDIASERVER_ECHO_TABLES = ['mediaserver_titles', 'mediaserver_volumes', 'mediaserver_entries'];
 
-    /** The type of `echoes_nfo`, 1 when the row's values come from an NFO file Tabularr wrote. */
+    /** The type of the `echoes_nfo` V229NfoWriter added, 1 when the row's values come from an NFO file Tabularr wrote. */
     public const string MEDIASERVER_ECHOES_NFO = 'INTEGER NOT NULL DEFAULT 0';
 
     /** The type of `mediaserver_libraries.reads_nfo`, null where the server does not say. */
@@ -5119,6 +5124,64 @@ END',
         'episodes_without_match', 'episodes_to_review', 'newest_episode_fits', 'episode_map_key',
     ];
 
+    /**
+     * Which source of each title names other IDs than the title's other sources, Tabularr's comparison
+     * that the media table shows as ID Conflict: a row for each source that does, a metadata
+     * provider's row of the title by its connection, or the title's NFO file, whose connection is 0.
+     * A title's deletion takes its rows. See {@see \App\MetadataProvider\Support\TitleIdConflicts}.
+     */
+    public const string TITLE_ID_CONFLICTS = 'CREATE TABLE IF NOT EXISTS media_title_id_conflicts (
+        media_title_id INTEGER NOT NULL REFERENCES media_titles(id) ON DELETE CASCADE,
+        connection_id INTEGER NOT NULL,
+        PRIMARY KEY (media_title_id, connection_id)
+    ) WITHOUT ROWID';
+
+    /**
+     * Takes the conflict of a provider row that is deleted, whichever path deletes it, because the
+     * table keys a provider's source by the title and the connection rather than by the row.
+     */
+    public const string TITLE_ID_CONFLICTS_PROVIDER_DELETED = 'CREATE TRIGGER IF NOT EXISTS media_title_id_conflicts_provider_deleted
+    AFTER DELETE ON metadataprovider_titles
+    BEGIN
+        DELETE FROM media_title_id_conflicts WHERE media_title_id = OLD.media_title_id AND connection_id = OLD.connection_id;
+    END';
+
+    /**
+     * For each table of media server rows, the table that marks its rows that repeat an NFO file
+     * Tabularr wrote, which is Tabularr's judgment of the row rather than what the server gave. Each
+     * holds the id of a marked row in {@see NFO_ECHO_ROW} and nothing for any other row. See
+     * {@see \App\MediaServer\Support\MediaServerNfoEcho}.
+     *
+     * @var array<string, string>
+     */
+    public const array NFO_ECHO_TABLES = [
+        'mediaserver_titles'  => 'mediaserver_title_nfo_echoes',
+        'mediaserver_volumes' => 'mediaserver_volume_nfo_echoes',
+        'mediaserver_entries' => 'mediaserver_entry_nfo_echoes',
+    ];
+
+    /** The column of each table of {@see NFO_ECHO_TABLES}, the id of a marked server row. */
+    public const string NFO_ECHO_ROW = 'server_row_id';
+
+    /**
+     * The tables of Tabularr's judgments of what its sources gave, kept beside the sources' own tables,
+     * and the trigger that keeps the ID conflicts in step with the provider rows: {@see NFO_ECHO_TABLES},
+     * each hanging off its server row with `ON DELETE CASCADE`, and {@see TITLE_ID_CONFLICTS}.
+     *
+     * @return list<string>
+     */
+    public static function sourceJudgmentStatements(): array
+    {
+        $statements = [];
+        foreach (self::NFO_ECHO_TABLES as $rows => $echoes) {
+            $statements[] = 'CREATE TABLE IF NOT EXISTS ' . $echoes . ' (
+        ' . self::NFO_ECHO_ROW . ' INTEGER PRIMARY KEY REFERENCES ' . $rows . '(id) ON DELETE CASCADE
+    )';
+        }
+
+        return [...$statements, self::TITLE_ID_CONFLICTS, self::TITLE_ID_CONFLICTS_PROVIDER_DELETED];
+    }
+
     /** The table of {@see EPISODE_MAP_TITLE_COLUMNS}, one row per counted provider row. */
     public const string EPISODE_MAP_TITLES = 'CREATE TABLE IF NOT EXISTS metadataprovider_episode_map_titles (
         provider_title_id INTEGER PRIMARY KEY REFERENCES metadataprovider_titles(id) ON DELETE CASCADE,
@@ -5140,9 +5203,33 @@ END',
      * titles can hold one provider id. `metadataprovider_title_choices` holds the match a person
      * confirmed per provider type, which a connection's deletion keeps.
      *
+     * V174MetadataProviderTitles built the provider table from this list, with `id_conflict`, which
+     * the steps after it count until V374SourceJudgmentTables moves it into
+     * {@see TITLE_ID_CONFLICTS}, so the list keeps the column unless `$current` asks for the table a
+     * fresh database holds.
+     *
      * @return list<string>
      */
-    public static function metadataProviderStatements(): array
+    public static function metadataProviderStatements(bool $current = false): array
+    {
+        $statements = self::providerTableStatements();
+
+        return $current ? array_map(static fn(string $sql): string => str_replace(self::PROVIDER_ID_CONFLICT_COLUMN, '', $sql), $statements) : $statements;
+    }
+
+    /**
+     * The definition of the `id_conflict` column V174MetadataProviderTitles gave the provider table,
+     * as {@see providerTableStatements()} writes it, with the line it stands on.
+     */
+    private const string PROVIDER_ID_CONFLICT_COLUMN = "
+                id_conflict INTEGER NOT NULL DEFAULT 0 CHECK (id_conflict IN (0, 1)),";
+
+    /**
+     * The statements of {@see metadataProviderStatements()} as V174MetadataProviderTitles built them.
+     *
+     * @return list<string>
+     */
+    private static function providerTableStatements(): array
     {
         return [
             'CREATE TABLE IF NOT EXISTS metadataprovider_titles (

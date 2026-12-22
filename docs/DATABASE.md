@@ -819,6 +819,23 @@ of its own shows follows the Year field's own order in Metadata Priority, so the
 90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
 episode map" has the rules of the table.
 
+`V374SourceJudgmentTables` moves two of Tabularr's judgments of what its sources gave off the sources'
+own tables. A media server row's `echoes_nfo`, that the row repeats an NFO file Tabularr wrote, moves
+from `mediaserver_titles`, `mediaserver_volumes`, and `mediaserver_entries` into
+`mediaserver_title_nfo_echoes`, `mediaserver_volume_nfo_echoes`, and `mediaserver_entry_nfo_echoes`,
+which hold the id of each marked row and hang off it with `ON DELETE CASCADE`, see MEDIA_SERVERS.md "An
+item that repeats an NFO file". The `id_conflict` of `metadataprovider_titles` and of `nfo_titles`, the
+same comparison of a source's IDs with the others', moves into one table, `media_title_id_conflicts`,
+a row for each source of a title that conflicts, keyed by the title and the provider row's connection,
+which is 0 for the NFO file. A title's deletion takes its rows, and the trigger
+`media_title_id_conflicts_provider_deleted` takes the row of a deleted provider row. Every value of 1
+moves as it is, and a value of 0 gets no row, which reads as 0. The change count of
+`metadataprovider_titles` named `id_conflict`, so the step makes it again and counts the four new
+tables beside it, and it drops no index. The media table's ID Conflict fields read the new table through
+`IdConflictFields`, so a saved preset, filter, sort, or group that names one keeps working.
+On a copy of a library of 1,720,430 media server episode rows and 90,605 provider rows, 26 of them in
+conflict and no server row marked, the step took 7.5 seconds.
+
 ## A replaced file
 
 `MainDatabase` reopens in place when a restore replaced the file. `DatabaseEpoch` writes a

@@ -162,7 +162,8 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
      */
     public function testAReadOfAnItemThatEchoesTheNfoKeepsAProvidersCredits(): void
     {
-        $this->insert('mediaserver_titles', ['id' => 5, 'media_title_id' => 1, 'connection_id' => 2, 'service' => 'plex', 'remote_library_id' => '1', 'remote_id' => 'p', 'guid' => 'plex://show/1', 'title' => 'Firefly', 'echoes_nfo' => 1]);
+        $this->insert('mediaserver_titles', ['id' => 5, 'media_title_id' => 1, 'connection_id' => 2, 'service' => 'plex', 'remote_library_id' => '1', 'remote_id' => 'p', 'guid' => 'plex://show/1', 'title' => 'Firefly']);
+        $this->insert('mediaserver_title_nfo_echoes', ['server_row_id' => 5]);
         $this->credit('actor', 'Nathan Fillion', 'Mal', 4);
         $this->insert('people', ['id' => 300, 'name' => 'Gina Torres']);
         $people = new PeopleRepository($this->main, $this->factory, $this->logger);
@@ -171,7 +172,7 @@ final class PlexProviderEchoTest extends NfoWriterDatabaseTest
         self::value($people->replaceTitlePeople(1, $plex, '2026-11-30 10:00:00'));
         self::assertSame([['Nathan Fillion', 4]], $this->cast(), 'The provider\'s credits stay, because Plex\'s cast is the NFO\'s.');
 
-        $this->exec('UPDATE mediaserver_titles SET echoes_nfo = 0 WHERE id = 5');
+        $this->exec('DELETE FROM mediaserver_title_nfo_echoes WHERE server_row_id = 5');
         self::value($people->replaceTitlePeople(1, $plex, '2026-11-30 10:00:00'));
         self::assertSame([['Gina Torres', null]], $this->cast());
     }

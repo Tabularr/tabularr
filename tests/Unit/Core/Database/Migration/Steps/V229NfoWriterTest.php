@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Database\Migration\Steps;
 
 use App\Core\Database\Migration\Steps\V229NfoWriter;
-use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use Tests\Support\Database\ChangeCountsBeforeV279;
 use Tests\Support\LibraryMutationDatabaseTest;
@@ -17,9 +16,7 @@ final class V229NfoWriterTest extends LibraryMutationDatabaseTest
     {
         $this->exec('DROP INDEX idx_nfo_files_written');
         $this->exec('ALTER TABLE nfo_files DROP COLUMN written_sources_json');
-        foreach (CurrentSchema::MEDIASERVER_ECHO_TABLES as $table) {
-            $this->exec('ALTER TABLE ' . $table . ' DROP COLUMN echoes_nfo');
-        }
+        // A fresh database keeps no `echoes_nfo`, which V374SourceJudgmentTables moved, so V229 meets none.
         ChangeCountsBeforeV279::main($this->db);
         $this->exec('ALTER TABLE mediaserver_libraries DROP COLUMN reads_nfo');
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (1, 'plex-1', 'Plex', 'plex')");

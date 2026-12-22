@@ -39,7 +39,7 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->exec("UPDATE mediaserver_titles SET guid = '" . self::NFO_SHOW . "', title = 'Old Plex Firefly', tagline = 'Old line.'");
         $this->merged();
 
-        self::assertSame(1, $this->rows('SELECT echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
+        self::assertSame(1, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
         self::assertSame('Plex Firefly', $this->titleAndTagline()[0], 'A name no source gives is the stored one.');
     }
 
@@ -142,7 +142,7 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->plexReadsTheFiles();
         $this->merged();
 
-        self::assertSame([1, 1, 1], array_column([...$this->rows('SELECT echoes_nfo FROM mediaserver_titles'), ...$this->rows('SELECT echoes_nfo FROM mediaserver_volumes'), ...$this->rows('SELECT echoes_nfo FROM mediaserver_entries')], 'echoes_nfo'));
+        self::assertSame([1, 1, 1], array_column([...$this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles'), ...$this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_volume_nfo_echoes e WHERE e.server_row_id = mediaserver_volumes.id) AS echoes_nfo FROM mediaserver_volumes'), ...$this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_entry_nfo_echoes e WHERE e.server_row_id = mediaserver_entries.id) AS echoes_nfo FROM mediaserver_entries')], 'echoes_nfo'));
         self::assertSame($before, $this->table());
         $own = self::value($this->merge()->fromOwnFiles(1));
         self::assertSame(['title', 'premiered', 'year', 'mpaa', 'genre', 'studio', 'rating:imdb', 'rating:themoviedb', 'rating:tomatometerallcritics', 'rating:tomatometerallaudience', 'plot', 'tagline', 'originaltitle', 'namedseason:1', 'seasonplot:1'], $own['title']);
@@ -335,7 +335,7 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->merged();
 
         self::assertSame(['Plex 1', 'Plex 2 again'], array_column($this->rows('SELECT name FROM media_entries ORDER BY id'), 'name'));
-        self::assertSame([1, 0], array_column($this->rows('SELECT echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'));
+        self::assertSame([1, 0], array_column($this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_entry_nfo_echoes e WHERE e.server_row_id = mediaserver_entries.id) AS echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'));
         self::assertSame('Season from Plex', $this->rows('SELECT name FROM media_volumes')[0]['name']);
 
         // The series' own file makes the season one too, and each episode without a file of its own.
@@ -343,11 +343,11 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->exec("INSERT INTO nfo_files (id, file_path, role_kind, file_size, file_mtime, content_hash, state_kind, created_at, updated_at) VALUES (90, '/other/x.nfo', 'episode', 1, 1, x'01', 'read', 'n', 'n')");
         $this->insert('nfo_entries', ['nfo_file_id' => 90, 'position' => 1, 'media_entry_id' => 22]);
         $this->merged();
-        self::assertSame([1, 0], array_column($this->rows('SELECT echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'), 'Somebody else wrote the second episode\'s file.');
-        self::assertSame(1, $this->rows('SELECT echoes_nfo FROM mediaserver_volumes')[0]['echoes_nfo']);
+        self::assertSame([1, 0], array_column($this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_entry_nfo_echoes e WHERE e.server_row_id = mediaserver_entries.id) AS echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'), 'Somebody else wrote the second episode\'s file.');
+        self::assertSame(1, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_volume_nfo_echoes e WHERE e.server_row_id = mediaserver_volumes.id) AS echoes_nfo FROM mediaserver_volumes')[0]['echoes_nfo']);
         $this->exec('UPDATE nfo_files SET deleted_at = 1 WHERE id = 90');
         $this->merged();
-        self::assertSame([1, 1], array_column($this->rows('SELECT echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'));
+        self::assertSame([1, 1], array_column($this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_entry_nfo_echoes e WHERE e.server_row_id = mediaserver_entries.id) AS echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'));
     }
 
     /** @param int|null $reads what the server's library says of its NFO reader */
@@ -364,8 +364,8 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
 
         $this->merged();
 
-        self::assertSame($echoes, $this->rows('SELECT echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
-        self::assertSame([$echoes, 0], array_column($this->rows('SELECT echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'), 'An episode with no file of its own takes nothing from the series\'.');
+        self::assertSame($echoes, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
+        self::assertSame([$echoes, 0], array_column($this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_entry_nfo_echoes e WHERE e.server_row_id = mediaserver_entries.id) AS echoes_nfo FROM mediaserver_entries ORDER BY id'), 'echoes_nfo'), 'An episode with no file of its own takes nothing from the series\'.');
     }
 
     /** @return \Iterator<string, array{string, int|null, int}> */
@@ -383,17 +383,17 @@ final class NfoLoopTest extends NfoWriterDatabaseTest
         $this->plex(self::NFO_SHOW);
         $this->write($this->planSeries());
         $this->merged();
-        self::assertSame(1, $this->rows('SELECT echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
+        self::assertSame(1, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo']);
 
         file_put_contents($this->seriesFile(), '<tvshow><title>Mine</title></tvshow>');
         $this->write($this->planSeries());
         $this->merged();
-        self::assertSame(0, $this->rows('SELECT echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo'], 'Plex reads what a person wrote.');
+        self::assertSame(0, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo'], 'Plex reads what a person wrote.');
 
         $this->write($this->planSeries(new NfoWriteOptions(replacesOthers: true)));
         $this->exec("UPDATE nfo_files SET deleted_at = 'n', content_hash = NULL");
         $this->merged();
-        self::assertSame(1, $this->rows('SELECT echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo'], 'Plex keeps what it read of a file that is gone.');
+        self::assertSame(1, $this->rows('SELECT EXISTS (SELECT 1 FROM mediaserver_title_nfo_echoes e WHERE e.server_row_id = mediaserver_titles.id) AS echoes_nfo FROM mediaserver_titles')[0]['echoes_nfo'], 'Plex keeps what it read of a file that is gone.');
     }
 
     public function testAnEchoAnchorsNoProviderAndProvesNoEpisode(): void

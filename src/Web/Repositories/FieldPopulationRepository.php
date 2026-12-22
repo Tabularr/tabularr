@@ -21,6 +21,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaTable\Fields\IdConflictFields;
 use App\MediaTable\Fields\ProviderEpisodeMapFields;
 use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
@@ -180,6 +181,12 @@ class FieldPopulationRepository
             }
         }
 
+        // ID Conflict reads 1 or 0 for every row of the group, from a table of its own, so it holds a
+        // value wherever the group holds a row, as it did as a column of the row.
+        if (in_array(IdConflictFields::FIELD, $catalogColumns, true) && IdConflictFields::holds($group, IdConflictFields::FIELD)) {
+            $verdicts[IdConflictFields::FIELD] = $this->scopeHoldsRows($table, $this->groupScopeSql($group, $table));
+        }
+
         foreach ($sideFields as $sideTable => $fields) {
             // The episode map's rows count only those of the group's provider, as its own rows do.
             $sideScope = $sideTable === EpisodeMapTitles::TABLE ? ' WHERE ' . ProviderEpisodeMapFields::groupScopeSql($group, (string) SqlIdentifier::quote($sideTable)) : '';
@@ -330,6 +337,21 @@ class FieldPopulationRepository
         }
 
         return $conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions);
+    }
+
+    /** Whether `$table`, a group's own table, holds a row within the group's scope `$scope`. */
+    private function scopeHoldsRows(string $table, string $scope): bool
+    {
+        $result = $this->runner->exists(
+            /* sql-identifier: the table is quoted, and the scope is groupScopeSql()'s literal SQL */
+            'SELECT 1 FROM ' . SqlIdentifier::quote($table) . $scope,
+            [],
+            'scopeHoldsRows(' . $table . ')',
+            LogCategory::forClass(self::class),
+        );
+        $result->log($this->resultHandler, __METHOD__);
+
+        return $result->isSuccess() && $result->getValue();
     }
 
     /** Whether `$table` holds the rows of one connection each, as every source's table does. */

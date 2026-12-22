@@ -24,6 +24,7 @@ use App\Library\Merge\MetadataSourceCounts;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\EpisodeOrdinal;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaTable\Fields\IdConflictFields;
 use App\MediaTable\Fields\ProviderEpisodeMapFields;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
@@ -183,6 +184,14 @@ class DistinctFilterValueRepository
             }
 
             return $this->shapeDistinctFilterValues($sql, $bindings, $limit, $source, $field);
+        }
+
+        // ID Conflict offers the flags the group's rows read from their table.
+        if (IdConflictFields::holds($source, $safeField)) {
+            /* sql-identifier: the table is the catalog's literal, the flag IdConflictFields' literal SQL over it, and the scope literal SQL */
+            $sql = 'SELECT DISTINCT ' . IdConflictFields::columnSql($table, $source) . ' AS value FROM ' . $table . ' WHERE 1 = 1' . $sourceScope . ' LIMIT ' . ($limit + 1);
+
+            return $this->shapeDistinctFilterValues($sql, [], $limit, $source, $field);
         }
 
         // A JSON name list offers its distinct elements, scoped to the source's service.

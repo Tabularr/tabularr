@@ -231,7 +231,7 @@ final class MediaServerWinningRow
             . ' WHERE p.media_title_id = ' . $idExpr
             . self::servicePredicate('p', $service)
             . self::usedPredicate('p')
-            . ($withEchoes ? '' : MediaServerNfoEcho::usedPredicate('p'))
+            . ($withEchoes ? '' : MediaServerNfoEcho::usedPredicate('p', 'mediaserver_titles'))
             . ($everyConnection ? '' : self::inUsePredicate('p'))
             . ' ORDER BY ' . self::titleOrderBy('p', 'mtk.kind') . ' LIMIT 1)';
     }
