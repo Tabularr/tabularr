@@ -138,6 +138,57 @@ final class JobInputRepositoryTest extends TestCase
         self::assertSame(["/n/Caf\xE9.mkv"], self::assertSucceeded($draft->sharedDestinations(3)), 'the shared destinations of the draft');
     }
 
+    /** @return iterable<string, array{string}> The tasks that read their plan whole, by the key their launch stores. */
+    public static function tasksThatReadTheirPlanWhole(): iterable
+    {
+        foreach ([
+            'Rename Files' => \App\Tasks\User\Manage\RenameFiles::class,
+            'Import Files' => \App\Tasks\User\Manage\ImportFiles::class,
+            'Upload Files' => \App\Tasks\User\Manage\UploadFiles::class,
+            'Edit Tracks' => \App\Tasks\User\Convert\EditTracks::class,
+            'Fix Subtitle Files' => \App\Tasks\User\Subtitles\FixSubtitleFiles::class,
+            'Accept Staged Output' => \App\Tasks\User\Manage\AcceptStagedOutput::class,
+        ] as $name => $class) {
+            yield $name => [\Tests\Support\Tasks\TaskKeys::of($class)];
+        }
+    }
+
+    /**
+     * A task that reads its plan whole gets back every entry as its launch wrote it, in its order, whatever
+     * an entry holds: what the run read from the one stored document before the entries became rows. More
+     * entries than a page, numbers of every kind, text that JSON escapes, a name that is not UTF-8, and
+     * nested lists and maps all come back the same.
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('tasksThatReadTheirPlanWhole')]
+    public function testATaskThatReadsItsPlanWholeGetsEveryEntryBackAsItWroteIt(string $taskKey): void
+    {
+        $entries = [];
+        for ($i = 0; $i < 2_500; $i++) {
+            $entries[] = [
+                'media_file_id' => $i + 1,
+                'path' => '/m/' . ['b', 'a', 'c'][$i % 3] . '/Show "' . $i . '" \\ / ' . "\u{2028}\t" . 'Amélie 東京 ' . $i . '.mkv',
+                'new_name' => $i % 7 === 0 ? "Caf\xE9 " . $i . '.mkv' : 'Name ' . $i . '.mkv',
+                'ratio' => [1.0, 0.1, 1.0E-7, 123456789.125, -0.0][$i % 5],
+                'big' => PHP_INT_MAX - $i,
+                'none' => null,
+                'flag' => $i % 2 === 0,
+                'empty' => '',
+                'list' => [],
+                'sidecars' => [['path' => '/m/s' . $i . '.en.srt', 'new_name' => 'n.en.srt', 'tags' => ['forced' => true, 'n' => [1, 2, [3]]]]],
+            ];
+        }
+        $plan = ['version' => 1, 'mode' => 'explicit', 'destination_dir' => '/n', 'entries' => $entries];
+        $id = self::assertSucceeded($this->lifecycle->createJob([
+            'result_snapshot' => TaskResultSnapshot::forProfile(TaskResultProfile::Mutation), 'task_key' => $taskKey, 'target_paths' => ['/m'], 'plan' => $plan,
+        ]));
+
+        self::assertSame(2_500, self::assertSucceeded($this->runs->planEntries()->count($id)), 'the entries are rows');
+        $read = $this->job($id)->plan();
+        $whole = \App\Core\Utils\Json::decodeStored((string) \App\Core\Utils\Json::encodeStored($plan), $error);
+        self::assertNull($error);
+        self::assertSame($whole, $read, 'the plan the run reads is the one document it read before the entries were rows');
+    }
+
     /** A launch that wrote its entries into the draft of its connection gives them to the run it inserts, and empties the draft. */
     public function testARunTakesTheEntriesOfTheDraft(): void
     {
