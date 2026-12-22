@@ -35,7 +35,7 @@ class EpisodeMapBuilder
      * Raised with any change to what the matcher answers, so every map is built again: as its title
      * merges, and by Rebuild Episode Matches in the background after the update.
      */
-    public const int VERSION = 13;
+    public const int VERSION = 14;
 
     /** How often a title another merge wrote meanwhile is read and compared again. */
     private const int ATTEMPTS = 5;

@@ -25,6 +25,7 @@ use App\MediaServer\EpisodeOrders\KeptOrderRepository;
 use App\MediaServer\EpisodeOrders\OrderWish;
 use App\MediaServer\EpisodeOrders\OrderWishKind;
 use App\MediaServer\EpisodeOrders\ServerShow;
+use App\MetadataProvider\Calibration\CalibrationOptions;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\Tasks\System\SetEpisodeOrderSystemTask;
 
@@ -90,6 +91,14 @@ final class RunInfoRecordNames
                 }
                 continue;
             }
+            if ($kind === RecordKind::CalibrationScope) {
+                $scope = trim(Cast::toString($options[$key]));
+                $named = $scope === '' ? null : $this->calibrationScope($scope);
+                if ($named !== null) {
+                    $names[$key] = [$named];
+                }
+                continue;
+            }
             $items = self::items($options[$key]);
             if ($items === []) {
                 continue;
@@ -108,6 +117,29 @@ final class RunInfoRecordNames
         }
 
         return $names;
+    }
+
+    /**
+     * Matcher Calibration's Title Scope in words: "A Sample of Titles", "Every Movie and Series", or
+     * the folder of library path N for `path:N`, which reads {@see RowReference::LibraryFolder}'s
+     * gone label where the path is gone. A scope that is none of the three shows as it is, and null
+     * is a read that failed.
+     */
+    private function calibrationScope(string $scope): ?string
+    {
+        if ($scope === CalibrationOptions::SCOPE_SAMPLE) {
+            return 'A Sample of Titles';
+        }
+        if ($scope === CalibrationOptions::SCOPE_ALL) {
+            return 'Every Movie and Series';
+        }
+        $pathId = CalibrationOptions::libraryPathIdOf($scope);
+        if ($pathId === null) {
+            return $scope;
+        }
+        $paths = $this->read('SELECT id, path AS name FROM library_paths WHERE deleted_at IS NULL AND ', 'id', [$pathId], 'run info library paths');
+
+        return $paths === null ? null : ($paths[$pathId] ?? RowReference::LibraryFolder->goneLabel());
     }
 
     /**

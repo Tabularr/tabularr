@@ -130,6 +130,26 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame([], $this->names->of(self::schema(\App\Tasks\System\TrashEmptySystemTask::class), ['trash_selection' => '']));
     }
 
+    /**
+     * Matcher Calibration's Title Scope reads in words, and a library path by its folder, so a person
+     * never reads "sample", "all", or "path:3". A library path that is gone reads as such, and a
+     * scope that is none of the three shows as it is.
+     */
+    public function testTheTitleScopeReadsInWords(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO libraries (id, config_key, name) VALUES (1, 'tv', 'TV')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec("INSERT INTO library_paths (id, library_id, path) VALUES (3, 1, '/media/TV Shows')"), $this->db->lastErrorMsg());
+        self::assertTrue($this->db->exec("INSERT INTO library_paths (id, library_id, path, deleted_at) VALUES (4, 1, '/media/Old Shows', '" . self::THEN . "')"), $this->db->lastErrorMsg());
+        $schema = self::schema(\App\Tasks\System\MatcherCalibrationSystemTask::class);
+
+        self::assertSame(['scope' => ['A Sample of Titles']], $this->names->of($schema, ['scope' => 'sample']));
+        self::assertSame(['scope' => ['Every Movie and Series']], $this->names->of($schema, ['scope' => 'all']));
+        self::assertSame(['scope' => ['/media/TV Shows']], $this->names->of($schema, ['scope' => 'path:3']));
+        self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:4']));
+        self::assertSame(['scope' => ['Removed Folder']], $this->names->of($schema, ['scope' => 'path:99']));
+        self::assertSame(['scope' => ['everything']], $this->names->of($schema, ['scope' => 'everything']));
+    }
+
     /** Every option that holds the ids of titles or files of this installation says which, so Run info names them. */
     public function testTheOptionsThatHoldTitlesOrFilesDeclareWhichTheyHold(): void
     {
@@ -149,6 +169,7 @@ final class RunInfoRecordNamesTest extends TestCase
         self::assertSame(2, count(array_filter($declared, static fn(RecordKind $kind): bool => $kind === RecordKind::MediaFile)));
         self::assertSame(RecordKind::TrashCopy, $declared[TaskKeys::of(\App\Tasks\System\BackupCopyRestoreSystemTask::class) . ' restore_copy_id'] ?? null);
         self::assertSame(RecordKind::CalibrationRun, $declared[TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class) . ' rescore_run'] ?? null);
+        self::assertSame(RecordKind::CalibrationScope, $declared[TaskKeys::of(\App\Tasks\System\MatcherCalibrationSystemTask::class) . ' scope'] ?? null);
         self::assertSame(RecordKind::Upgrades, $declared[TaskKeys::of(\App\Tasks\System\CleanUpAfterUpgradesSystemTask::class) . ' upgrades_json'] ?? null);
         self::assertSame(RecordKind::TrashRows, $declared[TaskKeys::of(\App\Tasks\System\TrashEmptySystemTask::class) . ' trash_selection'] ?? null);
     }

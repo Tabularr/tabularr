@@ -139,6 +139,30 @@ final class PlexmatchRunTest extends PlexmatchDatabaseTest
         self::assertSame(PlexmatchText::of(self::lines()), $result->file);
     }
 
+    /**
+     * Where no media manager lists the episode's file or the sample, a sample of 45 seconds beside a
+     * file of its episode of 23 minutes gets no line and is no file of the run, by the lengths
+     * MediaInfo read, and the episode keeps its line.
+     */
+    public function testAShortSampleBesideALongerUnlistedFileGetsNoLine(): void
+    {
+        $sample = $this->folder . '/Season 02/Some.Show.S02E01.sample.mkv';
+        file_put_contents($sample, 'video');
+        $this->exec("INSERT INTO media_items (id, media_title_id, kind, created_at, updated_at) VALUES (901, 1, 'media', '" . self::NOW . "', '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_entry_items (media_entry_id, media_item_id, media_title_id, position, created_at) VALUES (201, 901, 1, 1, '" . self::NOW . "')");
+        $this->exec("INSERT INTO media_files (id, media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at)
+            VALUES (901, 901, '{$sample}', 'Some.Show.S02E01.sample', 'mkv', 1, 1, '" . self::NOW . "')");
+        foreach ([201 => 1380.0, 901 => 45.0] as $fileId => $seconds) {
+            $this->exec("INSERT INTO mediainfo_general_tracks (media_file_id, source_mtime, source_size, duration, created_at, updated_at)
+                VALUES ({$fileId}, 1, 1, {$seconds}, '" . self::NOW . "', '" . self::NOW . "')");
+        }
+
+        $result = $this->plexmatchRun(dryRun: true)->write($this->folder);
+
+        self::assertSame([PlexmatchResultKind::Would, 'Would write 2 lines for 4 files'], [$result->kind, $result->summary]);
+        self::assertSame(PlexmatchText::of(self::lines()), $result->file);
+    }
+
     public function testALiveRunWritesHasPlexReadItAndPutsTheWatchHistoryBack(): void
     {
         $result = $this->plexmatchRun()->write($this->folder);

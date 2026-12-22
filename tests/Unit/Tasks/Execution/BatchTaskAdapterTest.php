@@ -373,6 +373,62 @@ final class BatchTaskAdapterTest extends TestCase
         self::assertNotContains(\App\Tasks\Execution\Support\BatchRunStages::FINALIZING_LINE, $lines);
     }
 
+    /**
+     * A run stopped at its time limit did not reach every file either, so Process files stays
+     * unended and Finish is not reached, as for a Stop, and the finalizing line is not written.
+     */
+    public function testARunStoppedAtItsTimeLimitLeavesProcessFilesUnended(): void
+    {
+        $processor = self::createStub(ProcessorInterface::class);
+        $instantiator = self::createStub(TaskInstantiator::class);
+        $instantiator->method('instantiate')->willReturn($processor);
+        $factory = self::createStub(BatchProcessorFactory::class);
+        $factory->method('create')->willReturn(self::createStub(\App\Tasks\Batch\Processors\BatchProcessor::class));
+        $provider = null;
+        $lines = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('setStageSnapshotProvider')->willReturnCallback(
+            static function (?callable $value) use (&$provider): void {
+                $provider = $value;
+            },
+        );
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$lines): void {
+            $lines[] = $message;
+        });
+        $finalizer = self::createStub(BatchTaskFinalizer::class);
+        $finalizer->method('failedCount')->willReturn(0);
+        $finalizer->method('stoppedAtTheRunTimeLimit')->willReturn(true);
+        $finalizer->method('finalize')->willReturn(\App\Core\Models\Result::successWithObject(
+            new \App\Tasks\Execution\Models\TaskRunSummary(3, 1, 0, 0, 0),
+        ));
+        $adapter = $this->createAdapter(
+            masterOptions: new RunOptions([]),
+            catalog: $this->createCatalog(['task' => ['class' => 'Some\\Processor', 'defaults' => []]]),
+            instantiator: $instantiator,
+            finalizer: $finalizer,
+            factory: $factory,
+        );
+        $previous = getenv('TASK_JOB_ID');
+        try {
+            putenv('TASK_JOB_ID=42');
+            $result = $adapter->execute(new TaskExecutionContext(42, 'task', ['target_paths' => ['/media/a.mkv']], [], null), $reporter);
+        } finally {
+            putenv($previous === false ? 'TASK_JOB_ID' : 'TASK_JOB_ID=' . $previous);
+        }
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertIsCallable($provider);
+        $snapshot = $provider();
+        self::assertInstanceOf(\App\Core\Progress\StageSnapshot::class, $snapshot);
+        $states = [];
+        foreach ($snapshot->stages as $stage) {
+            $states[$stage->key] = $stage->state->value;
+        }
+        self::assertSame('pending', $states['process']);
+        self::assertSame('pending', $states['finish']);
+        self::assertNotContains(\App\Tasks\Execution\Support\BatchRunStages::FINALIZING_LINE, $lines);
+    }
+
     /** The run's option is on by default, so the stage is left out only when both say no. */
     #[\PHPUnit\Framework\Attributes\DataProvider('stageOptions')]
     public function testThePublishedStagesHonorTheRunsAndThePlansChoice(bool $ask, bool $planAsk): void

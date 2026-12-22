@@ -280,8 +280,8 @@ class EpisodeMapRepository
         $placement = $sonarr->getValue();
 
         // Where an item holds several files, its file is the one Sonarr has on one of the item's
-        // episodes, else one Sonarr keeps a record of, else its first, so the files of the lines of
-        // one episode set go in the order of their rows.
+        // episodes, else one Sonarr keeps a record of, else its first that is no short release
+        // sample, so the files of the lines of one episode set go in the order of their rows.
         $main = [];
         foreach ($videos as $itemId => $itemFiles) {
             ksort($itemFiles);
@@ -433,8 +433,40 @@ class EpisodeMapRepository
         return match (true) {
             array_any($placement->ofFile($file['id']), static fn(SonarrEpisode $episode): bool => isset($entries[$episode->entryId])) => 2,
             $file['listed'] => 1,
+            self::isShortSample($file) => -1,
             default => 0,
         };
+    }
+
+    /**
+     * Whether the video is a release's sample that no media manager lists and that is no longer than
+     * the longest sample Remove Release Leftover Files takes by default, by its known length, such as
+     * `Season 02/Show.S02E01.sample.mkv` of a minute. A video whose length is not known is none.
+     *
+     * @param array{id: int, name: string, seconds: float|null, listed: bool, sample: bool} $file
+     */
+    private static function isShortSample(array $file): bool
+    {
+        return $file['sample'] && !$file['listed'] && $file['seconds'] !== null && $file['seconds'] > 0.0
+            && $file['seconds'] <= ReleaseSampleRule::DEFAULT_LONGEST_SAMPLE_MINUTES * 60;
+    }
+
+    /**
+     * Whether `$file`, beside `$own`, the episode's own file, is a release's sample and no video of
+     * the episode: a sample no media manager lists where one lists the episode's file, or a short
+     * sample, {@see isShortSample()}, beside an episode's file that is longer, where none lists
+     * either.
+     *
+     * @param array{id: int, name: string, seconds: float|null, listed: bool, sample: bool} $file
+     * @param array{id: int, name: string, seconds: float|null, listed: bool, sample: bool} $own
+     */
+    private static function isSampleBeside(array $file, array $own): bool
+    {
+        if (!$file['sample'] || $file['listed']) {
+            return false;
+        }
+
+        return $own['listed'] || (self::isShortSample($file) && $own['seconds'] !== null && $own['seconds'] > $file['seconds']);
     }
 
     /**
@@ -468,9 +500,9 @@ class EpisodeMapRepository
                 if ($fileId === $own['id'] || ($sonarrs !== [] && !array_any($sonarrs, static fn(SonarrEpisode $episode): bool => $episode->entryId === $entryId))) {
                     continue;
                 }
-                // A release's sample that no media manager lists, beside the episode's file that one
-                // lists, is no copy of the episode, so it does not make the episode one to review.
-                if ($file['sample'] && !$file['listed'] && $own['listed']) {
+                // A release's sample beside the episode's file is no copy of the episode, so it does
+                // not make the episode one to review.
+                if (self::isSampleBeside($file, $own)) {
                     continue;
                 }
                 $copies[$entryId][] = [$fileId, $file['name'], $own['name']];

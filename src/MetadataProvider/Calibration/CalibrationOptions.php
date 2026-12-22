@@ -30,10 +30,16 @@ final readonly class CalibrationOptions
     /** The library path id a `path:N` scope names, or null for another scope. */
     public function libraryPathId(): ?int
     {
-        if (!str_starts_with($this->scope, self::SCOPE_PATH_PREFIX)) {
+        return self::libraryPathIdOf($this->scope);
+    }
+
+    /** The library path id the scope `$scope` names as `path:N`, or null for another scope. */
+    public static function libraryPathIdOf(string $scope): ?int
+    {
+        if (!str_starts_with($scope, self::SCOPE_PATH_PREFIX)) {
             return null;
         }
-        $id = substr($this->scope, strlen(self::SCOPE_PATH_PREFIX));
+        $id = substr($scope, strlen(self::SCOPE_PATH_PREFIX));
 
         return ctype_digit($id) ? (int) $id : null;
     }

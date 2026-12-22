@@ -54,6 +54,18 @@ final class BatchTaskFinalizerTest extends TestCase
         $this->assertSame(2, $finalizer->failedCount());
     }
 
+    /** A run its time limit stopped did not reach every file, and one the limit never stopped did. */
+    public function testARunStoppedAtItsTimeLimitIsOneThatDidNotReachEveryFile(): void
+    {
+        $state = new ProcessState();
+        $finalizer = new BatchTaskFinalizer($state, self::createStub(LoggerInterface::class), new \App\Core\Logging\TaskLogCapture(), self::createStub(TaskLogRepository::class), new \App\Tasks\Execution\RunWait());
+        $this->assertFalse($finalizer->stoppedAtTheRunTimeLimit());
+
+        $state->markRunTimeLimitReached(1);
+
+        $this->assertTrue($finalizer->stoppedAtTheRunTimeLimit());
+    }
+
     /**
  * The job-level log is written on the way out, once, with what the capture
  * buffer holds. Drop the call and a batch run's job log is simply empty - the

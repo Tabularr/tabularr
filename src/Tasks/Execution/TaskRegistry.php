@@ -1321,7 +1321,7 @@ class TaskRegistry implements TaskLabels
             [
                 ['key' => 'level', 'type' => 'text', 'label' => 'ID Hiding Level', 'description' => 'full hides every ID from the matcher. folder hides only the ID in the title folder name, so the sources answer first.'],
                 ['key' => 'name_styles', 'type' => 'tag-input', 'label' => 'Search Name Styles', 'description' => 'Each title is searched under each style: as_named, no_year, release_name, lower_case, article_moved, localized, and typo.'],
-                ['key' => 'scope', 'type' => 'text', RowReference::KEY => RowReference::Record, 'label' => 'Title Scope', 'description' => 'sample draws a stratified sample, all covers every movie and series title, and path:N covers library path N.'],
+                ['key' => 'scope', 'type' => 'text', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::CalibrationScope, 'label' => 'Title Scope', 'description' => 'sample draws a stratified sample, all covers every movie and series title, and path:N covers library path N.'],
                 ['key' => 'sample_size', 'type' => 'number', 'label' => 'Sample Size', 'unit' => 'titles', 'description' => 'The titles a sample draws.', 'min' => 1],
                 ['key' => 'seed', 'type' => 'text', 'label' => 'Sample Seed', 'description' => 'The same seed draws the same sample.'],
                 ['key' => 'provider', 'type' => 'text', 'label' => 'Metadata Provider', 'description' => 'The connection type the matcher asks. Empty asks the first metadata provider with a usable connection.'],

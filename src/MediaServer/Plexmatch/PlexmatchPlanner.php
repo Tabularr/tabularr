@@ -14,7 +14,8 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
  * A file gets a line where the episode map is sure of its one episode, the order lists that
  * episode, and the file's name says another number. A line never puts a file on a number another
  * file keeps, because Plex takes two files at one number for two versions of one episode. A
- * release's sample beside a file of its episode that a media manager lists is left out.
+ * release's sample beside a file of its episode that a media manager lists is left out, and so is a
+ * short one beside a longer file of its episode where no media manager lists either.
  */
 final class PlexmatchPlanner
 {
@@ -98,9 +99,11 @@ final class PlexmatchPlanner
 
     /**
      * The files without a release's sample that no media manager lists where a media manager lists
-     * another file of the same episodes, because the library keeps such a sample as a second video of
-     * its episode, which Remove Release Leftover Files cleans up, and it is no video of the episode to
-     * Plex's order: the episode keeps its line and the sample gets none.
+     * another file of the same episodes, or, where none lists either, where the sample is a short one,
+     * {@see PlexmatchSourceFile::isShortSample()}, beside a longer file of the same episodes. The
+     * library keeps such a sample as a second video of its episode, which Remove Release Leftover
+     * Files cleans up, and it is no video of the episode to Plex's order: the episode keeps its line
+     * and the sample gets none.
      *
      * @param list<PlexmatchSourceFile> $files
      * @return list<PlexmatchSourceFile>
@@ -108,13 +111,25 @@ final class PlexmatchPlanner
     private static function withoutSamples(array $files): array
     {
         $listed = [];
+        $longest = [];
         foreach ($files as $file) {
+            $episodes = implode(',', $file->entryIds);
             if ($file->listed) {
-                $listed[implode(',', $file->entryIds)] = true;
+                $listed[$episodes] = true;
+            }
+            if (!$file->sample && $file->seconds !== null) {
+                $longest[$episodes] = max($longest[$episodes] ?? 0.0, $file->seconds);
             }
         }
 
-        return array_values(array_filter($files, static fn(PlexmatchSourceFile $file): bool => !$file->sample || $file->listed || !isset($listed[implode(',', $file->entryIds)])));
+        return array_values(array_filter($files, static function (PlexmatchSourceFile $file) use ($listed, $longest): bool {
+            if (!$file->sample || $file->listed) {
+                return true;
+            }
+            $episodes = implode(',', $file->entryIds);
+
+            return !isset($listed[$episodes]) && !($file->isShortSample() && ($longest[$episodes] ?? 0.0) > $file->seconds);
+        }));
     }
 
     /** A name with a control character cannot stand on one line of the file. */

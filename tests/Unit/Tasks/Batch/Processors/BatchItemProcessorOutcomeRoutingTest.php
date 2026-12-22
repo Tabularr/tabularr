@@ -95,12 +95,16 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
     /** @var list<list<int|string>> */
     private array $progress = [];
 
+    /** @var list<int> The skipped count of each tally the listener was handed. */
+    private array $skippedTallies = [];
+
     protected function setUp(): void
     {
         parent::setUp();
         $this->calls = [];
         $this->ticks = [];
         $this->progress = [];
+        $this->skippedTallies = [];
     }
 
     // The deferral gate
@@ -418,6 +422,22 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         $this->record(ProcessOutcome::failed(), mediaFileId: null, state: $state);
 
         self::assertSame([['counts', 1, 1, 1], ['tick', 2]], $this->progress);
+    }
+
+    /**
+     * A skip hands the tally to the listener without a tick, because a stop that ends the worker
+     * writes only the tally it was handed, and a run whose every file is skipped, as Check Files
+     * Against Checksums over files with no checksum is, then ended canceled with no file counted.
+     */
+    public function testASkipHandsTheTallyWithoutATick(): void
+    {
+        $state = new ProcessState();
+        $state->incrementTotalSkipped();
+
+        $this->record(ProcessOutcome::skipped(), mediaFileId: null, state: $state);
+
+        self::assertSame([2], $this->skippedTallies, 'The skip already counted, plus this one.');
+        self::assertSame([], $this->ticks, 'A skip still ticks no progress.');
     }
 
     // Counters that are subsets of one another
@@ -1108,6 +1128,7 @@ final class BatchItemProcessorOutcomeRoutingTest extends TestCase
         $listener->method('onResultCounts')->willReturnCallback(
             function (TaskRunSummary $counts): void {
                 $this->progress[] = ['counts', $counts->evaluated, $counts->failed, $counts->changed];
+                $this->skippedTallies[] = $counts->skipped;
             },
         );
 
