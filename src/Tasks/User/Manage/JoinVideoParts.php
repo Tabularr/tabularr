@@ -18,6 +18,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\WindowsLongPath;
+use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\LanguageUtils;
@@ -64,6 +65,8 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\ExactCutsOption;
+use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
 use App\Tasks\Plans\ChosenItemsEntry;
 use App\Tasks\Plans\ChosenItemsPlan;
@@ -101,6 +104,16 @@ use App\Tasks\Staging\StagedOutputInstaller;
         FinishedOutput::OPTION               => 'always-wait',
         // The file Radarr, Sonarr, or a media server listed is gone after a join.
         'ask_connections_to_rescan' => true,
+        ExactCutsOption::KEY        => ExactCutsOption::DEFAULT,
+    ],
+    optionsSchema        : [
+        [
+            'key'         => ExactCutsOption::KEY,
+            'type'        => 'checkbox',
+            'label'       => ExactCutsOption::LABEL,
+            'description' => 'Each stretch you keep with Trim at the Joins starts and ends exactly at its marks. Only the few seconds between each mark and the next keyframe are re-encoded, because a stretch copied without re-encoding can only start on a keyframe. When this is off, each stretch starts and ends on the first keyframe at or after its mark.',
+            'folded'      => true,
+        ],
     ],
     mutatesFiles         : true,
     leavesDiscTreesWhole : true,
@@ -229,6 +242,7 @@ class JoinVideoParts extends AbstractBatchProcessor
         private readonly StagedOutputHolder     $stagedOutputHolder,
         private readonly StagedInstallPreparer  $preparer,
         private readonly TaskPlanRegistry       $taskPlans,
+        private readonly TaskRunOptions         $taskRunOptions,
     ) {
         parent::__construct($config, $logger, $resultHandler);
     }
@@ -407,7 +421,8 @@ class JoinVideoParts extends AbstractBatchProcessor
         // joined subtitles are cut at the same times below.
         $trims = $chosen instanceof ChosenItemsEntry ? $chosen->trimsMs : [];
         if ($trims !== []) {
-            $trimmed = $this->partJoiner->trim($joined, $parts, $trims)->log($this->resultHandler, __METHOD__);
+            $exactCuts = Cast::toBool($this->taskRunOptions->get(ExactCutsOption::KEY, ExactCutsOption::DEFAULT), ExactCutsOption::DEFAULT);
+            $trimmed = $this->partJoiner->trim($joined, $parts, $trims, $exactCuts)->log($this->resultHandler, __METHOD__);
             if ($trimmed->isFailure()) {
                 $this->partJoiner->discard($joined->tempPath);
                 return Result::commandFailure('Could not cut the marked stretches out of the joined file')->withCause($trimmed);
@@ -701,6 +716,9 @@ class JoinVideoParts extends AbstractBatchProcessor
         }
         if ($cut !== []) {
             $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars('*Trim at the Joins* cut out ') . ListWords::joined($cut) . ' of the parts joined whole.'));
+        }
+        if ($joined->trimNote !== '') {
+            $report = $report->withDetail(FileReportDetail::text(NameMark::fromStars(str_replace('Exact Cuts', '*Exact Cuts*', $joined->trimNote))));
         }
 
         return self::withCommonDetails($report, $subtitles, $labels);

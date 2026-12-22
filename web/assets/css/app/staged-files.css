@@ -1043,15 +1043,114 @@
 /*
  * Both strips on the left, and on their right the preview, which runs from the top of the whole file's
  * strip to the foot of the stretch, so its edges line up with theirs. The stretch's times and the
- * preview's buttons share the row below.
+ * preview's buttons share the row below, and under the times the legend and the Exact Cuts switch
+ * with its callout take the rest of the left column.
  */
 .tla-cut {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-areas:
         "strips preview"
-        "scale controls";
+        "scale side"
+        "below side";
     gap: 0 var(--space-11);
+}
+
+.tla-cut__below {
+    display: flex;
+    flex-direction: column;
+    grid-area: below;
+    gap: var(--space-5);
+    min-width: 0;
+    margin-top: var(--space-5);
+}
+
+/* The legend under the stretch: a small sample of each mark with its name to its right. */
+.tla-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-7);
+    margin: 0;
+    padding: 0;
+    color: var(--text-muted);
+    font-size: var(--text-caption);
+    list-style: none;
+}
+
+.tla-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.tla-legend__sample {
+    display: inline-block;
+    flex: none;
+    width: 4px;
+    height: 12px;
+    border-radius: var(--radius-xs);
+}
+
+.tla-legend__sample--cut {
+    background: var(--warning-highlight);
+}
+
+.tla-legend__sample--playhead {
+    width: 2px;
+    background: var(--playhead);
+}
+
+.tla-legend__sample--keyframe {
+    width: 2px;
+    height: 8px;
+    background: var(--text-muted);
+}
+
+.tla-legend__sample--landing {
+    background: var(--success);
+}
+
+.tla-legend__sample--black {
+    width: 12px;
+    height: 8px;
+    background: var(--text-emphasis);
+}
+
+.tla-legend__sample--faint {
+    width: 12px;
+    height: 6px;
+    background: var(--text-muted);
+}
+
+.tla-legend__sample--chapter,
+.tla-legend__sample--join {
+    width: 3px;
+    background: var(--info);
+}
+
+.tla-legend__sample--scene {
+    width: 2px;
+    height: 8px;
+    background: var(--text-muted);
+}
+
+.tla-legend__sample--window {
+    width: 12px;
+    height: 6px;
+    border-radius: 0;
+    background: var(--warning-border-muted);
+}
+
+/* The Exact Cuts switch, and under it the callout that says how the part after the cut starts. */
+.tla-exact {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.tla-exact:empty {
+    display: none;
 }
 
 .tla-cut__strips {
@@ -1067,7 +1166,7 @@
 .tla-cut__side {
     display: flex;
     flex-direction: column;
-    grid-area: controls;
+    grid-area: side;
     gap: var(--space-5);
     min-width: 0;
     margin-top: var(--space-5);
@@ -1075,7 +1174,7 @@
 
 .tla-preview-controls {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-3);
 }
@@ -1108,9 +1207,8 @@
     object-fit: contain;
 }
 
-/* The buttons below the preview play and move it, so shaka's own bar and the player's note about a
- * seek, which the line below the preview says in the dialog's terms, stay out of it. */
-.tla-preview .shaka-controls-container,
+/* The player's note about a seek stays out of the preview, because the line below it says the same
+ * in the dialog's terms. The player's own controls stay, as in every other player. */
 .tla-preview .preview-seek-note {
     display: none;
 }
@@ -1132,8 +1230,9 @@
         grid-template-areas:
             "strips"
             "scale"
+            "below"
             "preview"
-            "controls";
+            "side";
     }
 
     .tla-preview {

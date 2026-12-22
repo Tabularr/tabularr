@@ -645,6 +645,9 @@ services:
                 - App\MediaProcessing\Subtitles\Embedding\SubtitleEmbedderUsingFfmpeg
                 # The player's stream burns a picture subtitle into the video it encodes.
                 - App\Streaming\HlsFfmpegCommandBuilder
+                # An exact cut copies every track of a part between its cuts, subtitle tracks among
+                # them, into the part beside the video it re-encodes at the cuts.
+                - App\MediaProcessing\Splitting\ExactCutter
         tags:
             - phpstan.rules.rule
     -

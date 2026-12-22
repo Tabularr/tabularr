@@ -16,6 +16,7 @@ use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Splitting\ExactCutter;
 use App\Tasks\Batch\Results\FileReport;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
@@ -69,6 +70,7 @@ class TimelineAdjustment
         private readonly FfprobeClient             $ffprobe,
         private readonly UnreachableRootGuard      $rootGuard,
         private readonly ResultHandler             $resultHandler,
+        private readonly ExactCutter               $exactCutter,
     ) {}
 
     /**
@@ -89,8 +91,9 @@ class TimelineAdjustment
         }
         // A timeline of stretches to cut out is the output's, so it plays the output that waits.
         $output = $declared->flag('removes') ? self::replacementIndex($row) : null;
+        $exact = $this->exactCutsOf($definition, $this->jobOptions($row->jobId));
         if ($output !== null) {
-            return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + [
+            return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + $exact + [
                 'source' => 'staged',
                 'staged_id' => $row->id,
                 'file_name' => PathNormalizer::baseName($row->files[$output]->finalPath),
@@ -99,7 +102,7 @@ class TimelineAdjustment
         }
         $inTrash = $this->originalInTrash($row);
 
-        return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + [
+        return Result::successWithArray(self::dialog($definition, $declared, $declared->text('label'), $timeline) + $exact + [
             'source' => 'staged',
             'staged_id' => $row->id,
             'file_name' => PathNormalizer::baseName($row->sourcePath),
@@ -137,9 +140,9 @@ class TimelineAdjustment
         if ($skipped->isFailure()) {
             return $skipped;
         }
-        ['path' => $path, 'definition' => $definition, 'adjustment' => $declared, 'timeline' => $timeline] = $skipped->getValue();
+        ['path' => $path, 'definition' => $definition, 'adjustment' => $declared, 'timeline' => $timeline, 'options' => $options] = $skipped->getValue();
 
-        return Result::successWithArray(self::dialog($definition, $declared, Cast::toString($timeline['label'] ?? $declared->text('label')), $timeline) + [
+        return Result::successWithArray(self::dialog($definition, $declared, Cast::toString($timeline['label'] ?? $declared->text('label')), $timeline) + $this->exactCutsOf($definition, $options) + [
             'source' => 'skipped',
             'job_id' => $jobId,
             'media_file_id' => $mediaFileId,
@@ -230,7 +233,57 @@ class TimelineAdjustment
             }
         }
 
-        return $this->ffprobe->keyframeTimes($path, $at - self::KEYFRAME_REACH_SECONDS, $at + self::KEYFRAME_REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+        $read = $this->ffprobe->keyframeTimes($path, $at - self::KEYFRAME_REACH_SECONDS, $at + self::KEYFRAME_REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+        if ($read->isFailure()) {
+            return $read;
+        }
+
+        // Why the file keeps the cuts a stream copy makes with Exact Cuts on, which the dialog says
+        // under the strips, or null when it is cut exactly.
+        return Result::successWithArray($read->getValue() + ['exact_refusal' => $this->exactCutter->refusal($path)], 'keyframes', LogLevel::Debug);
+    }
+
+    /**
+     * The dialog's Exact Cuts switch for a task that declares the option, at the value the run had,
+     * or nothing for a task that does not.
+     *
+     * @param array<string, mixed> $options The run's options.
+     * @return array{exact_cuts?: bool}
+     */
+    private function exactCutsOf(TaskDefinition $definition, array $options): array
+    {
+        $defaults = $definition->getDefaultOptions();
+        if (!array_key_exists(ExactCutsOption::KEY, $defaults)) {
+            return [];
+        }
+
+        return ['exact_cuts' => Cast::toBool($options[ExactCutsOption::KEY] ?? $defaults[ExactCutsOption::KEY], ExactCutsOption::DEFAULT)];
+    }
+
+    /**
+     * The options of run `$jobId`, or none when the run is gone, which the task's defaults then answer for.
+     *
+     * @return array<string, mixed>
+     */
+    private function jobOptions(int $jobId): array
+    {
+        if ($jobId < 1) {
+            return [];
+        }
+        $job = $this->taskJobRepository->getById($jobId)->log($this->resultHandler, __METHOD__);
+
+        return $job->isFailure() ? [] : $job->getValue()->taskOptions();
+    }
+
+    /**
+     * The options Apply runs with besides Finished Output: Exact Cuts as the dialog's switch set it,
+     * or nothing when the dialog sent none.
+     *
+     * @return array<string, mixed>
+     */
+    private static function exactOption(?bool $exactCuts): array
+    {
+        return $exactCuts === null ? [] : [ExactCutsOption::KEY => $exactCuts];
     }
 
     /**
@@ -243,7 +296,7 @@ class TimelineAdjustment
      * @param list<array{int, int}> $trimsMs
      * @return Result<mixed>
      */
-    public function applyStaged(int $stagedId, array $cutsMs, array $episodes, string $then, array $trimsMs = []): Result
+    public function applyStaged(int $stagedId, array $cutsMs, array $episodes, string $then, array $trimsMs = [], ?bool $exactCuts = null): Result
     {
         $staged = $this->stagedRow($stagedId);
         if ($staged->isFailure()) {
@@ -251,11 +304,11 @@ class TimelineAdjustment
         }
         $row = $staged->getValue()['row'];
         if ($staged->getValue()['adjustment']->flag('removes')) {
-            return $this->applyTrims($row, $staged->getValue()['definition'], $trimsMs, $then);
+            return $this->applyTrims($row, $staged->getValue()['definition'], $trimsMs, $then, $exactCuts);
         }
         $plan = self::plan($row->mediaFileId, $row->sourcePath, $cutsMs, $episodes, self::timelineOf($row->report) ?? []);
 
-        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], $plan);
+        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)] + self::exactOption($exactCuts), [], $plan);
     }
 
     /**
@@ -265,7 +318,7 @@ class TimelineAdjustment
      * @param list<int> $episodes
      * @return Result<mixed>
      */
-    public function applySkipped(int $jobId, int $mediaFileId, array $cutsMs, array $episodes, string $then): Result
+    public function applySkipped(int $jobId, int $mediaFileId, array $cutsMs, array $episodes, string $then, ?bool $exactCuts = null): Result
     {
         $skipped = $this->skippedFile($jobId, $mediaFileId);
         if ($skipped->isFailure()) {
@@ -278,7 +331,7 @@ class TimelineAdjustment
             'target_paths' => [$path],
             'trigger_source' => TaskLifecycleService::PERSON,
             'origin' => TaskLifecycleService::PERSON,
-            'options' => array_replace($options, ['dry_run' => false, FinishedOutput::OPTION => self::finishedOutput($then)]),
+            'options' => array_replace($options, ['dry_run' => false, FinishedOutput::OPTION => self::finishedOutput($then)] + self::exactOption($exactCuts)),
             'plan' => self::plan($mediaFileId, $path, $cutsMs, $episodes, $timeline),
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
     }
@@ -391,7 +444,7 @@ class TimelineAdjustment
      * @param list<array{int, int}> $trimsMs Each stretch's start and end in the output's own time.
      * @return Result<mixed>
      */
-    private function applyTrims(StagedOutput $row, TaskDefinition $definition, array $trimsMs, string $then): Result
+    private function applyTrims(StagedOutput $row, TaskDefinition $definition, array $trimsMs, string $then, ?bool $exactCuts): Result
     {
         $timeline = self::timelineOf($row->report) ?? [];
         $durationMs = (int) round(Cast::toFloat($timeline['duration'] ?? 0) * 1000);
@@ -412,7 +465,7 @@ class TimelineAdjustment
             ItemsAdjustment::itemsOf($row->report === null ? [] : $row->report->adjustmentOf(StagedAdjustmentKind::ChooseItems->value)),
         );
 
-        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)], [], [
+        return $this->rerun->launch([$row->id], [FinishedOutput::OPTION => self::finishedOutput($then)] + self::exactOption($exactCuts), [], [
             'version' => 1,
             'entries' => [['media_file_id' => $row->mediaFileId, 'path' => $row->sourcePath, 'items' => $items, 'trims_ms' => self::merged([...$earlier, ...$whole])]],
         ]);

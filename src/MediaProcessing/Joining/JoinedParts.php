@@ -12,7 +12,8 @@ namespace App\MediaProcessing\Joining;
  * those of the parts joined whole. A join that Trim at the Joins cut stretches out of keeps the
  * stretches it kept in `$kept`, each a start and an end in seconds of the parts joined whole, and
  * the temp file holds only those, one after another, `$trimmedSeconds` long. `$kept` is empty for
- * a join that cut nothing out.
+ * a join that cut nothing out. `$trimNote` says how Exact Cuts cut the stretches, such as the
+ * seconds it re-encoded at each mark, or is ''.
  */
 final readonly class JoinedParts
 {
@@ -29,16 +30,18 @@ final readonly class JoinedParts
         public string $leftOut = '',
         public array  $kept = [],
         public float  $trimmedSeconds = 0.0,
+        public string $trimNote = '',
     ) {}
 
     /**
-     * The same join whose temp file `$tempPath` holds only the stretches `$kept`, `$seconds` long.
+     * The same join whose temp file `$tempPath` holds only the stretches `$kept`, `$seconds` long,
+     * with what `$note` says of how they were cut.
      *
      * @param list<array{float, float}> $kept
      */
-    public function trimmedTo(string $tempPath, array $kept, float $seconds): self
+    public function trimmedTo(string $tempPath, array $kept, float $seconds, string $note = ''): self
     {
-        return new self($tempPath, $this->starts, $this->durationSeconds, $this->warnings, $this->leftOut, $kept, $seconds);
+        return new self($tempPath, $this->starts, $this->durationSeconds, $this->warnings, $this->leftOut, $kept, $seconds, $note);
     }
 
     /** The length of the file the join writes, which is shorter than the parts after a trim. */

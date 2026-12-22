@@ -15,6 +15,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRedactor;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
@@ -22,6 +23,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\PathNormalizer;
 use App\Core\Utils\ResultHandler;
 
@@ -40,6 +42,12 @@ use App\Core\Utils\ResultHandler;
  * A stream copy starts each part on the first keyframe at or after its cut, so a part's start
  * and length come from the segment list ffmpeg writes beside the segments, which names where
  * each part really starts and ends. The cut time stands in only for a part the list misses.
+ *
+ * With an exact plan in {@see SplitOptions::$exact}, each part is written by itself instead, its
+ * video from the pieces {@see ExactCutter} writes and every other track copied between its cuts,
+ * so it starts and ends at them. An exact split that fails for a reason of its own, such as an
+ * encoder that refuses the video, is logged and the file is cut as a stream copy cuts it, whose
+ * segments carry no re-encoded seconds, so the caller tells the two apart.
  *
  * Holds no run state: everything that varies per run arrives in {@see SplitOptions}.
  *
@@ -61,6 +69,7 @@ final class MediaSplitter
         private readonly OutputTempPathProvider $outputTemps,
         private readonly LongNamePolicy $namePolicy,
         private readonly SplitPartWriter $partWriter,
+        private readonly ExactCutter $exactCutter,
     ) {}
 
     /**
@@ -188,6 +197,17 @@ final class MediaSplitter
         }
         $cmd = $prepared->getValue();
 
+        if ($options->exact !== null && $options->exact->refusal === null) {
+            $exact = $this->cutExactly($source, $options->exact, $prefix, $ext, $episodes, $finalPaths, $options);
+            if ($exact->isSuccess()) {
+                $this->discardWritten($prefix, $ext, count($episodes));
+                $this->outputTemps->release($anchor);
+
+                return $exact;
+            }
+            $this->logger->warning(NameMark::fromStars('*Exact Cuts* could not cut the file, so each part starts on the first keyframe at or after its cut.') . "\n" . $exact->getMessage());
+        }
+
         if ($options->debug) {
             $this->logger->debug(CommandRedactor::redact($cmd->render()), LogChannel::COMMAND);
         }
@@ -260,6 +280,104 @@ final class MediaSplitter
             'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . '.',
             LogLevel::Debug,
         );
+    }
+
+    /**
+     * Writes each part by itself at its exact cuts, under the name the segment muxer would give it,
+     * and hands each to the same steps a segment takes. A part that fails leaves none.
+     *
+     * @param array<int|string, mixed> $episodes
+     * @param list<string> $finalPaths
+     * @return Result<list<SplitSegment>>
+     */
+    private function cutExactly(SplitSource $source, ExactCutPlan $plan, string $prefix, string $ext, array $episodes, array $finalPaths, SplitOptions $options): Result
+    {
+        $streams = $this->ffprobeStreams($source->path);
+        if ($streams->isFailure()) {
+            return $streams;
+        }
+        $count = count($episodes);
+        $reencoded = $plan->reencodedSeconds();
+        $segments = [];
+        for ($position = 0; $position < $count; $position++) {
+            $from = $position === 0 ? null : $position - 1;
+            $to = $position === $count - 1 ? null : $position;
+            if (($from !== null && !isset($plan->points[$from])) || ($to !== null && !isset($plan->points[$to]))) {
+                $this->discard($segments);
+                return Result::logicFailure('The exact plan has fewer cuts than the file has parts');
+            }
+            $written = self::writtenSegment($prefix, $ext, $position);
+            $pieces = $this->exactCutter->writeVideo($source->path, $plan, $from, $to, $written, function (string $path) use ($source): void {
+                $this->outputTemps->recordWritten($path, $source->path);
+            });
+            if ($pieces->isFailure()) {
+                $this->discard($segments);
+                return $pieces;
+            }
+            $command = $this->exactCutter->partCommand($source->path, $plan, $from, $to, $streams->getValue(), $pieces->getValue()['list'], $written);
+            $prepared = $this->partWriter->prepareCut($command, $source, segments: false);
+            $ran = $prepared->isFailure() ? $prepared : $this->runPart($prepared->getValue(), $options);
+            $this->discardPieces($pieces->getValue());
+            if ($ran->isFailure() || !is_file(WindowsLongPath::forPhp($written))) {
+                $this->discard($segments);
+                return $ran->isFailure() ? $ran : Result::commandFailure('ffmpeg wrote no part: ' . basename($written));
+            }
+            $start = $from === null ? 0.0 : $plan->points[$from]->frame;
+            $end = $to === null ? $source->durationSeconds : $plan->points[$to]->frame;
+            $final = $finalPaths[$position];
+            $tempResult = $source->needsASecondPass()
+                ? $this->writtenAgain($source, $written, $final, $start, $end)
+                : $this->segmentTempFor($written, $final);
+            if ($tempResult->isFailure()) {
+                $this->discard($segments);
+                return $tempResult;
+            }
+            if (!self::stillOnDisk($written)) {
+                $this->outputTemps->release($written);
+            }
+            $segments[] = new SplitSegment($tempResult->getValue(), $final, $start, max(0.0, $end - $start), $from === null ? 0.0 : $reencoded[$from]);
+        }
+
+        return Result::successWithArray($segments, 'Split produced ' . CountFormatter::withNoun(count($segments), 'segment', 'segments') . ' at exact cuts.', LogLevel::Debug);
+    }
+
+    /**
+     * The source's streams, as ffprobe reports them, which an exact part maps one by one.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    private function ffprobeStreams(string $path): Result
+    {
+        return $this->partWriter->streams($path);
+    }
+
+    /** @return Result<null> */
+    private function runPart(CommandLine $command, SplitOptions $options): Result
+    {
+        if ($options->debug) {
+            $this->logger->debug(CommandRedactor::redact($command->render()), LogChannel::COMMAND);
+        }
+        $ran = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
+        $ran = $ran->isFailure() ? $ran : UnreadInput::failure($this->execCommand->output()) ?? $ran;
+
+        return $ran->isFailure() ? Result::commandFailure('Could not write a part at its exact cuts')->withCause($ran) : Result::success('', LogLevel::Debug);
+    }
+
+    /**
+     * Deletes the pieces of a part's video and their list once the part is written, and gives
+     * their names back to the ledger.
+     *
+     * @param array{list: string, pieces: list<string>} $pieces
+     */
+    private function discardPieces(array $pieces): void
+    {
+        foreach ([...$pieces['pieces'], $pieces['list']] as $path) {
+            if (is_file(WindowsLongPath::forPhp($path)) && !@unlink(WindowsLongPath::forPhp($path))) {
+                $this->logger->warning('Could not remove a piece of an exact cut: ' . LogText::path($path));
+                continue;
+            }
+            $this->outputTemps->release($path);
+        }
     }
 
     /**

@@ -71,8 +71,8 @@ class StagedFilesController
 
     /**
      * POST /ui/timeline/staged/{id} with `cuts_ms`, `episodes`, and `then`, or for a timeline of
-     * stretches to cut out `trims_ms`, each a start and an end: runs the task again for the staged
-     * output with the person's marks.
+     * stretches to cut out `trims_ms`, each a start and an end, and the dialog's `exact_cuts`: runs
+     * the task again for the staged output with the person's marks.
      */
     public function applyStagedTimeline(Request $request): Response
     {
@@ -84,7 +84,7 @@ class StagedFilesController
             }
         }
 
-        return $this->answer($this->timeline->applyStaged($request->getRouteId() ?? 0, $cuts, $episodes, $then, $trims), 'timeline_apply_failed');
+        return $this->answer($this->timeline->applyStaged($request->getRouteId() ?? 0, $cuts, $episodes, $then, $trims, self::exactCuts($request)), 'timeline_apply_failed');
     }
 
     /** GET /ui/timeline/skipped with `job_id` and `file_id`: what the dialog draws for a skipped file. */
@@ -94,8 +94,8 @@ class StagedFilesController
     }
 
     /**
-     * POST /ui/timeline/skipped with `job_id`, `file_id`, `cuts_ms`, `episodes`, and `then`: runs the
-     * task on the skipped file with the person's marks.
+     * POST /ui/timeline/skipped with `job_id`, `file_id`, `cuts_ms`, `episodes`, `then`, and
+     * `exact_cuts`: runs the task on the skipped file with the person's marks.
      */
     public function applySkippedTimeline(Request $request): Response
     {
@@ -107,7 +107,16 @@ class StagedFilesController
             $cuts,
             $episodes,
             $then,
+            self::exactCuts($request),
         ), 'timeline_apply_failed');
+    }
+
+    /** The dialog's Exact Cuts switch, or null when the post carries none. */
+    private static function exactCuts(Request $request): ?bool
+    {
+        $value = $request->getBodyParam('exact_cuts');
+
+        return $value === null ? null : Cast::toBool($value);
     }
 
     /** GET /ui/timeline/offered with `file_id`: whether the file menu offers Episode Cuts on the file. */

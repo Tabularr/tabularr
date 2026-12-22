@@ -132,11 +132,12 @@ class SplitPartWriter
 
     /**
      * The command that cuts, with the covers out of its tracks and the flags as they are. Its
-     * output template must be its final argument.
+     * output template must be its final argument. A command that writes one part, as an exact cut
+     * does, is not the segment muxer's, and names the muxer of an `.m4v` part with `-f`.
      *
      * @return Result<CommandLine>
      */
-    public function prepareCut(CommandLine $command, SplitSource $source): Result
+    public function prepareCut(CommandLine $command, SplitSource $source, bool $segments = true): Result
     {
         $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
         $arguments = [];
@@ -164,11 +165,24 @@ class SplitPartWriter
             $arguments = [...$arguments, ...self::attachArguments($source)];
         }
         // FFmpeg's muxer for an `.m4v` name holds no forced flag and no role.
-        if ($extension === 'm4v' && !in_array('-segment_format', $prepared->getValue()->argv(), true)) {
-            array_push($arguments, '-segment_format', 'mp4');
+        $argv = $prepared->getValue()->argv();
+        if ($extension === 'm4v' && !in_array($segments ? '-segment_format' : '-f', $argv, true)) {
+            array_push($arguments, $segments ? '-segment_format' : '-f', 'mp4');
         }
 
         return Result::successWithObject(self::beforeOutput($prepared->getValue(), $arguments));
+    }
+
+    /**
+     * The file's streams as ffprobe reports them, covers included, in the order of their indexes.
+     *
+     * @return Result<list<array<string, mixed>>>
+     */
+    public function streams(string $path): Result
+    {
+        $streams = $this->ffprobe->streamData($path, true)->log($this->resultHandler, __METHOD__);
+
+        return $streams->isFailure() ? Result::commandFailure('The tracks could not be read')->withCause($streams) : $streams;
     }
 
     /**

@@ -145,6 +145,33 @@ class FfprobeClient
      */
     public function keyframeTimes(string $path, float $from, float $to): Result
     {
+        $read = $this->videoPackets($path, $from, $to);
+        if ($read->isFailure()) {
+            return $read;
+        }
+        ['frame' => $frame, 'packets' => $packets] = $read->getValue();
+        $times = [];
+        foreach ($packets as [$time, $key]) {
+            if ($key && $time >= max(0.0, $from) && $time <= $to) {
+                $times[] = $time;
+            }
+        }
+        sort($times);
+
+        return Result::successWithArray(['times' => array_values(array_unique($times, SORT_REGULAR)), 'frame' => $frame], 'keyframeTimes', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * Every packet of the first video stream in $path from the keyframe at or before `$from` to
+     * `$to` seconds, in decoding order, each with its time and whether it is a keyframe, and the
+     * stream's start time and the length of one of its frames, as {@see keyframeTimes()} reads
+     * them. A time is counted from the stream's start, to the thousandth, and a packet with no
+     * time is left out. An exact cut reads which frames need which from the order.
+     *
+     * @return Result<array{start: float, frame: float, packets: list<array{float, bool}>}>
+     */
+    public function videoPackets(string $path, float $from, float $to): Result
+    {
         $from = max(0.0, $from);
         $stream = $this->videoStreamTiming($path);
         if ($stream->isFailure()) {
@@ -180,20 +207,60 @@ class FfprobeClient
         if (!is_array($decoded) || !is_array($decoded['packets'] ?? null)) {
             return Result::invalidJsonFailure('ffprobe returned invalid packet data for: ' . LogText::path($path));
         }
-        $times = [];
+        $packets = [];
         foreach ($decoded['packets'] as $packet) {
-            if (!is_array($packet) || !str_contains(Cast::toString($packet['flags'] ?? ''), 'K')) {
+            if (!is_array($packet)) {
                 continue;
             }
             $time = $packet['pts_time'] ?? $packet['dts_time'] ?? null;
-            $time = is_numeric($time) ? round((float) $time - $start, 3) : null;
-            if ($time !== null && $time >= $from && $time <= $to) {
-                $times[] = $time;
+            if (is_numeric($time)) {
+                $packets[] = [round((float) $time - $start, 3), str_contains(Cast::toString($packet['flags'] ?? ''), 'K')];
             }
         }
-        sort($times);
 
-        return Result::successWithArray(['times' => array_values(array_unique($times, SORT_REGULAR)), 'frame' => $frame], 'keyframeTimes', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+        return Result::successWithArray(['start' => $start, 'frame' => $frame, 'packets' => $packets], 'videoPackets', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The first video stream of $path as ffprobe reports it, with its side data, the side data of
+     * its first frame, and the start time of the whole file, which an exact cut reads to re-encode
+     * as the stream is set and to seek the other tracks.
+     *
+     * @return Result<array{stream: array<string, mixed>, sideData: array<string, array<string, mixed>>, formatStart: float}>
+     */
+    public function videoFacts(string $path): Result
+    {
+        $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
+            ->with('-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_streams', '-show_format', '-show_frames', '-print_format', 'json', $path);
+        $execResult = $this->execCommand->run($command, timeoutSeconds: SettingsRegistry::TOOL_IDENTIFY_TIMEOUT_SECONDS);
+        $stdout = $this->execCommand->stdout();
+        $this->execCommand->clearOutput();
+        if ($execResult->isFailure()) {
+            $this->resultHandler->log($execResult, __METHOD__);
+            return Result::commandFailure('ffprobe could not read the video stream of: ' . LogText::path($path));
+        }
+        $decoded = Json::decodeValue($stdout, $jsonError);
+        $decoded = is_array($decoded) ? $decoded : [];
+        $streams = is_array($decoded['streams'] ?? null) ? $decoded['streams'] : [];
+        $frames = is_array($decoded['frames'] ?? null) ? $decoded['frames'] : [];
+        $stream = is_array($streams[0] ?? null) ? Cast::toStringKeyedArray($streams[0]) : null;
+        if ($stream === null) {
+            return Result::invalidJsonFailure('ffprobe found no video stream in: ' . LogText::path($path));
+        }
+        $sideData = [];
+        $frame = is_array($frames[0] ?? null) ? $frames[0] : [];
+        foreach ([...(is_array($stream['side_data_list'] ?? null) ? $stream['side_data_list'] : []), ...(is_array($frame['side_data_list'] ?? null) ? $frame['side_data_list'] : [])] as $item) {
+            if (is_array($item) && is_string($item['side_data_type'] ?? null)) {
+                $sideData[$item['side_data_type']] ??= Cast::toStringKeyedArray($item);
+            }
+        }
+        $format = is_array($decoded['format'] ?? null) ? $decoded['format'] : [];
+
+        return Result::successWithArray([
+            'stream' => $stream,
+            'sideData' => $sideData,
+            'formatStart' => is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : 0.0,
+        ], 'videoFacts', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
     /**

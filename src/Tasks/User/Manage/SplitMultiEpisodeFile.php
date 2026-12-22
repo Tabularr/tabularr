@@ -27,6 +27,8 @@ use App\Library\Rename\SidecarFiles;
 use App\MediaInfo\Models\MediaInfoRecord;
 use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Splitting\ExactCutPlan;
+use App\MediaProcessing\Splitting\ExactCutter;
 use App\MediaProcessing\Splitting\MediaSplitter;
 use App\MediaProcessing\Splitting\SeriesEpisodeLength;
 use App\MediaProcessing\Splitting\SplitCompanionFiles;
@@ -59,6 +61,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
 use App\Tasks\Contracts\Triggerable;
+use App\Tasks\Execution\ExactCutsOption;
 use App\Tasks\Execution\TaskOptionHistory;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
@@ -94,6 +97,7 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
         'cut_search_window_ratio'     => self::DEFAULT_CUT_SEARCH_WINDOW_RATIO,
         'blackdetect_downscale_factor' => self::DEFAULT_BLACKDETECT_DOWNSCALE_FACTOR,
         self::SPLIT_EVENLY            => self::DEFAULT_SPLIT_EVENLY,
+        ExactCutsOption::KEY          => ExactCutsOption::DEFAULT,
         'black_min_seconds'           => SplitOptions::DEFAULT_BLACK_MIN_SECONDS,
         'black_picture_ratio'          => SplitOptions::DEFAULT_BLACK_PICTURE_RATIO,
         'black_pixel_luminance'        => SplitOptions::DEFAULT_BLACK_PIXEL_LUMINANCE,
@@ -141,6 +145,13 @@ use App\Tasks\Staging\WaitWhenUnsureSentence;
             // Search for Weaker Signs went away when every run began to look for them, so a saved
             // set of options that holds it reads without it.
             'earlier_keys' => ['search_for_weaker_signs' => TaskOptionHistory::NONE],
+        ],
+        [
+            'key'         => ExactCutsOption::KEY,
+            'type'        => 'checkbox',
+            'label'       => ExactCutsOption::LABEL,
+            'description' => 'Each part starts exactly at its cut. Only the few seconds between each cut and the next keyframe are re-encoded, because a part copied without re-encoding can only start on a keyframe. When this is off, each part starts on a keyframe: the one nearest a cut the task finds, or the first one at or after a cut you set.',
+            'folded'      => true,
         ],
         [
             'key'         => 'black_min_seconds',
@@ -290,6 +301,18 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
      */
     private const string CUTS_AFTER_SET = 'Cut at %s, at the first keyframes at or after %s, where you set the cuts.';
 
+    /** What the row of an exact split says of the seconds each cut re-encoded, with the option's name and the seconds at each cut. */
+    private const string EXACT_REENCODED = '%s re-encoded %s.';
+
+    /** What the row of a dry run says Exact Cuts would re-encode. */
+    private const string EXACT_WOULD_REENCODE = '%s would re-encode %s.';
+
+    /** What the row of a file Exact Cuts could not cut exactly says, with the reason. */
+    private const string EXACT_REFUSED = 'Each part starts on a keyframe, %s.';
+
+    /** What the row of an exact split that fell back to a stream copy says. */
+    private const string EXACT_FAILED = '%s could not re-encode the video, so each part starts on the first keyframe at or after its cut. The log of this run says why.';
+
     /** What a person's cut too near the end of the file fails with. */
     private const string CUT_PAST_THE_END = 'The last part would be shorter than a minute, so the file was not split.';
 
@@ -340,6 +363,63 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         return $read->isFailure() ? null : $read->getValue();
     }
 
+    /** Whether this run cuts each part at its cut, re-encoding the seconds to the next keyframe. */
+    private function exactCuts(): bool
+    {
+        return Cast::toBool($this->taskRunOptions->get(ExactCutsOption::KEY, ExactCutsOption::DEFAULT), ExactCutsOption::DEFAULT);
+    }
+
+    /**
+     * The exact cuts at `$cuts` when the run asks for them, a plan that says why the file keeps the
+     * cuts a stream copy makes, or null when the run does not ask for them or the file could not be
+     * read for them, which the log says.
+     *
+     * @param list<float> $cuts
+     */
+    private function exactPlan(string $filePath, array $cuts): ?ExactCutPlan
+    {
+        if (!$this->exactCuts()) {
+            return null;
+        }
+        $planned = $this->exactCutter->plan($filePath, $cuts)->log($this->resultHandler, __METHOD__);
+
+        return $planned->isFailure() ? null : $planned->getValue();
+    }
+
+    /**
+     * What the row says of how the parts were cut: the seconds each exact cut re-encoded, such as
+     * "Exact Cuts re-encoded 2.2 seconds at 1:00.2.", why a file kept the cuts a stream copy makes,
+     * or that an exact split fell back to a stream copy. A dry run says what it would re-encode.
+     *
+     * @param list<SplitSegment>|null $segments The parts written, or null before a split.
+     */
+    private static function exactNote(?ExactCutPlan $exact, ?array $segments): ?string
+    {
+        if ($exact === null) {
+            return null;
+        }
+        if ($exact->refusal !== null) {
+            return sprintf(self::EXACT_REFUSED, $exact->refusal);
+        }
+        if ($segments !== null && $segments !== [] && $segments[array_key_last($segments)]->reencodedSeconds === null) {
+            return sprintf(self::EXACT_FAILED, NameMark::of(ExactCutsOption::LABEL));
+        }
+        $each = [];
+        foreach ($exact->points as $position => $point) {
+            $each[] = sprintf('%s at %s', self::reencodedWords($exact->reencodedSeconds()[$position] ?? 0.0), DurationFormatter::cutTenths($point->frame));
+        }
+
+        return sprintf($segments === null ? self::EXACT_WOULD_REENCODE : self::EXACT_REENCODED, NameMark::of(ExactCutsOption::LABEL), ListWords::joined($each));
+    }
+
+    /** Seconds re-encoded at a cut in words, to the tenth, such as "2.2 seconds" or "1 second". */
+    private static function reencodedWords(float $seconds): string
+    {
+        $tenths = number_format($seconds, 1, '.', '');
+
+        return $tenths === '1.0' ? '1 second' : rtrim(rtrim($tenths, '0'), '.') . ' seconds';
+    }
+
     /** One fractional option, read live for this run. */
     private function floatOption(string $key, float $default): float
     {
@@ -365,6 +445,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         private readonly SidecarFiles        $sidecarFiles,
         private readonly TaskPlanRegistry    $taskPlanRegistry,
         private readonly SeriesEpisodeLength $seriesEpisodeLength,
+        private readonly ExactCutter $exactCutter,
     ) {
         parent::__construct($config, $logger, $resultHandler);
         $this->trashPaths = $trashPaths;
@@ -483,6 +564,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             blackPictureRatio  : $this->floatOption('black_picture_ratio', SplitOptions::DEFAULT_BLACK_PICTURE_RATIO),
             blackPixelLuminance: $this->floatOption('black_pixel_luminance', SplitOptions::DEFAULT_BLACK_PIXEL_LUMINANCE),
         );
+        $exact = null;
 
         $durationSeconds = $this->extractDurationSeconds($mediainfoResult->getValue());
 
@@ -499,15 +581,21 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             }
             // A person's cut is sent to the thousandth, as the person set it.
             $cutTimes = $plan->cuts;
+            $exact = $this->exactPlan($filePath, $cutTimes);
         } else {
             $this->logger->verbose('Calculating multi-episode split...');
             $plan = $this->cutFinder->find($filePath, $durationSeconds, $episodeCount, $this->cutSearch($found->runtimes, $this->seriesEpisodeSeconds($taskRunFile, $season)), $options);
             // A cut the task found is sent at the keyframe nearest it, which the finder reads only
-            // for a file that is split, because a file left alone needs no keyframe.
+            // for a file that is split, because a file left alone needs no keyframe. An exact cut is
+            // sent where it was found, because its part starts there.
+            $exact = null;
             if ($plan->crowdedCuts() === null && ($plan->missing === [] || $this->splitsEvenly())) {
-                $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
+                $exact = $this->exactPlan($filePath, array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts));
+                if ($exact === null || $exact->refusal !== null) {
+                    $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
+                }
             }
-            $cutTimes = $plan->sent ?? $plan->cuts;
+            $cutTimes = $exact !== null && $exact->refusal === null ? array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts) : ($plan->sent ?? $plan->cuts);
         }
         // The timeline carries the cuts the split is sent, so the dialog's keyframe line names the
         // keyframe each part really starts on. A file left whole carries the cuts as they were
@@ -547,6 +635,9 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
             return ItemResult::skippedFile($skip->withDetail(FileReportDetail::text(self::waysToCut($plan)))->withAdjustment($timeline + ['label' => self::CHOOSE_CUTS]), $filePath);
         }
         $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, null)]);
+        // The splitter cuts exactly with the plan, and a file whose plan says why it keeps the cuts a
+        // stream copy makes is copied.
+        $options = new SplitOptions($options->debug, $options->blackMinDuration, $options->blackPictureRatio, $options->blackPixelLuminance, $exact);
 
         $this->logger->debug(sprintf(
             'Duration: %.3f s | Episodes: %s | Cut points: %s',
@@ -566,7 +657,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                 $report = $report->withDetail(self::othersDetail($others));
             }
             // Before the split nobody knows yet how far a part with no keyframe near its cut lands.
-            $dryNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(null)]);
+            $dryNote = self::joinedReasons([$cutNote, ...$plan->farCutNotes(null), self::exactNote($exact, null)]);
             if ($dryNote !== null) {
                 $report = $report->withDetail(FileReportDetail::text($dryNote));
             }
@@ -611,7 +702,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
         // the segment list says where, so its row says how far. A cut a person set says where the
         // file was cut when a stream copy cut it at a later keyframe.
         $partStarts = array_map(static fn(SplitSegment $segment): float => $segment->startSeconds, $cutResult->getValue());
-        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, $partStarts), ...$plan->farCutNotes($partStarts)]);
+        $cutNote = self::joinedReasons([$plan->cutNote(), $planned === null ? null : self::setCutsNote($plan->cuts, $partStarts), ...$plan->farCutNotes($partStarts), self::exactNote($exact, $cutResult->getValue())]);
 
         $subtitleParts = [];
         $timeless = [];

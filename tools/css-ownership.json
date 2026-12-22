@@ -227,7 +227,7 @@
   },
 
   "families": [
-    "tla-part--",
+    "tla-part--", "tla-legend__sample--",
     "preset-browser-grid--", "preset-browser-th--",
     "setup-swatch--",
     "confirm-dialog--", "confirm-dialog__detail-segment--", "diff-kind--", "diff-view__row--",
