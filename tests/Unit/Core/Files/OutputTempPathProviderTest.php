@@ -599,6 +599,48 @@ final class OutputTempPathProviderTest extends TestCase
     }
 
     /**
+     * A name is given to a tool before the tool writes its file, so a folder that is empty while a name
+     * in it still waits is where the next file goes. An exact cut that failed gave its last piece back,
+     * the folder went, and FFmpeg's keyframe cut found no folder to write its parts into.
+     */
+    public function testReleasingOnePathKeepsTheFolderAnotherNameStillWaitsIn(): void
+    {
+        foreach ([[TempPlacement::Beside, ''], [TempPlacement::Custom, $this->root . '/working']] as [$placement, $folder]) {
+            if ($folder !== '') {
+                mkdir($folder);
+            }
+            $provider = $this->provider($placement, $folder, registry: new FakeTempFileRegistry());
+            $piece = $provider->forSource($this->source)->getValue();
+            $part = $provider->forSource($this->source)->getValue();
+            self::assertIsString($piece);
+            self::assertIsString($part);
+
+            $provider->release($piece);
+            self::assertDirectoryExists(dirname($part), 'The folder of a file that is about to be written was removed.');
+
+            $provider->release($part);
+            self::assertDirectoryDoesNotExist(dirname($part));
+        }
+    }
+
+    /** A ledger that cannot say whether a name still waits keeps the folder, which a later scan removes. */
+    public function testALedgerThatCannotBeReadKeepsTheFolder(): void
+    {
+        $registry = self::createStub(TempFileRegistry::class);
+        $registry->method('remember')->willReturn(Result::success());
+        $registry->method('forget')->willReturn(Result::success());
+        $registry->method('issuedFor')->willReturn(Result::successWithArray([]));
+        $registry->method('isAwaitedIn')->willReturn(Result::databaseFailure('locked'));
+        $provider = $this->provider(registry: $registry);
+        $path = $provider->forSource($this->source)->getValue();
+        self::assertIsString($path);
+
+        $provider->release($path);
+
+        self::assertDirectoryExists(dirname($path));
+    }
+
+    /**
      * A `custom` placement's `temp_dir` is the USER's directory, not a `.tmp/` this class
      * made, and releasing a path inside it must never remove it.
      */
@@ -725,6 +767,7 @@ final class OutputTempPathProviderTest extends TestCase
             // the release tests below hit before this line existed.
             $registry->method('forget')->willReturn(Result::success());
             $registry->method('issuedFor')->willReturn(Result::successWithArray([]));
+            $registry->method('isAwaitedIn')->willReturn(Result::successWithBool(false));
         }
 
         return new class (

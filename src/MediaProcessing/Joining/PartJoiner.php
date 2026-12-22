@@ -30,8 +30,11 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Conversion\TracksLeftOut;
 use App\MediaProcessing\Metadata\Providers\MkvMergeProvider;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\FfmpegStreamMap;
+use App\MediaProcessing\Pipeline\Services\MatroskaTrackProperties;
 use App\MediaProcessing\Pipeline\Services\MkvSourceTracks;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
+use App\MediaProcessing\Splitting\ExactCutFiles;
 use App\MediaProcessing\Splitting\ExactCutPlan;
 use App\MediaProcessing\Splitting\ExactCutPoint;
 use App\MediaProcessing\Splitting\ExactCutter;
@@ -83,6 +86,7 @@ class PartJoiner
         private readonly LoggerInterface        $logger,
         private readonly UnreadSource           $unreadSource,
         private readonly ExactCutter            $exactCutter,
+        private readonly MatroskaTrackProperties $trackProperties,
     ) {}
 
     /**
@@ -471,73 +475,51 @@ class PartJoiner
             return $tempResult;
         }
         $temp = $tempResult->getValue();
-        $made = [];
+        $files = new ExactCutFiles(
+            fn(string $path) => $this->outputTemps->recordWritten($path, $paths[0]),
+            function (string $path): void {
+                $this->delete($path);
+                $this->outputTemps->release($path);
+            },
+        );
         $stretches = [];
         $landed = [];
         foreach ($kept as $position => [$from, $to]) {
             $fromIndex = $markAt($from);
             $toIndex = $markAt($to);
             $stretch = TempDirectoryNames::besideWaiting($temp, '-stretch' . $position . '.mkv');
-            $record = function (string $path) use (&$made, $paths): void {
-                $made[] = $path;
-                $this->outputTemps->recordWritten($path, $paths[0]);
-            };
-            $pieces = $this->exactCutter->writeVideo($joined->tempPath, $plan, $fromIndex, $toIndex, $stretch, $record);
-            if ($pieces->isFailure()) {
-                return $this->dropStretches($made, $temp, $pieces);
-            }
-            $record($stretch);
+            $files->record($stretch);
             $stretches[] = $stretch;
-            $ran = $this->execCommand->run($this->exactCutter->partCommand($joined->tempPath, $plan, $fromIndex, $toIndex, $streams, $pieces->getValue()['list'], $stretch))
-                ->log($this->resultHandler, __METHOD__);
-            foreach ([...$pieces->getValue()['pieces'], $pieces->getValue()['list']] as $piece) {
-                $this->delete($piece);
-                $this->outputTemps->release($piece);
-            }
-            if ($ran->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($stretch))) {
-                return $this->dropStretches($made, $temp, Result::commandFailure('FFmpeg could not write a stretch at its marks')->withCause($ran));
+            $ran = $this->exactCutter->writePart($joined->tempPath, $plan, $fromIndex, $toIndex, $streams, $stretch, $files);
+            if ($ran->isFailure() || !is_file(WindowsLongPath::forPhp($stretch))) {
+                $files->discardAll();
+                $this->discard($temp);
+
+                return $ran->isFailure() ? $ran : Result::commandFailure('FFmpeg could not write a stretch at its marks');
             }
             $landed[] = [$fromIndex === null ? $from : $plan->points[$fromIndex]->frame, $toIndex === null ? $to : $plan->points[$toIndex]->frame];
         }
         // mkvmerge appends each stretch where the one before it ends, so the frames and the sound run
         // on across each mark. FFmpeg's concat demuxer dropped the first frames of a later stretch,
-        // whose video starts a few hundredths after its sound, as a lab guest measured. Each later
-        // stretch leaves out its attachments, which the first one holds.
-        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-o', $temp, '--no-chapters', $stretches[0]);
-        foreach (array_slice($stretches, 1) as $stretch) {
-            $command = $command->with('+', '--no-attachments', '--no-chapters', $stretch);
+        // whose video starts a few hundredths after its sound, as a lab guest measured. The attachments,
+        // the covers among them, come from the joined file, because a stretch holds no cover.
+        $command = $this->toolPaths->commandLine(ExternalTool::MkvMerge)->with('-o', $temp);
+        foreach ($stretches as $position => $stretch) {
+            $command = $command->withWhen($position > 0, '+')->with('--no-attachments', '--no-chapters', $stretch);
+        }
+        if (array_any($streams, static fn(array $stream): bool => ($stream['codec_type'] ?? null) === 'attachment' || FfmpegStreamMap::isCover($stream))) {
+            $command = $command->with('--no-audio', '--no-video', '--no-subtitles', '--no-buttons', '--no-track-tags', '--no-global-tags', '--no-chapters', $joined->tempPath);
         }
         $joinedStretches = $this->execCommand->run($command)->log($this->resultHandler, __METHOD__);
-        foreach ($made as $path) {
-            $this->delete($path);
-            $this->outputTemps->release($path);
-        }
+        $files->discardAll();
         if ($joinedStretches->isFailureOrNoOp() || !is_file(WindowsLongPath::forPhp($temp))) {
             $this->discard($temp);
 
             return Result::commandFailure('mkvmerge could not join the stretches cut at their marks')->withCause($joinedStretches);
         }
+        $this->trackProperties->restore($joined->tempPath, $temp);
 
         return Result::successWithArray(['temp' => $temp, 'landed' => $landed]);
-    }
-
-    /**
-     * Deletes the stretches and pieces an exact trim wrote and its temp file, and answers `$why`.
-     *
-     * @template T
-     * @param list<string> $made
-     * @param Result<T> $why
-     * @return Result<T>
-     */
-    private function dropStretches(array $made, string $temp, Result $why): Result
-    {
-        foreach ($made as $path) {
-            $this->delete($path);
-            $this->outputTemps->release($path);
-        }
-        $this->discard($temp);
-
-        return $why;
     }
 
     /** Seconds re-encoded at a mark in words, to the tenth, such as "1.2 seconds" or "1 second". */

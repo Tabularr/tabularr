@@ -1563,6 +1563,15 @@
                         ]
                     },
                     {
+                        "files": "An MKV with a language that names a region or a track that is not enabled",
+                        "tools": [
+                            {
+                                "name": "mkvpropedit",
+                                "setting": "tools.mkvpropedit_path"
+                            }
+                        ]
+                    },
+                    {
                         "files": "A file with no stored media information, or one changed since it was read",
                         "tools": [
                             {

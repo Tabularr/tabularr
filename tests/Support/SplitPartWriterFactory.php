@@ -13,13 +13,20 @@ use PHPUnit\Framework\TestCase;
 /** Supplies a part writer for a file that holds nothing but its tracks, for tests of the cut alone. */
 final class SplitPartWriterFactory extends TestCase
 {
-    public static function plain(): SplitPartWriter
+    /** @param list<string> $copied the text of each part that was copied once more, in order */
+    public static function plain(array &$copied = []): SplitPartWriter
     {
         $writer = self::createStub(SplitPartWriter::class);
         $writer->method('read')->willReturnCallback(
             static fn(string $path, float $seconds): Result => Result::successWithObject(new SplitSource($path, $seconds, [], [], [], 0, '0', false)),
         );
         $writer->method('prepareCut')->willReturnCallback(static fn(CommandLine $command): Result => Result::successWithObject($command));
+        $writer->method('writePart')->willReturnCallback(static function (SplitSource $source, string $part, string $output) use (&$copied): Result {
+            $copied[] = (string) file_get_contents($part);
+            copy($part, $output);
+
+            return Result::success();
+        });
         $writer->method('checkInADryRun')->willReturn(Result::success());
         $writer->method('streams')->willReturn(Result::successWithArray([]));
 

@@ -121,6 +121,17 @@ final class SplitPartWriterTest extends TestCase
         self::assertNotContains('-segment_format', $part->getValue()->argv());
     }
 
+    /** A part of an exact cut is always copied again, which attaches the covers, so its first copy attaches none. */
+    public function testAnExactCutsFirstCopyAttachesNoCover(): void
+    {
+        $writer = $this->writer([self::stream(0, 'video'), self::stream(1, 'audio', 'aac'), self::stream(2, 'video', 'mjpeg', ['filename' => 'cover.jpg'], ['attached_pic'])]);
+        $source = $this->read($writer, '/media/a.mkv');
+
+        self::assertContains('-attach', $this->cut($writer, $source));
+        $part = $writer->prepareCut(CommandLine::create('ffmpeg')->with('-i', $source->path, '-map', '0:0', 'part.mkv'), $source, segments: false);
+        self::assertNotContains('-attach', $part->getValue()->argv());
+    }
+
     /** An exact cut maps the file's streams one by one, covers included, as ffprobe lists them. */
     public function testTheStreamsOfAFileAreReadWithItsCovers(): void
     {

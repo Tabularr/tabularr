@@ -62,7 +62,7 @@ final class SplitPartWriterToolsTest extends TestCase
             new \App\MediaProcessing\Pipeline\Services\Mp4DolbyVision($probe, $media->handler),
         );
         $writer = new SplitPartWriter($probe, $media->runner, ToolPaths::offPath(), TempPathProviderFactory::under($media->root . '/scratch'), $copy, $media->handler, $media->logger);
-        $splitter = new MediaSplitter(new SplitSegmentNamer(), $media->runner, $media->handler, $media->logger, ToolPaths::offPath(), FileTransferFactory::sameDevice(), OutputTempPaths::under($media->root . '/parts'), FixedLongNameConfig::policy(), $writer, \Tests\Support\ExactCutterFactory::unread());
+        $splitter = new MediaSplitter(new SplitSegmentNamer(), $media->runner, $media->handler, $media->logger, ToolPaths::offPath(), FileTransferFactory::sameDevice(), OutputTempPaths::under($media->root . '/parts'), FixedLongNameConfig::policy(), $writer, \Tests\Support\ExactCutterFactory::unread(), \Tests\Support\TrackPropertiesFactory::none());
         $result = $splitter->cut($source, [2.0], [
             ['season' => 'S01', 'number' => 'E01', 'title' => 'Pilot', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],
             ['season' => 'S01', 'number' => 'E02', 'title' => 'Second', 'prefix' => 'Show - ', 'middle' => ' - ', 'releaseGroup' => ''],

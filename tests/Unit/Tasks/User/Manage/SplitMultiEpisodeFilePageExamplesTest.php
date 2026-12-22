@@ -188,6 +188,7 @@ final class SplitMultiEpisodeFilePageExamplesTest extends TestCase
             namePolicy: FixedLongNameConfig::policy(),
             partWriter: \Tests\Support\SplitPartWriterFactory::plain(),
             exactCutter: \Tests\Support\ExactCutterFactory::unread(),
+            trackProperties: \Tests\Support\TrackPropertiesFactory::none(),
         );
 
         // The task's own defaults, as a run with no options of its own takes them, and the
