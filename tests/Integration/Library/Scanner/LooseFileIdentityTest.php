@@ -6,6 +6,8 @@ namespace Tests\Integration\Library\Scanner;
 
 use App\Config\AppDataRoot;
 use App\Config\Config;
+use App\Config\Model\Library;
+use App\Config\Model\LibraryKind;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
@@ -61,6 +63,7 @@ final class LooseFileIdentityTest extends TestCase
     private string $movies = '';
     private string $other = '';
     private string $shows = '';
+    private string $work = '';
     private ?Container $container = null;
     private ?SqliteConnection $db = null;
     private string|false $previousDataDir = false;
@@ -132,6 +135,29 @@ final class LooseFileIdentityTest extends TestCase
         ], $this->fileTitles());
         self::assertSame(5, RowCast::int($this->value("SELECT COUNT(DISTINCT f.media_item_id) FROM media_files f WHERE f.file_path LIKE '%/Alien (1979)%'")), 'Each file has a line of its own.');
         self::assertSame(1, RowCast::int($this->value("SELECT COUNT(DISTINCT COALESCE(i.video_item_id, i.id)) FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.file_path LIKE '%/Alien (1979)%'")), 'The line of each side file names the film\'s line.');
+    }
+
+    /**
+     * In a work folder a subtitle beside its video goes on the video's line by its name, as in a
+     * library, whether the two are in a folder of their own or kept loose, where the subtitle joins
+     * the video's title as a side file of a film kept loose does. A subtitle that pairs with no
+     * video keeps a title of its own, as every file a work folder keeps loose does.
+     */
+    public function testASubtitleInAWorkFolderGoesOnItsVideosLine(): void
+    {
+        $this->openLibrary();
+        $this->writeAt($this->work . '/Clip One.mkv');
+        $this->writeAt($this->work . '/Clip One.en.srt');
+        $this->writeAt($this->work . '/Lone.en.srt');
+        $this->writeAt($this->work . '/Show/Show - S01E01.mkv');
+        $this->writeAt($this->work . '/Show/Show - S01E01.en.srt');
+
+        $this->scan([$this->work]);
+
+        self::assertSame(['Work/Clip One.mkv', 'Work/Lone.en.srt', 'Work/Show'], $this->titlePaths());
+        self::assertSame($this->itemOf('Work/Clip One.mkv'), $this->videoLineNamedBy('Work/Clip One.en.srt'), 'The loose subtitle is on the line of its video.');
+        self::assertSame($this->itemOf('Work/Show/Show - S01E01.mkv'), $this->videoLineNamedBy('Work/Show/Show - S01E01.en.srt'), 'The subtitle in a folder is on the line of its video.');
+        self::assertNull($this->videoLineNamedBy('Work/Lone.en.srt'), 'A subtitle with no video names no video.');
     }
 
     /** An Other path keeps a title for each file, because nothing there says which files belong together. */
@@ -604,6 +630,8 @@ final class LooseFileIdentityTest extends TestCase
         mkdir($this->movies);
         mkdir($this->other);
         mkdir($this->shows);
+        $this->work = $this->root . '/Work';
+        mkdir($this->work);
         mkdir($this->root . '/trash');
         putenv(AppDataRoot::ENV_VAR . '=' . $this->root);
         AppDataRoot::resetForTests();
@@ -631,6 +659,8 @@ final class LooseFileIdentityTest extends TestCase
         foreach ($this->types as $folder => $type) {
             $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, title_depth) VALUES (1, '" . $this->root . '/' . $folder . "', '" . $type . "', 1)");
         }
+        $this->db->exec("INSERT INTO libraries (id, config_key, name, kind) VALUES (2, 'work', 'Work', '" . LibraryKind::WorkFolder->value . "')");
+        $this->db->exec("INSERT INTO library_paths (library_id, path, media_type, title_depth) VALUES (2, '" . $this->work . "', '" . MediaKind::UNKNOWN_PATH_TYPE . "', 1)");
         $this->buildContainer();
     }
 
@@ -673,7 +703,10 @@ final class LooseFileIdentityTest extends TestCase
             LoggerInterface::class     => $logger,
             RuntimeDatabase::class     => new RuntimeDatabase($logger, $this->root),
             CacheSchema::class         => new CacheSchema($logger),
-            LibraryRegistry::class     => FixedLibraryRegistry::withPaths($paths),
+            LibraryRegistry::class     => FixedLibraryRegistry::of([
+                new Library('library', 'Library', '', $paths),
+                new Library('work', 'Work', '', [new LibraryPath($this->work, MediaKind::UNKNOWN_PATH_TYPE, 1, null, false)], LibraryKind::WorkFolder),
+            ]),
             ConnectionRegistry::class  => StubConnectionRegistry::empty(),
         ]);
         $builder->addDefinitions($this->overrides);
@@ -844,6 +877,26 @@ final class LooseFileIdentityTest extends TestCase
         }
 
         return $titles;
+    }
+
+    private function itemOf(string $relative): int
+    {
+        return $this->itemsByPath()[$relative] ?? 0;
+    }
+
+    /** The video line that the line of the file at `$relative` names, or null where it names none. */
+    private function videoLineNamedBy(string $relative): ?int
+    {
+        self::assertNotNull($this->db);
+        $statement = $this->db->prepare('SELECT i.video_item_id FROM media_files f JOIN media_items i ON i.id = f.media_item_id WHERE f.deleted_at IS NULL AND f.file_path = :path');
+        self::assertNotFalse($statement);
+        $statement->bindValue(':path', $this->root . '/' . $relative, SQLITE3_TEXT);
+        $rows = $statement->execute();
+        self::assertNotFalse($rows);
+        $row = $rows->fetchArray(SQLITE3_ASSOC);
+        self::assertIsArray($row, 'The file ' . $relative . ' is listed.');
+
+        return RowCast::nullableInt($row['video_item_id']);
     }
 
     private function relative(string $path): string

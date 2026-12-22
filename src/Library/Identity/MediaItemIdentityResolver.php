@@ -711,7 +711,8 @@ class MediaItemIdentityResolver
     }
 
     /**
-     * The line of the video a companion of a series or a film belongs to by its name, or of the song a
+     * The line of the video a companion of a series, a film, or a file of a path with no kind, as a work
+     * folder's, belongs to by its name, or of the song a
      * lyrics file of an album belongs to by its name, or null where no one such video or song is
      * found, so the caller goes by the numbers in its name. A lyrics file is matched by its name alone,
      * because a song's file name and its tags number the track in many ways. Each copy of an episode
@@ -730,7 +731,9 @@ class MediaItemIdentityResolver
     {
         $lyrics = $mediaKind === MediaKind::Music
             && FileTypeService::getCategory(pathinfo($filePath, PATHINFO_EXTENSION)) === FileTypeService::CATEGORY_SUBTITLE;
-        if ($filePath === '' || ($mediaKind !== MediaKind::Series && $mediaKind !== MediaKind::Movie && !$lyrics)) {
+        // A path with no kind, as a work folder or an Other path, pairs a side file with its video by
+        // its name alone, because no number in a name means an episode there.
+        if ($filePath === '' || ($mediaKind === MediaKind::Music && !$lyrics)) {
             return null;
         }
         if ($lyrics) {

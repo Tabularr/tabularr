@@ -13,9 +13,14 @@ use App\Core\Utils\PathNormalizer;
  * upgrades an episode under a new name.
  *
  * A scan reads each piece of its folders before it writes their new files, so the paths of its live
- * rows that the walk did not find are known first, and the scan adds them here. Every other line holds
- * a live file while `media_item_live_files` counts one, so a new file of a place whose every line holds
- * a live file the walk read gets a line of its own without asking the disk about those files.
+ * rows that the walk did not find are known first, and the scan adds them here, but for the rows it
+ * keeps without asking the disk, beneath a folder the walk could not open, a linked folder whose target
+ * is gone, and a share that is away or silent. A path here is a file the walk did not list, which is
+ * not always a file that is gone, because a row outside the libraries or in a work folder is in the
+ * scope of a scan of every library too, so lineOf asks the disk about the paths here of a line it would
+ * give a new file. Every other line holds a live file while `media_item_live_files` counts one, so a
+ * new file of a place whose every line holds a live file the walk read gets a line of its own without
+ * asking the disk about those files.
  *
  * A live file the walk has not read can still be gone, because a later piece of the scan reaches it, or
  * because a scan narrowed to some folders never does. So the scan writes a new file of a title whose
@@ -126,16 +131,21 @@ final class PathsGoneFromTheDisk
     }
 
     /**
-     * Adds paths of live rows the scan's walk did not find.
+     * Adds paths of live rows the scan's walk did not find, but for those beneath `$keptBeneath`,
+     * the folders whose rows the scan keeps without asking the disk.
      *
      * @param iterable<string> $paths
+     * @param list<string> $keptBeneath
      */
-    public function add(iterable $paths): void
+    public function add(iterable $paths, array $keptBeneath = []): void
     {
         if ($this->paths === null) {
             return;
         }
         foreach ($paths as $path) {
+            if (array_any($keptBeneath, static fn(string $folder): bool => PathNormalizer::isAncestorOrEqualOnDisk($folder, $path))) {
+                continue;
+            }
             if (!isset($this->paths[$path])) {
                 $this->paths[$path] = true;
                 $this->order[] = $path;

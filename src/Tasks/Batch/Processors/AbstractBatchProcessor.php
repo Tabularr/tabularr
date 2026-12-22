@@ -33,6 +33,7 @@ use App\Library\TitleTags\TitleTagProtection;
 use App\Library\TitleTags\TitleTagRunEffect;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\ProvidesCommonServices;
+use App\Tasks\Batch\Contracts\KeepsItsOwnUndoListInterface;
 use App\Tasks\Batch\Contracts\ProcessorInterface;
 use App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface;
 use App\Tasks\Batch\Contracts\RelocatesSourcesInterface;
@@ -107,6 +108,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     /** @var array<string, list<array{string, string, string}>> The old and the new path of each sidecar whose move {@see writeMovesForUndo()} wrote down before its video moved, with the video's new path, by the video's normalized old path. */
     private array $writtenSidecars = [];
 
+    /** Whether the batch in work wrote its moves down ahead itself, see {@see writeMovesAheadOfBatch()}, so its end takes out the moves it did not make. */
+    private bool $batchWroteAhead = false;
+
     /** The run's results, which {@see settleMovesAhead()} takes the moves its files did not make out of between two batches. */
     private ?TaskResultRecorder $aheadRecorder = null;
 
@@ -165,9 +169,11 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
         $itemCount = count($batch->getTaskRunFiles());
         $this->logger->debug('processBatch: starting batch with ' . $itemCount . ' items', LogCategory::forClass(self::class));
 
+        $this->writeAskedConnectionsOfRun();
         $this->beforeBatch($batch);
         if (!$batch->shouldContinueBatch()) {
             $this->logger->debug('processBatch: batch stopped after beforeBatch', LogCategory::forClass(self::class));
+            $this->settleBatchAhead();
             return;
         }
 
@@ -412,8 +418,37 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
             $this->processItemCleanup($taskRunFile);
         }
 
+        $this->settleBatchAhead();
         $this->afterBatch($batch);
         $this->currentBatch = null;
+    }
+
+    /**
+     * Writes down the moves of the batch's files before the first of them moves, for a task whose plan of its
+     * renames is made for each batch, as Rename Files in Media Manager makes it from what Sonarr or Radarr
+     * suggests for a title, through {@see writeMovesAhead()} and the task's own {@see movesAheadOf()}. A task
+     * whose run has its plan from its start takes {@see \App\Tasks\Batch\Contracts\WritesMovesAheadInterface}
+     * instead, whose batches the batch processor writes down. The moves the batch's files did not make leave
+     * the list when the batch ends.
+     */
+    protected function writeMovesAheadOfBatch(BatchContext $batch): void
+    {
+        $recorder = $this->getResultRecorder();
+        if ($recorder === null || $this instanceof \App\Tasks\Batch\Contracts\WritesMovesAheadInterface) {
+            return;
+        }
+        $this->writeMovesAhead(array_values(array_map(static fn(TaskRunFile $file): string => $file->getRealPath(), $batch->getTaskRunFiles())), $recorder)
+            ->log($this->resultHandler, __METHOD__);
+        $this->batchWroteAhead = true;
+    }
+
+    /** Takes out of the list each move {@see writeMovesAheadOfBatch()} wrote down that its file did not make. */
+    private function settleBatchAhead(): void
+    {
+        if ($this->batchWroteAhead) {
+            $this->batchWroteAhead = false;
+            $this->settleMovesAhead();
+        }
     }
 
     /**
@@ -574,6 +609,20 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
     }
 
     /**
+     * Whether {@see writeMovesForUndo()} wrote this sidecar's move down with the move of the video at
+     * `$videoPath` in the step that runs now, so the task does not write it a second time.
+     */
+    protected function isSidecarWrittenDown(string $videoPath, SidecarMove $move): bool
+    {
+        $pair = [PathNormalizer::normalize($move->oldPath), PathNormalizer::normalize($move->newPath)];
+
+        return array_any(
+            $this->writtenSidecars[PathNormalizer::normalize($videoPath)] ?? [],
+            static fn(array $written): bool => [PathNormalizer::normalize($written[0]), PathNormalizer::normalize($written[1])] === $pair,
+        );
+    }
+
+    /**
      * Gives the sidecar moves of `$moved` that {@see writeMovesForUndo()} did not write down before the video
      * at `$videoPath` moved, and takes each one it wrote down that was not made out of the list again.
      *
@@ -682,6 +731,20 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
      * @param list<array{string, string}> $moves
      */
     protected function announceMovesAhead(array $moves): void {}
+
+    /**
+     * Writes down whether the run asks connections to rescan before the first file of a task that writes its
+     * list for Undo itself, {@see KeepsItsOwnUndoListInterface}, because a run that took the choice from its
+     * option tiers stores it nowhere else, and such a task writes no move through {@see writeMovesForUndo()},
+     * which writes it with the first move of every other task. A dry run moves nothing and writes nothing.
+     */
+    private function writeAskedConnectionsOfRun(): void
+    {
+        $recorder = $this->getResultRecorder();
+        if ($this instanceof KeepsItsOwnUndoListInterface && $recorder !== null && !$this->runOptions->isDryRun()) {
+            $this->writeAskedConnections($recorder);
+        }
+    }
 
     /** Writes down once for each run whether it asks connections to rescan, which its Undo then does too. */
     private function writeAskedConnections(TaskResultRecorder $recorder): void
