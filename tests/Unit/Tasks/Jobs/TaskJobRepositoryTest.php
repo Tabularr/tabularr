@@ -149,7 +149,8 @@ final class TaskJobRepositoryTest extends TestCase
         self::assertSame(['mode' => 'move', 'renumbers' => true], $listed[2]);
         self::assertSame([], $listed[3]);
         self::assertSame([], $listed[4]);
-        self::assertSame($plan, self::assertSucceeded($this->repo->getById(2))->plan());
+        // The entries are rows of their own, so the plan read whole holds them after its other keys.
+        self::assertEquals($plan, self::assertSucceeded($this->repo->getById(2))->plan());
     }
 
     /**
