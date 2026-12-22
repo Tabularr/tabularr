@@ -714,6 +714,12 @@ All notable changes to this project are documented here. The format follows
   language. Such a task now skips the file with "A MOV file cannot hold the language code "fil".
   Convert this video to MKV first", and Edit Tracks makes an MKV, which keeps the language, while
   Convert Unsupported Videos to MKV is on.
+- **Tasks — A task's row in the Task Monitor says only what is news.** Check Keyframe Gaps and Check
+  Browser Stream Skips no longer repeat their limit, which the row's own line says, or count the
+  video's keyframes; Find Audio Start Offsets and Find Video Start Offsets no longer repeat the
+  minimum; Upload Files and Upload Subtitles say "Uploaded" without the file name the row already
+  shows; and Rebuild Frame Count Metadata, Cover Burned-in Subtitles, and Remove Empty Title Folders
+  leave out a plain count or a line their summary already says.
 - **Tasks — Only Edit Tracks puts the sentence about Convert Unsupported Videos to MKV in a run's
   log.** Mark Commentary Tracks and Set Languages of Undetermined Audio Tracks, which have no such
   option, say why they skip a file in their own words, and the sentence that names the option goes
