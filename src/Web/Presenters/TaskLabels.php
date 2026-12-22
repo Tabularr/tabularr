@@ -11,7 +11,7 @@ use App\Tasks\Execution\Models\TaskEffect;
 /**
  * The labels beside a task's name in Run Task, as text, a badge tone and a tooltip.
  *
- * The effect comes first, then Removes Tracks, Removes Files, Lossy, Experimental, Deprecated, Script, and
+ * The effect comes first, then Removes Tracks or Replaces Tracks, Removes Files, Lossy, Experimental, Deprecated, Script, and
  * Detailed MediaInfo where they apply, then the name of each connected service the task works through, with a dot in that service's
  * color. The browser draws the list as it comes and words none of it. See docs/TASK_ENGINE.md "Task labels".
  */
@@ -25,6 +25,9 @@ final class TaskLabels
     public const string REMOVES_TRACKS = 'Removes Tracks';
 
     public const string REMOVES_TRACKS_TITLE = 'Removes tracks from the video and keeps the original video in the trash.';
+
+    /** The label of a task whose run puts new tracks or files in the place of the tracks it takes out. */
+    public const string REPLACES_TRACKS = 'Replaces Tracks';
 
     /** The label of a task whose run can take files out of the library with nothing in their place. */
     public const string REMOVES_FILES = 'Removes Files';
@@ -55,7 +58,10 @@ final class TaskLabels
         }
         // Each sits beside the effect in the danger tone, because what it names cannot be read
         // from the effect alone and is the riskiest thing a run does.
-        if ($definition->removesTracks()) {
+        $replacement = $definition->tracksReplacedWith();
+        if ($replacement !== null) {
+            $labels[] = self::label(self::REPLACES_TRACKS, BadgeTone::Danger, $replacement->description());
+        } elseif ($definition->removesTracks()) {
             $labels[] = self::label(self::REMOVES_TRACKS, BadgeTone::Danger, self::REMOVES_TRACKS_TITLE);
         }
         if ($definition->takesFilesOut()) {

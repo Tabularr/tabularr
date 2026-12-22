@@ -35,6 +35,7 @@ use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\TaskModel;
 use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\Facts\LiveFileQuery;
@@ -104,6 +105,7 @@ use App\Tools\Provisioning\OcrModels;
     ],
     models          : [TaskModel::TesseractEnglish],
     removesTracks   : true,
+    replacesTracksWith: TrackReplacement::ImageBasedWithSrtFiles,
     searchTerms     : ['OCR', 'Tesseract', 'SUP', 'bitmap'],
     // Every file waits for the same reason, that Tesseract can misread a cue.
     reviewReasonForEveryFile: true,

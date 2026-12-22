@@ -113,9 +113,11 @@ All notable changes to this project are documented here. The format follows
   track in the place of the image-based track it was read from, in the copy of the video that waits
   in Staged Files. A task named Convert leaves no original behind, and a task named Add keeps it.
 
-- **Tasks — Run Task labels a task that removes tracks or files in red.** Removes Tracks sits beside
-  the effect of a task whose run can leave a video without some of its tracks, such as Remove
-  Subtitle Tracks, Edit Tracks, and the Convert tasks, and Removes Files beside that of a task whose
+- **Tasks — Run Task labels a task that removes or replaces tracks, or removes files, in red.**
+  Removes Tracks sits beside the effect of a task whose run can leave a video without some of its
+  tracks, such as Remove Subtitle Tracks and Edit Tracks, Replaces Tracks beside that of a Convert
+  task that puts SRT tracks or SRT files in the place of the subtitle tracks it takes out, and
+  Removes Files beside that of a task whose
   run can take files out of the library with nothing in their place, such as Move to Trash, Join
   Video Parts, and Convert to MKV. Each tooltip says what happens. The Irreversible label is red now
   too.

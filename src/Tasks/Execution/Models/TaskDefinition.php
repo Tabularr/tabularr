@@ -15,6 +15,7 @@ use App\Tasks\Contracts\Schedulable;
 use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\TaskModel;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Contracts\ExecutableTask;
 use App\Tasks\Execution\TaskCategories;
@@ -118,6 +119,7 @@ class TaskDefinition
      * @param bool $takesFilesOut Whether a run can take files or folders out of the library beyond what removesFiles says and put nothing in their place under their names.
      * @param list<string> $searchTerms The words a person may search for the task by that its name and description do not hold.
      * @param bool $reviewReasonForEveryFile Whether the reason a run gives for holding a file for a look is the same for every file.
+     * @param TrackReplacement|null $replacesTracksWith What the task puts in the place of the tracks it removes, or null for nothing.
      */
     public function __construct(
         private readonly string $key,
@@ -207,6 +209,7 @@ class TaskDefinition
         /** @var list<string> */
         private readonly array $searchTerms = [],
         private readonly bool $reviewReasonForEveryFile = false,
+        private readonly ?TrackReplacement $replacesTracksWith = null,
     ) {
         $this->requiredTools = array_values(array_filter(
             $requiredTools,
@@ -447,10 +450,19 @@ class TaskDefinition
         return $this->removesFiles || $this->takesFilesOut;
     }
 
-    /** Whether a run can leave a video without some of the tracks it had. Run Task labels such a task Removes Tracks. */
+    /**
+     * Whether a run can leave a video without some of the tracks it had. Run Task labels such a task
+     * Removes Tracks, or Replaces Tracks when it puts something in their place.
+     */
     public function removesTracks(): bool
     {
         return $this->removesTracks;
+    }
+
+    /** What the task puts in the place of the tracks it removes, or null when nothing takes their place. */
+    public function tracksReplacedWith(): ?TrackReplacement
+    {
+        return $this->removesTracks ? $this->replacesTracksWith : null;
     }
 
     /**

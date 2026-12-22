@@ -39,6 +39,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
@@ -109,6 +110,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         'An ASS track the converter cannot read' => [ExternalTool::Ffmpeg],
     ],
     removesTracks: true,
+    replacesTracksWith: TrackReplacement::AssWithSrtTracks,
 )]
 class ConvertAssToSrt extends AbstractBatchProcessor
 {

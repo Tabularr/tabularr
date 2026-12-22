@@ -84,11 +84,12 @@ The first label beside a task's name says what it does to your files. Every task
 | Modifies | Changes the files it is given, and keeps a way back: the original in the [trash](trash.md), an undo, or a restore in [File History](file-history.md) |
 | Irreversible | Changes each file in place, keeps no copy of the original, and has no undo |
 
-Irreversible is red, and so are the two labels that can follow the first one, because they name the riskiest things a run does.
+Irreversible is red, and so are the labels that can follow the first one, because they name the riskiest things a run does.
 
 | Label | Means |
 |---|---|
 | Removes Tracks | A run can leave a video without some of the tracks it had, such as an audio or a subtitle track, and keeps the original video in the trash |
+| Replaces Tracks | A run takes subtitle tracks out of the video and puts SRT tracks or SRT files in their place, as the Convert tasks that make SRT do, and keeps the original video in the trash |
 | Removes Files | A run can take files or folders out of the library and put nothing in their place under their names, such as the parts a join puts together or the original a conversion to MKV replaces |
 
 A few tasks have another label after these.

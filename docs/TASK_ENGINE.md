@@ -2575,6 +2575,13 @@ none. A system task that Run Task does not offer shows no labels and has none.
   in the trash. A track removal declares it, and so do Edit Tracks, the Convert tasks that put an
   SRT track in the place of the track they read or remove the image-based tracks their SRT files
   were read from, and Convert to MP4, whose Drop Tracks leaves out a subtitle MP4 cannot hold.
+- `replacesTracksWith` names what a task that declares `removesTracks` puts in the place of the
+  tracks it takes out, a `TrackReplacement` case such as SRT tracks where ASS tracks were or SRT
+  files beside the video where image-based tracks were. Such a task shows Replaces Tracks, in the
+  same danger tone and place, instead of Removes Tracks, and the case's tooltip says what the run
+  takes out, what it puts in their place, and that the original video stays in the trash. The four
+  Convert tasks that make SRT declare it, and the track removals, Edit Tracks, and Convert to MP4
+  do not, because nothing takes the place of what they remove.
   Remove Dolby Vision Layer and Convert Dolby Vision Profile 7 to 8.1 do not, because the layer
   they drop is part of the video track, which stays.
 - `removesFiles` and `takesFilesOut` mark a task whose run can take a file or a folder out of the

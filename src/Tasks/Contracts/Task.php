@@ -409,5 +409,10 @@ class Task
         // times. Staged Files shows such a reason as the tooltip of the file's Needs a look chip,
         // and a reason about the file as a line under its row. See docs/TASK_ENGINE.md "Staged output".
         public readonly bool               $reviewReasonForEveryFile = false,
+        // replacesTracksWith: what a task that declares removesTracks puts in the place of the tracks
+        // it takes out, as a conversion to SRT puts SRT tracks or SRT files where its subtitle tracks
+        // were. Run Task labels such a task Replaces Tracks, with the case's own tooltip, rather than
+        // Removes Tracks. Null, the default, means the tracks go with nothing in their place.
+        public readonly ?TrackReplacement  $replacesTracksWith = null,
     ) {}
 }

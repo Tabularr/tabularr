@@ -10494,9 +10494,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes Tracks",
+                    "text": "Replaces Tracks",
                     "tone": "danger",
-                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                    "title": "Takes the VTT subtitle tracks it converts out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -11833,9 +11833,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes Tracks",
+                    "text": "Replaces Tracks",
                     "tone": "danger",
-                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                    "title": "Takes the ASS subtitle tracks it converts out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
                 }
             ],
             "scope": "user",
@@ -23847,9 +23847,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes Tracks",
+                    "text": "Replaces Tracks",
                     "tone": "danger",
-                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                    "title": "Takes the image-based subtitle tracks it reads out of the video, puts SRT files beside the video in their place, and keeps the original video in the trash."
                 }
             ],
             "search_terms": [
@@ -27532,9 +27532,9 @@
                     "title": "Changes the files it is given and keeps a way back, the original in the trash, an undo, or a restore in File History."
                 },
                 {
-                    "text": "Removes Tracks",
+                    "text": "Replaces Tracks",
                     "tone": "danger",
-                    "title": "Removes tracks from the video and keeps the original video in the trash."
+                    "title": "Takes the image-based subtitle tracks it reads out of the video, puts SRT tracks in their place, and keeps the original video in the trash."
                 }
             ],
             "search_terms": [

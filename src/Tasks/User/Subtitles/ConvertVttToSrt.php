@@ -39,6 +39,7 @@ use App\Tasks\Contracts\StagedAdjustment;
 use App\Tasks\Contracts\StagedAdjustmentKind;
 use App\Tasks\Contracts\Task;
 use App\Tasks\Contracts\ToolFiles;
+use App\Tasks\Contracts\TrackReplacement;
 use App\Tasks\Contracts\Triggerable;
 use App\Tasks\Execution\Models\SubtitleCleaningTaskOption;
 use App\Tasks\Execution\TaskRunOptions;
@@ -102,6 +103,7 @@ use App\Tasks\TrackSelection\TrackTaskOption;
         ToolFiles::WEBVTT_IN_MKV => [ExternalTool::Ffmpeg],
     ],
     removesTracks: true,
+    replacesTracksWith: TrackReplacement::VttWithSrtTracks,
 )]
 class ConvertVttToSrt extends AbstractBatchProcessor
 {
