@@ -371,7 +371,12 @@ describe("a decode failure names what the browser was asked", () => {
     it("writes the codecs shaka tried, each type it asked about, and each answer, once for each failure", async () => {
         const scope = browser(['audio/mp4; codecs="mp4a.40.2"']);
         recordTypeQuestions(scope);
+        const recording = scope.MediaSource.isTypeSupported;
+        const recordingInfo = scope.navigator.mediaCapabilities.decodingInfo;
         recordTypeQuestions(scope);
+        // Each player that mounts asks for the recording, and the browser's calls are wrapped once for the page.
+        expect(scope.MediaSource.isTypeSupported).toBe(recording);
+        expect(scope.navigator.mediaCapabilities.decodingInfo).toBe(recordingInfo);
         expect(scope.MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.90"')).toBe(false);
         expect(scope.MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.40.2"')).toBe(true);
         await scope.navigator.mediaCapabilities.decodingInfo({
@@ -820,6 +825,40 @@ describe("mountVideoPlayer()", () => {
     });
 
     /** The server ends a conversion on Windows when a task replaces its video, and answers 409 from then on. */
+    it("writes what the browser was asked once when the video element fails to decode while it plays", async () => {
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+        const failure = {severity: 2, category: 3, code: 3016, data: [3]};
+
+        players[0].listeners.error({detail: failure});
+        players[0].listeners.error({detail: failure});
+
+        expect(warn.mock.calls.filter(([line]) => String(line).includes("shaka error 3016"))).toHaveLength(1);
+        mounted.destroy();
+    });
+
+    it("writes what the browser was asked when a stream started again does not decode", async () => {
+        vi.useFakeTimers();
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+        const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
+        await mounted.ready;
+        mounted.video.dispatchEvent(new Event("loadeddata"));
+        Object.defineProperty(mounted.video, "paused", {configurable: true, get: () => false});
+        Object.defineProperty(mounted.video, "buffered", {configurable: true, value: {length: 1, start: () => 0, end: () => 20}});
+        mounted.video.currentTime = 19.9;
+        const refusal = Object.assign(new Error("Shaka Error 4032"), {code: 4032, severity: 2, category: 4, data: []});
+        players[0].load = () => Promise.reject(refusal);
+
+        players[0].listeners.error({detail: {severity: 2, category: 1, code: 1001, data: ["/seg_00005.ts", 409]}});
+        // The load is tried three times, 400 ms apart, before the failure reaches the player.
+        await vi.advanceTimersByTimeAsync(3000);
+        vi.useRealTimers();
+
+        expect(warn.mock.calls.filter(([line]) => String(line).includes("shaka error 4032"))).toHaveLength(1);
+        mounted.destroy();
+    });
+
     it("starts an ended conversion again once the video played what it holds, and not while it is paused", async () => {
         vi.useFakeTimers();
         const mounted = mountVideoPlayer(newHost(), {mediaFileId: 7, serveUrl: "/serve", canDirectPlay: false});
@@ -855,7 +894,7 @@ describe("mountVideoPlayer()", () => {
         const refusal = Object.assign(new Error("Shaka Error 4032"), {code: 4032, severity: 2, category: 4, data: []});
         // The player asks the browser as shaka does once it reads the stream, and the load then fails.
         globalThis.shaka.Player.prototype.load = function () {
-            MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L93.90"');
+            MediaSource.isTypeSupported('video/mp4; codecs="hvc1.2.4.L120.90"');
             return Promise.reject(refusal);
         };
         const host = newHost();
@@ -866,7 +905,7 @@ describe("mountVideoPlayer()", () => {
         const reports = warn.mock.calls.filter(([line]) => String(line).includes("shaka error 4032"));
         expect(reports).toHaveLength(1);
         expect(reports[0][1].questions).toEqual(expect.arrayContaining([
-            {asked: "MediaSource.isTypeSupported()", types: ['video/mp4; codecs="hvc1.1.6.L93.90"'], answer: false},
+            {asked: "MediaSource.isTypeSupported()", types: ['video/mp4; codecs="hvc1.2.4.L120.90"'], answer: false},
         ]));
         expect(host.textContent).toContain("This browser cannot decode the video in this file.");
         mounted.destroy();
