@@ -151,6 +151,52 @@ final class StoppedRunListsTest extends LibraryMutationDatabaseTest
         self::assertSame([$new => 12], $this->liveRows());
     }
 
+    /** @return iterable<string, array{string}> The two steps of 872's case-only rename on a share that tells no letter case apart where a stop left a file at its temporary name. */
+    public static function caseRenameStops(): iterable
+    {
+        yield 'step 15, the video at its temporary name and its subtitle at its old name' => ['video'];
+        yield 'step 17, the video at its new name and its subtitle at its temporary name' => ['subtitle'];
+    }
+
+    /**
+     * On a share that tells no letter case apart, a case-only rename goes through a temporary name in the
+     * same folder, and a run stopped between the two renames leaves the file under that name, with the
+     * library listing it by the old one. Finish Stopped Renames gives the file the new name the run's list
+     * gives it, the subtitle follows the video, and the library lists both by their new names.
+     */
+    #[DataProvider('caseRenameStops')]
+    public function testACaseOnlyRenameStoppedAtItsTemporaryNameGetsItsNewName(string $stoppedAt): void
+    {
+        $old = $this->folder . '/Case Clip (2020)';
+        $new = $this->folder . '/CASE CLIP (2020)';
+        $this->seedFile($old . '.mkv', 'case clip', 12);
+        $this->seedFile($old . '.en.srt', 'case clip subtitle', 12);
+        $this->runStarts(\App\Tasks\User\Manage\RenameFiles::class, [
+            ['old_path' => $old . '.en.srt', 'new_path' => $new . '.en.srt', RenameMoveList::SIDECAR_OF_KEY => $new . '.mkv'],
+            ['old_path' => $old . '.mkv', 'new_path' => $new . '.mkv'],
+        ]);
+        $owed = OwedSidecarMovesFactory::repository();
+        self::assertTrue($owed->write($old . '.mkv', $new . '.mkv', [new SidecarMove($old . '.en.srt', $new . '.en.srt')], new ProcessIdentity(0, ''), self::MTIME)->isSuccess());
+        if ($stoppedAt === 'video') {
+            rename($old . '.mkv', $new . '.mkv.89ee22b9.case-rename-in-progress');
+        } else {
+            rename($old . '.mkv', $new . '.mkv');
+            rename($old . '.en.srt', $new . '.en.srt.515c6f8f.case-rename-in-progress');
+        }
+        $this->killed();
+        $results = self::createStub(TaskResultRepository::class);
+        $results->method('findGroupValues')->willReturnCallback(fn(int $jobId, string $group): Result => Result::successWithArray($jobId === self::JOB && $group === RenameMoveList::GROUP_KEY ? $this->list : []));
+        $results->method('groupListItemsStartingWith')->willReturn(Result::successWithArray([]));
+        $libraryRows = $this->libraryRows();
+
+        self::stoppedRenames($owed, results: $results, libraryRows: $libraryRows, runLists: $this->runLists($results, $libraryRows))->finish(7, dueOnly: true);
+
+        $names = array_values(array_diff(scandir($this->folder) ?: [], ['.', '..']));
+        sort($names);
+        self::assertSame(['CASE CLIP (2020).en.srt', 'CASE CLIP (2020).mkv'], $names, 'each file has its new name, and no temporary name is left');
+        self::assertSame([$new . '.en.srt' => 12, $new . '.mkv' => 12], $this->liveRows());
+    }
+
     /** @return iterable<string, array{class-string, bool}> Each task that renames a title folder, and whether it renames the files in it first. */
     public static function tasksThatRenameTitleFolders(): iterable
     {
@@ -431,6 +477,7 @@ final class StoppedRunListsTest extends LibraryMutationDatabaseTest
             $this->titleFolderRows($logger),
             new ResultHandler($logger),
             $logger,
+            FileTransferFactory::sameDevice(),
         );
     }
 

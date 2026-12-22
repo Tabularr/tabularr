@@ -9,7 +9,9 @@ namespace App\MediaProcessing\Subtitles\Extraction\Matroska;
  *
  * `$id` is mkvmerge's id of the track, its place among the track entries counted from 0, which
  * `mkvextract tracks` takes. `$encodingProblem` says why the read cannot undo the track's content
- * encoding, and is empty for a track it can undo or that has none.
+ * encoding, and is empty for a track it can undo or that has none. `$language` and `$languageIetf`
+ * hold the Language and LanguageIETF elements as mkvextract reads them, up to a NUL byte, null where
+ * the track has no such element, and false where bytes other than NUL follow a NUL byte.
  */
 final readonly class MatroskaSubtitleTrack
 {
@@ -32,5 +34,7 @@ final readonly class MatroskaSubtitleTrack
         public int $compression,
         public string $strippedHeader,
         public string $encodingProblem,
+        public string|false|null $language = null,
+        public string|false|null $languageIetf = null,
     ) {}
 }

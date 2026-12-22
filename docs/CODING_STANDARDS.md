@@ -3509,9 +3509,10 @@ start and one of each block, where all of these hold for every asked track: the 
 blocks as the track's `NUMBER_OF_FRAMES` statistics tag counts, each place holds a SimpleBlock or a
 BlockGroup of that track with one frame, the content encoding is none, zlib, or header stripping on
 the blocks alone, and the codec is one it writes byte for byte as mkvextract writes it, which are
-PGS, SubRip, SSA, and ASS. A text track on Windows, where mkvextract ends its lines differently,
-another codec, another container, and a clock that starts far from 0 are read by the tool that read
-them before, over the whole file, so a caller never knows which way ran. Each read logs which way ran
+PGS, VobSub, SubRip, SSA, and ASS, each with the line ends mkvextract's `puts()` writes on the
+platform and in the environment Tabularr runs it with. A VobSub track whose language or `.idx`
+header it cannot write as mkvextract does, another codec, another container, and a clock that starts
+far from 0 are read by the tool that read them before, over the whole file, so a caller never knows which way ran. Each read logs which way ran
 and why.
 
 - A caller that runs a tool its own way, such as with a limit on what it writes or a stop when a task

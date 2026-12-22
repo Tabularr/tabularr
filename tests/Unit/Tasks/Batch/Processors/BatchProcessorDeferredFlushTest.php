@@ -217,7 +217,7 @@ final class BatchProcessorDeferredFlushTest extends TestCase
 
 /** A task that knows where its files go, and works on none. */
 #[\App\Tasks\Contracts\Task(key: 'fixture-ahead-flush', label: 'Ahead Flush', writesFiles: false, mutatesFiles: false)]
-final class AheadFlushFixtureProcessor extends \App\Tasks\Batch\Processors\AbstractBatchProcessor implements WritesMovesAheadInterface
+final class AheadFlushFixtureProcessor extends \App\Tasks\Batch\Processors\AbstractBatchProcessor implements \App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface, WritesMovesAheadInterface
 {
     public function processItem(\App\MediaProcessing\Pipeline\Models\TaskRunFile $taskRunFile): \App\Core\Models\Result
     {

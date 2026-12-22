@@ -176,6 +176,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame([$new . '.en.srt', $new . '.mkv'], $this->liveFilePaths(), 'the library follows both files');
 
@@ -260,6 +261,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame([$this->folder . '/Cafe_.en_.srt', $this->folder . '/Cafe_.mkv'], $this->liveFilePaths(), 'the library follows both files');
 
@@ -327,6 +329,7 @@ final class UndoAfterAStoppedRenameTest extends TestCase
             self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
             new ResultHandler($this->logger),
             $this->logger,
+            FileTransferFactory::sameDevice(),
         ))->finish(5, dueOnly: true);
         self::assertSame(['Show - S01E01 New.en.srt', 'Show - S01E01 New.mkv'], $this->names(), 'Finish Stopped Renames moves the subtitle beside its video');
 
@@ -336,11 +339,81 @@ final class UndoAfterAStoppedRenameTest extends TestCase
     }
 
     /**
+     * Bulk Rename wrote the renames of a batch of three videos and their subtitles down ahead, renamed the
+     * first video and its subtitle, and its worker was killed as it went to rename the second video. The
+     * Undo of the stopped run, launched from its list as a person launches it, gives the first video and its
+     * subtitle their old names back and leaves the two files the run never renamed where they are.
+     */
+    public function testABulkRenameKilledAfterItsBatchWasWrittenDownAheadIsUndoneWhole(): void
+    {
+        $this->files(['One Old.mkv', 'One Old.en.srt', 'Two Old.mkv', 'Two Old.en.srt', 'Three Old.mkv']);
+        $this->db->exec("UPDATE jobs SET task_key = '" . \Tests\Support\Tasks\TaskKeys::of(RenameFiles::class) . "' WHERE id = " . self::STOPPED_JOB);
+        $this->db->exec("INSERT INTO media_titles (id, title, title_path, created_at, updated_at) VALUES (1, 'Show', '" . \SQLite3::escapeString($this->folder) . "', '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+        foreach (['One Old.mkv' => 10, 'One Old.en.srt' => 10, 'Two Old.mkv' => 11, 'Two Old.en.srt' => 11, 'Three Old.mkv' => 12] as $name => $item) {
+            $this->db->exec("INSERT OR IGNORE INTO media_items (id, media_title_id, created_at, updated_at) VALUES ($item, 1, '2026-01-01 00:00:00', '2026-01-01 00:00:00')");
+            $path = $this->folder . '/' . $name;
+            $this->db->exec(sprintf(
+                "INSERT INTO media_files (media_item_id, file_path, filename, file_extension, file_size, file_mtime, created_at) VALUES (%d, '%s', '%s', '%s', %d, %d, '2026-01-01 00:00:00')",
+                $item,
+                \SQLite3::escapeString($path),
+                \SQLite3::escapeString($name),
+                pathinfo($name, PATHINFO_EXTENSION),
+                filesize($path),
+                filemtime($path),
+            ));
+        }
+        $runs = \Tests\Support\Library\OwedRenameRunsFactory::over($this->library);
+        self::assertTrue($runs->write(self::STOPPED_JOB, new ProcessIdentity(0, ''), 1_800_000_000)->isSuccess());
+        $plan = ['version' => 1, 'mode' => 'explicit', 'preserve_subtitle_tags' => false, 'rename_sidecars' => true, 'entries' => []];
+        foreach (['One', 'Two', 'Three'] as $id => $name) {
+            $plan['entries'][] = ['media_file_id' => $id + 1, 'path' => $this->folder . '/' . $name . ' Old.mkv', 'new_name' => $name . ' New.mkv'];
+        }
+        $two = $this->folder . '/Two Old.mkv';
+        $this->dying = FileTransferFactory::beforeEachMove(static function (string $from) use ($two): void {
+            if ($from === $two) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a worker that is killed here)
+                throw new \RuntimeException('The worker was killed.');
+            }
+        });
+
+        try {
+            $this->runTheRename($plan, ahead: true);
+            // @phpstan-ignore catch.swallowedException (the throw is the kill under test, and the list is what it checks)
+        } catch (\RuntimeException) {
+            // Whether the batch ends the run or only the file, nothing after the kill runs.
+        }
+        $this->dying = null;
+        self::assertSame(['One New.en.srt', 'One New.mkv', 'Three Old.mkv', 'Two Old.en.srt', 'Two Old.mkv'], $this->names(), 'the run renamed the first video and its subtitle before it was killed');
+        $listed = $this->results->findGroupValues(self::STOPPED_JOB, RenameMoveList::GROUP_KEY);
+        self::assertTrue($listed->isSuccess());
+        self::assertContains($this->folder . '/Three Old.mkv', array_column(RenameMoveList::fromGroupValues($listed->getValue()), 'old_path'), 'the list holds the renames written ahead that no step reached');
+
+        $libraryRows = $this->stoppedMoveLibraryRows($this->library, $this->logger, $this->folder);
+        self::stoppedRenames($this->owed, results: $this->results, libraryRows: $libraryRows, logger: $this->logger, runLists: new StoppedRunLists(
+            $runs,
+            $this->results,
+            $libraryRows,
+            $this->runRecord(),
+            self::stoppedFolders(),
+            $this->sidecarFiles(),
+            self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class),
+            new ResultHandler($this->logger),
+            $this->logger,
+            FileTransferFactory::sameDevice(),
+        ))->finish(5, dueOnly: true);
+        self::assertSame(['One New.en.srt', 'One New.mkv', 'Three Old.mkv', 'Two Old.en.srt', 'Two Old.mkv'], $this->names(), 'Finish Stopped Renames moves no file the run never renamed');
+
+        $this->runTheUndo($this->launchedUndo($libraryRows));
+
+        self::assertSame(['One Old.en.srt', 'One Old.mkv', 'Three Old.mkv', 'Two Old.en.srt', 'Two Old.mkv'], $this->names());
+    }
+
+    /**
      * Runs Rename Files with this plan as job 1, the run that is stopped.
      *
      * @param array<string, mixed> $plan
      */
-    private function runTheRename(array $plan): void
+    private function runTheRename(array $plan, bool $ahead = false): void
     {
         $registry = new TaskPlanRegistry();
         $parsed = RenamePlan::fromArray($plan);
@@ -353,8 +426,13 @@ final class UndoAfterAStoppedRenameTest extends TestCase
         }
         $registry->initialize($renamePlan, $entries);
         $batch = new BatchContext(array_map(static fn(string $path): TaskRunFile => new TaskRunFile($path), array_keys($entries)));
-        $batch->setResultRecorder(new TaskResultRecorder($this->results, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), self::STOPPED_JOB));
-        $this->renameFiles($registry)->processBatch($batch);
+        $recorder = new TaskResultRecorder($this->results, self::createStub(TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), self::STOPPED_JOB);
+        $batch->setResultRecorder($recorder);
+        $task = $this->renameFiles($registry);
+        if ($ahead) {
+            self::assertTrue($task->writeMovesAhead(array_keys($entries), $recorder)->isSuccess());
+        }
+        $task->processBatch($batch);
     }
 
     /**

@@ -268,7 +268,7 @@ final class AbstractBatchProcessorWritesMovesAheadTest extends TestCase
 }
 
 #[Task(key: 'fixture-writes-moves-ahead', label: 'Writing Moves Ahead', writesFiles: false, mutatesFiles: false)]
-final class AheadFixtureTask extends AbstractBatchProcessor implements WritesMovesAheadInterface
+final class AheadFixtureTask extends AbstractBatchProcessor implements \App\Tasks\Batch\Contracts\RecordsMovesForUndoInterface, WritesMovesAheadInterface
 {
     public bool $knowsAhead = true;
 

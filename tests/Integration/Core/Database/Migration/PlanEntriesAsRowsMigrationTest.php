@@ -56,6 +56,32 @@ final class PlanEntriesAsRowsMigrationTest extends TestCase
         $db->close();
     }
 
+    /**
+     * A stored plan keeps the bytes of a file name that is not UTF-8 as they are, and its entry's row keys
+     * the file by that path and its folder, so the run finds the entry of the file and moves it there.
+     */
+    public function testAnEntryWhosePathIsNotUtf8IsKeyedByItsPath(): void
+    {
+        $dir = $this->createTemporaryDirectory('plan-entries-as-rows-bytes');
+        $db = new SqliteConnection($dir . '/tabularr.db');
+        $main = self::createStub(MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $logger = self::createStub(LoggerInterface::class);
+        $ddl = new SchemaDdlOperations($main, $logger);
+        (new CurrentSchema($main, $ddl))->create();
+        self::assertTrue($db->exec('DROP TABLE job_plan_entries'));
+        $plan = Json::encodeStored(['version' => 1, 'destination_dir' => '/d', 'entries' => [['path' => "/m/Caf\xE9.mkv", 'new_path' => "/n/Caf\xE9/Caf\xE9.mkv"]]]);
+        self::assertIsString($plan);
+        self::assertTrue($db->exec("INSERT INTO jobs (id, task_key) VALUES (1, '61183c70')"));
+        self::assertTrue($db->exec("INSERT INTO job_inputs (job_id, plan_json) VALUES (1, '" . \SQLite3::escapeString($plan) . "')"));
+
+        self::assertTrue((new V374PlanEntriesAsRows())->apply($db, $ddl, $logger)->isSuccess());
+
+        $row = self::rows($db)[0] ?? [];
+        self::assertSame([\App\Core\Utils\PathNormalizer::onDiskKey("/m/Caf\xE9.mkv"), \App\Core\Utils\PathNormalizer::onDiskKey(dirname("/n/Caf\xE9/Caf\xE9.mkv"))], [$row[2] ?? null, $row[3] ?? null]);
+        $db->close();
+    }
+
     /** @return list<list<mixed>> */
     private static function rows(SqliteConnection $db): array
     {

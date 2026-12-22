@@ -181,7 +181,13 @@ and a run killed in the middle leaves it to the next start, which finds the file
 finds one whose move was written down right before a kill. Rename Files in Media Manager makes its plan
 for each title from what Sonarr or Radarr suggests, so it writes the moves of a title's files down the
 same way at the end of its `beforeBatch()`, through `writeMovesAheadOfBatch()` and its own
-`movesAheadOf()`, and the batch takes the moves it did not make out at its end. The other rename tasks
+`movesAheadOf()`, and the batch takes the moves it did not make out at its end. Rename Files, which Bulk
+Rename and Undo Rename run, writes its list for Undo itself, so it takes `WritesMovesAheadInterface` with
+its own `writeMovesAhead()`: it works the new name of each of the next files out from its plan as the
+file's step does, with the log silenced because the step works it out again, and writes each file's
+sidecars and then its rename into the list with one sync for the files and one for the Sonarr and Radarr
+records. A file of a trade of names, whose trade writes it down, a file whose new name is taken, and a run
+that renumbers episodes, which writes each file's line as it moves, write nothing ahead. The other rename tasks
 find each new name in the file's own step and write each move as it comes: Rename from Template renders
 the name from the file's MediaInfo, which may wait for its Detailed MediaInfo, Rename from MediaInfo reads
 it, Shorten Long Paths for Windows fits it to the names its folder holds then, Replace Special Characters
@@ -639,7 +645,9 @@ files where they were moved and can lose the last commits, and then nothing woul
 folder. `StoppedNameTrades`, which `StoppedSidecarMoves` runs in the same
 pass, reads from the names on the disk how far the trade came: where no file of the ring was
 renamed yet, the one that waits goes back to its name, and otherwise the rest of the ring is
-finished on the disk. The sidecars go with their videos, the library rows follow all at once, the hidden
+finished on the disk. The sidecars go with their videos, and those of a video the finish moves wait in the hidden
+folder, written down in the row, before the video moves, so a finish that is stopped too leaves them to the
+next one rather than at names the sidecars of another video take. The library rows follow all at once, the hidden
 folder is removed, and the run's list for Undo says what happened. Restore Watch History After Renames
 leaves a title alone while a trade of its files is not finished, because no server lists them yet.
 
@@ -1516,8 +1524,8 @@ task says it knows the place of, and the registry is seeded again with the resol
 `processItem()` finds its entry by the file's real path. A task
 with `requiresPlan` cannot launch without one and never appears in the Run Task modal.
 
-A plan class that implements `PlanReadInPagesInterface`, which `MovePlan` does, is read in pages, so a
-move of 200,000 files never holds its plan whole. Its worker is given the plan without its entries, and
+A plan class that implements `PlanReadInPagesInterface`, which `MovePlan` and `CopyPlan` do, is read in
+pages, so a move or a copy of 200,000 files never holds its plan whole. Its worker is given the plan without its entries, and
 `BatchTaskAdapter` seeds `TaskPlanRegistry::initializeInPages()` with a `PlanEntriesInRows`, which reads
 the entries 2,000 at a time in the order of their path. The run's named files are the plan's paths a page
 at a time, each page re-resolved as a whole plan's paths are, and the registry looks up each file's entry
@@ -1527,14 +1535,21 @@ folder, the entries that go into a folder, and every entry a page at a time, and
 plan held whole, as a test or the command line launches one. Move Files works out the folders it moves
 whole, the files it tells Sonarr, Radarr, and the media servers about, the `.plexmatch` it carries, the
 names it fits, and the files it leaves behind from those pages, and writes down only the names it fitted.
-`StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it.
+`StoppedMoveTitles` reads a stopped move's plan the same way, because the background runner asks it. Copy
+Files reads the names it fits from the entries that go into the copy's folder, the files a video never
+takes along from the entries in its folder, and tells the copies it made a page of the plan at a time.
+Rename Files, Import Files, Upload Files, Upload Subtitles, Edit Tracks, the subtitle tasks, and Accept
+Staged Output read their plan whole from the rows until a large plan of one of them is measured.
 
-The dialog of Move Files writes the entries of a move of whole folders a page at a time into
+The dialogs of Move Files and Copy Files write the entries of a move or a copy of whole folders a page at a time into
 `PlanEntryDraft`, a temporary table of its request's own database connection, asks each page whether a
 destination is taken or not answering, asks the draft whether two files go to one path, and launches
 with the plan without its entries, `plan_from_draft`, and its folders as the run's list. `createJob()`
 gives the run the draft's rows in the transaction that inserts it. A retry of such a run copies its rows
-into the draft the same way. The run of the Undo of Move Files writes the entries it reads from the undone
+into the draft the same way, and so does Run for Real of such a dry run. Retry Failed Files, Retry Blocked
+Files, Retry Deferred Files, Read Detailed MediaInfo and Retry, and Run for Real on the files a dry run
+found copy only the rows of the files they run on, picked in SQL by the key of each file's path
+(`PlanEntryDraft::fromRunAt()`), so none of them reads the plan whole. The run of the Undo of Move Files writes the entries it reads from the undone
 run's moves as the run's rows, a page of moves at a time, and its plan holds none.
 [Move Files](../site/content/manual/manage-tasks/move-files.md), [Copy Files](../site/content/manual/manage-tasks/copy-files.md), [Rename Files](../site/content/manual/manage-tasks/rename-files.md), [Import Files](../site/content/manual/manage-tasks/import-files.md), [Upload Files](../site/content/manual/manage-tasks/upload-files.md), [Upload Subtitles](../site/content/manual/subtitle-tasks/upload-subtitles.md), Rename
 Subtitles, and [Accept Staged Output](../site/content/manual/manage-tasks/accept-staged-output.md) require a plan. [Edit Tracks](../site/content/manual/edit-tasks/edit-tracks.md) and the other subtitle tasks

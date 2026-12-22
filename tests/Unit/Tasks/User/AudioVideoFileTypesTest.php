@@ -14,6 +14,7 @@ use App\Tasks\User\Convert\Remux;
 use App\Tasks\User\Fix\RebuildTrackSizeMetadata;
 use App\Tasks\User\Fix\RepairDurationMismatch;
 use App\Tasks\User\Fix\RepairUnreadableContainers;
+use App\Tasks\User\Rename\RenameFromMediaInfo;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -35,6 +36,7 @@ final class AudioVideoFileTypesTest extends TestCase
         yield 'Fix AAC 5.1 Channel Layout would encode a 6-channel .m4a again' => [FixIncompatibleAac::class];
         yield 'Rebuild Track Size Metadata reads an audio file as having no video size' => [RebuildTrackSizeMetadata::class];
         yield 'Remove Audio in Other Languages skips every music file as needing MKV first' => [RemoveNonEnglishAudio::class];
+        yield 'Rename from MediaInfo fails every music file for its unknown resolution' => [RenameFromMediaInfo::class];
     }
 
     /** @param class-string $class */

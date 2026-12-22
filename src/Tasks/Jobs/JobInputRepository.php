@@ -340,7 +340,8 @@ final readonly class JobInputRepository
                 }
                 $close++;
             }
-            $path = Json::decodeValue(substr($text, $open, $close - $open + 1), $error);
+            // A path that is not UTF-8 is stored with its bytes as they are, which only decodeStored() reads.
+            $path = Json::decodeStored(substr($text, $open, $close - $open + 1), $error);
             if (is_string($path) && $path !== '') {
                 $onPath($path);
                 $handed++;

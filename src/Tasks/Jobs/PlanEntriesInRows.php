@@ -70,6 +70,13 @@ final class PlanEntriesInRows implements PlanEntryIndex
             }
             $this->pageFrom = $key;
             $this->pageTo = count($rows) < $this->pageSize || $rows === [] ? null : $rows[count($rows) - 1]['path_key'];
+            // A full page can end among the entries of one path, as a copy of one file to two folders names it
+            // twice, so the page keeps only the paths it holds whole, and a lookup of the last one reads a page
+            // that starts at it.
+            if ($this->pageTo !== null && count($this->page) > 1) {
+                unset($this->page[$this->pageTo]);
+                $this->pageTo = (string) array_key_last($this->page);
+            }
         }
 
         return $this->page[$key] ?? [];

@@ -71,7 +71,7 @@ trait FinishesStoppedRenames
             $logger,
             $updates ?? self::createStub(StoppedMoveUpdates::class),
             ($trades ?? new OwedNameTradesFactory())->stopped($libraryRows, $logger, $presenceOf, $runRecord, $managerRenames, self::stoppedFolders(), $shortenedNames ?? self::createStub(ShortenedFileNameRepository::class), $transfer, $fileRecords),
-            $runLists ?? new StoppedRunLists(OwedRenameRunsFactory::repository(), $results, $libraryRows, $runRecord, self::stoppedFolders(), new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler($logger), FixedLongNameConfig::policy(), $owed), self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class), new ResultHandler($logger), $logger),
+            $runLists ?? new StoppedRunLists(OwedRenameRunsFactory::repository(), $results, $libraryRows, $runRecord, self::stoppedFolders(), new SidecarFiles(FileTransferFactory::sameDevice(), new ResultHandler($logger), FixedLongNameConfig::policy(), $owed), self::createStub(\App\Tasks\User\Rename\MovedTitleFolder::class), new ResultHandler($logger), $logger, $transfer ?? FileTransferFactory::sameDevice()),
             $presenceOf,
             $now === null ? null : static fn(): int => $now,
         );

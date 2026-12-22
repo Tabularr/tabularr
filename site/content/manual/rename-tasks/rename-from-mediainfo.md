@@ -21,7 +21,7 @@ Use it after a conversion, a remux, or a track edit, when a name still says `[x2
 
 Sonarr and Radarr write the codec, the resolution, and the audio into a name when they import a file. When the file changes later, the name does not: an episode converted to HEVC still says `[x264]`, and one whose English dub was removed still says `[EN+JA]`.
 
-The task reads the file's media information and puts the right values into the tags the name already has. This example has *HEVC Filename Label* set to `x265` and the show's folder in *Language-Tag Folders*:
+The task reads the file's media information and puts the right values into the tags the name already has. It reads only video files, through *Required Extensions* `@video`, because its tags describe a video, so a run on a folder passes over the music beside the episodes. This example has *HEVC Filename Label* set to `x265` and the show's folder in *Language-Tag Folders*:
 
 | Before | After |
 |---|---|

@@ -81,7 +81,7 @@ final class PathActionController
         private readonly TitleModalArt $titleArt,
         private readonly SelectionFolderCoverage $folderCoverage,
         private readonly MediaTableService $tableService,
-        /** Where a move of whole folders writes its plan a page at a time, see {@see PathActionPlanBuilder::draftFolderEntries()}. Optional for the tests that build the controller without it, and the container names it. */
+        /** Where a move or a copy of whole folders writes its plan a page at a time, see {@see PathActionPlanBuilder::draftFolderEntries()}. Optional for the tests that build the controller without it, and the container names it. */
         private readonly ?PlanEntryDraft $planDraft = null,
     ) {}
 
@@ -503,47 +503,67 @@ final class PathActionController
             $askConnections ? 'true' : 'false',
         ), LogCategory::forClass(self::class));
 
-        $built = $this->planBuilder->buildOperationEntries(
-            $fileIds,
-            $operationFolders,
-            $destinationPath,
-            $operationMode,
-        )->log($this->resultHandler, __METHOD__);
-        if ($built->isFailure()) {
-            return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+        $plan = [
+            'version' => 1,
+            'destination_dir' => $destinationPath,
+            'ask_connections_to_rescan' => $askConnections,
+        ];
+        // A copy of whole folders writes its entries a page at a time into the draft of this request, and
+        // its run reads them a page at a time, as a move of whole folders does, so a copy of 200,000 files
+        // never holds them all. Its folders are what it works on, so they are the run's list.
+        $inPages = $operationMode !== 'files' && $this->planDraft !== null;
+        if ($inPages) {
+            $drafted = $this->planBuilder->draftFolderEntries($operationFolders, $destinationPath, $this->planDraft)->log($this->resultHandler, __METHOD__);
+            if ($drafted->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($drafted)));
+            }
+            $entryCount = $this->planDraft->count();
+            $collisionMessage = $drafted->getValue();
+            $launchInput = ['plan' => $plan, 'plan_from_draft' => true, 'target_paths' => $operationFolders];
+        } else {
+            $built = $this->planBuilder->buildOperationEntries(
+                $fileIds,
+                $operationFolders,
+                $destinationPath,
+                $operationMode,
+            )->log($this->resultHandler, __METHOD__);
+            if ($built->isFailure()) {
+                return Response::html(InlineStatus::error(ReaderMessage::of($built)));
+            }
+            $entries = $built->getValue();
+            $entryCount = count($entries);
+            $collisionMessage = $entries === [] ? '' : $this->planBuilder->destinationCollisionMessage($entries);
+            $launchInput = ['plan' => $plan + ['entries' => $entries]];
         }
-        $entries = $built->getValue();
 
-        if ($entries === []) {
+        if ($entryCount === 0) {
             $this->logger->notice('copyDialogPost: nothing resolved to copy.', LogCategory::forClass(self::class));
             return $again('The library holds no file of this selection.', $operationMode);
         }
 
-        $collisionMessage = $this->planBuilder->destinationCollisionMessage($entries);
         if ($collisionMessage !== '') {
+            $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
             return $again($collisionMessage, $operationMode);
         }
 
         $launch = $this->taskHandler->launch([
             'task_key'        => $this->taskRegistry->keyFor(CopyFiles::class),
-            'plan'           => [
-                'version' => 1,
-                'destination_dir' => $destinationPath,
-                'ask_connections_to_rescan' => $askConnections,
-                'entries' => $entries,
-            ],
+            ...$launchInput,
             ...($checkFileUse === null ? [] : ['options' => ['check_file_use' => $checkFileUse]]),
             'trigger_source' => 'manual',
         ])->asAnswer()->log($this->resultHandler, __METHOD__);
         if ($launch->isFailureOrNoOp()) {
+            if ($inPages) {
+                $this->planDraft?->discard()->log($this->resultHandler, __METHOD__);
+            }
             return $again(ReaderMessage::of($launch), $operationMode);
         }
 
         $this->pathNavRepository->addRecentPath($destinationPath)->log($this->resultHandler, __METHOD__);
 
-        $this->logger->info('Queued copying of ' . CountFormatter::withNoun(count($entries), 'file', 'files') . '.', LogCategory::forClass(self::class));
+        $this->logger->info('Queued copying of ' . CountFormatter::withNoun($entryCount, 'file', 'files') . '.', LogCategory::forClass(self::class));
 
-        return $this->successResponse('ctx:pathCopied', count($entries), []);
+        return $this->successResponse('ctx:pathCopied', $entryCount, []);
     }
 
     /** GET /partials/ctx-dialog/rename?kind=file&file_id=N  or  ?kind=folder&folder_path=... */

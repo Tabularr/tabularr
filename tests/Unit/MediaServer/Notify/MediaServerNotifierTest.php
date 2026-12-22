@@ -3204,6 +3204,59 @@ final class MediaServerNotifierTest extends TestCase
     }
 
     /**
+     * A run stopped after it renamed a title folder whole owes Plex what the finished run sends for it: the
+     * folder's modified time set before the library scan where the Plex connection allows it, and otherwise a
+     * metadata refresh of that one title by its rating key once Plex lists the title at its new folder, because
+     * Plex reads the subtitle files beside the videos again only then. Never a whole-library request.
+     */
+    public function testAStoppedRunThatRenamedATitleFolderWholeSetsItsTimeOrRefreshesItsTitleAlone(): void
+    {
+        foreach (['allowed' => true, 'off' => false] as $case => $allowed) {
+            $this->spyLogger = new SpyLogger();
+            $times = $this->folderTimesSpy();
+            $connection = $allowed
+                ? $this->connection('plex', 'plex')
+                : new Connection('plex', 'Plex', 'plex', true, 'plex', 1, false, '', 'token', '', [['remote' => '/srv/media', 'local' => 'C:/media']], \App\Connections\Registry\ScanRequests::All, folderTimes: false);
+            $canceledSent = [];
+            [$canceled, $canceledPlex] = $this->notifier([$connection], folderTimes: $times, items: ['C:/media/TV/Old' => ['41']]);
+            $this->plexSections($canceledPlex, ['7' => ['/srv/media/TV']]);
+            $canceled->beginRun();
+            $canceled->runAsksConnections(true);
+            $canceled->movingFiles('C:/media/TV/Old', 'C:/media/TV/New', true, false);
+            unset($canceled, $canceledPlex);
+            self::assertSame([], $times->set, $case . ': nothing is set before the run is stopped');
+
+            [$runner, $plex] = $this->notifier([$connection], folderTimes: $times, items: ['C:/media/TV/Old' => ['41']]);
+            $sent = $this->plexSections($plex, ['7' => ['/srv/media/TV']]);
+            $calls = [];
+            // Plex lists the title at its new folder only once it was sent the library scan of that folder.
+            $plex->method('getMetadata')->willReturnCallback(static function (string $baseUrl, string $token, int $ratingKey) use (&$calls, $sent): Result {
+                $calls[] = 'read ' . $ratingKey;
+                $folder = in_array(['7', '/srv/media/TV/New'], $sent->getArrayCopy(), true) ? 'New' : 'Old';
+
+                return Result::successWithArray(['type' => 'movie', 'Media' => [['Part' => [['file' => '/srv/media/TV/' . $folder . '/a.mkv']]]]]);
+            });
+            $plex->method('refreshItem')->willReturnCallback(static function (string $baseUrl, string $token, string $ratingKey) use (&$calls): Result {
+                $calls[] = 'refresh ' . $ratingKey;
+
+                return Result::successWithBool(true);
+            });
+
+            $this->sendWhatStoppedRunsOwed($runner);
+
+            self::assertContains(['7', '/srv/media/TV/New'], $sent->getArrayCopy(), $case . ': the library scan of the new folder');
+            self::assertNotContains(['7', self::WHOLE_SECTION], $sent->getArrayCopy(), $case);
+            if ($allowed) {
+                self::assertSame(['C:/media/TV/New'], $times->set, 'the new folder takes the time of now before the library scan');
+                self::assertNotContains('refresh 41', $calls);
+            } else {
+                self::assertSame([], $times->set, 'the folder keeps its time while the connection does not allow setting it');
+                self::assertContains('refresh 41', $calls, 'the one title gets a metadata refresh by its rating key');
+            }
+        }
+    }
+
+    /**
      * A run whose moved titles wait for Plex to list them at their new folders before their metadata
      * refreshes says, once and before the first wait, how many moved titles wait and for which app,
      * so the task's card names the run's own count rather than the folder of its first title.
