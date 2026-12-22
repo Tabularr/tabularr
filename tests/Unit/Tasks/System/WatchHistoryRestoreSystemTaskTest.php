@@ -132,6 +132,7 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
         $rows = StageRows::watch();
         self::assertTrue($this->restoreWith([], $rows)->isSuccess());
         self::assertSame([['Restore marks', 'done', '2 accounts']], $rows->rows());
+        self::assertSame(['2 / 2'], $rows->counts(), 'Every mark held, so the step is done and counts each.');
         self::assertSame(['Changed' => 2, 'Already So' => 0, 'Left Alone' => 0, 'Failed' => 0, 'Accounts Not Read' => 0], $rows->metrics());
 
         self::assertTrue($this->restoreWith(['dry_run' => true], $rows)->isSuccess());
@@ -141,7 +142,9 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
     /**
      * The monitor lists each mark the server did not keep, with its episode, its account, and why, so
-     * a person sees which episodes to look at, and the step counts the marks it went through.
+     * a person sees which episodes to look at. The step ends with errors, never with the check mark
+     * of a step that did all its work, and counts the marks the server kept of those it went through.
+     * On develop 8b1c1ca59 such a step was done 2 / 2.
      */
     public function testTheMonitorListsTheMarksTheServerDidNotKeep(): void
     {
@@ -151,7 +154,8 @@ final class WatchHistoryRestoreSystemTaskTest extends WatchHistoryDatabaseTest
 
         self::assertTrue($this->restoreWith([], $rows)->isSuccess());
 
-        self::assertSame(['2 / 2'], $rows->counts(), 'The step counts the marks it went through, not where its last batch began.');
+        self::assertSame([['Restore marks', 'partial', '2 accounts']], $rows->rows());
+        self::assertSame(['0 / 2'], $rows->counts(), 'The step counts the marks the server kept of those it went through.');
         self::assertSame([
             ['Some Show S01E01 Episode 1', 'Robin', 'The server did not keep it.'],
             ['Some Show S01E02 Episode 2', 'Sam', 'The server did not keep it.'],

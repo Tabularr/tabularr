@@ -470,7 +470,10 @@ undone, such as a Save Watch History server with an account it could not read, e
 `StepStages::doneWithErrors()`, and the panel shows it "done with errors" under a warning sign.
 A run that could not do some of its work lists each piece with why through `StepStages::listFailed()`,
 which `StageSnapshot::$failed` carries under the counts, the first 200 rows and how many more, as
-Restore Watch History lists each mark the server did not keep.
+Restore Watch History lists each mark the server did not keep. The rows are failures of the step that
+runs when they are listed, so `StepStages::done()` ends that step with errors rather than done, and
+lowers its count by them, so the count says how many of the items it went through did not fail, as
+Restore marks counts the marks the server kept.
 
 Batch runs declare outbound update rows when the run or file operation plan enables Servarr
 updates or media server notifications. `LibraryChangeBroadcaster` reports each send from the
