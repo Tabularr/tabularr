@@ -7,11 +7,14 @@ namespace Tests\Unit\MediaInfo\Worker;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\MediaInfo\Worker\FfprobeCommandRunner;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Logging\SpyLogger;
 use Tests\Support\ToolAvailabilityFactory;
 use Tests\Support\ToolPaths;
 
@@ -103,6 +106,20 @@ final class FfprobeCommandRunnerTest extends TestCase
         self::assertNotSame(LogLevel::Debug, $result->getLogLevel());
         self::assertStringContainsString('timed out after 45 s', $result->getMessage());
         self::assertStringContainsString(self::A_FILE, $result->getMessage());
+    }
+
+    /** A warning would make an Events page row for a stop the limit asked for. */
+    public function testAProbeATimeLimitEndedNamesTheLimitAndWarnsOfNothing(): void
+    {
+        $runner = self::createStub(CommandRunner::class);
+        $runner->method('runWithTimeout')->willReturn(Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit));
+        $runner->method('timedOut')->willReturn(true);
+        $logger = new SpyLogger();
+
+        $result = $this->runner($runner, logger: $logger)->run(self::A_FILE);
+
+        self::assertSame(RunStop::TimeLimit, WorkStops::in($result));
+        self::assertSame([], $logger->messagesAt(LogLevel::Warning));
     }
 
     /** A process ended by another hand, such as the OOM killer, is a warning and not the quiet not-media line. */

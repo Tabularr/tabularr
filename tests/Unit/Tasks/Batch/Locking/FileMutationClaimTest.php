@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Tasks\Batch\Locking;
 
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\FileStop;
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
 use App\Tasks\Batch\Locking\FileMutationClaim;
 use App\Tasks\Jobs\TaskQueueRepository;
 use PHPUnit\Framework\TestCase;
@@ -67,6 +70,27 @@ final class FileMutationClaimTest extends TestCase
 
         $this->assertTrue($result->isFailure());
         $this->assertStringStartsWith('Another task kept the file locked for 0 s', $result->getMessage());
+    }
+
+    /** Only a wait the time limit cut short was stopped, so any other keeps its own cause. */
+    public function testAWaitTheTimeLimitCutShortSaysSo(): void
+    {
+        $repo = self::createStub(TaskQueueRepository::class);
+        $repo->method('tryClaimFileForProcessing')->willReturn(Result::successWithBool(false));
+        foreach ([[1, 0, 5, RunStop::TimeLimit], [0, 1, 5, FileStop::TimeLimit], [1, 0, 0, null], [0, 0, 0, null]] as [$run, $file, $timeout, $stop]) {
+            $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+            $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+            $deadline->beginBatchRun($run, $file);
+            $deadline->beginFile();
+            $clock->advance($stop === null ? 0.0 : 0.99);
+
+            $result = (new FileMutationClaim($repo, $this->logger(), 7, $deadline, 1000))->acquire(200, '/media/a.mkv', $timeout);
+
+            self::assertTrue($result->isFailure());
+            self::assertSame($stop, $result->getFailureReason());
+            self::assertSame($stop instanceof RunStop ? LogLevel::Info : LogLevel::Error, $result->getLogLevel());
+            self::assertStringStartsWith($stop === null ? 'Another task kept the file locked for 0 s' : 'The time limit passed while another task kept the file locked', $result->getMessage());
+        }
     }
 
     public function testAcquirePropagatesHardDbFailure(): void
@@ -249,6 +273,25 @@ final class FileMutationClaimTest extends TestCase
         self::assertSame('/tv/Show/b.mkv', $result->getValue()->inWork);
         self::assertSame([], $result->getValue()->held);
         self::assertCount(0, $held);
+    }
+
+    /** A time limit can end the wait early, so the claim says how long it really waited. */
+    public function testAFolderClaimTheTimeLimitCutShortSaysHowLongItWaited(): void
+    {
+        $inWork = ['/tv/Show/b.mkv'];
+        $held = [];
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+        $deadline->beginBatchRun(1, 0);
+        $deadline->beginFile();
+        $clock->advance(0.99);
+
+        $result = (new FileMutationClaim($this->folderRepo($held, $inWork, null), $this->logger(), 7, $deadline, 1000))
+            ->acquireFolder('/tv/Show', static fn(): array => ['/tv/Show/a.mkv', '/tv/Show/b.mkv'], 60);
+
+        self::assertTrue($result->isSuccess());
+        self::assertFalse($result->getValue()->isHeld());
+        self::assertSame(0, $result->getValue()->waitedSeconds);
     }
 
     /**

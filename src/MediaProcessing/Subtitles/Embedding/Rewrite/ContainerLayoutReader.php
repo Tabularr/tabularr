@@ -73,7 +73,7 @@ class ContainerLayoutReader
         $titles = $this->mp4TrackTitles->read($path)->log($this->resultHandler, __METHOD__);
         if ($titles->isFailure()) {
             return Result::invalidMetadataFailure('Could not read the tracks of ' . LogText::path($path) . ': ' . $titles->getMessage())
-                ->withCategory(LogCategory::forClass(self::class));
+                ->withCategory(LogCategory::forClass(self::class))->withCause($titles);
         }
 
         return ContainerLayout::fromFfprobeJson($json, $titles->getValue());

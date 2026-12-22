@@ -1650,7 +1650,9 @@ All modals share this anatomy. Reuse `.modal-backdrop`, `.modal-content`, `.moda
   body's text, which `.modal-description` sets, and gives each number `--space-3` of room before
   its text and each step `--space-3` above it, as the gate pages' steps have.
 - `.modal-title` is an `h2` at `1.2rem`, weight 600, with its icon in `--accent-icon`.
-  `modal-title--sm` is the viewers' one-line title at `--text-sm`, cut with an ellipsis.
+  `modal-title--sm` is the viewers' one-line title at `--text-sm`, cut with an ellipsis. The video
+  and audio players' title carries its whole file name as a `data-tooltip` and is a Tab stop, through
+  `modalTitleHtml()`'s `tooltip`, because a portrait video makes the player narrower than most names.
   `.modal-title-icon` is the 32px accent badge that leads a title, as in the task monitor,
   Edit Subtitles, and the title tag dialogs, and `.modal-header__main--icon` puts a subtitle
   under a title that has one.
@@ -2584,7 +2586,7 @@ in `help-list-place` and its words in bold.
 Stylesheet `tooltip.css`, and one module, `app/tooltip`. It shows the help that says what a
 control does. A value a reader sees clipped, such as a long file name in a cell, keeps its
 native `title`, because that is a value rather than help, and it is the only native `title`
-the app draws. A view writes it with `ValueTitle::attribute()`, and a script with
+the app draws. The players' title is the exception, whose file name is a `data-tooltip`. A view writes it with `ValueTitle::attribute()`, and a script with
 `setValueTitle()` or `valueTitleHtml()` from `app/value-title`, and both mark the element with
 `data-title-value`. Every other native `title` is refused wherever it is set, whatever it says:
 the `tabularr/no-native-title` lint rule reads the scripts, `NativeTitleGuardTest` reads the

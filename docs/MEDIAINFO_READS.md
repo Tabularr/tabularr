@@ -314,4 +314,5 @@ Metadata rewrote with mkvpropedit holds the figure of its new tags and waits for
 ffmpeg and ffprobe the app starts, it is told the formats it may use, and the ones that go on to open what a
 file names are not among them (`ToolInputFormats`). ffprobe exits 1
 on a file it cannot demux, which is a debug line, and a run that ends any other way is a
-warning.
+warning. One that a task's time limit ended is neither, because the limit is no fault of the file or of
+ffprobe, so its failure carries the limit as its cause and logs nothing here.

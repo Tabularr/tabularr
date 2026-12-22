@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Core\Process;
 
+use App\Core\Models\FileStop;
+use App\Core\Models\LogLevel;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStop;
 use App\Core\Process\CommandDeadline;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -38,10 +42,11 @@ final class CommandRunnerDeadlineTest extends TestCase
         $this->child?->end($this->runnerTemp);
     }
 
-    private function runner(?float $left, ?SpyLogger $logger = null, ?MonotonicClock $clock = null): CommandRunner
+    private function runner(?float $left, ?SpyLogger $logger = null, ?MonotonicClock $clock = null, ?WorkStop $stop = RunStop::TimeLimit): CommandRunner
     {
         $deadline = self::createStub(CommandDeadline::class);
         $deadline->method('secondsLeft')->willReturn($left);
+        $deadline->method('nextStop')->willReturn($left === null ? null : $stop);
         return new CommandRunner(
             $clock ?? new \App\Core\Utils\SystemMonotonicClock(),
             $logger ?? new SpyLogger(),
@@ -92,6 +97,8 @@ final class CommandRunnerDeadlineTest extends TestCase
         self::assertStringContainsString('started', $runner->output());
         self::assertStringNotContainsString('finished', $runner->output());
         self::assertFalse($this->child->outlivedItsDeadline(), 'the earlier limit must end the child');
+        self::assertSame($left < ($explicit ?? INF) ? RunStop::TimeLimit : null, $result->getFailureReason(), 'only the deadline says it stopped the command');
+        self::assertSame($left < ($explicit ?? INF) ? LogLevel::Info : LogLevel::Error, $result->getLogLevel());
         self::assertLessThan(OutlivingPhpChild::LIFE_SECONDS - 5.0, $returnedAt - $this->child->startedAt());
     }
 
@@ -109,7 +116,18 @@ final class CommandRunnerDeadlineTest extends TestCase
             self::assertTrue($result->isCommandFailure());
             self::assertSame('Not started because the time limit has passed.', $result->getMessage());
             self::assertFileDoesNotExist($marker);
+            self::assertSame(RunStop::TimeLimit, $result->getFailureReason());
+            self::assertSame(LogLevel::Info, $result->getLogLevel(), 'a stop of the run is no error');
         }
+    }
+
+    public function testACommandTheFileLimitStoppedSaysSoAndStaysAnError(): void
+    {
+        $result = $this->runner(0.0, stop: FileStop::TimeLimit)->run($this->command('echo 1;'));
+
+        self::assertTrue($result->isCommandFailure());
+        self::assertSame(FileStop::TimeLimit, $result->getFailureReason());
+        self::assertSame(LogLevel::Error, $result->getLogLevel());
     }
 
     public function testNoDeadlineKeepsRunAndUnlimitedWatchWorking(): void
@@ -138,7 +156,7 @@ final class CommandRunnerDeadlineTest extends TestCase
         $runner = $this->runner(30.0, $logger);
         self::assertTrue($runner->run($this->command('echo "large payload";'), logDebug: false)->isSuccess());
         self::assertSame('large payload', $runner->output());
-        foreach ($logger->messagesAt(\App\Core\Models\LogLevel::Debug) as $message) {
+        foreach ($logger->messagesAt(LogLevel::Debug) as $message) {
             self::assertStringNotContainsString('large payload', $message);
             self::assertStringNotContainsString('Starting command', $message);
         }

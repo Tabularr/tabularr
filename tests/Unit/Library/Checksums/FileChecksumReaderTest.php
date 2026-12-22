@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Library\Checksums;
 
 use App\Config\SettingsRegistry;
+use App\Core\Models\FileStop;
+use App\Core\Models\LogLevel;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStop;
 use App\Library\Checksums\ChecksumReadLimits;
 use App\Library\Checksums\FileChecksumReader;
 use PHPUnit\Framework\TestCase;
@@ -74,14 +78,16 @@ final class FileChecksumReaderTest extends TestCase
     {
         $path = $this->file(4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES);
         $asked = 0;
-        $limits = new ChecksumReadLimits(0, static function () use (&$asked): bool {
-            return ++$asked > 2;
+        $limits = new ChecksumReadLimits(0, static function () use (&$asked): ?WorkStop {
+            return ++$asked > 2 ? RunStop::Stop : null;
         }, static function (int $done, int $total): void {});
 
         $read = (new FileChecksumReader(new SettableMonotonicClock()))->read($path, $limits);
 
         self::assertTrue($read->isFailure());
         self::assertSame('The checksum read stopped before the end of the file', $read->getMessage());
+        self::assertSame(RunStop::Stop, $read->getFailureReason(), 'the failure says what stopped the read');
+        self::assertSame(LogLevel::Info, $read->getLogLevel(), 'a stop of the run is no error');
         self::assertSame(3, $asked, 'the read asks before each piece and stops at the first yes');
     }
 
@@ -95,7 +101,7 @@ final class FileChecksumReaderTest extends TestCase
             $clock->advance($microseconds / 1_000_000);
         });
 
-        $limits = new ChecksumReadLimits(1_000_000, static fn(): bool => false, static function (int $done, int $total): void {});
+        $limits = new ChecksumReadLimits(1_000_000, static fn(): ?WorkStop => null, static function (int $done, int $total): void {});
         self::assertTrue($reader->read($path, $limits)->isSuccess());
 
         self::assertEqualsWithDelta(3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES / 1_000_000, array_sum($slept) / 1_000_000, 0.001, '3 MiB at 1 MB/s takes 3.15 s');
@@ -125,13 +131,15 @@ final class FileChecksumReaderTest extends TestCase
             $stopped = true;
         });
 
-        $stop = static function () use (&$stopped): bool {
-            return $stopped;
+        $stop = static function () use (&$stopped): ?WorkStop {
+            return $stopped ? FileStop::TimeLimit : null;
         };
         $read = $reader->read($path, new ChecksumReadLimits(1_000, $stop, static function (int $done, int $total): void {}));
 
         self::assertTrue($read->isFailure());
         self::assertSame('The checksum read stopped before the end of the file', $read->getMessage());
+        self::assertSame(FileStop::TimeLimit, $read->getFailureReason());
+        self::assertSame(LogLevel::Error, $read->getLogLevel(), 'a file its own time limit stopped failed');
     }
 
     public function testAShortReadSaysNothingAndALongOneSaysHowFarItGot(): void
@@ -146,12 +154,12 @@ final class FileChecksumReaderTest extends TestCase
             $clock->advance($microseconds / 1_000_000);
         });
 
-        self::assertTrue($reader->read($path, new ChecksumReadLimits(0, static fn(): bool => false, $progress))->isSuccess());
+        self::assertTrue($reader->read($path, new ChecksumReadLimits(0, static fn(): ?WorkStop => null, $progress))->isSuccess());
         self::assertSame([], $said, 'a read under five seconds says nothing');
 
         // 1 MiB every 3 seconds: the pieces end at 0, 3, 6, and 9 seconds, the first word comes
         // once five seconds passed, and the next no sooner than two seconds after it.
-        self::assertTrue($reader->read($path, new ChecksumReadLimits(349_526, static fn(): bool => false, $progress))->isSuccess());
+        self::assertTrue($reader->read($path, new ChecksumReadLimits(349_526, static fn(): ?WorkStop => null, $progress))->isSuccess());
         self::assertSame([[3 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES, 4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES], [4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES, 4 * SettingsRegistry::CHECKSUM_READ_CHUNK_BYTES]], $said);
     }
 
@@ -164,7 +172,7 @@ final class FileChecksumReaderTest extends TestCase
             file_put_contents($path, 'more', FILE_APPEND);
         });
 
-        $read = $reader->read($path, new ChecksumReadLimits(10_000_000, static fn(): bool => false, static function (int $done, int $total): void {}));
+        $read = $reader->read($path, new ChecksumReadLimits(10_000_000, static fn(): ?WorkStop => null, static function (int $done, int $total): void {}));
 
         self::assertTrue($read->isSuccess(), $read->getMessage());
         self::assertTrue($read->getValue()->changedWhileRead);

@@ -10,6 +10,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
@@ -23,7 +24,7 @@ use Closure;
  * for, nor for a file replaced while FFmpeg read it. The audio track comes
  * from {@see SpeechTrackChooser} with the film's original language from
  * {@see SpeechOriginalLanguage}. A file it cannot read keeps its ask with the reason, and a read
- * that is stopped leaves the ask as it was, for the next run. Each read's time is kept with the
+ * that is stopped, by its caller or by a time limit, leaves the ask as it was, for the next run. Each read's time is kept with the
  * profile and written to the debug log.
  */
 class SpeechProfileFileRead
@@ -61,6 +62,9 @@ class SpeechProfileFileRead
 
         $tracks = $this->reader->tracks($path)->log($this->resultHandler, __METHOD__);
         if ($tracks->isFailure()) {
+            if (WorkStops::in($tracks) !== null) {
+                return $tracks;
+            }
             return $this->refuse($ask, SpeechProfileRefusal::ReadFailed);
         }
         $original = $this->originalLanguage->of($ask->mediaFileId)->log($this->resultHandler, __METHOD__);
@@ -86,6 +90,9 @@ class SpeechProfileFileRead
             return Result::successWithObject(new SpeechProfileRead(SpeechProfileRead::STOPPED), '', LogLevel::Debug);
         }
         if ($profile->isFailure()) {
+            if (WorkStops::in($profile) !== null) {
+                return $profile;
+            }
             // A file that a task moved while FFmpeg read it is sound, and the next scan records where it is.
             return $this->refuse($ask, $profile->getFailureReason() === PageReadEnd::FileMoves ? SpeechProfileRefusal::FileChanged : SpeechProfileRefusal::ReadFailed);
         }

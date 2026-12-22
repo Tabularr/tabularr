@@ -22,7 +22,7 @@
  * says once where its tags came from.
  */
 
-import {isolate} from "app/core";
+import {isolate, plainText} from "app/core";
 import {iconClasses} from "app/icons";
 import {serviceIcon} from "app/service-icons";
 import {logoElement} from "app/logo";
@@ -147,7 +147,7 @@ export function createTagTokenPicker(config) {
         // The detail-panel lane's class for a tag nobody applied by hand. The section heading
         // says where it came from, so the token carries no wand.
         token.classList.add("is-automatic");
-        token.dataset.tooltip = lock.reason;
+        token.dataset.tooltip = plainText(lock.reason);
         if (typeof lock.onRemove !== "function") {
             return token;
         }
@@ -155,7 +155,7 @@ export function createTagTokenPicker(config) {
         remove.type = "button";
         remove.className = "token-field-remove";
         remove.tabIndex = -1;
-        remove.setAttribute("aria-label", lock.reason);
+        remove.setAttribute("aria-label", plainText(lock.reason));
         remove.textContent = "×";
         remove.addEventListener("click", (event) => {
             event.preventDefault();
@@ -182,7 +182,7 @@ export function createTagTokenPicker(config) {
         token.appendChild(label);
         decorateTagChip(token, option || {}, label);
         if (typeof option?.tooltip === "string" && option.tooltip !== "") {
-            token.dataset.tooltip = option.tooltip;
+            token.dataset.tooltip = plainText(option.tooltip);
         }
         const remove = document.createElement("button");
         remove.type = "button";

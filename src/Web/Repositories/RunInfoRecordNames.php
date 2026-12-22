@@ -109,7 +109,7 @@ final class RunInfoRecordNames
                 RecordKind::SeriesOrder => $this->seriesOrders($items, Cast::toUniquePositiveIntList($options[SetEpisodeOrderSystemTask::OPTION_CONNECTION] ?? null)[0] ?? 0),
                 RecordKind::TrashCopy   => $this->trashCopies($items),
                 // A calibration run, the one kind left, because the lists are counted above.
-                default                 => array_map(static fn(string $item): string => ctype_digit($item) && (int) $item > 0 ? 'Run #' . $item : $item, $items),
+                default                 => $this->calibrationRuns($items),
             };
             if ($named !== null) {
                 $names[$key] = $named;
@@ -122,11 +122,12 @@ final class RunInfoRecordNames
     /**
      * Matcher Calibration's Title Scope in words: "A Sample of Titles", "Every Movie and Series", or
      * the folder of library path N for `path:N`, which reads {@see RowReference::LibraryFolder}'s
-     * gone label where the path is gone. A scope that is none of the three shows as it is, and null
-     * is a read that failed.
+     * gone label where the path is gone. The scope is read as the task reads it, so `ALL` is every
+     * title. A scope that is none of the three shows as it was typed, and null is a read that failed.
      */
-    private function calibrationScope(string $scope): ?string
+    private function calibrationScope(string $typed): ?string
     {
+        $scope = CalibrationOptions::scopeOf($typed);
         if ($scope === CalibrationOptions::SCOPE_SAMPLE) {
             return 'A Sample of Titles';
         }
@@ -135,7 +136,7 @@ final class RunInfoRecordNames
         }
         $pathId = CalibrationOptions::libraryPathIdOf($scope);
         if ($pathId === null) {
-            return $scope;
+            return $typed;
         }
         $paths = $this->read('SELECT id, path AS name FROM library_paths WHERE deleted_at IS NULL AND ', 'id', [$pathId], 'run info library paths');
 
@@ -165,6 +166,21 @@ final class RunInfoRecordNames
             static fn(string $item): string => isset($paths[(int) $item]) ? PathNormalizer::baseName($paths[(int) $item]) : RowReference::Record->goneLabel(),
             $items,
         );
+    }
+
+    /**
+     * @param list<string> $items
+     * @return list<string>|null
+     */
+    private function calibrationRuns(array $items): ?array
+    {
+        $runs = $this->read('SELECT id, id AS name FROM "runtime"."metadataprovider_calibration_runs" WHERE ', 'id', self::ids($items), 'run info calibration runs');
+
+        return $runs === null ? null : array_map(static fn(string $item): string => match (true) {
+            !ctype_digit($item) || (int) $item < 1 => $item,
+            isset($runs[(int) $item])              => 'Run #' . $item,
+            default                                => RowReference::Record->goneLabel(),
+        }, $items);
     }
 
     /**

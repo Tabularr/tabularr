@@ -203,9 +203,9 @@ class EpisodeMapRepository
      * in parts or beside a file of two episodes, because such an item holds no whole episode alone.
      *
      * A copy is compared with Sonarr's title of its episode, and where Sonarr gives none or only a
-     * placeholder, with the provider's title of the episode its entry is matched to in the order
-     * Tabularr numbers the series by, {@see MetadataProviderNumberingRow}, which needs the connection
-     * types of TMDB and TheTVDB. With neither, as {@see files()} reads, nothing is compared with that title.
+     * placeholder, with the provider's title of the episode its entry is matched to,
+     * {@see providerTitles()}, which needs the connection types of TMDB and TheTVDB. With neither, as
+     * {@see files()} reads, nothing is compared with that title.
      *
      * @param string $tmdb TMDB's connection type, '' where it is unknown.
      * @param string $tvdb TheTVDB's connection type, '' where it is unknown.
@@ -338,18 +338,19 @@ class EpisodeMapRepository
         }
         // The provider's title is read only where a copy's episode has no title of Sonarr's to compare with.
         $untold = array_filter(array_keys($copies), static fn(int $entryId): bool => !FileNamedOtherwise::tellsTitle($byEntry[$entryId]->name));
-        $titles = $untold === [] || ($tmdb === '' && $tvdb === '') ? Result::successWithArray([]) : $this->numberingTitles($titleId, $tmdb, $tvdb);
+        $titles = $untold === [] || ($tmdb === '' && $tvdb === '') ? Result::successWithArray(['titles' => [], 'numbered' => false]) : $this->providerTitles($titleId, $tmdb, $tvdb);
         if ($titles->isFailure()) {
             return $titles;
         }
+        ['titles' => $providerTitles, 'numbered' => $numbered] = $titles->getValue();
         $judged = [];
         foreach ($copies as $entryId => $entryCopies) {
             foreach ($entryCopies as [$fileId, $copyName, $ownName]) {
-                $judged[$entryId][] = new EpisodeCopy($fileId, $copyName, FileNamedOtherwise::copyNamesOther($copyName, $ownName, $byEntry[$entryId], $titles->getValue()[$entryId] ?? ''));
+                $judged[$entryId][] = new EpisodeCopy($fileId, $copyName, FileNamedOtherwise::copyNamesOther($copyName, $ownName, $byEntry[$entryId], $providerTitles[$entryId] ?? ''));
             }
         }
         // A copy waits for the provider's title where the numbering order has no match of the series yet, as before its first build.
-        $waits = $untold !== [] && ($tmdb !== '' || $tvdb !== '') && $titles->getValue() === [];
+        $waits = $untold !== [] && ($tmdb !== '' || $tvdb !== '') && !$numbered;
 
         return Result::successWithObject(new EpisodeFiles($files, $judged, $waits), 'Entries read.', LogLevel::Debug);
     }
@@ -386,39 +387,45 @@ class EpisodeMapRepository
     }
 
     /**
-     * The provider's title of the episode each entry of a series is matched to in the order Tabularr
-     * numbers the series by, {@see MetadataProviderNumberingRow}, by entry, an entry with no match on it
-     * left out. The match a review keeps names the episode it was matched to before, so a copy's doubt
-     * does not take away the title it was compared with.
+     * The provider's title of the episode each entry of a series is matched to, by entry: the title in
+     * the order Tabularr numbers the series by, {@see MetadataProviderNumberingRow}, and where that order
+     * has no match of the entry or only a placeholder for its title, the title of the other provider's
+     * match, because a copy puts that match in doubt too. The match a review keeps names the episode it
+     * was matched to before, so a copy's doubt does not take away the title it was compared with.
      *
-     * @return Result<array<int, string>>
+     * @return Result<array{titles: array<int, string>, numbered: bool}> Whether the numbering order has a match of the series.
      */
-    private function numberingTitles(int $titleId, string $tmdb, string $tvdb): Result
+    private function providerTitles(int $titleId, string $tmdb, string $tvdb): Result
     {
-        $numbered = 'CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN v.%1$s ELSE p.%1$s END';
         /* sql-identifier: the winning rows and the numbering rule are literal SQL over literal aliases */
         $rows = $this->runner->fetchAll(
-            'SELECT m.media_entry_id, e.name
+            'SELECT m.media_entry_id, e.name, m.service = CASE WHEN ' . MetadataProviderNumberingRow::byTvdbSql('p', 'v') . ' THEN v.service ELSE p.service END AS numbers
                FROM media_titles mt
                LEFT JOIN metadataprovider_titles p ON p.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . '
                LEFT JOIN metadataprovider_titles v ON v.id = ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . '
               CROSS JOIN media_entries me ON me.media_title_id = mt.id
-               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service = ' . sprintf($numbered, 'service') . ' AND m.provider_id IS NOT NULL
-               JOIN metadataprovider_entries e ON e.media_title_id = mt.id AND e.connection_id = ' . sprintf($numbered, 'connection_id') . ' AND e.service = m.service AND e.provider_id = m.provider_id
-              WHERE mt.id = :media_title_id',
+               JOIN metadataprovider_entry_matches m ON m.media_entry_id = me.id AND m.service IN (p.service, v.service) AND m.provider_id IS NOT NULL
+               JOIN metadataprovider_entries e ON e.media_title_id = mt.id AND e.connection_id = CASE m.service WHEN v.service THEN v.connection_id ELSE p.connection_id END AND e.service = m.service AND e.provider_id = m.provider_id
+              WHERE mt.id = :media_title_id
+              ORDER BY numbers DESC',
             [':media_title_id' => [$titleId, SQLITE3_INTEGER], ':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
-            'provider titles of a series in the order Tabularr numbers it by',
+            'provider titles of the episodes of a series',
             LogCategory::forClass(self::class),
         );
         if ($rows->isFailure()) {
             return $rows;
         }
         $titles = [];
+        $numbered = false;
         foreach ($rows->getValue() as $row) {
-            $titles[RowCast::int($row['media_entry_id'] ?? null)] ??= RowCast::string($row['name'] ?? null);
+            $entryId = RowCast::int($row['media_entry_id'] ?? null);
+            $numbered = $numbered || RowCast::int($row['numbers'] ?? null) === 1;
+            if (!FileNamedOtherwise::tellsTitle($titles[$entryId] ?? '')) {
+                $titles[$entryId] = RowCast::string($row['name'] ?? null);
+            }
         }
 
-        return Result::successWithArray($titles, 'Provider titles in the numbering order read.', LogLevel::Debug);
+        return Result::successWithArray(['titles' => $titles, 'numbered' => $numbered], 'Provider titles read.', LogLevel::Debug);
     }
 
     /**

@@ -6,6 +6,7 @@ namespace App\Tasks\User\Check;
 
 use App\Config\Config;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Models\WorkStop;
 use App\Core\Utils\Cast;
 use App\Core\Utils\DateFormatter;
 use App\Core\Utils\ResultHandler;
@@ -86,7 +87,7 @@ abstract class AbstractChecksumTask extends AbstractBatchProcessor
 
         return new ChecksumReadLimits(
             bytesPerSecond: $megabytes * 1_000_000,
-            stop: static fn(): bool => $deadline !== null && ($deadline->stopAsked() || $deadline->reachedLimit() !== null),
+            stop: static fn(): ?WorkStop => $deadline?->stopNow(),
             progress: static function (int $done, int $total) use ($progress): void {
                 if ($progress !== null) {
                     $progress($done, $total);
