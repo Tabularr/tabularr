@@ -282,7 +282,9 @@ final readonly class TaskMonitorSidePanel
     private static function row(array $field, mixed $value, RunSettingSource $source, ?array $default): array
     {
         $label = Cast::toString($field['label'] ?? $field['key'] ?? '');
-        $folded = ($field['folded'] ?? false) === true && ($field['required'] ?? false) !== true;
+        // An Advanced option folds under More Options only while it holds its default, so an
+        // option the run or its preset changed shows in the open list, which says what the run did.
+        $folded = ($field['folded'] ?? false) === true && ($field['required'] ?? false) !== true && !$source->isChange();
 
         $hint = $source->label() . '.';
         if ($source->isChange() && $default !== null) {

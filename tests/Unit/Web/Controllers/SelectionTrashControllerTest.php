@@ -290,6 +290,7 @@ final class SelectionTrashControllerTest extends TestCase
                 && ($launch['options'] ?? null) === [
                     'ask_connections_to_rescan' => true,
                     'unmonitor_in_media_manager' => true,
+                    'dry_run' => false,
                 ],
         ))->willReturn(Result::successWithArray(['job_id' => 17]));
 
@@ -303,6 +304,61 @@ final class SelectionTrashControllerTest extends TestCase
         self::assertSame(['files', [1], 1, 17], [$trigger['mode'], $trigger['fileIds'], $trigger['fileCount'], $trigger['jobId']]);
         // The folder of the files the filters show part of stays on the table, with its hidden file.
         self::assertSame([], $trigger['folderPaths']);
+    }
+
+    /**
+     * With Dry Run checked, Files starts a dry run of Move to Trash, which moves nothing, so no row
+     * leaves the table and the selection stays.
+     */
+    public function testADryRunOfFilesLeavesEveryRowAndNamesItsRun(): void
+    {
+        $captured = $this->captureLaunch();
+
+        $response = $this->controller()->submit($this->post([
+            'files' => ['1'], 'operation_mode' => 'files',
+            'files_hash' => SelectionHash::ofIds([1]),
+            'ask_connections_to_rescan' => '1', 'dry_run' => '1',
+        ]));
+
+        self::assertSame(TaskKeys::of(MoveToTrash::class), $captured->input['task_key'] ?? null);
+        self::assertSame(['ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => false, 'dry_run' => true], $captured->input['options'] ?? null);
+        $trigger = $this->trigger($response);
+        self::assertTrue($trigger['dryRun']);
+        self::assertSame(['files', 9, [], [], []], [$trigger['mode'], $trigger['jobId'], $trigger['fileIds'], $trigger['folderPaths'], $trigger['selectedFolders']]);
+    }
+
+    /** With Dry Run checked, Titles starts a dry run of Delete Title with the choices made. */
+    public function testADryRunOfTitlesStartsADryRunOfDeleteTitle(): void
+    {
+        $this->shownIds = [1, 2, 3];
+        $captured = $this->captureLaunch();
+
+        $response = $this->controller()->submit($this->post([
+            'files' => ['1'], 'operation_mode' => 'titles', 'titles_hash' => SelectionHash::ofIds([1, 2, 3]), 'dry_run' => '1',
+        ]));
+
+        self::assertSame(TaskKeys::of(DeleteTitle::class), $captured->input['task_key'] ?? null);
+        self::assertSame(['remove_from_media_manager' => false, 'add_list_exclusion' => false, 'ask_connections_to_rescan' => false, 'dry_run' => true], $captured->input['options'] ?? null);
+        self::assertTrue($this->trigger($response)['dryRun']);
+    }
+
+    /**
+     * Edit Options on a dry run opens the dialog on the run's choices with Dry Run on and Confirm
+     * Removal off, and the choices never reach the table filters the dialog posts with.
+     */
+    public function testEditOptionsOpensTheDialogOnTheDryRunsChoicesWithDryRunOn(): void
+    {
+        $this->taskHandler->expects(self::never())->method('launch');
+        $this->controller()->dialog($this->get([
+            'files' => ['1'], 'files_locked' => '1', 'edit' => '1', 'filter' => 'active',
+            'ask_connections_to_rescan' => '1', 'unmonitor_in_media_manager' => '1', 'confirm_removal' => '1',
+        ]));
+
+        self::assertSame(
+            ['confirm_removal' => false, 'dry_run' => true, 'ask_connections_to_rescan' => true, 'unmonitor_in_media_manager' => true, 'remove_from_media_manager' => false, 'add_list_exclusion' => false],
+            $this->at('choices'),
+        );
+        self::assertSame('filter=active', $this->at('filterQuery'));
     }
 
     public function testFoldersTrashesEveryFileOfTheFolders(): void
@@ -409,7 +465,7 @@ final class SelectionTrashControllerTest extends TestCase
         self::assertSame(TaskKeys::of(DeleteTitle::class), $captured->input['task_key'] ?? null);
         self::assertSame([1, 2, 3], $captured->input['media_file_ids'] ?? null);
         self::assertSame(
-            ['remove_from_media_manager' => false, 'add_list_exclusion' => false, 'ask_connections_to_rescan' => false],
+            ['remove_from_media_manager' => false, 'add_list_exclusion' => false, 'ask_connections_to_rescan' => false, 'dry_run' => false],
             $captured->input['options'] ?? null,
         );
         $trigger = $this->trigger($response);
@@ -442,7 +498,7 @@ final class SelectionTrashControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            ['remove_from_media_manager' => true, 'add_list_exclusion' => true, 'ask_connections_to_rescan' => false],
+            ['remove_from_media_manager' => true, 'add_list_exclusion' => true, 'ask_connections_to_rescan' => false, 'dry_run' => false],
             $captured->input['options'] ?? null,
         );
     }
@@ -458,7 +514,7 @@ final class SelectionTrashControllerTest extends TestCase
         ]));
 
         self::assertSame(
-            ['remove_from_media_manager' => false, 'add_list_exclusion' => false, 'ask_connections_to_rescan' => false],
+            ['remove_from_media_manager' => false, 'add_list_exclusion' => false, 'ask_connections_to_rescan' => false, 'dry_run' => false],
             $captured->input['options'] ?? null,
         );
     }

@@ -45,6 +45,8 @@ Start it with *Mark as Checked* on the *New Subtitles* page, after checking *Sel
 
 <!-- task:options d6082dac -->
 
+A run that stops at its time limit ends as *Canceled*, says what it did, and leaves the rest to the next run, which goes on from there.
+
 ### Page Filters
 
 The filters of the *New Subtitles* page whose waiting subtitles are marked, which *Mark as Checked* fills in.

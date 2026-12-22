@@ -30,8 +30,9 @@ const FIXTURE = `
             <input type="checkbox" name="confirm_removal" data-action-change="trash.confirm-removal" data-trash-confirm disabled>
         </div>
     </fieldset>
-    <button type="submit" data-trash-mode-for="files">Trash 2 Files</button>
-    <button type="submit" data-trash-mode-for="folders" hidden disabled>Trash 1 Folder (3 Files)</button>
+    <input type="checkbox" name="dry_run" data-action-change="trash.dry-run" data-trash-dry-run>
+    <button type="submit" class="btn btn--danger" data-trash-mode-for="files" data-label-plain="Trash 2 Files">Trash 2 Files</button>
+    <button type="submit" class="btn btn--danger" data-trash-mode-for="folders" data-label-plain="Trash 1 Folder (3 Files)" hidden disabled>Trash 1 Folder (3 Files)</button>
     <button type="submit" class="btn btn--danger" data-trash-mode-for="titles"
             data-trash-titles-submit data-label-plain="Delete Title" data-label-removal="Delete and Remove from Sonarr"
             disabled hidden>Delete Title</button>
@@ -85,6 +86,19 @@ describe('Delete dialog', () => {
 
         applyTrashMode(form(), 'files');
         expect(shown()).toEqual(['1 file']);
+    });
+
+    it('turns every button into a dry run while Dry Run is checked, and back', () => {
+        const buttons = () => [...form().querySelectorAll('button[type="submit"]')].map((button) => [button.textContent, button.className]);
+        setBox('[data-trash-dry-run]', true);
+        expect(buttons()).toEqual([['Dry Run', 'btn btn--primary'], ['Dry Run', 'btn btn--primary'], ['Delete Title', 'btn btn--primary']]);
+        applyTrashMode(form(), 'titles');
+        setBox('[data-trash-removal]', true);
+        expect(titlesSubmit().textContent).toBe('Dry Run');
+        expect(titlesSubmit().disabled).toBe(true);
+
+        setBox('[data-trash-dry-run]', false);
+        expect(buttons()).toEqual([['Trash 2 Files', 'btn btn--danger'], ['Trash 1 Folder (3 Files)', 'btn btn--danger'], ['Delete and Remove from Sonarr', 'btn btn--danger']]);
     });
 
     it('ignores a mode the dialog does not have', () => {

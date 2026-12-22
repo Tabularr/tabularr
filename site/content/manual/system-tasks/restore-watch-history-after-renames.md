@@ -47,6 +47,8 @@ It needs *Allow Writing Watch History* turned on in the connection's dialog on {
 
 <!-- task:options 6f3d725e -->
 
+A run that stops at its time limit ends as *Canceled*, says what it did, and leaves the rest to the next run, which goes on from there.
+
 ## What it skips
 
 <!-- task:skips 6f3d725e -->

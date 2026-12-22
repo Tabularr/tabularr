@@ -34,6 +34,7 @@ final class FileTrashLauncher
         bool $askConnections,
         bool $unmonitorInMediaManager,
         string $triggerSource,
+        bool $dryRun = false,
     ): Result {
         return $this->taskHandler->launch([
             'task_key'       => $this->taskRegistry->keyFor(MoveToTrash::class),
@@ -42,6 +43,7 @@ final class FileTrashLauncher
             'options'        => [
                 'ask_connections_to_rescan'  => $askConnections,
                 'unmonitor_in_media_manager' => $unmonitorInMediaManager,
+                'dry_run'                    => $dryRun,
             ],
         ])->log($this->resultHandler, __METHOD__);
     }

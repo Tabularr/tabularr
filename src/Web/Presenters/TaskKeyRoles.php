@@ -56,6 +56,7 @@ final class TaskKeyRoles
             'watchHistorySave'   => $this->taskRegistry->keyFor(WatchHistorySaveSystemTask::class),
             'watchHistoryRestore' => $this->taskRegistry->keyFor(WatchHistoryRestoreSystemTask::class),
             'setEpisodeOrder'    => $this->taskRegistry->keyFor(SetEpisodeOrderSystemTask::class),
+            'deleteTitle'        => $this->taskRegistry->keyFor(\App\Tasks\User\Manage\DeleteTitle::class),
         ];
     }
 

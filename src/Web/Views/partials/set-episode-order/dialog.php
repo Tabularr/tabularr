@@ -48,6 +48,8 @@ use App\Web\Presenters\ViewEscape;
  * @var Connection|null $connection The one shown.
  * @var list<OrderTarget> $targets
  * @var string $wish The order each series is asked to follow, '' for none yet.
+ * @var array<int, string> $wishes The order a series is asked to follow where it is not `$wish`, by title id, as Edit Options on a dry run opens the dialog.
+ * @var bool $preserve Whether Preserve Watch History starts checked, which it does unless Edit Options opens the dialog on a dry run that did not save it.
  * @var ModalArt|null $art The series' artwork when the dialog covers one series, else null.
  * @var string $refusal Why nothing can be set, or ''.
  * @var string $putBackNote Why watch history cannot be put back, or ''.
@@ -71,6 +73,9 @@ $title = match ($mode) {
     },
 };
 $art = ($art ?? null) instanceof ModalArt ? $art : null;
+/** @var array<int, string> $wishes */
+$wishes = $wishes ?? [];
+$preserve = $preserve ?? true;
 $server = $connection->name ?? 'Plex';
 $several = count($targets) > 1;
 $subject = match (true) {
@@ -139,7 +144,7 @@ $commit = match ($mode) {
                     <?php require __DIR__ . '/several.php'; ?>
                 <?php elseif ($targets !== []): ?>
                     <?php // Until the series is read, the strip holds only the Media Server menu and the refusal, so both work while it reads and after it fails.?>
-                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wish) ?>">
+                    <div data-set-order-series="<?= (int) $targets[0]->titleId ?>" data-set-order-wish="<?= ViewEscape::escape($wishes[$targets[0]->titleId] ?? $wish) ?>">
                         <div class="so-stack so-one">
                             <?php if (count($connections) > 1 || ($refusal !== '' && $connection !== null)): ?>
                                 <div class="so-plan so-plan--server">
@@ -157,7 +162,7 @@ $commit = match ($mode) {
                     <div class="so-checks" data-set-order-preserve-box hidden>
                         <div class="field">
                             <div class="so-preserve">
-                                <label class="field-check"><input type="checkbox" id="set-episode-order-preserve" checked data-set-order-writes="<?= $putBackNote === '' ? '1' : '0' ?>"> <?= $several ? 'Preserve Watch History for These Series' : 'Preserve Watch History for This Series' ?></label>
+                                <label class="field-check"><input type="checkbox" id="set-episode-order-preserve"<?= $preserve ? ' checked' : '' ?> data-set-order-writes="<?= $putBackNote === '' ? '1' : '0' ?>"> <?= $several ? 'Preserve Watch History for These Series' : 'Preserve Watch History for This Series' ?></label>
                                 <?= LearnMore::html(HelpSubject::EpisodeOrderWatchHistory->topic(), $helpTopics ?? null, 'Why do I need to save watch history?') ?>
                             </div>
                             <span class="field-help"><?= $several

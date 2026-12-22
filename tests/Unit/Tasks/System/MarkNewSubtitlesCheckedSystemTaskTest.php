@@ -25,6 +25,7 @@ use App\Tasks\Execution\TaskRunOptions;
 use App\Tasks\System\MarkNewSubtitlesCheckedSystemTask;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Clock\SettableMonotonicClock;
 use Tests\Support\SystemTaskLines;
 
 /**
@@ -81,5 +82,42 @@ final class MarkNewSubtitlesCheckedSystemTaskTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame('120 subtitles marked.', $outcome->terminalMessage());
         SystemTaskLines::assertLeavesTheCountToTheBar($result);
+    }
+
+    /**
+     * A run that reaches its Time Limit Per Run ends as Canceled with a line that says how many
+     * subtitles it marked, because the subtitles it did not reach still wait for the next run.
+     */
+    public function testATimeLimitEndsTheRunAsCanceledAndSaysHowManyItMarked(): void
+    {
+        $clock = new SettableMonotonicClock();
+        $deadline = new TaskDeadline($clock);
+        $deadline->beginSystemRun(1800);
+        $checks = self::createStub(SubtitleChecks::class);
+        $checks->method('markSelectionChecked')->willReturnCallback(static function (mixed $selection, mixed $kind, \Closure $progress) use ($clock): Result {
+            self::assertTrue($progress(500, 2000));
+            $clock->advance(1800);
+            self::assertFalse($progress(1000, 2000));
+
+            return Result::successWithInt(1000);
+        });
+        $taskRunOptions = new TaskRunOptions();
+        $runOptions = new RunOptions([]);
+        $task = new MarkNewSubtitlesCheckedSystemTask(
+            $checks,
+            self::createStub(NewSubtitlesNotifier::class),
+            new ResultHandler(self::createStub(LoggerInterface::class)),
+            $deadline,
+            $taskRunOptions,
+            new TaskOptionApplier($runOptions, $taskRunOptions, self::createStub(ExtensionGroupService::class)),
+            $runOptions,
+        );
+        $context = new TaskExecutionContext(7, 'manual', [MarkNewSubtitlesCheckedSystemTask::OPTION_FILTER => 'status=waiting'], [], null);
+
+        $outcome = $task->execute($context, self::createStub(TaskProgressReporter::class))->getValue();
+
+        self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
+        self::assertSame('canceled', $outcome->terminalStatus());
+        self::assertSame(NameMark::fromStars('*Mark New Subtitles as Checked* stopped at its time limit of 30 minutes after it marked 1,000 subtitles as checked, and the next run goes on from there.'), $outcome->terminalMessage());
     }
 }

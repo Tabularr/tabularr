@@ -148,7 +148,7 @@ A Plex server only answers in the order a series follows now. Which episodes ano
 | *TVDB as Now* | What *Pin to TVDB* does |
 | *Preserve Watch History for This Series* | Saves every account's marks on the series before the change and puts back what the change moved. It shows only when the change can move watch history, and with several series it covers only those whose change can |
 | *Choose Several* | Shows a box before each series of the list, so *Review* moves to the second step for every checked series rather than for the one whose page is open |
-| *Dry Run* | Compares every series listed in the second step and writes the result to the task's log. Nothing changes |
+| *Dry Run* | Compares every series listed in the second step and writes the result to the task's log. Nothing changes. *Edit Options…* in the dry run's task monitor opens this dialog again on the same media server and series, each in the order it was to follow, and nothing changes until you press a button of the dialog |
 
 ## What it skips
 

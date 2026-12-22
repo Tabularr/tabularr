@@ -1,5 +1,5 @@
 import {requestJson} from "app/json-request";
-import {dom, taskKey as roleKey} from "app/dom";
+import {dom, openDryRunDialog, taskKey as roleKey} from "app/dom";
 import {csrfToken} from "app/csrf";
 import {countText, formatCount} from "app/count-formatter";
 import {registerActions} from "app/actions";
@@ -86,7 +86,7 @@ let _changingTarget = false;
  * is set the picker shows that task's options alone, its targets are the run's, and a launch
  * starts the edited run. `launching` marks a close that a launch made, which reopens no monitor
  * itself, and `opener` is the control a closed dialog gives the focus back to on Staged Files.
- * @typedef {{job_id?: number, staged_ids?: number[], banner?: string, task_key: string, options: Record<string, unknown>, targets: Array<{type: string, path: string, id?: number}>, scope: string, view_summary: string, preset_ids: string[], notices: Array<{message: string, type: string}>, launching?: boolean, opener?: HTMLElement|null}} DryRunEdit
+ * @typedef {{job_id?: number, staged_ids?: number[], banner?: string, task_key: string, dialog?: string, options: Record<string, unknown>, targets: Array<{type: string, path: string, id?: number}>, scope: string, view_summary: string, preset_ids: string[], notices: Array<{message: string, type: string}>, launching?: boolean, opener?: HTMLElement|null}} DryRunEdit
  * @type {DryRunEdit|null}
  */
 let _edit = null;
@@ -448,7 +448,8 @@ function focusEditOptionsWhenShown(anchor) {
 /**
  * Edit Options: opens Run Task on dry run `jobId`'s task, with its options over the task's
  * current defaults, its files, folders, or scope as the target, and Dry Run on, on whatever page
- * the Task Monitor shows it. A page without Run Task gets the dialog first.
+ * the Task Monitor shows it. A page without Run Task gets the dialog first. A task its own dialog
+ * starts opens that dialog instead, through `app/dom`.
  *
  * @param {string} jobId
  * @param {() => void} [beforeOpen]  runs once the dry run's options are read, as the dialog opens
@@ -460,6 +461,12 @@ async function openDryRunOptions(jobId, beforeOpen = () => {}) {
     if (!edit) {
         toast.error(extractErrorMessage(response.data, "The options of the dry run could not be read."));
         return false;
+    }
+    // A task its own dialog starts reopens that dialog on the dry run's choices.
+    if (String(edit.dialog ?? "run-task") !== "run-task") {
+        beforeOpen();
+        openDryRunDialog(/** @type {import("app/dom").DialogEdit} */ (/** @type {unknown} */ (edit)));
+        return true;
     }
     if (!(await ensureTaskPickerModal())) {
         toast.error("Run Task could not be opened. Reload the page and try again.");

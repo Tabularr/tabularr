@@ -80,7 +80,8 @@ final readonly class WatchPutBackSystemTask implements ExecutableTask
             }
             $outcomes[] = $put->getValue();
         }
-        $stopped = $this->deadline->runLimitFailure();
+        // A ledger it did not finish waits, so the next run goes on with it.
+        $stopped = $this->deadline->runLimitStop('Restore Watch History After Renames', '', self::sentence($outcomes, $problems, false));
         if ($stopped !== null) {
             return $stopped;
         }

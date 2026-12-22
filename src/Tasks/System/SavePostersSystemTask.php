@@ -190,7 +190,8 @@ final class SavePostersSystemTask implements ExecutableTask
         $dropped += $room?->dropped() ?? 0;
 
         if ($stopped === 'limit') {
-            $limit = $this->deadline->runLimitFailure();
+            // The posters it did not reach stay owed, so the next run goes on with them.
+            $limit = $this->deadline->runLimitStop('Save Posters', $counts['saved'] > 0 ? 'it saved ' . CountFormatter::withNoun($counts['saved'], 'poster', 'posters') : '');
             if ($limit !== null) {
                 return $limit;
             }

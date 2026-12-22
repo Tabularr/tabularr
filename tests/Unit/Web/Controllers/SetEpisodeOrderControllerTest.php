@@ -114,6 +114,28 @@ final class SetEpisodeOrderControllerTest extends EpisodeOrderDatabaseTest
         self::assertStringContainsString('data-set-order-wish="order:tvdbDvd"', $this->dialog(['titles' => '1', 'wish' => 'order:tvdbDvd']), 'An order asked for is kept.');
     }
 
+    /**
+     * Edit Options on a dry run opens the dialog on the run's media server by its row id, each
+     * series in the order it was to follow, and Preserve Watch History as the run had it, and it
+     * starts nothing.
+     */
+    public function testEditOptionsOpensTheDialogOnTheDryRunsServerOrdersAndPreserve(): void
+    {
+        $this->allowed = [ConnectionChange::EpisodeOrders, ConnectionChange::WatchHistory];
+        $this->jellyfin = new FakeShowOrders();
+        $this->jellyfin->shown = $this->orders->shown;
+        $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'jellyfin-1', 'Den', 'jellyfin')");
+        $this->exec("INSERT INTO mediaserver_titles (media_title_id, connection_id, service, remote_id, guid, created_at, updated_at) VALUES (1, 3, 'jellyfin', '900', 'j900', '" . self::NOW . "', '" . self::NOW . "')");
+
+        $html = $this->dialog(['titles' => '1', 'checked' => '1', 'connection_row' => '3', 'wishes' => '1=order:tvdbDvd', 'preserve' => '0']);
+
+        self::assertStringContainsString('Some Show, in Den.', $html);
+        self::assertStringContainsString('data-set-order-series="1" data-set-order-wish="order:tvdbDvd"', $html);
+        self::assertStringContainsString('id="set-episode-order-preserve" data-set-order-writes="1"', $html);
+        self::assertSame([], $this->launched);
+        self::assertSame([1 => 'order:tvdbDvd', 2 => 'best'], SetEpisodeOrderController::wishesOf('1=order:tvdbDvd, 2=best,3=now,0=best,4=,x'));
+    }
+
     /** F331 item 6: the line that says one series is being read is a loading line, with the busy spinner beside its words. */
     public function testOneSeriesIsReadBesideTheBusySpinner(): void
     {

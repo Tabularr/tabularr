@@ -1378,7 +1378,11 @@ reader, which hold it for the end of a run.
   go writes the title folders of a batch of files down before the first of them moves, as
   `RemovalLedger::planned()` lines that list each file, with one sync of the ledger, and
   `RemovalLedgerContents::withMovesMade()` leaves out a planned move none of whose files left its old
-  path, so a run killed before it reached a title asks nothing about that title. A run canceled or stopped before
+  path, so a run killed before it reached a title asks nothing about that title. `OwedScanDuty` asks
+  every folder and file of a ledger through `UnreachableRootGuard`, as a request asks a share, and
+  leaves a ledger whose share gives no answer for its next look, because it runs in the background
+  runner, and a read of a hard NFS mount that stopped answering would hold every schedule and folder
+  watch until the share answers. A run canceled or stopped before
   it told a move leaves it owed, and `OwedScanDuty` sends each server the library scans the finished
   run would have sent for it, made by the same client from the same folders: a library scan of each
   title folder, of a library's own folder, or of the whole library past 25 folders, never a metadata

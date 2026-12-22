@@ -57,7 +57,7 @@ enum ReportUnitState: int
     {
         return match ($tab) {
             TaskMonitorTab::All, TaskMonitorTab::Changed => self::Changed,
-            TaskMonitorTab::Unchanged => self::Unchanged,
+            TaskMonitorTab::Unchanged, TaskMonitorTab::Related => self::Unchanged,
             TaskMonitorTab::Staged    => self::Staged,
             TaskMonitorTab::Skipped   => self::Skipped,
             TaskMonitorTab::Deferred  => self::Deferred,

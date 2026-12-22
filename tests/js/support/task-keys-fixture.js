@@ -35,7 +35,8 @@ export const TASK_KEYS = {
     "libraryListExport": "f1a3180f",
     "watchHistorySave": "eaed39c0",
     "watchHistoryRestore": "56b77da5",
-    "setEpisodeOrder": "79e7bc1a"
+    "setEpisodeOrder": "79e7bc1a",
+    "deleteTitle": "b03d51b3"
 };
 
 /**
