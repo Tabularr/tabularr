@@ -4329,6 +4329,16 @@ final class SettingsRegistry
      */
     public const int METADATA_PROVIDER_CHANGE_FEED_WINDOW_DAYS = 60;
     /**
+     * TMDB's limit on the pages of one change list, the last page of a day's `/movie/changes` or
+     * `/tv/changes` it serves. A refresh reads every page of a day up to it, and a day that lists
+     * more pages, or whose page TMDB refuses, is a day TMDB cannot list in full. TMDB has raised
+     * this limit before, from 500 to 1,000 in December 2026, and said it may raise it again, so
+     * this one value is all that changes when it does. To check it, ask page 1 of a long day's
+     * list, which names the day's `total_pages`, then the page past this limit, which TMDB answers
+     * with `status_code` 22, "Invalid page", while it is TMDB's limit.
+     */
+    public const int TMDB_CHANGE_LIST_PAGE_LIMIT = 1_000;
+    /**
      * 429 answers in one metadata provider pass, retries counted, at which Settings, Status warns
      * that the provider throttles the app although the pass finished.
      */

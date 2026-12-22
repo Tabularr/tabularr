@@ -158,4 +158,25 @@ final class ScanProgressReporterHeartbeatTest extends TestCase
 
         self::assertSame(1, $beats, 'no beat after detaching');
     }
+
+    /** The reporter passes a line that changes the work on to a listener that writes lines at once. */
+    public function testALineThatChangesTheWorkReachesTheListenersWriter(): void
+    {
+        $listener = new class implements ScanProgressListener, \App\Core\Progress\LineChangeListener {
+            public int $written = 0;
+
+            public function onScanProgress(ScanPhase $phase, int $percent, string $message, ?\App\Core\Progress\ProgressCount $checked = null): void {}
+
+            public function writeNextLine(): void
+            {
+                $this->written++;
+            }
+        };
+        $clock = self::createStub(MonotonicClock::class);
+        $reporter = new ScanProgressReporter(ScanPlan::fromGates(new ScanGates(reconcileFiles: true), []), $listener, $clock, self::createStub(LoggerInterface::class));
+
+        $reporter->writeNextLine();
+
+        self::assertSame(1, $listener->written);
+    }
 }

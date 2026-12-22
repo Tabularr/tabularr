@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Connections\Tmdb;
 
 use App\Config\Model\MediaKind;
+use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -18,17 +19,17 @@ use App\MetadataProvider\Models\MetadataProviderLocale;
 
 /**
  * TMDB's titles: one `append_to_response` request per title, `/find` for another scheme's id,
- * `/search` by name and year in batches, and the `/changes` feed one day at a time.
+ * `/search` by name and year in batches, the `/changes` lists one day at a time, and a title's
+ * own change list for a day the lists cannot give in full.
  *
- * A day of the feed is read whole or not at all. TMDB answers at most
- * {@see CHANGE_FEED_PAGE_CAP} pages, and one day of movie changes took 186 of them on
- * 2026-11-13, so a longer window cannot be read in one query.
+ * A day of the lists is read whole or not at all. TMDB counts the end date in, so a day is asked
+ * with itself as both its start and its end, and a window that ended on the next day read two days
+ * and read each day twice. TMDB serves {@see SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT} pages
+ * of one list, and one day of movie changes took 1,704 pages on 2026-12-20, so a day can list more
+ * than TMDB serves.
  */
 final readonly class TmdbTitles implements MetadataProviderTitles
 {
-    /** The last page TMDB serves of any list. Page 501 answers 400. */
-    public const int CHANGE_FEED_PAGE_CAP = 500;
-
     public function __construct(private TmdbClient $client) {}
 
     public function types(): array
@@ -146,23 +147,24 @@ final readonly class TmdbTitles implements MetadataProviderTitles
     public function changedIds(Connection $connection, MediaKind $kind, string $day, MetadataProviderPass $pass): Result
     {
         $segment = TmdbTitleMapper::segment($kind);
-        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
-        if ($segment === null || $start === false) {
+        $window = self::dayWindow($day);
+        if ($segment === null || $window === null) {
             return self::failure('TMDB keeps no change feed for ' . $kind->value . ' on "' . $day . '".', MetadataProviderFailure::FeedDayUnlisted, LogLevel::Debug);
         }
         $credential = TmdbCredential::forConnectionKey($connection->apiKey);
         $path = '/' . $segment . '/changes';
-        $window = ['start_date' => $start->format('Y-m-d'), 'end_date' => $start->modify('+1 day')->format('Y-m-d')];
+        $limit = SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT;
 
         $first = $this->client->get($credential, $path, $window + ['page' => '1'], $pass);
         if ($first->isFailure()) {
             return $first;
         }
         $pages = max(1, Cast::toInt($first->getValue()['total_pages'] ?? null));
-        if ($pages > self::CHANGE_FEED_PAGE_CAP) {
+        if ($pages > $limit) {
             return self::failure(
-                sprintf('TMDB lists %d pages of %s changes on %s, past the %d it serves.', $pages, $segment, $day, self::CHANGE_FEED_PAGE_CAP),
+                sprintf('TMDB lists %s pages of %s changes on %s, past the %s pages it serves.', number_format($pages), $kind->value, $day, number_format($limit)),
                 MetadataProviderFailure::FeedDayUnlisted,
+                LogLevel::Debug,
             );
         }
 
@@ -171,7 +173,14 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         for ($page = 2; $page <= $pages; $page++) {
             $rest[$page] = ['path' => $path, 'query' => $window + ['page' => (string) $page]];
         }
-        foreach ($this->client->getMany($credential, $rest, $pass) as $answer) {
+        foreach ($this->client->getMany($credential, $rest, $pass) as $page => $answer) {
+            if ($answer->getFailureReason() === MetadataProviderFailure::FeedDayUnlisted) {
+                return self::failure(
+                    sprintf('TMDB listed %s pages of %s changes on %s and refused page %d.', number_format($pages), $kind->value, $day, $page),
+                    MetadataProviderFailure::FeedDayUnlisted,
+                    LogLevel::Debug,
+                );
+            }
             if ($answer->isFailure()) {
                 return $answer;
             }
@@ -179,6 +188,46 @@ final readonly class TmdbTitles implements MetadataProviderTitles
         }
 
         return Result::successWithArray(array_values(array_unique($ids)), '', LogLevel::Debug);
+    }
+
+    /** One request a title, to the title's own change list for the day alone. */
+    public function changedOnDay(Connection $connection, MediaKind $kind, array $providerIds, string $day, MetadataProviderPass $pass): array
+    {
+        $segment = TmdbTitleMapper::segment($kind);
+        $window = self::dayWindow($day);
+        $out = [];
+        $sends = [];
+        foreach ($providerIds as $key => $id) {
+            if ($segment === null || $window === null || preg_match('/^\d+$/', $id) !== 1) {
+                $out[$key] = self::failure('TMDB holds no change list for ' . $kind->value . ' "' . $id . '" on "' . $day . '".', MetadataProviderFailure::NotFound, LogLevel::Debug);
+                continue;
+            }
+            $sends[$key] = ['path' => '/' . $segment . '/' . $id . '/changes', 'query' => $window];
+        }
+
+        foreach ($this->client->getMany(TmdbCredential::forConnectionKey($connection->apiKey), $sends, $pass) as $key => $answer) {
+            $out[$key] = $answer->isFailure()
+                ? $answer
+                : Result::successWithBool(Cast::toList($answer->getValue()['changes'] ?? null) !== [], '', LogLevel::Debug);
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /**
+     * The query that asks TMDB for one UTC day, `Y-m-d`, alone, or null for a text that is no day.
+     *
+     * @return array{start_date: string, end_date: string}|null
+     */
+    private static function dayWindow(string $day): ?array
+    {
+        $start = \DateTimeImmutable::createFromFormat('!Y-m-d', $day, new \DateTimeZone('UTC'));
+        if ($start === false || $start->format('Y-m-d') !== $day) {
+            return null;
+        }
+
+        return ['start_date' => $day, 'end_date' => $day];
     }
 
     /** @return Result<never> */

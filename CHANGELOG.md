@@ -1734,6 +1734,19 @@ All notable changes to this project are documented here. The format follows
   .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
   scan of the same folder may run, so the same file could be listed twice. Whichever adds the file
   second now finds it listed and adds nothing.
+- **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole
+  library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
+  for that day alone, where each read also took in the next day, and every page TMDB serves is read,
+  up to 1,000 a day. On a day TMDB lists more than it serves, as 1,704 pages of movie changes on
+  December 20, 2026, each movie is asked whether it changed that day, one request a movie, and only
+  the movies that did are fetched again, where before every movie and series fetched before that day
+  was fetched again. A day TheTVDB cannot list in full fetches again only the titles of its own kind. While a run checks titles, its line on the Task Dashboard says which day TMDB could not list,
+  and the task log keeps one warning with the day's number of pages.
+- **Tasks — The task log viewer no longer reads "Last line 3 h ago" while a run works.** It now says
+  how long ago the run was last active, by the newest line the run logged, debug lines included, or
+  the newest change to its line on the Task Dashboard, so a run that writes only debug lines no
+  longer looks stuck, and a run that did nothing for a long time still says so.
+
 - **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
   Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so
   the first run knew only the first file, and Plex added the others by their file names at the library

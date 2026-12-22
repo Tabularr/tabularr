@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Tasks\Execution\Support;
 
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\ProgressCount;
 use App\Library\ValueObjects\ScanPhase;
 use App\Tasks\Execution\Support\TaskProgressReporter;
@@ -64,5 +65,16 @@ final class TaskScanProgressListenerTest extends TestCase
 
         $listener->onScanProgress(ScanPhase::reconcile(), 9, 'Scanning files, step 1 of 10', new ProgressCount('', 2550, 3181, 'files'));
         $listener->onScanProgress(ScanPhase::mediaInfo(), 40, 'Reading MediaInfo 5 of 10 files, step 3 of 10');
+    }
+
+    /** A line that says the run moved to other work is written at once, inside the cadence window too. */
+    public function testALineThatChangesTheWorkIsWrittenAtOnce(): void
+    {
+        $reporter = $this->createMock(TaskProgressReporter::class);
+        $reporter->expects($this->once())->method('writeNextLine');
+        $listener = new TaskScanProgressListenerFactory()->create($reporter);
+
+        self::assertInstanceOf(LineChangeListener::class, $listener);
+        $listener->writeNextLine();
     }
 }

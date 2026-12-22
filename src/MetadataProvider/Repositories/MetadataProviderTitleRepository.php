@@ -828,6 +828,37 @@ class MetadataProviderTitleRepository
     }
 
     /**
+     * The provider id of each title of one kind that one connection last fetched before an
+     * instant, or a series whose episodes it last fetched before that instant, keyed by title id.
+     * These are the titles a day the provider cannot list in full may have changed, because a title
+     * fetched after the day ended holds the day's change already.
+     *
+     * @return Result<array<int, string>>
+     */
+    public function providerIdsFetchedBefore(int $connectionId, MediaKind $kind, string $instant): Result
+    {
+        $rows = $this->runner->fetchAll(
+            /* bulk-read-allow: one id pair per title of one kind the provider holds, 47,000 titles on the reference library */
+            'SELECT p.media_title_id, p.provider_id FROM metadataprovider_titles p
+               JOIN media_titles mt ON mt.id = p.media_title_id AND mt.kind = :kind
+              WHERE p.connection_id = :connection_id AND p.fetched_at IS NOT NULL AND p.provider_id IS NOT NULL
+                AND (p.fetched_at < :instant OR p.episodes_fetched_at < :instant)',
+            [':connection_id' => [$connectionId, SQLITE3_INTEGER], ':kind' => [$kind->titleKind(), SQLITE3_TEXT], ':instant' => [$instant, SQLITE3_TEXT]],
+            'metadata provider titles of one kind fetched before',
+            LogCategory::forClass(self::class),
+        );
+        if ($rows->isFailure()) {
+            return $rows;
+        }
+        $out = [];
+        foreach ($rows->getValue() as $row) {
+            $out[RowCast::int($row['media_title_id'])] = RowCast::string($row['provider_id']);
+        }
+
+        return Result::successWithArray($out, 'Titles of one kind fetched before read.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * The titles whose stored answer or episodes one connection was asked for in another language or
      * country than `$localeFor` gives the title. A row from before that was recorded is one of them.
      *

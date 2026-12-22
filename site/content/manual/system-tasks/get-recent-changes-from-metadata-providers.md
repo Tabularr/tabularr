@@ -23,7 +23,7 @@ A provider's data keeps changing after a title is first fetched: a new season, a
 
 <!-- task:summary dd26fdf5 -->
 
-1. It reads the list of changed movies and series of each provider whose connection is turned on, one day at a time, starting from the day the last refresh ran. The first refresh starts from the day the provider's data was fetched, because nothing changed in your copy before then. TVDB's list names a series when any of its episodes changed. A day whose list could not be read, because a request timed out, is read again by the next refresh.
+1. It reads the list of changed movies and series of each provider whose connection is turned on, one day at a time, starting from the day the last refresh ran. The first refresh starts from the day the provider's data was fetched, because nothing changed in your copy before then. TVDB's list names a series when any of its episodes changed. A day whose list could not be read, because a request timed out, is read again by the next refresh. A day whose list is longer than the provider serves costs only the titles of its own kind, as [A day too long to list](#a-day-too-long-to-list) says.
 2. It fetches again every title in your library that the list names, unless the title was fetched after the end of the day the list names it, and every title still owed a fetch: because a source gave it a new ID, a scan could not reach the provider for it or for its episodes, the provider sent an answer about it that Tabularr could not read, or its Plex match turned out to be a different work and took Plex's cast along. Such a title is read with its cast, even when nothing else about it changed. After an error from the provider, a title waits 1, 4, and then 16 hours before the next try, and after the fourth error it waits for {task:df67aee3}. A refetched page that turns out to be about a different title is set aside, and the next scan of that title's folder or of every library searches for that title by name, because this refresh never searches.
 3. When the last refresh is more than 60 days old, it reads the last 60 days and fetches every title last fetched before then, rather than reading further back. TVDB keeps its list for 90 days.
 4. It fetches every title last fetched 150 days ago or more, with a series' seasons and episodes, because TMDB's terms allow its data to be kept for six months. TVDB's data follows the same rule. A title a provider no longer answers for loses that provider's data once the data is six months old. It also asks again about an ID from an [NFO file](../settings/libraries.md#nfo-files) that the provider said it had nothing for, 150 days ago or more.
@@ -71,9 +71,15 @@ A refresh that is stopped partway, such as by a restart of Tabularr, leaves the 
 
 ### A busy day costs a few hundred requests
 
-TMDB lists about 18,000 changed movies and 3,000 changed series on a typical day, 100 to a page. Reading one day takes about 220 requests before any title is fetched. A daily run reads two days, the previous day in full and the current day so far, so it takes about 440.
+TMDB lists about 6,000 changed movies and 2,000 changed series on a typical day, 100 to a page: from December 14 to December 17, 2026, a day took 55 to 62 pages of movies and 20 to 23 pages of series. Reading one day takes about 80 requests before any title is fetched. A daily run reads two days, the previous day in full and the current day so far, so it takes about 160.
 
 TVDB lists about 15,000 changed episodes, 3,000 series, and 300 movies on a typical day, 500 to a page, so a day takes about 40 requests.
+
+### A day too long to list
+
+TMDB serves up to 1,000 pages of one day's list. On a day it lists more, as it did on December 20, 2026, with 1,704 pages of movie changes, Tabularr cannot read that day's list in full, so it asks each of your movies whether it changed on that day, one request a movie, and fetches again only the movies that did and the movies whose answer failed. Your series are not asked about a day only TMDB's movie list was too long for. While it asks, the task's line says that TMDB listed too many movie changes on that day to read them all, and the task log keeps a warning with the day's number of pages.
+
+TVDB cannot be asked about one title, so on a day its list is too long, every title of that kind is fetched again.
 
 ### The age refetch is spread over 60 days
 

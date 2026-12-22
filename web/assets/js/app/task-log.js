@@ -26,7 +26,8 @@ const FRAME = /^(?:|-{3,}.*|=== .* ===|File(?: \(\d+\/\d+\))?(?:: .*)?|\(per-fil
 const STAMP = /^\[[A-Z]+] (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})/;
 
 /**
- * How long ago the last log line was written, in the largest whole unit.
+ * An age in seconds, such as how long ago the run last showed it was working, in the largest
+ * whole unit.
  *
  * @param {number} seconds
  */
@@ -172,7 +173,13 @@ export function mountTaskLog() {
         }
     }
 
-    /** @param {{progress?: string, lastLineAge?: number|null}} data */
+    /**
+     * The run's line and how long ago it last showed it was working: its newest log line, debug
+     * lines included, or the newest change to its line, so a run that writes only debug lines
+     * never reads as stuck.
+     *
+     * @param {{progress?: string, lastActiveAge?: number|null}} data
+     */
     function setProgress(data) {
         if (!progress) {
             return;
@@ -181,8 +188,8 @@ export function mountTaskLog() {
         if (data.progress) {
             parts.push(data.progress);
         }
-        if (typeof data.lastLineAge === "number") {
-            parts.push(`Last line ${lineAge(data.lastLineAge)} ago`);
+        if (typeof data.lastActiveAge === "number") {
+            parts.push(`Last active ${lineAge(data.lastActiveAge)} ago`);
         }
         setParts(progress, parts);
     }
