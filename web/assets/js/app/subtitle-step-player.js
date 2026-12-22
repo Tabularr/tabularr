@@ -382,11 +382,11 @@ function screenOf(host) {
  * @param {Consent} [consent]
  */
 async function mount(host, consent = {}) {
+    const screen = screenOf(host);
     const videoId = Number(host.dataset.videoId || 0);
     if (videoId < 1) {
         return;
     }
-    const screen = screenOf(host);
     const from = carried.get(videoId);
     carried.delete(videoId);
     consent = {...from?.consent, ...consent};

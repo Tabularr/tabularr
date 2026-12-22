@@ -114,8 +114,8 @@ body.preview-modal-open {
     position: relative; /* needed for JASSUB canvas absolute positioning */
     overflow: visible; /* Shaka sets overflow:hidden; we need visible for JASSUB canvas */
 
-    /* A subtitle's text follows the width of the player that shows it: about 12.5px in the Small video of
-       Edit Subtitles, where a line of 42 characters stays on one line, 17.5px in the Large one, and from
+    /* The text of a subtitle the page draws, as Edit Subtitles does, follows the width of the player: about
+       12.5px in the Small video, where a line of 42 characters stays on one line, 17.5px in the Large one, and from
        about 1200px on 5 percent of the height of a 16:9 picture as wide as the player. It is never smaller
        than the smallest text of the app. */
     --preview-subtitle-fit: max(0.75rem, 0.324rem + 2.37cqi, 2.8125cqi);

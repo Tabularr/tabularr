@@ -140,6 +140,10 @@
     display: contents;
 }
 
+/* The video's place, which holds the black box of `.sm-step-screen` and, for a video with more than one
+   audio track, the row of the Audio menu below it. The place itself has no color and clips nothing, so
+   the row stands on the panel and the menu's focus ring shows whole. It never scrolls, so the rows it
+   spans are never shorter than it. */
 .sm-vl-slot {
     display: none;
     grid-area: slot;
@@ -147,17 +151,6 @@
     isolation: isolate;
     width: var(--sm-vl-video);
     aspect-ratio: 16 / 9;
-    /* Clipped rather than scrolled, so the rows it spans are never shorter than it. */
-    overflow: clip;
-    border-radius: var(--sm-vl-radius);
-    background: var(--black);
-}
-
-/* With the row of the Audio menu below the video, the black is the video's box alone, and the row stands
-   on the panel. Nothing clips the menu's focus ring at the edge of the row. */
-.sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden])) {
-    overflow: visible;
-    background: none;
 }
 
 .sm-vl-controls {
@@ -343,10 +336,8 @@
         z-index: 1;
         flex-shrink: 0;
         width: 100%;
-    }
 
-    /* The column scrolls under the row, which stays in view with the video. */
-    .sm-vl[data-video-size="small"] .sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden])) {
+        /* The column scrolls under the Audio menu's row, which stays in view with the video. */
         background: var(--bg-surface);
     }
 

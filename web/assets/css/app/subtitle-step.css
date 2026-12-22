@@ -783,7 +783,8 @@ td.sm-ep {
 }
 
 /* The video's black box and the row of the audio track menu below it, which share the height of the
-   video's place. app/subtitle-audio draws the menu for a video with more than one audio track. */
+   video's place. app/subtitle-audio draws the menu for a video with more than one audio track. A step
+   with no video to show has the box alone, drawn by the server. */
 .sm-step-player:not([hidden]) {
     display: flex;
     flex-direction: column;
@@ -791,6 +792,7 @@ td.sm-ep {
 
 .sm-step-screen {
     flex: 1 1 auto;
+    height: 100%;
     min-height: 0;
     overflow: auto;
     border-radius: var(--sm-vl-radius);

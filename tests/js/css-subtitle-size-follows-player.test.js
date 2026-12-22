@@ -3,9 +3,10 @@ import postcss from "postcss";
 import {describe, expect, it} from "vitest";
 
 /**
- * The text of a subtitle follows the width of the player that shows it, never the browser window: small
- * enough in the Small video of Edit Subtitles that a line of 42 characters stays on one line, today's
- * size in the Large one, and five percent of a 16:9 picture's height in the full video player.
+ * The text the player draws itself follows the width of the player, never the browser window: small enough
+ * in the Small video of Edit Subtitles that a line of 42 characters stays on one line, 17.5 px in the
+ * Large one, and five percent of the picture's height in a player as wide as the screen, which is the
+ * size a browser gives the subtitles it draws itself in the full video player.
  */
 const rules = postcss.parse(readFileSync("web/assets/css/app/preview.css", "utf8"));
 
@@ -58,7 +59,7 @@ describe("the size of a subtitle's text", () => {
         expect(sizeAt(120)).toBe(12);
     });
 
-    it("is about five percent of a 16:9 picture's height in the full video player", () => {
+    it("is about five percent of a 16:9 picture's height in a wide player", () => {
         for (const width of [1200, 1766, 3280]) {
             expect(sizeAt(width) / (width * 9 / 16)).toBeCloseTo(0.05, 2);
         }

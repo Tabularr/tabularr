@@ -665,14 +665,15 @@ the players inside Edit Subtitles and Staged Files' Adjust Cuts keep their own r
 
 ## The size of the subtitles' text
 
-The player draws the text of SRT and WebVTT subtitles itself, at the bottom or the top of the
-picture, in a size that follows the width of the player rather than the browser window.
+The video player hands an SRT or WebVTT subtitle to the browser as a text track, and the browser draws
+it at 5 percent of the picture's height. The players of Edit Subtitles show text the page holds, such as
+a cue as a person edits it, so `createCueLayer()` in `app/player-mount` draws it, at the bottom or the
+top of the picture. Its size follows the width of the player rather than the browser window:
 `.preview-shaka-host` in `preview.css` is a size container, and its `--preview-subtitle-size` is about
-12.5px in the Small video of Edit Subtitles, 17.5px in the Large one, and from about 1200px on 5
-percent of the height of a 16:9 picture as wide as the player. It is never smaller than 12px. In full
-screen it is 5 percent of the screen's height at most, because a screen wider than 16:9 leaves black
-beside the picture. ASS subtitles and image-based ones are drawn by renderers of their own, which size
-them with the picture.
+12.5px in the Small video, 17.5px in the Large one, and from about 1200px on 5 percent of the height of
+a 16:9 picture as wide as the player. It is never smaller than 12px. In full screen it is 5 percent of
+the screen's height at most, because a screen wider than 16:9 leaves black beside the picture. ASS
+subtitles and image-based ones are drawn by renderers of their own, which size them with the picture.
 
 ## Picture-in-Picture
 

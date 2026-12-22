@@ -24,24 +24,22 @@ function declared(file, selector, container = "") {
     return values;
 }
 
-const WITH_ROW = ".sm-vl-slot:has(> .sm-step-player:not([hidden]) > .sm-audio:not([hidden]))";
-
 describe("the Audio menu below the video of a step", () => {
     it("leaves the black to the video's box and takes the panel's own ground", () => {
         expect(declared("subtitle-step.css", ".sm-step-screen").background).toBe("var(--black)");
-        expect(declared("subtitle-step-layout.css", WITH_ROW)).toMatchObject({background: "none", overflow: "visible"});
         expect(declared("subtitle-step.css", ".sm-audio").background).toBeUndefined();
+        const place = declared("subtitle-step-layout.css", ".sm-vl-slot");
+        expect([place.background, place.overflow]).toEqual([undefined, undefined]);
     });
 
     it("takes its height from the video's place, which keeps its size", () => {
         expect(declared("subtitle-step-layout.css", ".sm-vl-slot")["aspect-ratio"]).toBe("16 / 9");
-        expect(declared("subtitle-step-layout.css", WITH_ROW)["aspect-ratio"]).toBeUndefined();
         expect(declared("subtitle-step.css", ".sm-step-screen")).toMatchObject({flex: "1 1 auto", "min-height": "0"});
         expect(declared("subtitle-step.css", ".sm-audio").flex).toBe("0 0 auto");
     });
 
     it("hides what scrolls under it in Small, where the video stays in view", () => {
-        const small = `.sm-vl[data-video-size="small"] ${WITH_ROW}`;
+        const small = '.sm-vl[data-video-size="small"] .sm-vl-slot';
         expect(declared("subtitle-step-layout.css", small, "sm-vl (width >= 900px)").background).toBe("var(--bg-surface)");
     });
 
