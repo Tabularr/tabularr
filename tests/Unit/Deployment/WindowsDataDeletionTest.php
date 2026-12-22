@@ -496,12 +496,12 @@ final class WindowsDataDeletionTest extends TestCase
             'The uninstaller copies the script before the program files go and runs it after.',
         );
         self::assertMatchesRegularExpression(
-            "/if GetArrayLength\\(LeftData\\) = 0 then\n\\s*MsgBox\\('\\{#AppName\\} has been removed, with everything it stored in ' \\+ DataRoot/",
+            "/if GetArrayLength\\(LeftData\\) = 0 then\n\\s*MsgBox\\('\\{#AppName\\} was removed, with everything it stored in ' \\+ DataRoot/",
             $iss,
             'Only a deletion that left nothing is reported as one.',
         );
         self::assertStringContainsString(
-            "ShowLeftData('{#AppName} has been removed. Its data was deleted, except what is listed here:', LeftData);",
+            "ShowLeftData('{#AppName} was removed. Its data was deleted, except what is listed here:', LeftData);",
             $iss,
             'Setup removes Tabularr and lists what is left in one message, so its message says both.',
         );
@@ -511,6 +511,10 @@ final class WindowsDataDeletionTest extends TestCase
             'The uninstaller says that Tabularr was removed in its own closing message right before this one, so this one says only what happened to the data.',
         );
         self::assertStringContainsString('if (GetArrayLength(Result) = 0) and ((ResultCode <> 0) or DirExists(DataRootPath())) then', $iss);
+        // Setup says it as the uninstaller's own closing message, UninstalledAll, says it.
+        self::assertStringContainsString('UninstalledAll=%1 was removed.', $iss);
+        self::assertStringContainsString("MsgBox('{#AppName} was removed.' + #13#10 + #13#10", $iss);
+        self::assertStringNotContainsString("'{#AppName} has been removed", $iss);
     }
 
     /**
