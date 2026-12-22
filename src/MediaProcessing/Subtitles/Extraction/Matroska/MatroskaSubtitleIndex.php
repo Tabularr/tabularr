@@ -84,14 +84,20 @@ final class MatroskaSubtitleIndex
     }
 
     /**
-     * Reads every block of each asked track, the tracks named by mkvmerge's ids, or says why the index
-     * cannot give them.
+     * Reads every block of each asked track, the tracks named by mkvmerge's ids, and hands each frame
+     * on as it is read, or says why the index cannot give them. `$onStart` is told the tracks once the
+     * index is found to hold every block, before any block is read, and `$onFrame` is given each
+     * block's frame with its track's id, in the order of the file. Either stops the read by answering
+     * false. A read that ends partway, by a block the index way cannot take or by a callback, says
+     * why, and the caller then reads the whole file instead.
      *
      * @param list<int> $trackIds
+     * @param \Closure(array<int, MatroskaSubtitleTrack>): bool $onStart
+     * @param \Closure(int, MatroskaSubtitleFrame): bool $onFrame
      * @param int $maxBytes The most bytes the blocks may hold once their encoding is undone, past which
      *     the read is left to the whole file, whose tool the caller stops at the same size.
      */
-    public function read(string $path, array $trackIds, int $maxBytes = PHP_INT_MAX): IndexedSubtitleRead
+    public function read(string $path, array $trackIds, \Closure $onStart, \Closure $onFrame, int $maxBytes = PHP_INT_MAX): IndexedSubtitleRead
     {
         if ($trackIds === []) {
             return IndexedSubtitleRead::notByTheIndex('no track was asked for');
@@ -109,7 +115,7 @@ final class MatroskaSubtitleIndex
             stream_set_read_buffer($handle, 0);
             $window = new MediaFileWindow($handle, self::READ_AHEAD_BYTES);
             $blockWindow = new MediaFileWindow($handle, self::BLOCK_READ_AHEAD_BYTES);
-            $read = $this->readFrom($window, $blockWindow, $stat['size'], array_values(array_unique($trackIds)), $maxBytes);
+            $read = $this->readFrom($window, $blockWindow, $stat['size'], array_values(array_unique($trackIds)), $onStart, $onFrame, $maxBytes);
 
             return $read instanceof IndexedSubtitleRead ? $read : IndexedSubtitleRead::notByTheIndex($read, $window->bytesRead() + $blockWindow->bytesRead());
         } finally {
@@ -119,9 +125,11 @@ final class MatroskaSubtitleIndex
 
     /**
      * @param list<int> $trackIds
+     * @param \Closure(array<int, MatroskaSubtitleTrack>): bool $onStart
+     * @param \Closure(int, MatroskaSubtitleFrame): bool $onFrame
      * @return IndexedSubtitleRead|string the read, or why the index cannot give it
      */
-    private function readFrom(MediaFileWindow $window, MediaFileWindow $blockWindow, int $fileBytes, array $trackIds, int $maxBytes): IndexedSubtitleRead|string
+    private function readFrom(MediaFileWindow $window, MediaFileWindow $blockWindow, int $fileBytes, array $trackIds, \Closure $onStart, \Closure $onFrame, int $maxBytes): IndexedSubtitleRead|string
     {
         $opened = MatroskaSegment::open($window, $fileBytes);
         $segment = $opened->isSuccess() ? $opened->getValue() : null;
@@ -176,7 +184,15 @@ final class MatroskaSubtitleIndex
             }
         }
 
-        return $this->readBlocks($window, $blockWindow, $fileBytes, $segment, $scale, $tracks, $positions, $maxBytes);
+        $byId = [];
+        foreach ($tracks as $track) {
+            $byId[$track->id] = $track;
+        }
+        if (!$onStart($byId)) {
+            return 'the read was stopped before its first block';
+        }
+
+        return $this->readBlocks($window, $blockWindow, $fileBytes, $segment, $scale, $tracks, $positions, $onFrame, $maxBytes);
     }
 
     /**
@@ -461,32 +477,33 @@ final class MatroskaSubtitleIndex
     }
 
     /**
-     * Reads every named block in the order of the file, as mkvextract meets them.
+     * Reads every named block in the order of the file, as mkvextract meets them, and hands each
+     * frame on.
      *
      * @param array<int, MatroskaSubtitleTrack> $tracks by track number
      * @param array<int, array<string, array{cluster: int, relative: int}>> $positions
+     * @param \Closure(int, MatroskaSubtitleFrame): bool $onFrame
      * @return IndexedSubtitleRead|string
      */
-    private function readBlocks(MediaFileWindow $window, MediaFileWindow $blockWindow, int $fileBytes, MatroskaSegment $segment, int $scale, array $tracks, array $positions, int $maxBytes): IndexedSubtitleRead|string
+    private function readBlocks(MediaFileWindow $window, MediaFileWindow $blockWindow, int $fileBytes, MatroskaSegment $segment, int $scale, array $tracks, array $positions, \Closure $onFrame, int $maxBytes): IndexedSubtitleRead|string
     {
         $blocks = [];
         foreach ($positions as $number => $places) {
             foreach ($places as $place) {
-                $blocks[] = ['number' => $number, 'cluster' => $segment->start + $place['cluster'], 'relative' => $place['relative']];
+                $blocks[] = [$segment->start + $place['cluster'], $place['relative'], $number];
             }
         }
-        usort($blocks, static fn(array $a, array $b): int => [$a['cluster'], $a['relative']] <=> [$b['cluster'], $b['relative']]);
+        sort($blocks);
 
         $clusters = [];
-        $frames = [];
         $bytes = 0;
-        foreach ($blocks as $block) {
-            $track = $tracks[$block['number']];
-            $cluster = $clusters[$block['cluster']] ??= $this->cluster($window, $block['cluster'], $fileBytes, $segment->end, $scale);
+        foreach ($blocks as [$clusterPosition, $relative, $number]) {
+            $track = $tracks[$number];
+            $cluster = $clusters[$clusterPosition] ??= $this->cluster($window, $clusterPosition, $fileBytes, $segment->end, $scale);
             if (is_string($cluster)) {
                 return $cluster;
             }
-            $frame = $this->frame($blockWindow, $cluster['dataStart'] + $block['relative'], $cluster, $track, $fileBytes, $scale);
+            $frame = $this->frame($blockWindow, $cluster['dataStart'] + $relative, $cluster, $track, $fileBytes, $scale);
             if (is_string($frame)) {
                 return $frame;
             }
@@ -494,15 +511,17 @@ final class MatroskaSubtitleIndex
             if ($bytes > $maxBytes) {
                 return 'the blocks hold more than the read may write';
             }
-            $frames[$track->id][] = $frame;
+            if (!$onFrame($track->id, $frame)) {
+                return 'the read was stopped at a block of track ' . $track->id;
+            }
         }
 
         $read = [];
         foreach ($tracks as $track) {
-            $read[$track->id] = ['track' => $track, 'frames' => $frames[$track->id] ?? []];
+            $read[$track->id] = $track;
         }
 
-        return IndexedSubtitleRead::read($read, $window->bytesRead() + $blockWindow->bytesRead());
+        return IndexedSubtitleRead::read($read, count($blocks), $window->bytesRead() + $blockWindow->bytesRead());
     }
 
     /**

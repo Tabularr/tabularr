@@ -1072,6 +1072,10 @@ services:
         arguments:
             namespacePrefix: 'App\'
             allowlistedClasses:
+                # Writes the subtitle files mkvextract would write, where the caller names them: a
+                # task's output temp file, which FileTransfer places from, or a file of the embedded
+                # text cache or of a work folder under the data root, never a library folder.
+                - App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader
                 # The engine, and the mkdir() wrapper only it and TempPathProvider call.
                 - App\Core\Files\FileTransfer
                 - App\Core\Utils\DirectoryMaker

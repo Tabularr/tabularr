@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Extraction\Matroska;
 
 /**
- * Writes the blocks of a subtitle track into the bytes `mkvextract tracks` writes for its codec, so a
- * track read by the index is the same file a read of the whole video gives.
+ * Writes the blocks of one subtitle track into the bytes `mkvextract tracks` writes for its codec, one
+ * block at a time, so a track read by the index is the same file a read of the whole video gives and
+ * no track is held in memory whole.
  *
  * Each format follows mkvextract 92.0's own code: `xtr_hdmv_pgs.cpp` for PGS, and `xtr_srt_c` and
  * `xtr_ssa_c` in `xtr_textsubs.cpp` for SubRip, SSA, and ASS. A text file starts with the UTF-8 byte
@@ -15,9 +16,10 @@ namespace App\MediaProcessing\Subtitles\Extraction\Matroska;
  * line feed into a carriage return and line feed instead, which no byte comparison has checked, so a
  * text track on Windows is read from the whole file ({@see MatroskaSubtitleIndex}).
  *
- * {@see self::text()} and {@see self::ssa()} answer null where mkvextract's output would depend on
- * what they do not copy, such as two SSA lines of one ReadOrder, which mkvextract's unstable sort
- * puts in an order no other code can promise.
+ * A writer gives the bytes that start the file, the bytes each block adds, and the bytes that end it.
+ * SSA and ASS keep their Dialogue lines until the end, because mkvextract writes them in the order of
+ * their ReadOrder, and {@see self::finish()} answers null where that order is not one: two lines of
+ * one ReadOrder, which mkvextract's unstable sort puts in an order no other code can promise.
  */
 final class MkvExtractFormat
 {
@@ -33,6 +35,27 @@ final class MkvExtractFormat
 
     private const string BOM = "\xEF\xBB\xBF";
 
+    private int $number = 0;
+
+    /** @var array{timestamp: int, text: string}|null a SubRip block that waits for the next one's start */
+    private ?array $pending = null;
+
+    /** @var list<string> the Events Format of SSA and ASS, lowercased */
+    private array $format = [];
+
+    private int $fieldCount = 1;
+
+    private string $header = '';
+
+    private string $postEvents = '';
+
+    /** @var array<int, string> each SSA or ASS Dialogue line by its ReadOrder */
+    private array $lines = [];
+
+    private bool $readOrderRepeats = false;
+
+    private function __construct(private readonly string $codecId) {}
+
     /** Whether the index read takes a track of this codec. */
     public static function takes(string $codecId): bool
     {
@@ -45,73 +68,119 @@ final class MkvExtractFormat
         return in_array($codecId, self::SRT_CODECS, true) || in_array($codecId, self::SSA_CODECS, true);
     }
 
+    /** A writer of the track's file, null for a codec this class does not write. */
+    public static function for(MatroskaSubtitleTrack $track): ?self
+    {
+        if (!self::takes($track->codecId)) {
+            return null;
+        }
+        $writer = new self($track->codecId);
+        if (in_array($track->codecId, self::SSA_CODECS, true)) {
+            $writer->readSsaHeader($track->codecPrivate);
+        }
+
+        return $writer;
+    }
+
     /**
-     * The file for the track, null when it cannot be written as mkvextract writes it.
+     * The whole file of a track's blocks, null when it cannot be written as mkvextract writes it.
      *
      * @param list<MatroskaSubtitleFrame> $frames
      */
     public static function write(MatroskaSubtitleTrack $track, array $frames): ?string
     {
+        $writer = self::for($track);
+        if ($writer === null) {
+            return null;
+        }
+        $out = $writer->start();
+        foreach ($frames as $frame) {
+            $out .= $writer->frame($frame);
+        }
+        $end = $writer->finish();
+
+        return $end === null ? null : $out . $end;
+    }
+
+    /** The bytes that start the file. */
+    public function start(): string
+    {
         return match (true) {
-            $track->codecId === self::PGS => self::pgs($frames),
-            in_array($track->codecId, self::SRT_CODECS, true) => self::srt($frames),
-            in_array($track->codecId, self::SSA_CODECS, true) => self::ssa($track->codecId, $track->codecPrivate, $frames),
-            default => null,
+            $this->codecId === self::PGS => '',
+            in_array($this->codecId, self::SRT_CODECS, true) => self::BOM,
+            default => self::BOM . self::puts($this->header),
         };
     }
 
+    /** The bytes a block adds to the file, which SSA and ASS keep until {@see self::finish()}. */
+    public function frame(MatroskaSubtitleFrame $frame): string
+    {
+        return match (true) {
+            $this->codecId === self::PGS => self::pgs($frame),
+            in_array($this->codecId, self::SRT_CODECS, true) => $this->srt($frame),
+            default => $this->ssa($frame),
+        };
+    }
+
+    /** The bytes that end the file, null when mkvextract's order of the lines is not one. */
+    public function finish(): ?string
+    {
+        if (!in_array($this->codecId, self::SSA_CODECS, true)) {
+            return '';
+        }
+        if ($this->readOrderRepeats) {
+            return null;
+        }
+        ksort($this->lines, SORT_NUMERIC);
+        $out = '';
+        foreach ($this->lines as $line) {
+            $out .= self::puts($line);
+        }
+
+        return $out . ($this->postEvents === '' ? '' : self::puts($this->postEvents));
+    }
+
     /**
-     * Each segment of each block behind a ten-byte header: "PG", the time in 90 kHz ticks cut to 32
+     * Each segment of the block behind a ten-byte header: "PG", the time in 90 kHz ticks cut to 32
      * bits, and a decoding time of 0.
-     *
-     * @param list<MatroskaSubtitleFrame> $frames
      */
-    public static function pgs(array $frames): string
+    private static function pgs(MatroskaSubtitleFrame $frame): string
+    {
+        $header = 'PG' . pack('N', intdiv($frame->timestampNs * 9, 100000) & 0xFFFFFFFF) . "\0\0\0\0";
+        $out = '';
+        $size = strlen($frame->data);
+        $offset = 0;
+        while ($offset + 3 <= $size) {
+            $length = min(((ord($frame->data[$offset + 1]) << 8) | ord($frame->data[$offset + 2])) + 3, $size - $offset);
+            $out .= $header . substr($frame->data, $offset, $length);
+            $offset += $length;
+        }
+
+        return $out;
+    }
+
+    /**
+     * A numbered entry for the block. A block without a duration lasts until the next block starts,
+     * and the last such block is left out, as mkvextract leaves it out.
+     */
+    private function srt(MatroskaSubtitleFrame $frame): string
     {
         $out = '';
-        foreach ($frames as $frame) {
-            $header = 'PG' . pack('N', intdiv($frame->timestampNs * 9, 100000) & 0xFFFFFFFF) . "\0\0\0\0";
-            $size = strlen($frame->data);
-            $offset = 0;
-            while ($offset + 3 <= $size) {
-                $length = min(((ord($frame->data[$offset + 1]) << 8) | ord($frame->data[$offset + 2])) + 3, $size - $offset);
-                $out .= $header . substr($frame->data, $offset, $length);
-                $offset += $length;
-            }
+        if ($this->pending !== null && $this->pending['text'] !== '') {
+            $out .= $this->srtEntry($this->pending['timestamp'], abs($frame->timestampNs - $this->pending['timestamp']), $this->pending['text']);
+        }
+        $this->pending = ['timestamp' => $frame->timestampNs, 'text' => str_replace("\r", '', $frame->data)];
+        if ($frame->durationNs !== 0 && $this->pending['text'] !== '') {
+            $out .= $this->srtEntry($frame->timestampNs, $frame->durationNs, $this->pending['text']);
+            $this->pending = null;
         }
 
         return $out;
     }
 
-    /**
-     * A numbered entry for each block. A block without a duration lasts until the next block starts,
-     * and the last such block is left out, as mkvextract leaves it out.
-     *
-     * @param list<MatroskaSubtitleFrame> $frames
-     */
-    public static function srt(array $frames): string
+    private function srtEntry(int $timestampNs, int $durationNs, string $text): string
     {
-        $out = self::BOM;
-        $number = 0;
-        $pending = null;
-        foreach ($frames as $frame) {
-            if ($pending !== null && $pending['text'] !== '') {
-                $out .= self::srtEntry(++$number, $pending['timestamp'], abs($frame->timestampNs - $pending['timestamp']), $pending['text']);
-                $pending = null;
-            }
-            $pending = ['timestamp' => $frame->timestampNs, 'duration' => $frame->durationNs, 'text' => str_replace("\r", '', $frame->data)];
-            if ($pending['duration'] !== 0 && $pending['text'] !== '') {
-                $out .= self::srtEntry(++$number, $pending['timestamp'], $pending['duration'], $pending['text']);
-                $pending = null;
-            }
-        }
-
-        return $out;
-    }
-
-    private static function srtEntry(int $number, int $timestampNs, int $durationNs, string $text): string
-    {
-        return self::puts($number . "\n" . self::srtTime(intdiv($timestampNs, 1000000)) . ' --> '
+        return self::puts(++$this->number . "\n" . self::srtTime(intdiv($timestampNs, 1000000)) . ' --> '
             . self::srtTime(intdiv($timestampNs + $durationNs, 1000000)) . "\n" . $text . "\n\n");
     }
 
@@ -121,12 +190,10 @@ final class MkvExtractFormat
     }
 
     /**
-     * The CodecPrivate with its Events Format line, then one Dialogue line for each block in the
-     * order of its ReadOrder, then whatever sections the CodecPrivate holds after its Events.
-     *
-     * @param list<MatroskaSubtitleFrame> $frames
+     * The CodecPrivate up to its Events Format line, with the Format line mkvextract adds when it has
+     * none, and whatever sections it holds after its Events, which the file ends with.
      */
-    public static function ssa(string $codecId, string $codecPrivate, array $frames): ?string
+    private function readSsaHeader(string $codecPrivate): void
     {
         if (str_starts_with($codecPrivate, self::BOM)) {
             $codecPrivate = substr($codecPrivate, 3);
@@ -135,7 +202,7 @@ final class MkvExtractFormat
         $header = $nul === false ? $codecPrivate : substr($codecPrivate, 0, $nul);
         $events = strpos($header, '[Events]');
         if ($events === false || !str_contains(substr($header, $events), 'Format:')) {
-            $header .= $codecId === self::SSA
+            $header .= $this->codecId === self::SSA
                 ? "\n[Events]\nFormat: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
                 : "\n[Events]\nFormat: Layer, Start, End, Style, Actor, MarginL, MarginR, MarginV, Effect, Text\n";
         }
@@ -145,9 +212,6 @@ final class MkvExtractFormat
         $lineEnd = (int) strpos($header, "\n", $formatAt);
         $formatLine = strtolower(substr($header, $formatAt + 7, $lineEnd - $formatAt - 7));
         if (!str_contains($formatLine, 'text')) {
-            if ($formatLine === '') {
-                return null;
-            }
             if (str_ends_with($formatLine, "\r")) {
                 $formatLine = substr($formatLine, 0, -1);
                 $lineEnd--;
@@ -155,78 +219,58 @@ final class MkvExtractFormat
             $formatLine .= ',text';
             $header = substr($header, 0, $lineEnd) . ', Text' . substr($header, $lineEnd);
         }
-        $format = array_map(static fn(string $field): string => trim($field, " \t\r\n\0"), self::split($formatLine, PHP_INT_MAX));
-        $fieldCount = 1;
-        foreach ($format as $field) {
+        $this->format = array_map(static fn(string $field): string => trim($field, " \t\r\n\0"), self::split($formatLine, PHP_INT_MAX));
+        foreach ($this->format as $field) {
             if ($field !== 'start' && $field !== 'end') {
-                $fieldCount++;
+                $this->fieldCount++;
             }
         }
         $afterEvents = strpos($header, "\n[", (int) strpos($header, '[Events]'));
-        $postEvents = '';
         if ($afterEvents !== false) {
-            $postEvents = substr($header, $afterEvents);
+            $this->postEvents = substr($header, $afterEvents);
             $header = substr($header, 0, $afterEvents + 1);
         }
-
-        $lines = [];
-        foreach ($frames as $frame) {
-            $line = self::ssaLine($frame, $format, $fieldCount);
-            if ($line === null) {
-                continue;
-            }
-            if (isset($lines[$line['order']])) {
-                return null;
-            }
-            $lines[$line['order']] = $line['text'];
-        }
-        ksort($lines, SORT_NUMERIC);
-
-        $out = self::BOM . self::puts($header);
-        foreach ($lines as $line) {
-            $out .= self::puts($line);
-        }
-
-        return $out . ($postEvents === '' ? '' : self::puts($postEvents));
+        $this->header = $header;
     }
 
     /**
-     * One Dialogue line and its ReadOrder, null for a block whose ReadOrder is no whole number,
-     * which mkvextract leaves out with a warning.
-     *
-     * @param list<string> $format
-     * @return array{order: int, text: string}|null
+     * Keeps the block's Dialogue line under its ReadOrder. A block whose ReadOrder is no whole number
+     * is left out, as mkvextract leaves it out with a warning.
      */
-    private static function ssaLine(MatroskaSubtitleFrame $frame, array $format, int $fieldCount): ?array
+    private function ssa(MatroskaSubtitleFrame $frame): string
     {
         $start = intdiv($frame->timestampNs, 1000000);
         $end = $start + intdiv($frame->durationNs, 1000000);
-        $fields = self::split($frame->data, $fieldCount);
-        while (count($fields) < $fieldCount) {
+        $fields = self::split($frame->data, $this->fieldCount);
+        while (count($fields) < $this->fieldCount) {
             $fields[] = '';
         }
-        if (preg_match('/^[+-]?\d+$/', $fields[0]) !== 1 || (int) $fields[0] > 2147483647 || (int) $fields[0] < -2147483648 || strlen(ltrim($fields[0], '+-0')) > 10) {
-            return null;
+        if (preg_match('/^[+-]?\d+$/', $fields[0]) !== 1 || strlen(ltrim($fields[0], '+-0')) > 10
+            || (int) $fields[0] > 2147483647 || (int) $fields[0] < -2147483648) {
+            return '';
         }
         $line = 'Dialogue: ';
         $index = 1;
-        foreach ($format as $i => $name) {
+        foreach ($this->format as $i => $name) {
             if ($i > 0) {
                 $line .= ',';
             }
             if ($name === 'marked') {
-                $line .= 'Marked=' . ($index < $fieldCount && $fields[$index] !== '' ? $fields[$index] : '0');
+                $line .= 'Marked=' . ($index < $this->fieldCount && $fields[$index] !== '' ? $fields[$index] : '0');
                 $index++;
             } elseif ($name === 'start') {
                 $line .= self::ssaTime($start);
             } elseif ($name === 'end') {
                 $line .= self::ssaTime($end);
-            } elseif ($index < $fieldCount) {
+            } elseif ($index < $this->fieldCount) {
                 $line .= $fields[$index++];
             }
         }
+        $order = (int) $fields[0];
+        $this->readOrderRepeats = $this->readOrderRepeats || isset($this->lines[$order]);
+        $this->lines[$order] = $line . "\n";
 
-        return ['order' => (int) $fields[0], 'text' => $line . "\n"];
+        return '';
     }
 
     private static function ssaTime(int $ms): string

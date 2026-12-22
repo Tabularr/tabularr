@@ -13,7 +13,6 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\MatroskaSubtitleIndex;
-use Tests\Support\FileTransferFactory;
 use Tests\Support\Logging\SpyLogger;
 use Tests\Support\ToolPaths;
 
@@ -39,7 +38,6 @@ final class EmbeddedSubtitleReaderFactory
             new ResultHandler($logger),
             $logger,
             $clock ?? new SystemMonotonicClock(),
-            FileTransferFactory::sameDevice(),
         );
     }
 }

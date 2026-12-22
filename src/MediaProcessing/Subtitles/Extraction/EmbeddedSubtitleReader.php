@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction;
 
-use App\Core\Files\FileTransfer;
-use App\Core\Files\TransferOptions;
+use App\Core\Files\PhpErrorMessage;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -21,8 +20,11 @@ use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\MonotonicClock;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Subtitles\Extraction\Matroska\IndexedFiles;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\IndexedSubtitleRead;
+use App\MediaProcessing\Subtitles\Extraction\Matroska\MatroskaSubtitleFrame;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\MatroskaSubtitleIndex;
+use App\MediaProcessing\Subtitles\Extraction\Matroska\MatroskaSubtitleTrack;
 use App\MediaProcessing\Subtitles\Extraction\Matroska\MkvExtractFormat;
 
 /**
@@ -51,7 +53,6 @@ class EmbeddedSubtitleReader
         private readonly ResultHandler $resultHandler,
         private readonly LoggerInterface $logger,
         private readonly MonotonicClock $clock,
-        private readonly FileTransfer $files,
     ) {}
 
     /**
@@ -68,22 +69,41 @@ class EmbeddedSubtitleReader
     public function extractMatroskaTracks(string $mkvPath, array $files, ?\Closure $run = null, int $maxBytes = PHP_INT_MAX): Result
     {
         $started = $this->clock->now();
-        $read = $this->index->read($mkvPath, array_keys($files), $maxBytes);
-        $written = $read->tracks === null ? null : $this->writeIndexed($read, $files);
-        if ($written instanceof Result) {
-            return $written;
+        $written = new IndexedFiles($files);
+        $read = $this->index->read(
+            $mkvPath,
+            array_keys($files),
+            fn(array $tracks): bool => $this->startFiles($written, $tracks),
+            fn(int $id, MatroskaSubtitleFrame $frame): bool => $this->append($written, $id, $written->writer($id)?->frame($frame) ?? ''),
+            $maxBytes,
+        );
+        if ($read->tracks !== null) {
+            foreach ($read->tracks as $id => $track) {
+                $end = $written->writer($id)?->finish();
+                if ($end === null) {
+                    $read = IndexedSubtitleRead::notByTheIndex('two lines of track ' . $id . ' share a ReadOrder, which mkvextract puts in no set order', $read->bytesRead);
+                    break;
+                }
+                if (!$this->append($written, $id, $end)) {
+                    break;
+                }
+            }
         }
-        if (is_string($written)) {
-            $read = IndexedSubtitleRead::notByTheIndex($written, $read->bytesRead);
+        $written->close();
+        if ($written->failure !== null) {
+            $written->delete();
+
+            return $written->failure;
         }
         $tracks = CountFormatter::withNoun(count($files), 'subtitle track', 'subtitle tracks');
         if ($read->tracks !== null) {
             $this->logger->info('Read ' . $tracks . ' of ' . LogText::path($mkvPath) . ' by its index: '
-                . CountFormatter::withNoun($read->blocks(), 'block', 'blocks') . ' and '
+                . CountFormatter::withNoun($read->blocks, 'block', 'blocks') . ' and '
                 . (new ByteFormatter())->format($read->bytesRead) . ' read in ' . $this->millisecondsSince($started) . ' ms.', LogCategory::forClass(self::class));
 
             return Result::success();
         }
+        $written->delete();
         $this->logger->info('Reading ' . $tracks . ' of ' . LogText::path($mkvPath) . ' with mkvextract over the whole file, because '
             . $read->reason . '.', LogCategory::forClass(self::class));
         $command = $this->toolPaths->commandLine(ExternalTool::MkvExtract)->with('tracks', $mkvPath);
@@ -189,37 +209,51 @@ class EmbeddedSubtitleReader
     }
 
     /**
-     * Writes each track the index read, as mkvextract writes it. Answers null once every file is
-     * written, the reason when a track cannot be written as mkvextract writes it, and a failure when a
-     * file cannot be written, with every file it wrote deleted.
+     * Creates each track's file with the bytes its format starts with and keeps it open to add each
+     * block. False stops the read, with the failure kept.
      *
-     * @param array<int, string> $files
-     * @return Result<null>|string|null
+     * Every file is one mkvextract would write: a task's output temp file, which FileTransfer places
+     * from, or a file of the embedded text cache or of a work folder under the data root. So it is
+     * created where the caller names, as mkvextract creates it, and never in a library folder.
+     *
+     * @param array<int, MatroskaSubtitleTrack> $tracks
      */
-    private function writeIndexed(IndexedSubtitleRead $read, array $files): Result|string|null
+    private function startFiles(IndexedFiles $written, array $tracks): bool
     {
-        $contents = [];
-        foreach ($read->tracks ?? [] as $id => $track) {
-            $bytes = MkvExtractFormat::write($track['track'], $track['frames']);
-            if ($bytes === null) {
-                return 'the blocks of track ' . $id . ' cannot be written as mkvextract writes them';
+        foreach ($tracks as $id => $track) {
+            $writer = MkvExtractFormat::for($track);
+            if ($writer === null) {
+                return false;
             }
-            $contents[$id] = $bytes;
-        }
-        foreach ($contents as $id => $bytes) {
+            $file = $written->file($id);
+            error_clear_last();
             // mkvextract writes over a file of the same name, so the reader does too.
-            $saved = $this->files->writeFile($files[$id], $bytes, new TransferOptions(overwrite: true, label: 'embedded-subtitle-read'))->log($this->resultHandler, __METHOD__);
-            if ($saved->isFailure()) {
-                foreach ($contents as $written => $unused) {
-                    @unlink(WindowsLongPath::forPhp($files[$written]));
-                }
+            $handle = @fopen(WindowsLongPath::forPhp($file), 'wb');
+            if ($handle === false) {
+                $written->fail(Result::fileSystemFailure('Could not write subtitle track ' . $id . ' to ' . LogText::path($file) . ': '
+                    . PhpErrorMessage::last('it cannot be created'))->withCategory(LogCategory::forClass(self::class)));
 
-                return Result::fileSystemFailure('Could not write subtitle track ' . $id . ' to ' . LogText::path($files[$id]) . '.')
-                    ->withCause($saved)->withCategory(LogCategory::forClass(self::class));
+                return false;
+            }
+            $written->opened($id, $writer, $handle);
+            if (!$this->append($written, $id, $writer->start())) {
+                return false;
             }
         }
 
-        return null;
+        return true;
+    }
+
+    /** Adds bytes to a track's file. False stops the read, with the failure kept. */
+    private function append(IndexedFiles $written, int $id, string $bytes): bool
+    {
+        if ($bytes === '' || $written->append($id, $bytes)) {
+            return true;
+        }
+        $written->fail(Result::fileSystemFailure('Could not write subtitle track ' . $id . ' to ' . LogText::path($written->file($id)) . ': '
+            . PhpErrorMessage::last('the write came back short'))->withCategory(LogCategory::forClass(self::class)));
+
+        return false;
     }
 
     /**
