@@ -72,6 +72,12 @@ class SplitPartWriter
             return Result::commandFailure('The chapters could not be read')->withCause($chapters);
         }
 
+        // A chapter comes in the file's own timestamps, which can start hours from zero. A file whose
+        // starts cannot be read, which the log says, is treated as one that starts at zero with its video.
+        $timing = $this->ffprobe->videoTiming($path)->log($this->resultHandler, __METHOD__);
+        ['start' => $videoStart, 'fileStart' => $fileStart] = $timing->isFailure() ? ['start' => 0.0, 'fileStart' => 0.0] : $timing->getValue();
+        $inFile = array_map(static fn(array $chapter): array => ['start' => round($chapter['start'] - $fileStart, 6), 'title' => $chapter['title']], $chapters->getValue());
+
         $isMp4 = in_array($extension, self::MP4, true);
         $hides = $isMp4 ? $this->ffprobe->hidesFirstFrames($path)->log($this->resultHandler, __METHOD__) : Result::successWithBool(false);
         if ($hides->isFailure()) {
@@ -108,7 +114,7 @@ class SplitPartWriter
         }
 
         return Result::successWithObject(
-            new SplitSource($path, $durationSeconds, $covers, $chapters->getValue(), $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue()),
+            new SplitSource($path, $durationSeconds, $covers, $inFile, $statistics, $attachments, $disposition ?? '0', $isMp4, $hides->getValue(), round($videoStart - $fileStart, 6)),
             '',
             LogLevel::Debug,
         );
@@ -207,7 +213,8 @@ class SplitPartWriter
     /**
      * Writes a part again with its chapters and its covers. A part of an exact cut is written again
      * whether it has either or not, because this copy from one input is what stores its picture and its
-     * sound of one moment together, as {@see ExactCutter::writePart()} explains.
+     * sound of one moment together, as {@see ExactCutter::writePart()} explains. `$start` and `$end` are the
+     * part's in the original, counted from the start of the file.
      *
      * @return Result<null>
      */

@@ -84,6 +84,9 @@ final class JoinVideoPartsTest extends TestCase
     /** @var list<list<StagedFile>> */
     private array $installs = [];
 
+    /** Where the video of the joined file starts, in seconds. */
+    private float $videoStart = 0.0;
+
     /** The plan the run reads, as Choose Parts or Trim at the Joins sends it, or null for none. */
     private ?\App\Tasks\Plans\ChosenItemsEntry $planned = null;
 
@@ -243,6 +246,24 @@ final class JoinVideoPartsTest extends TestCase
         self::assertContains(NameMark::of('Trim at the Joins') . ' cut out 0:05 to 0:07 of the parts joined whole.', array_column($outcome->report->details ?? [], 'text'));
         $timeline = $outcome->report?->adjustmentOf('timeline') ?? [];
         self::assertSame([16.05, [8.026], [[0.0, 5.0], [7.0, 18.05]], [[5000, 7000]]], [$timeline['duration'] ?? null, $timeline['joins'] ?? null, $timeline['kept'] ?? null, $timeline['trims'] ?? null]);
+    }
+
+    /**
+     * The marks of a trim count from the start of the video and the times of a subtitle from the start of
+     * the file, so in a join whose video starts half a second after its sound the subtitle is cut half a
+     * second later than the marks, and the timeline keeps the stretches in the video's times.
+     */
+    public function testASubtitleOfAJoinWhoseVideoStartsAfterItsSoundIsCutInTheFilesTimes(): void
+    {
+        $this->videoStart = 0.5;
+        file_put_contents($this->path('Movie (1999) - cd1.en.srt'), "1\n00:00:05,100 --> 00:00:05,400\nLast\n\n2\n00:00:07,100 --> 00:00:07,400\nRecap\n\n3\n00:00:07,500 --> 00:00:08,000\nFirst\n");
+        file_put_contents($this->path('Movie (1999) - cd2.en.srt'), "1\n00:00:01,000 --> 00:00:02,000\nTwo\n");
+        $this->planned = new \App\Tasks\Plans\ChosenItemsEntry(40, $this->path('Movie (1999) - cd1.avi'), [['id' => 'part:1', 'kept' => true], ['id' => 'part:2', 'kept' => true]], [[5000, 7000]]);
+
+        $outcome = $this->outcome(autoAccept: false);
+
+        self::assertSame("1\n00:00:05,100 --> 00:00:05,400\nLast\n\n2\n00:00:05,500 --> 00:00:06,000\nFirst\n\n3\n00:00:09,026 --> 00:00:10,026\nTwo\n", file_get_contents($outcome->stagedFiles[0]->tempPath));
+        self::assertSame([[0.0, 5.0], [7.0, 18.05]], ($outcome->report?->adjustmentOf('timeline') ?? [])['kept'] ?? null);
     }
 
     /** Trim at the Joins cuts at its marks with Exact Cuts, which is on unless the run turns it off, and the row says what it re-encoded. */
@@ -679,7 +700,7 @@ final class JoinVideoPartsTest extends TestCase
             $temp = $this->folder . '/.tmp/trimmed.mkv';
             file_put_contents($temp, 'trimmed');
 
-            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : ''));
+            return Result::successWithObject($joined->trimmedTo($temp, [[0.0, 5.0], [7.0, 18.05]], 16.05, $exactCuts ? NameMark::of('Exact Cuts') . ' re-encoded 1.2 seconds at 0:05.0 and 0.8 seconds at 0:07.0.' : '', $this->videoStart));
         });
 
         return $joiner;

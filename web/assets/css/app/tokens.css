@@ -371,9 +371,15 @@
     --playhead-content: var(--accent-content);
 
     /* What Exact Cuts re-encodes on the strip of Adjust Cuts. It is the purple of the series, because
-       the strip's cut is yellow, its playhead and chapter marks blue, its keyframes gray, and the
+       the strip's cut is yellow, its playhead blue, its chapter marks pink, its keyframes gray, and the
        keyframe a part starts on teal. */
     --reencoded: var(--series-4);
+
+    /* The chapter marks and the joins of the timeline dialog: Adjust Cuts, Choose Where to Cut, and Trim
+       at the Joins. It is a pink of its own, the same in every theme, because the playhead beside them is
+       blue, and bright, so a thin line of it stands out on the teal and the blue parts too and is told
+       from the purple lines and the red edge of a stretch cut out. */
+    --chapter-mark: oklch(67% 0.26 350deg);
 
     /* The categorical series colors the parts of one whole, such as a composition
        bar or a legend. They are analogous hues rotated off the accent rather than a

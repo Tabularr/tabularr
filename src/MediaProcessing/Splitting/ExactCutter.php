@@ -19,6 +19,7 @@ use App\Core\Process\ToolPathResolver;
 use App\Core\Process\UnreadInput;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\Cast;
+use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DurationFormatter;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Formats\VideoContainers;
@@ -50,6 +51,16 @@ class ExactCutter
 
     /** How far on each side of a cut its packets are read, in seconds. */
     public const float REACH_SECONDS = SplitCutFinder::KEYFRAME_REACH_SECONDS;
+
+    /**
+     * How long before the keyframe before a cut the re-encode is sought, in seconds. FFmpeg finds a place
+     * in an MPEG transport stream by the decoding times of its packets, which come before the time a
+     * keyframe is shown at by as long as the frames shown out of order take, 16 frames at most.
+     */
+    private const float SEEK_BEFORE_KEYFRAME = 1.0;
+
+    /** How far FFmpeg's time of a frame may be from FFprobe's, in seconds, which is less than half a frame at 120 frames a second. */
+    private const float SAME_TIME = 0.004;
 
     /** The bitstream filter that takes every packet out of a track and leaves the track. */
     private const string NO_BLOCKS = 'noise=drop=1';
@@ -104,15 +115,16 @@ class ExactCutter
         $places = [];
         $start = 0.0;
         foreach ($cuts as $cut) {
-            $read = $this->ffprobe->videoPackets($path, $cut - self::REACH_SECONDS, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
+            // A cut near the start is read from the file's first packet with no seek, because a seek to the
+            // start of an MPEG transport stream lands past its first keyframe.
+            $from = $cut <= self::REACH_SECONDS ? null : $cut - self::REACH_SECONDS;
+            $read = $this->ffprobe->videoPackets($path, $from, $cut + self::REACH_SECONDS)->log($this->resultHandler, __METHOD__);
             if ($read->isFailure()) {
                 return $read;
             }
             $start = $read->getValue()['start'];
             $packets = $read->getValue()['packets'];
-            // Packets that stop well short of the window's end are the end of the file.
-            $last = $packets === [] ? $cut : max(array_map(static fn(array $packet): float => $packet[0], $packets));
-            $point = ExactCutPoint::at($cut, $packets, $last < $cut + self::REACH_SECONDS - 1.0);
+            $point = ExactCutPoint::inRead($cut, $packets, self::REACH_SECONDS);
             if ($point === null) {
                 return Result::successWithObject(ExactCutPlan::refused(ExactCutPoint::why($cut, $packets, (int) self::REACH_SECONDS, DurationFormatter::cutTenths($cut))), '', LogLevel::Debug);
             }
@@ -266,7 +278,7 @@ class ExactCutter
         if ($start !== null && $start->headFrames > 0) {
             $head = TempDirectoryNames::besideWaiting($beside, '-head.ts');
             $written($head);
-            $encoded = $this->run($this->encodeCommand($source, $plan, $start->frame, $start->headFrames, $shift, $head), 'Could not re-encode the video from the cut to the next keyframe');
+            $encoded = $this->encode($source, $plan, $start->frame, $start->nextKeyframe, $start->headFrames, $start->keyframeBefore, $shift, $head, 'Could not re-encode the video from the cut to the next keyframe');
             if ($encoded->isFailure()) {
                 return $encoded;
             }
@@ -278,7 +290,7 @@ class ExactCutter
         if ($end !== null && $end->tailFrames > 0) {
             $tail = TempDirectoryNames::besideWaiting($beside, '-tail.ts');
             $written($tail);
-            $encoded = $this->run($this->encodeCommand($source, $plan, $end->tailFrom, $end->tailFrames, $shift, $tail), 'Could not re-encode the video before the cut');
+            $encoded = $this->encode($source, $plan, $end->tailFrom, $end->frame, $end->tailFrames, $end->keyframeBefore, $shift, $tail, 'Could not re-encode the video before the cut');
             if ($encoded->isFailure()) {
                 return $encoded;
             }
@@ -546,17 +558,72 @@ class ExactCutter
     }
 
     /**
+     * Re-encodes the `$frames` frames shown from `$from` up to `$until`, in seconds from the start of the
+     * video, and fails when FFmpeg re-encoded others, such as those after a keyframe its seek landed
+     * on past `$from`. FFmpeg names the time of the first and the last frame it re-encoded, so a
+     * first frame shown at `$from` and a last one shown before `$until` are the frames asked for.
+     *
+     * @return Result<null>
+     */
+    private function encode(string $source, ExactCutPlan $plan, float $from, float $until, int $frames, float $keyframeBefore, float $shift, string $output, string $failure): Result
+    {
+        $ran = $this->run($this->encodeCommand($source, $plan, $from, $frames, $keyframeBefore, $shift, $output), $failure);
+        if ($ran->isFailure()) {
+            return $ran;
+        }
+        $times = array_map(static fn(float $time): float => $time - $plan->start, self::shownTimes($this->runner->output()));
+        if (count($times) === min(2, $frames) && abs($times[0] - $from) <= self::SAME_TIME && $times[count($times) - 1] < $until - self::SAME_TIME) {
+            return $ran;
+        }
+
+        return Result::commandFailure(sprintf(
+            '%s: FFmpeg re-encoded %s in place of the %s from %.3F to %.3F seconds',
+            $failure,
+            $times === [] ? 'no frame it named' : sprintf('frames from %.3F to %.3F seconds', $times[0], $times[count($times) - 1]),
+            CountFormatter::withNoun($frames, 'frame', 'frames'),
+            $from,
+            $until,
+        ));
+    }
+
+    /**
+     * The times of the frames FFmpeg's `showinfo` filter names, in seconds in the file's own times, worked
+     * out from the time base it prints, because FFmpeg before 7 prints a time to six digits alone.
+     *
+     * @return list<float>
+     */
+    private static function shownTimes(string $output): array
+    {
+        if (preg_match('/\] config in time_base: (\d+)\/(\d+)/', $output, $base) !== 1 || (int) $base[2] === 0) {
+            return [];
+        }
+        preg_match_all('/\] n:\s*\d+ pts:\s*(-?\d+) /', $output, $frames);
+
+        return array_map(static fn(string $pts): float => (int) $pts * (int) $base[1] / (int) $base[2], $frames[1]);
+    }
+
+    /**
      * The re-encode of `$frames` frames from the frame shown at `$from`, in seconds from the start of
      * the video, with the times the source gives them, moved by `$shift`.
+     *
+     * The seek goes to before the keyframe the frames are decoded from, and the filter drops what comes
+     * earlier. A seek to the frame itself lands on the keyframe after it in an MPEG transport stream,
+     * which has no index of its keyframes, and in a fragmented MP4 it can land there too, so the frames
+     * from the cut to that keyframe were lost, as a lab guest measured (the private
+     * verify/exact-cuts-in-ts-files-and-cuts-counted-from-the-video-2026-12-22). Every file is sought
+     * this way, because its container's name does not tell where a seek lands.
      */
-    private function encodeCommand(string $source, ExactCutPlan $plan, float $from, int $frames, float $shift, string $output): CommandLine
+    private function encodeCommand(string $source, ExactCutPlan $plan, float $from, int $frames, float $keyframeBefore, float $shift, string $output): CommandLine
     {
         $raw = $from + $plan->start;
         $half = 0.0005;
         $anchor = $raw + self::OFFSET + $shift;
-        // The first picture is read from the file's first packet with no seek, because a seek to the
-        // start of an MP4 passes over the hidden keyframe it is decoded from.
-        $seek = $from <= ExactCutPoint::SAME_FRAME ? [] : ['-ss', self::seconds(max(0.0, $raw - $plan->formatStart - $half))];
+        // Frames decoded from the start of the file are read from its first packet with no seek, because
+        // a seek to the start of an MP4 passes over the keyframe its edit list hides.
+        $before = $keyframeBefore + $plan->start - $plan->formatStart - self::SEEK_BEFORE_KEYFRAME;
+        $seek = $before <= 0.0 ? [] : ['-ss', self::seconds($before)];
+        // The first and the last frame go through showinfo, which prints their times.
+        $told = sprintf("split[kept][told];[told]select='eq(n\\,0)+eq(n\\,%d)',showinfo,nullsink;[kept]null", $frames - 1);
 
         return $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
             // FFmpeg seeks and drops the frames decoded before the seek counting from the file's own
@@ -564,7 +631,7 @@ class ExactCutter
             // timestamp still dropped the frames to 0.08 seconds past the time, two frames, as a lab
             // guest measured.
             ->with('-y', '-copyts')->withAll($seek)->with('-i', $source, '-map', '0:v:0')
-            ->with('-vf', sprintf("select='gte(t\\,%.6F)'", $raw - $half), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
+            ->with('-vf', sprintf("select='gte(t\\,%.6F)',%s", $raw - $half, $told), '-fps_mode', 'passthrough', '-frames:v', (string) $frames)
             ->withAll(ExactCutEncoder::arguments($plan->stream, $plan->sideData, $frames))
             // A fine time base keeps the first frame's time to the microsecond, where the frame rate's would round it.
             ->with('-enc_time_base:v', '1/90000', '-bsf:v', sprintf('setts=pts=PTS-STARTPTS+%1$.6F/TB:dts=DTS-STARTPTS+%1$.6F/TB', $anchor))

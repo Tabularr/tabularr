@@ -181,7 +181,7 @@ class FfprobeClient
      */
     public function videoPackets(string $path, ?float $from, float $to): Result
     {
-        $stream = $this->videoStreamTiming($path);
+        $stream = $this->videoTiming($path);
         if ($stream->isFailure()) {
             return $stream;
         }
@@ -307,9 +307,13 @@ class FfprobeClient
      * the whole file, and the length of one of the stream's frames from its frame rate, or 0 when
      * the rate is not known. A stream or a file with no start time starts at 0.
      *
+     * A cut counts from the start of the video. FFmpeg's filters, a player, and a subtitle file count
+     * from the start of the whole file, which a sound that starts first makes earlier, and
+     * {@see chapterStarts()} gives the file's own timestamps, which can start hours from zero.
+     *
      * @return Result<array{start: float, fileStart: float, frame: float}>
      */
-    private function videoStreamTiming(string $path): Result
+    public function videoTiming(string $path): Result
     {
         $command = $this->toolPaths->commandLine(ExternalTool::Ffprobe)
             ->with('-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=r_frame_rate,start_time:format=start_time', '-print_format', 'json', $path);
@@ -337,7 +341,7 @@ class FfprobeClient
         $format = is_array($decoded['format'] ?? null) ? $decoded['format'] : [];
         $fileStart = is_numeric($format['start_time'] ?? null) ? (float) $format['start_time'] : $start;
 
-        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame], 'videoStreamTiming', LogLevel::Debug);
+        return Result::successWithArray(['start' => $start, 'fileStart' => $fileStart, 'frame' => $frame], 'videoTiming', LogLevel::Debug);
     }
 
     /**

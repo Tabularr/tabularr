@@ -208,9 +208,9 @@ class SubtitlePartJoiner
 
     /**
      * The joined subtitle `$text` with the stretches a trim cut out of the joined file cut out of it
-     * too: each stretch kept, `$kept`, a start and an end in seconds of the parts joined whole, is
-     * cut from the text and joined again after the stretches before it, as the trimmed file plays
-     * them. A cue that crosses into a stretch cut out keeps its part in the stretch kept.
+     * too: each stretch kept, `$kept`, a start and an end in seconds from the start of the parts joined
+     * whole, as {@see JoinedParts::keptInFile()} gives them, is cut from the text and joined again after
+     * the stretches before it, as the trimmed file plays them. A cue that crosses into a stretch cut out keeps its part in the stretch kept.
      *
      * @param list<array{float, float}> $kept
      * @return Result<string>

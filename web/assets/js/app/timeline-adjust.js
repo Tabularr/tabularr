@@ -16,7 +16,9 @@
  * start on a keyframe. With it on, the part starts exactly at the cut, the cut stays where it is
  * put, and the callout first gives the seconds that are re-encoded, which diagonal lines mark on the
  * selected cut's stretch: from the cut to the next keyframe, and the few frames before the cut that
- * need a frame past it.
+ * need a frame past it. The run cuts the whole file on keyframes when one cut has no keyframe within
+ * reach, which the server says of every place near a cut, so there the callout says so and why, no lines
+ * show, and the cut stays where it is put.
  * With it off, or for a file Exact Cuts does not cut, whose reason the keyframes' answer gives, the
  * part starts on the first keyframe at or after the cut, so the cut snaps to a keyframe: a drag to
  * the nearest keyframe of its stretch, a click on a candidate and Move Cut Here to the keyframe the
@@ -86,6 +88,9 @@ const THEN_KEY = "tabularr.timeline-adjust.then";
  *     removes?: boolean, joins?: number[], file_name: string, play: {file_id: number, staged_id: number, index: number|null, ext: string}, exact_cuts?: boolean}} TimelineData
  */
 
+/** What stands for the time of the cut in the server's reason that the run cuts on keyframes. */
+const PLACE_OF_CUT = "{cut}";
+
 /** The least length of a stretch to cut out, in seconds, as the task refuses a shorter one. */
 const MINIMUM_TRIM_SECONDS = 1;
 
@@ -99,15 +104,19 @@ const MINIMUM_TRIM_SECONDS = 1;
  * not be read. `moved` is the last place a snap moved the selected cut from and to, and `snap` the
  * place of a cut that snaps once the keyframes near it are read. `videoStart` is how far after the start
  * of the file its video starts, 0 until the keyframes' answer gives it, and `opened` ends once a dialog
- * that opens with no mark has read it.
+ * that opens with no mark has read it. `places` holds what the server said of the places near the cuts:
+ * from after a time up to another, why the run cuts the whole file on keyframes for a cut there, or null where
+ * it cuts exactly, and where the file ends when no keyframe follows. `indexed` is what an answer told of how
+ * the file is read, which the next question hands back, and `asked` the questions made about places the
+ * first read could not tell.
  *
- * @type {{reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
+ * @type {{places: [number, number, string|null, number|null][], indexed: boolean|null, asked: Set<string>, reencodedFrom: Map<number, number[][]>, data: TimelineData|null, cuts: number[], episodes: number[], keeps: boolean[], selected: number, keyframes: Map<number, number[]>,
  *     frame: number, applying: boolean, opener: HTMLElement|null, dragging: number, dragged: boolean, playhead: number, follows: boolean,
  *     shown: number|null, stream: import("app/timeline-preview").StreamKind|null, exact: boolean|null, refusal: string|null, unread: boolean,
  *     moved: {from: number, to: number}|null, snap: {index: number, at: number, nearest: boolean}|null, reading: Set<number>, videoStart: number, opened: Promise<void>}}
  */
 const dialog = {
-    reencodedFrom: new Map(),
+    reencodedFrom: new Map(), places: [], indexed: null, asked: new Set(),
     data: null, cuts: [], episodes: [], keeps: [true], selected: 0, keyframes: new Map(), frame: DEFAULT_FRAME_SECONDS, applying: false, opener: null, dragging: -1,
     dragged: false, playhead: 0, follows: true, shown: null, stream: null, exact: null, refusal: null, unread: false, moved: null, snap: null, reading: new Set(), videoStart: 0, opened: Promise.resolve(),
 };
@@ -163,6 +172,9 @@ async function open(url, opener) {
     dialog.selected = 0;
     dialog.keyframes = new Map();
     dialog.reencodedFrom = new Map();
+    dialog.places = [];
+    dialog.indexed = null;
+    dialog.asked = new Set();
     dialog.frame = DEFAULT_FRAME_SECONDS;
     dialog.applying = false;
     dialog.opener = opener;
@@ -259,9 +271,68 @@ function share(seconds, from, to) {
     return `${(Math.min(Math.max((seconds - from) / Math.max(to - from, 0.001), 0), 1) * 100).toFixed(3)}%`;
 }
 
-/** @returns {boolean} whether the parts start exactly at their cuts: Exact Cuts is on and cuts the file */
+/** @returns {boolean} whether Exact Cuts is on and re-encodes the file's kind of video, so a cut stays where it is put */
 function exact() {
     return dialog.exact === true && dialog.refusal === "";
+}
+
+/**
+ * What the server said of the run at a place, or undefined while no read told. No cut is made at the start
+ * or the end of the file, so nothing keeps one there from being exact.
+ * @param {number} cut
+ * @returns {[number, number, string|null, number|null]|undefined}
+ */
+function placeOf(cut) {
+    if (cut < 0.0005 || cut > (dialog.data?.duration ?? Infinity) - 0.0005) {
+        return [cut, cut, null, null];
+    }
+    return dialog.places.find(([from, to]) => cut > from + 0.0004 && cut < to + 0.0004);
+}
+
+/**
+ * Whether the run cuts at a mark at all: every cut of a split, and in a trim only a mark that a stretch
+ * kept starts or ends at.
+ * @param {number} index
+ * @returns {boolean}
+ */
+function isMade(index) {
+    const sides = writtenSides(index);
+    return sides.before || sides.after;
+}
+
+/**
+ * Why the run cuts the whole file on keyframes although Exact Cuts is on: no keyframe lies within reach of
+ * one of the cuts, the selected one where it is such a cut. In the words of the run's row, with that
+ * cut's time, or null when no cut is known to be one.
+ * @returns {string|null}
+ */
+function farReason() {
+    if (!exact()) {
+        return null;
+    }
+    for (const index of [dialog.selected, ...dialog.cuts.keys()]) {
+        const cut = dialog.cuts[index];
+        const reason = cut === undefined || !isMade(index) ? null : placeOf(cut)?.[2] ?? null;
+        if (reason !== null) {
+            return reason.replace(PLACE_OF_CUT, tenths(cut));
+        }
+    }
+    return null;
+}
+
+/** @returns {boolean} whether the parts start exactly at their cuts, as far as the reads tell */
+function cutsExactly() {
+    return exact() && farReason() === null;
+}
+
+/**
+ * A time to the tenth of a second, "22:05.4", as the row of a run writes a cut's.
+ * @param {number} seconds
+ * @returns {string}
+ */
+function tenths(seconds) {
+    const whole = Math.floor(Math.round(seconds * 100) / 10);
+    return `${position(Math.floor(whole / 10))}.${whole % 10}`;
 }
 
 /**
@@ -283,7 +354,7 @@ function landing(cut) {
     if (times === undefined) {
         return null;
     }
-    if (exact()) {
+    if (cutsExactly()) {
         return cut;
     }
     return times.find((time) => time >= cut - 0.0005) ?? null;
@@ -322,73 +393,114 @@ function keyOf(cut) {
 
 /**
  * Whether the keyframes near a cut are still to be read: none was read near it, or none of those read
- * follows it and a read around the cut itself reaches further.
+ * follows it and a read around the cut itself, not made before, reaches further.
  * @param {number} cut
  * @returns {boolean}
  */
 function unreadNear(cut) {
     const key = keyOf(cut);
-    return !dialog.keyframes.has(key) || (!dialog.reading.has(key) && key !== Math.round(cut) && keyframeFrom(cut) === null);
+    return !dialog.keyframes.has(key) || (!dialog.reading.has(key) && key !== Math.round(cut) && !dialog.asked.has(askedKey(Math.round(cut), false)) && keyframeFrom(cut) === null);
 }
 
 /**
- * Which sides of the selected mark an exact cut writes: the end of what is before it and the start of
+ * Which sides of a mark, the selected one unless another is named, an exact cut writes: the end of what is before it and the start of
  * what is after it. A split writes both. A trim writes only a stretch that is kept, and only where the
  * one on the other side of the mark is cut out, because two stretches kept in a row are copied as one.
+ * @param {number} [index]
  * @returns {{before: boolean, after: boolean}}
  */
-function writtenSides() {
+function writtenSides(index = dialog.selected) {
     if (!dialog.data?.removes) {
         return {before: true, after: true};
     }
-    const before = dialog.keeps[dialog.selected] === true;
-    const after = dialog.keeps[dialog.selected + 1] === true;
+    const before = dialog.keeps[index] === true;
+    const after = dialog.keeps[index + 1] === true;
     return {before: before && !after, after: after && !before};
 }
 
 /**
  * What Exact Cuts re-encodes at a place of the selected cut, in seconds of the file: from the first of
  * the few frames before the cut that need a frame past it, to the keyframe the copy goes on from, which
- * is Infinity when no keyframe read follows the cut. Null while the part does not start exactly at the
- * cut, while the keyframes there are being read, and where nothing is re-encoded.
+ * is where the file ends when none follows the cut before that, and Infinity when none of those read
+ * does. Null while the part does not start exactly at the cut, where no read tells whether it does, while the keyframes there are being read, and where nothing is re-encoded.
  * @param {number} cut
  * @param {number} [key] the read whose keyframes the strip shows
  * @returns {{from: number, to: number}|null}
  */
 function reencoded(cut, key = keyOf(cut)) {
     const times = dialog.keyframes.get(key);
-    if (!exact() || times === undefined || dialog.reading.has(key)) {
+    const place = placeOf(cut);
+    if (!cutsExactly() || place === undefined || times === undefined || dialog.reading.has(key)) {
         return null;
     }
     const sides = writtenSides();
     const first = (dialog.reencodedFrom.get(key) ?? []).find(([frame]) => frame >= cut - 0.0005)?.[1] ?? cut;
     const from = sides.before ? Math.min(first, cut) : cut;
-    const to = sides.after ? Math.max(times.find((time) => time >= cut - 0.0005) ?? Infinity, cut) : cut;
+    const to = sides.after ? Math.max(times.find((time) => time >= cut - 0.0005) ?? place[3] ?? Infinity, cut) : cut;
     return to - from < 0.0005 ? null : {from, to};
 }
 
 /**
- * Reads the keyframes near a cut, the selected one unless another is named, once for each stretch.
+ * Where to read again for a cut whose place no read told, or null when none is to be made: first from
+ * twice as far around its whole second, which tells every place near it but a few, and then around the cut
+ * itself, exactly as the run reads it.
+ * @param {number} cut
+ * @returns {{around: number, wide: boolean}|null}
+ */
+function readAgain(cut) {
+    if (!exact() || placeOf(cut) !== undefined || dialog.reading.has(keyOf(cut))) {
+        return null;
+    }
+    const reads = [{around: Math.round(cut), wide: true}, {around: Math.round(cut * 1000) / 1000, wide: false}];
+    return reads.find(({around, wide}) => !dialog.asked.has(askedKey(around, wide))) ?? null;
+}
+
+/**
+ * @param {number} around
+ * @param {boolean} wide
+ * @returns {string}
+ */
+function askedKey(around, wide) {
+    return `${around}|${wide}|${wide ? dialog.indexed : ""}`;
+}
+
+/**
+ * Reads the keyframes near a cut, the selected one unless another is named, once for each stretch, and
+ * again where that read does not tell whether the run cuts there exactly.
  * @param {number|undefined} [cut]
  */
 async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     const data = dialog.data;
-    if (!data || !data.keyframes || cut === undefined || !unreadNear(cut)) {
+    if (!data || !data.keyframes || cut === undefined) {
         return;
     }
-    const around = Math.round(cut);
+    const read = unreadNear(cut) ? {around: Math.round(cut), wide: false} : readAgain(cut);
+    if (read === null) {
+        return;
+    }
+    const {around, wide} = read;
+    dialog.asked.add(askedKey(around, wide));
     const readBefore = dialog.keyframes.has(keyOf(cut));
-    dialog.keyframes.set(around, []);
+    if (!dialog.keyframes.has(around)) {
+        dialog.keyframes.set(around, []);
+    }
     dialog.reading.add(around);
     // The dialog shows what an earlier read near the cut said, which does not reach the next keyframe.
     if (readBefore) {
         draw();
     }
     const query = new URLSearchParams({at: String(around), staged_id: String(data.staged_id ?? 0), file_id: String(data.media_file_id ?? data.play.file_id)});
+    if (wide) {
+        query.set("wide", "1");
+    }
+    if (dialog.indexed !== null) {
+        query.set("indexed", dialog.indexed ? "1" : "0");
+    }
     const response = await requestJson(`/ui/timeline/keyframes?${query}`);
     dialog.reading.delete(around);
     if (!response.ok) {
         dialog.keyframes.delete(around);
+        dialog.asked.delete(askedKey(around, wide));
         dialog.unread = true;
         draw();
         toast.error(response.message || "The keyframes near the cut could not be read.");
@@ -407,6 +519,8 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     dialog.unread = false;
     dialog.keyframes.set(around, times);
     dialog.reencodedFrom.set(around, Array.isArray(response.data?.data?.reencoded_from) ? response.data.data.reencoded_from : []);
+    dialog.places.push(...(Array.isArray(response.data?.data?.exact_places) ? response.data.data.exact_places : []));
+    dialog.indexed = typeof response.data?.data?.indexed === "boolean" ? response.data.data.indexed : dialog.indexed;
     // A cut that snaps to a keyframe waited for these, so it snaps now.
     const snap = dialog.snap;
     if (snap !== null && !exact() && dialog.keyframes.has(keyOf(snap.at))) {
@@ -419,6 +533,10 @@ async function readKeyframes(cut = dialog.cuts[dialog.selected]) {
     // The keyframe the part starts on is known only now, so a preview that waits on the mark goes there.
     if (dialog.follows) {
         followMark();
+    }
+    // A cut whose place this read did not tell is read again, but for one a person is dragging.
+    if (dialog.dragging < 0) {
+        dialog.cuts.forEach((other) => void readKeyframes(other));
     }
 }
 
@@ -693,7 +811,7 @@ function legendHtml(data, lined) {
         ["playhead", "Playhead", true],
         ["keyframe", "Keyframe", data.keyframes],
         ["reencoded", "Re-encoded", lined],
-        ["landing", startsOn, data.keyframes && !exact()],
+        ["landing", startsOn, data.keyframes && !cutsExactly()],
         ["black", "Black screen", data.blacks.length > 0],
         ["faint", "Nearly black screen", (data.faint ?? []).length > 0],
         ["chapter", "Chapter mark", data.chapters.length > 0],
@@ -753,6 +871,15 @@ function howItStarts(data, cut) {
             ? `The keyframes near the ${mark} could not be read, so where ${part.toLowerCase()} starts is not known.`
             : `Reading the keyframes near the ${mark}…`;
     }
+    if (exact() && isMade(dialog.selected)) {
+        const reason = farReason();
+        if (reason !== null) {
+            return `${data.removes ? "Each stretch starts and ends" : "Each part starts"} on a keyframe, ${reason}. ${whereOnKeyframes(data, cut)}`;
+        }
+        if (placeOf(cut) === undefined) {
+            return readAgain(cut) !== null ? `Reading the keyframes near the ${mark}…` : `The keyframes near the ${mark} could not be read, so where ${part.toLowerCase()} starts is not known.`;
+        }
+    }
     if (exact()) {
         return whatIsReencoded(data, cut);
     }
@@ -765,6 +892,27 @@ function howItStarts(data, cut) {
         ? `The ${mark} moved from ${at(dialog.moved.from)} to the keyframe at ${at(dialog.moved.to)}. `
         : "";
     return `${moved}${where}${why}.`;
+}
+
+/**
+ * Where the run starts the part after the selected cut, or ends the stretch kept before the selected mark,
+ * when it cuts the file on keyframes with Exact Cuts on. A trim with no keyframe after a mark starts the
+ * stretch on the last one before it, and lets the one before the mark run on to the end of the file.
+ * @param {TimelineData} data
+ * @param {number} cut
+ * @returns {string}
+ */
+function whereOnKeyframes(data, cut) {
+    const start = landing(cut);
+    const ends = !writtenSides().after;
+    const subject = ends ? `Stretch ${dialog.selected + 1} ends` : `${data.removes ? "Stretch" : "Part"} ${dialog.selected + 2} starts`;
+    if (start !== null) {
+        return `${subject} on the keyframe at ${at(start)}.`;
+    }
+    if (data.removes && placeOf(cut)?.[3]) {
+        return ends ? `Stretch ${dialog.selected + 1} runs on to the end of the file.` : `${subject} on the last keyframe before the ${data.mark}.`;
+    }
+    return `${subject} on the first keyframe after the ${data.mark}.`;
 }
 
 /**
@@ -799,7 +947,8 @@ function whatIsReencoded(data, cut) {
     if (span.to - cut < 0.0005) {
         return `${words} re-encoded at the end of ${before}, so it ends exactly at the ${mark}, and ${after} starts on the keyframe there.`;
     }
-    return `${words} re-encoded, from the ${mark} to the next keyframe, so ${after} starts exactly at the ${mark}.`;
+    const until = dialog.keyframes.get(keyOf(cut))?.some((time) => Math.abs(time - span.to) < 0.0005) ? "next keyframe" : "end of the file";
+    return `${words} re-encoded, from the ${mark} to the ${until}, so ${after} starts exactly at the ${mark}.`;
 }
 
 /**
@@ -866,7 +1015,7 @@ function stretchHtml(data, cut) {
     html += reencodedHtml(reencoded(cut), from, to) + candidatesHtml(data, from, to, true);
     for (const time of dialog.keyframes.get(keyOf(cut)) ?? []) {
         if (time >= from && time <= to) {
-            html += `<button type="button" class="tla-keyframe${!exact() && start !== null && Math.abs(time - start) < 0.0005 ? " is-landing" : ""}" style="left: ${share(time, from, to)}"`
+            html += `<button type="button" class="tla-keyframe${!cutsExactly() && start !== null && Math.abs(time - start) < 0.0005 ? " is-landing" : ""}" style="left: ${share(time, from, to)}"`
                 + ` data-action="timeline.move" data-to="${time}" data-tooltip="Keyframe at ${escapeHtml(at(time))}" aria-label="Move the ${escapeHtml(data.mark)} to the keyframe at ${escapeHtml(at(time))}"></button>`;
         }
     }

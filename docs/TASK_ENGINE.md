@@ -2192,7 +2192,9 @@ runs the join again with the output's parts and every stretch in the `ChosenItem
 `trims_ms`. `PartJoiner::trim()` cuts them out of the joined file with mkvmerge's split by parts,
 each stretch kept starting and ending on the first keyframe at or after its mark, moves the
 chapters with them, and `SubtitlePartJoiner::trimmed()` cuts the joined subtitles at the same
-times. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
+times. The marks and `kept` count from the start of the video, while mkvmerge, the chapters, and the
+subtitles count from the start of the file, so those take `JoinedParts::keptInFile()`, which adds the
+video's start. Choose Parts joins the parts again with no trim, because a stretch marked on one order of
 the parts lies elsewhere in another.
 
 `EditorAdjustment` opens Edit Subtitles from a staged row, `GET /partials/subtitles?staged_id=`,
@@ -2213,14 +2215,29 @@ The file menu's Edit, Episode Cuts shows only on a video whose split waits in St
 whose last run with a timeline skipped it. The menu asks `GET /ui/timeline/offered` when it opens,
 so the Media Table reads nothing for it. Split's report holds its timeline: the runtime, the cuts it sent FFmpeg, each cut's
 expected place and search window, every black stretch, chapter mark, nearly black screen, and scene
-change during a silence found, and the episodes a part may become. A cut the task found is sent a thousandth of a second before the keyframe nearest
+change during a silence found, and the episodes a part may become. Every one of these times counts from
+the start of the video, as the cut that is made and the dialog's own times do. FFmpeg's filters count
+from the start of the file, which comes first where the sound starts before the video, and FFprobe gives a
+chapter mark in the file's own timestamps, so `SplitCutFinder` takes the video's start off each, as
+`FfprobeClient::videoTiming()` reads it. The chapters and the subtitle files of a part count from the
+start of the file, so they are cut later than the video by as much, at `SplitSegment::startInFile()`.
+A cut the task found is sent a thousandth of a second before the keyframe nearest
 it, which `SplitCutFinder::keyframeCuts()` reads within 15 seconds of the cut, because the stream
 copy starts a part on the first keyframe at or after the time sent, and the timeline carries that
 time so the dialog's keyframe line names the keyframe the part starts on. The keyframes come from
 `FfprobeClient::keyframeTimes()`, which takes the packets flagged as keyframes, the ones the segment
 muxer starts a part on, and counts them from the video stream's start as a read of the stream alone
 gives it, which is the time the stream copy compares a cut with. A cut a person set is
-sent as set. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
+sent as set. With Exact Cuts the frames from a cut to the next keyframe are re-encoded by a command
+sought to a second before the keyframe they are decoded from, because FFmpeg's seek to the cut itself lands
+on the keyframe after it in an MPEG transport stream, TS and M2TS alike, and can in a fragmented MP4.
+FFmpeg names the time of the first and the last frame it re-encoded, and `ExactCutter` fails the exact cut
+when they are not the frames asked for, so the file is cut on keyframes and its row says so. A cut with no
+keyframe within 15 seconds on one side puts the whole file on keyframes too, as `ExactCutPoint::inRead()`
+answers for the run. The dialog's read of the packets near a cut asks the same function about every place in
+it, through `TimelineKeyframes::places()`, and the answer's `exact_places` lets the callout say what the run
+will do as a cut is dragged, with no other question. A place that read does not tell is read again, from
+twice as far and then around the cut itself, exactly as the run reads it. A skip because a cut was found nowhere carries the same timeline, with the cuts it found
 where they are and each missing one at its even share.
 
 `SplitCutFinder::find()` looks for each cut by itself, in this order: a black screen, a chapter mark,

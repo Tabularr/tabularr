@@ -35,6 +35,10 @@ final class SplitPartWriterTest extends TestCase
 
     private bool $hidesFirstFrames = false;
 
+    /** Where the video and the whole file start, in the file's own timestamps. */
+    private float $videoStart = 0.0;
+    private float $fileStart = 0.0;
+
     protected function setUp(): void
     {
         $this->dir = $this->createTemporaryDirectory('split-parts');
@@ -49,6 +53,7 @@ final class SplitPartWriterTest extends TestCase
         $probe = self::createStub(FfprobeClient::class);
         $probe->method('streamData')->willReturn(Result::successWithArray($streams));
         $probe->method('hidesFirstFrames')->willReturnCallback(fn(): Result => Result::successWithBool($this->hidesFirstFrames));
+        $probe->method('videoTiming')->willReturn(Result::successWithArray(['start' => $this->videoStart, 'fileStart' => $this->fileStart, 'frame' => 0.04]));
         $probe->method('chapters')->willReturn(Result::successWithArray($chapters));
         $runner = self::createStub(CommandRunner::class);
         $runner->method('run')->willReturnCallback(function (CommandLine $command): Result {
@@ -283,5 +288,17 @@ final class SplitPartWriterTest extends TestCase
         $this->hidesFirstFrames = true;
         self::assertTrue($this->read($this->writer($streams), '/media/a.mp4')->hidesFirstFrames);
         self::assertFalse($this->read($this->writer($streams), '/media/a.mkv')->hidesFirstFrames);
+    }
+
+    /** A chapter is read in the file's own timestamps and kept from the start of the file, as a part's start is, and a cut counts from the video's start. */
+    public function testChaptersCountFromTheStartOfTheFile(): void
+    {
+        $this->videoStart = 10800.921;
+        $this->fileStart = 10800.4;
+        $read = $this->writer([['index' => 0, 'codec_type' => 'video']], [['start' => 10800.4, 'title' => 'One'], ['start' => 10864.921, 'title' => 'Two']])->read($this->dir . '/Show.mkv', 130.0);
+
+        self::assertTrue($read->isSuccess(), $read->getMessage());
+        self::assertSame([['start' => 0.0, 'title' => 'One'], ['start' => 64.521, 'title' => 'Two']], $read->getValue()->chapters);
+        self::assertSame(0.521, $read->getValue()->videoStart);
     }
 }

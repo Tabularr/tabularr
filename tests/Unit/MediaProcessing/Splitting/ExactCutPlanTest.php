@@ -14,7 +14,7 @@ final class ExactCutPlanTest extends TestCase
     /** @param list<int>|null $places */
     private static function plan(?array $places): ExactCutPlan
     {
-        $points = [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0), new ExactCutPoint(120.2, 122.4, 55, 120.2, 0)];
+        $points = [new ExactCutPoint(60.2, 62.4, 55, 60.2, 0, 57.6), new ExactCutPoint(120.2, 122.4, 55, 120.2, 0, 117.6)];
 
         return new ExactCutPlan(['codec_name' => 'h264'], [], 0.0, 0.0, $points, places: $places);
     }

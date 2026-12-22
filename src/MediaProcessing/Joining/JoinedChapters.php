@@ -107,7 +107,7 @@ final class JoinedChapters
 
     /**
      * The chapter XML `$xml` of a joined file with every chapter time moved by `$moved`, which takes
-     * a time in seconds of the file before a trim and gives where it is after, as
+     * a time in seconds from the start of the file before a trim and gives where it is after, as
      * {@see JoinedParts::outputTime()} does. Every edition and nested chapter moves.
      *
      * @param \Closure(float): float $moved

@@ -18,7 +18,8 @@ const TIMELINE = vi.hoisted(() => ({
 /** What the keyframes' answer says, which a test changes: the reason Exact Cuts does not cut the file, or a failure. */
 const answer = vi.hoisted(() => ({
     refusal: /** @type {string|null} */ (null), fails: false, /** @type {*} */ posted: null, /** @type {number[]} */ times: [290.5, 294, 296, 298, 300.5, 302, 304],
-    /** @type {number[][]} */ from: [], /** @type {number[]} */ asked: [], /** @type {(() => void)|null} */ hold: null, held: false,
+    /** @type {number[][]} */ from: [], /** @type {(query: URLSearchParams) => *[]} */ places: () => [[-0.001, 600, null, null]], /** @type {boolean|null} */ indexed: null, /** @type {string[]} */ questions: [],
+    /** @type {number[]} */ asked: [], /** @type {(() => void)|null} */ hold: null, held: false,
 }));
 
 const player = vi.hoisted(() => ({/** @type {number[]} */ seeks: [], /** @type {*} */ options: null}));
@@ -40,13 +41,15 @@ vi.mock('app/json-request', () => ({
             if (answer.fails) {
                 return {ok: false, message: 'ffprobe could not read the keyframes'};
             }
-            answer.asked.push(Number(new URL(String(url), 'http://localhost').searchParams.get('at')));
+            const query = new URL(String(url), 'http://localhost').searchParams;
+            answer.asked.push(Number(query.get('at')));
+            answer.questions.push(['at', 'wide', 'indexed'].map((name) => query.get(name) ?? '').join(' ').trim());
             if (answer.held) {
                 await new Promise((resolve) => {
                     answer.hold = () => resolve(null);
                 });
             }
-            return {ok: true, data: {ok: true, data: {times: answer.times, frame: 0.04, exact_refusal: answer.refusal, reencoded_from: answer.from}}};
+            return {ok: true, data: {ok: true, data: {times: answer.times, frame: 0.04, exact_refusal: answer.refusal, reencoded_from: answer.from, exact_places: answer.places(query), indexed: answer.indexed}}};
         }
         if (String(url).endsWith('/mediainfo')) {
             return {ok: true, data: {ok: true, data: {media_file_id: 28}}};
@@ -72,6 +75,9 @@ afterEach(() => {
     answer.refusal = null;
     answer.fails = false;
     answer.posted = null;
+    answer.places = () => [[-0.001, 600, null, null]];
+    answer.indexed = null;
+    answer.questions = [];
     answer.times = [290.5, 294, 296, 298, 300.5, 302, 304];
     answer.from = [];
     answer.asked = [];
@@ -424,6 +430,92 @@ describe('The callout with Exact Cuts on', () => {
     });
 });
 
+/** The reasons the server gives, in the words of the run's row, with the mark for the cut's own time. */
+const FAR_AFTER = 'because no keyframe lies within 15 seconds after the cut at {cut}';
+const FAR_BEFORE = 'because no keyframe lies within 15 seconds before the cut at {cut}';
+
+describe('A cut the run makes on a keyframe although Exact Cuts is on', () => {
+    /** @returns {HTMLElement} the selected cut's stretch, 300 pixels wide in the test */
+    function strip() {
+        const found = document.querySelector('#timeline-adjust-modal .tla-stretch');
+        if (!(found instanceof HTMLElement)) {
+            throw new Error('No stretch');
+        }
+        found.getBoundingClientRect = () => /** @type {DOMRect} */ ({left: 0, width: 300, top: 0, height: 64, right: 300, bottom: 64, x: 0, y: 0, toJSON: () => ({})});
+        return found;
+    }
+
+    it('says that each part starts on a keyframe and why, in the words of the row, and draws no lines', async () => {
+        answer.times = [290.5, 294];
+        answer.places = () => [[285, 294, null, null], [294, 315, FAR_AFTER, null]];
+        await opened(true);
+
+        expect(callout()).toBe('Each part starts on a keyframe, because no keyframe lies within 15 seconds after the cut at 5:00.0. Part 2 starts on the first keyframe after the cut.');
+        expect(lines()).toBeNull();
+        expect(legend()).not.toContain('Re-encoded');
+        expect(legend()).toContain('Keyframe the part starts on');
+        // The answer is the place's, so the switch stays usable and the cut stays where it is.
+        expect(exactSwitch().disabled).toBe(false);
+        expect(exactSwitch().checked).toBe(true);
+        expect(cutAt()).toBe(300);
+    });
+
+    it('shows the keyframe the part starts on where one is read, and is exact again where the cut is moved to a place with keyframes on both sides', async () => {
+        answer.places = () => [[285, 294, null, null], [294, 301, FAR_BEFORE, null], [301, 315, null, null]];
+        await opened(true);
+
+        expect(callout()).toBe('Each part starts on a keyframe, because no keyframe lies within 15 seconds before the cut at 5:00.0. Part 2 starts on the keyframe at 5:00.50.');
+        expect(document.querySelector('#timeline-adjust-modal .tla-keyframe.is-landing')?.getAttribute('data-to')).toBe('300.5');
+        // Each step and each move of a drag takes its answer from the read made as the dialog opened.
+        const marker = () => document.querySelector('#timeline-adjust-modal .tla-stretch .tla-marker');
+        marker()?.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+        expect(cutAt()).toBe(300.04);
+        expect(lines()).toBeNull();
+        strip();
+        marker()?.dispatchEvent(new MouseEvent('pointerdown', {bubbles: true, clientX: 150}));
+        window.dispatchEvent(new MouseEvent('pointermove', {clientX: 155}));
+        expect(lines()).toBeNull();
+        window.dispatchEvent(new MouseEvent('pointermove', {clientX: 175}));
+        expect(lines()).not.toBeNull();
+        window.dispatchEvent(new MouseEvent('pointerup', {clientX: 175}));
+        expect(cutAt()).toBeCloseTo(302.54, 3);
+        expect(callout()).toBe('1.5 seconds are re-encoded, from the cut to the next keyframe, so Part 2 starts exactly at the cut.');
+        expect(answer.questions).toEqual(['300']);
+    });
+
+    it('says so for every cut of the file, and names the one', async () => {
+        Object.assign(TIMELINE, {cuts: [200, 400]});
+        answer.times = [190, 200.5, 210, 390, 400.5, 410];
+        answer.places = (query) => (query.get('at') === '400' ? [[385, 415, FAR_AFTER, null]] : [[185, 215, null, null]]);
+        await opened(true);
+
+        await vi.waitFor(() => expect(callout()).toBe('Each part starts on a keyframe, because no keyframe lies within 15 seconds after the cut at 6:40.0. Part 2 starts on the keyframe at 3:20.50.'));
+        expect(lines()).toBeNull();
+        const starts = [...document.querySelectorAll('#timeline-adjust-modal .tla-parts tbody tr td:first-of-type')].map((cell) => cell.textContent);
+        expect(starts).toEqual(['0:00.00', '3:20.50', '6:40.50']);
+    });
+
+    it('reads again, from twice as far and then around the cut itself, where a read does not tell', async () => {
+        answer.indexed = true;
+        answer.places = (query) => (query.get('wide') ? [] : (query.get('at') === '300' ? [[285, 299, null, null]] : [[300.119, 300.12, FAR_AFTER, null]]));
+        TIMELINE.cuts = [300.12];
+        answer.times = [290.5, 294];
+        await opened(true);
+
+        await vi.waitFor(() => expect(callout()).toContain('Each part starts on a keyframe, because no keyframe lies within 15 seconds after the cut at 5:00.1.'));
+        expect(answer.questions).toEqual(['300', '300 1 1', '300.12  1']);
+    });
+
+    it('says the seconds to the end of the file are re-encoded where the file ends before a keyframe', async () => {
+        answer.times = [290.5, 294];
+        answer.places = () => [[285, 315, null, 308.2]];
+        await opened(true);
+
+        expect(callout()).toBe('8.2 seconds are re-encoded, from the cut to the end of the file, so Part 2 starts exactly at the cut.');
+        expect(linesAt()?.[1]).toBeCloseTo(place(308.2), 2);
+    });
+});
+
 describe('Trim at the Joins', () => {
     /** Opens the dialog of a joined file with one mark at 300 s, with no Keep box cleared. */
     async function openedTrim() {
@@ -434,6 +526,28 @@ describe('Trim at the Joins', () => {
 
     /** @param {number} stretch */
     const toggleKeep = (stretch) => click(`[data-tla-keep="${stretch}"]`);
+
+    it('says, in its own words, where the join cuts on keyframes, for a mark a stretch kept starts or ends at alone', async () => {
+        answer.places = () => [[285, 315, FAR_AFTER, null]];
+        await openedTrim();
+        expect(callout()).toBe('Nothing is re-encoded at the mark, because stretches 1 and 2 are both kept.');
+        toggleKeep(0);
+        expect(callout()).toBe('Each stretch starts and ends on a keyframe, because no keyframe lies within 15 seconds after the cut at 5:00.0. Stretch 2 starts on the keyframe at 5:00.50.');
+        toggleKeep(0);
+        toggleKeep(1);
+        expect(callout()).toBe('Each stretch starts and ends on a keyframe, because no keyframe lies within 15 seconds after the cut at 5:00.0. Stretch 1 ends on the keyframe at 5:00.50.');
+    });
+
+    it('says where a stretch goes when no keyframe follows its mark and another mark puts the file on keyframes', async () => {
+        answer.places = (query) => (query.get('at') === '400' ? [[385, 415, FAR_AFTER, null]] : [[285, 315, null, 590]]);
+        answer.times = [290.5];
+        await openedTrim();
+        TIMELINE.cuts = [300, 400];
+        click('[data-action="timeline.close"]');
+        await opened(true);
+        toggleKeep(1);
+        expect(callout()).toContain('at 6:40.0. Stretch 1 runs on to the end of the file.');
+    });
 
     it('draws and counts only what the marks as they stand re-encode, in its own words', async () => {
         await openedTrim();

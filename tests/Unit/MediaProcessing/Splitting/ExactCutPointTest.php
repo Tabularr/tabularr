@@ -48,6 +48,7 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(62.4, $point->nextKeyframe);
         // 60.2 to 62.4 is 2.2 seconds, 55 frames.
         self::assertSame(55, $point->headFrames);
+        self::assertSame(57.6, $point->keyframeBefore);
     }
 
     public function testThePartBeforeTheCutReencodesOnlyTheFramesThatNeedAFramePastTheCut(): void
@@ -92,6 +93,8 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(57.52, $point->tailFrom);
         self::assertSame(2, $point->tailFrames);
         self::assertSame(0, $point->headFrames);
+        // The pictures re-encoded are decoded from the group before.
+        self::assertSame(52.8, $point->keyframeBefore);
     }
 
     /** A cut after the last keyframe of a file that ends within reach re-encodes the part after it to the end. */
@@ -137,5 +140,14 @@ final class ExactCutPointTest extends TestCase
         self::assertNull(ExactCutPoint::placeOf(60.2, $packets, $whole, 2));
         self::assertSame(2000, ExactCutPoint::placeOf(60.2, $packets, $whole, 1));
         self::assertNull(ExactCutPoint::placeOf(60.2, $packets, [[1000, 500], null, [2100, 50], [2400, 700]], 2));
+    }
+
+    /** Packets that stop more than a second short of the 15 seconds after the cut are the end of the file, so the part after it is re-encoded to there. */
+    public function testAReadThatStopsShortOfItsEndIsTheEndOfTheFile(): void
+    {
+        $upTo = static fn(float $end): array => array_values(array_filter(self::closedGroups(100.0, 1, 500), static fn(array $packet): bool => $packet[0] < $end));
+
+        self::assertTrue(ExactCutPoint::inRead(100.4, $upTo(113.0), 15.0)?->toTheEnd);
+        self::assertNull(ExactCutPoint::inRead(100.4, $upTo(115.4), 15.0));
     }
 }
