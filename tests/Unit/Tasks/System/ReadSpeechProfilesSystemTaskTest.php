@@ -13,6 +13,8 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\RunStop;
+use App\Core\Models\WorkStops;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\MediaProcessing\Subtitles\Checks\NewSubtitleReads;
@@ -93,6 +95,9 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
     private ?Closure $whilePaused = null;
 
     private FixedBackgroundRoom $room;
+
+    /** @var array<string, Result<never>> What the reader answers instead for a step a time limit ended. */
+    private array $stopped = [];
 
     protected function setUp(): void
     {
@@ -289,6 +294,20 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
         self::assertSame([], $this->read);
         self::assertSame(SpeechProfileRefusal::OnlyDubs->value, $this->db->querySingle('SELECT refused_kind FROM owed_speech_profiles'));
         self::assertSame('', $this->runTask());
+    }
+
+    /** A read a time limit ended says nothing about the video, so no refusal is kept and the ask waits. */
+    public function testAReadATimeLimitEndedLeavesTheAskWaiting(): void
+    {
+        $this->askAt(1, '2026-12-09 10:00:00');
+        foreach (['tracks', 'read'] as $step) {
+            $this->stopped = [$step => Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit)];
+
+            $result = $this->task(self::createStub(RunOptions::class), null)->execute($this->context(), $this->reporter());
+
+            self::assertSame(RunStop::TimeLimit, WorkStops::in($result), $step);
+            self::assertSame(1, (int) $this->db->querySingle('SELECT COUNT(*) FROM owed_speech_profiles WHERE refused_kind IS NULL'), $step);
+        }
     }
 
     /** A file that changed on its drive since the last scan is left for the scan, so no profile is kept for the wrong file. */
@@ -493,6 +512,9 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
 
         $reader = $this->createStub(SpeechProfileReader::class);
         $reader->method('tracks')->willReturnCallback(function (string $path) use ($languages): Result {
+            if (isset($this->stopped['tracks'])) {
+                return $this->stopped['tracks'];
+            }
             $streams = $this->streams[(int) basename($path, '.mkv')];
             $tracks = [];
             foreach ($streams as $index => $stream) {
@@ -502,6 +524,9 @@ final class ReadSpeechProfilesSystemTaskTest extends TestCase
             return Result::successWithArray($tracks);
         });
         $reader->method('read')->willReturnCallback(function (string $path, SpeechAudioTrack $track, Closure $shouldStop, ?Closure $onRead = null) use ($whileReading): Result {
+            if (isset($this->stopped['read'])) {
+                return $this->stopped['read'];
+            }
             foreach ($this->readSteps as [$advance, $seconds]) {
                 $this->clock->advance($advance);
                 if ($onRead !== null) {

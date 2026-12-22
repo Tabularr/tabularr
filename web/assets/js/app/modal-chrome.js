@@ -13,14 +13,16 @@ import {iconHtml} from "app/icons";
  * The dialog's title, an `h2.modal-title` with an optional icon before its words.
  *
  * @param {string} text The title, escaped here.
- * @param {{icon?: string, id?: string, extra?: string}} [options] An icon key from
- *     app/icons, the id `aria-labelledby` names, and further classes such as
- *     `modal-title--sm` or a hook.
+ * @param {{icon?: string, id?: string, extra?: string, tooltip?: string}} [options] An icon key from
+ *     app/icons, the id `aria-labelledby` names, further classes such as
+ *     `modal-title--sm` or a hook, and the tooltip of a title a narrow dialog can cut, such as
+ *     a file name, which makes the title a Tab stop so the keyboard shows it too.
  * @returns {string}
  */
-export function modalTitleHtml(text, {icon = "", id = "", extra = ""} = {}) {
+export function modalTitleHtml(text, {icon = "", id = "", extra = "", tooltip = ""} = {}) {
     return `<h2 class="modal-title${extra === "" ? "" : " " + escapeHtml(extra)}"`
-        + (id === "" ? "" : ` id="${escapeHtml(id)}"`) + ">"
+        + (id === "" ? "" : ` id="${escapeHtml(id)}"`)
+        + (tooltip === "" ? "" : ` tabindex="0" data-tooltip="${escapeHtml(tooltip)}"`) + ">"
         + (icon === "" ? "" : iconHtml(icon))
         + escapeHtml(text)
         + "</h2>";

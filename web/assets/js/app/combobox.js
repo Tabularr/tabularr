@@ -70,6 +70,10 @@
  * `emptyMessageHtml` is what the menu says while the list holds no options at all, such as
  * where to add the first one, because an empty strip reads as a list that failed to load. The
  * caller escapes it and may mark a name in it. A filter that matches nothing says No matches.
+ *
+ * `clippedTooltip` shows the value whole in the app's own tooltip while the field cuts it, in place
+ * of the native title every other field has, as the Audio menu below a video does. An option whose
+ * label is itself short of the whole text gives that text as its `title`, which the field shows then.
  */
 
 import {badgeClass, badgeHtml} from "app/badge";
@@ -170,6 +174,7 @@ function headerBoundary(wrapper) {
  *   changeEvent?: boolean,
  *   form?: string,
  *   openAt?: string,
+ *   clippedTooltip?: boolean,
  * }} ComboboxConfig
  *
  * A note ends the list after a line, a sentence about the options rather than one of them, in the
@@ -503,6 +508,7 @@ export function createComboBox(config) {
         changeEvent = false,
         form = "",
         openAt = "",
+        clippedTooltip = false,
     } = config;
 
     const isMulti = Boolean(multiSelect);
@@ -1150,11 +1156,33 @@ export function createComboBox(config) {
         if (wrapper.classList.contains("combobox--icon-menu") && ariaLabel) {
             setValueTitle(input, "");
             input.dataset.tooltip = [ariaLabel, tooltip || input.value].filter(Boolean).join(": ");
+        } else if (clippedTooltip) {
+            setValueTitle(input, "");
         } else {
             setValueTitle(input, allowFreeText ? "" : (tooltip || input.value));
         }
         syncNarrowingMark();
         syncContentWidth();
+    }
+
+    /**
+     * Gives the field the chosen option's whole text as a tooltip, or its value while it cuts the value,
+     * and none while the value fits and is the whole text. The field is measured as the pointer or the
+     * focus reaches it, because its width changes with the place it stands in, and before app/tooltip
+     * hears the same event on the document.
+     */
+    function syncClippedTooltip() {
+        const whole = (isMulti ? undefined : findOption(String(currentValue))?.title) ?? "";
+        if (whole !== "" || input.scrollWidth > input.clientWidth) {
+            input.dataset.tooltip = whole || input.value;
+        } else {
+            delete input.dataset.tooltip;
+        }
+    }
+
+    if (clippedTooltip) {
+        input.addEventListener("mouseover", syncClippedTooltip);
+        input.addEventListener("focusin", syncClippedTooltip);
     }
 
     /**

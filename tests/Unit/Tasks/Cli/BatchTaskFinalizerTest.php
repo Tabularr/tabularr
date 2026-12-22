@@ -61,7 +61,7 @@ final class BatchTaskFinalizerTest extends TestCase
         $finalizer = new BatchTaskFinalizer($state, self::createStub(LoggerInterface::class), new \App\Core\Logging\TaskLogCapture(), self::createStub(TaskLogRepository::class), new \App\Tasks\Execution\RunWait());
         $this->assertFalse($finalizer->stoppedAtTheRunTimeLimit());
 
-        $state->markRunTimeLimitReached(1);
+        $state->markRunTimeLimitReached(1, false);
 
         $this->assertTrue($finalizer->stoppedAtTheRunTimeLimit());
     }
