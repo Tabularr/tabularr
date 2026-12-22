@@ -616,8 +616,9 @@ final class UploadHost
     }
 
     /**
-     * The host's command that takes the archive on standard input. It first removes what earlier sends
-     * left that has not grown for two minutes, so a broken send never keeps the room the next one needs.
+     * The host's command that takes a file, an archive or a runtime, on standard input. It first removes
+     * what earlier sends of either left that has not grown for two minutes, so a broken send never keeps
+     * the room the next one needs.
      */
     public function sendCommand(string $path): string
     {
@@ -628,7 +629,7 @@ final class UploadHost
 
         // Only the archive is private. The folders above it stay 755, or the web server cannot reach the tree.
         return 'mkdir -p -m 755 ' . dirname($path, 2) . ' && umask 077 && mkdir -p ' . $incoming
-            . " && { find {$incoming} -maxdepth 1 -name '*.tgz.part' -mmin +2 -exec rm -f {} + ; cat > {$path}; }";
+            . " && { find {$incoming} -maxdepth 1 -name '*.part' -mmin +2 -exec rm -f {} + ; cat > {$path}; }";
     }
 
     /**
@@ -1252,12 +1253,14 @@ final class UploadRun
                 continue;
             }
             $this->say("  Sends {$name}, " . number_format((int) @filesize($path)) . ' bytes.');
-            $sent = $this->host->send($path, $this->config->uploads . '/.incoming/runtime-' . dirname($word) . '.part');
+            // The file arrives under a name of this run's own, so a second run that sends the same pin at the same
+            // time writes into a file of its own and never into the one this run's host step checks and keeps.
+            $sent = $this->host->send($path, $this->config->uploads . '/.incoming/runtime-' . dirname($word) . '-' . $this->run . '.part');
             $this->echo($sent['lines']);
             if ($sent['code'] !== 0) {
                 return $this->refuse("{$name} did not arrive whole, so it was not kept. Run this again.");
             }
-            $kept = $this->host->script('runtime', [$word]);
+            $kept = $this->host->script('runtime', [$word, $this->run]);
             $this->echo($kept['lines']);
             if ($kept['code'] !== 0) {
                 return $this->refuse("{$name} was not kept on the host. The line above says why. Run this again.");
