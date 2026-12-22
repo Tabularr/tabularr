@@ -699,6 +699,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
+  that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
+  Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
+  index gives for the track's blocks, and write the same file mkvextract writes. On a lab guest an
+  8.5 GB MKV gave its PGS and SubRip tracks in 2.9 seconds from 224 MB of the disk, where mkvextract
+  took 7.7 seconds and read all 8.5 GB. A track the index does not place whole, a text track on
+  Windows, and every other codec and container are read from the whole file as before.
+- **Performance — Reading the text of image-based subtitles runs several Tesseract processes at
+  once.** Convert Embedded Image-Based Subtitles to SRT Files and the other tasks that read pictures
+  of subtitles give Tesseract its batches side by side, as many as the number of tasks that may run
+  at once allows. On a lab guest with 4 cores the 2,399 cues of one PGS track took 19 seconds rather
+  than 62, with the same text for every cue.
 - **UI — The Task Monitor gives a finder's related files a tab of their own.** A finder that lists
   files beside what it found, such as the Changed files of Check Files Against Checksums or the
   Season peer files of Find Abnormal Episode Size, counts them under a tab named by that word

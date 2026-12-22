@@ -45,9 +45,11 @@ final class SubtitleMatroskaFixture
         $track = MatroskaFixture::unsigned(0xD7, 1) . MatroskaFixture::unsigned(0x73C5, 4242) . MatroskaFixture::unsigned(0x83, 0x11)
             . MatroskaFixture::element(0x86, $codecId) . ($contentEncoding === null ? '' : MatroskaFixture::element(0x6D80, $contentEncoding));
         $tracks = MatroskaFixture::element(0x1654AE6B, MatroskaFixture::element(0xAE, $track));
-        $tags = !$withTags ? '' : MatroskaFixture::element(0x1254C367, MatroskaFixture::element(0x7373,
+        $tags = !$withTags ? '' : MatroskaFixture::element(0x1254C367, MatroskaFixture::element(
+            0x7373,
             MatroskaFixture::element(0x63C0, MatroskaFixture::unsigned(0x63C5, 4242))
-            . MatroskaFixture::element(0x67C8, MatroskaFixture::element(0x45A3, 'NUMBER_OF_FRAMES') . MatroskaFixture::element(0x4487, (string) ($numberOfFrames ?? count($texts))))));
+            . MatroskaFixture::element(0x67C8, MatroskaFixture::element(0x45A3, 'NUMBER_OF_FRAMES') . MatroskaFixture::element(0x4487, (string) ($numberOfFrames ?? count($texts)))),
+        ));
 
         // The SeekHead names the Cues with an eight-byte position, so its own length does not move them.
         $seekHeadBytes = strlen(self::seekHead(0));

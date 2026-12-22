@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
 
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\OutputTempPathProvider;
@@ -22,8 +21,8 @@ use App\MediaProcessing\Subtitles\SubtitleTrack;
 use App\MediaProcessing\Subtitles\SubtitleTrackCollection;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
-use Tests\Support\ToolPaths;
 
 /**
  * A VobSub track of a container other than MKV is copied alone into a temp MKV beside the track's

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Core\Files\PageReadEnd;
 use App\Core\Files\PageReads;
 use App\Core\Logging\LoggerInterface;
@@ -24,6 +23,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\PageReadsFactory;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\ToolPaths;
 

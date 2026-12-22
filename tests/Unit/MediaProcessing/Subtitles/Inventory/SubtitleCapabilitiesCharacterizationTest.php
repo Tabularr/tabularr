@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Inventory;
 
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Config\Cli\RunOptions;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\Result;
@@ -55,6 +54,7 @@ use ReflectionMethod;
 use Tests\Support\BuildsHardLinkGuard;
 use Tests\Support\FileTransferFactory;
 use Tests\Support\PageReadsFactory;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use Tests\Support\Subtitles\StyledAssCheckFactory;
 use Tests\Support\Subtitles\SubtitleSourceBuilder;
 use Tests\Support\Tasks\TaskKeys;

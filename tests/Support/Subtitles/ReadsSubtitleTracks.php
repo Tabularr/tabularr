@@ -18,7 +18,6 @@ use Tests\Support\PageReadsFactory;
 use Tests\Support\Streaming\AnswersSourceProbes;
 use Tests\Support\TempPathProviderFactory;
 use Tests\Support\ToolPaths;
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 
 /**
  * A {@see SubtitleTrackText} whose tools give set texts: each subtitle track of every video is a

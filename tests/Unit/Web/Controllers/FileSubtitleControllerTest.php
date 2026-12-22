@@ -4,14 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Web\Controllers;
 
-use Tests\Support\Logging\SpyLogger;
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Config\Config;
 use App\Config\SettingsRegistry;
 use App\Core\Logging\LoggerInterface;
-use App\Core\Process\CommandRunner;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\CommandRunner;
 use App\Core\Process\ToolInputFormats;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\LanguageUtils;
@@ -46,6 +44,8 @@ use Tests\Support\AssertsResults;
 use Tests\Support\Files\BuildsPlaybackSubjects;
 use Tests\Support\Files\FileLookup;
 use Tests\Support\Files\UnreadableMediaFiles;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use Tests\Support\Subtitles\EmbeddedTextCueReaderFactory;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 use Tests\Support\Temp\UnreadableTemporaryFile;

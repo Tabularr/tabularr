@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Subtitles\Extraction;
 
-use Tests\Support\Logging\SpyLogger;
-use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Process\CommandRunner;
@@ -20,7 +18,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
-use Tests\Support\ToolPaths;
+use Tests\Support\Logging\SpyLogger;
+use Tests\Support\Subtitles\EmbeddedSubtitleReaderFactory;
 
 #[AllowMockObjectsWithoutExpectations]
 final class SubtitleExtractorUsingFfmpegTest extends TestCase
