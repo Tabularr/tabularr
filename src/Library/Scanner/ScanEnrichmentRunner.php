@@ -923,6 +923,7 @@ class ScanEnrichmentRunner
         }
         $this->progress->beginPhase(ScanPhase::unlisted(), 0, 'finding the changed files the media managers did not list');
         $this->requestMediaManagerRescans($state);
+        $this->progress->writeNextLine();
         $this->progress->note('finding the changed files the media servers did not list');
         $this->settleMediaServerOwedReads($state);
         $this->progress->note('');
@@ -2542,6 +2543,7 @@ class ScanEnrichmentRunner
 
         $this->progress->beginPhase($phase, 0, 'contacting server');
         if ($this->readsChangeFeeds()) {
+            $this->progress->writeNextLine();
             $this->progress->note('reading what the server says changed');
         }
         $feedTitles = $this->readChangeFeed($phase);
@@ -2604,12 +2606,14 @@ class ScanEnrichmentRunner
         // library for music tracks whose tags now imply a different identity and then routes
         // their credits. Both are cheap when idle. Both sweeps walk the whole library by keyset
         // page, so both report their position rather than sitting on one line.
+        $this->progress->writeNextLine();
         $this->progress->note('reconciling music tags');
         $this->musicTagIdentityRefiner->sweepAll(
             function (int $examined): void {
                 $this->noteExamined('reconciling music tags', $examined);
             },
         )->log($this->resultHandler, __METHOD__);
+        $this->progress->writeNextLine();
         $this->progress->note('reading the credits in music tags');
         $this->peopleCreditRouter->sweepAll(
             function (int $examined): void {
@@ -3136,6 +3140,7 @@ class ScanEnrichmentRunner
         );
 
         $this->forcedServarrReads[$type] = $syncStats->settledEveryTitle();
+        $this->progress->writeNextLine();
         $this->progress->note('publishing updates');
         $this->publishServarrUpdates($syncStats, $phase);
     }

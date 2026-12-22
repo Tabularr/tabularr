@@ -707,6 +707,7 @@ class LibraryScanner implements LibraryScannerInterface
         // again only one whose content changed while its size and modification time did not.
         $checked = 0;
         if ($recheck) {
+            $progress->writeNextLine();
             $progress->note('rechecking every NFO file');
             $rechecked = $this->nfoReadPass->recheck($directories, $files, $unread, $progress)->log($this->resultHandler, __METHOD__);
             $counts = $rechecked->isFailure() ? ['checked' => 0, 'corrected' => 0] : $rechecked->getValue();

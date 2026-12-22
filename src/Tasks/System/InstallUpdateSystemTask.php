@@ -235,6 +235,7 @@ class InstallUpdateSystemTask implements ExecutableTask
             return $busy;
         }
 
+        $reporter->writeNextLine();
         $reporter->emit('running', 95, 'Verified. Starting the installer - Tabularr will restart.', null, 'info');
 
         // The launch is never stopped partway, so no deadline may reach its command.
@@ -366,6 +367,7 @@ class InstallUpdateSystemTask implements ExecutableTask
 
         // A person may take minutes to answer, and once one answers Yes, Setup runs whatever this run does.
         $this->deadline->endRun();
+        $reporter->writeNextLine();
         $reporter->emit('running', 96, 'Waiting for a person signed in to Windows to allow the installer at the Tabularr tray icon...', null, 'info');
         $answer = $this->installer->awaitTray($token);
         if ($answer['started'] === '') {
@@ -410,6 +412,7 @@ class InstallUpdateSystemTask implements ExecutableTask
         if ($stopped !== null) {
             return $stopped;
         }
+        $reporter->writeNextLine();
         $reporter->emit('running', 10, sprintf("Tabularr's updater is downloading and checking %s...", $release->version), null, 'info');
 
         // Once asked, the updater finishes whatever this run does, so no deadline may stop the wait.

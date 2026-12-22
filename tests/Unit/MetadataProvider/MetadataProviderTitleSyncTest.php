@@ -2680,8 +2680,8 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
     }
 
     /**
-     * The line that says the refresh checks each title, and the line that says it fetches, are
-     * each written at once, because the work after each calls no listener for a while, and a line
+     * The line that says the refresh reads a day's list, the line that says it checks each title,
+     * and the line that says it fetches, are each written at once, because the work after each calls no listener for a while, and a line
      * given within a few tenths of a second of the one before would wait until then.
      */
     public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
@@ -2716,10 +2716,13 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         $day = (new \DateTimeImmutable($today))->format('M j, Y');
         $check = array_search('Checking each movie for ' . $day . ': 0 of 1 movie', $progress->events, true);
         $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
+        $read = array_search('reading the list of changes for ' . $day, $progress->events, true);
         self::assertIsInt($check);
         self::assertIsInt($fetch);
+        self::assertIsInt($read);
         self::assertSame('write the next line at once', $progress->events[$check - 1]);
         self::assertSame('write the next line at once', $progress->events[$fetch - 1]);
+        self::assertSame('write the next line at once', $progress->events[$read - 1], 'A day is read in requests that call no listener until it is read.');
     }
 
     /** A title fetched after the unlisted day ended holds its change already, so it is not asked about the day. */

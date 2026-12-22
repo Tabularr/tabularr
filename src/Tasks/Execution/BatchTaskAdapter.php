@@ -614,6 +614,8 @@ final class BatchTaskAdapter implements ExecutableTask
             $stopped = $this->deadline?->stopWasRead() === true;
             if (!$stopped) {
                 $stages->processed($this->batchTaskFinalizer->failedCount());
+                // The results of a large run take a while to write, and nothing reports meanwhile.
+                $reporter->writeNextLine();
                 $reporter->emit('running', 95, BatchRunStages::FINALIZING_LINE, null, 'info');
             }
 

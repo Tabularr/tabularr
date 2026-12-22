@@ -626,7 +626,11 @@ class TaskWorkerService
             },
         );
         if ($waited) {
+            $taskProgressReporter->writeNextLine();
             $taskProgressReporter->emit('running', 5, 'Every folder answered. The task goes on.', $jobPrimaryPath);
+            // The wait spent the flush the start armed for the task's own first line, which says
+            // what the task does at once, so it is armed again.
+            $taskProgressReporter->forceNextStageFlush();
         }
 
         /** @var array<string, mixed> $options */

@@ -17,7 +17,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
-use App\Core\Progress\LineChangeListener;
+use App\Core\Progress\LineChange;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -366,6 +366,8 @@ class MetadataProviderTitleSync
         // The days a kind could not be listed in full, each with what the provider said of it.
         $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
+            // A day's list is read in requests that call no listener until the day is read.
+            LineChange::before($progress);
             $progress->note('reading the list of changes for ' . DateFormatter::storedDay($day->format('Y-m-d')));
             $context->stats->feedDays++;
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
@@ -437,7 +439,7 @@ class MetadataProviderTitleSync
         }
         $this->addOwed($context, $force);
 
-        self::lineChanges($progress);
+        LineChange::before($progress);
         $progress->note('fetching the titles that changed and the titles due to be fetched again');
         $this->work($context, $titles, $force, $progress);
         if (!$context->pass->isOver()) {
@@ -1453,7 +1455,7 @@ class MetadataProviderTitleSync
         // shows two lines of it, and the warning above gives the reason in the run's log.
         $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . DateFormatter::storedDay($day);
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
-        self::lineChanges($progress);
+        LineChange::before($progress);
         self::checkLine($progress, $note, 0, count($ids), $kind);
         $changed = [];
         $unknown = [];
@@ -1489,17 +1491,6 @@ class MetadataProviderTitleSync
         $unit = $kind === MediaKind::Series ? 'series' : CountFormatter::noun($total, 'movie', 'movies');
         $count = new ProgressCount($note, $done, $total, $unit);
         $progress->note($note . ': ' . $count->figure(), 0.0, $count);
-    }
-
-    /**
-     * Asks the listener to write the next line at once, because it says the refresh moved to work
-     * that calls no listener until its first chunk of titles is done.
-     */
-    private static function lineChanges(WorkProgressListener $progress): void
-    {
-        if ($progress instanceof LineChangeListener) {
-            $progress->writeNextLine();
-        }
     }
 
     /**
