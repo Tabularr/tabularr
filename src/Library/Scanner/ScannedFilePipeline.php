@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Library\Scanner;
 
-use App\Core\Files\UnreachableRootGuard;
-use App\Core\Files\DiskOps;
 use App\Config\LibraryPathMatcher;
 use App\Config\Model\LibraryPath;
 use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Files\ConfiguredMounts;
+use App\Core\Files\DiskOps;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\OrphanedOutputTempSweeper;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
