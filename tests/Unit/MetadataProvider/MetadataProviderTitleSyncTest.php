@@ -136,6 +136,9 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
 
     private FakeMetadataProviderTitles $provider;
 
+    /** Whether the read of the titles fetched before a day fails. */
+    private bool $heldTitlesUnread = false;
+
     private FakeMetadataProviderEpisodes $episodes;
 
     private string $libraryOrder = '';
@@ -2868,6 +2871,44 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertNotSame($covered, $this->coveredThrough());
     }
 
+    /** The titles fetched before the days cannot be read, so nothing was asked and the days stay unread for the next refresh. */
+    public function testDaysWhoseTitlesCannotBeReadStayUnread(): void
+    {
+        $day = static fn(int $ago): string => gmdate('Y-m-d', time() - $ago * 86400);
+        $this->heldSeries(1, $day(8) . ' 00:00:01');
+        $this->provider->titles['series:101'] = FakeMetadataProviderTitles::title('101', MediaKind::Series, 'Show 1');
+        $this->markCovered($day(8) . ' 00:00:00');
+        $this->provider->changes['series:' . $day(6)] = null;
+        $this->provider->changes['series:' . $day(3)] = null;
+        $this->heldTitlesUnread = true;
+
+        $this->refresh();
+
+        self::assertSame([], $this->provider->dayChecks);
+        self::assertSame($day(6), substr($this->coveredThrough(), 0, 10), 'The next refresh starts at the first of the days.');
+
+        $this->heldTitlesUnread = false;
+        $this->refresh();
+
+        self::assertSame(['series:101:' . $day(6) . '..' . $day(3)], $this->provider->dayChecks);
+    }
+
+    /** The titles of the providers, or a repository whose read of the titles fetched before a day fails. */
+    private function titleRows(MediaTitleOwedMergeRepository $owedMerges): MetadataProviderTitleRepository
+    {
+        if (!$this->heldTitlesUnread) {
+            return new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owedMerges);
+        }
+
+        return new class ($this->main, $this->logger, $this->factory, $owedMerges) extends MetadataProviderTitleRepository {
+            #[\Override]
+            public function providerIdsFetchedBefore(int $connectionId, MediaKind $kind, string $instant): Result
+            {
+                return Result::databaseFailure('The titles could not be read.');
+            }
+        };
+    }
+
     /** A Stop ends the process between two windows, and the next refresh asks from the start of the days again. */
     public function testAStopBetweenTwoWindowsLeavesTheDaysUnread(): void
     {
@@ -4641,7 +4682,7 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
             new EpisodeOrderChain($choices, $sourceIds, $libraries, new MetadataProviderTitlesRegistry([FakeMetadataProviderTitles::TYPE => $this->provider]), new EpisodeOrderRepository($this->main, $this->logger, $this->factory)),
             new MetadataProviderEpisodeRepository($this->main, $this->logger, $this->factory, $owedMerges),
             $anchors = new MetadataProviderAnchors($handler),
-            new MetadataProviderAnchorCheck($anchors, $rows = new MetadataProviderTitleRepository($this->main, $this->logger, $this->factory, $owedMerges), $handler),
+            new MetadataProviderAnchorCheck($anchors, $rows = $this->titleRows($owedMerges), $handler),
             $matchStep,
             new MetadataProviderMatching($config),
             $sourceIds,

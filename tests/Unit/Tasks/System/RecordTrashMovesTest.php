@@ -225,7 +225,7 @@ final class RecordTrashMovesTest extends TestCase
             return Result::successWithObject($newVersionWaits ? OwedTrashSettlement::RecordedCopy : OwedTrashSettlement::TakenBack);
         });
         $task = new RecordTrashMovesSystemTask(
-            $this->records(array_slice($records, 0, 3)),
+            $this->records(array_slice($records, 0, 4)),
             new OwedTrashRecordOwners(static fn(int $pid): bool => true, static fn(int $pid): string => 'linux:mine'),
             $settler,
             new TaskRegistry(),
@@ -239,10 +239,13 @@ final class RecordTrashMovesTest extends TestCase
         self::assertInstanceOf(SystemTaskOutcome::class, $outcome);
         self::assertSame(
             'Move to Trash #5 ended before it changed a video, so the 2 copies of subtitle tracks it had put in the trash were deleted. '
-            . 'Move to Trash #6 ended before it changed a video, so the copy of a subtitle track it had put in the trash was deleted.',
+            . 'Move to Trash #6 ended before it changed a video, so the copy of a subtitle track it had put in the trash was deleted. '
+            . NameMark::fromStars('Move to Trash #7 ended before it recorded 1 file it had moved to the trash. It is recorded now, so *Trash* lists it and *Restore* can put it back.'),
             $outcome->message,
         );
         self::assertTrue($outcome->notable);
+        self::assertSame([1 => false, 2 => false, 3 => false, 4 => true], $waits);
+        $waits = [];
 
         $stub = self::createStub(OwedTrashRecords::class);
         $stub->method('ofFile')->willReturn(Result::successWithArray(array_slice($records, 3)));
@@ -254,7 +257,7 @@ final class RecordTrashMovesTest extends TestCase
             new ResultHandler(self::createStub(LoggerInterface::class)),
         )->record(42);
 
-        self::assertSame([1 => false, 2 => false, 3 => false, 4 => true, 5 => false, 6 => false], $waits);
+        self::assertSame([4 => true, 5 => false, 6 => false], $waits);
     }
 
     /**

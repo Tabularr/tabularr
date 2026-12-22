@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaProcessing\Subtitles;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Config;
+use App\Core\Files\FileStamp;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -90,6 +91,7 @@ final class SubtitlesWorkflowTest extends TestCase
     private SubtitleTrimmer $trimmer;
     /** @var SubtitleConverter&Stub */
     private SubtitleConverter $converter;
+    private FlatTrashPathProvider $trash;
     private SubtitlesWorkflow $workflow;
 
     /** @var string[] directories to clean up */
@@ -125,7 +127,7 @@ final class SubtitlesWorkflowTest extends TestCase
             $this->cleaner,
             $this->trimmer,
             $this->fileInstaller,
-            new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
+            $this->trash = new FlatTrashPathProvider(fn(): string => $this->config->getTrashDir()),
             FileTransferFactory::sameDevice(),
             new LanguageMatcher(new LanguageUtils()),
             $this->unlinkedFileGuard(),
@@ -1055,6 +1057,38 @@ final class SubtitlesWorkflowTest extends TestCase
         self::assertSame(4, $item->trashFileCount(), 'The earlier copy, the track\'s two, and the original.');
         self::assertFileExists($trashDir . '/show.mkv');
         self::assertCount(4, array_diff(scandir($trashDir) ?: [], ['.', '..']));
+    }
+
+    /**
+     * The record of each copy of a track names the video as it was before the change, so a run that is
+     * stopped leaves records that say whether the change happened. A copy of a subtitle file the run
+     * works on names no video, because it may be the only copy of what the person had.
+     */
+    public function testTheRecordOfATracksCopyNamesTheVideoAsItWas(): void
+    {
+        $this->trashWithAnEarlierCopy();
+        $video = $this->makeTempFile('the video as it was', 'show.mkv');
+        $stamp = FileStamp::of($video);
+        self::assertNotNull($stamp);
+        $this->rewriter->method('rewrite')->willReturn(Result::successWithString('/media/.tmp/show.abcd1234.mkv'));
+        $this->cleanerResultAfterWrite(Result::success());
+        $this->converter->method('convertSubtitle')->willReturn(Result::success());
+
+        self::assertTrue($this->workflow->extractConvertCleanEmbed(new TaskRunFile($video), new SubtitleTrackCollection([$this->track($this->subtitleFile(modified: true, substantive: true, name: 'show.3.vtt'), extension: 'vtt', id: 3)]), 'vtt', 'srt', finalize: false)->isSuccess());
+
+        self::assertSame(['ORIGINAL', 'CONVERTED', 'CLEANED'], array_values(array_intersect(['ORIGINAL', 'CONVERTED', 'CLEANED'], array_keys($this->trash->hints))));
+        foreach ($this->trash->hints as $variant => $hint) {
+            self::assertEquals($stamp, $hint?->videoBefore, $variant);
+        }
+        self::assertSame('converted_subtitle', ($this->trash->hints['CONVERTED'] ?? null)?->role);
+
+        $file = $this->subtitleFile(modified: true, substantive: true, name: 'show.en.srt');
+        $this->fileInstaller->method('recordInPlaceEdit')->willReturn(Result::success());
+
+        $cleaned = $this->workflow->cleanSubtitle(new TaskRunFile($file->getRealPath()), $file);
+
+        self::assertTrue($cleaned->isSuccess(), $cleaned->getMessage());
+        self::assertNull(($this->trash->hints['ORIGINAL'] ?? null)?->videoBefore);
     }
 
     private function trashWithAnEarlierCopy(): string

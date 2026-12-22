@@ -193,6 +193,10 @@ final class StagedOutputRepositoryTest extends TestCase
         self::assertTrue($repository->mayWaitAt('/tv/source.mkv', ''), 'A run whose row is gone names no task, so any waiting output counts.');
         self::assertFalse($repository->mayWaitAt('/tv/source.mkv', 'another'));
         self::assertFalse($repository->mayWaitAt('/tv/other.mkv', ''));
+
+        $unread = $this->createPartialMock(StagedOutputRepository::class, ['taskKeysWaitingAt']);
+        $unread->method('taskKeysWaitingAt')->willReturn(\App\Core\Models\Result::databaseFailure('refused'));
+        self::assertTrue($unread->mayWaitAt('/tv/other.mkv', 'another'), 'An output that cannot be ruled out keeps the copies it needs.');
     }
 
     /** A run finds its own task's rows at a path, whichever file row each waits for, and no other task's. */

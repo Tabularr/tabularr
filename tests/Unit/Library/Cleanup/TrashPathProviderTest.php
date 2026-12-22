@@ -429,9 +429,15 @@ final class TrashPathProviderTest extends TestCase
         file_put_contents($title . '/Season 01/a.ORIGINAL.srt.trashed', 'track');
         file_put_contents($title . '/other.srt.trashed', 'another run\'s');
 
+        self::assertNotNull($this->moves);
+        $copy = $title . '/Season 01/a.ORIGINAL.srt.trashed';
+        $this->moves->owe($copy, '/tmp/a.srt', '/tv/Show (2020)/Season 01/a.mkv');
+        $this->moves->owe($title . '/other.srt.trashed', '/tmp/b.srt', '/tv/Show (2020)/Season 01/b.mkv');
+
         self::assertTrue($trashPathProvider->takeBackCopy('CleanEmbeddedSubtitles/Show (2020)/Season 01/a.ORIGINAL.srt.trashed'));
 
         self::assertDirectoryDoesNotExist($title . '/Season 01');
+        self::assertSame([$title . '/other.srt.trashed'], array_keys($this->moves->owed), 'The record of the copy goes with it.');
         self::assertFileExists($title . '/other.srt.trashed');
     }
 

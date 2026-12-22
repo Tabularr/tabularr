@@ -52,6 +52,7 @@ vi.mock('app/json-request', () => ({
 vi.mock('app/toast', () => ({toast: {success: vi.fn(), error: vi.fn(), info: vi.fn()}}));
 
 const {openStagedTimeline} = await import('app/timeline-adjust');
+const {createTimelinePreview} = await import('app/timeline-preview');
 
 /** @param {string} selector @returns {HTMLElement|null} */
 const find = (selector) => document.querySelector(`#timeline-adjust-modal ${selector}`);
@@ -134,5 +135,20 @@ describe('Trim at the Joins on a file whose video starts after its sound', () =>
         press('timeline.add');
 
         await vi.waitFor(() => expect(find('.tla-marker')?.getAttribute('aria-valuenow')).toBe('81.05'));
+    });
+
+    it('tells the dialog the time of the frame shown, counted from the start of the video', async () => {
+        const events = {onTime: vi.fn(), onShown: vi.fn()};
+        const preview = createTimelinePreview(document.createElement('div'), TIMELINE.play, 0, events);
+        await vi.waitFor(() => expect(player.video).not.toBeNull());
+        preview.setVideoStart(0.5, 0.04);
+        const video = /** @type {HTMLVideoElement} */ (/** @type {unknown} */ (player.video));
+
+        video.currentTime = 47;
+        video.dispatchEvent(new Event('seeked'));
+
+        await vi.waitFor(() => expect(events.onShown).toHaveBeenCalled(), {timeout: 3000});
+        expect(events.onShown.mock.lastCall?.[0]).toBe(46.5);
+        preview.destroy();
     });
 });
