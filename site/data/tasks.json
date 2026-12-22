@@ -26674,7 +26674,9 @@
                         ]
                     }
                 ],
-                "file_types": []
+                "file_types": [
+                    "@video"
+                ]
             },
             "options": [
                 {
@@ -26808,7 +26810,10 @@
                 "write_log_file"
             ],
             "run_defaults": {
-                "skip_processed": false
+                "skip_processed": false,
+                "include_extensions": [
+                    "@video"
+                ]
             },
             "presets": [],
             "requires_one_of": [],
