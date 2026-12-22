@@ -74,7 +74,7 @@ enum ExternalTool: string
      * The tool's name as its own project spells it, so `FFmpeg` rather than `ffmpeg`.
      *
      * The display vocabulary lives on the enum rather than in the settings page, because the
-     * health list names the same six tools and a second copy of this table drifts. The case
+     * health list names the same tools and a second copy of this table drifts. The case
      * value stays the executable name, and this is the display one.
      */
     public function label(): string

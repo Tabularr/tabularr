@@ -1671,8 +1671,8 @@ Repair Text Errors runs, and so does the clean first with its ad checks off, so 
 only its text corrections, and `TextErrors` counts a cue that either changes. A subtitle from a
 disc or a streaming service raises no `TextErrors`, because both repair only what no correct
 subtitle holds. The fixer repairs letters that a scan of English text misread, such as a lone
-lowercase i, `yOu`, or `Dont`, from the list of `OcrMisreadings`, which Convert Embedded Picture
-Subtitles to SRT Files repairs what Tesseract read with too, so `TextErrors` counts every
+lowercase i, `yOu`, or `Dont`, from the list of `OcrMisreadings`, which the tasks that read
+image-based subtitles repair what Tesseract read with too, so `TextErrors` counts every
 misreading the OCR task repairs and the two never repair differently. A repair joins that list
 only when it changes no line of 400,000 typed subtitle lines of its language, whole or wrapped
 into two lines, and one that changes typed lines stays in `OcrRepairs`, which only the OCR task
@@ -2176,7 +2176,7 @@ what cannot be a partial.
 | `subtitle-step-cue-list.js` | How the Edit step's table scrolls to a row and along with the video, and a person's own scroll of it |
 | `narrow-window.js` | Whether the window is Narrow, where the preview and step 2's list open folded |
 | `subtitle-step-player.js` | Step 2's optional video, which stays while another subtitle of the same file is chosen |
-| `subtitle-audio.js` | The audio track menu of both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
+| `subtitle-audio.js` | The audio track menu below both players, which starts on a track the person picked, else in Sync to Audio on the track the check listened to, else on the audio in the subtitle's language, else on the stream playback chose, and keeps a person's pick for each video until the dialog opens again |
 | `subtitle-step-sync.js` | Basic Sync's offset, step size, and speed, and the cue list and video it retimes while a value changes |
 | `subtitle-step-convert.js` | Convert's target format, and its Before and After switch |
 | `subtitle-step-cover.js` | Cover's Position strip, the box drag on the video, its Before and After switch, and Jump to Cue |
@@ -2244,6 +2244,14 @@ size switch ends the title row, in a cell of its own, so it stays in one place a
 | Small | Fills a 320 px column at the right | Under the video | Under the controls, in the same column |
 | Large | 520 px wide, over the cues at the left | Beside the video | A 320 px column at the right |
 
+- A video with more than one audio track has the Audio menu on a row of its own below it, in the
+  colors of the panel and the size of the small buttons. The row takes its height from the video's
+  place rather than from the cues, so the place, `.sm-vl-slot`, keeps its size, and the black box in it,
+  `.sm-step-screen`, holds the player alone. A video with one audio track has no row, and its box
+  fills the place.
+- The text of a subtitle follows the width of the player, as
+  [VIDEO_PREVIEW_PLAYBACK.md](VIDEO_PREVIEW_PLAYBACK.md#the-size-of-the-subtitles-text) says, so a line
+  of 42 characters stays on one line in the Small video too.
 - The sizes are fixed, and the cues take the room a wider or taller window adds. A panel under
   900 px wide puts a 240 px or 320 px video over the cues, and one under 520 px tall shows Large
   at 360 px.
@@ -2357,9 +2365,10 @@ took 39 and 53 ms before.
 
 - The Matroska SDH flag reads from MediaInfo's `ServiceKind: HI`, which MediaInfo reports
   for MKV from 26.05. An older MediaInfo shows SDH from the track title alone.
-- An MKV's text tracks are extracted with mkvextract, which opens Matroska alone and keeps the
-  header, styles, notes, identifiers, and settings of a WebVTT track, except a `D_WEBVTT/SUBTITLES`
-  track, which mkvextract refuses. ffmpeg extracts that one and every other container's tracks.
+- An MKV's text tracks that `EmbeddedSubtitleReader` does not read by the index are extracted with
+  mkvextract, which opens Matroska alone and keeps the header, styles, notes, identifiers, and
+  settings of a WebVTT track, except a `D_WEBVTT/SUBTITLES` track, which mkvextract refuses. ffmpeg
+  extracts that one and every other container's tracks.
 - An MP4 drops the original flag when ffmpeg copies it, and ffmpeg marks one subtitle track
   default when the copy leaves none. Measured on 2026-10-05 with ffmpeg 2026-07.
 - A subtitle that cannot be read is a failure of its file with the system's reason, through

@@ -70,6 +70,25 @@ describe('the audio track menu of Edit Subtitles', () => {
         expect(audioBar(host)).toBe(bar);
     });
 
+    it('says Audio beside the music icon, names the menu for a screen reader, and shows a cut track name in the app\'s tooltip', () => {
+        const bar = audioBar(document.body.appendChild(document.createElement('div')));
+        drawAudioMenu(bar, 12, TRACKS, 1, {setAudio: vi.fn()});
+
+        expect(bar.querySelector('.sm-audio-label')?.textContent?.trim()).toBe('Audio');
+        expect(bar.querySelector('.sm-audio-label i')?.className).toContain('fa-music');
+        expect(vi.mocked(createComboBox).mock.calls[0][0]).toMatchObject({ariaLabel: 'Audio', className: 'combobox--xs', clippedTooltip: true});
+    });
+
+    it('gives a track whose title its label shortens the whole title as a tooltip, and no other', () => {
+        const long = {...TRACKS[2], title: 'Commentary by the Director and the Editor'};
+        drawAudioMenu(audioBar(document.createElement('div')), 12, [TRACKS[0], long], 0, {setAudio: vi.fn()});
+
+        expect(vi.mocked(createComboBox).mock.calls[0][0].options.map((option) => [option.label, option.title])).toEqual([
+            ['Japanese [AAC] [2ch]', undefined],
+            ['Commentary by the Directo… [English] [AAC] [2ch]', 'Commentary by the Director and the Editor [English] [AAC] [2ch]'],
+        ]);
+    });
+
     it('reads the subtitle\'s language from its row in the dialog\'s tree', () => {
         document.body.innerHTML = `<div id="subtitle-manager">
             <div class="sm-row" data-key="external:12:/tv/a&quot;b.en.srt" data-language="en"></div>

@@ -925,6 +925,51 @@ describe('combobox label association', () => {
         expect(container.querySelector('.combobox-input').getAttribute('aria-label')).toBe('Actions for Nightly backup');
     });
 
+    // A list beside a video says a long track name whole in the app's own tooltip, and only while its box cuts it.
+    it('shows a value its box cuts in the app tooltip in place of the native title, when asked to', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        const menu = createComboBox({
+            container,
+            options: [{ value: '0', label: 'Commentary by the Director [English]' }, { value: '1', label: 'French' }],
+            selectedValue: '0',
+            clippedTooltip: true,
+        });
+        const input = container.querySelector('.combobox-input');
+        let textWidth = 240;
+        Object.defineProperties(input, { clientWidth: { get: () => 120 }, scrollWidth: { get: () => textWidth } });
+        const point = (type = 'mouseover') => input.dispatchEvent(new Event(type, { bubbles: true }));
+
+        point();
+        expect(input.dataset.tooltip).toBe('Commentary by the Director [English]');
+        expect(input.hasAttribute('title')).toBe(false);
+
+        textWidth = 60;
+        menu.setValue('1');
+        point();
+        expect(input.dataset.tooltip).toBeUndefined();
+        expect(input.hasAttribute('title')).toBe(false);
+
+        textWidth = 240;
+        point('focusin');
+        expect(input.dataset.tooltip).toBe('French');
+    });
+
+    it('shows the whole text of an option whose label is short of it, though the box cuts nothing', () => {
+        container = document.createElement('div');
+        document.body.appendChild(container);
+        createComboBox({
+            container,
+            options: [{ value: '0', label: 'Commentary by the… [English]', title: 'Commentary by the Director [English]' }],
+            selectedValue: '0',
+            clippedTooltip: true,
+        });
+        const input = container.querySelector('.combobox-input');
+
+        input.dispatchEvent(new Event('mouseover', { bubbles: true }));
+        expect(input.dataset.tooltip).toBe('Commentary by the Director [English]');
+    });
+
     // The stylesheets light the icon from the input's hover and focus through `~`.
     it('puts the icon right after the input, behind the title', () => {
         container = document.createElement('div');

@@ -18,7 +18,7 @@ use App\Core\Utils\SettingsPath;
  * `Command failed with return code: 127`, which names neither the tool nor the fix, on a
  * task the user started hours earlier. This class makes checking first affordable.
  *
- * All six tools are probed in one pass and stored under
+ * Every tool is probed in one pass and stored under
  * {@see CacheNamespace::CONFIG_GLOBAL}. That is the correct namespace rather than a
  * convenient one: `tools.*_path` keys are `store => file`, so the only setting that can change
  * a verdict is in config.json, and

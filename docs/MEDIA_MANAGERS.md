@@ -395,11 +395,12 @@ compared as Norwegian.
   could not finish, because Sonarr and Radarr send a test message to the webhook's URL before
   they save it. `ServarrWebhookSetup` gives that failure the reason
   `MediaManagerWebhookSaveFailure::TestUnanswered` and names the URL's port, which a firewall on
-  the computer that runs Tabularr most often holds. `SetupTriggers::moveToPort()` lists those apps
-  as held, apart from the ones that refused or did not answer, so the Status note can name the
-  firewall once for all of them. It lists the connections it asked whose webhook calls no former
-  port now as reached, and `PortChangeNotice` keeps them until every app answered, so the Status
-  item names only the apps that are left and the next move asks only those.
+  the computer that runs Tabularr most often holds. `SetupWebhookPortMove` starts one step for each
+  app that `SetupTriggers::movePlan()` names, and `SetupTriggers::moveApp()` ends such a step as
+  `SetupWebhookJob::HELD`, apart from the steps of the apps that refused or did not answer, so the
+  Status note can name the firewall once for all of them. An app whose webhook was moved, or calls no
+  former port, is marked as reached in `PortChangeNotice`, which keeps the marks until every app
+  answered, so the Status item names only the apps that are left and the next move asks only those.
 - A save whose test reached nothing at the webhook's address, or reached a server that refused it,
   gets the reason `MediaManagerWebhookSaveFailure::TestFailed`, so the trigger wizard can tell an
   app that cannot reach Tabularr at that address from one that refused the save for a reason of its

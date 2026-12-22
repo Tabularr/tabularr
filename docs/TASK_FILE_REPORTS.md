@@ -122,7 +122,7 @@ each, and the wording rule.
   its failure on the same way, because a tool that cannot run is named among the causes and the
   report reads it there. A copy that failed because a share stopped answering
   is the exception: `FileTransfer` gives it `TransferFailure::ShareStoppedAnswering`, and the
-  engine finds that reason anywhere in the cause chain and reports `TransferFailure::SUMMARY`,
+  engine finds that reason anywhere in the cause chain and reports `TransferFailure::summary()`,
   with the copy's sentence that names the share and says what to do, and the system's own words
   as output. `BatchItemProcessor::checkItem()` reports a file it does not find the same way when
   `HoldingShare::notAnswering()` says that the share holding it does not answer, because such a
