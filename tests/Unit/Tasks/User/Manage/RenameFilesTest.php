@@ -55,8 +55,8 @@ use App\Tasks\Results\TaskResultRecorder;
 use App\Tasks\Results\TaskResultRepository;
 use App\Tasks\User\Manage\FollowingSidecars;
 use App\Tasks\User\Manage\RenameFiles;
-use App\Tasks\User\Rename\RenameMoveList;
 use App\Tasks\User\Rename\EpisodeRenameRunFactory;
+use App\Tasks\User\Rename\RenameMoveList;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
@@ -695,6 +695,33 @@ final class RenameFilesTest extends TestCase
         self::assertFileExists($src);
     }
 
+    /** A rule whose result holds a folder separator would move the file into another folder, so the file keeps its name. */
+    public function testARuleThatPutsASeparatorInTheNameSkipsTheFile(): void
+    {
+        $src = $this->makeFile('Show E01.mkv');
+        $this->seed(['version' => 1, 'mode' => 'rules', 'rules' => ['find' => ' ', 'replace_with' => '/'], 'entries' => [
+            ['media_file_id' => 1, 'path' => $src],
+        ]], $src);
+        $logger = new SpyLogger();
+
+        $outcome = $this->runTaskWith($this->task(logger: $logger), $src);
+
+        self::assertTrue($outcome->isSkipped());
+        self::assertSame('The rename would produce an invalid filename', $outcome->report?->summary);
+        self::assertSame(['Invalid computed name for ' . PathNormalizer::forDisplay($src) . ': Show/E01.mkv'], $logger->messagesAt(LogLevel::Warning));
+        self::assertSame(['Show E01.mkv'], $this->names());
+    }
+
+    /** A run of a plan that is no rename plan has nothing to put in order, so it takes the files as they come. */
+    public function testFilesOfAPlanThatIsNoRenamePlanKeepTheirOrder(): void
+    {
+        $this->registry->initialize(new \stdClass(), ['b' => new \stdClass(), 'a' => new \stdClass()]);
+        $task = $this->task();
+
+        self::assertSame($this->registry->resolvedPaths(), $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null));
+        self::assertSame(['b', 'a'], $task->orderFreedFirst(['b', 'a']));
+    }
+
     public function testSameNameIsCompletedNoOp(): void
     {
         $src = $this->makeFile('same.mkv');
@@ -1091,6 +1118,96 @@ final class RenameFilesTest extends TestCase
         $task->processBatch($batch);
 
         self::assertSame([[true, true]], $reconciled);
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** A trade the data folder cannot write down renames no file of the ring, and each file says why. */
+    public function testATradeTheDatabaseCannotWriteDownRenamesNoFileOfTheRing(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, $names);
+        self::assertNotNull($this->trades);
+        self::assertTrue($this->trades->db->exec("CREATE TEMP TRIGGER refuse_trade BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'name-trade' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"));
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        self::assertSame('Could not rename the file', $reports['E01.mkv'][0]);
+        self::assertSame('It would trade file names with E01.mkv, which cannot be renamed', $reports['E02.mkv'][0]);
+        foreach (array_keys($names) as $name) {
+            self::assertSame($name, file_get_contents($this->tmp . '/' . $name));
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertFalse($batch->getOutcome($file)?->changed);
+        }
+        self::assertSame(0, $this->trades->count());
+    }
+
+    /** Where the first file of a ring cannot wait in the hidden folder, every file keeps its name and says it was not renamed. */
+    public function testATradeWhoseFirstFileCannotWaitLeavesEveryFileItsName(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task(transfer: FileTransferFactory::refusingToRenameFrom($this->tmp . '/E01.mkv', $this->tmp . '/E02.mkv'));
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        foreach (array_keys($names) as $name) {
+            self::assertSame('Could not rename the file', $reports[$name][0], $name);
+            self::assertStringContainsString('being used by another process', implode(' ', $reports[$name]), $name);
+            self::assertSame($name, file_get_contents($this->tmp . '/' . $name));
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
+     * A share that goes away in the middle of a trade leaves it written down for Finish Stopped Renames, every file of
+     * the ring says that it waits and why, and the next run gives every file its new name.
+     */
+    public function testATradeAShareLeftHalfDoneSaysSoOnEveryFile(): void
+    {
+        $names = ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv'];
+        foreach (array_keys($names) as $name) {
+            file_put_contents($this->tmp . '/' . $name, $name);
+        }
+        $task = $this->task(transfer: FileTransferFactory::failingAfterMoves(2, staysAway: true));
+        $batch = $this->tradeBatch($task, $names);
+
+        $task->processBatch($batch);
+
+        $reports = $this->reports($batch);
+        foreach (array_keys($names) as $name) {
+            self::assertSame('A file that trades file names with this one waits for its file name', $reports[$name][0], $name);
+            self::assertSame(PathNormalizer::forDisplay($this->tmp . '/E01.mkv') . ' could not be renamed now. another program has it open', $reports[$name][1] ?? '', $name);
+        }
+        foreach ($batch->getTaskRunFiles() as $file) {
+            self::assertFalse($batch->getOutcome($file)?->changed);
+        }
+        $waiting = $this->trades?->repository->all()->getValue() ?? [];
+        self::assertCount(1, $waiting, 'the trade stays written down for the next run');
+        self::assertTrue($this->trades?->trades()->finish($waiting[0])->finished);
+        self::assertSame(['E02.mkv', 'E01.mkv'], [file_get_contents($this->tmp . '/E01.mkv'), file_get_contents($this->tmp . '/E02.mkv')]);
+    }
+
+    /** A file of a ring that is gone from the disk takes no part, so the file that wanted its name is renamed alone. */
+    public function testARingWhoseFileIsGoneRenamesTheRest(): void
+    {
+        file_put_contents($this->tmp . '/E01.mkv', 'E01.mkv');
+        $task = $this->task();
+        $batch = $this->tradeBatch($task, ['E01.mkv' => 'E02.mkv', 'E02.mkv' => 'E01.mkv']);
+
+        $task->processBatch($batch);
+
+        self::assertSame('E01.mkv', file_get_contents($this->tmp . '/E02.mkv'));
+        self::assertFileDoesNotExist($this->tmp . '/E01.mkv');
         self::assertSame(0, $this->trades?->count());
     }
 
@@ -1572,7 +1689,13 @@ final class RenameFilesTest extends TestCase
             )
             : new FixedTemplateContextSource(fn(): array => $this->contexts ?? []);
 
-        $guarded = $this->guardedTransfer($this->tmp, $transfer ?? FileTransferFactory::sameDevice());
+        $engine = $transfer ?? FileTransferFactory::sameDevice();
+        $guarded = $this->guardedTransfer($this->tmp, $engine);
+        // The guard leaves the question whether a path is there unanswered, which a stub answers with no, and a
+        // trade of names reads from the disk with it what waits in the hidden folder.
+        if ($guarded instanceof \PHPUnit\Framework\MockObject\Stub) {
+            $guarded->method('isThere')->willReturnCallback(static fn(string $path): bool => $engine->isThere($path));
+        }
 
         return new RenameFiles(
             $config,
@@ -1683,6 +1806,55 @@ final class RenameFilesTest extends TestCase
         self::assertSame('Moved back to the folder before task #5', $result->getValue()->report?->summary, 'The file kept its name, so the row says it moved.');
     }
 
+    /** An undo of a file whose item the database does not answer about renames nothing, because Undo would lose the item. */
+    public function testAnUndoOfAFileWhoseItemCannotBeReadKeepsItsName(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $now = $this->tmp . '/Season 01/Show - S01E13.mkv';
+        file_put_contents($now, 'content');
+        $this->seed(self::orderUndo($now, $this->tmp . '/Season 02'), $now);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $this->episodeRenameRuns = $this->episodeRenames($service, self::createStub(LibraryChangeBroadcaster::class), itemOf: Result::databaseFailure('database is locked'));
+        $task = $this->task();
+
+        $result = $task->processItem($this->taskRunFile($now));
+        $task->afterRun();
+
+        self::assertTrue($result->isFailure());
+        self::assertSame('The database did not answer about this file, so it was not renamed.', $result->getMessage());
+        self::assertSame('database is locked', $result->getCause()?->getMessage());
+        self::assertSame('content', file_get_contents($now));
+        self::assertDirectoryDoesNotExist($this->tmp . '/Season 02');
+    }
+
+    /** The undo of files that traded episode numbers renames none of them while the database does not answer about one. */
+    public function testAnUndoOfATradeWhoseItemCannotBeReadKeepsEveryName(): void
+    {
+        mkdir($this->tmp . '/Season 01');
+        $paths = [];
+        foreach ([1, 2] as $number) {
+            $paths[$number] = $this->tmp . '/Season 01/Show - S01E0' . $number . '.mkv';
+            file_put_contents($paths[$number], 'episode ' . $number);
+        }
+        $entry = fn(int $number, int $to): array => ['media_file_id' => $number, 'path' => $paths[$number], 'new_name' => 'Show - S01E0' . $to . '.mkv', 'new_folder' => $this->tmp . '/Season 01', 'sidecars' => [], 'plexmatch' => []];
+        $this->seed(['version' => 1, 'mode' => 'explicit', 'undo_of' => 5, 'renumbers' => true, 'put_watch_history_back' => true, 'ask_connections_to_rescan' => true, 'preserve_subtitle_tags' => false, 'entries' => [$entry(1, 2), $entry(2, 1)]], $paths[1]);
+        $service = self::createStub(WatchPutBackService::class);
+        $service->method('begin')->willReturn(Result::successWithObject(new WatchPutBackStart(['Plex'])));
+        $this->episodeRenameRuns = $this->episodeRenames($service, self::createStub(LibraryChangeBroadcaster::class), itemOf: Result::databaseFailure('database is locked'));
+        $task = $this->task();
+        $batch = new BatchContext(array_map($this->taskRunFile(...), $task->provideFiles(new \App\Tasks\Batch\Progress\NullBatchProgressListener(), null)));
+
+        $task->processBatch($batch);
+        $task->afterRun();
+
+        $reports = $this->reports($batch);
+        self::assertSame('The database did not answer about this file, so it was not renamed.', $reports['Show - S01E01.mkv'][0]);
+        self::assertSame('It would trade file names with Show - S01E01.mkv, which cannot be renamed', $reports['Show - S01E02.mkv'][0]);
+        self::assertSame(['episode 1', 'episode 2'], [file_get_contents($paths[1]), file_get_contents($paths[2])]);
+        self::assertSame(0, $this->trades?->count());
+    }
+
     public function testAnUndoThatCannotSaveWatchHistoryRenamesNothing(): void
     {
         mkdir($this->tmp . '/Season 01');
@@ -1721,7 +1893,8 @@ final class RenameFilesTest extends TestCase
         ]]];
     }
 
-    private function episodeRenames(WatchPutBackService $service, LibraryChangeBroadcaster $broadcaster, ?EpisodeRenamePlanner $planner = null): EpisodeRenameRunFactory
+    /** @param Result<int>|null $itemOf What the database answers about each file's item, or null for item 0. */
+    private function episodeRenames(WatchPutBackService $service, LibraryChangeBroadcaster $broadcaster, ?EpisodeRenamePlanner $planner = null, ?Result $itemOf = null): EpisodeRenameRunFactory
     {
         $repository = self::createStub(EpisodeRenameRepository::class);
         $repository->method('titleIdsAt')->willReturn(Result::successWithArray([1]));
@@ -1733,7 +1906,7 @@ final class RenameFilesTest extends TestCase
         $merge = self::createStub(MetadataMergeService::class);
         $merge->method('mergeTitles')->willReturn(Result::success());
         $items = $this->createMock(RenumberedItems::class);
-        $items->method('itemOf')->willReturn(Result::successWithInt(0));
+        $items->method('itemOf')->willReturn($itemOf ?? Result::successWithInt(0));
         $items->expects(self::atMost(1))->method('follow')->with(1, $this->tmp . '/Season 02/Show - S02E01.mkv')->willReturn(Result::successWithArray(['before' => [9], 'after' => [4], 'shared' => false]));
 
         return new EpisodeRenameRunFactory($repository, $items, $map, $merge, $service, $broadcaster, new ResultHandler(FileTransferFactory::silentLogger()), $planner ?? self::createStub(EpisodeRenamePlanner::class), $this->writers(), $this->plexmatchNumbers());
