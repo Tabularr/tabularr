@@ -1754,7 +1754,7 @@ All notable changes to this project are documented here. The format follows
   errors.** When Read MediaInfo could not read some files, or Sonarr, Radarr, Lidarr, a media server,
   or a metadata provider could not be read for some titles or stopped answering, the step's row in the
   Task Monitor showed the check mark. It now shows the warning sign of a step done with errors, on
-  every scan, as a rechecked step did not either.
+  a plain scan and on a recheck alike.
 - **Tasks — Update Library Statistics keeps a library's figures when it cannot read them.** A read of
   a library's statistics that failed was saved as if the library held nothing, so the Media page
   showed its files and titles as zero, and the run ended with the check mark. The library now keeps
