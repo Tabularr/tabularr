@@ -24,7 +24,7 @@ A release for many countries carries a subtitle track for each. A player's menu 
 1. It reads the video's subtitle tracks from the library's media information, or from the file when the scan has none.
 2. It keeps a track with no language tag, or tagged `und`, while *Remove Undetermined Subtitles* is off, its default. It keeps a forced track in any language while *Keep Forced Subtitles* is on.
 3. It removes every other track whose language is outside *Subtitle Languages to Keep*, which holds English, Middle English, and multiple languages by default. A language keeps every way it is written, so `no` keeps Norwegian Bokmål and Nynorsk as well.
-4. A file it would remove nothing from is left with "Every subtitle track is in English, Middle English, or Multiple languages" at the defaults, which names the languages it keeps. When the options kept a track in another language, the line ends "or is kept for the reason listed below", and the details name those tracks. A file with no subtitle track reads "The file has no subtitle tracks".
+4. A file it would remove nothing from is left with "Every subtitle track is in English or Multiple languages" at the defaults, which names the languages it keeps. When the options kept a track in another language, the line ends "or is kept for the reason listed below", and the details name those tracks. A file with no subtitle track reads "The file has no subtitle tracks".
 5. It writes a new file without the removed tracks, with mkvmerge for an MKV and FFmpeg for the MP4 family and MOV, so each file keeps its container. Every other track is copied as it is.
 6. It keeps the original file and installs the new one in its place, or holds it in *Staged Files*.
 
@@ -80,7 +80,7 @@ The task reads each track's tag, never its text. An English subtitle tagged Fren
 
 ### The reason leaves undetermined out
 
-A file with nothing to remove is left with "Every subtitle track is in English, Middle English, or Multiple languages" at the defaults. The reason names only the languages of the list, and a track tagged `und`, or with no tag, is still kept while *Remove Undetermined Subtitles* is off, which the line then says with "or is kept for the reason listed below".
+A file with nothing to remove is left with "Every subtitle track is in English or Multiple languages" at the defaults. The reason names only the languages of the list, and a track tagged `und`, or with no tag, is still kept while *Remove Undetermined Subtitles* is off, which the line then says with "or is kept for the reason listed below".
 
 ### The whole file is written again
 

@@ -302,7 +302,7 @@ sets the library to All, and a new library empties a folder outside it.
    `MediaQueryState` property. When it does not, as `detail_visible` does not, note the skip
    in `applyUiSettingsToState()`.
 
-3. Update the expected count in `MediaControlRegistryTest::testDescriptorCount()`. No other
+3. Update the expected count in `MediaControlRegistryTest::testExpectedControlCount()`. No other
    test changes are needed unless the new control has unusual scope or gate rules.
 
 4. Add a named `if (descriptor.key === "…")` branch to the JS `readControlValue` or
@@ -430,9 +430,9 @@ sets the library to All, and a new library empties a folder outside it.
   arm, because only `persistent` controls are applied from settings, so the `match`'s
   `default => null` arm covers it. It is not stripped in `collectFilterParams()`, because
   unlike `detail_shell_visible` it is a table-query param. The server decodes it in
-  `TempFilterRuleParser` and merges it into the resolved filter rules. The chip that
-  displays it is not a control and is re-rendered explicitly by `renderTempFilterChip()`,
-  including from the `popstate` handler after `restoreStateFromUrl()`.
+  `TempFilterRuleParser` and merges it into the resolved filter rules. The chips that
+  display it are not a control. `tempFilterChips()` in `filter-chips.js` makes one for each rule, and
+  `pathNavRenderCrumbs()` draws them in the path bar with the other filter chips.
 
   A temporary filter is a scope rather than an extra condition. Every caller means show me
   these rows, and the count each one quotes, whether a stats tooltip's number or a search

@@ -439,7 +439,7 @@ A launch is refused, with no job, when any of these holds:
 | No usable connection serves a role the task declares in `requiredConnections`, refused as "Add Release Group Tags cannot run: no Radarr or Sonarr is connected. Add one under Settings → Connections." | `TaskConnectionPreflight`, which `bin/run.php` asks too |
 | The task implements `WritesNfoFiles` and Allow Tabularr to Write NFO Files is off, refused as "Write NFO Files cannot run, because Allow Tabularr to Write NFO Files is off in the NFO Files section of the Settings → Scanning page.", a dry run too. Run Task shows the sentence on the tile from `setting_refusal` | `TaskNfoPreflight`, which `bin/run.php` asks too |
 | The task writes files and Library Access is read only | `WritePolicy::isReadOnly()` |
-| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Convert Embedded Picture Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and for the exceptions the plan's `returning` entries, and `MovePlan::readsMovesAtStart()` for an Undo Move that reads its moves at its start, whose run then skips a file outside every library that does not come back into one |
+| A target lies outside every library and work folder, and Tasks Outside Libraries is off, except the exact temp path of an SRT file that waits in Staged Files from Add SRT Files from Image-Based Subtitles or Convert Image-Based Subtitles to SRT Files, for a run of Edit Subtitle Files, and the exact temp path of a copy of a video that waits in Staged Files with subtitle tracks its run wrote, for a run of Edit Subtitle Tracks in Staged Files, because Save in the Edit step writes such a file where it waits, which a Custom Folder puts outside every library, and except a file that the Undo of Move Files brings back into a library or a work folder. The batch run asks the processor the same through `TakesFilesOutsideLibrariesInterface` | `LibraryPathGuard`, and `WaitingSubtitleFiles::at()`, `WaitingVideoTracks::at()`, and for the exceptions the plan's `returning` entries, and `MovePlan::readsMovesAtStart()` for an Undo Move that reads its moves at its start, whose run then skips a file outside every library that does not come back into one |
 | A task that takes the files it is given out of the library, Move to Trash or Delete Title, is given a folder that holds a library, or `run_all`. Remove Release Leftover Files, which declares `removesOnlyWhatItFinds` because it takes out only the leftovers it finds among its files, is made for such a run | `TaskDefinition::refusesWholeLibraries()`, `LibraryPathGuard::pathsHoldingARoot()`, and `everyLibraryRefusal()`, which `bin/run.php` asks for `--run-all` too |
 | A target sits in a library the app may not write | `WritePolicy::verdictFor()` |
 | The folder a Copy or Move plan writes into is one the app may not write, such as a read-only library or a folder that runs programs at sign-in | `WritesIntoFolder`, asked of `WritePolicy::verdictFor()` and `AppFileBoundary::diskRefusal()` |
@@ -1109,8 +1109,8 @@ scan still walked are counted again with the new titles.
 | `cancel_requested` | A running job with `cancel_requested_at` set, as the dashboard and monitor show it | No |
 | `completed` | Finished normally with no failed file | Yes |
 | `completed_with_errors` | Finished normally with one or more failed files | Yes |
-| `failed` | Crashed, never started, failed validation, or reached its run time limit | Yes |
-| `canceled` | Stopped by the user | Yes |
+| `failed` | Crashed, never started, failed validation, or reached its run time limit, apart from the tasks "Time limits" below names | Yes |
+| `canceled` | Stopped by the user, or by its run time limit in a system task whose next run goes on from the place this one reached | Yes |
 
 `TaskJobLifecycleRepository::markFinished()` writes a terminal state once, and the first
 terminal write wins. One job ends without a worker: a waiting Library Scan whose folders a
@@ -2046,8 +2046,8 @@ under every value. Schema step 343 moved every stored value of the old switch, `
 command line take only the new values.
 
 With Finished Output at `always-wait`, a successful output stays at its temp path in `<source dir>/.tmp/`,
-which the scan and the watcher ignore, under a name that starts with a dot, which no media server
-lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
+which the scan and the watcher ignore, under a name that starts with a dot and ends in
+`.tabularr-part`, which no media server lists, see [MEDIA_SERVERS.md](MEDIA_SERVERS.md#what-each-app-reads-in-a-hidden-folder). Nothing after the install happens: no
 `OutputFileReconciler` pass, no Servarr rescan or media server notification, no version tag,
 and no `task_file_processed` row. The outcome is `ProcessOutcome::staged()`, and the file's
 state is staged. A task may also stage an output for a look whatever Finished Output says,

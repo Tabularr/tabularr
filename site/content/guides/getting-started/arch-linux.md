@@ -80,7 +80,9 @@ FFmpeg, MediaInfo, and MKVToolNix do the work on your files, `inotify-tools` let
 $ sudo pacman -Syu --needed ffmpeg mediainfo mkvtoolnix-cli inotify-tools tesseract
 ```
 
-Check that each tool answers with `ffmpeg -version`, `mediainfo --version`, and `mkvmerge --version`. Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the same command.
+Tesseract needs the data of at least one language, so `pacman` lists the packages that hold one, such as `tesseract-data-eng` for English, and asks you to enter the number of one. Any of them works, because Tabularr reads subtitles with language models of its own, which {page:Settings.Tools} installs.
+
+Check that each tool answers with `ffmpeg -version`, `mediainfo --version`, `mkvmerge --version`, and `tesseract --version`. Tabularr starts, scans, and shows your library without them, and a feature that needs a missing tool says which one. Later, {page:Settings.Status} warns about each missing tool, and {page:Settings.Tools} shows the same command.
 
 ## Let it read your library folders
 

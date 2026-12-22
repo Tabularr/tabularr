@@ -99,7 +99,7 @@ If you do not have Homebrew, install it with the one command on [brew.sh](https:
 $ brew install ffmpeg media-info mkvtoolnix fswatch tesseract
 ```
 
-Open Tabularr's menu bar icon and choose *Stop Server*, then *Start Server*, so the server finds the new tools.
+Tabularr finds the new tools by itself, without a restart. FFmpeg, MediaInfo, MKVToolNix, and Tesseract are ready a few seconds after the command is done, and Tabularr starts to watch your folders with fswatch within a minute.
 
 <!-- fold What are Homebrew and Terminal? -->
 
