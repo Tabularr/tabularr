@@ -6,8 +6,9 @@ namespace App\Core;
 
 /**
  * What the ids of an option that holds rows only this installation has are ids of, so the Task
- * Monitor's Run info names each row rather than show its id. An option declares it under
- * {@see KEY} beside its {@see RowReference::Record}, which says the ids never travel.
+ * Monitor's Run info names each row rather than show its id, and an option that holds a JSON list
+ * of such rows shows how many it holds. An option declares it under {@see KEY} beside its
+ * {@see RowReference::Record}, which says the ids never travel.
  */
 enum RecordKind: string
 {
@@ -22,6 +23,21 @@ enum RecordKind: string
 
     /** A file, a `media_files` row, named by its file name. */
     case MediaFile = 'media_file';
+
+    /** A copy a task kept in the trash, a `task_trash_copies` row, named by its file name in the trash. */
+    case TrashCopy = 'trash_copy';
+
+    /** A run of the matcher's calibration, named "Run #N" by its number. */
+    case CalibrationRun = 'calibration_run';
+
+    /**
+     * The upgrades Sonarr, Radarr, or Lidarr made, a JSON list with one record for each file an
+     * upgrade replaced, shown as how many files were replaced.
+     */
+    case Upgrades = 'upgrades';
+
+    /** The rows checked on the Trash page, a JSON list of their keys, shown as how many rows. */
+    case TrashRows = 'trash_rows';
 
     /** The key of an option's declaration that holds the kind. */
     public const string KEY = 'record_kind';
