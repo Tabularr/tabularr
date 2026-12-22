@@ -173,7 +173,7 @@ final class TesseractReader
         foreach ($written as $path) {
             @unlink(WindowsLongPath::forPhp($path));
         }
-        if ($failure !== null) {
+        if ($failure !== null && $failure->isFailure()) {
             return $failure->withCategory(LogCategory::forClass(self::class));
         }
 

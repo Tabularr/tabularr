@@ -90,10 +90,11 @@ class EmbeddedSubtitleReader
             }
         }
         $written->close();
-        if ($written->failure !== null) {
+        $failure = $written->failure;
+        if ($failure !== null) {
             $written->delete();
 
-            return $written->failure;
+            return $failure;
         }
         $tracks = CountFormatter::withNoun(count($files), 'subtitle track', 'subtitle tracks');
         if ($read->tracks !== null) {
