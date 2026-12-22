@@ -73,7 +73,7 @@ The connections in the dialog come from {page:Settings.Connections}. Once the pa
 
 A path whose *Media Type* is *Other* holds media that is not movies, series, or music. Tabularr does these for it:
 
-- It makes a title of each folder, and of each file directly in the path.
+- It makes a title of each folder, and of each file directly in the path, except a subtitle, an NFO file, or a picture named after a video beside it, such as `birthday.en.srt` beside `birthday.mp4`, which belongs to the video's title.
 - It reads each file's MediaInfo.
 - It runs the tasks that work on files.
 

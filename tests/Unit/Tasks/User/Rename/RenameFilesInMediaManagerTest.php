@@ -89,6 +89,15 @@ final class RenameFilesInMediaManagerTest extends TestCase
     /** How many writes of {@see $undoList} were synced to the disk. */
     private int $undoSyncs = 0;
 
+    /** Whether the run's list for Undo refuses every write, as a data folder on a full disk does. */
+    private bool $undoListFails = false;
+
+    /** The engine under the run's file moves, or null for the plain one on one device. */
+    private ?\App\Core\Files\FileTransfer $engine = null;
+
+    /** The safety policies of the run's batch, or null for none. */
+    private ?\App\Library\TitleTags\TitleTagPolicyService $policies = null;
+
     private string $titlePath = '';
     private ServarrContext $context;
     private ServarrProcessor&Stub $servarrProcessor;
@@ -1163,6 +1172,135 @@ final class RenameFilesInMediaManagerTest extends TestCase
         self::assertSame(0, $this->trades?->count());
     }
 
+    /** A trade the data folder cannot write down renames no file, Sonarr is not asked, and each file says it could not be renamed. */
+    public function testATradeTheDatabaseCannotWriteDownRenamesNoFile(): void
+    {
+        [$first, $second] = $this->swap();
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->trades = new \Tests\Support\Library\OwedNameTradesFactory();
+        self::assertTrue($this->trades->db->exec("CREATE TEMP TRIGGER refuse_trade BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'name-trade' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"));
+
+        $batch = $this->runBatch([$first, $second], ['rescan_first' => false]);
+
+        self::assertSame(['video 1', 'video 2'], [file_get_contents($first->getRealPath()), file_get_contents($second->getRealPath())]);
+        foreach ([$first, $second] as $file) {
+            self::assertFalse(self::outcome($batch, $file)->changed);
+            self::assertSame('Could not rename the file', self::summary(self::outcome($batch, $file)));
+        }
+        self::assertSame(0, $this->trades->count());
+    }
+
+    /**
+     * A share that goes away in the middle of a trade leaves it written down for Finish Stopped Renames, and each file
+     * says that its rename did not finish and why.
+     */
+    public function testATradeAShareLeftHalfDoneWaitsForTheNextRun(): void
+    {
+        [$first, $second] = $this->swap();
+        $this->sonarrRenames($this->plannedSwap($first, $second));
+        $this->engine = FileTransferFactory::failingAfterMoves(1, staysAway: true);
+
+        $batch = $this->runBatch([$first, $second], ['rescan_first' => false]);
+
+        foreach ([$first, $second] as $file) {
+            $outcome = self::outcome($batch, $file);
+            self::assertTrue($outcome->isSkipped());
+            self::assertSame('The rename did not finish', self::summary($outcome));
+            self::assertStringContainsString('could not be renamed now. another program has it open', (string) ($outcome->report?->details[0] ?? null)?->text);
+        }
+        self::assertSame(1, $this->trades?->count(), 'the trade stays written down for the next run');
+    }
+
+    /** A file of a trade that a safety policy protects keeps every file of the trade at its name, and Sonarr is not asked. */
+    public function testATradeWithAProtectedFileRenamesNoFile(): void
+    {
+        [$first, $second] = $this->swap();
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $fixture = new \Tests\Support\TitleTagPolicyFixture();
+        $fixture->protect($second->getRealPath());
+        $this->policies = $fixture->service;
+
+        $batch = $this->runBatch([$first, $second], ['rescan_first' => false]);
+
+        self::assertSame(['video 1', 'video 2'], [file_get_contents($first->getRealPath()), file_get_contents($second->getRealPath())]);
+        foreach ([$first, $second] as $file) {
+            self::assertFalse(self::outcome($batch, $file)->changed);
+        }
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /**
+     * The files beside videos that Sonarr gives other episode numbers cannot be written down, so no file is renamed,
+     * Sonarr is not asked, and every subtitle stays beside its video.
+     */
+    public function testFilesBesideRenumberedVideosThatCannotBeWrittenDownRenameNoFile(): void
+    {
+        $files = [];
+        $plan = [];
+        foreach ([1 => 3, 2 => 4] as $number => $to) {
+            $files[$number] = $this->episode('Show - S01E0' . $number . '.mkv');
+            file_put_contents(substr($files[$number]->getRealPath(), 0, -4) . '.en.srt', 'subtitle ' . $number);
+            $plan[$files[$number]->getRealPath()] = MediaManagerFileRename::rename($number, $files[$number]->getRealPath(), $this->titlePath . '/Season 01/Show - S01E0' . $to . '.mkv');
+        }
+        $this->plan($plan);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->trades = new \Tests\Support\Library\OwedNameTradesFactory();
+        self::assertTrue($this->trades->db->exec("CREATE TEMP TRIGGER refuse_hold BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'name-trade' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"));
+
+        $batch = $this->runBatch(array_values($files), ['rescan_first' => false]);
+
+        foreach ($files as $number => $file) {
+            self::assertFileExists($file->getRealPath());
+            self::assertSame('subtitle ' . $number, file_get_contents($this->titlePath . '/Season 01/Show - S01E0' . $number . '.en.srt'));
+            self::assertFalse(self::outcome($batch, $file)->changed);
+        }
+        self::assertSame(0, $this->trades->count());
+    }
+
+    /** A rename whose entry for Undo cannot be written down is not asked of Sonarr, and the subtitle stays beside its video. */
+    public function testAFileWhoseUndoEntryCannotBeWrittenKeepsItsName(): void
+    {
+        $file = $this->episode('Show - S01E01.mkv');
+        $subtitle = $this->titlePath . '/Season 01/Show - S01E01.en.srt';
+        file_put_contents($subtitle, 'subtitle');
+        $this->plan([$file->getRealPath() => MediaManagerFileRename::rename(1, $file->getRealPath(), $this->titlePath . '/Season 01/Show - S01E01 - Pilot.mkv')]);
+        $this->commands->expects(self::never())->method('renameFilesAndWait');
+        $this->undoList = [];
+        $this->undoListFails = true;
+
+        $batch = $this->runBatch([$file], ['rescan_first' => false]);
+
+        self::assertFileExists($file->getRealPath());
+        self::assertSame('subtitle', file_get_contents($subtitle));
+        self::assertFalse(self::outcome($batch, $file)->changed);
+        self::assertSame([], $this->undoList);
+    }
+
+    /**
+     * Two files that Sonarr has on each other's episodes, with what each holds.
+     *
+     * @return array{TaskRunFile, TaskRunFile}
+     */
+    private function swap(): array
+    {
+        $first = $this->episode('Show - S01E01.mkv');
+        $second = $this->episode('Show - S01E02.mkv');
+        file_put_contents($first->getRealPath(), 'video 1');
+        file_put_contents($second->getRealPath(), 'video 2');
+        $this->plan($this->plannedSwap($first, $second));
+
+        return [$first, $second];
+    }
+
+    /** @return array<string, MediaManagerFileRename> */
+    private function plannedSwap(TaskRunFile $first, TaskRunFile $second): array
+    {
+        return [
+            $first->getRealPath()  => MediaManagerFileRename::rename(1, $first->getRealPath(), $second->getRealPath()),
+            $second->getRealPath() => MediaManagerFileRename::rename(2, $second->getRealPath(), $first->getRealPath()),
+        ];
+    }
+
     /** Sonarr's Manual Import deletes the subtitles and other files it knows of beside a file it moves to another episode. */
     public function testTheFilesBesideVideosWaitWhileSonarrMovesThem(): void
     {
@@ -1269,6 +1407,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
     private function runBatch(array $files, array $options = [], bool $notifyMediaServers = false, bool $dryRun = false, int $windowsPathLimit = 259, string $longNamesSetting = 'fit_file_names'): BatchContext
     {
         $batch = new BatchContext($files);
+        if ($this->policies !== null) {
+            $batch->setTitleTagPolicies($this->policies);
+        }
         if ($this->undoList !== null) {
             $batch->setResultRecorder($this->undoListRecorder());
         }
@@ -1282,6 +1423,9 @@ final class RenameFilesInMediaManagerTest extends TestCase
     {
         $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
         $results->method('appendToGroupList')->willReturnCallback(function (int $jobId, string $group, string $list, array $item, bool $isSynced = false): Result {
+            if ($list === RenameMoveList::LIST_KEY && $this->undoListFails) {
+                return Result::databaseFailure('the disk is full');
+            }
             if ($list === RenameMoveList::LIST_KEY) {
                 $this->undoList[] = $item;
                 $this->undoSyncs += $isSynced ? 1 : 0;
@@ -1336,7 +1480,7 @@ final class RenameFilesInMediaManagerTest extends TestCase
         $taskRunOptions->initialize($options);
         $logger = new SpyLogger();
         $resultHandler = new ResultHandler($logger);
-        $fileTransfer = $this->temporaryTransfer(FileTransferFactory::sameDevice());
+        $fileTransfer = $this->temporaryTransfer($this->engine ?? FileTransferFactory::sameDevice());
 
         return new RenameFilesInMediaManager(
             $config,

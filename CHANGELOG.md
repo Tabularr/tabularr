@@ -755,6 +755,15 @@ All notable changes to this project are documented here. The format follows
   tooltip of Needs a look rather than a line on every row. A track with a cue Tesseract read no
   text in gets one line, such as "Track 4 [EN]: 1 cue left out, Tesseract read no text in it.", and
   the Outputs table of a row counts the cues of each subtitle in its Cues column.
+- **Tasks — Rename from MediaInfo reads only video files.** Its tags describe a video, so a run on a
+  folder now takes only the video files in it, through its Required Extensions option `@video`, and
+  passes over the music and other files beside the episodes.
+- **Library — A subtitle loose on an Other path belongs to the title of its video.** A scan made a
+  title of each file directly in a library path of the Other kind or in a work folder, so a
+  subtitle, an NFO file, or a picture named after a video beside it, such as `birthday.en.srt`
+  beside `birthday.mp4`, became a title of its own. It now joins the video's title, as it does on a
+  Movie path, and the next scan moves such a file to its video's title, while the title it had
+  stays with no file.
 - **Performance — A subtitle track inside an MKV is read without reading the whole video.** Every task
   that reads a subtitle track out of a video, the subtitle text Tabularr keeps for a page, and the
   Edit step read a PGS, SubRip, SSA, or ASS track of an MKV that mkvmerge wrote by the places its
@@ -1724,6 +1733,28 @@ All notable changes to this project are documented here. The format follows
   Shaka put such a video back at the time it opened at once its first picture showed, so a seek made
   while it loaded was lost, and a player that waits paused, as the timeline dialog's preview does,
   now loads the picture it opens on rather than only the file's header.
+- **Tasks — Copy Files of whole folders no longer holds its plan whole.** The Copy Files dialog
+  built the plan of a copy of whole folders in the request, and the run held it whole while it
+  worked. The dialog now writes the plan a page at a time, and the run reads it a page at a time.
+- **Tasks — Retry Failed, Retry Blocked, Retry Deferred, and Run for Real of a large run no longer
+  read its whole plan.** Each takes the files it runs again from the run's own list a page at a
+  time, so a retry of some files of a move of many folders holds the same memory whatever the size
+  of the move.
+- **Tasks — Undo of a stopped Rename Files run knows every file it renamed.** Rename Files wrote
+  each rename down for Undo after it made it, with a disk sync for each file. It now writes the
+  renames of its next 64 files down before it makes them, each file's subtitles first, with one
+  sync for the batch, so Undo of a run that stopped in the middle gives every file it renamed its
+  old name back.
+- **Tasks — Finish Stopped Renames gives a file a stopped case-only rename left behind its new
+  name.** A rename that changes only the letter case, on a disk or share that tells no letter case
+  apart, passes through a temporary name ending in `.case-rename-in-progress`, and a run that
+  stopped between the two steps left the file under that name, where no app found it. Finish
+  Stopped Renames now gives it its new name.
+- **Connections — Plex lists the subtitles of a title whose folder a stopped run renamed.** When a
+  run stopped after it renamed a title folder whole, the background runner sent Plex the library
+  scan the run owed but set no folder times, so Plex did not read the subtitles in the folder again.
+  It now sets the folder times before that library scan, and where Allow Setting Folder Times is
+  off, it asks Plex for a metadata refresh of that one title once Plex lists it at its new folder.
 - **Tasks — On Windows a canceled task, a task stopped by a stop of the Tabularr service, and a task
   stopped with Ctrl+C keep every file they finished.** A task writes the results of its quick files
   in groups, and on Windows Cancel, a stop of the service, and Ctrl+C in a console ended it at once,

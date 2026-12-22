@@ -1414,6 +1414,86 @@ final class RenameToEpisodeOrderTest extends EpisodeRenameDatabaseTest
         self::assertSame(['It would take the place of Show S01E01.mkv, which is not renamed', 'Protected by the safety policy "Keepers"'], [$report?->summary, $report?->details[0]->text]);
     }
 
+    /** A trade the data folder cannot write down renames no file of the ring, and each file says why. */
+    public function testATradeTheDatabaseCannotWriteDownRenamesNoFile(): void
+    {
+        $this->pair();
+        $before = $this->onDisk();
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false], afterStart: function (): void {
+            self::assertTrue($this->trades?->db->exec("CREATE TEMP TRIGGER refuse_trade BEFORE INSERT ON scan_owed_work_items WHEN NEW.reason = 'name-trade' BEGIN SELECT RAISE(ABORT, 'the disk is full'); END"));
+        });
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame(['Could not rename the file', 'The trade of names could not be written down, so no file was renamed'], [$outcomes['Show S01E01.mkv']->report?->summary, strtok((string) ($outcomes['Show S01E01.mkv']->report?->details[0] ?? null)?->text, "\n")]);
+        self::assertSame('It would trade file names with Show S01E01.mkv, which cannot be renamed', $outcomes['Show S01E02.mkv']->report?->summary);
+        self::assertFalse($outcomes['Show S01E01.mkv']->changed || $outcomes['Show S01E02.mkv']->changed);
+        self::assertSame([], $this->moves);
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** A share that goes away in the middle of a trade leaves it written down for Finish Stopped Renames, and every file says so. */
+    public function testATradeAShareLeftHalfDoneWaitsForTheNextRun(): void
+    {
+        $this->pair();
+        $this->transfer = FileTransferFactory::failingAfterMoves(2, staysAway: true);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        foreach ($outcomes as $name => $outcome) {
+            self::assertSame('A file it trades file names with could not be given its file name yet', $outcome->report?->summary, $name);
+            self::assertSame(\App\Core\Utils\PathNormalizer::forDisplay($this->show . '/Season 01/Show S01E01.mkv') . ' could not be renamed now. another program has it open', (string) ($outcome->report?->details[0] ?? null)?->text, $name);
+            self::assertFalse($outcome->changed, $name);
+        }
+        $waiting = $this->trades?->repository->all()->getValue() ?? [];
+        self::assertCount(1, $waiting, 'the trade stays written down for the next run');
+        self::assertTrue($this->trades?->trades()->finish($waiting[0])->finished);
+        self::assertSame([
+            'Season 01/Show S01E01.mkv' => 'bytes of Season 01/Show S01E02.mkv',
+            'Season 01/Show S01E02.mkv' => 'bytes of Season 01/Show S01E01.mkv',
+        ], $this->onDisk());
+    }
+
+    /** Where the first file of a ring cannot wait in the hidden folder, every file keeps its name and says it was not renamed. */
+    public function testATradeWhoseFirstFileCannotWaitLeavesEveryFileItsName(): void
+    {
+        $this->pair();
+        $before = $this->onDisk();
+        $this->transfer = FileTransferFactory::failingAfterMoves(0);
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        foreach ($outcomes as $name => $outcome) {
+            self::assertSame(['Could not rename the file', 'another program has it open'], [$outcome->report?->summary, (string) ($outcome->report?->details[0] ?? null)?->text], $name);
+            self::assertSame(ItemResolution::Failed, $outcome->resolution, $name);
+        }
+        self::assertSame([], $this->moves, 'Undo has nothing to put back');
+        self::assertSame(0, $this->trades?->count());
+    }
+
+    /** A file of the ring that another run has in work keeps every file of the ring at its name until a later run. */
+    public function testARingAnotherRunHoldsAFileOfKeepsEveryName(): void
+    {
+        $this->pair();
+        $before = $this->onDisk();
+        $this->claims = self::createStub(\App\Tasks\Jobs\TaskQueueRepository::class);
+        $this->claims->method('tryClaimFileForProcessing')->willReturn(Result::successWithBool(false));
+        $this->claims->method('releaseFileClaim')->willReturn(Result::successWithInt(1));
+
+        $outcomes = $this->runTask([RenameToEpisodeOrder::SAVE_WATCH_HISTORY => false]);
+
+        self::assertSame($before, $this->onDisk());
+        self::assertSame('It cannot be renamed now', $outcomes['Show S01E01.mkv']->report?->summary);
+        self::assertSame('It would trade file names with Show S01E01.mkv, which cannot be renamed', $outcomes['Show S01E02.mkv']->report?->summary);
+        foreach ($outcomes as $name => $outcome) {
+            self::assertStringStartsWith('Another task kept the file locked', (string) ($outcome->report?->details[0] ?? null)?->text, $name);
+            self::assertFalse($outcome->changed, $name);
+        }
+        self::assertSame([], $this->moves);
+        self::assertSame(0, $this->trades?->count());
+    }
+
     /** Two files whose names hold no episode title and that the order gives each other's numbers. */
     private function pair(): string
     {

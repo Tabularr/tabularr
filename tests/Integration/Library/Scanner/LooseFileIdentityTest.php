@@ -160,16 +160,70 @@ final class LooseFileIdentityTest extends TestCase
         self::assertNull($this->videoLineNamedBy('Work/Lone.en.srt'), 'A subtitle with no video names no video.');
     }
 
-    /** An Other path keeps a title for each file, because nothing there says which files belong together. */
-    public function testAnOtherPathKeepsATitleForEachFile(): void
+    /**
+     * A side file kept loose in a work folder goes on the line of the video whose whole name it starts with,
+     * the longest such name, and never on a video whose name only begins the same, so of `Clip.mkv` and
+     * `Clip Extended.mkv` each subtitle finds its own, and `Clip Ext.en.srt` finds none.
+     */
+    public function testASideFileInAWorkFolderGoesOnTheLineOfTheVideoWhoseWholeNameItStartsWith(): void
+    {
+        $this->openLibrary();
+        foreach (['Clip.mkv', 'Clip Extended.mkv', 'Clip.en.srt', 'Clip Extended.en.srt', 'Clip Ext.en.srt'] as $name) {
+            $this->writeAt($this->work . '/' . $name);
+        }
+
+        $this->scan([$this->work]);
+
+        self::assertSame($this->itemOf('Work/Clip.mkv'), $this->videoLineNamedBy('Work/Clip.en.srt'));
+        self::assertSame($this->itemOf('Work/Clip Extended.mkv'), $this->videoLineNamedBy('Work/Clip Extended.en.srt'));
+        self::assertNull($this->videoLineNamedBy('Work/Clip Ext.en.srt'), 'A subtitle whose name only begins as a video\'s does names no video.');
+        self::assertSame(['Work/Clip Ext.en.srt', 'Work/Clip Extended.mkv', 'Work/Clip.mkv'], $this->titlePaths());
+    }
+
+    /**
+     * On an Other path a side file kept loose joins the title of the video kept loose whose name it
+     * starts with, as on a Movie path and in a work folder, so it is on its video's line, while each
+     * video keeps a title of its own and a side file that pairs with no video keeps its own title.
+     */
+    public function testAnOtherPathsLooseSideFileJoinsItsVideo(): void
     {
         $this->openLibrary();
         $this->writeAt($this->other . '/birthday.mp4');
         $this->writeAt($this->other . '/birthday.en.srt');
+        $this->writeAt($this->other . '/party.mkv');
+        $this->writeAt($this->other . '/party.en.srt');
+        $this->writeAt($this->other . '/notes.en.srt');
 
         $this->scan();
 
-        self::assertSame(['Other/birthday.en.srt', 'Other/birthday.mp4'], $this->titlePaths());
+        self::assertSame(['Other/birthday.mp4', 'Other/notes.en.srt', 'Other/party.mkv'], $this->titlePaths());
+        self::assertSame($this->itemOf('Other/birthday.mp4'), $this->videoLineNamedBy('Other/birthday.en.srt'), 'The loose subtitle is on the line of its video.');
+        self::assertSame($this->itemOf('Other/party.mkv'), $this->videoLineNamedBy('Other/party.en.srt'), 'The loose subtitle is on the line of its video.');
+        self::assertNull($this->videoLineNamedBy('Other/notes.en.srt'), 'A subtitle with no video names no video.');
+    }
+
+    /**
+     * A side file that an earlier scan made a title of its own on an Other path, as every scan did
+     * before such a side file joined its video, moves to its video's title at the next scan, and the
+     * title it leaves stays, with no file in it, because a scan never deletes a title.
+     */
+    public function testAnOtherPathsSideFileWithATitleOfItsOwnMovesToItsVideoAtTheNextScan(): void
+    {
+        $this->openLibrary();
+        $this->writeAt($this->other . '/birthday.en.srt');
+        $this->scan();
+        self::assertSame(['Other/birthday.en.srt'], $this->titlePaths());
+        $left = $this->titleIdAt('Other/birthday.en.srt');
+
+        $this->writeAt($this->other . '/birthday.mp4');
+        $this->scan();
+
+        self::assertSame([
+            'Other/birthday.en.srt' => 'Other/birthday.mp4',
+            'Other/birthday.mp4'    => 'Other/birthday.mp4',
+        ], $this->fileTitles());
+        self::assertSame($this->itemOf('Other/birthday.mp4'), $this->videoLineNamedBy('Other/birthday.en.srt'));
+        self::assertSame($left, $this->titleIdAt('Other/birthday.en.srt'), 'The title the subtitle left is kept.');
     }
 
     /**
@@ -814,6 +868,18 @@ final class LooseFileIdentityTest extends TestCase
         }
 
         return $paths;
+    }
+
+    /** The ID of the title at the path `$relative` names, or null where none is. */
+    private function titleIdAt(string $relative): ?int
+    {
+        foreach ($this->rows('SELECT id, title_path FROM media_titles') as $row) {
+            if ($this->relative(RowCast::string($row['title_path'])) === $relative) {
+                return RowCast::int($row['id']);
+            }
+        }
+
+        return null;
     }
 
     /** @return list<string|null> The kind of each title, in the order of its path. */
