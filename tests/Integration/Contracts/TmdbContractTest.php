@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\Contracts;
 
 use App\Config\Model\MediaKind;
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
 use App\Connections\Tmdb\TmdbAddress;
