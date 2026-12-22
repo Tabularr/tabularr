@@ -19,6 +19,7 @@ use UploadConfig;
 use UploadHost;
 use UploadLiveCheck;
 use UploadRun;
+use UploadRuntimes;
 use UploadSite;
 
 require_once __DIR__ . '/../../../tools/prepare-release-core.php';
@@ -240,7 +241,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $config = UploadConfig::fromArray(UploadSite::Site, ['ssh' => '/no/such/ssh'] + self::settings(), []);
         self::assertInstanceOf(UploadConfig::class, $config);
-        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000);
+        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->upload();
@@ -248,7 +249,7 @@ final class UploadWebsiteTest extends TestCase
 
         self::assertSame(0, $code);
         $text = implode("\n", $run->out);
-        foreach (['1. Build', 'build-release.php', '--web-root=public_html', '2. Send', 'cat > domains/example.com.uploads/.incoming/', 'sh -s -- facts', 'sh -s -- stage', 'sh -s -- verify', 'sh -s -- probe', 'sh -s -- unprobe', 'sh -s -- switch', '6. Read the live website'] as $step) {
+        foreach (['1. Build', 'build-release.php', '--web-root=public_html', '2. Send', 'cat > domains/example.com.uploads/.incoming/', 'sh -s -- facts', 'sh -s -- stage', '4. Runtimes', 'sh -s -- runtimes', 'sh -s -- verify', 'sh -s -- probe', 'sh -s -- unprobe', 'sh -s -- switch', '7. Read the live website'] as $step) {
             self::assertStringContainsString($step, $text);
         }
         self::assertStringContainsString('/no/such/ssh', $text);
@@ -256,7 +257,7 @@ final class UploadWebsiteTest extends TestCase
 
     public function testAStagedUploadStopsBeforeTheSwitch(): void
     {
-        $run = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'stage' => true], 1_795_000_000);
+        $run = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'stage' => true], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $run->upload();
@@ -293,7 +294,7 @@ final class UploadWebsiteTest extends TestCase
     public function testAPreviewUploadSaysWhyItIsOneAndHowToPutItLive(): void
     {
         $tree = $this->stampedTree(['data/release.json' => (string) json_encode(['commit' => 'abcdef123', 'preview' => true, 'reasons' => ['There is no tag v0.1.0-beta, so nothing says which release of Tabularr draws the previews.']])]);
-        $run  = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'tree' => $tree], 1_795_000_000);
+        $run  = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'tree' => $tree], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->upload();
@@ -315,7 +316,7 @@ final class UploadWebsiteTest extends TestCase
         file_put_contents($tree . '/public_html/.htaccess', '');
         $config = UploadConfig::fromArray(UploadSite::Site, ['ssh' => '/no/such/ssh'] + self::settings(), []);
         self::assertInstanceOf(UploadConfig::class, $config);
-        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $tree], 1_795_000_000);
+        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $tree], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->upload();
@@ -335,7 +336,7 @@ final class UploadWebsiteTest extends TestCase
         file_put_contents($tree . '/data/release.json', '{"commit": "abc", "preview": false}');
         $config = UploadConfig::fromArray(UploadSite::Presets, ['ssh' => '/no/such/ssh'] + self::settings(), []);
         self::assertInstanceOf(UploadConfig::class, $config);
-        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $tree], 1_795_000_000);
+        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $tree], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->upload();
@@ -348,7 +349,7 @@ final class UploadWebsiteTest extends TestCase
     public function testADryRunRefusesANameTheRealRunRefuses(): void
     {
         $tree = $this->stampedTree(['public_html/café.txt' => 'x']);
-        $run  = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'tree' => $tree], 1_795_000_000);
+        $run  = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true, 'tree' => $tree], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->upload();
@@ -362,7 +363,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $archives = [];
         foreach ([1, 2] as $run) {
-            $upload = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true], 1_795_000_000);
+            $upload = new UploadRun(self::config(), self::REPOSITORY, ['dry-run' => true], 1_795_000_000, runtimes: self::noRuntimes());
             ob_start();
             $upload->upload();
             ob_end_clean();
@@ -378,7 +379,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $config = UploadConfig::fromArray(UploadSite::Presets, self::settings(), []);
         self::assertInstanceOf(UploadConfig::class, $config);
-        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000);
+        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $run->upload();
@@ -391,7 +392,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $config = UploadConfig::fromArray(UploadSite::Feedback, self::settings(), []);
         self::assertInstanceOf(UploadConfig::class, $config);
-        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000);
+        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000, runtimes: self::noRuntimes());
 
         ob_start();
         $run->upload();
@@ -404,7 +405,7 @@ final class UploadWebsiteTest extends TestCase
     public function testAFeedbackSwitchToAHostWithoutItsConfigIsRefused(): void
     {
         [$config, $log] = $this->fakeHost(UploadSite::Feedback);
-        $run            = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers([]), static function (int $seconds): void {});
+        $run            = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers([]), static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->switch();
@@ -425,7 +426,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true, 'openssl' => true, 'pdo_mysql' => true]]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Feedback, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n", check: "FAIL  The tables are version 0 and this upload needs 1.\n");
-        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->switch();
@@ -437,7 +438,7 @@ final class UploadWebsiteTest extends TestCase
         self::assertStringNotContainsString('sh -s -- switch', $sent, 'A host whose check failed was switched.');
 
         [$config, $log] = $this->fakeHost(UploadSite::Feedback, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n");
-        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
         ob_start();
         $run->switch();
         ob_end_clean();
@@ -453,7 +454,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => ['mbstring' => true, 'pdo_mysql' => true]]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Feedback, facts: "folder: there\naccounts: config there\n");
-        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->switch();
@@ -475,7 +476,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true)]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Presets, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n", check: "FAIL  The tables are version 6 and this upload needs 7.\n");
-        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->switch();
@@ -487,7 +488,7 @@ final class UploadWebsiteTest extends TestCase
         self::assertStringNotContainsString('sh -s -- switch', $sent, 'A host whose check failed was switched.');
 
         [$config, $log] = $this->fakeHost(UploadSite::Presets, settings: ['switch' => $mode], facts: "folder: there\naccounts: config there\n");
-        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
         ob_start();
         $run->switch();
         ob_end_clean();
@@ -511,6 +512,169 @@ final class UploadWebsiteTest extends TestCase
 
         self::assertSame(1, $result['code']);
         self::assertStringContainsString('rm -f domains/example.com.uploads/.incoming/x.tgz.part', (string) file_get_contents($log));
+    }
+
+    /**
+     * Each pinned runtime is looked for on this PC before anything is built or sent: in the checkout's build
+     * caches, in `deploy/macos/dist` under the name the build gives it, and in the folders the settings name,
+     * one folder deep. A file of the pinned name with another SHA-256 is never taken.
+     */
+    public function testEachPinnedRuntimeIsFoundOnThisPcByItsSha256(): void
+    {
+        $checkout = $this->createTemporaryDirectory('upload-runtimes-checkout');
+        $kept     = $this->createTemporaryDirectory('upload-runtimes-kept');
+        $pins     = self::pins();
+        @mkdir($checkout . '/deploy/windows/installer/build-cache', 0o777, true);
+        file_put_contents($checkout . '/deploy/windows/installer/build-cache/frankenphp-9.9.9-windows-x86_64.zip', 'a rebuilt zip');
+        @mkdir($kept . '/frankenphp-9.9.9', 0o777, true);
+        file_put_contents($kept . '/frankenphp-9.9.9/frankenphp-9.9.9-windows-x86_64.zip', 'the windows zip');
+        file_put_contents($kept . '/frankenphp-9.9.9/frankenphp-mac-arm64', 'the mac runtime');
+
+        $found = (new UploadRuntimes($pins, UploadRuntimes::folders($checkout, [$kept])))->locate();
+
+        self::assertSame([
+            hash('sha256', 'the windows zip') . '/frankenphp-9.9.9-windows-x86_64.zip' => $kept . '/frankenphp-9.9.9/frankenphp-9.9.9-windows-x86_64.zip',
+            hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64' => $kept . '/frankenphp-9.9.9/frankenphp-mac-arm64',
+        ], $found);
+    }
+
+    /** A pinned file that is not on this PC stops the upload before the build, and nothing reaches the host. */
+    public function testAPinnedRuntimeThatIsNotOnThisPcStopsTheUploadBeforeAnythingIsSent(): void
+    {
+        [$config, $log] = $this->fakeHost(UploadSite::Site);
+        $folder = $this->createTemporaryDirectory('upload-runtimes-one');
+        file_put_contents($folder . '/frankenphp-9.9.9-windows-x86_64.zip', 'the windows zip');
+        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $this->stampedTree([])], 1_795_000_000, $this->answers([]), static function (int $seconds): void {}, new UploadRuntimes(self::pins(), [$folder]));
+
+        ob_start();
+        $code = $run->upload();
+        ob_end_clean();
+
+        self::assertSame(1, $code);
+        self::assertFileDoesNotExist($log, 'Something reached the host.');
+        self::assertNotContains('2. Send', $run->out);
+        $said = implode("\n", $run->out) . "\n" . $run->refused;
+        self::assertStringContainsString('frankenphp-9.9.9-tabularr-mac-arm64 (sha256 ' . hash('sha256', 'the mac runtime') . ')', $said);
+        self::assertStringContainsString($folder, $said);
+        self::assertStringNotContainsString('frankenphp-9.9.9-windows-x86_64.zip (sha256', $said);
+    }
+
+    /**
+     * The host says which pins it keeps already, only the others are sent, and each one sent is kept only
+     * after the host compared its SHA-256 with the pin. Then the website is read for each one.
+     */
+    public function testOnlyTheRuntimesTheHostLacksAreSentAndEachIsCheckedThere(): void
+    {
+        $windows = hash('sha256', 'the windows zip') . '/frankenphp-9.9.9-windows-x86_64.zip';
+        $mac     = hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64';
+        [$config, $log] = $this->fakeHost(UploadSite::Site, runtimes: "runtime: {$windows} there\nruntime: {$mac} missing\n");
+        $read = [];
+        $live = new UploadLiveCheck($config, static function (string $url) use (&$read): array {
+            $read[] = $url;
+
+            return ['status' => 200, 'headers' => ['content-length' => ['15']], 'body' => '', 'error' => ''];
+        });
+        $run = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $live, static function (int $seconds): void {}, new UploadRuntimes(self::pins(), [$this->runtimeFolder()]));
+
+        ob_start();
+        $code = $run->runtimes();
+        ob_end_clean();
+
+        self::assertSame(0, $code, implode("\n", $run->out) . $run->refused);
+        $sent = (string) file_get_contents($log);
+        self::assertStringContainsString("sh -s -- runtimes domains/example.com domains/example.com.uploads public_html symlink none {$windows} {$mac}", $sent);
+        self::assertSame(1, substr_count($sent, 'cat > '), 'A file the host keeps was sent again.');
+        self::assertStringContainsString('cat > domains/example.com.uploads/.incoming/runtime-' . hash('sha256', 'the mac runtime') . '.part', $sent);
+        self::assertStringContainsString("sh -s -- runtime domains/example.com domains/example.com.uploads public_html symlink none {$mac}", $sent);
+        self::assertLessThan(strpos($sent, 'sh -s -- runtime domains'), (int) strpos($sent, 'cat > '));
+        self::assertSame(['https://example.com/runtime/' . $windows, 'https://example.com/runtime/' . $mac], $read);
+        self::assertContains('  ok    https://example.com/runtime/' . $mac . ' is served, 15 bytes.', $run->out);
+    }
+
+    /** A file the host found changed is not kept, and the run stops with the host's reason. */
+    public function testARuntimeTheHostFoundChangedStopsTheRun(): void
+    {
+        $mac = hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64';
+        [$config] = $this->fakeHost(UploadSite::Site, runtimes: "runtime: {$mac} missing\n", runtime: "refused: frankenphp-9.9.9-tabularr-mac-arm64 arrived as another file (sha256 abc), so nothing was kept\n");
+        $run = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $this->answers([]), static function (int $seconds): void {}, new UploadRuntimes([self::pins()[1]], [$this->runtimeFolder()]));
+
+        ob_start();
+        $code = $run->runtimes();
+        ob_end_clean();
+
+        self::assertSame(1, $code);
+        self::assertContains('  refused: frankenphp-9.9.9-tabularr-mac-arm64 arrived as another file (sha256 abc), so nothing was kept', $run->out);
+        self::assertStringContainsString('frankenphp-9.9.9-tabularr-mac-arm64 was not kept on the host', $run->refused);
+    }
+
+    /** A runtime the website does not serve fails the read of the live website, with the address and its answer. */
+    public function testARuntimeTheWebsiteDoesNotServeFailsTheCheck(): void
+    {
+        [$config] = $this->fakeHost(UploadSite::Site);
+        $run = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $this->answers([]), static function (int $seconds): void {}, new UploadRuntimes([self::pins()[1]], []));
+
+        ob_start();
+        $code = $run->check();
+        ob_end_clean();
+
+        self::assertSame(1, $code);
+        self::assertContains('  FAIL  https://example.com/runtime/' . hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64 answers HTTP 404, so a build cannot download it from the website.', $run->out);
+        self::assertStringContainsString('Send them with: php tools/upload-website.php site runtimes', $run->refused);
+    }
+
+    /** Only tabularr.com keeps the runtimes, and the pins it carries are the ones `deploy/frankenphp.json` names. */
+    public function testTheRuntimesAreTheOnesThePinFileNamesAndOnlyTabularrComKeepsThem(): void
+    {
+        $pin  = json_decode((string) file_get_contents(self::REPOSITORY . '/deploy/frankenphp.json'), true);
+        self::assertIsArray($pin);
+        $want = [];
+        foreach (['windows', 'macos'] as $platform) {
+            self::assertIsArray($pin[$platform]);
+            if (!isset($pin[$platform]['pending'])) {
+                $want[] = ['name' => $pin[$platform]['published_as'], 'asset' => $pin[$platform]['asset'], 'sha256' => $pin[$platform]['sha256']];
+            }
+        }
+        $runtimes = UploadRuntimes::fromRepository(self::REPOSITORY, []);
+        self::assertInstanceOf(UploadRuntimes::class, $runtimes);
+        self::assertSame($want, $runtimes->pins);
+        self::assertSame('runtime', UploadRuntimes::FOLDER);
+        $script = (string) file_get_contents(self::REPOSITORY . '/tools/upload-website-remote.sh');
+        self::assertStringContainsString('RUNTIMES="$UPLOADS/' . UploadRuntimes::FOLDER . '"', $script);
+        self::assertStringContainsString('/$WEB_ROOT/' . UploadRuntimes::FOLDER . '"', $script);
+
+        $config = UploadConfig::fromArray(UploadSite::Presets, self::settings(), []);
+        self::assertInstanceOf(UploadConfig::class, $config);
+        $run = new UploadRun($config, self::REPOSITORY, ['dry-run' => true], 1_795_000_000, runtimes: new UploadRuntimes(self::pins(), []));
+        ob_start();
+        $code = $run->runtimes();
+        ob_end_clean();
+        self::assertSame(1, $code);
+        self::assertStringContainsString('Only tabularr.com keeps the runtimes', $run->refused);
+    }
+
+    /** The settings file may name folders that hold runtimes, which every run of the website searches. */
+    public function testTheSettingsFileNamesTheFoldersOfRuntimes(): void
+    {
+        $config = UploadConfig::fromArray(UploadSite::Site, ['runtimes' => ['C:/runtimes', 7]] + self::settings(), []);
+        self::assertInstanceOf(UploadConfig::class, $config);
+        self::assertSame(['C:/runtimes'], $config->runtimes);
+        self::assertSame(['C:/runtimes'], $config->withCa('')->runtimes);
+    }
+
+    /** A tree that holds the folder the website keeps the runtimes in is never sent. */
+    public function testATreeHoldingTheRuntimeFolderIsNeverSent(): void
+    {
+        $tree   = $this->stampedTree(['public_html/runtime/x.zip' => 'x']);
+        $config = UploadConfig::fromArray(UploadSite::Site, ['ssh' => '/no/such/ssh'] + self::settings(), []);
+        self::assertInstanceOf(UploadConfig::class, $config);
+        $run = new UploadRun($config, self::REPOSITORY, ['tree' => $tree], 1_795_000_000, runtimes: self::noRuntimes());
+
+        ob_start();
+        $code = $run->upload();
+        ob_end_clean();
+
+        self::assertSame(1, $code);
+        self::assertStringContainsString('public_html/runtime, which the host keeps between uploads', $run->refused);
     }
 
     /** Each of the three websites asks a browser for HTTPS alone, so the check after an upload asks each for the header. */
@@ -608,7 +772,7 @@ final class UploadWebsiteTest extends TestCase
     {
         [$config] = $this->fakeHost(UploadSite::Presets, facts: "folder: there\nfolder-owner: you\nparent-writable: yes\nweb-root: folder\n");
         $failed   = new UploadLiveCheck($config, static fn(string $url): array => ['status' => 0, 'headers' => [], 'body' => '', 'error' => 'SSL certificate problem: unable to get local issuer certificate']);
-        $run      = new UploadRun($config, self::REPOSITORY, ['link-test' => true], 1_795_000_000, $failed, static function (int $seconds): void {});
+        $run      = new UploadRun($config, self::REPOSITORY, ['link-test' => true], 1_795_000_000, $failed, static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->probe();
@@ -628,7 +792,7 @@ final class UploadWebsiteTest extends TestCase
     {
         [$config] = $this->fakeHost(UploadSite::Presets, facts: "folder: there\nfolder-owner: you\nparent-writable: yes\nweb-root: folder\n");
         $refused  = new UploadLiveCheck($config, static fn(string $url): array => ['status' => 403, 'headers' => [], 'body' => '', 'error' => '']);
-        $run      = new UploadRun($config, self::REPOSITORY, ['link-test' => true], 1_795_000_000, $refused, static function (int $seconds): void {});
+        $run      = new UploadRun($config, self::REPOSITORY, ['link-test' => true], 1_795_000_000, $refused, static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $run->probe();
@@ -642,7 +806,7 @@ final class UploadWebsiteTest extends TestCase
     {
         [$config] = $this->fakeHost(UploadSite::Site);
         $failed   = new UploadLiveCheck($config, static fn(string $url): array => ['status' => 0, 'headers' => [], 'body' => '', 'error' => 'SSL certificate problem: unable to get local issuer certificate']);
-        $run      = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $failed, static function (int $seconds): void {});
+        $run      = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $failed, static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $code = $run->check();
@@ -722,7 +886,7 @@ final class UploadWebsiteTest extends TestCase
     public function testRollbackGoesWhereTheHostsHistorySaysAndSaysItIsOne(): void
     {
         [$config, $log] = $this->fakeHost(UploadSite::Site, "live: 20261201T000200Z-c\nbefore: 20261201T000000Z-a\nupload: 20261201T000000Z-a older\nupload: 20261201T000100Z-b older\nupload: 20261201T000200Z-c live\n");
-        $run = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $this->answers([]), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, [], 1_795_000_000, $this->answers([]), static function (int $seconds): void {}, runtimes: self::noRuntimes());
 
         ob_start();
         $run->rollback();
@@ -745,7 +909,7 @@ final class UploadWebsiteTest extends TestCase
         $slept = [];
         $run   = new UploadRun($config, self::REPOSITORY, ['to' => '20261201T000100Z-b'], 1_795_000_000, $live, static function (int $seconds) use (&$slept): void {
             $slept[] = $seconds;
-        });
+        }, self::noRuntimes());
 
         ob_start();
         $run->switch();
@@ -795,10 +959,12 @@ final class UploadWebsiteTest extends TestCase
      * @param string               $verify   What the host's check of an upload before a switch prints.
      * @return array{UploadConfig, string}
      */
-    private function fakeHost(UploadSite $site, string $status = "live: 20261201T000000Z-a\n", array $settings = [], string $facts = "folder: there\n", string $check = "ok    Everything is in place.\n", string $verify = "verified: x\n"): array
+    private function fakeHost(UploadSite $site, string $status = "live: 20261201T000000Z-a\n", array $settings = [], string $facts = "folder: there\n", string $check = "ok    Everything is in place.\n", string $verify = "verified: x\n", string $runtimes = '', string $runtime = "runtime: x kept\n"): array
     {
         $folder = $this->createTemporaryDirectory('upload-fake');
         $log    = $folder . '/sent.log';
+        file_put_contents($folder . '/runtimes.txt', $runtimes);
+        file_put_contents($folder . '/runtime.txt', $runtime);
         file_put_contents($folder . '/status.txt', $status);
         file_put_contents($folder . '/verify.txt', $verify);
         file_put_contents($folder . '/facts.txt', $facts);
@@ -812,7 +978,15 @@ final class UploadWebsiteTest extends TestCase
                 print $check;
                 exit(str_contains($check, 'FAIL') ? 1 : 0);
             }
-            $answers = ['sh -s -- status' => (string) file_get_contents(__DIR__ . '/status.txt'), 'sh -s -- verify' => (string) file_get_contents(__DIR__ . '/verify.txt'), 'sh -s -- facts' => (string) file_get_contents(__DIR__ . '/facts.txt'), 'sh -s -- probe' => "probe: x\n", 'sh -s -- switch' => "switched: a to b\n"];
+            if (str_starts_with($remote, 'sh -s -- runtime ')) {
+                $answer = (string) file_get_contents(__DIR__ . '/runtime.txt');
+                print $answer;
+                exit(str_contains($answer, 'refused') ? 1 : 0);
+            }
+            if (str_contains($remote, 'cat > ') && str_contains($remote, '/.incoming/runtime-')) {
+                exit(0);
+            }
+            $answers = ['sh -s -- runtimes' => (string) file_get_contents(__DIR__ . '/runtimes.txt'), 'sh -s -- status' => (string) file_get_contents(__DIR__ . '/status.txt'), 'sh -s -- verify' => (string) file_get_contents(__DIR__ . '/verify.txt'), 'sh -s -- facts' => (string) file_get_contents(__DIR__ . '/facts.txt'), 'sh -s -- probe' => "probe: x\n", 'sh -s -- switch' => "switched: a to b\n"];
             foreach ($answers as $start => $answer) {
                 if (str_starts_with($remote, $start)) {
                     print $answer;
@@ -860,7 +1034,7 @@ final class UploadWebsiteTest extends TestCase
     {
         $php = ['tabularr-php-' => static fn(): array => ['status' => 200, 'headers' => [], 'body' => (string) json_encode(['php' => '8.5.13', 'extensions' => array_fill_keys(HostCheck::EXTENSIONS, true)]), 'error' => '']];
         [$config, $log] = $this->fakeHost(UploadSite::Presets, "live: 20261201T000000Z-a\nupload: {$preview} newer preview\n", facts: "folder: there\naccounts: config there\n", verify: "verified: x\npreview: yes\n");
-        $run = new UploadRun($config, self::REPOSITORY, $options, 1_795_000_000, $this->answers($php), static function (int $seconds): void {});
+        $run = new UploadRun($config, self::REPOSITORY, $options, 1_795_000_000, $this->answers($php), static function (int $seconds): void {}, runtimes: self::noRuntimes());
         ob_start();
         $code = $run->switch();
         ob_end_clean();
@@ -879,6 +1053,35 @@ final class UploadWebsiteTest extends TestCase
         $lines = $this->answers(['' => static fn(): array => ['status' => 200, 'headers' => $policies === [] ? [] : ['content-security-policy' => $policies], 'body' => '', 'error' => '']])->check('');
 
         return array_values(array_filter($lines, static fn(string $line): bool => str_contains($line, 'Content-Security-Policy')));
+    }
+
+    /** No pinned runtime, for the runs whose test is about something else. */
+    private static function noRuntimes(): UploadRuntimes
+    {
+        return new UploadRuntimes([], []);
+    }
+
+    /**
+     * Two pins of a FrankenPHP 9.9.9, a Windows zip and a macOS runtime, as `UploadRuntimes::fromRepository` reads them.
+     *
+     * @return list<array{name: string, asset: string, sha256: string}>
+     */
+    private static function pins(): array
+    {
+        return [
+            ['name' => 'frankenphp-9.9.9-windows-x86_64.zip', 'asset' => 'frankenphp-windows-x86_64.zip', 'sha256' => hash('sha256', 'the windows zip')],
+            ['name' => 'frankenphp-9.9.9-tabularr-mac-arm64', 'asset' => 'frankenphp-mac-arm64', 'sha256' => hash('sha256', 'the mac runtime')],
+        ];
+    }
+
+    /** A folder that holds both pinned files of `pins()`. */
+    private function runtimeFolder(): string
+    {
+        $folder = $this->createTemporaryDirectory('upload-runtimes');
+        file_put_contents($folder . '/frankenphp-9.9.9-windows-x86_64.zip', 'the windows zip');
+        file_put_contents($folder . '/frankenphp-9.9.9-tabularr-mac-arm64', 'the mac runtime');
+
+        return $folder;
     }
 
     /**

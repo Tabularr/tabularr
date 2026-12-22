@@ -233,9 +233,10 @@ final class ConnectionInUseSql
      * so a type the list lacks fits between the source it follows and the next listed one, with its
      * place in the catalog after it. It is read with `instr()` rather than `json_each()`, so the
      * statement reads no virtual table. `$stored` is the stored list, or an empty string when the
-     * setting is absent, which {@see rankedConnections()} reads once.
+     * setting is absent, which {@see rankedConnections()} reads once. A field's own order in
+     * Metadata Priority ranks the providers by the same rule.
      */
-    private static function providerTypeRank(string $typeExpr, string $stored): string
+    public static function providerTypeRank(string $typeExpr, string $stored): string
     {
         $placeOf = static fn(string $source): string => 'instr(' . $stored . ", '\"" . $source . "\"')";
         $catalog = array_map(static fn(MetadataSource $source): string => $source->value, MetadataSource::cases());

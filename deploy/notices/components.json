@@ -455,7 +455,23 @@
       "generated": "go",
       "intro": [
         "The packages that carry FrankenPHP. These are the Go modules the Linux and macOS runtimes and the FrankenPHP 1.14.2 release for Windows link, read from each binary's own build record, with Caddy, Mercure and Vulcain among them. Each text is the module's own license file at the version it links, and a NOTICE file follows the license it belongs to.",
-        "Mercure and Vulcain are under the GNU Affero General Public License, version 3, the license of Tabularr itself, whose full text is in LICENSE beside this file."
+        "Mercure and Vulcain are under the GNU Affero General Public License, version 3, the license of Tabularr itself, whose full text is in LICENSE beside this file. Each one's COPYRIGHT file follows the modules, because it holds a statement that every copy keeps."
+      ],
+      "components": [
+        {
+          "name": "Mercure", "version": "1.1.9",
+          "where": "inside the FrankenPHP binary, as the Go modules github.com/dunglas/mercure and github.com/dunglas/mercure/caddy",
+          "license": "AGPL-3.0-only, with the Mercure Library Exception", "url": "https://mercure.rocks",
+          "notes": ["Mercure's COPYRIGHT file holds a statement under section 7(b) of the license that every copy keeps, and the Mercure Library Exception."],
+          "texts": [{"file": "texts/mercure.COPYRIGHT", "label": "COPYRIGHT"}]
+        },
+        {
+          "name": "Vulcain", "version": "1.4.6",
+          "where": "inside the FrankenPHP binary, as the Go modules github.com/dunglas/vulcain and github.com/dunglas/vulcain/caddy",
+          "license": "AGPL-3.0-only", "url": "https://github.com/dunglas/vulcain",
+          "notes": ["Vulcain's COPYRIGHT file holds a statement under section 7(b) of the license that every copy keeps."],
+          "texts": [{"file": "texts/vulcain.COPYRIGHT", "label": "COPYRIGHT"}]
+        }
       ]
     },
     {

@@ -422,6 +422,92 @@ final class UploadWebsiteRemoteTest extends TestCase
         self::assertCount(3, array_filter($status, static fn(string $line): bool => str_starts_with($line, 'upload: ')));
     }
 
+    /** A runtime is kept only when it arrived as the pinned file, and one that arrived changed is removed. */
+    public function testARuntimeIsKeptOnlyWhenItArrivedAsThePinnedFile(): void
+    {
+        $pin  = hash('sha256', 'the mac runtime') . '/frankenphp-9.9.9-tabularr-mac-arm64';
+        $part = $this->arrive('the mac runtime', 'a runtime cut short');
+
+        $refused = $this->remote('symlink', 'runtime', [$pin]);
+        self::assertSame(1, $refused['code']);
+        self::assertStringContainsString('frankenphp-9.9.9-tabularr-mac-arm64 arrived as another file (sha256 ' . hash('sha256', 'a runtime cut short') . '), so nothing was kept', implode("\n", $refused['lines']));
+        self::assertFileDoesNotExist($part);
+        self::assertFileDoesNotExist($this->home . '/domains/example.com.uploads/runtime/' . $pin);
+
+        $this->arrive('the mac runtime', 'the mac runtime');
+        $kept = $this->remote('symlink', 'runtime', [$pin]);
+        self::assertSame(0, $kept['code'], implode("\n", $kept['lines']));
+        self::assertContains("runtime: {$pin} kept", $kept['lines']);
+        self::assertSame('the mac runtime', file_get_contents($this->home . '/domains/example.com.uploads/runtime/' . $pin));
+        self::assertSame(0o644, fileperms($this->home . '/domains/example.com.uploads/runtime/' . $pin) & 0o777);
+        self::assertSame(1, $this->remote('symlink', 'runtime', ['../../x/frankenphp'])['code'], 'A word that is no pin named a path.');
+    }
+
+    /**
+     * The website serves every kept runtime through the link in each web root, before and after a switch, and
+     * a later pin is kept beside an older one, which no switch or deletion of uploads takes away.
+     */
+    #[DataProvider('modes')]
+    public function testEveryWebRootServesTheRuntimesAndNoUploadTakesThemAway(string $mode): void
+    {
+        $first = $this->stage($mode, '20261201T000000Z-a', 'A');
+        self::assertSame(0, $this->remote($mode, 'switch', [$first, '1'])['code']);
+        $old = hash('sha256', 'the old zip') . '/frankenphp-9.9.9-windows-x86_64.zip';
+        $new = hash('sha256', 'the rebuilt zip') . '/frankenphp-9.9.9-windows-x86_64.zip';
+
+        $listed = $this->remote($mode, 'runtimes', [$old]);
+        self::assertSame(0, $listed['code'], implode("\n", $listed['lines']));
+        self::assertContains("runtime: {$old} missing", $listed['lines']);
+        $this->arrive('the old zip', 'the old zip');
+        self::assertSame(0, $this->remote($mode, 'runtime', [$old])['code']);
+        self::assertContains("runtime: {$old} there", $this->remote($mode, 'runtimes', [$old])['lines']);
+        // PHP remembers that the web root was a folder before the switch made it a link, as a web server's PHP does.
+        clearstatcache(true);
+        self::assertSame('the old zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $old));
+
+        foreach (['20261201T000100Z-b', '20261201T000200Z-c', '20261201T000300Z-d'] as $id) {
+            $this->stage($mode, $id, $id);
+            $this->remote($mode, 'runtimes');
+            self::assertSame(0, $this->remote($mode, 'switch', [$id, '1'])['code']);
+        }
+        $this->arrive('the rebuilt zip', 'the rebuilt zip');
+        self::assertSame(0, $this->remote($mode, 'runtime', [$new])['code']);
+
+        clearstatcache(true);
+        self::assertSame('20261201T000300Z-d', $this->served());
+        self::assertSame('the old zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $old));
+        self::assertSame('the rebuilt zip', file_get_contents($this->home . '/domains/example.com/public_html/runtime/' . $new));
+        self::assertTrue(is_link($this->home . '/domains/example.com/public_html/runtime'));
+        $status = $this->remote($mode, 'status')['lines'];
+        self::assertNotContains('upload: runtime older', $status);
+        $checked = $this->remote($mode, 'verify', ['20261201T000200Z-c']);
+        self::assertSame(0, $checked['code'], 'The link to the runtimes made an upload fail its check: ' . implode("\n", $checked['lines']));
+    }
+
+    /** A web root that holds a folder named runtime is never given the link in its place. */
+    public function testAWebRootThatHoldsAFolderOfTheNameIsRefused(): void
+    {
+        $id = $this->stage('symlink', '20261201T000000Z-a', 'A', more: ['public_html/runtime/x.zip' => 'x']);
+
+        $result = $this->remote('symlink', 'runtimes');
+
+        self::assertSame(1, $result['code']);
+        self::assertStringContainsString("domains/example.com.uploads/{$id}/public_html/runtime is there, and only the link to domains/example.com.uploads/runtime may be", implode("\n", $result['lines']));
+        self::assertSame('x', file_get_contents($this->home . '/domains/example.com.uploads/' . $id . '/public_html/runtime/x.zip'));
+    }
+
+    /** Writes what arrived of a runtime sent for the pin of `$pinned`, as the command's send leaves it. */
+    private function arrive(string $pinned, string $content): string
+    {
+        $incoming = $this->home . '/domains/example.com.uploads/.incoming';
+        @mkdir($incoming, 0o700, true);
+        $part = $incoming . '/runtime-' . hash('sha256', $pinned) . '.part';
+        file_put_contents($part, $content);
+        chmod($part, 0o600);
+
+        return $part;
+    }
+
     /**
      * Builds a tree whose home page says `$mark`, sends it as the command would, and stages it.
      *

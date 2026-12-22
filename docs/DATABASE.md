@@ -591,7 +591,7 @@ files, whose other languages are in the files. The step opens no file, because a
 while the database updates, and Read New Subtitles reads them afterward. SUBTITLE_MANAGER.md has the
 rules of the column beside it.
 
-`V340CopiesMatchedAgain` clears `metadataprovider_titles.episode_map_key` of each series a media item
+`V340CopiesMatchedAgain` clears the episode map key of each series a media item
 of which holds two or more live video or audio files, so Rebuild Episode Matches builds the maps of
 those series alone again after the update and a copy of an episode's file named for another episode
 is judged then. It changes no match, and every other series keeps its key. METADATA_PROVIDERS.md
@@ -806,6 +806,18 @@ extension of `FileTypeService` or of none. The step keeps the extensions it ship
 `V372LiveFileCountsPerLine::EXTENSIONS`, so a change to them makes the triggers again by a step of its own. While a library scan runs, `MediaIdentityRepository::lineOf()`
 reads the count rather than asking the disk about each live file of a place, see
 docs/MEDIA_IDENTITY.md "A line per file".
+
+`V373EpisodeMapTitles` moves what the episode map works out for each provider row, how its files fit
+the order its episodes were fetched in and the key of what the map was last built from, from eight
+columns of `metadataprovider_titles` into `metadataprovider_episode_map_titles`, one row per counted
+provider row, so the provider row keeps only what the provider answered and how it was asked. Every
+value moves as it is, and the columns are dropped. The change count of `metadataprovider_titles` and
+the trigger that marks a series owed a new Episode Matching group named one of the columns, so the step
+makes both again and gives the new table its own, and it drops no index. The year a title without one
+of its own shows follows the Year field's own order in Metadata Priority, so the change count of
+`app_settings` counts the writes to `metadata.field_precedence` beside `metadata.source_precedence`. On a copy of a library of
+90,605 provider rows, 21,776 of them counted, the step took 1.7 seconds. METADATA_PROVIDERS.md "The
+episode map" has the rules of the table.
 
 ## A replaced file
 

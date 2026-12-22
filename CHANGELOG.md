@@ -707,6 +707,15 @@ All notable changes to this project are documented here. The format follows
 - **UI — An advanced option a run changed shows with the other options in the Task Monitor.** The
   Settings panel keeps an advanced option under More Options only while it holds its default, so a
   Rename from Template run that renamed title folders shows Rename Title Folders: On at once.
+- **Library — The Year a title shows follows the Year field's order in Metadata Priority.** A title with
+  no year of its own, from an app, a media server, an NFO file, or its folder name, shows the year of the
+  provider the Year field puts first, TheTVDB or TMDB, and the release date beside it comes from the
+  same provider. Until now it always took TheTVDB's year first. A provider the Year field does not use
+  gives no year. Nothing changes until you put TMDB before TheTVDB, for the Year field or in the main order.
+- **Library — The TVDB ID and TMDB ID columns show the ID of a match a search found.** A title that TheTVDB
+  or TMDB found by its name, and that has no ID of its own, now shows that provider's ID in the column and
+  in the detail panel, as the Year column shows that provider's year. Filters and sorts on the two columns
+  still read the title's own ID, and nothing a person did not confirm reaches a rename or an app.
 - **Performance — Import Files, Rename Subtitle Files, and Rename Files in Media Manager write down where
   their files go many files at a time.** A moving import and a rename of subtitle files know each new
   path from their plan, so they write down the next 64 files with one wait for the disk, as Move Files
@@ -1580,6 +1589,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Deploy — A commit builds for Windows and the Mac after FrankenPHP rebuilt its release.** FrankenPHP
+  rebuilds its newest release each night under the same tag, so the runtime a commit pins could be
+  found nowhere once its file was replaced and no release of Tabularr carried it yet, and the Windows
+  installer build and the macOS build stopped. tabularr.com now keeps the Windows zip and the macOS
+  runtime of every pin, and both builds download the pinned file from it after FrankenPHP's release and
+  before Tabularr's own, so every commit builds whether or not a release was cut.
+- **Deploy — THIRD-PARTY-NOTICES.txt carries Mercure's and Vulcain's COPYRIGHT files.** Each holds a
+  statement under section 7(b) of the AGPL that every copy keeps, and Mercure's adds its library
+  exception, so the file now prints both whole beside the license text of their Go modules.
+- **Library — A file that Rename from Template named is no longer said to be named for another episode.** In a
+  series no media manager manages, Rename from Template writes the episode title Tabularr shows, which can be
+  TVDB's while TMDB numbers the series. The card's notice, such as "3 files are named for other episodes than
+  the ones Tabularr has them on.", and Reorder Files compared each file name with TMDB's title alone, so they
+  counted the files the rename had just named right. Both now count a file only where its name gives neither
+  title, and they never disagree.
 - **Library — A subtitle in a work folder is checked against its video.** A subtitle beside its video in
   a work folder, the folder Tabularr keeps for a task run outside every library, was never linked to the
   video, so New Subtitles showed "Video not measured" and "Audio not checked" for it, and a check

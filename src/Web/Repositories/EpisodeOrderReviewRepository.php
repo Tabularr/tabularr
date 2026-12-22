@@ -29,6 +29,7 @@ use App\Library\EpisodeGuard\ShownEpisodeRepository;
 use App\Library\Identity\MediaItemKind;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaServer\Support\MediaServerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\EpisodeMap\EpisodeProof;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGrouping;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderGroupSnapshot;
@@ -293,11 +294,12 @@ class EpisodeOrderReviewRepository
     private function fittingOf(array $ids, string $tmdb, string $tvdb): Result
     {
         $titles = SqlBoundList::in('mt.id', $ids, new SqlPlaceholderAllocator());
-        /* sql-identifier: episodesFirstRowIdSql() is literal SQL over the literal alias mt and bound service placeholders */
+        /* sql-identifier: episodesFirstRowIdSql() and joinSql() are literal SQL over literal aliases and bound service placeholders */
         $rows = $this->runner->fetchAll(
-            'SELECT mt.id, p.service, p.episodes_fit, p.episode_order, p.episode_order_request, p.episode_order_fell_back
+            'SELECT mt.id, p.service, m.episodes_fit, p.episode_order, p.episode_order_request, p.episode_order_fell_back
                FROM media_titles mt
-               JOIN metadataprovider_titles p ON p.id IN (' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . ', ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . ')
+               JOIN metadataprovider_titles p ON p.id IN (' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tmdb') . ', ' . MetadataProviderWinningRow::episodesFirstRowIdSql('mt.id', ':tvdb') . ')'
+              . EpisodeMapTitles::joinSql('p', 'm') . '
               WHERE ' . $titles->sql,
             $titles->bindings + [':tmdb' => [$tmdb, SQLITE3_TEXT], ':tvdb' => [$tvdb, SQLITE3_TEXT]],
             'stored episode orders of the series a media server shows wrong',

@@ -22,6 +22,7 @@ use App\Core\Models\Result;
 use App\Core\Utils\NameMark;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\TitleYear;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\EpisodeOrders\EpisodeOrderRepository;
 use App\MetadataProvider\EpisodeOrders\StoredEpisodeOrder;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
@@ -505,8 +506,10 @@ class OrderTargetRepository
             return $stored;
         }
         $in = SqlFragment::inList('media_title_id', $titleIds, new SqlPlaceholderAllocator());
+        /* sql-identifier: the map's table is a literal of EpisodeMapTitles, and the id list is bound */
         $fitting = $this->runner->fetchAll(
-            'SELECT DISTINCT media_title_id FROM metadataprovider_titles WHERE ' . $in->sql . ' AND service = :service AND episode_order = :aired AND episodes_fit = 1',
+            'SELECT DISTINCT p.media_title_id FROM metadataprovider_titles p JOIN ' . EpisodeMapTitles::TABLE . ' m ON m.provider_title_id = p.id
+              WHERE ' . $in->sql . ' AND p.service = :service AND p.episode_order = :aired AND m.episodes_fit = 1',
             $in->bindings + [':service' => [$service, SQLITE3_TEXT], ':aired' => [EpisodeOrder::Aired->value, SQLITE3_TEXT]],
             'series with every file at its own number in the aired order',
             LogCategory::forClass(self::class),

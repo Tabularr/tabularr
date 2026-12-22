@@ -22,6 +22,7 @@ use App\Tasks\Jobs\ActiveLibraryScans;
 use App\Tasks\System\ChangedRowsAnnouncer;
 use App\Tasks\System\RebuildEpisodeMatchesSystemTask;
 use Tests\Support\Clock\SettableMonotonicClock;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 use Tests\Support\SystemTaskLines;
 use Tests\Support\Tasks\FixedBackgroundRoom;
@@ -76,7 +77,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
         $this->mergeAll(new EpisodeMapBuilder($this->repository()));
         $right = $this->storedMatches();
         self::assertSame(['sure', 'sure', 'sure'], array_column($right[1], 'state'));
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = '0123456789abcdef0123456789abcdef', episodes_at_number = 0, episodes_to_review = 3");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => '0123456789abcdef0123456789abcdef', 'episodes_at_number' => 0, 'episodes_to_review' => 3]));
         $this->exec("UPDATE metadataprovider_entry_matches SET state = 'review', joined = 0");
         $this->exec('UPDATE media_entries SET duration = NULL');
 
@@ -116,7 +117,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     public function testASeriesTheCurrentMatcherBuiltIsLeftAlone(): void
     {
         $this->mergeAll(new EpisodeMapBuilder($this->repository()));
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older' WHERE media_title_id = 2");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older'], 'media_title_id = 2'));
         $this->exec("UPDATE metadataprovider_entry_matches SET updated_at = '2000-01-01 00:00:00'");
 
         $outcome = $this->runTask(new EpisodeMapBuilder($this->repository()));
@@ -129,7 +130,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     /** A series with no map yet, as an update that emptied the counts leaves one, is built too. */
     public function testASeriesWithNoMapYetIsBuilt(): void
     {
-        $this->exec('UPDATE metadataprovider_titles SET episode_map_key = NULL');
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => null]));
 
         $outcome = $this->runTask(new EpisodeMapBuilder($this->repository()));
 
@@ -139,7 +140,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
     public function testALibraryScanEndsTheRunAndTheNextRunGoesOnWhereItEnded(): void
     {
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
         $this->scanning = static fn(int $look): bool => $look >= 2;
 
         $paused = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
@@ -157,7 +158,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     /** On a server whose memory holds one run, a run ends for another task and the next takes up the rest. */
     public function testAnotherTaskThatNeedsTheMemoryEndsTheRunAndTheNextRunGoesOnWhereItEnded(): void
     {
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
         $this->room->endsAfter = 1;
 
         $paused = $this->runTask(new EpisodeMapBuilder($this->repository()), 1);
@@ -201,7 +202,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
 
     public function testStopEndsTheRunBeforeTheNextStep(): void
     {
-        $this->exec("UPDATE metadataprovider_titles SET episode_map_key = 'older'");
+        $this->exec(EpisodeMapRows::set(['episode_map_key' => 'older']));
         $this->cancel = true;
 
         $stopped = $this->execute(new EpisodeMapBuilder($this->repository()), 1);
@@ -324,7 +325,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     {
         return array_map(
             static fn(array $row): array => [RowCast::int($row['episodes_at_number'] ?? null), RowCast::int($row['episodes_to_review'] ?? null)],
-            $this->rows('SELECT episodes_at_number, episodes_to_review FROM metadataprovider_titles ORDER BY media_title_id'),
+            $this->rows('SELECT episodes_at_number, episodes_to_review FROM ' . EpisodeMapRows::FROM . ' ORDER BY media_title_id'),
         );
     }
 
@@ -333,7 +334,7 @@ final class RebuildEpisodeMatchesSystemTaskTest extends LibraryMutationDatabaseT
     {
         return array_values(array_unique(array_map(
             static fn(array $row): string => strstr(RowCast::string($row['episode_map_key'] ?? null), ':', true) . ':',
-            $this->rows('SELECT episode_map_key FROM metadataprovider_titles ORDER BY media_title_id'),
+            $this->rows('SELECT episode_map_key FROM ' . EpisodeMapRows::FROM . ' ORDER BY media_title_id'),
         )));
     }
 }

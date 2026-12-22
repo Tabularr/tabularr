@@ -21,6 +21,8 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\RowCast;
 use App\MediaServer\Support\MediaServerColumnGroups;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MediaTable\Fields\ProviderEpisodeMapFields;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Support\MetadataProviderColumnGroups;
 use App\MetadataProvider\Support\MetadataProviderDetailFields;
 
@@ -179,7 +181,9 @@ class FieldPopulationRepository
         }
 
         foreach ($sideFields as $sideTable => $fields) {
-            foreach ($this->columnsPopulated($sideTable, array_map(strval(...), array_keys($fields))) as $column => $populated) {
+            // The episode map's rows count only those of the group's provider, as its own rows do.
+            $sideScope = $sideTable === EpisodeMapTitles::TABLE ? ' WHERE ' . ProviderEpisodeMapFields::groupScopeSql($group, (string) SqlIdentifier::quote($sideTable)) : '';
+            foreach ($this->columnsPopulated($sideTable, array_map(strval(...), array_keys($fields)), $sideScope) as $column => $populated) {
                 $verdicts[$fields[$column]] = $populated;
             }
         }
@@ -489,15 +493,15 @@ class FieldPopulationRepository
      * populated.
      */
     /**
-     * The verdict of each of `$columns` on `$table`, with every column read as unpopulated
-     * when the pass fails.
+     * The verdict of each of `$columns` on `$table`, over the rows `$scope` keeps, a ` WHERE …` body
+     * or '' for every row, with every column read as unpopulated when the pass fails.
      *
      * @param list<string> $columns
      * @return array<string, bool>
      */
-    private function columnsPopulated(string $table, array $columns): array
+    private function columnsPopulated(string $table, array $columns, string $scope = ''): array
     {
-        $result = $this->blankAwarePass($table, $columns, 'columnsPopulated(' . $table . ')');
+        $result = $this->blankAwarePass($table, $columns, 'columnsPopulated(' . $table . ')', $scope);
         $result->log($this->resultHandler, __METHOD__);
         $verdicts = array_fill_keys($columns, false);
         if ($result->isFailure()) {

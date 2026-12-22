@@ -110,20 +110,45 @@ function Get-TriggerCount($task) {
     return @($task.Triggers).Count
 }
 
-function Wait-Http([int] $timeoutSeconds = 60) {
-    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
-    while ((Get-Date) -lt $deadline) {
-        try {
-            $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/" -UseBasicParsing -TimeoutSec 5
-            return [int]$r.StatusCode
-        } catch {
-            $code = $_.Exception.Response.StatusCode.value__
-            # A redirect to the login page or an auth challenge proves it is serving.
-            if ($code) { return [int]$code }
+# The status of one request, or 0 when nothing answered.
+function Get-HttpStatus([string] $Uri) {
+    try {
+        $r = Invoke-WebRequest -Uri $Uri -UseBasicParsing -TimeoutSec 5
+        return [int]$r.StatusCode
+    } catch {
+        $code = $_.Exception.Response.StatusCode.value__
+        if ($code) { return [int]$code }
+        return 0
+    }
+}
+
+# What /migration-status says of the database update, such as running, or '' when it says nothing.
+function Get-MigrationState {
+    try {
+        $r = Invoke-WebRequest -Uri "http://127.0.0.1:$Port/migration-status" -UseBasicParsing -TimeoutSec 5
+        return "$(($r.Content | ConvertFrom-Json).status)"
+    } catch {
+        return ''
+    }
+}
+
+# The app's first answer, or 0 when nothing answered within the seconds given. A redirect to the
+# login page or an auth challenge proves it is serving. The app answers 503 while it updates its
+# database, which can take longer than a start, so a 503 while /migration-status says the update is
+# running is waited through for up to $updateSeconds, and only an answer past that fails the row.
+function Wait-Http([int] $timeoutSeconds = 60, [int] $updateSeconds = 600) {
+    $start = Get-Date
+    while ($true) {
+        $code = Get-HttpStatus "http://127.0.0.1:$Port/"
+        if ($code -eq 503 -and (Get-MigrationState) -eq 'running') {
+            if ((Get-Date) -ge $start.AddSeconds($updateSeconds)) { return $code }
+        } elseif ($code -ne 0) {
+            return $code
+        } elseif ((Get-Date) -ge $start.AddSeconds($timeoutSeconds)) {
+            return 0
         }
         Start-Sleep -Seconds 2
     }
-    return 0
 }
 
 # As in startup-issue.ps1, which this script runs without. The app replaces config.json by a

@@ -23,6 +23,7 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderFetch;
 use App\MetadataProvider\MetadataProviderTitles;
 use App\MetadataProvider\MetadataProviderTitlesRegistry;
 use App\MetadataProvider\Models\ExternalIdScheme;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\EpisodeOrderDatabaseTest;
 use Tests\Support\StubConnectionRegistry;
 
@@ -117,8 +118,9 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
         $this->exec("INSERT INTO connections (id, config_key, name, type) VALUES (3, 'tmdb-1', 'TMDB', 'themoviedb'), (5, 'jellyfin-1', 'Den', 'jellyfin')");
         $this->exec("INSERT INTO metadataprovider_episode_orders (media_title_id, connection_id, service, episode_order, order_id, name, seasons_json, at_number, at_another, needs_review, without_match, fetched_at, created_at, updated_at, members_json)
             VALUES (1, 3, 'themoviedb', 'dvd', 'd1', 'DVD', '{\"1\":2}', 2, 0, 0, 0, '{$now}', '{$now}', '{$now}', '[[1,1,null,\"e1\",\"\",null],[1,2,null,\"e2\",\"\",null]]')");
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at) VALUES
-            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fetched_at, created_at, updated_at) VALUES
+            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', '{$now}', '{$now}', '{$now}')");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 1], 'media_title_id = 1 AND connection_id = 3'));
         $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, name, air_date, fetched_at, created_at, updated_at) VALUES
             (1, 3, 'themoviedb', 1, 1, 0, 'e1', 'Pilot', '2015-01-16', '{$now}', '{$now}', '{$now}')");
         $jellyfin = new Connection('jellyfin-1', 'Den', 'jellyfin', true, '127.0.0.1', 8096, false, '', 'key', '');
@@ -141,9 +143,10 @@ final class OrderTargetRepositoryTest extends EpisodeOrderDatabaseTest
     {
         $jellyfin = $this->readFrom(5, 'jellyfin', 'tvdb_id');
         $now = self::NOW;
-        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fit, episodes_fetched_at, created_at, updated_at) VALUES
-            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}'),
-            (1, 4, 'thetvdb', '20', 'source_id', '{$now}', 'aired', 1, '{$now}', '{$now}', '{$now}')");
+        $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, fetched_at, episode_order, episodes_fetched_at, created_at, updated_at) VALUES
+            (1, 3, 'themoviedb', '30', 'source_id', '{$now}', 'aired', '{$now}', '{$now}', '{$now}'),
+            (1, 4, 'thetvdb', '20', 'source_id', '{$now}', 'aired', '{$now}', '{$now}', '{$now}')");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 1], 'media_title_id = 1 AND connection_id IN (3, 4)'));
         $this->exec("INSERT INTO metadataprovider_entries (media_title_id, connection_id, service, season_number, episode_number, position, provider_id, name, air_date, fetched_at, created_at, updated_at) VALUES
             (1, 4, 'thetvdb', 1, 2, 0, 'v2', 'Second', '2020-01-08', '{$now}', '{$now}', '{$now}'),
             (1, 4, 'thetvdb', 1, 1, 0, 'v1', 'First', '2020-01-01', '{$now}', '{$now}', '{$now}'),

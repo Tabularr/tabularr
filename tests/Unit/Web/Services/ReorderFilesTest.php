@@ -472,8 +472,8 @@ final class ReorderFilesTest extends TestCase
         $orders->method('reorderChoices')->willReturn(Result::successWithArray([
             'service' => 'themoviedb', 'value' => 'aired', 'label' => 'TMDB Aired',
             'files' => [
-                ['entryId' => 51, 'fileName' => 'Show - S01E03 - Pilot.mkv', 'now' => 'e3'],
-                ['entryId' => 52, 'fileName' => 'Show - S01E05 - Pilot Continued.mkv', 'now' => 'e5'],
+                ['entryId' => 51, 'fileName' => 'Show - S01E03 - Pilot.mkv', 'now' => 'e3', 'title' => ''],
+                ['entryId' => 52, 'fileName' => 'Show - S01E05 - Pilot Continued.mkv', 'now' => 'e5', 'title' => ''],
             ],
             'episodes' => [['key' => 'e3', 'label' => 'S01E03 Pilot', 'title' => 'Pilot'], ['key' => 'e5', 'label' => 'S01E05 Five', 'title' => 'Five'], ['key' => 'e7', 'label' => 'S01E07 Seven', 'title' => 'Seven']],
         ]));

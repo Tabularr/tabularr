@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\MetadataProvider\Support;
 
+use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Connections\Registry\ConnectionRole;
+use App\Core\Utils\Json;
 use App\MediaTable\Fields\TitleDetailFields;
 use App\MetadataProvider\Models\ExternalIdScheme;
 
@@ -22,13 +25,28 @@ use App\MetadataProvider\Models\ExternalIdScheme;
  * are what the provider holds even before a person confirms the match.
  *
  * A provider's row of a title is the one {@see MetadataProviderWinningRow} picks, and the
- * providers are read in their catalog order, TheTVDB before TMDB, as the merge completes an order
- * that leaves them out. See docs/METADATA_PROVIDERS.md "The year, date, and IDs a person sees".
+ * providers are read in the order the Year field has in Metadata Priority: its own order, else the
+ * main order, each completed as the merge completes an order that leaves a provider out, so TheTVDB
+ * comes before TMDB until a person puts TMDB first. A provider the Year field does not use gives no
+ * year. The order is read from the stored settings by the statement itself, so a saved change shows
+ * on the next page. See docs/METADATA_PROVIDERS.md "The year, date, and IDs a person sees".
  *
  * Every argument is a code-built SQL expression.
  */
 final class ShownTitleIdentity
 {
+    /** The setting that holds a field's own order in Metadata Priority, by field. */
+    private const string FIELD_ORDERS = 'metadata.field_precedence';
+
+    /** The setting that holds the main order of Metadata Priority. */
+    private const string MAIN_ORDER = 'metadata.source_precedence';
+
+    /** The key the Year field has in {@see FIELD_ORDERS}. */
+    private const string YEAR_FIELD = 'release_year';
+
+    /** Parts a field's stored order in two. The field does not read the sources after it. */
+    private const string UNUSED_MARK = '-';
+
     private function __construct() {}
 
     /**
@@ -40,13 +58,10 @@ final class ShownTitleIdentity
      */
     public static function yearSql(string $titleIdExpr, string $storedYearExpr): string
     {
-        $values = [$storedYearExpr];
-        foreach (ConnectionRole::MetadataProvider->types() as $type) {
-            $values[] = '(SELECT _sty.year FROM metadataprovider_titles _sty WHERE _sty.id = '
-                . MetadataProviderWinningRow::titleIdSubquery($titleIdExpr, $type) . ')';
-        }
+        $provided = self::inYearOrder(static fn(string $type): string => '(SELECT _sty.year FROM metadataprovider_titles _sty WHERE _sty.id = '
+            . MetadataProviderWinningRow::titleIdSubquery($titleIdExpr, $type) . ')');
 
-        return 'CAST(COALESCE(' . implode(', ', $values) . ') AS INTEGER)';
+        return 'CAST(COALESCE(' . $storedYearExpr . ', ' . $provided . ') AS INTEGER)';
     }
 
     /**
@@ -87,14 +102,114 @@ final class ShownTitleIdentity
      */
     public static function providerDateSql(string $titleIdExpr, string $storedYearExpr): string
     {
-        $values = [];
-        foreach (ConnectionRole::MetadataProvider->types() as $type) {
-            $values[] = '(SELECT CASE WHEN _std.year IS NULL THEN NULL WHEN ' . $storedYearExpr . ' IS NULL OR _std.year = ' . $storedYearExpr
-                . " THEN COALESCE(_std.release_date, '') END FROM metadataprovider_titles _std WHERE _std.id = "
-                . MetadataProviderWinningRow::titleIdSubquery($titleIdExpr, $type) . ')';
+        $provided = self::inYearOrder(static fn(string $type): string => '(SELECT CASE WHEN _std.year IS NULL THEN NULL WHEN ' . $storedYearExpr
+            . ' IS NULL OR _std.year = ' . $storedYearExpr . " THEN COALESCE(_std.release_date, '') END FROM metadataprovider_titles _std WHERE _std.id = "
+            . MetadataProviderWinningRow::titleIdSubquery($titleIdExpr, $type) . ')');
+
+        return "NULLIF(" . $provided . ", '')";
+    }
+
+    /**
+     * The first value `$valueOf` gives of the providers in the Year field's order, leaving out a
+     * provider the field does not use, or NULL.
+     *
+     * One subquery that names no outer column reads the order once for the statement and says which
+     * providers the field uses and in what order, as the number of one of {@see sequences()}. Each
+     * row then reads only the values of that sequence, first to last, as COALESCE stops at the first
+     * value.
+     *
+     * @param \Closure(string): string $valueOf The value of one provider type, a scalar SQL expression.
+     */
+    private static function inYearOrder(\Closure $valueOf): string
+    {
+        $types = ConnectionRole::MetadataProvider->types();
+        $sequences = self::sequences($types);
+        $rank = static fn(string $type): string => ConnectionInUseSql::providerTypeRank("'" . $type . "'", '_syo.o');
+        $mark = "instr(_syo.o, '\"" . self::UNUSED_MARK . "\"')";
+        $used = static fn(string $type): string => '(' . $mark . ' = 0 OR ' . $rank($type) . ' < 100 * ' . $mark . ')';
+        $choices = [];
+        $reads = [];
+        foreach ($sequences as $number => $sequence) {
+            $conditions = [];
+            foreach ($types as $type) {
+                $conditions[] = in_array($type, $sequence, true) ? $used($type) : 'NOT ' . $used($type);
+            }
+            for ($at = 1; $at < count($sequence); $at++) {
+                $conditions[] = $rank($sequence[$at - 1]) . ' < ' . $rank($sequence[$at]);
+            }
+            $choices[] = 'WHEN ' . implode(' AND ', $conditions) . ' THEN ' . $number;
+            $reads[] = 'WHEN ' . $number . ' THEN ' . match (count($sequence)) {
+                0 => 'NULL',
+                1 => $valueOf($sequence[0]),
+                default => 'COALESCE(' . implode(', ', array_map($valueOf, $sequence)) . ')',
+            };
+        }
+        // A setting no rule reads, which no saved order holds, reads the providers in the catalog's order.
+        $choice = '(SELECT CASE ' . implode(' ', $choices) . ' ELSE 0 END FROM (SELECT ' . self::yearOrderSql() . ' AS o) _syo)';
+
+        return '(CASE ' . $choice . ' ' . implode(' ', $reads) . ' END)';
+    }
+
+    /**
+     * Every sequence of distinct provider types, the catalog's whole order first and the empty one
+     * last, which are the orders the Year field can read the providers in.
+     *
+     * @param list<string> $types
+     * @return list<list<string>>
+     */
+    private static function sequences(array $types): array
+    {
+        $sequences = self::orderings($types);
+        usort($sequences, static fn(array $a, array $b): int => count($b) <=> count($a));
+
+        return [...$sequences, []];
+    }
+
+    /**
+     * Every sequence of one or more distinct types of `$types`, each led by a type in the order of
+     * `$types`, a shorter one before the longer ones it starts.
+     *
+     * @param list<string> $types
+     * @return list<list<string>>
+     */
+    private static function orderings(array $types): array
+    {
+        $orderings = [];
+        foreach ($types as $index => $type) {
+            $rest = $types;
+            unset($rest[$index]);
+            $orderings[] = [$type];
+            foreach (self::orderings(array_values($rest)) as $after) {
+                $orderings[] = [$type, ...$after];
+            }
         }
 
-        return "NULLIF(COALESCE(" . implode(', ', $values) . "), '')";
+        return $orderings;
+    }
+
+    /**
+     * The Year field's stored order as the text of a JSON list: its own order in Metadata Priority,
+     * else the main order, else the main order the app ships, or an empty string. A field's own order
+     * lives in a map of every field that has one, and the field follows the main order while the map
+     * names it nothing. Both settings are read by subqueries that name no outer column.
+     */
+    private static function yearOrderSql(): string
+    {
+        $setting = static fn(string $key, string $alias): string => '(SELECT ' . $alias . '.setting_value FROM app_settings ' . $alias
+            . ' WHERE ' . $alias . ".setting_key = '" . $key . "' AND " . $alias . '.deleted_at IS NULL)';
+        $fields = $setting(self::FIELD_ORDERS, '_syf');
+        $own = 'CASE WHEN json_valid(' . $fields . ") THEN json_extract(" . $fields . ", '$." . self::YEAR_FIELD . "') END";
+        $shippedFields = Json::decodeArrayOrEmpty(SettingsRegistry::defaultFor(self::FIELD_ORDERS));
+        $shippedOwn = isset($shippedFields[self::YEAR_FIELD]) ? (Json::encodeValue($shippedFields[self::YEAR_FIELD]) ?? '') : '';
+        $fieldOrder = 'CASE WHEN ' . $fields . ' IS NULL THEN ' . self::literal($shippedOwn === '' ? null : $shippedOwn) . ' ELSE ' . $own . ' END';
+
+        return 'COALESCE(' . $fieldOrder . ', ' . $setting(self::MAIN_ORDER, '_sym') . ', ' . self::literal(SettingsRegistry::defaultFor(self::MAIN_ORDER)) . ", '')";
+    }
+
+    /** A setting's shipped text as an SQL text value written in hexadecimal, so no character of it needs escaping, or NULL. */
+    private static function literal(?string $text): string
+    {
+        return $text === null ? 'NULL' : "CAST(X'" . bin2hex($text) . "' AS TEXT)";
     }
 
     /**
@@ -127,6 +242,24 @@ final class ShownTitleIdentity
         $titleId = $detailsExpr . '.media_title_id';
 
         return self::providerDateSql($titleId, '(SELECT _sdy.release_year FROM media_titles _sdy WHERE _sdy.id = ' . $titleId . ')');
+    }
+
+    /**
+     * The id in `$scheme` a person sees on the title `$titleIdExpr` names: the id a confirmed provider
+     * row stands on, else `$storedExpr`, the title's own id, as
+     * {@see MetadataProviderWinningRow::shownIdSql()} reads them, else the id of the provider row a
+     * search found that stands on an id of `$scheme`, so a title TheTVDB found by its name shows that
+     * TheTVDB ID, as it shows that provider's year. The search match's id stays out of the title's own
+     * columns, so nothing a person did not confirm reaches a rename or an app.
+     */
+    public static function idSql(ExternalIdScheme $scheme, string $titleIdExpr, string $storedExpr): string
+    {
+        $column = '_smi."' . $scheme->value . '_id"';
+
+        return 'COALESCE(' . MetadataProviderWinningRow::shownIdSql($scheme, $titleIdExpr, $storedExpr)
+            . ', (SELECT ' . $column . ' FROM metadataprovider_titles _smi WHERE _smi.media_title_id = ' . $titleIdExpr
+            . ' AND CAST(' . $column . ' AS TEXT) = _smi.provider_id AND _smi.fetched = 1 AND _smi.failed_at IS NULL AND '
+            . MetadataProviderWinningRow::connectionIsOn('_smi.connection_id') . ' ORDER BY _smi.connection_id LIMIT 1))';
     }
 
     /**
