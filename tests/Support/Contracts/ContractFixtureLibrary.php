@@ -108,7 +108,9 @@ final class ContractFixtureLibrary
         'themoviedb' => [
             'authentication',
             'authentication-401',
+            'change-movie-title',
             'changes-movie',
+            'changes-movie-past-last-page-400',
             'changes-series',
             'find-imdb-movie',
             'find-miss',
@@ -457,6 +459,9 @@ final class ContractFixtureLibrary
         'english_name', 'media_type', 'episode_type', 'production_code', 'backdrop_path',
         'poster_path', 'logo_path', 'still_path', 'profile_path', 'release_date',
         'first_air_date', 'air_date', 'last_air_date', 'note', 'rating',
+        // TMDB's change list of a public title: what was done, when, the image path it named,
+        // and the video site it named.
+        'action', 'time', 'file_path', 'site',
         // TMDB's seasons and episode groups: a crew member's department and job and a guest
         // star's character in a public title, a group's description, and TMDB's own handles of
         // a season (`_id`) and an episode group (`id`), which are its records, not a library's.

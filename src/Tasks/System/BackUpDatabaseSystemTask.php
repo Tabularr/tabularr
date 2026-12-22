@@ -136,6 +136,7 @@ class BackUpDatabaseSystemTask implements ExecutableTask
             return '';
         }
 
+        $reporter->writeNextLine();
         $reporter->emit('running', 60, 'Writing the library list.', null, 'info');
         $request = LibraryListRequest::today($this->libraryListExporter->timezone(), time(), LibraryListTrigger::Backup);
         $result = $this->libraryListExporter->export($request)->log($this->resultHandler, __METHOD__);

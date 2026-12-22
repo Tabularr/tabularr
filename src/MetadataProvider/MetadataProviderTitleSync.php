@@ -17,7 +17,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
-use App\Core\Progress\LineChangeListener;
+use App\Core\Progress\LineChange;
 use App\Core\Progress\ProgressCount;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
@@ -366,7 +366,9 @@ class MetadataProviderTitleSync
         // The days a kind could not be listed in full, each with what the provider said of it.
         $unlisted = [];
         for ($day = $from; $day <= $today; $day = $day->modify('+1 day')) {
-            $progress->note('reading the list of changes for ' . self::dayText($day->format('Y-m-d')));
+            // A day's list is read in requests that call no listener until the day is read.
+            LineChange::before($progress);
+            $progress->note('reading the list of changes for ' . DateFormatter::storedDay($day->format('Y-m-d')));
             $context->stats->feedDays++;
             foreach ([MediaKind::Movie, MediaKind::Series] as $kind) {
                 $changed = $this->changedTitles($context, $titles, $kind, $day->format('Y-m-d'));
@@ -437,7 +439,7 @@ class MetadataProviderTitleSync
         }
         $this->addOwed($context, $force);
 
-        self::lineChanges($progress);
+        LineChange::before($progress);
         $progress->note('fetching the titles that changed and the titles due to be fetched again');
         $this->work($context, $titles, $force, $progress);
         if (!$context->pass->isOver()) {
@@ -1434,7 +1436,7 @@ class MetadataProviderTitleSync
         $ids = array_diff_key($held->getValue(), $force);
         $provider = $context->connection->name;
         $titlesAsked = $kind === MediaKind::Series ? CountFormatter::withNoun(count($ids), 'series', 'series') : CountFormatter::withNoun(count($ids), 'movie', 'movies');
-        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . self::dayText($day) . ' to read them all';
+        $tooMany = $provider . ' listed too many ' . $kind->value . ' changes on ' . DateFormatter::storedDay($day) . ' to read them all';
         // An empty list sends nothing, and says whether the provider keeps a change list per title.
         $asks = $titles->changedOnDay($context->connection, $kind, [], $day, $context->pass) !== null;
         $this->logger->warning(
@@ -1449,10 +1451,13 @@ class MetadataProviderTitleSync
             return ['changed' => [], 'unknown' => array_keys($ids)];
         }
 
-        $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
+        // The line leads with what the run does and its count, because the Task Dashboard's row
+        // shows two lines of it, and the warning above gives the reason in the run's log.
+        $dayText = DateFormatter::storedDay($day);
+        $note = 'Checking each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' for ' . $dayText;
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
-        self::lineChanges($progress);
-        self::checkLine($progress, $note, 0, count($ids), $kind);
+        LineChange::before($progress);
+        self::checkLine($progress, $note, $dayText, 0, count($ids), $kind);
         $changed = [];
         $unknown = [];
         $done = 0;
@@ -1471,7 +1476,7 @@ class MetadataProviderTitleSync
             $context->stats->requests += $context->pass->answeredRequests() - $answered;
             $context->stats->unlistedDayChecks += count($chunk);
             $done += count($chunk);
-            self::checkLine($progress, $note, $done, count($ids), $kind);
+            self::checkLine($progress, $note, $dayText, $done, count($ids), $kind);
         }
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
@@ -1480,33 +1485,15 @@ class MetadataProviderTitleSync
 
     /**
      * The line of a day's check with its own count of the titles asked, as a walk inside the step
-     * counts, so the count leaves the line when the next line, which has none, replaces it.
+     * counts, so the count leaves the line when the next line, which has none, replaces it. The
+     * count comes right after the verb, as "Checking 0 of 43 movies for Dec 20, 2026", because the
+     * Task Dashboard's row shows the first two lines of the step's line, whose name leads it.
      */
-    private static function checkLine(WorkProgressListener $progress, string $note, int $done, int $total, MediaKind $kind): void
+    private static function checkLine(WorkProgressListener $progress, string $note, string $dayText, int $done, int $total, MediaKind $kind): void
     {
         $unit = $kind === MediaKind::Series ? 'series' : CountFormatter::noun($total, 'movie', 'movies');
         $count = new ProgressCount($note, $done, $total, $unit);
-        $progress->note($note . ': ' . $count->figure(), 0.0, $count);
-    }
-
-    /**
-     * Asks the listener to write the next line at once, because it says the refresh moved to work
-     * that calls no listener until its first chunk of titles is done.
-     */
-    private static function lineChanges(WorkProgressListener $progress): void
-    {
-        if ($progress instanceof LineChangeListener) {
-            $progress->writeNextLine();
-        }
-    }
-
-    /**
-     * A UTC day, `Y-m-d`, as a person reads it in a stored line, such as "Dec 20, 2026", in one
-     * form whatever the date setting, because the line is read later than it is written.
-     */
-    private static function dayText(string $day): string
-    {
-        return new DateFormatter(DateFormatter::FORMAT_LOCALE, 'UTC', 'en-US')->day($day);
+        $progress->note('Checking ' . $count->figure() . ' for ' . $dayText, 0.0, $count);
     }
 
     /**

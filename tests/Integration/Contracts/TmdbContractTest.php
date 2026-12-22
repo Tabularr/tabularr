@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Tests\Integration\Contracts;
 
 use App\Config\Model\MediaKind;
-use App\Config\SettingsRegistry;
 use App\Connections\Registry\Connection;
 use App\Connections\Registry\DetailsKept;
 use App\Connections\Tmdb\TmdbAddress;
@@ -225,8 +224,39 @@ final class TmdbContractTest extends TestCase
 
             self::assertNotSame([], TmdbTitleMapper::changedIds($body), $case);
             self::assertGreaterThan(1, Cast::toInt($body['total_pages'] ?? null), $case);
-            self::assertLessThanOrEqual(SettingsRegistry::TMDB_CHANGE_LIST_PAGE_LIMIT, Cast::toInt($body['total_pages'] ?? null), $case);
+            // The recording asks the day alone, as the client does.
+            self::assertSame($fixture->queryValue('start_date'), $fixture->queryValue('end_date'), $case . ' asks one day, its start and its end the same.');
         }
+    }
+
+    /**
+     * A movie's own change list for a day answers whether it changed that day, from the answer the
+     * recording holds for a movie the day's list named. A title's list counts its end date out, so the
+     * day is asked up to the next day.
+     */
+    public function testAMoviesOwnChangeListSaysWhetherItChangedThatDay(): void
+    {
+        $fixture = ContractFixtureLibrary::load(TmdbModule::TYPE, 'change-movie-title');
+        self::assertInstanceOf(ContractFixture::class, $fixture);
+        $day = $fixture->queryValue('start_date');
+        self::assertSame(gmdate('Y-m-d', (int) strtotime($day . ' 00:00:00 UTC') + 86400), $fixture->queryValue('end_date'), 'The title is asked up to the next day.');
+        if (preg_match('#/movie/(\d+)/changes#', $fixture->url, $id) !== 1) {
+            self::fail('The recording asks no movie\'s change list: ' . $fixture->url);
+        }
+
+        $answers = $this->titles->changedOnDay($this->connection(), MediaKind::Movie, ['1' => $id[1]], $day, new MetadataProviderPass());
+
+        self::assertTrue($answers['1']->isSuccess(), $answers['1']->getMessage());
+        self::assertTrue($answers['1']->getValue(), 'The movie the day\'s list named holds changes of that day.');
+    }
+
+    /** A page past the last one TMDB serves of a day answers status_code 22, which the client reads as a day it cannot list in full. */
+    public function testAPagePastTheLastTmdbServesIsADayItCannotListInFull(): void
+    {
+        $fixture = ContractFixtureLibrary::load(TmdbModule::TYPE, 'changes-movie-past-last-page-400');
+        self::assertInstanceOf(ContractFixture::class, $fixture);
+        self::assertSame(400, $fixture->status);
+        self::assertSame(22, Cast::toInt($fixture->bodyArray()['status_code'] ?? null));
     }
 
     /** A request without credits answers the artwork paths and no people. */

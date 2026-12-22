@@ -1325,7 +1325,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'sample_size', 'type' => 'number', 'label' => 'Sample Size', 'unit' => 'titles', 'description' => 'The titles a sample draws.', 'min' => 1],
                 ['key' => 'seed', 'type' => 'text', 'label' => 'Sample Seed', 'description' => 'The same seed draws the same sample.'],
                 ['key' => 'provider', 'type' => 'text', 'label' => 'Metadata Provider', 'description' => 'The connection type the matcher asks. Empty asks the first metadata provider with a usable connection.'],
-                ['key' => 'rescore_run', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Run to Rescore', 'description' => 'The run this grades again from its recorded answers, with the current weights and thresholds. 0 starts a new run.', 'min' => 0],
+                ['key' => 'rescore_run', 'type' => 'number', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::CalibrationRun, 'label' => 'Run to Rescore', 'description' => 'The run this grades again from its recorded answers, with the current weights and thresholds. 0 starts a new run.', 'min' => 0],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -1443,7 +1443,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'upgrades_json', 'type' => 'text', RowReference::KEY => RowReference::Record, 'label' => 'Upgrade Records', 'description' => 'These files were replaced by the completed upgrade.', 'showInTaskPicker' => false],
+                ['key' => 'upgrades_json', 'type' => 'text', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::Upgrades, 'label' => 'Upgrade Records', 'description' => 'These files were replaced by the completed upgrade.', 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             ['upgrades_json' => '', 'run_time_limit_seconds' => SettingsRegistry::SYSTEM_CLEAN_UP_AFTER_UPGRADES_RUN_TIME_LIMIT_SECONDS],
@@ -1674,7 +1674,7 @@ class TaskRegistry implements TaskLabels
             1,
             TaskDefinition::SCOPE_SYSTEM,
             [
-                ['key' => 'restore_copy_id', 'type' => 'number', RowReference::KEY => RowReference::Record, 'label' => 'Copy to Restore', 'description' => 'This copy leaves the trash.', 'min' => 1, 'showInTaskPicker' => false],
+                ['key' => 'restore_copy_id', 'type' => 'number', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::TrashCopy, 'label' => 'Copy to Restore', 'description' => 'This copy leaves the trash.', 'min' => 1, 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [
@@ -1700,7 +1700,7 @@ class TaskRegistry implements TaskLabels
                 ['key' => 'trash_search', 'type' => 'text', 'label' => 'Trash Name Search', 'description' => 'Only copies whose name or folder holds this text are deleted. Empty matches every copy.', 'showInTaskPicker' => false],
                 ['key' => 'trash_source', 'type' => 'text', 'label' => 'Trash Source', 'description' => 'Only copies from this source are deleted: user, task, or backup-copies. Empty matches every source.', 'showInTaskPicker' => false],
                 ['key' => 'trash_task', 'type' => 'text', 'label' => 'Trashed by Task', 'description' => 'Only copies this task put in the trash are deleted. Empty matches every task.', 'showInTaskPicker' => false],
-                ['key' => 'trash_selection', 'type' => 'text', RowReference::KEY => RowReference::Record, 'label' => 'Selected Trash Rows', 'description' => 'Only these rows are deleted, as a JSON list of row keys. Empty leaves the filters to decide.', 'showInTaskPicker' => false],
+                ['key' => 'trash_selection', 'type' => 'text', RowReference::KEY => RowReference::Record, RecordKind::KEY => RecordKind::TrashRows, 'label' => 'Selected Trash Rows', 'description' => 'Only these rows are deleted, as a JSON list of row keys. Empty leaves the filters to decide.', 'showInTaskPicker' => false],
                 ['key' => 'run_time_limit_seconds', 'type' => 'number', 'label' => 'Time Limit Per Run', 'description' => 'The task stops after this long. 0 means no limit.', 'min' => 0, 'unit' => 'seconds', 'zero_label' => MasterOptions::UNLIMITED_LABEL],
             ],
             [

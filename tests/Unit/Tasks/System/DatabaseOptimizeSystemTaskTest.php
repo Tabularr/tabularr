@@ -89,6 +89,45 @@ final class DatabaseOptimizeSystemTaskTest extends TestCase
         self::assertSame(NameMark::fromStars('*Optimize Databases* also deleted old cached rows, made the search indexes smaller, and refreshed the statistics that keep lists fast. 2 databases compacted.'), $outcome->terminalMessage());
     }
 
+    /**
+     * Each line that starts a step of long work is written at once, because the step calls nothing
+     * until it ends, and a line written within the cadence of the one before would wait until then.
+     * The integrity line is the run's first, which the worker writes at once already, and the
+     * statistics line ends the run.
+     */
+    public function testEachLineBeforeALongStepIsWrittenAtOnce(): void
+    {
+        $events = [];
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('emit')->willReturnCallback(static function (string $status, int $percent, string $message) use (&$events): void {
+            $events[] = $message;
+        });
+        $reporter->method('writeNextLine')->willReturnCallback(static function () use (&$events): void {
+            $events[] = 'write the next line at once';
+        });
+
+        self::assertTrue($this->createTask()->execute($this->createContext(), $reporter)->isSuccess());
+
+        self::assertSame([
+            'Checking database integrity.',
+            'write the next line at once',
+            NameMark::fromStars('Starting *Optimize Databases* (prune + vacuum).'),
+            'write the next line at once',
+            'Optimized mkvmerge metadata cache.',
+            'write the next line at once',
+            'Optimized Task run history.',
+            'write the next line at once',
+            'Deleted unlinked provider lookup rows.',
+            'write the next line at once',
+            'Compacted search indexes.',
+            'write the next line at once',
+            'Vacuumed Main library database.',
+            'write the next line at once',
+            'Vacuumed Runtime database (runtime.db).',
+            'Refreshed query planner statistics.',
+        ], $events);
+    }
+
     public function testAFailedLookupSweepIsNamedAndTheVacuumsStillRun(): void
     {
         $sweep = $this->createMock(MetadataProviderLookupSweep::class);

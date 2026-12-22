@@ -123,6 +123,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         }
 
         $steps->done();
+        $reporter->writeNextLine();
         $reporter->emit('running', 5, NameMark::fromStars('Starting *Optimize Databases* (prune + vacuum).'), null, 'info');
 
         // Five steps beyond the cache and history prunes: the sweep of the provider lookup
@@ -149,6 +150,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
 
             $completed++;
             $percent = (int) (($completed / $total) * 90);
+            $reporter->writeNextLine();
             $reporter->emit('running', min(90, $percent), 'Optimized ' . $cache['label'] . '.', null, 'info');
         }
 
@@ -168,6 +170,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         self::endStep($steps, $sweepResult);
 
         $completed++;
+        $reporter->writeNextLine();
         $reporter->emit('running', min(90, (int) (($completed / $total) * 90)), 'Deleted unlinked provider lookup rows.', null, 'info');
 
         // Compact the FTS search indexes before the vacuums. Their dead pages are not on
@@ -187,6 +190,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
         self::endStep($steps, $compactResult);
 
         $completed++;
+        $reporter->writeNextLine();
         $reporter->emit('running', min(90, (int) (($completed / $total) * 90)), 'Compacted search indexes.', null, 'info');
 
         // VACUUM the main library database and the attached runtime.db. Each entry pairs a
@@ -216,6 +220,7 @@ class DatabaseOptimizeSystemTask implements ExecutableTask
 
             $completed++;
             $percent = (int) (($completed / $total) * 90);
+            $reporter->writeNextLine();
             $reporter->emit('running', min(95, $percent), 'Vacuumed ' . $vacuum['label'] . '.', null, 'info');
         }
 

@@ -2,17 +2,17 @@
     "product": "themoviedb",
     "case": "changes-series",
     "product_version": "3",
-    "recorded_at": "2026-11-14T03:31:23+00:00",
+    "recorded_at": "2026-12-22T10:08:19+00:00",
     "why": "Page one of a day of series changes: 100 ids a page, with total_pages for the rest.",
     "trimmed": {
         "/results": 100
     },
     "request": {
         "method": "GET",
-        "url": "http://themoviedb.fixture/tv/changes?start_date=2026-11-13&end_date=2026-11-14&page=1",
+        "url": "http://themoviedb.fixture/tv/changes?start_date=2026-12-21&end_date=2026-12-21&page=1",
         "query": {
-            "start_date": "2026-11-13",
-            "end_date": "2026-11-14",
+            "start_date": "2026-12-21",
+            "end_date": "2026-12-21",
             "page": "1"
         }
     },
@@ -21,29 +21,29 @@
         "truncated": false,
         "headers": {
             "content-type": "application/json;charset=utf-8",
-            "date": "Sat, 14 Nov 2026 03:31:10 GMT"
+            "date": "Tue, 22 Dec 2026 06:13:01 GMT"
         },
         "body": {
             "results": [
                 {
-                    "id": 324512,
+                    "id": 19538,
                     "adult": false,
                     "softcore": false
                 },
                 {
-                    "id": 301736,
+                    "id": 346239,
                     "adult": false,
                     "softcore": false
                 },
                 {
-                    "id": 341934,
+                    "id": 46669,
                     "adult": false,
                     "softcore": false
                 }
             ],
             "page": 1,
-            "total_pages": 19,
-            "total_results": 1876
+            "total_pages": 20,
+            "total_results": 1991
         }
     }
 }

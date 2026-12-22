@@ -118,6 +118,7 @@ class ConnectionDataClearSystemTask implements ExecutableTask
     /** @return Result<int> the titles merged */
     private function merge(TaskProgressReporter $reporter): Result
     {
+        $reporter->writeNextLine();
         $reporter->emit('running', self::DELETE_PERCENT, 'Merging the titles that lost a source.', null, 'info');
 
         return $this->owedMerges->repay(static function (int $titles) use ($reporter): bool {

@@ -13,7 +13,8 @@ use App\MetadataProvider\EpisodeOrders\EpisodeOrderMembers;
  *
  * A file gets a line where the episode map is sure of its one episode, the order lists that
  * episode, and the file's name says another number. A line never puts a file on a number another
- * file keeps, because Plex takes two files at one number for two versions of one episode.
+ * file keeps, because Plex takes two files at one number for two versions of one episode. A
+ * release's sample beside a file of its episode that a media manager lists is left out.
  */
 final class PlexmatchPlanner
 {
@@ -23,6 +24,7 @@ final class PlexmatchPlanner
      */
     public static function plan(array $files, array $matches, EpisodeOrderMembers $order): PlexmatchPlan
     {
+        $files = self::withoutSamples($files);
         $numbers = self::numbers($order);
         $doubles = 0;
         $unsure = 0;
@@ -67,6 +69,7 @@ final class PlexmatchPlanner
      */
     public static function shownWrong(array $files, array $places): PlexmatchPlan
     {
+        $files = self::withoutSamples($files);
         $wanted = [];
         $kept = [];
         $own = [];
@@ -91,6 +94,27 @@ final class PlexmatchPlanner
         usort($lines, static fn(PlexmatchLine $a, PlexmatchLine $b): int => strnatcmp($a->path, $b->path));
 
         return new PlexmatchPlan($lines, array_map(static fn(PlexmatchSourceFile $file): string => $file->path, $files), count($files) - count($wanted) - $unsure - $doubles - $notListed, $doubles, $unsure, count($wanted) - count($lines), $own, shownWrong: true, notListed: $notListed);
+    }
+
+    /**
+     * The files without a release's sample that no media manager lists where a media manager lists
+     * another file of the same episodes, because the library keeps such a sample as a second video of
+     * its episode, which Remove Release Leftover Files cleans up, and it is no video of the episode to
+     * Plex's order: the episode keeps its line and the sample gets none.
+     *
+     * @param list<PlexmatchSourceFile> $files
+     * @return list<PlexmatchSourceFile>
+     */
+    private static function withoutSamples(array $files): array
+    {
+        $listed = [];
+        foreach ($files as $file) {
+            if ($file->listed) {
+                $listed[implode(',', $file->entryIds)] = true;
+            }
+        }
+
+        return array_values(array_filter($files, static fn(PlexmatchSourceFile $file): bool => !$file->sample || $file->listed || !isset($listed[implode(',', $file->entryIds)])));
     }
 
     /** A name with a control character cannot stand on one line of the file. */

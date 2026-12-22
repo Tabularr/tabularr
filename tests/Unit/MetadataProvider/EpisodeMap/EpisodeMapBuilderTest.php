@@ -31,8 +31,8 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
 
     private const array NAMES = ['', 'The Amber Gate', 'Salt and Copper', 'A Quiet Harbor', 'The Winter Orchard', 'Paper Lanterns', 'Landfall'];
 
-    /** The key of the map of the series in {@see setUp()} with TMDB's one season, as the builder wrote it before copies counted. */
-    private const string PLAIN_KEY = '2e92fc0fef4d162ec522e7458b935489';
+    /** The key of the map of the series in {@see setUp()} with TMDB's one season, which holds no copy. */
+    private const string PLAIN_KEY = '78a5b693cc2a7529088d6b44e03a382b';
 
     protected function setUp(): void
     {
@@ -593,6 +593,30 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         $this->exec('UPDATE media_files SET deleted_at = \'' . self::NOW . '\' WHERE id = 1103');
         self::assertGreaterThan(0, $this->rebuild());
         self::assertSame(['sure', 'sure'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']], 'Once the copy is gone, the episode is sure again.');
+    }
+
+    /**
+     * 904 1 A-RELEASE-SAMPLE-COSTS-ITS-EPISODE-ITS-PLEXMATCH-LINE: a release sample beside an
+     * episode's file, `Season 02/Naruto.Shippuden.S02E01.sample.mkv` on lab guest 1688, which no media
+     * manager lists, is no copy of the episode when a media manager lists the episode's own file, so
+     * the episode stays sure. Where no media manager lists the episode's file, the sample is a copy
+     * as any other video of the episode.
+     */
+    public function testAReleaseSampleBesideAListedFileIsNoCopyOfItsEpisode(): void
+    {
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->listInSonarr([103]);
+        $this->merge();
+        self::assertSame(['sure', 'sure'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']]);
+
+        $this->copy(1103, 103, 'Some.Show.S01E03.sample.mkv');
+        $this->rebuild();
+        self::assertSame(['sure', 'sure'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']], 'The sample is no copy of an episode whose file Sonarr lists.');
+
+        $this->exec('DELETE FROM mediamanager_files WHERE media_file_id = 103');
+        $this->rebuild();
+        self::assertSame(['review', 'review'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']], 'Where no media manager lists the file, the sample is a copy as before.');
     }
 
     /**
