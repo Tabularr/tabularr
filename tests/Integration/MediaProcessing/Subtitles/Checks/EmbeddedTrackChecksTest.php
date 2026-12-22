@@ -271,7 +271,7 @@ final class EmbeddedTrackChecksTest extends TestCase
         self::assertSame([], $this->liveRows());
     }
 
-    /** The owner's split of 2026-12-22: a cut lists no track the page never held. */
+    /** A cut lists no track the page never held, as after a split while the switch is off. */
     public function testWhileEmbeddedSubtitlesAreNotListedACutListsNoTrack(): void
     {
         $this->listEmbedded = false;
