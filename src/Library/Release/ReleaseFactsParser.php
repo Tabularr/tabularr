@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Release;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 
 /** Parses typed release facts from a filename. */
@@ -130,7 +131,7 @@ final class ReleaseFactsParser
         array $streamingServices = SettingsRegistry::RELEASE_STREAMING_SERVICES,
         ?int $pictureResolution = null,
     ): ReleaseFacts {
-        if (FileTypeService::isPrimaryAudioExtension(pathinfo($filename, PATHINFO_EXTENSION))) {
+        if (FileTypeService::isPrimaryAudioExtension(FileExtension::of($filename))) {
             return ReleaseFacts::empty();
         }
         $stem = pathinfo(basename($filename), PATHINFO_FILENAME);

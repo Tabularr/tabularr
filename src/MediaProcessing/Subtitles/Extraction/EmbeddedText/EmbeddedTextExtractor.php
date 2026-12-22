@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Extraction\EmbeddedText;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FolderListing;
 use App\Core\Files\PageReadEnd;
 use App\Core\Files\PageReads;
-use App\Core\Files\TrashDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -96,7 +96,7 @@ class EmbeddedTextExtractor
      */
     public function extract(string $videoPath, string $outputDirectory): Result
     {
-        $isMatroska = TrashDirectoryNames::extensionOf($videoPath) === 'mkv';
+        $isMatroska = strtolower(FileExtension::of($videoPath)) === 'mkv';
         $shift = $isMatroska ? $this->sourceProbe->read($videoPath)->shift() : 0.0;
         $planned = $isMatroska ? $this->planMatroska($videoPath, $shift) : $this->planOther($videoPath);
         if ($planned->isFailure()) {

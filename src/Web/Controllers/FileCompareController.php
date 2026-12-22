@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -272,7 +272,7 @@ final class FileCompareController
 
         $outputs = [];
         $sides = [];
-        $files = array_filter($row->files, static fn($file): bool => $file->role->holdsTemp() && MediaInfoVersionReader::reads(TempDirectoryNames::extensionOf($file->tempPath)));
+        $files = array_filter($row->files, static fn($file): bool => $file->role->holdsTemp() && MediaInfoVersionReader::reads(FileExtension::of($file->tempPath)));
         $part = 0;
         foreach ($files as $index => $file) {
             $part++;
@@ -333,7 +333,7 @@ final class FileCompareController
         } elseif ($texts === null) {
             $compare['error'] = 'The subtitle could not be compared.';
         } else {
-            $diff = $this->subtitleCompare->compareTexts($texts['original'], $texts['output'], pathinfo($row->sourcePath, PATHINFO_EXTENSION))->log($this->resultHandler, __METHOD__);
+            $diff = $this->subtitleCompare->compareTexts($texts['original'], $texts['output'], FileExtension::of($row->sourcePath))->log($this->resultHandler, __METHOD__);
             if ($diff->isSuccess()) {
                 $compare['diff'] = $diff->getValue();
             } else {

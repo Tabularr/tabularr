@@ -6,6 +6,7 @@ namespace App\Web\Services\TrackEditor;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Models\Result;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -83,7 +84,7 @@ final class TrackEditorPresenter
             if ($file === null || $file->deletedAt !== null || $file->filePath === '') {
                 continue;
             }
-            $container = strtolower((string) pathinfo($file->filePath, PATHINFO_EXTENSION));
+            $container = strtolower(FileExtension::of($file->filePath));
             $base = [
                 'mediaFileId' => $fileId,
                 'path'        => $file->filePath,

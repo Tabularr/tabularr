@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
@@ -554,7 +555,7 @@ class JoinVideoParts extends AbstractBatchProcessor
      */
     private function joinedSubtitle(array $texts, JoinedParts $joined, string $suffix, string $firstPart): Result
     {
-        $extension = pathinfo($suffix, PATHINFO_EXTENSION);
+        $extension = FileExtension::of($suffix);
         $text = $this->subtitleJoiner->join($texts, $joined->starts, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
         if ($text->isSuccess() && $joined->kept !== []) {
             $text = $this->subtitleJoiner->trimmed($text->getValue(), $joined->kept, $extension, basename($firstPart) . $suffix)->log($this->resultHandler, __METHOD__);
@@ -584,7 +585,7 @@ class JoinVideoParts extends AbstractBatchProcessor
      */
     private function subtitleProblem(array $texts, array $starts, string $suffix): ?PartSubtitleProblem
     {
-        $tried = $this->subtitleJoiner->join($texts, $starts, pathinfo($suffix, PATHINFO_EXTENSION), 'part' . $suffix);
+        $tried = $this->subtitleJoiner->join($texts, $starts, FileExtension::of($suffix), 'part' . $suffix);
         $problem = $tried->isFailure() ? $tried->getFailureReason() : null;
 
         return $problem instanceof PartSubtitleProblem ? $problem : null;

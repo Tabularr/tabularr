@@ -136,7 +136,7 @@ class OutputTempPathProvider
 
         // The output is of the kind of the file it is written as, which is the name's own unless
         // a conversion gives it another extension, as a subtitle file read from a video is.
-        $output = OutputRoom::outputOf($sourcePath, $extension ?? TempDirectoryNames::extensionOf($namePath));
+        $output = OutputRoom::outputOf($sourcePath, $extension ?? FileExtension::of($namePath));
         $spaceResult = $this->checkFreeSpace($root, $output, $sizedBy ?? [$sourcePath], $outputBytes);
         if ($spaceResult->isFailure()) {
             return $spaceResult;
@@ -221,7 +221,7 @@ class OutputTempPathProvider
     public function heldPathFor(string $tempPath, string $sourcePath): string
     {
         $path = dirname($tempPath) . DIRECTORY_SEPARATOR
-            . $this->nameFor(dirname($tempPath), $sourcePath, TempDirectoryNames::extensionOf($tempPath));
+            . $this->nameFor(dirname($tempPath), $sourcePath, FileExtension::of($tempPath));
         $this->registry->remember($path, $sourcePath)->log($this->resultHandler, __METHOD__);
 
         return $path;
@@ -342,7 +342,7 @@ class OutputTempPathProvider
     {
         // A waiting copy that a run edits is named for its format before its waiting ending.
         $stem = pathinfo(TempDirectoryNames::withoutWaitingEnding($sourcePath), PATHINFO_FILENAME);
-        $ext = ltrim($extension ?? TempDirectoryNames::extensionOf($sourcePath), '.');
+        $ext = ltrim($extension ?? FileExtension::of($sourcePath), '.');
 
         do {
             $suffix = $this->drawSegment();

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -127,7 +127,7 @@ final readonly class SubtitleTrackEditPlanner
             return Result::invalidMetadataFailure('The stored MediaInfo of this video is unavailable.')->withCategory(LogChannel::SUBTITLE_APPLY);
         }
 
-        return $this->snapshots->fromMediaInfo($record->getValue(), $videoId, $path, strtolower(TempDirectoryNames::extensionOf($path)))
+        return $this->snapshots->fromMediaInfo($record->getValue(), $videoId, $path, strtolower(FileExtension::of($path)))
             ->log($this->resultHandler, __METHOD__);
     }
 
@@ -141,7 +141,7 @@ final readonly class SubtitleTrackEditPlanner
             [
                 'media_file_id' => $videoId,
                 'path' => $path,
-                'container' => strtolower(TempDirectoryNames::extensionOf($path)),
+                'container' => strtolower(FileExtension::of($path)),
                 'tracks' => $tracks,
                 'source' => array_map(static fn(TrackSourceRef $track): array => $track->toArray(), $snapshot->sourceRefs()),
             ],

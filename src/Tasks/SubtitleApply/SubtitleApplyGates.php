@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\SubtitleApply;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ListWords;
 use App\Core\Utils\NameMark;
@@ -121,7 +121,7 @@ final readonly class SubtitleApplyGates
                 return 'Choose SRT or ASS as the output subtitle format.';
             }
             if ($source->isExternal()) {
-                $input = strtolower(TempDirectoryNames::extensionOf($source->path));
+                $input = strtolower(FileExtension::of($source->path));
                 if (!in_array($targetFormat, SubtitleFormat::fromExtension($input)->convertsTo(), true)) {
                     return match (true) {
                         $input === $target => 'The file is already ' . strtoupper($target) . '.',
@@ -146,7 +146,7 @@ final readonly class SubtitleApplyGates
 
         if ($source->isExternal()) {
             $extensions = $this->includedExtensions($definition, $options);
-            $extension = strtolower(TempDirectoryNames::extensionOf($source->path));
+            $extension = strtolower(FileExtension::of($source->path));
             if ($extensions !== [] && !in_array($extension, $extensions, true)) {
                 return $definition->getLabel() . ' works on ' . self::extensionList($extensions) . ' files.';
             }
@@ -210,7 +210,7 @@ final readonly class SubtitleApplyGates
             return null;
         }
         $containers = $this->includedExtensions($definition, $options);
-        $container = strtolower(TempDirectoryNames::extensionOf($source->path));
+        $container = strtolower(FileExtension::of($source->path));
 
         return $containers === [] || in_array($container, $containers, true) ? null : self::TRACK_EDIT_CONTAINER;
     }
@@ -240,7 +240,7 @@ final readonly class SubtitleApplyGates
     {
         return match (true) {
             $source->isExternal() => self::EXTRACT_EXTERNAL,
-            strtolower(TempDirectoryNames::extensionOf($source->path)) !== 'mkv' => self::EXTRACT_CONTAINER,
+            strtolower(FileExtension::of($source->path)) !== 'mkv' => self::EXTRACT_CONTAINER,
             !$source->format->canExtract() => self::EXTRACT_FORMAT,
             default => null,
         };
@@ -257,7 +257,7 @@ final readonly class SubtitleApplyGates
         if (!$source->isExternal()) {
             return self::EMBED_EMBEDDED;
         }
-        $extension = strtolower(TempDirectoryNames::extensionOf($source->path));
+        $extension = strtolower(FileExtension::of($source->path));
         if (!in_array($extension, EmbedSubtitles::embeddableExtensions(), true)) {
             return $definition->getLabel() . ' works on ' . self::extensionList(EmbedSubtitles::embeddableExtensions()) . ' files.';
         }
@@ -266,7 +266,7 @@ final readonly class SubtitleApplyGates
             EmbedSubtitles::DEFAULT_CONVERT_TO_MKV,
         );
         $containers = $this->includedExtensions($definition, $options);
-        $container = strtolower(TempDirectoryNames::extensionOf($videoPath));
+        $container = strtolower(FileExtension::of($videoPath));
         // The run takes every video a conversion makes an MKV of, so the extensions narrow the rest.
         if ($containers !== [] && !in_array($container, $containers, true) && !TrackEditConversion::isConvertible($videoPath)) {
             return $definition->getLabel() . ' works on ' . self::extensionList($containers) . ' videos.';

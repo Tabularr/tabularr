@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\TrashDirectoryNames;
 use App\Core\Files\WritePolicy;
 use App\Core\Utils\ByteFormatter;
@@ -255,7 +256,7 @@ $removalLabels = [
                             <span class="trash-file-dir"<?= ValueTitle::attribute($directoryLabel) ?> dir="ltr"><?= ViewEscape::shownPath($directoryLabel) ?></span>
                         <?php endif; ?>
                     </td>
-                    <td class="data-table__fit" data-trash-column="extension" data-label="Ext" hidden><?= ViewEscape::escape(TrashDirectoryNames::extensionOf($entry->filename)) ?></td>
+                    <td class="data-table__fit" data-trash-column="extension" data-label="Ext" hidden><?= ViewEscape::escape(strtolower(FileExtension::of($entry->filename))) ?></td>
                     <td class="data-table__num" data-trash-column="size" data-label="Size"><?= ViewEscape::escape($sizeLabel) ?></td>
                     <td class="data-table__fit data-table__muted" data-label="Trashed">
                         <span class="data-table__line"><?= $trashedHtml ?></span>
@@ -321,7 +322,7 @@ $removalLabels = [
                             // preview the modal can open, and draw the glyph that matches how
                             // it will open it. A purged file has no row for the version route
                             // to read.
-                            $extension = TrashDirectoryNames::extensionOf($entry->filename);
+                            $extension = strtolower(FileExtension::of($entry->filename));
                             $previewable = PreviewableMedia::isPreviewable($extension) && ($isCopy || !$entry->purged);
                             $playable = PreviewableMedia::isPlayable($extension);
                             ?>

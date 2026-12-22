@@ -6,6 +6,7 @@ namespace App\Tasks\Batch\Processors;
 
 use App\Config\Cli\RunOptions;
 use App\Config\Registry\LibraryRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\WritePolicy;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\PathNormalizer;
@@ -126,7 +127,7 @@ class MovedFileFollower
             return null;
         }
 
-        return strtolower(pathinfo($from, PATHINFO_EXTENSION)) === strtolower(pathinfo($path, PATHINFO_EXTENSION))
+        return strtolower(FileExtension::of($from)) === strtolower(FileExtension::of($path))
             ? FileReport::REASON_NOW_FILTERED
             : FileReport::REASON_OTHER_KIND;
     }

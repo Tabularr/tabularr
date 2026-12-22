@@ -53,7 +53,7 @@ class Mp4TrackLanguages
         if ($mov) {
             $lost = $this->lostLanguage($command, $streams->getValue(), $outputs);
             if ($lost !== null) {
-                return Result::invalidArgumentFailure(MovLanguageRefusal::sentence($lost), LogLevel::Info, MovLanguageRefusal::NotHeld);
+                return self::refusal($lost);
             }
         }
         $languages = [];
@@ -121,7 +121,48 @@ class Mp4TrackLanguages
         $copy = $built->withoutArguments()->withAll([...array_slice($argv, 1, -1), ...$chapters, $argv[count($argv) - 1]]);
         $lost = $this->lostLanguage($copy, $streams->getValue(), FfmpegStreamMap::outputs($copy, $streams->getValue()));
 
-        return $lost === null ? Result::success() : Result::invalidArgumentFailure(MovLanguageRefusal::sentence($lost), LogLevel::Info, MovLanguageRefusal::NotHeld);
+        return $lost === null ? Result::success() : self::refusal($lost);
+    }
+
+    /**
+     * The refusal {@see prepare()} gives a copy into a MOV, for a writer that knows the language of
+     * each track it writes without reading the source again, such as the subtitle track rewrite from
+     * the tracks it planned. A track with no language, or with `und`, loses nothing, and a copy into
+     * another container is refused nothing.
+     *
+     * @param list<string> $languages The language of each track the copy writes.
+     * @return Result<null>
+     */
+    public function checkTheLanguages(string $outputContainer, array $languages): Result
+    {
+        if (!VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $outputContainer)) {
+            return Result::success();
+        }
+        foreach ($languages as $language) {
+            $lost = $this->unheld($language);
+            if ($lost !== null) {
+                return self::refusal($lost);
+            }
+        }
+
+        return Result::success();
+    }
+
+    /**
+     * The refusal of a copy into a MOV that would lose `$lost`, a language named as
+     * {@see MovTrackLimits::unheld()} names it, at Info, because the file is skipped on purpose.
+     *
+     * @return Result<never>
+     */
+    private static function refusal(string $lost): Result
+    {
+        return Result::invalidArgumentFailure(MovLanguageRefusal::sentence($lost), LogLevel::Info, MovLanguageRefusal::NotHeld);
+    }
+
+    /** The language as "the language Zulu" or "the language code \"fil\"" when QuickTime's table does not hold it, or null. */
+    private function unheld(string $language): ?string
+    {
+        return MovTrackLimits::unheld('mov', [['kind' => 'audio', 'language' => $language]], $this->languages);
     }
 
     /**
@@ -152,7 +193,7 @@ class Mp4TrackLanguages
             if ($index === null || isset($set[$output])) {
                 continue;
             }
-            $lost = MovTrackLimits::unheld('mov', [['kind' => 'audio', 'language' => $byIndex[$index] ?? '']], $this->languages);
+            $lost = $this->unheld($byIndex[$index] ?? '');
             if ($lost !== null) {
                 return $lost;
             }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\ProducedFile;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -61,7 +62,7 @@ class SplitPartWriter
      */
     public function read(string $path, float $durationSeconds): Result
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
         $streams = $this->ffprobe->streamData($path, true)->log($this->resultHandler, __METHOD__);
         if ($streams->isFailure()) {
             return Result::commandFailure('The tracks could not be read')->withCause($streams);
@@ -118,7 +119,7 @@ class SplitPartWriter
      */
     public function checkInADryRun(string $path): Result
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
 
         return $this->streamCopy->checkBeforeTheCopy($path, $extension, function (array $streams) use ($path, $extension): Result {
             $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)->with('-i', $path, '-map', '0');
@@ -138,7 +139,7 @@ class SplitPartWriter
      */
     public function prepareCut(CommandLine $command, SplitSource $source): Result
     {
-        $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($source->path));
         $arguments = [];
         foreach ($source->covers as $cover) {
             array_push($arguments, '-map', '-0:' . $cover['index']);
@@ -178,7 +179,7 @@ class SplitPartWriter
      */
     public function writePart(SplitSource $source, string $partPath, string $outputPath, float $start, float $end): Result
     {
-        $extension = strtolower(pathinfo($source->path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($source->path));
         $list = $this->scratchPath('split-chapters', 'txt');
         if (@file_put_contents(WindowsLongPath::forPhp($list), self::chapterList($source->chaptersBetween($start, $end))) === false) {
             return Result::fileSystemFailure('Could not write the chapter list: ' . $list);
@@ -302,7 +303,7 @@ class SplitPartWriter
     /** The extension of a picture's name, when it is one, because a name of the file's own can hold any character. */
     private static function pictureExtension(string $name): string
     {
-        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($name));
 
         return in_array($extension, array_column(self::PICTURE_TYPES, 1), true) ? $extension : 'img';
     }

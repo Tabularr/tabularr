@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaInfo\Parsing;
 
+use App\Core\Files\FileExtension;
 use App\Core\Process\WindowsLongPath;
 use App\MediaInfo\MediaInfoDerivation;
 use App\MediaInfo\Models\MediaInfoAudio;
@@ -110,7 +111,7 @@ final class OptimFrogReader
             sourceSize      : $sourceSize,
             mediainfoVersion: self::READ_BY,
             audioCount      : 1,
-            fileExtension   : strtolower(pathinfo($path, PATHINFO_EXTENSION)),
+            fileExtension   : strtolower(FileExtension::of($path)),
             format          : self::FORMAT,
             fileSize        : $sourceSize,
             duration        : $duration,

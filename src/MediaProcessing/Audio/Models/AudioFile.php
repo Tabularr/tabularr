@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Audio\Models;
 
+use App\Core\Files\FileExtension;
+
 class AudioFile
 {
     private bool $modified = false;
@@ -39,6 +41,6 @@ class AudioFile
 
     public function getExtension(): string
     {
-        return pathinfo($this->realPath, PATHINFO_EXTENSION);
+        return FileExtension::of($this->realPath);
     }
 }

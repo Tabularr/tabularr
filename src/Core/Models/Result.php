@@ -64,7 +64,9 @@ final class Result
      * Attaches the Result this one was translated from at a boundary.
      *
      * ResultHandler appends the cause chain to the logged line and marks each cause handled,
-     * so the lineage lands in one correlated log entry.
+     * so the lineage lands in one correlated log entry. A failure whose cause chain holds a
+     * {@see SkipReason} is a file skipped on purpose, so it is logged at Info when its own level
+     * is higher, and a failure for any other reason keeps its level.
      *
      * @param self<mixed> $cause
      * @return $this
@@ -72,7 +74,23 @@ final class Result
     public function withCause(self $cause): self
     {
         $this->cause = $cause;
+        if ($this->isFailure() && in_array($this->logLevel, [LogLevel::Notice, LogLevel::Warning, LogLevel::Error], true) && self::skipsOnPurpose($cause)) {
+            $this->logLevel = LogLevel::Info;
+        }
+
         return $this;
+    }
+
+    /** @param self<mixed> $result */
+    private static function skipsOnPurpose(self $result): bool
+    {
+        for ($at = $result; $at !== null; $at = $at->cause) {
+            if ($at->isFailure() && $at->failureReason instanceof SkipReason) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return self<mixed>|null */

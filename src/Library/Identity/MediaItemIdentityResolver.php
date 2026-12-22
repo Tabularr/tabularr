@@ -7,6 +7,7 @@ namespace App\Library\Identity;
 use App\Config\Cli\RunEnvironment;
 use App\Config\Model\MediaKind;
 use App\Config\Model\MediaKindGrain;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderCase;
 use App\Core\Logging\LogCategory;
@@ -502,7 +503,7 @@ class MediaItemIdentityResolver
     public function takesAnotherPlace(int $mediaItemId, string $oldPath, string $newPath): Result
     {
         return $this->mediaTypeClassifier->getMediaKind($newPath) === MediaKind::Movie
-            ? Result::successWithBool($this->carriesMedia(pathinfo($newPath, PATHINFO_EXTENSION)), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
+            ? Result::successWithBool($this->carriesMedia(FileExtension::of($newPath)), '', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class))
             : $this->takesOtherEpisodes($mediaItemId, $oldPath, $newPath);
     }
 
@@ -533,7 +534,7 @@ class MediaItemIdentityResolver
     {
         $none = Result::success('', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         $kind = $this->mediaTypeClassifier->getMediaKind($filePath);
-        if ($mediaItemId < 1 || $kind !== MediaKind::Series || !FileTypeService::isPrimaryMediaExtension(pathinfo($filePath, PATHINFO_EXTENSION))) {
+        if ($mediaItemId < 1 || $kind !== MediaKind::Series || !FileTypeService::isPrimaryMediaExtension(FileExtension::of($filePath))) {
             return $none;
         }
         $held = $this->mediaIdentityRepository->findEntryIdsForItem($mediaItemId);
@@ -730,7 +731,7 @@ class MediaItemIdentityResolver
     private function itemOfItsPlacedVideo(int $titleId, string $filePath, ?MediaKind $mediaKind, ?int $volumeNumber, array $entryNumbers): ?int
     {
         $lyrics = $mediaKind === MediaKind::Music
-            && FileTypeService::getCategory(pathinfo($filePath, PATHINFO_EXTENSION)) === FileTypeService::CATEGORY_SUBTITLE;
+            && FileTypeService::getCategory(FileExtension::of($filePath)) === FileTypeService::CATEGORY_SUBTITLE;
         // A path with no kind, as a work folder or an Other path, pairs a side file with its video by
         // its name alone, because no number in a name means an episode there.
         if ($filePath === '' || ($mediaKind === MediaKind::Music && !$lyrics)) {
@@ -818,7 +819,7 @@ class MediaItemIdentityResolver
      */
     public function placeSideFile(int $titleId, int $fileId, int $lineId, string $filePath, string $titlePath, string $now): Result
     {
-        $extension = pathinfo($filePath, PATHINFO_EXTENSION);
+        $extension = FileExtension::of($filePath);
         if ($titleId < 1 || $this->carriesMedia($extension)) {
             return Result::successWithNullableInt(null);
         }

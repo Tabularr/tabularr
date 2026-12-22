@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Controllers;
 
-use App\Core\Files\TempDirectoryNames;
-use App\Core\Files\TrashDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -85,7 +84,7 @@ final class FileServeController
         }
 
         // The locator answers the output's real path, so a link swapped in since is refused.
-        $response = $this->playedFile->serve($request, $path, MimeTypes::forExtension(strtolower((string) TempDirectoryNames::extensionOf($path))));
+        $response = $this->playedFile->serve($request, $path, MimeTypes::forExtension(strtolower((string) FileExtension::of($path))));
         if ($request->isMethod('HEAD')) {
             return new Response('', $response->getStatusCode(), $response->getHeaders());
         }
@@ -127,7 +126,7 @@ final class FileServeController
         }
         $filePath = $located;
 
-        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) TempDirectoryNames::extensionOf($filePath), '.'));
+        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) FileExtension::of($filePath), '.'));
         $contentType = MimeTypes::forExtension($ext);
         $isVideo = str_starts_with($contentType, 'video/');
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';
@@ -205,7 +204,7 @@ final class FileServeController
             return $located;
         }
 
-        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : TrashDirectoryNames::extensionOf($located), '.'));
+        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : strtolower(FileExtension::of($located)), '.'));
         $contentType = MimeTypes::forExtension($ext);
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';
         $previewLimit = $isText && $ext !== 'ass' ? 524288 : 0;
@@ -247,7 +246,7 @@ final class FileServeController
 
         // The type comes from the name without its `.trashed` suffix, so a cleaned subtitle
         // is served as text with the preview limit rather than as an unknown binary.
-        $ext = TrashDirectoryNames::extensionOf($path);
+        $ext = strtolower(FileExtension::of($path));
         $contentType = MimeTypes::forExtension($ext);
         $isText = str_starts_with($contentType, 'text/') || $contentType === 'application/json';
         $previewLimit = $isText && $ext !== 'ass' ? 524288 : 0;

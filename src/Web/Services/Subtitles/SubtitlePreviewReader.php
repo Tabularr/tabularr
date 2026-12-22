@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services\Subtitles;
 
 use App\Config\SettingsRegistry;
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -74,7 +74,7 @@ final readonly class SubtitlePreviewReader
     {
         $source = $located->source;
         if ($source->isExternal()) {
-            $extension = strtolower(TempDirectoryNames::extensionOf($source->path));
+            $extension = strtolower(FileExtension::of($source->path));
             if ($extension !== 'sup' && !CueListLoader::canRead($extension)) {
                 return null;
             }
@@ -106,7 +106,7 @@ final readonly class SubtitlePreviewReader
 
     private function readExternal(SubtitleSource $source): SubtitlePreviewContent
     {
-        $extension = strtolower(TempDirectoryNames::extensionOf($source->path));
+        $extension = strtolower(FileExtension::of($source->path));
         $isPgs = $extension === 'sup';
         if (!$isPgs && !CueListLoader::canRead($extension)) {
             return SubtitlePreviewContent::unreadable(self::unreadableReason($source));

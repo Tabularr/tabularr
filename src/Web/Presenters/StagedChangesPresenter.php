@@ -6,8 +6,8 @@ namespace App\Web\Presenters;
 
 use App\Config\Config;
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
-use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\UnreachableRootGuard;
 use App\Core\Utils\ByteFormatter;
 use App\Core\Utils\DurationFormatter;
@@ -108,7 +108,7 @@ final class StagedChangesPresenter
     {
         $file = self::inPlaceFile($row);
 
-        return $file !== null && CueListLoader::canRead(pathinfo($file->finalPath !== '' ? $file->finalPath : $row->sourcePath, PATHINFO_EXTENSION));
+        return $file !== null && CueListLoader::canRead(FileExtension::of($file->finalPath !== '' ? $file->finalPath : $row->sourcePath));
     }
 
     /** The row's output that is written in its original's place, the first where a row holds more. */
@@ -213,7 +213,7 @@ final class StagedChangesPresenter
                 continue;
             }
             $name = basename($file->tempPath);
-            if (FileTypeService::getCategory(strtolower(TempDirectoryNames::extensionOf($name))) === FileTypeService::CATEGORY_SUBTITLE) {
+            if (FileTypeService::getCategory(strtolower(FileExtension::of($name))) === FileTypeService::CATEGORY_SUBTITLE) {
                 $names[] = $name;
             }
         }

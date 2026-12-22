@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Presenters;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Web\Services\IconProxyUrls;
 
 /**
@@ -17,7 +18,7 @@ final class FileIcon
     /** The icon of a file name, or of a name that ends in its extension, such as `.en.srt`. */
     public static function forFile(string $fileName): string
     {
-        $extension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($fileName));
 
         return self::html(SettingsRegistry::FILE_ICON_DEFAULT_MAP[$extension] ?? 'fa-file');
     }

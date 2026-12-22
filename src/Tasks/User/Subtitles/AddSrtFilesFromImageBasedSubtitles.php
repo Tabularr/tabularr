@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Database\SqlFragment;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
@@ -450,7 +451,7 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
         $planned = [];
         $notes = [];
         $taken = [];
-        $extension = strtolower(pathinfo($video, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($video));
         foreach ($pictures as $track) {
             $name = self::trackName($track);
             if (in_array($extension, self::PROGRAM_STREAMS, true) && SubtitleFormat::fromExtension($track->getExtension()) === SubtitleFormat::VobSub) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Core\Files;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FittedFileName;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
@@ -164,7 +165,7 @@ final class WaitingNamesAreUnreadTest extends TestCase
             $extension = pathinfo($name, PATHINFO_EXTENSION);
             self::assertMatchesRegularExpression('/\.[0-9a-f]{8}' . ($extension === '' ? '' : '\.' . preg_quote($extension, '/')) . '\.tabularr-part$/D', $waiting);
             if ($extension !== '') {
-                self::assertSame($extension, TempDirectoryNames::extensionOf($waiting));
+                self::assertSame($extension, FileExtension::of($waiting));
             }
             self::assertSame([$name], TempDirectoryNames::sourcesOfAppOutput($waiting, $names));
         }
@@ -242,7 +243,7 @@ final class WaitingNamesAreUnreadTest extends TestCase
         foreach (['_000.mkv', '_segments.csv', '.chapters.xml', '.cover0.jpg', '.track3.mkv'] as $addition) {
             $beside = TempDirectoryNames::besideWaiting($output, $addition);
             self::assertUnread($beside);
-            self::assertSame(strtolower(pathinfo($addition, PATHINFO_EXTENSION)), TempDirectoryNames::extensionOf($beside));
+            self::assertSame(strtolower(pathinfo($addition, PATHINFO_EXTENSION)), FileExtension::of($beside));
         }
     }
 

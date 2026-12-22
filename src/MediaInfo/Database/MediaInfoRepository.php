@@ -16,6 +16,7 @@ use App\Core\Database\SqliteStatement;
 use App\Core\Database\SqliteStatementRunner;
 use App\Core\Database\SqliteTransactionRunner;
 use App\Core\Database\SqlPlaceholderAllocator;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -1688,7 +1689,7 @@ class MediaInfoRepository
         $new = RowCast::string($row['new_path'] ?? null);
 
         return Result::successWithBool(
-            pathinfo($old, PATHINFO_EXTENSION) === pathinfo($new, PATHINFO_EXTENSION)
+            FileExtension::of($old) === FileExtension::of($new)
                 && !($read->readsTimedOut() && dirname($old) !== dirname($new)),
             '',
             LogLevel::Debug,

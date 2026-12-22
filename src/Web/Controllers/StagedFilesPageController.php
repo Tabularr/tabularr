@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\Config;
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\ReaderMessage;
@@ -105,7 +105,7 @@ class StagedFilesPageController
         $subtitleDiff = null;
         $subtitleError = '';
         if ($changes['subtitle'] !== null) {
-            $compared = $this->subtitleCompare->compareTexts($changes['subtitle']['original'], $changes['subtitle']['output'], pathinfo($row->sourcePath, PATHINFO_EXTENSION))
+            $compared = $this->subtitleCompare->compareTexts($changes['subtitle']['original'], $changes['subtitle']['output'], FileExtension::of($row->sourcePath))
                 ->log($this->resultHandler, __METHOD__);
             $subtitleDiff = $compared->isSuccess() ? $compared->getValue() : null;
             $subtitleError = $compared->isSuccess() ? '' : ReaderMessage::of($compared);
@@ -114,7 +114,7 @@ class StagedFilesPageController
         // A video or audio output opens the MediaInfo compare in full.
         $comparable = false;
         foreach ($row->files as $file) {
-            $comparable = $comparable || ($file->role->holdsTemp() && MediaInfoVersionReader::reads(TempDirectoryNames::extensionOf($file->tempPath)));
+            $comparable = $comparable || ($file->role->holdsTemp() && MediaInfoVersionReader::reads(FileExtension::of($file->tempPath)));
         }
 
         return Response::html($this->viewRenderer->render('partials/staged-changes.php', [

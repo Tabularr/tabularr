@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Restore;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\FileTypeService;
@@ -400,7 +401,7 @@ class FileRestoreService
             if ($subtitle === null || $subtitle->deletedAt === null || $subtitle->deletedReason !== $reason) {
                 continue;
             }
-            $isSubtitle = FileTypeService::getCategory(strtolower(pathinfo($subtitle->filename, PATHINFO_EXTENSION))) === FileTypeService::CATEGORY_SUBTITLE;
+            $isSubtitle = FileTypeService::getCategory(strtolower(FileExtension::of($subtitle->filename))) === FileTypeService::CATEGORY_SUBTITLE;
             $named = ($isSubtitle ? 'The subtitle file ' : 'The file ') . $subtitle->filename;
             if (file_exists(WindowsLongPath::forPhp($subtitle->filePath))) {
                 $left[] = $named . ' stays in the trash, because another file has its name now.';

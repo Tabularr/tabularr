@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Web\Services;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Files\WritePolicy;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -444,7 +445,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
                     continue;
                 }
                 $requests[$listing->id] = new SubtitleComparisonRequest($detail['contentKey'], $videoId, $stamp, $language, null, (int) $listing->trackNumber, $track->uniqueId);
-            } elseif (CueListLoader::canRead(pathinfo($listing->filePath, PATHINFO_EXTENSION))) {
+            } elseif (CueListLoader::canRead(FileExtension::of($listing->filePath))) {
                 $requests[$listing->id] = new SubtitleComparisonRequest($detail['contentKey'], $videoId, $stamp, $language, $listing->filePath);
             }
         }
@@ -755,7 +756,7 @@ readonly class NewSubtitleRows implements NewSubtitleReads
     private function languagesOfVobSub(NewSubtitleListing $listing, string $nameCode): array
     {
         $codes = array_map(strtolower(...), $listing->languages());
-        if ($listing->isTrack() || $codes === [$nameCode] || strtolower(pathinfo($listing->fileName, PATHINFO_EXTENSION)) !== 'idx') {
+        if ($listing->isTrack() || $codes === [$nameCode] || strtolower(FileExtension::of($listing->fileName)) !== 'idx') {
             return [];
         }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\Triggers;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileExtension;
 use App\Core\Utils\Cast;
 use App\Core\Utils\ResultHandler;
 use App\Library\Exclusions\ExtensionListParser;
@@ -36,7 +37,7 @@ class TriggerTargetFile
     /** The path the trigger's task runs on, `$subtitlePath` or `$mediaPath`. */
     public function choose(Trigger $trigger, string $subtitlePath, string $mediaPath): string
     {
-        $extension = strtolower(pathinfo($subtitlePath, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($subtitlePath));
         if ($extension === '') {
             return $mediaPath;
         }

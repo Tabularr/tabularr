@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Cleaning;
 
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogText;
 use App\Core\Models\Result;
 use App\Core\Models\ResultStatus;
@@ -52,7 +53,7 @@ final readonly class CleanPreview
     ): Result {
         // The reasons below name the saved strings too, as the clean they preview reads them.
         $options = $this->cleaner->withSavedStrings($options);
-        if (!SubtitleFormat::fromExtension(pathinfo($name, PATHINFO_EXTENSION))->canClean()) {
+        if (!SubtitleFormat::fromExtension(FileExtension::of($name))->canClean()) {
             return Result::invalidFileExtensionFailure('The subtitle must be an ' . SubtitleFormat::cleanableNames('or') . ' file.');
         }
         if (strlen($text) <= 4) {

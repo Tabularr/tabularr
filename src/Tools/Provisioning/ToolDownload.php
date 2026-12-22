@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tools\Provisioning;
 
+use App\Core\Files\FileExtension;
 use App\Core\Process\ExternalTool;
 
 /**
@@ -112,6 +113,6 @@ final readonly class ToolDownload
             }
         }
 
-        return pathinfo($path, PATHINFO_EXTENSION);
+        return FileExtension::of($path);
     }
 }

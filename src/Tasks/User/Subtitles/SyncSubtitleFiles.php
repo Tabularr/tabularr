@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Subtitles;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TransferOptions;
@@ -162,7 +163,7 @@ class SyncSubtitleFiles extends AbstractBatchProcessor
         if ($read->isFailure()) {
             return Result::fileSystemFailure('Could not read the subtitle')->withCause($read);
         }
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
         $weakMatch = null;
         if ($change === null) {
             $found = $this->speechChange($taskRunFile, $read->getValue(), $extension);

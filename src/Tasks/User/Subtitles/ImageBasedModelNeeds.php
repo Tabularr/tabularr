@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Subtitles;
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\LanguageMatcher;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
@@ -110,7 +111,7 @@ class ImageBasedModelNeeds
      */
     private function modelOf(string $path, string $format, string $language, array $chosen): ?OcrModel
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
         if (!\in_array($format, ['PGS', 'VobSub', 'DVB Subtitle'], true)
             || ($format === 'VobSub' && \in_array($extension, self::PROGRAM_STREAMS, true))
             || LanguageTagChecker::isUntagged($language)) {

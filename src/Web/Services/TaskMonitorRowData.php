@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
@@ -115,7 +115,7 @@ final class TaskMonitorRowData
                 'index' => $index,
                 'role'  => $role->value,
                 'name'  => $name,
-                'ext'   => strtolower((string) TempDirectoryNames::extensionOf($name)),
+                'ext'   => strtolower((string) FileExtension::of($name)),
                 'start' => is_numeric($output['start_seconds'] ?? null) ? (float) $output['start_seconds'] : 0.0,
             ];
         }

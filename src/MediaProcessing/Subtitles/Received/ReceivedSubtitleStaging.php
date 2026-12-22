@@ -7,6 +7,7 @@ namespace App\MediaProcessing\Subtitles\Received;
 use App\Config\AppDataRoot;
 use App\Config\SettingsRegistry;
 use App\Core\Files\ChunkReceipt;
+use App\Core\Files\FileExtension;
 use App\Core\Files\UploadStaging;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -30,7 +31,7 @@ final readonly class ReceivedSubtitleStaging
             || preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
             return Result::invalidArgumentFailure('The received subtitle has an invalid file name.', LogLevel::Notice);
         }
-        if (!in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), SubtitleFormat::textFileExtensions(), true)) {
+        if (!in_array(strtolower(FileExtension::of($name)), SubtitleFormat::textFileExtensions(), true)) {
             return Result::invalidArgumentFailure('Choose an SRT, ASS, SSA, or VTT subtitle.', LogLevel::Notice);
         }
         if ($size < 1 || $size > SettingsRegistry::SUBTITLE_RECEIVED_MAX_BYTES) {

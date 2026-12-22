@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\TrackEdit;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -512,7 +513,7 @@ final class TrackEditLaunchPlanner
             'record' => $record->getValue(),
             'media_file_id' => $mediaFileId,
             'path' => $path,
-            'container' => strtolower((string) pathinfo($path, PATHINFO_EXTENSION)),
+            'container' => strtolower(FileExtension::of($path)),
             'original_language' => $originalLanguage,
             'fast_read' => $fastRead,
         ]);

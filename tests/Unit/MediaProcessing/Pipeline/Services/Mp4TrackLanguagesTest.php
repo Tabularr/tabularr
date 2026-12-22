@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\LanguageUtils;
 use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -120,6 +122,27 @@ final class Mp4TrackLanguagesTest extends TestCase
         self::assertTrue($copy('-map', '0', '-map', '-0:a:1')->isSuccess(), 'A copy that leaves the track out loses nothing.');
         self::assertTrue($copy('-map', '0', '-metadata:s:2', 'language=eng')->isSuccess(), 'A copy that sets the track\'s language loses nothing.');
         self::assertTrue($languages->prepare(CommandLine::create('ffmpeg')->with('-i', '/media/a.mov', '-map', '0', 'out.mkv'), '/media/a.mov', 'mkv')->isSuccess(), 'An MKV holds every language.');
+    }
+
+    /**
+     * A writer that knows each track's language asks the same question of a MOV without a probe, and a
+     * track with no language or `und`, or a copy into another container, loses nothing.
+     */
+    public function testTheLanguagesOfAMovAreAskedWithoutAProbe(): void
+    {
+        $probe = $this->createMock(FfprobeClient::class);
+        $probe->expects($this->never())->method('streamData');
+        $languages = new Mp4TrackLanguages(new LanguageUtils(), $probe);
+
+        $refused = $languages->checkTheLanguages('MOV', ['und', 'eng', '', 'fil']);
+
+        self::assertTrue($refused->isFailure());
+        self::assertSame(MovLanguageRefusal::NotHeld, $refused->getFailureReason());
+        self::assertSame('A MOV file cannot hold the language code "fil". Convert this video to MKV first', $refused->getMessage());
+        self::assertSame(LogLevel::Info, $refused->getLogLevel());
+        self::assertTrue($languages->checkTheLanguages('mov', ['und', 'eng', 'ger', ''])->isSuccess());
+        self::assertTrue($languages->checkTheLanguages('mp4', ['fil'])->isSuccess());
+        self::assertTrue($languages->checkTheLanguages('mkv', ['fil'])->isSuccess());
     }
 
     public function testAProbeThatFailsStopsTheCopy(): void

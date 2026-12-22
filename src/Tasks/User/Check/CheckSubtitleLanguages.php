@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\User\Check;
 
 use App\Config\Config;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTransfer;
 use App\Core\Files\OutputRoom;
 use App\Core\Files\TransferOptions;
@@ -534,7 +535,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
         $this->checkedSubtitles[$key] = ['read' => false, 'leftOut' => false, 'flaggedUnder' => null, 'failure' => null, 'verdict' => null];
 
         $name = basename($path);
-        if (!in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), $this->subtitleFormats(), true)) {
+        if (!in_array(strtolower(FileExtension::of($path)), $this->subtitleFormats(), true)) {
             $this->leaveOut($key);
 
             return Result::successWithArray([], 'Skipped ' . LogText::name($name) . '. Its format is not checked.', LogLevel::Verbose);
@@ -823,7 +824,7 @@ class CheckSubtitleLanguages extends AbstractBatchProcessor
     /** Whether a path is a subtitle file rather than a video, by the built-in subtitle extensions. */
     private static function isSubtitleFile(string $path): bool
     {
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($path));
 
         return in_array($extension, ExtensionGroupDefaults::getBuiltInGroup('subtitle'), true);
     }

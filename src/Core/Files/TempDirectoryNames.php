@@ -149,7 +149,7 @@ final class TempDirectoryNames
      * file out of each of them whatever asks them to read the folder, and the dot hides it from a
      * person's file browser as well. docs/MEDIA_SERVERS.md "What each app reads in a hidden folder" has
      * the measurements. The file's own extension stays in the name before the ending, because
-     * {@see extensionOf()} reads the file's format from it, which {@see \App\Core\Process\ToolOutputFormats}
+     * {@see FileExtension::of()} reads the file's format from it, which {@see \App\Core\Process\ToolOutputFormats}
      * tells FFmpeg and mkvmerge, since neither chooses it from the ending.
      *
      * A stem that starts with an underscore takes a hyphen after the dot, because Samba refuses a name
@@ -187,16 +187,6 @@ final class TempDirectoryNames
     public static function withoutWaitingEnding(string $path): string
     {
         return self::isWaitingName($path) ? substr($path, 0, -strlen(self::WAITING_ENDING)) : $path;
-    }
-
-    /**
-     * The extension of the file at `$path` as its format is named, without the dot: the one before
-     * {@see WAITING_ENDING} for a file that waits, and the last one for any other file, a file that
-     * waits under the name an earlier version gave it included.
-     */
-    public static function extensionOf(string $path): string
-    {
-        return pathinfo(self::withoutWaitingEnding($path), PATHINFO_EXTENSION);
     }
 
     /**

@@ -29,6 +29,13 @@ final class FileIconTest extends TestCase
         self::assertSame(FileIcon::forFile('movie.ass'), FileIcon::forFile('.en.forced.ASS'));
     }
 
+    /** A staged output and a trash copy take the icon of the file they are. */
+    public function testAStagedOrTrashedFileTakesItsOwnIcon(): void
+    {
+        self::assertSame(FileIcon::forFile('Dune (2021).en.srt'), FileIcon::forFile('.Dune (2021).a1b2c3d4.en.srt.tabularr-part'));
+        self::assertSame(FileIcon::forFile('Dune (2021).en.srt'), FileIcon::forFile('Dune (2021).en.srt.trashed'));
+    }
+
     public function testAnUnknownExtensionIsTheGenericFile(): void
     {
         self::assertSame('<i class="fa-solid fa-file" aria-hidden="true"></i>', FileIcon::forFile('notes.zzz'));

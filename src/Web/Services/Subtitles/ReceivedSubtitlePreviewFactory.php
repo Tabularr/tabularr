@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\Subtitles;
 
+use App\Core\Files\FileExtension;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleFormat;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleOrigin;
 use App\MediaProcessing\Subtitles\Inventory\SubtitleSource;
@@ -15,7 +16,7 @@ final class ReceivedSubtitlePreviewFactory
 {
     public function create(VideoSubtitles $video, ReceivedSubtitleFile $file, string $path): LocatedSubtitleSource
     {
-        $extension = strtolower(pathinfo($file->name, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($file->name));
         $source = new SubtitleSource(
             SubtitleOrigin::External,
             $video->videoId,

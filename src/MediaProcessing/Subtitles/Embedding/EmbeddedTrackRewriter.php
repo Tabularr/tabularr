@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Embedding;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\OutputTempPathProvider;
 use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
@@ -16,7 +17,9 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
+use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Pipeline\Services\UnreadSource;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerFormat;
 use App\MediaProcessing\Subtitles\Embedding\Rewrite\ContainerLayout;
@@ -64,6 +67,7 @@ class EmbeddedTrackRewriter
         private readonly UnreadSource $unreadSource,
         private readonly SubtitleInsertionPlanFactory $insertionPlans,
         private readonly MatroskaCovers $covers,
+        private readonly Mp4TrackLanguages $movLanguages,
     ) {}
 
     /** True when the rewrite supports the container of a file with this extension. */
@@ -117,6 +121,10 @@ class EmbeddedTrackRewriter
             if ($missing !== null) {
                 return $missing;
             }
+        }
+        $refused = $this->languagesHeld($video, $plan)->log($this->resultHandler, __METHOD__);
+        if ($refused->isFailure()) {
+            return $refused;
         }
 
         $tempResult = $this->outputTempPaths
@@ -195,6 +203,10 @@ class EmbeddedTrackRewriter
                 return $missing;
             }
         }
+        $refused = $this->languagesHeld($video, $plan->tracks)->log($this->resultHandler, __METHOD__);
+        if ($refused->isFailure()) {
+            return $refused;
+        }
 
         $tempResult = $this->outputTempPaths
             ->forSource($sourcePath, $format === ContainerFormat::Matroska ? 'mkv' : null)
@@ -228,6 +240,50 @@ class EmbeddedTrackRewriter
         return Result::successWithObject(new AddedSubtitleTracks($outputPath, $plan->placements()), 'Subtitle tracks added.');
     }
 
+    /**
+     * Asks, in a dry run, the question a rewrite or an addition asks before it writes a MOV, whether a
+     * track of the file holds a language QuickTime's table does not, which FFmpeg's MOV muxer writes
+     * as no language, and writes nothing, so the dry run says the file would be skipped and why, as
+     * the real run skips it. Every track keeps its language in a rewrite, so the file's own tracks are
+     * asked. Nothing is read of a file in another container.
+     *
+     * @return Result<null>
+     */
+    public function checkInADryRun(TaskRunFile $video): Result
+    {
+        $format = ContainerFormat::fromExtension($video->getExtension());
+        if ($format === null || !VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $video->getExtension())) {
+            return Result::success();
+        }
+        $layout = $this->layoutReader->read($video->getRealPath(), $format, ffmpegWrites: true)->log($this->resultHandler, __METHOD__);
+        if ($layout->isFailure()) {
+            return $layout;
+        }
+
+        return $this->languagesHeld($video, array_map(PlannedTrack::unchanged(...), $layout->getValue()->tracks));
+    }
+
+    /**
+     * The refusal of a MOV whose tracks, as planned, hold a language QuickTime's table does not,
+     * asked of {@see Mp4TrackLanguages} before an output is claimed, so the file is skipped with the
+     * reason rather than written with the language lost and refused by the check of the output. A
+     * chapter track is written again from the chapters and keeps no language.
+     *
+     * @param list<PlannedTrack> $plan
+     * @return Result<null>
+     */
+    private function languagesHeld(TaskRunFile $video, array $plan): Result
+    {
+        $languages = [];
+        foreach ($plan as $track) {
+            if ($track->source->kind !== TrackKind::Chapters) {
+                $languages[] = (string) $track->properties->language;
+            }
+        }
+
+        return $this->movLanguages->checkTheLanguages($video->getExtension(), $languages);
+    }
+
     /** Why the rewrite refuses a layout, or null when it does not. */
     private function refusal(ContainerLayout $layout): ?string
     {
@@ -253,7 +309,7 @@ class EmbeddedTrackRewriter
         if (!is_file(WindowsLongPath::forPhp($contentPath))) {
             return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($contentPath));
         }
-        if (strtolower(TempDirectoryNames::extensionOf($contentPath)) === 'srt') {
+        if (strtolower(FileExtension::of($contentPath)) === 'srt') {
             // mkvmerge and ffmpeg both refuse an empty SRT file, and a track cleaned of every
             // line is one.
             $written = $this->subtitleHelper->writePlaceholderIfEmpty($contentPath)->log($this->resultHandler, __METHOD__);

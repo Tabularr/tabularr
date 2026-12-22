@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Tasks\SubtitleApply;
 
 use App\Config\Cli\FinishedOutput;
-use App\Core\Files\TempDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -550,7 +550,7 @@ readonly class SubtitleApplyRouter
     /** The `.sub` beside a VobSub `.idx`, or null for any other file or when it is missing. */
     private static function vobSubCompanion(string $path): ?string
     {
-        if (strtolower(TempDirectoryNames::extensionOf($path)) !== 'idx') {
+        if (strtolower(FileExtension::of($path)) !== 'idx') {
             return null;
         }
         $base = substr($path, 0, -3);
@@ -631,7 +631,7 @@ readonly class SubtitleApplyRouter
                 'path' => $video->path,
                 'fingerprint' => self::fingerprintArray($video->fingerprint),
                 'files' => [],
-            ] + ($onlyNeeded && !isset($needing[$source->videoId]) && VideoContainers::has(VideoContainers::EMBED_INTO, TempDirectoryNames::extensionOf($video->path))
+            ] + ($onlyNeeded && !isset($needing[$source->videoId]) && VideoContainers::has(VideoContainers::EMBED_INTO, FileExtension::of($video->path))
                 ? ['keeps_container' => true] : []);
             $planEntries[$source->videoId]['files'][] = [
                 'path' => $source->path,
@@ -742,7 +742,7 @@ readonly class SubtitleApplyRouter
         }
         $extensions = EmbedSubtitles::DEFAULT_TARGET_EXTS;
         foreach (Cast::toList($route->plan['entries'] ?? null) as $entry) {
-            $extensions[] = strtolower(pathinfo(Cast::toString(is_array($entry) ? $entry['path'] ?? '' : ''), PATHINFO_EXTENSION));
+            $extensions[] = strtolower(FileExtension::of(Cast::toString(is_array($entry) ? $entry['path'] ?? '' : '')));
         }
 
         return ['include_extensions' => array_values(array_unique($extensions))];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Pipeline\Services;
 
 use App\Config\Cli\RunOptions;
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileRead;
 use App\Core\Files\FileStamp;
 use App\Core\Files\FileTransfer;
@@ -956,7 +957,7 @@ class FileInstaller
      */
     private function checkContainerMatchesExtension(string $tempFile, string $installPath): Result
     {
-        $extension = strtolower(pathinfo($installPath, PATHINFO_EXTENSION));
+        $extension = strtolower(FileExtension::of($installPath));
         if (in_array($extension, self::MATROSKA_EXTENSIONS, true)) {
             return Result::success('The install name matches a Matroska output.', LogLevel::Debug);
         }

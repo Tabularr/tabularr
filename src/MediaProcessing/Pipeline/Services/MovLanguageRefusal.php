@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Models\SkipReason;
+
 /**
  * Why a copy into a MOV did not run, carried as a Result's failure reason.
  *
  * {@see Mp4TrackLanguages} sets it when the copy would keep a track whose language QuickTime's
  * own table does not hold, which FFmpeg's MOV muxer writes as no language, and the batch processor
  * reads it anywhere in a failure's cause chain to skip the file with the reason rather than count
- * it as an error, as a MOV that cannot hold an edit is skipped.
+ * it as an error, as a MOV that cannot hold an edit is skipped. It is a {@see SkipReason}, so every
+ * failure that wraps it is logged at Info.
  */
-enum MovLanguageRefusal
+enum MovLanguageRefusal implements SkipReason
 {
     /** A track the copy keeps holds a language the MOV cannot hold. */
     case NotHeld;

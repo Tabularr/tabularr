@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\Execution;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\LogLevel;
@@ -164,7 +165,7 @@ class EditorAdjustment
             return $this->tracksOpening($opening, $row, $job->getValue());
         }
         // A subtitle file opens in its folder, checked by its own ID, as the file menu opens it.
-        if (!FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION))) {
+        if (!FileTypeService::isPrimaryMediaExtension(FileExtension::of($row->sourcePath))) {
             return Result::successWithArray(['folder' => PathNormalizer::normalize(dirname($row->sourcePath)), 'opened_ids' => [$row->mediaFileId]] + $opening, 'Read what the editor opens on.', LogLevel::Debug)
                 ->withCategory(LogCategory::forClass(self::class));
         }
@@ -202,7 +203,7 @@ class EditorAdjustment
      */
     public static function opensWaitingFile(StagedOutput $row, StagedFile $file): bool
     {
-        return $file->role === StagedFileRole::Beside && FileTypeService::isPrimaryMediaExtension(pathinfo($row->sourcePath, PATHINFO_EXTENSION));
+        return $file->role === StagedFileRole::Beside && FileTypeService::isPrimaryMediaExtension(FileExtension::of($row->sourcePath));
     }
 
     /**

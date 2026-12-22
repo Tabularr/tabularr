@@ -273,6 +273,10 @@ class SubtitlesWorkflow
         // rather than returning a dry-run no-op, which carries no value, so the caller can
         // report the tracks a real run would change.
         if ($dryRun) {
+            $refused = $this->dryRunRefusal($taskRunFile);
+            if ($refused !== null) {
+                return $refused;
+            }
             return Result::successWithObject(
                 SubtitleConversionOutcome::dryRun($convertedTracks, $cleanedTracks, $leftTracks),
                 'Dry run: subtitles would be converted, cleaned, and re-embedded ('
@@ -409,6 +413,10 @@ class SubtitlesWorkflow
             return Result::successWithObject(SubtitleConversionOutcome::unchanged($left), 'Skipping. No subtitle track was converted.', LogLevel::Verbose);
         }
         if ($this->runOptions->isDryRun()) {
+            $refused = $this->dryRunRefusal($taskRunFile);
+            if ($refused !== null) {
+                return $refused;
+            }
             return Result::successWithObject(SubtitleConversionOutcome::dryRun($converted, [], $left), 'Dry run: SRT tracks would be added.');
         }
 
@@ -557,6 +565,10 @@ class SubtitlesWorkflow
         // Before the rewrite, never after it: the rewrite is a full re-mux of the video,
         // and the per-track analysis above is what the dry run exists to show.
         if ($this->runOptions->isDryRun()) {
+            $refused = $this->dryRunRefusal($taskRunFile);
+            if ($refused !== null) {
+                return $refused;
+            }
             return Result::successWithObject(
                 SubtitleConversionOutcome::dryRun([], $cleanedTracks, $left),
                 'Dry run: subtitles would be cleaned and re-embedded ('
@@ -681,6 +693,10 @@ class SubtitlesWorkflow
         // Before the rewrite, as in the other pipelines, so a dry run reports the tracks a
         // real run would change without re-muxing the video.
         if ($dryRun) {
+            $refused = $this->dryRunRefusal($taskRunFile);
+            if ($refused !== null) {
+                return $refused;
+            }
             return Result::successWithObject(
                 EmbeddedFixOutcome::dryRun($fixed, $unchanged),
                 'Dry run: subtitles would be fixed and re-embedded (' . count($fixed) . ' of ' . $tracks->count() . ' tracks).',
@@ -833,6 +849,10 @@ class SubtitlesWorkflow
         // Before the rewrite, never after it: the rewrite is a full re-mux of the video,
         // and the per-track analysis above is what the dry run exists to show.
         if ($this->runOptions->isDryRun()) {
+            $refused = $this->dryRunRefusal($taskRunFile);
+            if ($refused !== null) {
+                return $refused;
+            }
             return Result::successWithObject(
                 new SubtitleTrimOutcome($trimmed, $within, $empty, dryRun: true),
                 'Dry run: subtitles would be trimmed and re-embedded ('
@@ -1216,6 +1236,20 @@ Track %s",
         );
 
         return $this->trackRewriter->rewrite($taskRunFile, $rewrites);
+    }
+
+    /**
+     * The refusal of a dry run over a MOV that the rewrite would skip, because a track of it holds a
+     * language QuickTime's table does not, asked before the dry run reports what a real run would
+     * change, or null when the real run would write the file.
+     *
+     * @return Result<mixed>|null
+     */
+    private function dryRunRefusal(TaskRunFile $taskRunFile): ?Result
+    {
+        $checked = $this->trackRewriter->checkInADryRun($taskRunFile)->log($this->resultHandler, __METHOD__);
+
+        return $checked->isFailure() ? $checked : null;
     }
 
     /**

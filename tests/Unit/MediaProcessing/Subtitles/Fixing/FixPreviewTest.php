@@ -70,6 +70,22 @@ final class FixPreviewTest extends TestCase
     }
 
     /**
+     * View and Edit Subtitles fixes a staged output and a trash copy by the format before the ending
+     * their waiting or trashed name adds, a WebVTT file read as an SRT copy of its cues.
+     */
+    public function testAStagedOrTrashedFileIsFixedAsItsOwnFormat(): void
+    {
+        $vtt = "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\nHello there.\n";
+        foreach ([
+            ['/media/Show/.tmp/.Show.a1b2c3d4.en.srt.tabularr-part', "1\n00:00:01,000 --> 00:00:02,000\nHello there.\n"],
+            ['/media/Show/.tmp/.Show.a1b2c3d4.en.vtt.tabularr-part', $vtt],
+            ['/media/.trash/Show/Show.en.vtt.trashed', $vtt],
+        ] as [$name, $text]) {
+            self::assertSame(1, $this->preview($text, $name, self::ONE_LINE)['before']->count(), $name);
+        }
+    }
+
+    /**
      * A preview for an MP4 track removes the overlaps Fix Embedded Subtitles removes there: the
      * sound description moved to the top joins its dialogue, and the row names the step.
      */

@@ -9,7 +9,7 @@ use App\Core\Database\SqliteConnection;
 use App\Core\Database\SqliteRetryPolicy;
 use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqliteStatementRunner;
-use App\Core\Files\TrashDirectoryNames;
+use App\Core\Files\FileExtension;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
@@ -134,7 +134,7 @@ class TrashLedgerRepository
         }
         if ($sort === TrashLedgerSort::Extension && !$this->db->createFunction(
             'trash_extension',
-            static fn(?string $name): string => TrashDirectoryNames::extensionOf($name ?? ''),
+            static fn(?string $name): string => strtolower(FileExtension::of($name ?? '')),
             1,
             SQLITE3_DETERMINISTIC,
         )) {

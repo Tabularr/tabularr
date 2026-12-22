@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services;
 
+use App\Core\Files\FileExtension;
 use App\Core\Files\FileTypeService;
 use App\Core\Utils\CountFormatter;
 
@@ -112,7 +113,7 @@ final class SelectionFileListing
     /** The kind of file a path names, one of {@see KINDS}' categories or "other". */
     public static function kindOf(string $path): string
     {
-        $category = FileTypeService::getCategory(pathinfo($path, PATHINFO_EXTENSION));
+        $category = FileTypeService::getCategory(FileExtension::of($path));
 
         return isset(self::KINDS[$category]) ? $category : FileTypeService::CATEGORY_OTHER;
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Splitting;
 
+use App\Core\Files\FileExtension;
 use App\Core\Utils\PathNormalizer;
 use App\Library\Rename\SidecarFiles;
 
@@ -43,6 +44,6 @@ final readonly class SplitSubtitleFile
     /** Whether this is the `.sub` file of a VobSub pair, which the split cuts with its `.idx`. */
     public function isCutWithItsIndex(): bool
     {
-        return $this->partner !== null && strtolower(pathinfo($this->path, PATHINFO_EXTENSION)) === 'sub';
+        return $this->partner !== null && strtolower(FileExtension::of($this->path)) === 'sub';
     }
 }
