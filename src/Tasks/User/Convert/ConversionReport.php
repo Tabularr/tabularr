@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tasks\User\Convert;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ByteFormatter;
 use App\Tasks\Batch\Results\FileReport;
@@ -22,7 +23,7 @@ final class ConversionReport
     public static function of(string $sourcePath, string $outputPath, ?int $sizeBefore, ?int $sizeAfter): FileReport
     {
         $from = strtoupper(pathinfo($sourcePath, PATHINFO_EXTENSION));
-        $to = strtoupper(pathinfo($outputPath, PATHINFO_EXTENSION));
+        $to = strtoupper(TempDirectoryNames::extensionOf($outputPath));
         $report = FileReport::summary($from === $to || $from === '' ? 'Remuxed ' . $to : 'Converted ' . $from . ' to ' . $to);
 
         if ($sizeBefore === null || $sizeAfter === null || $sizeBefore <= 0) {

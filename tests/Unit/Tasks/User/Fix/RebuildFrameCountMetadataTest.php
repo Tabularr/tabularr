@@ -282,7 +282,7 @@ final class RebuildFrameCountMetadataTest extends TestCase
         self::assertSame([], array_values(array_filter($outcome->report->details, static fn($detail): bool => $detail->kind === 'tags')));
 
         if ($changed) {
-            self::assertSame(['12,345 frames'], array_column($outcome->report->details, 'text'));
+            self::assertSame([], array_column($outcome->report->details, 'text'), 'A plain count of the frames is no news.');
         }
     }
 

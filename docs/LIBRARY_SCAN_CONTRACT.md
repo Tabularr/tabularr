@@ -3559,7 +3559,7 @@ rounds:
   that it does not hold it.
 - A source that moves an anchor to another record has the title fetched again. One that moves
   it to the record the lane fetched this scan, as Sonarr naming the ID the folder's token named,
-  writes the new anchor onto the row with no request. Anchor priority and `id_conflict` are
+  writes the new anchor onto the row with no request. Anchor priority and the ID conflict are
   [METADATA_PROVIDERS.md "Which ID wins"](METADATA_PROVIDERS.md#which-id-wins)'s.
 - The scanning process tells the lane through its inbox, `LaneInbox`: when another lane ends,
   when media info's walk changes and wave 2 end, the titles they added to the ledger, and that

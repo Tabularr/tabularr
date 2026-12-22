@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Inventory;
 
+use App\Core\Files\TempDirectoryNames;
 use App\MediaInfo\Models\MediaInfoText;
 
 /**
@@ -119,7 +120,7 @@ final class EmbeddedTrackCarry
     /** Whether the embedded file and the track are both pictures or both text, with as many lines where both are known. */
     private static function fits(EmbeddedSidecar $sidecar, MediaInfoText $track): bool
     {
-        $isPicture = SubtitleFormat::fromExtension(pathinfo($sidecar->path, PATHINFO_EXTENSION))->isImageBased();
+        $isPicture = SubtitleFormat::fromExtension(TempDirectoryNames::extensionOf($sidecar->path))->isImageBased();
         $known = trim((string) $track->format) !== '' || trim((string) $track->codecId) !== '';
 
         return (!$known || SubtitleFormat::fromMediaInfo($track->format, $track->codecId)->isImageBased() === $isPicture)

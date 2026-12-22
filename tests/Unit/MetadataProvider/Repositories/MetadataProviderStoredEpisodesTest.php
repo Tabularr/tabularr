@@ -9,6 +9,7 @@ use App\Connections\Tvdb\TvdbEpisodeMapper;
 use App\Core\Utils\Cast;
 use App\Library\Merge\MediaTitleOwedMergeRepository;
 use App\Library\Owed\OwedWorkLedger;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\EpisodeOrder;
 use App\MetadataProvider\Models\EpisodeOrderSource;
 use App\MetadataProvider\Models\MetadataProviderEpisodeList;
@@ -18,6 +19,7 @@ use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Repositories\MetadataProviderEpisodeRepository;
 use Tests\Support\Contracts\ContractFixture;
 use Tests\Support\Contracts\ContractFixtureLibrary;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\LibraryMutationDatabaseTest;
 
 /**
@@ -118,6 +120,20 @@ final class MetadataProviderStoredEpisodesTest extends LibraryMutationDatabaseTe
             self::assertNotSame([], $expected, $case);
             self::assertSame($expected, $this->rows('SELECT ' . self::FACTS . ' FROM metadataprovider_entries WHERE connection_id = 4 ORDER BY season_number, episode_number'), $case);
         }
+    }
+
+    /**
+     * A new list of episodes makes what the episode map worked out for the provider row stale, so its
+     * row goes and the map counts the files again, as the provider row's own columns were cleared
+     * before they had a table of their own. Another provider's row keeps its own.
+     */
+    public function testANewListOfEpisodesForgetsWhatTheMapWorkedOutForItsRow(): void
+    {
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 1, 'episodes_at_number' => 4, 'episode_map_key' => 'k'], 'media_title_id = 1'));
+
+        $this->store(3, 'themoviedb', TmdbEpisodeMapper::airedList([self::answer('themoviedb', 'episodes-aired')], self::aired()));
+
+        self::assertSame(['4:k'], array_column($this->rows('SELECT m.episodes_at_number || \':\' || m.episode_map_key AS kept FROM ' . EpisodeMapTitles::TABLE . ' m JOIN metadataprovider_titles p ON p.id = m.provider_title_id'), 'kept'), 'Only TheTVDB\'s row keeps its map row.');
     }
 
     private function store(int $connection, string $service, MetadataProviderEpisodeList $list): void

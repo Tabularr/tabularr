@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\MediaProcessing\Subtitles\Embedding;
 
 use App\Core\Files\OutputTempPathProvider;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -252,7 +253,7 @@ class EmbeddedTrackRewriter
         if (!is_file(WindowsLongPath::forPhp($contentPath))) {
             return Result::fileNotFoundFailure('Subtitle file does not exist: ' . LogText::path($contentPath));
         }
-        if (strtolower(pathinfo($contentPath, PATHINFO_EXTENSION)) === 'srt') {
+        if (strtolower(TempDirectoryNames::extensionOf($contentPath)) === 'srt') {
             // mkvmerge and ffmpeg both refuse an empty SRT file, and a track cleaned of every
             // line is one.
             $written = $this->subtitleHelper->writePlaceholderIfEmpty($contentPath)->log($this->resultHandler, __METHOD__);
@@ -276,7 +277,8 @@ class EmbeddedTrackRewriter
             if (!$track->replacesContent()) {
                 continue;
             }
-            $trackFile = $track->contentPath . '.track.mkv';
+            // Beside the output in its `.tmp/`, under a name no server reads, as the output waits.
+            $trackFile = TempDirectoryNames::besideWaiting($outputPath, '.track' . $track->source->index . '.mkv');
             $trackFiles[$track->source->index] = $trackFile;
             // Recorded, so a run stopped during the mux leaves no track file in `.tmp/`.
             $this->outputTempPaths->recordWritten($trackFile, $sourcePath);

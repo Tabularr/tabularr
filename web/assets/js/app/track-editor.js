@@ -232,32 +232,36 @@ function clientIssuesForFile(file) {
     }
     const unheld = movCannotHold(file);
     if (unheld !== "" && !convertsUnsupported()) {
-        issues.push({...localSafetyIssue(id, "mov_cannot_hold", `A MOV file cannot hold this edit, because it cannot hold ${unheld}. Turn on ${CONVERT_LABEL} to edit it.`),
+        const named = appState.movTrackLimits.files?.[file.container] || "A MOV file";
+        issues.push({...localSafetyIssue(id, "mov_cannot_hold", `${named} cannot hold this edit, because it cannot hold ${unheld}. Turn on ${CONVERT_LABEL} to edit it.`),
             severity: "warning", blocking: "none"});
     }
     return issues;
 }
 
 /**
- * What a MOV cannot hold of the edit, as "the language Zulu" or "the Commentary flag", or an empty
- * string when it holds all of it or the file is no MOV, as `MovTrackLimits::unheld()` says on the
- * server. A MOV holds a language only by the first part of its tag, and none of the flags named.
- * Only a language or a flag the dialog changes counts.
+ * What a video of the MP4 family cannot hold of the edit, as "the language Zulu" or "the Original
+ * flag", or an empty string when it holds all of it or the file is of no such container, as
+ * `MovTrackLimits::unheld()` says on the server. No MP4, M4V, or MOV holds the flags of
+ * `familyFlags`, and a MOV also holds a language only by the first part of its tag and none of the
+ * flags of `flags`. Only a language or a flag the dialog changes counts.
  * @param {import("app/track-editor-model").FileRecord} file
  * @returns {string}
  */
 function movCannotHold(file) {
     const limits = appState.movTrackLimits;
-    if (!limits || !limits.containers.includes(file.container)) {
+    if (!limits || !(limits.family || []).includes(file.container)) {
         return "";
     }
+    const mov = limits.containers.includes(file.container);
+    const flags = {...(mov ? limits.flags : {}), ...(limits.familyFlags || {})};
     for (const row of file.tracks.filter((track) => track.keep)) {
         const tag = String(row.language || "").trim().toLowerCase().replace("_", "-");
         const primary = tag.split("-")[0];
-        if (row.language !== row.originalLanguage && tag !== "" && tag !== "und" && !limits.held.includes(primary)) {
+        if (mov && row.language !== row.originalLanguage && tag !== "" && tag !== "und" && !limits.held.includes(primary)) {
             return limits.unheld[tag] || limits.unheld[primary] || `the language code "${String(row.language).trim()}"`;
         }
-        for (const [flag, name] of Object.entries(limits.flags)) {
+        for (const [flag, name] of Object.entries(flags)) {
             if (row.flags[flag]?.decision === "on" && row.flags[flag].source !== "on") {
                 return name;
             }
@@ -296,8 +300,8 @@ function convertsUnsupported() {
 }
 
 /**
- * The shown files whose edit is made in an MKV: each video Edit Tracks cannot write, and an MP4 or
- * a MOV with an edit that does not fit it.
+ * The shown files whose edit is made in an MKV: each video Edit Tracks cannot write, and an MP4, an
+ * M4V, or a MOV with an edit that does not fit it.
  */
 function filesNeedingMkv() {
     const shown = shownFileIds();

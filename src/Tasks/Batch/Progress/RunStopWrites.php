@@ -7,6 +7,7 @@ namespace App\Tasks\Batch\Progress;
 use App\Core\Database\MainConnection;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
+use App\Core\Process\WindowsConsoleStop;
 use Closure;
 
 /**
@@ -25,9 +26,9 @@ use Closure;
  * runs in the middle of a write and never writes a group twice. A stop can still come while the
  * run writes something else in a transaction, which the process never commits because the handler
  * ends it, so {@see writeNow()} rolls that transaction back first, and what the handler writes is
- * committed on its own. A platform without pcntl, which
- * Windows is, has no signal handlers, so there a stop ends the process at once and the group that
- * waits is not written.
+ * committed on its own. Windows has no signals, so there the handler takes the Ctrl+Break and the
+ * Ctrl+C of the console through {@see WindowsConsoleStop}, which keeps a stop waiting during
+ * {@see quietly()} as the signal mask does on Linux.
  */
 final class RunStopWrites
 {
@@ -90,7 +91,8 @@ final class RunStopWrites
 
     /**
      * Runs `$work` with the signals that stop a run waiting, so a stop that comes during the
-     * work is handled once the work is done. On a platform without pcntl it simply runs it.
+     * work is handled once the work is done. Without pcntl, as on Windows, the stop of the console
+     * waits in {@see WindowsConsoleStop::quietly()}.
      *
      * @template T
      * @param Closure(): T $work
@@ -100,7 +102,7 @@ final class RunStopWrites
     {
         $signals = self::stopSignals();
         if ($signals === [] || !function_exists('pcntl_sigprocmask')) {
-            return $work();
+            return WindowsConsoleStop::quietly($work);
         }
         $before = [];
         pcntl_sigprocmask(SIG_BLOCK, $signals, $before);

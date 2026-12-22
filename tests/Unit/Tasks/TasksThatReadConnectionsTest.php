@@ -29,6 +29,14 @@ final class TasksThatReadConnectionsTest extends TestCase
     private const string FOLLOWS_A_FOLDER = 'it reads nothing for its own work, and only a file of a title folder the library does not hold has LiveFileRegistrar ask whether a title moved there, where no answer adds the file as a new one';
 
     /**
+     * Why Write and Remove .plexmatch Files are not marked: the run reads Sonarr and the metadata
+     * providers only for a series no library scan has read yet, as a scan would (`NewTitleReads`),
+     * and Remove never does. A connection that does not answer there leaves the series without its
+     * orders, which the run skips with its own reason, as it did before the reads.
+     */
+    private const string READS_A_NEW_SERIES = 'it reads Sonarr and the metadata providers only for a series no scan has read, as a scan would, and a connection that does not answer leaves that series skipped for its unread orders';
+
+    /**
      * The tasks the walk reaches a connection's client from although they read none, each with why.
      */
     private const array READ_NONE = [
@@ -38,7 +46,8 @@ final class TasksThatReadConnectionsTest extends TestCase
         \App\Tasks\User\Manage\AcceptStagedOutput::class => self::FOLLOWS_A_FOLDER,
         \App\Tasks\User\Manage\JoinVideoParts::class => self::FOLLOWS_A_FOLDER,
         \App\Tasks\User\Manage\SplitMultiEpisodeFile::class => self::FOLLOWS_A_FOLDER,
-        \App\Tasks\User\Metadata\WritePlexmatchFiles::class => self::FOLLOWS_A_FOLDER,
+        \App\Tasks\User\Metadata\WritePlexmatchFiles::class => self::READS_A_NEW_SERIES,
+        \App\Tasks\User\Metadata\RemovePlexmatchFiles::class => self::READS_A_NEW_SERIES,
         \App\Tasks\System\BackUpDatabaseSystemTask::class => 'a backup restores nothing, and the walk passes through the settings restore, which a restore task runs',
         \App\Tasks\System\PurgeScannedDataSystemTask::class => 'it deletes stored rows, and a media server is read by the sync it starts',
     ];

@@ -173,8 +173,11 @@ final class MetadataMergeProviderSourceTest extends LibraryMutationDatabaseTest
         foreach ([2 => 0, 3 => 0, 4 => 0, 5 => 1, 6 => 0, 7 => 0] as $id => $flag) {
             $fetched = $id === 7 ? 'NULL' : "'" . self::NOW . "'";
             $this->exec("INSERT INTO media_titles (id, title_path, kind, created_at, updated_at) VALUES ({$id}, '/tv/{$id}', 'series', '" . self::NOW . "', '" . self::NOW . "')");
-            $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, match_source, match_scheme, match_external_id, id_conflict, fetched_at, created_at, updated_at)
-                VALUES ({$id}, 3, 'themoviedb', '{$id}', 'folder_id', 'folder', 'tvdb', '9{$id}', {$flag}, {$fetched}, '" . self::NOW . "', '" . self::NOW . "')");
+            $this->exec("INSERT INTO metadataprovider_titles (media_title_id, connection_id, service, provider_id, match_kind, match_source, match_scheme, match_external_id, fetched_at, created_at, updated_at)
+                VALUES ({$id}, 3, 'themoviedb', '{$id}', 'folder_id', 'folder', 'tvdb', '9{$id}', {$fetched}, '" . self::NOW . "', '" . self::NOW . "')");
+            if ($flag === 1) {
+                $this->exec("INSERT INTO media_title_id_conflicts (media_title_id, connection_id) VALUES ({$id}, 3)");
+            }
         }
 
         self::assertTrue($this->idChanges(providerUsable: true)->nfoIdsChanged([2, 3, 4, 5, 6, 7], [

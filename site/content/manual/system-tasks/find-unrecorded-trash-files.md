@@ -45,7 +45,7 @@ The trash keeps a file's folders below its title, so Tabularr can tell which lib
 
 <!-- task:options ee46c31f -->
 
-A run that records or deletes and stops at its time limit ends as *Canceled* and says how many files it recorded or deleted, and the next run goes on with the rest. A run that only lists starts again from the first file, so it fails at its time limit.
+A run that records or deletes and stops at its time limit ends as *Canceled* and says how many files it recorded or deleted, and the next run goes on with the rest. It records or deletes at least one file before it stops, even when looking through a large trash takes longer than the limit, so every run gets further. A run that only lists starts again from the first file, so it fails at its time limit.
 
 ## What it skips
 

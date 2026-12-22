@@ -1137,7 +1137,25 @@ the process never commits because it ends, so the results and the run's end are 
 own. A Ctrl+C on `bin/run.php` reaches `BatchProgressBridge`'s handler, which calls the same
 `writeNow()` before it marks the files not reached, and so does the SIGUSR1 of a Cancel of a run
 started on the command line, whose default action would end the process before it wrote what it
-holds. A second
+holds.
+
+Windows has no signals, so `WindowsConsoleStop` takes their place with the console's Ctrl+C and
+Ctrl+Break, which PHP's command line hands to a handler through `sapi_windows_set_ctrl_handler()`. A
+task worker runs in a hidden console of its own, which the `cmd.exe` of `NonInheritingSpawn` opens,
+and `RunStopSignal` sets the handler there. Cancel and a run's time limit first send the worker a
+Ctrl+Break through `bin/windows/console-stop.php`, which attaches to the worker's console, and wait
+up to `TASK_TERMINATE_STOP_WRITE_GRACE_MICROS` for it to end before they end its process tree, and
+`deploy/windows/stop-service.ps1` sends the same to every task worker of the install before a stop of
+the service ends them, waiting up to five seconds. The Ctrl+Break reaches every process of the
+console, the worker's tools and its `cmd.exe` included, so the helper sends it only to a console
+that holds nothing but the worker, what it started, and what started it, and a run that a person
+started with `bin/run.php`, whose console holds that person's own programs, is ended at once as
+before. A Ctrl+C in that person's console reaches `BatchProgressBridge`'s handler, as SIGINT does on
+Linux, so the run writes what it holds and ends canceled. `WindowsConsoleStop::quietly()` keeps a
+stop waiting while a group is written, as the signal mask does in `RunStopWrites::quietly()` on
+Linux. A worker ends with `STATUS_CONTROL_C_EXIT`, the code a Ctrl+C gives, through
+`TerminateProcess()`, so no shutdown function says the run failed after its handler said why it
+stopped. A second
 Cancel of a job whose request went unheeded force-cancels it. A worker that survives also
 reads the flag through `isCancelRequested()` before and after `execute()`, and a batch run reads
 it between two files through `TaskDeadline::stopAsked()`, so the flag alone stops a run whose
@@ -1672,7 +1690,9 @@ Added date of 153,110 files changed, and the next run goes on from there." These
 Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves, Mark New
 Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash Files when it
 records or deletes. Each keeps what it did not reach owed or waiting, so its next run takes only
-that. Every other system task starts over at its next run, so `TaskDeadline::runLimitFailure()`
+that. Find Unrecorded Trash Files reads its limit only once a run that records or deletes has handled
+a file, because listing a large trash can take longer than the limit, and a run that stopped before
+its first file would leave its next run at the same place. Every other system task starts over at its next run, so `TaskDeadline::runLimitFailure()`
 ends its run as Failed with "Stopped after 30 minutes, the time limit per run."
 
 `AwakeClock` is the time this machine has been awake, the same reading in every process. A
@@ -2551,6 +2571,7 @@ none. A system task that Run Task does not offer shows no labels and has none.
 | `ConnectedApps` | Connected apps | `writesFiles` false and `changesConnectedApps` true |
 | `LibraryData` | Library data | Declared by a system task that changes no file and only updates what Tabularr knows |
 | `TabularrFiles` | Tabularr's files | Declared by a system task that writes only files in Tabularr's own folders, such as its backups, and changes no media file |
+| `RemovesFiles` | Removes files | `deletesWrittenFiles` true: the task deletes files Tabularr wrote beside the videos, as Remove .plexmatch Files does |
 | `AddsFiles` | Adds files | `mutatesFiles` false |
 | `Renames` | Renames | `renamesOnly` true |
 | `Irreversible` | Irreversible | `keepsNoCopy` true, `offersUndo` false, and `fileHistoryRestores` false |

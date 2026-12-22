@@ -114,19 +114,21 @@ final class TrashDialogViewTest extends TestCase
     }
 
     /**
-     * Dry Run is a switch of its own, off by default, which every mode posts, and a dialog opened
-     * with it on, as Edit Options on a dry run opens it, says Dry Run on every button.
+     * Dry Run is a button of its own beside each mode's button, so the red button always runs for
+     * real and the Dry Run button always runs a dry run, and the dialog holds no Dry Run switch.
+     * A dialog opened as Edit Options on a dry run opens it looks the same.
      */
-    public function testDryRunIsOffByDefaultAndTurnsEveryButtonIntoADryRun(): void
+    public function testADryRunButtonStandsBesideEachRedButton(): void
     {
-        $html = $this->render('files');
-        self::assertMatchesRegularExpression('/<input type="checkbox" name="dry_run" value="1" data-action-change="trash.dry-run" data-trash-dry-run><span>Dry Run<\/span>/', $html);
-        self::assertStringNotContainsString('<fieldset class="ctx-dialog-trash-mode" data-trash-mode="files"><input type="checkbox" name="dry_run"', $html);
-
-        $dry = $this->render('files', ['dry_run' => true, 'ask_connections_to_rescan' => true]);
-        self::assertMatchesRegularExpression('/<input type="checkbox" name="dry_run" value="1" checked data-action-change="trash.dry-run"/', $dry);
-        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--primary" data-trash-mode-for="files" data-label-plain="Trash 2 Files">Dry Run</', $dry);
-        self::assertStringNotContainsString('btn btn--danger', $dry);
+        $tooltip = 'Lists what would go to the trash, and moves, deletes, and removes nothing.';
+        foreach ([$this->render('files'), $this->render('files', ['dry_run' => true, 'ask_connections_to_rescan' => true])] as $html) {
+            self::assertStringNotContainsString('type="checkbox" name="dry_run"', $html);
+            self::assertStringContainsString('<button type="submit" class="btn btn--ghost" name="dry_run" value="1" data-trash-mode-for="files" data-trash-dry-run data-tooltip="' . $tooltip . '">Dry Run</button>'
+                . "\n" . '                    <button type="submit" class="btn btn--danger" data-trash-mode-for="files" data-label-plain="Trash 2 Files">Trash 2 Files</button>', $html);
+        }
+        $titles = $this->render('titles');
+        self::assertMatchesRegularExpression('/<button type="submit" class="btn btn--ghost" name="dry_run" value="1" data-trash-mode-for="titles" data-trash-dry-run data-trash-titles-dry-run data-tooltip="[^"]+"[^>]*>Dry Run<\/button>/', $titles);
+        self::assertSame(1, substr_count($titles, 'data-trash-mode-for="titles" data-trash-dry-run'));
     }
 
     public function testFilesNamesTheFilesTheTableShowsAndItsButtonCountsThem(): void

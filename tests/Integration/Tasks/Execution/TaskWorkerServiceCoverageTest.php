@@ -68,6 +68,9 @@ final class TaskWorkerServiceCoverageTest extends TestCase
     private ProcessLogRouter $router;
     private TaskDeadline $deadline;
     private int $executions = 0;
+
+    /** The line the task ended a canceled run with, null where it left that to the worker. */
+    private ?string $canceledLine = null;
     private ?TaskDefinition $definition = null;
     /** @var list<string> */
     private array $progress = [];
@@ -135,6 +138,13 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             } elseif (str_starts_with($scenario, 'cancel-during')) {
                 $this->db->exec("UPDATE jobs SET cancel_requested_at = '2026-01-01 00:00:00' WHERE id = 1");
             }
+            if ($scenario === 'cancel-during-counted') {
+                // The last progress write counted 4 files, and the run checked a fifth before it read the stop.
+                $this->db->exec('UPDATE jobs SET result_total = 12, result_evaluated = 4 WHERE id = 1');
+
+                return Result::successWithObject(new \App\Tasks\Execution\Models\TaskRunSummary(12, 5, 0, 7, 0, notReached: 7));
+            }
+
             return $scenario === 'cancel-during-failure' ? Result::commandFailure('Task failed after cancel.') : Result::success();
         });
         $factory = self::createStub(ExecutableTaskFactory::class);
@@ -144,6 +154,7 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             default => Result::successWithArray(['task' => $task]),
         });
         $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('canceledLine')->willReturnCallback(fn(): ?string => $this->canceledLine);
         // The worker's start line, which the reporter writes as a running line of its own.
         $reporter->method('started')->willReturnCallback(function (string $label): void {
             $this->progress[] = 'running';
@@ -340,6 +351,21 @@ final class TaskWorkerServiceCoverageTest extends TestCase
         yield 'during failed execution' => ['cancel-during-failure', 1, ['running', 'canceled'], 'The task is canceled.'];
     }
 
+    /**
+     * A task that ended its canceled run with a line of its own, such as how many marks a restore
+     * wrote, keeps that line as the run's last and as its message, rather than the worker's own.
+     */
+    public function testACanceledRunKeepsTheLineItsTaskEndedItWith(): void
+    {
+        $this->canceledLine = 'Canceled after 4 marks were written. 4 were not seen on the server yet.';
+        $this->buildWorker('cancel-during-success');
+
+        self::assertTrue($this->worker->runJob(1)->isNoOp());
+
+        self::assertSame(['canceled', $this->canceledLine], [$this->db->querySingle('SELECT status FROM jobs WHERE id = 1'), $this->db->querySingle('SELECT error_message FROM jobs WHERE id = 1')]);
+        self::assertNotContains('The task is canceled by the user.', $this->messages);
+    }
+
     /** @param list<string> $progress */
     #[DataProvider('cancellations')]
     public function testCancellationWinsAndSweepsOnlyUnresolvedFiles(string $scenario, int $executions, array $progress, string $message): void
@@ -357,6 +383,25 @@ final class TaskWorkerServiceCoverageTest extends TestCase
             $this->db->querySingle("SELECT group_concat(l.state || ':' || COALESCE(r.summary, '')) FROM runtime.job_listed_files l
                 LEFT JOIN runtime.job_file_reasons r ON r.job_id = l.job_id AND r.reason_id = l.reason_id WHERE l.job_id = 1"),
             $this->runEnvironment(),
+        ]);
+    }
+
+    /**
+     * A run that read its stop after the last progress write keeps the count it reached, because the
+     * canceled sentence on the Task Dashboard is made from the job's stored counts, and a stop the
+     * worker reads at its next file, as Cancel, a time limit, and a stop whose signal never came
+     * all end, would otherwise leave the count of the write before it.
+     */
+    public function testACanceledRunStoresTheCountItReachedBeforeItEnds(): void
+    {
+        $this->buildWorker('cancel-during-counted');
+        self::assertTrue($this->worker->runJob(1)->isNoOp());
+
+        self::assertSame(['canceled', 12, 5, 7], [
+            $this->db->querySingle('SELECT status FROM jobs WHERE id = 1'),
+            $this->db->querySingle('SELECT result_total FROM jobs WHERE id = 1'),
+            $this->db->querySingle('SELECT result_evaluated FROM jobs WHERE id = 1'),
+            $this->db->querySingle('SELECT result_skipped FROM jobs WHERE id = 1'),
         ]);
     }
 

@@ -56,6 +56,62 @@ final class WindowsProcessTree
         return self::terminateThroughKernel32($pid) ?? self::terminateThroughTaskkill($pid);
     }
 
+    /**
+     * The process `$pid` and every process it started, each with when it started, read now, or
+     * null off Windows or without kernel32. {@see terminateListed()} ends what is left of them later.
+     *
+     * @return array<int, int|null>|null
+     */
+    public static function listed(int $pid): ?array
+    {
+        if ($pid < 1 || !HostPlatform::current()->isWindows()) {
+            return null;
+        }
+        $kernel32 = self::kernel32();
+        if ($kernel32 === null) {
+            return null;
+        }
+        try {
+            $members = self::members($kernel32, $pid);
+            if ($members === null) {
+                return null;
+            }
+            $listed = [];
+            foreach ($members as $member) {
+                $listed[$member] = self::startedAt($kernel32, $member);
+            }
+
+            return $listed;
+            // @phpstan-ignore catch.swallowedException
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * Ends each process {@see listed()} listed that still runs with the start it was listed with,
+     * so a process id Windows gave another program since is left alone.
+     *
+     * @param array<int, int|null> $listed
+     */
+    public static function terminateListed(array $listed): void
+    {
+        $kernel32 = self::kernel32();
+        if ($kernel32 === null) {
+            return;
+        }
+        try {
+            foreach ($listed as $pid => $started) {
+                if ($started !== null && self::startedAt($kernel32, $pid) === $started) {
+                    self::endOne($kernel32, $pid);
+                }
+            }
+            // @phpstan-ignore catch.swallowedException
+        } catch (\Throwable) {
+            // A process that could not be ended is one the caller found gone or could not reach.
+        }
+    }
+
     /** Whether this process reaches kernel32, so {@see startedAtOf()} answers without a subprocess. */
     public static function readsStarts(): bool
     {

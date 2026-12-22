@@ -84,9 +84,15 @@ final class TrackEditApplier
     ) {}
 
     /**
+     * Writes the edit, or skips a file whose container cannot hold it. The sentence of a skip of an
+     * MP4 that would lose its Default track, or of a MOV that cannot hold a language or a flag, names
+     * Convert Unsupported Videos to MKV, so it is logged at the info level only for a task that has
+     * the option, `$offersConversion`, and at the debug level for any other, which says why it skips
+     * in its own words.
+     *
      * @return Result<TrackEditDisposition> the success payload says what was done
      */
-    public function apply(TaskRunFile $item, TrackEditEntry $entry, MediaInfoRecord $record, bool $dryRun): Result
+    public function apply(TaskRunFile $item, TrackEditEntry $entry, MediaInfoRecord $record, bool $dryRun, bool $offersConversion = false): Result
     {
         $container = strtolower($item->getExtension());
         if (!VideoContainers::has(VideoContainers::EDIT_TRACKS, $container)) {
@@ -100,7 +106,7 @@ final class TrackEditApplier
         $refusal = Mp4TrackDefaults::refusalReason($container, TrackEditDefaultProjection::streams($entry, $record))
             ?? MovTrackLimits::refusalReason($container, TrackEditDefaultProjection::written($entry));
         if ($refusal !== null) {
-            return Result::successWithObject(TrackEditDisposition::Skipped, $refusal, LogLevel::Info)->withCategory(LogCategory::forClass(self::class));
+            return Result::successWithObject(TrackEditDisposition::Skipped, $refusal, $offersConversion ? LogLevel::Info : LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
         }
 
         $mode = $this->decideMode($container, $entry, $record);
@@ -693,7 +699,7 @@ final class TrackEditApplier
             return Result::successWithObject(TrackEditDisposition::Changed, 'Dry run: would remux with ffmpeg.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         }
         if ($editResult->isFailure()) {
-            return Result::commandFailure($editResult->getMessage());
+            return Result::commandFailure($editResult->getMessage())->withCause($editResult);
         }
         return Result::successWithObject(TrackEditDisposition::Changed, 'Remuxed with ffmpeg.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }

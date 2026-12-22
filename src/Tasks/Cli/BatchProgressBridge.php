@@ -9,6 +9,7 @@ use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
+use App\Core\Process\WindowsConsoleStop;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\Json;
 use App\Core\Utils\MonotonicClock;
@@ -29,7 +30,8 @@ use App\Tasks\Jobs\TaskJobLifecycleRepository;
 /**
  * CLI-path {@see BatchProgressListener}. It mirrors BatchProcessor progress into the `jobs`
  * table and Mercure, and owns the CLI-only concerns of terminal output capture and the handling of
- * SIGINT, SIGTERM, and the stop signal that the page's Cancel sends ({@see RunStopSignal}).
+ * SIGINT, SIGTERM, and the stop signal that the page's Cancel sends ({@see RunStopSignal}), which
+ * on Windows are a Ctrl+C and a Ctrl+Break of the console ({@see WindowsConsoleStop}).
  *
  * BatchProcessor holds this object as an injected {@see BatchProgressListener}, so no
  * global state leaks across runs. {@see register()} installs the process-level parts that
@@ -95,6 +97,9 @@ final class BatchProgressBridge implements BatchProgressListener
 
     /** The run's tally so far, which the next progress write carries. */
     private ?TaskRunSummary $resultCounts = null;
+
+    /** The number RunStopWrites gave the writer of a tally no progress write has carried yet, or null while there is none. */
+    private ?int $countsHold = null;
 
     /** The line onFileProgress() last wrote, which onItemStarted() repeats. */
     private string $lastProgressLine = '';
@@ -189,6 +194,10 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->rawOutput = '';
         $this->rawOutputCapped = false;
 
+        if ($this->signalHandler !== null && WindowsConsoleStop::takesStops()) {
+            WindowsConsoleStop::stopTaking();
+            $this->signalHandler = null;
+        }
         if ($this->signalHandler !== null && function_exists('pcntl_signal')) {
             pcntl_signal(SIGINT, SIG_DFL);
             pcntl_signal(SIGTERM, SIG_DFL);
@@ -208,6 +217,8 @@ final class BatchProgressBridge implements BatchProgressListener
 
         $this->cliDiscoveredSeenPaths = [];
         $this->listNotWritten = '';
+        $this->releaseCountsHold();
+        $this->resultCounts = null;
         $this->taskJobId = 0;
         $this->stages = null;
 
@@ -401,10 +412,25 @@ final class BatchProgressBridge implements BatchProgressListener
         }
     }
 
-    /** Keeps the tally for the next progress write, which the cadence already spaces. */
+    /**
+     * Keeps the tally for the next progress write, which the cadence already spaces, and holds a
+     * writer of it in {@see RunStopWrites} until that write, because a stop writes only what is held
+     * there before it marks the run canceled, and the canceled sentence on the Task Dashboard is made
+     * from the job's counts.
+     */
     public function onResultCounts(TaskRunSummary $counts): void
     {
         $this->resultCounts = $counts;
+        if ($this->countsHold !== null || $this->taskJobId < 1) {
+            return;
+        }
+        $this->countsHold = $this->runStopWrites->hold(function (): void {
+            $this->countsHold = null;
+            if ($this->resultCounts !== null && $this->taskJobId > 0) {
+                $this->taskJobLifecycleRepository->updateRunningCounts($this->taskJobId, $this->resultCounts)
+                    ->log($this->resultHandler, __METHOD__);
+            }
+        });
     }
 
     /**
@@ -492,6 +518,15 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->lastProgressEmitAt = $this->monotonicClock->now();
     }
 
+    /** Lets go of the held tally, because a write carried it or the run is over. */
+    private function releaseCountsHold(): void
+    {
+        if ($this->countsHold !== null) {
+            $this->runStopWrites->release($this->countsHold);
+            $this->countsHold = null;
+        }
+    }
+
     /**
      * One progress write to the job row and its Mercure event, carrying the file in flight. A
      * write after that file ended clears it on the row, as 0, which every reader takes for no
@@ -504,7 +539,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $inFlight = $this->currentFileEnded ? null : $this->currentMediaFileId;
         $stages = $this->stages?->snapshot()->toArray();
         $stagesJson = $stages === null ? null : Json::encodeDisplayValue($stages);
-        $this->taskJobLifecycleRepository->updateProgress(
+        $written = $this->taskJobLifecycleRepository->updateProgress(
             $this->taskJobId,
             'running',
             $percent,
@@ -513,6 +548,9 @@ final class BatchProgressBridge implements BatchProgressListener
             currentMediaFileId: $this->currentFileEnded && $this->currentMediaFileId !== null ? 0 : $inFlight,
             resultCounts: $this->resultCounts,
         )->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess()) {
+            $this->releaseCountsHold();
+        }
 
         $extra = ['trigger_source' => 'cli'] + $extra;
         if ($stages !== null) {
@@ -662,19 +700,13 @@ final class BatchProgressBridge implements BatchProgressListener
         string $taskKey,
         array  $targetPaths,
     ): void {
-        if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
-            return;
-        }
-
-        pcntl_async_signals(true);
-
         $taskJobLifecycleRepository = $this->taskJobLifecycleRepository;
         $mercurePublisher = $this->mercurePublisher;
         $resultHandler = $this->resultHandler;
         $logger = $this->logger;
         $runStopWrites = $this->runStopWrites;
 
-        $this->signalHandler = $handler = function (int $signo) use (
+        $cancelRun = function (string $sigName) use (
             $runStopWrites,
             $taskJobId,
             $taskKey,
@@ -684,11 +716,6 @@ final class BatchProgressBridge implements BatchProgressListener
             $resultHandler,
             $logger,
         ): void {
-            $sigName = match ($signo) {
-                SIGINT => 'SIGINT (Ctrl+C)',
-                SIGTERM => 'SIGTERM',
-                default => 'SIGUSR1 (Cancel)',
-            };
             $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
             $logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($sigName), $taskJobId), LogChannel::CLI);
 
@@ -726,6 +753,31 @@ final class BatchProgressBridge implements BatchProgressListener
             $logger->info(sprintf('Job #%d was canceled. Exiting.', $taskJobId), LogChannel::CLI);
 
             exit(130);
+        };
+
+        // Windows has no signals, so a Ctrl+C of the console runs the handler of SIGINT, and the
+        // Ctrl+Break that Cancel and a stop of the service send runs the one of their signals.
+        $windowsHandler = static function (bool $ctrlC) use ($cancelRun): void {
+            $cancelRun($ctrlC ? 'Ctrl+C' : 'Ctrl+Break (Cancel or a stop of the service)');
+        };
+        if (WindowsConsoleStop::onStop($windowsHandler)) {
+            $this->signalHandler = $windowsHandler;
+            $this->logger->debug(sprintf('Console stop handler registered for task job %d.', $taskJobId), LogChannel::CLI);
+
+            return;
+        }
+        if (!function_exists('pcntl_signal') || !function_exists('pcntl_async_signals')) {
+            return;
+        }
+
+        pcntl_async_signals(true);
+
+        $this->signalHandler = $handler = static function (int $signo) use ($cancelRun): void {
+            $cancelRun(match ($signo) {
+                SIGINT => 'SIGINT (Ctrl+C)',
+                SIGTERM => 'SIGTERM',
+                default => 'SIGUSR1 (Cancel)',
+            });
         };
 
         pcntl_signal(SIGINT, $handler);

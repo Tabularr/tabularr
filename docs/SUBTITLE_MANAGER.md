@@ -157,8 +157,10 @@ The inventory never stats a file per row, because a stat on a dead share blocks 
 
 ## The embedded text cache
 
-Reading an embedded track demuxes the whole video, because subtitle packets are interleaved
-through the file.
+Subtitle packets are interleaved through the file, so reading an embedded track demuxes the whole
+video, except where `EmbeddedSubtitleReader` reads an MKV's PGS, SubRip, SSA, or ASS tracks by the
+places the index gives for their blocks, and writes what mkvextract writes. CODING_STANDARDS
+"Reading a subtitle track inside a video" says when it does.
 
 - `EmbeddedTextCache::lookup()` answers pending, ready, or failed for a video without waiting.
 - One extraction per video reads every text track in one pass and stores them under the data root.
@@ -966,7 +968,7 @@ never touched before Accept. Every other action on such a track is refused with
 `WaitingVideoTrack::ONLY_EDIT`, by `SubtitleActionRules`, `SubtitleApplyGates`, and
 `SubtitleApplyRouter` alike.
 
-The run's targets are the copies' paths, which start with a dot in a `.tmp` folder, so every page that
+The run's targets are the copies' paths, which start with a dot and end in `.tabularr-part` in a `.tmp` folder, so every page that
 names the run's files names a copy by its video instead, as "Show - S01E08.mkv in Staged Files".
 `StagedCopyVideos` reads the video of each copy from the plan's `video_id` when the page is drawn, so an
 older run reads the same, and `StagedCopyNames` gives the words to the Task Dashboard, the task chips,

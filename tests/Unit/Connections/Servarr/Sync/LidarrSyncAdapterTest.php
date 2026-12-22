@@ -341,7 +341,7 @@ final class LidarrSyncAdapterTest extends TestCase
 
         self::assertSame([10], $stats->getUnplacedTitleIds());
         self::assertSame([], $this->recordedUnmatched);
-        self::assertContains('Left 1 album title with no Lidarr artist and no probe answer unrecorded, so a later pass looks for them again.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Left 1 album title with no Lidarr artist and no probe answer unrecorded, so a later pass looks for it again.', $this->log->messagesAt(LogLevel::Verbose));
     }
 
     private function albumTitles(int ...$ids): void

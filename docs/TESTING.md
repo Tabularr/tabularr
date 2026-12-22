@@ -66,8 +66,9 @@ landing does, and it also runs the tests that need Windows, which are skipped on
 - `runtimes.yml` is the one workflow that builds rather than checks, and PACKAGING.md "The macOS and
   arm64 runtimes" describes it beside the build on the project's Mac. It starts only by its Run workflow button or a pushed
   release tag, so it runs only the maintainer's commits, and it may write nothing but the attestation of
-  what it built. `GithubChecksTest` holds it to that, to an attestation of every file it uploads, and to
-  an upload kept 7 days at most.
+  what it built, which its `attest` job alone writes, running no code of the build. `GithubChecksTest`
+  holds it to that, to an attestation of every file a build job uploads once that job passed, and to an
+  upload kept 7 days at most.
 - The commands run in the container of `.github/ci/Dockerfile`, through `.github/ci/run.sh`. No hosted
   runner has SQLite 3.50, so the image builds the release that `deploy/linux/frankenphp-build.json`
   gives the app's runtime. A move of that pin moves the Dockerfile with it.

@@ -5,17 +5,17 @@ declare(strict_types=1);
 namespace App\Web\Controllers;
 
 use App\Config\SettingsRegistry;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\ReaderMessage;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\LanguageUtils;
 use App\Core\Utils\ResultHandler;
 use App\Library\Files\MediaFileRepository;
 use App\MediaProcessing\Subtitles\Cues\Cue;
+use App\MediaProcessing\Subtitles\Extraction\EmbeddedSubtitleReader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCache;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextCueReader;
 use App\MediaProcessing\Subtitles\Extraction\EmbeddedText\EmbeddedTextState;
@@ -48,7 +48,7 @@ final class FileSubtitleController
         private readonly PlayableFileLocator      $playableFileLocator,
         private readonly PlaybackSubjects         $subjects,
         private readonly StagedOutputRepository   $stagedOutputs,
-        private readonly ToolPathResolver $toolPaths,
+        private readonly EmbeddedSubtitleReader $subtitleReader,
         private readonly EmbeddedTextCache $embeddedTextCache,
         private readonly EmbeddedTextCueReader $embeddedTextCueReader,
         private readonly ResultHandler $resultHandler,
@@ -191,7 +191,7 @@ final class FileSubtitleController
         }
         $filePath = $located;
 
-        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : (string) pathinfo($filePath, PATHINFO_EXTENSION), '.'));
+        $ext = strtolower(ltrim($file->fileExtension !== '' ? $file->fileExtension : TempDirectoryNames::extensionOf($filePath), '.'));
 
         return $this->vttResponse($filePath, $ext);
     }
@@ -261,12 +261,12 @@ final class FileSubtitleController
             return ApiResponder::error('This staged output is not a subtitle file.', 404, 'not_found');
         }
 
-        return $this->vttResponse($subject->path, strtolower(pathinfo($subject->path, PATHINFO_EXTENSION)));
+        return $this->vttResponse($subject->path, strtolower(TempDirectoryNames::extensionOf($subject->path)));
     }
 
     private static function isSubtitleFile(string $path): bool
     {
-        return in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), self::SUBTITLE_FILE_EXTENSIONS, true);
+        return in_array(strtolower(TempDirectoryNames::extensionOf($path)), self::SUBTITLE_FILE_EXTENSIONS, true);
     }
 
     /** A subtitle file the caller has checked, read once and sent as WebVTT. */
@@ -299,6 +299,8 @@ final class FileSubtitleController
     /**
      * GET /ui/files/{mediaFileId}/embedded-subtitle?track=N&format=vtt|srt|ass|sup|pes|mks, and the
      * same under /ui/staged/{id}/outputs/{index} and /ui/trash-copies/{id}
+     *
+     * {@see EmbeddedSubtitleReader} gives the command, which ffmpeg runs over the whole file.
      *
      * `srt` is the text a subtitle track a run wrote holds, which the task monitor and Staged
      * Files show in the text preview.
@@ -344,15 +346,7 @@ final class FileSubtitleController
             default => 'text/vtt; charset=UTF-8',
         };
 
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-nostdin')
-            ->with('-i', WindowsLongPath::forToolArgument($realFilePath))
-            ->with('-map', '0:s:' . $trackIndex)
-            ->withWhen($isBitmap, '-c:s', 'copy')
-            ->withWhen($asPes, '-muxdelay', '0', '-muxpreload', '0')
-            // ffmpeg ends at the size itself, because on Windows it writes ahead of a browser that reads slowly.
-            ->with('-fs', (string) SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)
-            ->with('-f', $outputFormat, 'pipe:1');
+        $command = $this->subtitleReader->streamCommand($realFilePath, $trackIndex, $outputFormat, $isBitmap, $asPes, SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES);
 
         $this->logger->debug('embeddedSubtitle() ffmpeg cmd subject=' . $subject->key . ' track=' . $trackIndex . ' format=' . $outputFormat, LogCategory::forClass(self::class));
 

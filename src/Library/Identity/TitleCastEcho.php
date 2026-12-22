@@ -6,6 +6,7 @@ namespace App\Library\Identity;
 
 use App\Connections\Registry\ConnectionInUseSql;
 use App\MediaServer\MediaServerService;
+use App\MediaServer\Support\MediaServerNfoEcho;
 use App\MediaServer\Support\MediaServerProviderEcho;
 
 /**
@@ -21,7 +22,7 @@ final class TitleCastEcho
     /** The SQL boolean for the title `$titleId` names, a column or a placeholder. */
     public static function predicate(string $titleId): string
     {
-        return self::everyItem($titleId, '(ce.echoes_nfo = 1 OR ' . MediaServerProviderEcho::predicate('ce') . ')');
+        return self::everyItem($titleId, '(' . MediaServerNfoEcho::markedSql('ce', 'mediaserver_titles') . ' OR ' . MediaServerProviderEcho::predicate('ce') . ')');
     }
 
     /** Whether the title has a used item of a server in use that writes cast, and `$echo` holds of each. */

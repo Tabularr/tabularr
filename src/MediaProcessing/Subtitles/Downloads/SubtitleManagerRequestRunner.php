@@ -11,6 +11,7 @@ use App\Connections\Registry\ConnectionReach;
 use App\Connections\Registry\ConnectionsNotRead;
 use App\Connections\Registry\OnlyConnectionOutages;
 use App\Core\Files\FileStamp;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Files\WritePolicy;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
@@ -241,7 +242,7 @@ class SubtitleManagerRequestRunner
         if ($before === false) {
             return [SubtitleManagerRequestState::Failed, SubtitleRequestSentence::named('Tabularr could not read the subtitle file, so it did not ask ' . $connection->name . ' to sync it.', $name, 'Tabularr could not read ' . $name . ', so Tabularr did not ask ' . $connection->name . ' to sync it.'), null, null, false, false];
         }
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        $extension = strtolower(TempDirectoryNames::extensionOf($path));
         $this->requests->keepBefore($request->id, $before, $extension)->log($this->resultHandler, __METHOD__);
         $ticket = $resync->resync($connection, $lookup)->log($this->resultHandler, __METHOD__);
         if ($ticket->isFailure()) {

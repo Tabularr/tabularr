@@ -1309,11 +1309,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
         $probe = $this->plexApiClient->getSectionTracksOfAlbums($run->baseUrl, $run->token, $ctx->sectionKey, $chunks[0], 0, SettingsRegistry::PLEX_SYNC_PAGE_SIZE);
         $this->resultHandler->log($probe, __METHOD__);
         if ($probe->isFailure() || self::foreignAlbum($probe->getValue()['items'], $asked) !== null || ($probe->getValue()['items'] === [] && $chunks[0] !== [])) {
-            $this->note(sprintf(
-                'section "%s": Plex did not answer the read of %s by ID with those albums alone, so the albums are read by artist folder.',
-                $library->label,
-                CountFormatter::withNoun(count($asked), 'album', 'albums'),
-            ), LogLevel::Info);
+            $this->note(self::albumsByArtistLine($library->label, count($asked)), LogLevel::Info);
 
             return false;
         }
@@ -1380,15 +1376,7 @@ final class PlexSyncService implements MediaServerSyncAdapter
             }
         }
         $run->stats->incrementSectionsFresh();
-        $this->note(sprintf(
-            'section "%s": the read of %s by their Plex IDs in %s covered %s of %s, with no walk.%s',
-            $library->label,
-            CountFormatter::withNoun(count($asked), 'album', 'albums'),
-            CountFormatter::withNoun(count($chunks), 'request', 'requests'),
-            CountFormatter::format(count($expected) - count($missingTitles)),
-            CountFormatter::withNoun(count($expected), 'album', 'albums'),
-            self::sample(' Not listed yet: ', $missingTitles),
-        ), LogLevel::Info);
+        $this->note(self::albumsByIdLine($library->label, count($asked), count($chunks), count($expected) - count($missingTitles), count($expected), self::sample(' Not listed yet: ', $missingTitles)), LogLevel::Info);
 
         return true;
     }
@@ -2333,5 +2321,32 @@ final class PlexSyncService implements MediaServerSyncAdapter
             $this->tagRepository->upsertCollections($run->connectionId, $run->service, $collections)
                 ->log($this->resultHandler, __METHOD__);
         }
+    }
+
+    /** The line of a section whose albums Plex did not answer a read by ID for, which are read by artist folder. */
+    private static function albumsByArtistLine(string $section, int $albums): string
+    {
+        return sprintf(
+            'section "%s": Plex did not answer the read of %s by ID with %s alone, so %s read by artist folder.',
+            $section,
+            CountFormatter::withNoun($albums, 'album', 'albums'),
+            CountFormatter::noun($albums, 'that album', 'those albums'),
+            CountFormatter::noun($albums, 'the album is', 'the albums are'),
+        );
+    }
+
+    /** The line of a section whose albums a read by their Plex IDs covered, with the albums not listed yet. */
+    private static function albumsByIdLine(string $section, int $asked, int $requests, int $covered, int $expected, string $notListed): string
+    {
+        return sprintf(
+            'section "%s": the read of %s by %s in %s covered %s of %s, with no walk.%s',
+            $section,
+            CountFormatter::withNoun($asked, 'album', 'albums'),
+            CountFormatter::noun($asked, 'its Plex ID', 'their Plex IDs'),
+            CountFormatter::withNoun($requests, 'request', 'requests'),
+            CountFormatter::format($covered),
+            CountFormatter::withNoun($expected, 'album', 'albums'),
+            $notListed,
+        );
     }
 }

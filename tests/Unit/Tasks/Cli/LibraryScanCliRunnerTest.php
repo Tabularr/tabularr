@@ -603,7 +603,7 @@ final class LibraryScanCliRunnerTest extends TestCase
                     ($this->counted)();
                 }
             }]),
-            new \App\Tasks\Execution\Support\TaskProgressReporterFactory($this->clock, $repository, $publisher, $handler, self::createStub(\App\Core\Events\EventFlusher::class)),
+            new \App\Tasks\Execution\Support\TaskProgressReporterFactory($this->clock, $repository, $publisher, $handler, self::createStub(\App\Core\Events\EventFlusher::class), new \App\Tasks\Batch\Progress\RunStopWrites(self::createStub(\App\Core\Logging\LoggerInterface::class), self::createStub(\App\Core\Database\MainConnection::class))),
             $scanProgress,
             new \App\Tasks\Execution\Support\TaskScanProgressListenerFactory(),
             $broadcaster,

@@ -137,7 +137,7 @@ files. NFO File reads the file named after a video, else its movie's `movie.nfo`
 of that name gives way to `movie.nfo`. Its NFO column holds one of the first five states below, and
 Locked beside it. `nfo_files.status_json` is a generated column, so no write keeps it in step.
 
-ID Conflict of NFO Title is `nfo_titles.id_conflict`, on when a media manager, a media server, a match a
+ID Conflict of NFO Title is the title's row of `media_title_id_conflicts` whose connection is 0, on when a media manager, a media server, a match a
 person confirmed, another record a metadata provider stands on, or the folder's name holds another ID than
 the file. `NfoIdSources` decides it, as it does for the Sources tab, which says which of them it is.
 It is stored, because neither the order of the sources nor a folder's ID can be read in SQL. The merge
@@ -518,8 +518,8 @@ A written file is read by a server, the server is read by a sync, and the file i
 value would then support itself forever. Three rules stop that.
 
 1. A file whose bytes are the ones Tabularr wrote speaks for nothing, and comes last in the merge.
-2. A media server row that repeats such a file gives the merge nothing. `echoes_nfo` marks it, and
-   `MediaServerNfoEcho` decides it at the start of each merge.
+2. A media server row that repeats such a file gives the merge nothing. A row of the table of its kind
+   in `MediaServerNfoEcho::TABLES` marks it, and `MediaServerNfoEcho` decides it at the start of each merge.
 3. A tag stays in the file until a source gives it another value, or until the source it came from answers
    and holds none.
 

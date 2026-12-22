@@ -34,7 +34,12 @@ function renderModal(stages) {
                 </li>`).join('')}
         </ul>
         <div data-stage-tail hidden><span data-stage-tail-text></span></div>
-        <dl data-stage-metrics hidden></dl>`;
+        <dl data-stage-metrics hidden></dl>
+        <section data-stage-failed hidden>
+            <h3 data-stage-failed-title></h3>
+            <table><thead><tr data-stage-failed-head></tr></thead><tbody data-stage-failed-rows></tbody></table>
+            <p data-stage-failed-more hidden></p>
+        </section>`;
     document.body.appendChild(modal);
     return modal;
 }
@@ -70,6 +75,26 @@ describe('applyStageSnapshot()', () => {
     afterEach(() => {
         stopTaskStageMonitor();
         modal.remove();
+    });
+
+    it('lists what the run could not do, a row each, and how many more there were', () => {
+        applyStageSnapshot({stages: [], tail: '', metrics: [], failed: {
+            title: 'Marks Not Restored',
+            columns: ['Episode', 'Account', 'Why'],
+            rows: [['Some Show S01E01 Episode 1', 'Robin', 'The server did not keep it.']],
+            more: 1200,
+        }});
+        const failed = modal.querySelector('[data-stage-failed]');
+        expect(failed.hidden).toBe(false);
+        expect(failed.querySelector('[data-stage-failed-title]').textContent).toBe('Marks Not Restored');
+        expect([...failed.querySelectorAll('th')].map((cell) => cell.textContent)).toEqual(['Episode', 'Account', 'Why']);
+        expect([...failed.querySelectorAll('td')].map((cell) => [cell.dataset.label, cell.textContent])).toEqual([
+            ['Episode', 'Some Show S01E01 Episode 1'], ['Account', 'Robin'], ['Why', 'The server did not keep it.'],
+        ]);
+        expect(failed.querySelector('[data-stage-failed-more]').textContent).toBe('1,200 more are not listed.');
+
+        applyStageSnapshot({stages: [], tail: '', metrics: []});
+        expect(failed.hidden).toBe(true);
     });
 
     it('moves a row to active and shows its counter', () => {

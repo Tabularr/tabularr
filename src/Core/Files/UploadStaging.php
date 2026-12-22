@@ -9,6 +9,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 
 /**
@@ -18,8 +19,8 @@ use App\Core\Utils\CountFormatter;
  * A staging file lives in the destination folder's {@see TempDirectoryNames::OUTPUT}
  * directory, which the walk, the scan and the watcher never see. Being beside the destination
  * also makes the install a same-device rename. The file never carries the real name or its
- * extension, so no media server lists a partial upload, although Plex reads a hidden folder that
- * a library scan names.
+ * extension, and its name is a {@see TempDirectoryNames::waitingName()}, so no media server lists a
+ * partial upload, although Plex reads a hidden folder that a library scan names.
  *
  * A chunk is written only at the offset where the staging file ends, and it is kept only
  * when its CRC-32 matches the one the sender computed. A chunk that fails either check is
@@ -38,8 +39,11 @@ final class UploadStaging
     /** The start of every staging file's name. */
     public const string FILE_PREFIX = 'upload-';
 
-    /** The extension of every staging file, so no media reader mistakes one for media. */
-    public const string FILE_EXTENSION = '.upload';
+    /**
+     * The extension staging files had before they took a {@see TempDirectoryNames::waitingName()}. An
+     * upload that an earlier version began keeps its file under this name until it ends.
+     */
+    private const string EARLIER_EXTENSION = '.upload';
 
     /** Appended to a staging path to name its completion marker. */
     public const string COMPLETE_SUFFIX = '.complete';
@@ -56,23 +60,28 @@ final class UploadStaging
      * The staging path for entry `$index` of the upload identified by `$stagingId`.
      *
      * The name carries the staging id and the index rather than the uploaded file's name, so a
-     * long file name cannot push the staging path past a filesystem limit.
+     * long file name cannot push the staging path past a filesystem limit. A staging file that an
+     * earlier version began under its own name keeps that name, so its upload goes on into it.
      */
     public static function pathFor(string $destinationDir, string $stagingId, int $index): string
     {
-        return rtrim($destinationDir, '/\\') . '/' . TempDirectoryNames::OUTPUT . '/'
-            . sprintf('%s%s-%04d%s', self::FILE_PREFIX, $stagingId, $index, self::FILE_EXTENSION);
+        $folder = rtrim($destinationDir, '/\\') . '/' . TempDirectoryNames::OUTPUT . '/';
+        $name = sprintf('%s%s-%04d', self::FILE_PREFIX, $stagingId, $index);
+        $earlier = $folder . $name . self::EARLIER_EXTENSION;
+
+        return is_file(WindowsLongPath::forPhp($earlier)) ? $earlier : $folder . TempDirectoryNames::waitingName($name, '');
     }
 
     /**
      * The staging id of an upload's staging file or completion marker named `$name`, or null
      * when the name is neither, so a sweep can tell the files of one upload apart from a
-     * person's file.
+     * person's file. A name an earlier version gave is one too.
      */
     public static function stagingIdOf(string $name): ?string
     {
-        $pattern = '/^' . preg_quote(self::FILE_PREFIX, '/') . '([0-9a-f]{16})-[0-9]{4,}'
-            . preg_quote(self::FILE_EXTENSION, '/') . '(?:' . preg_quote(self::COMPLETE_SUFFIX, '/') . ')?$/D';
+        $pattern = '/^\\.?' . preg_quote(self::FILE_PREFIX, '/') . '([0-9a-f]{16}|[0-9a-f]{32})-[0-9]{4,}'
+            . '(?:' . preg_quote(self::EARLIER_EXTENSION, '/') . '|' . preg_quote(TempDirectoryNames::WAITING_ENDING, '/') . ')'
+            . '(?:' . preg_quote(self::COMPLETE_SUFFIX, '/') . ')?$/D';
 
         return preg_match($pattern, $name, $match) === 1 ? $match[1] : null;
     }

@@ -151,6 +151,24 @@ final class TaskJobLifecycle
      */
     public function recordTerminal(int $jobId, TaskTerminalVerdict $verdict, ?TaskOutcome $outcome): void
     {
+        $this->recordCounts($jobId, $outcome);
+
+        $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, $verdict->status)
+            ->log($this->resultHandler, __METHOD__);
+        $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause, $verdict->messageIsFailureCount)
+            ->log($this->resultHandler, __METHOD__);
+        $this->awaitedOutages->keep($jobId, $verdict->waitsFor);
+    }
+
+    /**
+     * Writes the counts a run's outcome holds to its job, and a system task's words to its result
+     * snapshot, which replace the tally so far that a running batch's progress writes carry. A
+     * run that ends because it read a stop calls this before its canceled write too, because the
+     * canceled sentence on the Task Dashboard is made from these counts, and the last progress
+     * write can come before the file the run finished last.
+     */
+    public function recordCounts(int $jobId, ?TaskOutcome $outcome): void
+    {
         $summary = $outcome instanceof TaskRunSummary ? $outcome : null;
         $count = $outcome instanceof SystemTaskOutcome ? $outcome->count : null;
         if ($count !== null) {
@@ -182,12 +200,6 @@ final class TaskJobLifecycle
                 'scope_file_count' => $summary->scopeFileCount,
             ])->log($this->resultHandler, __METHOD__);
         }
-
-        $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, $verdict->status)
-            ->log($this->resultHandler, __METHOD__);
-        $this->taskJobLifecycleRepository->markFinished($jobId, $verdict->status, $verdict->storedMessage(), $verdict->cause, $verdict->messageIsFailureCount)
-            ->log($this->resultHandler, __METHOD__);
-        $this->awaitedOutages->keep($jobId, $verdict->waitsFor);
     }
 
     /**

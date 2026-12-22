@@ -29,6 +29,7 @@ use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
 use App\MediaManager\SonarrEpisode;
 use App\MediaManager\SonarrFilePlacement;
+use App\MediaServer\Support\MediaServerNfoEcho;
 use App\MediaServer\Support\MediaServerWinningRow;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderEpisode;
@@ -479,7 +480,7 @@ class EpisodeMapRepository
             'SELECT DISTINCT s.media_entry_id, s.tmdb_id, s.tvdb_id
                FROM media_entries me
               CROSS JOIN mediaserver_entries s ON s.media_entry_id = me.id
-              WHERE me.media_title_id = :media_title_id AND (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL) AND s.echoes_nfo = 0' . MediaServerWinningRow::inUsePredicate('s') . '
+              WHERE me.media_title_id = :media_title_id AND (s.tmdb_id IS NOT NULL OR s.tvdb_id IS NOT NULL)' . MediaServerNfoEcho::usedPredicate('s', 'mediaserver_entries') . MediaServerWinningRow::inUsePredicate('s') . '
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_titles t WHERE t.media_title_id = me.media_title_id AND t.connection_id = s.connection_id
                                  AND t.remote_library_id IS s.remote_library_id AND t.matched_another_work = 1' . MediaServerWinningRow::inUsePredicate('t') . ')
               ORDER BY s.media_entry_id, s.tmdb_id, s.tvdb_id',

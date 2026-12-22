@@ -235,19 +235,9 @@
 
 /* Updates */
 
-/* The status box at the top of the Updates card, which says what a check or a download is doing
-   and how it ended. The card's padding is thin at the top, because its fact rows bring their own
-   room, so the box adds the rest and sits as far from the card's top edge as from its sides. */
-.status-updates-card > .callout {
-    margin-top: calc(var(--space-10) - var(--space-1));
-}
 
 /* Storage */
 
-/* The line Measure now answers into, above the tiles. Empty until pressed. */
-.status-measure-status:not(:empty) {
-    padding: var(--space-6) var(--space-7) 0;
-}
 
 .status-dir-bar {
     width: 190px;

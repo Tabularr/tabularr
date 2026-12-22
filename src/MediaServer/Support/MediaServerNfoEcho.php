@@ -4,11 +4,16 @@ declare(strict_types=1);
 
 namespace App\MediaServer\Support;
 
+use App\Core\Database\Schema\CurrentSchema;
 use App\MediaServer\MediaServerService;
 
 /**
- * Whether a media server row repeats an NFO file Tabularr wrote, as SQL. `echoes_nfo` stores the
- * answer, and a row that holds 1 gives the merge nothing. See docs/NFO_FILES.md "The loop".
+ * Whether a media server row repeats an NFO file Tabularr wrote, as SQL. The answer is Tabularr's
+ * judgment of the row, not what the server gave, so it lives in a table of its own beside each table
+ * of server rows, {@see TABLES}, which holds the id of each row that repeats a file and nothing for
+ * any other, and a row that repeats a file gives the merge nothing. Each table hangs off its server
+ * row with `ON DELETE CASCADE`, so a server row's deletion takes its mark. See docs/NFO_FILES.md
+ * "The loop".
  *
  * A server that names in an item's GUID where its values come from echoes the file where the GUID
  * says so. Any other echoes it in a library that reads NFO files, which one that does not say is taken
@@ -19,6 +24,17 @@ use App\MediaServer\MediaServerService;
  */
 final class MediaServerNfoEcho
 {
+    /**
+     * The table that marks the rows of each table of server rows that repeat a file, by the table of
+     * rows. Each holds one column, {@see ROW}, the id of a marked row.
+     *
+     * @var array<string, string>
+     */
+    public const array TABLES = CurrentSchema::NFO_ECHO_TABLES;
+
+    /** The column of each table of {@see TABLES} that holds the id of a marked row. */
+    public const string ROW = CurrentSchema::NFO_ECHO_ROW;
+
     /** The file under `f` holds what Tabularr wrote, or is gone. */
     public const string WRITTEN = '(f.written_hash IS NOT NULL AND (f.content_hash IS NULL OR f.content_hash = f.written_hash))';
 
@@ -66,10 +82,19 @@ final class MediaServerNfoEcho
             : self::boolean($alias, static fn(MediaServerService $service): string => $service->readsAlbumNfo() ? '1' : $notAlbum);
     }
 
-    /** The predicate every reader adds whose values go back into the merge, with its leading space. */
-    public static function usedPredicate(string $alias): string
+    /**
+     * The predicate every reader adds whose values go back into the merge, with its leading space:
+     * the row under `$alias` of `$table`, a table of server rows, repeats no file.
+     */
+    public static function usedPredicate(string $alias, string $table): string
     {
-        return ' AND ' . $alias . '.echoes_nfo = 0';
+        return ' AND NOT ' . self::markedSql($alias, $table);
+    }
+
+    /** The SQL boolean that the row under `$alias` of `$table`, a table of server rows, repeats a file Tabularr wrote. */
+    public static function markedSql(string $alias, string $table): string
+    {
+        return 'EXISTS (SELECT 1 FROM ' . self::TABLES[$table] . ' _ne WHERE _ne.' . self::ROW . ' = ' . $alias . '.id)';
     }
 
     private static function titleFile(string $titleId, bool $albums): string

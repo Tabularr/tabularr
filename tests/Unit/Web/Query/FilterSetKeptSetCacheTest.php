@@ -414,7 +414,7 @@ final class FilterSetKeptSetCacheTest extends TestCase
     {
         $kept = [];
         foreach ($this->logger->messagesAt(LogLevel::Debug) as $message) {
-            if (preg_match('/^Materialized \d+ rollups? \([^)]*\), (\d+) of them found stored/', $message, $match) === 1) {
+            if (preg_match('/^Materialized \d+ rollups? \([^)]*\), and found (\d+) stored/', $message, $match) === 1) {
                 $kept[] = (int) $match[1];
             }
         }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Formatting;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -104,7 +105,9 @@ class SrtFormattingPolicy implements SubtitleFormattingPolicy
         // produced, and a file whose contents no longer match its name. The replacement is
         // lowercase, which is the extension this app writes rather than the one it was
         // handed.
-        $name = preg_replace('/\.(webvtt|vtt|ass)$/i', '.srt', $inputFile) ?? $inputFile;
+        // A file that waits for its place keeps its waiting ending after the new extension.
+        $named = TempDirectoryNames::withoutWaitingEnding($inputFile);
+        $name = (preg_replace('/\.(webvtt|vtt|ass)$/i', '.srt', $named) ?? $named) . substr($inputFile, strlen($named));
         return Result::successWithString($name, 'Output filename resolved.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 

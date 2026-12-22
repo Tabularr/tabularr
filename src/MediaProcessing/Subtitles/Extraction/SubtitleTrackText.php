@@ -6,11 +6,9 @@ namespace App\MediaProcessing\Subtitles\Extraction;
 
 use App\Config\SettingsRegistry;
 use App\Core\Files\FolderListing;
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Models\Result;
-use App\Core\Process\CommandRunner;
-use App\Core\Process\ExternalTool;
-use App\Core\Process\ToolPathResolver;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\TempPathProvider;
@@ -32,6 +30,7 @@ use App\Streaming\SourceProbe;
  * from that start, and its subtitles, speech profile, and waveform are read from it, so its track is
  * read from it too, unless the caller asks for the file's own clock to write an edit back. ffmpeg reads
  * a track of any other container, and its own mux of an MP4 writes the times back as it read them.
+ * Both reads go through {@see EmbeddedSubtitleReader}.
  */
 class SubtitleTrackText
 {
@@ -39,8 +38,7 @@ class SubtitleTrackText
     public const array FORMATS = ['srt' => 'srt', 'ass' => 'ass', 'ssa' => 'ass', 'vtt' => 'webvtt'];
 
     public function __construct(
-        private readonly CommandRunner    $commands,
-        private readonly ToolPathResolver $toolPaths,
+        private readonly EmbeddedSubtitleReader $reader,
         private readonly ResultHandler    $resultHandler,
         private readonly SourceProbe      $sourceProbe,
         private readonly EmbeddedTextExtractor $extractor,
@@ -78,17 +76,12 @@ class SubtitleTrackText
         if (self::isMatroska($path)) {
             return $this->readMatroska($path, $ordinal, $onFileClock);
         }
-        $command = $this->toolPaths->commandLine(ExternalTool::Ffmpeg)
-            ->with('-nostdin', '-loglevel', 'error')
-            ->with('-i', WindowsLongPath::forToolArgument($path))
-            ->with('-map', '0:s:' . $ordinal)
-            ->with('-f', $muxer, 'pipe:1');
-        $ran = $this->commands->run($command, logDebug: false, maxOutputBytes: SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)->log($this->resultHandler, __METHOD__);
+        $ran = $this->reader->readWithFfmpeg($path, $ordinal, $muxer, SettingsRegistry::EMBEDDED_SUBTITLE_STREAM_MAX_BYTES)->log($this->resultHandler, __METHOD__);
         if ($ran->isFailure()) {
             return self::unreadable($ordinal, $ran);
         }
 
-        return Result::successWithString($this->commands->stdout());
+        return $ran;
     }
 
     /**
@@ -131,6 +124,6 @@ class SubtitleTrackText
 
     private static function isMatroska(string $path): bool
     {
-        return strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'mkv';
+        return strtolower(TempDirectoryNames::extensionOf($path)) === 'mkv';
     }
 }

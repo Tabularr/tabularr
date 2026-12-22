@@ -136,6 +136,38 @@ $stateWord = static function (StageState $state) use ($runOver, $runFailed): str
 </dl>
 <?php
 /**
+ * What the run could not do, a row each, such as each watch mark a server did not keep, so a person
+ * sees which ones to look at. A long list holds its first rows and says how many more there were.
+ * Mirrored in task-stage-monitor.js.
+ */
+$failedList = $snapshot->failed;
+?>
+<section class="tms-failed" data-stage-failed<?= $failedList === [] ? ' hidden' : '' ?>>
+    <h3 class="tms-failed-title" data-stage-failed-title><?= ViewEscape::escape($failedList['title'] ?? '') ?></h3>
+    <div class="data-table-stack">
+        <table class="data-table data-table--stack">
+            <thead>
+            <tr data-stage-failed-head>
+                <?php foreach ($failedList['columns'] ?? [] as $column): ?>
+                    <th><?= ViewEscape::escape($column) ?></th>
+                <?php endforeach; ?>
+            </tr>
+            </thead>
+            <tbody data-stage-failed-rows>
+            <?php foreach ($failedList['rows'] ?? [] as $row): ?>
+                <tr>
+                    <?php foreach ($row as $index => $cell): ?>
+                        <td data-label="<?= ViewEscape::escape($failedList['columns'][$index] ?? '') ?>"><?= ViewEscape::escape($cell) ?></td>
+                    <?php endforeach; ?>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <p class="tms-failed-more" data-stage-failed-more<?= ($failedList['more'] ?? 0) > 0 ? '' : ' hidden' ?>><?= ViewEscape::escape(($failedList['more'] ?? 0) > 0 ? CountFormatter::withNoun($failedList['more'], 'more is', 'more are') . ' not listed.' : '') ?></p>
+</section>
+<?php
+/**
  * Work that belongs to no stage, such as the scan's final merge. Hidden until there
  * is something to say, and hidden on a run that is over, because the last thing a killed
  * merge said is not something that is still happening.

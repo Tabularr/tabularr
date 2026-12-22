@@ -39,6 +39,7 @@ use App\MetadataProvider\Models\MetadataProviderTitleWrite;
 use App\MetadataProvider\Models\ProviderRecordFacts;
 use App\MetadataProvider\Models\ResolvedEpisodeOrder;
 use App\MetadataProvider\Support\MetadataProviderWinningRow;
+use App\MetadataProvider\Support\TitleIdConflicts;
 
 /**
  * Reads and writes `metadataprovider_titles`, one row per title and metadata provider
@@ -75,7 +76,7 @@ class MetadataProviderTitleRepository
 
     private const string FETCHED_UPSERT = 'INSERT INTO metadataprovider_titles (
             media_title_id, connection_id, service, provider_id, match_kind, match_source, match_scheme,
-            match_external_id, match_score, id_conflict, title, original_title, year, release_date, original_language,
+            match_external_id, match_score, title, original_title, year, release_date, original_language,
             original_language_code, origin_countries_json, spoken_languages_json, status, duration,
             certification, genres_json, studio, rating_tmdb, tvdb_id, tmdb_id, imdb_id, poster_path,
             backdrop_path, banner_path, artwork_flags, summary_id, tagline, collection, asked_language, asked_country, own_key,
@@ -86,7 +87,7 @@ class MetadataProviderTitleRepository
             fetched_at, failed_at, failure, created_at, updated_at
         ) VALUES (
             :media_title_id, :connection_id, :service, :provider_id, :match_kind, :match_source, :match_scheme,
-            :match_external_id, :match_score, :id_conflict, :title, :original_title, :year, :release_date, :original_language,
+            :match_external_id, :match_score, :title, :original_title, :year, :release_date, :original_language,
             :original_language_code, :origin_countries_json, :spoken_languages_json, :status, :duration,
             :certification, :genres_json, :studio, :rating_tmdb, :tvdb_id, :tmdb_id, :imdb_id, :poster_path,
             :backdrop_path, :banner_path, :artwork_flags, :summary_id, :tagline, :collection, :asked_language, :asked_country, :own_key,
@@ -99,7 +100,7 @@ class MetadataProviderTitleRepository
         ON CONFLICT(media_title_id, connection_id) DO UPDATE SET
             service = excluded.service, provider_id = excluded.provider_id, match_kind = excluded.match_kind,
             match_source = excluded.match_source, match_scheme = excluded.match_scheme,
-            match_external_id = excluded.match_external_id, match_score = excluded.match_score, id_conflict = excluded.id_conflict,
+            match_external_id = excluded.match_external_id, match_score = excluded.match_score,
             title = excluded.title, original_title = excluded.original_title, year = excluded.year,
             release_date = excluded.release_date, original_language = excluded.original_language,
             original_language_code = excluded.original_language_code,
@@ -151,7 +152,6 @@ class MetadataProviderTitleRepository
         ':match_scheme'      => true,
         ':match_external_id' => true,
         ':match_score'       => true,
-        ':id_conflict'       => true,
         ':asked_language'    => true,
         ':asked_country'     => true,
         ':own_key'           => true,
@@ -185,10 +185,10 @@ class MetadataProviderTitleRepository
 
     private const string FAILED_UPSERT = 'INSERT INTO metadataprovider_titles (
             media_title_id, connection_id, service, provider_id, match_kind, match_source, match_scheme,
-            match_external_id, match_score, id_conflict, failed_at, failure, created_at, updated_at
+            match_external_id, match_score, failed_at, failure, created_at, updated_at
         ) VALUES (
             :media_title_id, :connection_id, :service, :provider_id, :match_kind, :match_source, :match_scheme,
-            :match_external_id, :match_score, :id_conflict, :now, :failure, :now, :now
+            :match_external_id, :match_score, :now, :failure, :now, :now
         )
         ON CONFLICT(media_title_id, connection_id) DO UPDATE SET
             title = CASE WHEN provider_id = excluded.provider_id AND fetched_at >= :keep_after THEN title END,
@@ -247,7 +247,7 @@ class MetadataProviderTitleRepository
             fetched_at = CASE WHEN provider_id = excluded.provider_id AND fetched_at >= :keep_after THEN fetched_at END,
             service = excluded.service, provider_id = excluded.provider_id, match_kind = excluded.match_kind,
             match_source = excluded.match_source, match_scheme = excluded.match_scheme,
-            match_external_id = excluded.match_external_id, match_score = excluded.match_score, id_conflict = excluded.id_conflict,
+            match_external_id = excluded.match_external_id, match_score = excluded.match_score,
             failed_at = excluded.failed_at, failure = excluded.failure, updated_at = excluded.updated_at';
 
     /** Deletes a connection's names of a title whose row a failed fetch just cleared. */
@@ -284,8 +284,9 @@ class MetadataProviderTitleRepository
             $allocator = new SqlPlaceholderAllocator();
             $in = SqlFragment::inList('media_title_id', $chunk, $allocator);
             $rows = $this->runner->fetchAll(
+                /* sql-identifier: TitleIdConflicts builds literal SQL over a literal table name */
                 'SELECT media_title_id, connection_id, provider_id, match_kind, match_source, match_scheme,
-                        match_external_id, match_score, id_conflict, fetched_at, failed_at, episodes_fetched_at, episode_order_request,
+                        match_external_id, match_score, ' . TitleIdConflicts::providerSql('metadataprovider_titles') . ' AS id_conflict, fetched_at, failed_at, episodes_fetched_at, episode_order_request,
                         episode_order_source, tvdb_id, tmdb_id, imdb_id, title, original_title, year, asked_language, asked_country,
                         episodes_asked_language, poster_path, backdrop_path, banner_path
                    FROM metadataprovider_titles
@@ -542,7 +543,7 @@ class MetadataProviderTitleRepository
                         } elseif ($write->recheck) {
                             // A recheck writes nothing where the row holds the answer whole, so its
                             // fetch time stays too, and only the links that differ are written.
-                            $whole = $this->holdsWholeAnswer($bindings);
+                            $whole = $this->holdsWholeAnswer($bindings, $write->anchor->idConflict);
                             if ($whole instanceof Result) {
                                 $failure = $whole;
 
@@ -609,6 +610,12 @@ class MetadataProviderTitleRepository
                     );
                     if ($saved->isFailure()) {
                         $failure = $saved;
+
+                        return false;
+                    }
+                    $conflict = TitleIdConflicts::write($this->runner, $write->mediaTitleId, $write->connectionId, $write->anchor->idConflict);
+                    if ($conflict->isFailure()) {
+                        $failure = $conflict;
 
                         return false;
                     }
@@ -731,9 +738,9 @@ class MetadataProviderTitleRepository
         foreach (array_chunk(array_values(array_unique($providerIds)), 500) as $chunk) {
             $in = SqlFragment::inList('p.provider_id', $chunk, new SqlPlaceholderAllocator());
             $rows = $this->runner->fetchAll(
-                /* sql-identifier: the winning row subquery is a literal MediaManagerWinningRow builds from its own constants */
+                /* sql-identifier: the winning row subquery and the conflict are literals MediaManagerWinningRow and TitleIdConflicts build from their own constants */
                 'SELECT p.media_title_id, p.connection_id, p.provider_id, p.match_kind, p.match_source, p.match_scheme,
-                        p.match_external_id, p.match_score, p.id_conflict, p.fetched_at, p.failed_at,
+                        p.match_external_id, p.match_score, ' . TitleIdConflicts::providerSql('p') . ' AS id_conflict, p.fetched_at, p.failed_at,
                         p.tvdb_id, p.tmdb_id, p.imdb_id, p.title, p.original_title, p.year,
                         st.id AS servarr_row, st.connection_id AS servarr_connection, st.remote_id AS servarr_remote,
                         st.tvdb_id AS servarr_tvdb, st.tmdb_id AS servarr_tmdb, st.imdb_id AS servarr_imdb
@@ -1092,8 +1099,7 @@ class MetadataProviderTitleRepository
                     $changed = $this->runner->execute(
                         'UPDATE metadataprovider_titles
                             SET match_kind = :match_kind, match_source = :match_source, match_scheme = :match_scheme,
-                                match_external_id = :match_external_id, match_score = :match_score, id_conflict = :id_conflict,
-                                updated_at = :now
+                                match_external_id = :match_external_id, match_score = :match_score, updated_at = :now
                           WHERE media_title_id = :media_title_id AND connection_id = :connection_id AND provider_id = :provider_id',
                         [
                             ':media_title_id'    => [$titleId, SQLITE3_INTEGER],
@@ -1104,7 +1110,6 @@ class MetadataProviderTitleRepository
                             ':match_scheme'      => self::text($anchor->scheme?->value),
                             ':match_external_id' => self::text($externalId),
                             ':match_score'       => $anchor->score === null ? [null, SQLITE3_NULL] : [$anchor->score, SQLITE3_FLOAT],
-                            ':id_conflict'       => [$anchor->idConflict ? 1 : 0, SQLITE3_INTEGER],
                             ':now'               => [$now, SQLITE3_TEXT],
                         ],
                         'metadata provider title reanchor',
@@ -1114,6 +1119,10 @@ class MetadataProviderTitleRepository
                         return $changed;
                     }
                     if ($changed->getValue() > 0) {
+                        $conflict = TitleIdConflicts::write($this->runner, $titleId, $connectionId, $anchor->idConflict);
+                        if ($conflict->isFailure()) {
+                            return $conflict;
+                        }
                         $moved[] = $titleId;
                     }
                 }
@@ -1383,22 +1392,24 @@ class MetadataProviderTitleRepository
     }
 
     /**
-     * Whether the stored row holds every value a fetched answer's write would set, its matching and
-     * the facts the compare of {@see STORED_ANSWER_MATCHES} leaves out included, and no failure, so
-     * writing it would change nothing but its fetch time.
+     * Whether the stored row holds every value a fetched answer's write would set, its matching, whether
+     * its IDs conflict, and the facts the compare of {@see STORED_ANSWER_MATCHES} leaves out included,
+     * and no failure, so writing it would change nothing but its fetch time.
      *
      * @param array<string, array{0: mixed, 1: int}> $bindings the write's bindings
+     * @param bool $conflict Whether the write's anchor says the row's IDs conflict.
      * @return Result<never>|bool a failure, or the answer
      */
-    private function holdsWholeAnswer(array $bindings): Result|bool
+    private function holdsWholeAnswer(array $bindings, bool $conflict): Result|bool
     {
         $compared = array_diff_key($bindings, [':now' => true, ':media_title_id' => true, ':connection_id' => true]);
         $where = array_map(static fn(string $key): string => substr($key, 1) . ' IS ' . $key, array_keys($compared));
         $same = $this->runner->fetchOne(
-            /* sql-identifier: every column is a binding name of bindings(), which are literals */
+            /* sql-identifier: every column is a binding name of bindings(), which are literals, and the conflict is TitleIdConflicts' literal SQL */
             'SELECT 1 FROM metadataprovider_titles WHERE media_title_id = :media_title_id AND connection_id = :connection_id
-                AND fetched_at IS NOT NULL AND failed_at IS NULL AND failure IS NULL AND ' . implode(' AND ', $where),
-            array_diff_key($bindings, [':now' => true]),
+                AND fetched_at IS NOT NULL AND failed_at IS NULL AND failure IS NULL AND ' . implode(' AND ', $where)
+                . ' AND ' . TitleIdConflicts::existsSql(':media_title_id', ':connection_id') . ' = :id_conflict',
+            array_diff_key($bindings, [':now' => true]) + [':id_conflict' => [$conflict ? 1 : 0, SQLITE3_INTEGER]],
             'metadata provider whole answer compare',
             LogCategory::forClass(self::class),
         );
@@ -1423,7 +1434,6 @@ class MetadataProviderTitleRepository
             ':match_scheme'      => self::text($anchor->scheme?->value),
             ':match_external_id' => self::text($write->externalId),
             ':match_score'       => $anchor->score === null ? [null, SQLITE3_NULL] : [$anchor->score, SQLITE3_FLOAT],
-            ':id_conflict'       => [$anchor->idConflict ? 1 : 0, SQLITE3_INTEGER],
             ':now'               => [$now, SQLITE3_TEXT],
         ];
         $title = $write->title;

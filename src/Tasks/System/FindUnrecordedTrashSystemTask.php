@@ -72,15 +72,20 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
     public function execute(TaskExecutionContext $context, TaskProgressReporter $reporter): Result
     {
         $choice = self::choice($context);
-        $stop = fn(): bool => $reporter->isCancelRequested() || $this->deadline->runLimitFailure() !== null;
         $roots = $this->finder->roots();
         $found = 0;
         $recorded = 0;
         $restorable = 0;
         $deleted = 0;
+        $handled = 0;
         $problems = [];
+        // A run that records or deletes reads its time limit only once it handled a file, because
+        // listing a large trash can take longer than the limit, and a run that stopped before its
+        // first file would leave its next run at the same place.
+        $stop = fn(int $handledSoFar): bool => $reporter->isCancelRequested()
+            || (($choice === self::LIST || $handledSoFar > 0) && $this->deadline->runLimitFailure() !== null);
         foreach ($roots['roots'] as $root) {
-            if ($stop()) {
+            if ($stop($handled)) {
                 break;
             }
             $files = $this->finder->unrecordedUnder($root)->log($this->resultHandler, __METHOD__);
@@ -89,7 +94,7 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
                 continue;
             }
             foreach ($files->getValue() as $path) {
-                if ($stop()) {
+                if ($stop($handled)) {
                     break 2;
                 }
                 $found++;
@@ -97,6 +102,7 @@ final readonly class FindUnrecordedTrashSystemTask implements ExecutableTask
                     $this->logger->info('No record names ' . LogText::path($path) . '.', LogCategory::forClass(self::class));
                     continue;
                 }
+                $handled++;
                 if ($choice === self::RECORD) {
                     $done = $this->finder->record($path, $root, $context->getJobId(), $context->getTaskKey())->log($this->resultHandler, __METHOD__);
                     if ($done->isFailure()) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Web\Services\SubtitleManager;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Models\ReaderMessage;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
@@ -200,7 +201,7 @@ final readonly class SubtitleSyncStep
     {
         $stamp = SubtitleComparisonRequest::stamp($video->fingerprint->size, $video->fingerprint->mtime);
         if ($source->isExternal()) {
-            if (!CueListLoader::canRead(pathinfo($source->path, PATHINFO_EXTENSION))) {
+            if (!CueListLoader::canRead(TempDirectoryNames::extensionOf($source->path))) {
                 return null;
             }
 

@@ -60,7 +60,9 @@ final class RemoveEmptyTitleFoldersTest extends TestCase
             $this->series . '/Firefly (2002)/Season 02',
         ], $listed);
         foreach ($listed as $folder) {
-            self::assertTrue($task->settlePath($folder)?->changed, $folder . ' is removed.');
+            $settled = $task->settlePath($folder);
+            self::assertTrue($settled?->changed, $folder . ' is removed.');
+            self::assertSame([], array_column($settled->report->details ?? [], 'text'), 'The summary says the folder was empty.');
         }
         self::assertDirectoryDoesNotExist($this->series . '/Carnivale (2003)');
         self::assertDirectoryDoesNotExist($this->series . '/Firefly (2002)/Season 02');

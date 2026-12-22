@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Pipeline\Services;
 
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
 use App\Core\Utils\Cast;
@@ -20,7 +21,10 @@ use App\MediaProcessing\Pipeline\Processors\FfprobeClient;
  * only by the code of QuickTime's own table, as {@see MovTrackLimits::languageCode()} gives it, and
  * FFmpeg writes any other code as no language, so a copy into a MOV sets each language FFmpeg
  * reads by another code, such as the `deu` that another program can write into a MOV, by the
- * table's code. A language the table does not hold has no code to set, and is lost.
+ * table's code. A language the table does not hold, such as the `fil` another program can write,
+ * has no code to set, so a copy into a MOV that keeps such a track refuses with
+ * {@see MovLanguageRefusal}, naming the language, unless the command sets that track's language
+ * itself, and the file is skipped rather than written with the language lost.
  */
 class Mp4TrackLanguages
 {
@@ -45,6 +49,13 @@ class Mp4TrackLanguages
         if ($streams->isFailure()) {
             return Result::commandFailure('The tracks could not be read')->withCause($streams);
         }
+        $outputs = FfmpegStreamMap::outputs($command, $streams->getValue());
+        if ($mov) {
+            $lost = $this->lostLanguage($command, $streams->getValue(), $outputs);
+            if ($lost !== null) {
+                return Result::invalidArgumentFailure(MovLanguageRefusal::sentence($lost), LogLevel::Info, MovLanguageRefusal::NotHeld);
+            }
+        }
         $languages = [];
         foreach ($streams->getValue() as $stream) {
             $index = Cast::toIntOrNull($stream['index'] ?? null);
@@ -65,12 +76,49 @@ class Mp4TrackLanguages
         }
 
         $arguments = [];
-        foreach ($languages === [] ? [] : FfmpegStreamMap::outputs($command, $streams->getValue()) as $output => $index) {
+        foreach ($languages === [] ? [] : $outputs as $output => $index) {
             if ($index !== null && isset($languages[$index])) {
                 array_push($arguments, '-metadata:s:' . $output, 'language=' . $languages[$index]);
             }
         }
 
         return Result::successWithObject(FfmpegStreamMap::withOutputOptions($command, $arguments));
+    }
+
+    /**
+     * The language, as "the language Zulu" or "the language code \"fil\"", of the first track the
+     * copy keeps that QuickTime's table does not hold and whose language the command does not set
+     * itself, or null when the copy loses none.
+     *
+     * @param list<array<string, mixed>> $streams
+     * @param list<?int> $outputs
+     */
+    private function lostLanguage(CommandLine $command, array $streams, array $outputs): ?string
+    {
+        $set = [];
+        $argv = $command->argv();
+        foreach ($argv as $position => $argument) {
+            if (preg_match('/^-metadata:s:(\d+)$/', $argument, $match) === 1 && str_starts_with($argv[$position + 1] ?? '', 'language=')) {
+                $set[(int) $match[1]] = true;
+            }
+        }
+        $byIndex = [];
+        foreach ($streams as $stream) {
+            $index = Cast::toIntOrNull($stream['index'] ?? null);
+            if ($index !== null) {
+                $byIndex[$index] = Cast::toString(is_array($stream['tags'] ?? null) ? $stream['tags']['language'] ?? '' : '');
+            }
+        }
+        foreach ($outputs as $output => $index) {
+            if ($index === null || isset($set[$output])) {
+                continue;
+            }
+            $lost = MovTrackLimits::unheld('mov', [['kind' => 'audio', 'language' => $byIndex[$index] ?? '']], $this->languages);
+            if ($lost !== null) {
+                return $lost;
+            }
+        }
+
+        return null;
     }
 }

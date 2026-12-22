@@ -964,8 +964,57 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
             return $stopped;
         })->getValue();
 
-        self::assertSame(1, $report->total('failed'), 'The mark is still told.');
+        self::assertSame([1, 0, 1], [$report->total('unseen'), $report->total('failed'), $report->total('written')], 'The mark is told as written and not seen yet, which the server may still keep.');
         self::assertLessThan(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs);
+        self::assertSame([WatchRestoreLine::NOT_SEEN_YET], array_column(array_map(static fn(WatchRestoreLine $line): array => $line->toArray(), $this->linesOf($save, $stopped)), 'problem'));
+    }
+
+    /**
+     * Write .plexmatch Files restores each series on its own, and a server that keeps no mark held
+     * each of those restores for the whole wait, about 100 minutes for 100 series. The restores of one
+     * run share the wait, so the second restore reads its marks once and waits for nothing.
+     */
+    public function testTheRestoresOfOneRunWaitOnceForAServerThatKeepsNoMark(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->forgets = true;
+        $run = new RunWatchAccounts();
+
+        $first = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, $run)->getValue();
+        $waited = $this->waitedUs;
+        $second = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, $run)->getValue();
+
+        self::assertSame(SettingsRegistry::WATCH_HISTORY_READ_AGAIN_FOR_MILLISECONDS * 1000, $waited);
+        self::assertSame($waited, $this->waitedUs, 'The second restore of the run waits for nothing.');
+        self::assertSame([1, 1], [$first->total('failed'), $second->total('failed')], 'Each still reads its mark once more and tells it.');
+
+        self::assertTrue($this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, new RunWatchAccounts())->isSuccess());
+        self::assertSame(2 * $waited, $this->waitedUs, 'Another run waits again.');
+    }
+
+    /**
+     * A server that takes a mark seconds late keeps it, so a later restore of the run waits for its
+     * marks too, rather than calling them not taken.
+     */
+    public function testARunWaitsAgainOnAServerThatTookItsMarksLate(): void
+    {
+        $this->server->mark('1', '5101', new WatchState(true, 1));
+        $save = $this->save();
+        $this->server->states = [];
+        $this->server->late = ['5101'];
+        $this->onWait = $this->server->catchUp(...);
+        $run = new RunWatchAccounts();
+
+        $first = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, $run)->getValue();
+        $this->server->states = [];
+        $this->server->late = ['5101'];
+        $second = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), null, null, null, $run)->getValue();
+
+        self::assertSame([1, 1], [$first->total('changed'), $second->total('changed')]);
+        self::assertSame([0, 0], [$first->total('failed'), $second->total('failed')]);
+        self::assertSame(2 * SettingsRegistry::WATCH_HISTORY_READ_AGAIN_AFTER_MILLISECONDS * 1000, $this->waitedUs, 'Each restore waited for its mark.');
     }
 
     /** The account stops being read between two batches, so the marks of the first one are still told. */
@@ -1067,6 +1116,26 @@ final class WatchHistoryTest extends WatchHistoryDatabaseTest
         $this->server->sees = [];
 
         return $save;
+    }
+
+    /**
+     * The lines of a restore that is canceled as it first waits.
+     *
+     * @return list<WatchRestoreLine>
+     */
+    private function linesOf(WatchHistorySave $save, bool &$stopped): array
+    {
+        $this->server->states = [];
+        $stopped = false;
+        $lines = [];
+        $restored = $this->restorer()->restore($save, $this->connection(), new WatchRestoreRequest(), static function (WatchRestoreLine $line) use (&$lines): void {
+            $lines[] = $line;
+        }, static function () use (&$stopped): bool {
+            return $stopped;
+        });
+        self::assertTrue($restored->isSuccess(), $restored->getMessage());
+
+        return $lines;
     }
 
     /** @phpstan-impure */

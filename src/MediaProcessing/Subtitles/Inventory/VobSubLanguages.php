@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Inventory;
 
+use App\Core\Files\TempDirectoryNames;
 use App\Core\Logging\LogCategory;
 use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
@@ -34,7 +35,7 @@ final readonly class VobSubLanguages
      */
     public function of(string $path): Result
     {
-        if (strtolower(pathinfo($path, PATHINFO_EXTENSION)) !== 'idx') {
+        if (strtolower(TempDirectoryNames::extensionOf($path)) !== 'idx') {
             return Result::successWithArray([], 'The file is no VobSub index.', LogLevel::Debug);
         }
         $index = @file_get_contents(WindowsLongPath::forPhp($path));
