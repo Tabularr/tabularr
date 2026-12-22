@@ -26,7 +26,10 @@ use App\Core\Cache\CachePaths;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\NullWorkProgress;
+use App\Core\Progress\ProgressCount;
+use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\Cast;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DbClock;
@@ -2674,6 +2677,49 @@ final class MetadataProviderTitleSyncTest extends LibraryMutationDatabaseTest
         self::assertContains([0, 3], $progress->counts, 'The line says why before the first movie is asked.');
         self::assertContains('reading the list of changes for ' . $day, $progress->lines);
         self::assertContains('fetching the titles that changed and the titles due to be fetched again', $progress->lines, 'The line says the run fetches titles rather than reads a day.');
+    }
+
+    /**
+     * The line that says the refresh checks each title, and the line that says it fetches, are
+     * each written at once, because the work after each calls no listener for a while, and a line
+     * given within a few tenths of a second of the one before would wait until then.
+     */
+    public function testEachLineThatChangesTheWorkIsWrittenAtOnce(): void
+    {
+        $today = gmdate('Y-m-d');
+        $this->heldMovie(1, $today . ' 00:00:01');
+        $this->markCovered($today . ' 00:00:00');
+        $this->provider->changes['movie:' . $today] = null;
+        $progress = new class implements WorkProgressListener, LineChangeListener {
+            /** @var list<string> */
+            public array $events = [];
+
+            public function advance(int $done, int $total, string $detail = ''): void
+            {
+                $this->events[] = $detail;
+            }
+
+            public function note(string $detail, float $unitFraction = 0.0, ?ProgressCount $count = null): void
+            {
+                $this->events[] = $detail;
+            }
+
+            public function writeNextLine(): void
+            {
+                $this->events[] = 'write the next line at once';
+            }
+        };
+
+        $result = $this->service()->refreshChanged($this->connection(), $progress);
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        $day = (new \DateTimeImmutable($today))->format('M j, Y');
+        $check = array_search('TMDB listed too many movie changes on ' . $day . ' to read them all, so each movie is checked for that day', $progress->events, true);
+        $fetch = array_search('fetching the titles that changed and the titles due to be fetched again', $progress->events, true);
+        self::assertIsInt($check);
+        self::assertIsInt($fetch);
+        self::assertSame('write the next line at once', $progress->events[$check - 1]);
+        self::assertSame('write the next line at once', $progress->events[$fetch - 1]);
     }
 
     /** A title fetched after the unlisted day ended holds its change already, so it is not asked about the day. */

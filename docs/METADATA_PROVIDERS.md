@@ -353,7 +353,9 @@ titles in the reference library on 2026-11-17.
   TheTVDB keeps no change list per title, so a day its updates cannot list in full fetches every
   title of that kind fetched before the day ended, and no title of the other kind. The run's line
   says which day could not be listed and that each title of its kind is checked for it, and the
-  task log keeps one warning with the day's pages and the titles it asks.
+  task log keeps one warning with the day's pages and the titles it asks. The line that says the
+  run checks titles and the line that says it fetches them are each written at once through
+  `LineChangeListener`, because the work after each reports nothing until its first chunk ends.
 - Only a refresh that finishes marks the feed, at its start or at the first day it could not
   read. A forced pass over every library that runs to its end marks it too, and one its scan
   stops does not. A plain scan and Scan & Update never do, because they fetch only what is

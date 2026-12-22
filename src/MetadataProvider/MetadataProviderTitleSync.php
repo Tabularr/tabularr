@@ -17,6 +17,7 @@ use App\Core\Logging\LogText;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Progress\ChangeCountListener;
+use App\Core\Progress\LineChangeListener;
 use App\Core\Progress\WorkProgressListener;
 use App\Core\Utils\CountFormatter;
 use App\Core\Utils\DateFormatter;
@@ -435,6 +436,7 @@ class MetadataProviderTitleSync
         }
         $this->addOwed($context, $force);
 
+        self::lineChanges($progress);
         $progress->note('fetching the titles that changed and the titles due to be fetched again');
         $this->work($context, $titles, $force, $progress);
         if (!$context->pass->isOver()) {
@@ -1448,6 +1450,7 @@ class MetadataProviderTitleSync
 
         $note = $tooMany . ', so each ' . ($kind === MediaKind::Series ? 'series' : 'movie') . ' is checked for that day';
         // The line says why before the first answer, because a chunk of titles takes seconds to ask.
+        self::lineChanges($progress);
         $progress->advance(0, count($ids), $note);
         $changed = [];
         $unknown = [];
@@ -1472,6 +1475,17 @@ class MetadataProviderTitleSync
         $context->stats->unlistedDayTitles += count($changed) + count($unknown);
 
         return ['changed' => $changed, 'unknown' => $unknown];
+    }
+
+    /**
+     * Asks the listener to write the next line at once, because it says the refresh moved to work
+     * that calls no listener until its first chunk of titles is done.
+     */
+    private static function lineChanges(WorkProgressListener $progress): void
+    {
+        if ($progress instanceof LineChangeListener) {
+            $progress->writeNextLine();
+        }
     }
 
     /**
