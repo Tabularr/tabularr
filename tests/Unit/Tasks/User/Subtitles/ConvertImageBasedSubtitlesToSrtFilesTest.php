@@ -51,9 +51,9 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
 #[AllowMockObjectsWithoutExpectations]
 final class ConvertImageBasedSubtitlesToSrtFilesTest extends TestCase
 {
+    use CreatesTemporaryDirectories;
     /** What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost. */
     private ?Result $dryRunAnswer = null;
-    use CreatesTemporaryDirectories;
 
     private string $dir;
 

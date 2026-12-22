@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Unit\MediaProcessing\Pipeline\Services;
 
+use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
 use App\Core\Process\CommandLine;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\Mp4ChapterStreams;
 use App\MediaProcessing\Pipeline\Services\Mp4StreamCopy;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackLanguages;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackTitles;
-use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
-use App\Core\Models\LogLevel;
 use PHPUnit\Framework\TestCase;
 
 /** The titles are placed by the streams that are left once the chapter text is out. */
