@@ -9,6 +9,7 @@ use App\Config\Config;
 use App\Core\Database\BuiltQuery;
 use App\Core\Exceptions\AbstractException;
 use App\Core\Files\LongNameFailure;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\Core\Files\TransferFailure;
 use App\Core\Files\TransferOptions;
 use App\Core\Logging\LogCategory;
@@ -325,6 +326,7 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                 }
 
                 $refusal = $processResult->isFailure() ? self::longNameRefusal($processResult) : null;
+                $movRefusal = $processResult->isFailure() ? MovLanguageRefusal::in($processResult) : null;
                 if ($this->itemProtection !== null && $this->itemClaim === null) {
                     // The claim refused the change, whatever the task made of that answer.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skippedProtected($this->itemProtection->policyName));
@@ -332,6 +334,9 @@ abstract class AbstractBatchProcessor implements ProcessorInterface
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(
                         FileReport::summary(LongNameFailure::SUMMARY)->withDetail(FileReportDetail::text($refusal->getMessage())),
                     ));
+                } elseif ($movRefusal !== null) {
+                    // A copy into a MOV that would lose a language refused before FFmpeg ran.
+                    $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(FileReport::summary($movRefusal->getMessage())));
                 } elseif ($toolRefusal !== null) {
                     // A tool this file needs cannot run, so the file waits for it rather than fails.
                     $batch->setOutcome($taskRunFile, ProcessOutcome::skipped()->withReport(self::toolRefusalReport($toolRefusal)));

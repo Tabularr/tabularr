@@ -18,8 +18,9 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Logging\SpyLogger;
 
 /**
- * A failure whose cause chain holds a refused long name skips the file with the refusal as
- * its reason, because the name was refused before any tool ran. Any other failure fails.
+ * A failure whose cause chain holds a refused long name, or a MOV language a copy would lose,
+ * skips the file with the refusal as its reason, because it was refused before any tool ran. Any
+ * other failure fails.
  */
 final class AbstractBatchProcessorLongNameRefusalTest extends TestCase
 {
@@ -33,6 +34,20 @@ final class AbstractBatchProcessorLongNameRefusalTest extends TestCase
         self::assertTrue($outcome->isSkipped());
         self::assertSame(LongNameFailure::SUMMARY, $outcome->report?->summary);
         self::assertSame($refusal->getMessage(), $outcome->report->details[0]->text);
+    }
+
+    /**
+     * A copy into a MOV that would lose a language QuickTime's table does not hold refuses before
+     * FFmpeg runs, so the file is skipped with the reason, which names the language, rather than
+     * failed, as a MOV that cannot hold an edit is skipped.
+     */
+    public function testAWrappedMovLanguageRefusalSkipsTheFileWithTheReason(): void
+    {
+        $refusal = Result::invalidArgumentFailure('A MOV file cannot hold the language code "fil". Convert this video to MKV first', reason: \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld);
+
+        $outcome = $this->outcomeOf(Result::commandFailure('Could not remove the audio tracks')->withCause($refusal));
+
+        self::assertSame([true, 'A MOV file cannot hold the language code "fil". Convert this video to MKV first'], [$outcome->isSkipped(), $outcome->report?->summary]);
     }
 
     public function testAnyOtherFailureFailsTheFile(): void

@@ -699,7 +699,7 @@ final class TrackEditApplier
             return Result::successWithObject(TrackEditDisposition::Changed, 'Dry run: would remux with ffmpeg.', LogLevel::Verbose)->withCategory(LogCategory::forClass(self::class));
         }
         if ($editResult->isFailure()) {
-            return Result::commandFailure($editResult->getMessage());
+            return Result::commandFailure($editResult->getMessage())->withCause($editResult);
         }
         return Result::successWithObject(TrackEditDisposition::Changed, 'Remuxed with ffmpeg.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
