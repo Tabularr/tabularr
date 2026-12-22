@@ -1536,7 +1536,8 @@ a standard form field. `combobox--sm` is the toolbar and dense-row size, at
 `combobox--xs` stands with `btn--xs` buttons, at their `--ctl-height-xs` and text size, as the Audio
 menu below the video of Edit Subtitles does. A feature passes the size as the `className` option
 rather than resizing the input or the chevron. A closed box that cuts its value shows it whole in a
-native title, or, with `clippedTooltip`, in the app's own tooltip.
+native title, or, with `clippedTooltip`, in the app's own tooltip, which shows an option's `title`
+where its label is short of the whole text.
 A `neutralValue` option names the value that leaves a list whole, and any other value puts
 `is-active` on the wrapper and `data-combo-narrowing` on the host element, so the host's
 siblings can follow it. `combobox--flat` draws `is-active` with a highlight edge, icon, and

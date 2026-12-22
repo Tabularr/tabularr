@@ -774,8 +774,8 @@ All notable changes to this project are documented here. The format follows
   nine such days, a refresh sent 169 requests in 11 seconds where it sent 280 in 18 seconds.
 - **UI — The Audio menu of Edit Subtitles stands below the video.** For a video with more than one
   audio track, the menu that chooses the track you hear was drawn inside the video's black box. It now
-  has a row of its own below the video, and the video is drawn a little larger. Point at the menu to
-  see a long track name in full.
+  has a row of its own below the video, and a Large video is drawn a little larger. Point at the menu
+  to see a long track name in full.
 - **UI — The text of a subtitle in Edit Subtitles follows the size of the video.** SRT and WebVTT
   subtitles had the same text size on a Small video as on a Large one. The text is now smaller on the
   Small video, so its lines no longer wrap where they should not, about the same on the Large one, and
