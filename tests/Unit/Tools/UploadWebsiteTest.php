@@ -584,8 +584,10 @@ final class UploadWebsiteTest extends TestCase
         $sent = (string) file_get_contents($log);
         self::assertStringContainsString("sh -s -- runtimes domains/example.com domains/example.com.uploads public_html symlink none {$windows} {$mac}", $sent);
         self::assertSame(1, substr_count($sent, 'cat > '), 'A file the host keeps was sent again.');
-        self::assertStringContainsString('cat > domains/example.com.uploads/.incoming/runtime-' . hash('sha256', 'the mac runtime') . '.part', $sent);
-        self::assertStringContainsString("sh -s -- runtime domains/example.com domains/example.com.uploads public_html symlink none {$mac}", $sent);
+        // The file arrives under a name of this run's own, and the host keeps the file of that run alone, so two
+        // runs that send one pin at once never write into the file the other checks and keeps.
+        self::assertSame(1, preg_match('~cat > domains/example\.com\.uploads/\.incoming/runtime-' . hash('sha256', 'the mac runtime') . '-([0-9a-f]{8})\.part~', $sent, $part), $sent);
+        self::assertStringContainsString("sh -s -- runtime domains/example.com domains/example.com.uploads public_html symlink none {$mac} {$part[1]}", $sent);
         self::assertLessThan(strpos($sent, 'sh -s -- runtime domains'), (int) strpos($sent, 'cat > '));
         self::assertSame(['https://example.com/runtime/' . $windows, 'https://example.com/runtime/' . $mac], $read);
         self::assertContains('  ok    https://example.com/runtime/' . $mac . ' is served, 15 bytes.', $run->out);

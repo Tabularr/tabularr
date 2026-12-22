@@ -183,6 +183,25 @@ final class PinnedRuntimeDownloadTest extends TestCase
     }
 
     /** A build that is given no runtime fetches one, and one that is given a runtime asks no address. */
+    /**
+     * The error of a build that found the pinned file nowhere says what each address answered, the reason
+     * a download failed included, such as a 404 or a name that does not resolve, not only that it failed.
+     */
+    public function testTheErrorSaysWhyEachAddressCouldNotBeRead(): void
+    {
+        $this->checkout('macos', null, null);
+        $mac = $this->runMac();
+        $this->checkout('windows', null, null);
+        $windows = $this->runWindows();
+
+        foreach (['macOS' => $mac, 'Windows' => $windows] as $build => $run) {
+            self::assertFalse($run['passed'], $run['text']);
+            $error = (string) preg_replace('/\s+/', ' ', str_replace('\\', '/', substr($run['text'], (int) strpos($run['text'], 'could not be downloaded'))));
+            self::assertSame(3, preg_match_all('~ could not be read: \S~', $error), "The {$build} error does not say why each of the three addresses could not be read: {$error}");
+        }
+        self::assertStringContainsString('could not be read: curl: (37)', (string) preg_replace('/\s+/', ' ', $mac['text']), 'curl names a file it could not open with its error 37.');
+    }
+
     public function testTheBuildsFetchOnlyWhatTheyAreNotGiven(): void
     {
         $installer = $this->read('deploy/windows/installer/build-installer.ps1');
