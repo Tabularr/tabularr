@@ -65,6 +65,10 @@ describe("the size of a subtitle's text", () => {
         }
     });
 
+    it("ends above the player's seek bar, which reaches 60 px from the bottom at every size", () => {
+        expect(parseInt(declared(".preview-subtitle-overlay").bottom, 10)).toBeGreaterThanOrEqual(60);
+    });
+
     it("is five percent of the screen in full screen, on a screen wider than 16:9 too", () => {
         expect(sizeAt(1920, 1080)).toBeCloseTo(54, 0);
         expect(sizeAt(3440, 1440)).toBeCloseTo(72, 0);

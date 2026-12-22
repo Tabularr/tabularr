@@ -218,7 +218,7 @@ body.preview-modal-open {
 /* Custom subtitle overlay (SRT / VTT text renderer) */
 .preview-subtitle-overlay {
     position: absolute;
-    bottom: 52px; /* sit just above shaka's controls bar (~44px) */
+    bottom: 60px; /* clear of shaka's seek bar, whose top is 60px from the bottom at every size */
     left: 4%;
     right: 4%;
     text-align: center;
