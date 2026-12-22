@@ -141,4 +141,13 @@ final class ExactCutPointTest extends TestCase
         self::assertSame(2000, ExactCutPoint::placeOf(60.2, $packets, $whole, 1));
         self::assertNull(ExactCutPoint::placeOf(60.2, $packets, [[1000, 500], null, [2100, 50], [2400, 700]], 2));
     }
+
+    /** Packets that stop more than a second short of the 15 seconds after the cut are the end of the file, so the part after it is re-encoded to there. */
+    public function testAReadThatStopsShortOfItsEndIsTheEndOfTheFile(): void
+    {
+        $upTo = static fn(float $end): array => array_values(array_filter(self::closedGroups(100.0, 1, 500), static fn(array $packet): bool => $packet[0] < $end));
+
+        self::assertTrue(ExactCutPoint::inRead(100.4, $upTo(113.0), 15.0)?->toTheEnd);
+        self::assertNull(ExactCutPoint::inRead(100.4, $upTo(115.4), 15.0));
+    }
 }
