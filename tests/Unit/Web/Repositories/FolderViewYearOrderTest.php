@@ -6,7 +6,6 @@ namespace Tests\Unit\Web\Repositories;
 
 use App\Core\Database\Changes\ConnectionChangeProbe;
 use App\Core\Database\Changes\RunningWriters;
-use App\Core\Database\MainDatabase;
 use App\Core\Database\Schema\CacheSchema;
 use App\Core\Database\Schema\RuntimeSchema;
 use App\Core\Utils\ResultHandler;

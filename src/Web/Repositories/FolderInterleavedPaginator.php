@@ -716,6 +716,7 @@ class FolderInterleavedPaginator
             return $slice;
         }
         $order = $this->sqliteStatementRunner
+            /* sql-identifier: ShownTitleIdentity::savedOrderSql(), whose text this code alone decides */
             ->fetchScalarInt(ShownTitleIdentity::savedOrderSql(), [], 'year order', LogCategory::forClass(self::class))
             ->log($this->resultHandler, __METHOD__);
 
