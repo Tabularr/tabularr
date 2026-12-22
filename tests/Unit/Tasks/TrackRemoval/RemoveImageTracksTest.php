@@ -31,6 +31,12 @@ use Tests\Support\Logging\SpyLogger;
 /** Exercises admission, current identities, dry runs and the attachment option at the task boundary. */
 final class RemoveImageTracksTest extends TestCase
 {
+    /**
+     * What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost.
+     *
+     * @var Result<mixed>|null
+     */
+    private ?Result $dryRunAnswer = null;
     /** @var list<array{string, list<?int>, list<int>}> */
     private array $writes = [];
 
@@ -54,6 +60,7 @@ final class RemoveImageTracksTest extends TestCase
         $mkvmerge->expects($current !== null && $extension === 'mkv' ? self::once() : self::never())->method('readFresh')->willReturn($current ?? Result::successWithArray([]));
         $ffprobe->expects($current !== null && $extension !== 'mkv' ? self::once() : self::never())->method('streamData')->willReturn($current ?? Result::successWithArray([]));
         $writer = self::createStub(TrackRemovalWriter::class);
+        $writer->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunAnswer ?? Result::success());
         $writer->method('remove')->willReturnCallback($this->recordWrite(...));
         $installer = self::createStub(FileInstaller::class);
         $installer->method('planNewVersionPath')->willReturn($planned ?? Result::success());
@@ -255,6 +262,18 @@ final class RemoveImageTracksTest extends TestCase
         $current['tracks'][1]['id'] = -1;
         $result = $this->runTask($this->record(), Result::successWithArray($current));
         self::assertTrue($result->isFailure());
+        self::assertSame([], $this->writes);
+    }
+
+    /** A dry run over a MOV whose copy would lose a language gives the reason the real run skips it with. */
+    public function testADryRunOverAMovWhoseCopyWouldLoseALanguageGivesTheReason(): void
+    {
+        $this->dryRunAnswer = Result::commandFailure('Could not remove the tracks')->withCause(Result::invalidArgumentFailure(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::sentence('the language code "fil"'), \App\Core\Models\LogLevel::Info, \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld));
+
+        $streams = [['index' => 0, 'codec_type' => 'video', 'codec_name' => 'h264'], ['index' => 9, 'codec_type' => 'video', 'codec_name' => 'mjpeg', 'disposition' => ['attached_pic' => 1]]];
+        $result = $this->runTask($this->record('HEVC', new MediaInfoGeneral(imageCount: 1)), Result::successWithArray($streams), extension: 'mov');
+
+        self::assertNotNull(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::in($result));
         self::assertSame([], $this->writes);
     }
 }

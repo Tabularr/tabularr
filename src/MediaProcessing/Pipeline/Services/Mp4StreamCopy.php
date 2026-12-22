@@ -37,8 +37,21 @@ class Mp4StreamCopy
     }
 
     /**
-     * The command that splits a file, with its chapter text left out and its titles kept. The
-     * segment muxer writes no chapters.
+     * The refusal {@see prepare()} would give the copy for a language a MOV cannot hold, asked
+     * before anything is written, as a dry run asks it. See {@see Mp4TrackLanguages::checkBeforeTheCopy()}.
+     *
+     * @param \Closure(list<array<string, mixed>>): Result<CommandLine> $command the copy's command, built from the source's tracks
+     * @return Result<null>
+     */
+    public function checkBeforeTheCopy(string $sourcePath, string $outputContainer, \Closure $command): Result
+    {
+        return $this->languages->checkBeforeTheCopy($sourcePath, $outputContainer, $command);
+    }
+
+    /**
+     * The command that splits a file, with its chapter text left out and its titles and languages
+     * kept, as {@see prepare()} keeps them, so a part of a MOV refuses a language QuickTime's table
+     * lacks rather than lose it. The segment muxer writes no chapters.
      *
      * @return Result<CommandLine>
      */
@@ -52,6 +65,8 @@ class Mp4StreamCopy
         $prepared = $command->withoutArguments()
             ->withAll(array_slice($argv, 1, -1))->withAll($exclusions->getValue())->with($argv[count($argv) - 1]);
 
-        return $this->titles->prepare($prepared, $sourcePath, $outputContainer);
+        $titled = $this->titles->prepare($prepared, $sourcePath, $outputContainer);
+
+        return $titled->isFailure() ? $titled : $this->languages->prepare($titled->getValue(), $sourcePath, $outputContainer);
     }
 }

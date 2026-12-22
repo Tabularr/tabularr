@@ -48,6 +48,13 @@ final class TrackRemovalTasksTest extends TestCase
     use UnreadableMediaFiles;
     use CreatesTemporaryDirectories;
     private int $writes = 0;
+
+    /**
+     * What the writer answers when a dry run asks whether the copy would lose a language, or null for nothing lost.
+     *
+     * @var Result<mixed>|null
+     */
+    private ?Result $dryRunAnswer = null;
     /** @var list<?int> */
     private array $writtenOrders = [];
 
@@ -91,6 +98,7 @@ final class TrackRemovalTasksTest extends TestCase
             );
         }
         $writer = self::createStub(TrackRemovalWriter::class);
+        $writer->method('checkInADryRun')->willReturnCallback(fn(): Result => $this->dryRunAnswer ?? Result::success());
         $writer->method('remove')->willReturnCallback($this->recordWrite(...));
         $installer = self::createStub(FileInstaller::class);
         $installer->method('planNewVersionPath')->willReturn($planned ?? Result::success());
@@ -580,6 +588,22 @@ final class TrackRemovalTasksTest extends TestCase
             $missing = $this->decide($audio, ['languages_to_remove' => ['fr']], self::track($audio, order: $order), dry: false);
             self::assertTrue($missing->isInvalidMetadataFailure());
         }
+        self::assertSame(0, $this->writes);
+    }
+
+    /**
+     * A dry run over a MOV whose copy would lose a language says the file would be skipped with the
+     * reason, as the real run skips it, and writes nothing.
+     */
+    public function testADryRunOverAMovWhoseCopyWouldLoseALanguageGivesTheReason(): void
+    {
+        // A subtitle track, because removing a video's only audio track is refused before the dry run.
+        $audio = false;
+        $this->dryRunAnswer = Result::commandFailure('Could not remove the tracks')->withCause(Result::invalidArgumentFailure(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::sentence('the language code "fil"'), \App\Core\Models\LogLevel::Info, \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld));
+
+        $result = $this->decide($audio, ['languages_to_keep' => ['ja']], self::track($audio, 'fr', 3), container: 'mov');
+
+        self::assertNotNull(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::in($result));
         self::assertSame(0, $this->writes);
     }
 }

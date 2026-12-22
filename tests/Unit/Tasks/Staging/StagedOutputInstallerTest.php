@@ -273,7 +273,8 @@ final class StagedOutputInstallerTest extends TestCase
         $installer = $this->createMock(FileInstaller::class);
         $installer->expects($this->once())->method('installHeldVersion')->with($original, $video->tempPath, null)
             ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $this->source, '/trash/x.mkv')));
-        $installer->expects($this->once())->method('installBeside')->with($original, $temp, $srt)->willReturn(Result::successWithString(''));
+        // A failed install leaves the SRT file at its temp, where the next Accept finds it.
+        $installer->expects($this->once())->method('installBeside')->with($original, $temp, $srt, true)->willReturn(Result::successWithString(''));
         $this->fileInstaller = $installer;
 
         $outcome = $this->install([$beside, $video], FileTransferFactory::sameDevice(), $original);
@@ -282,8 +283,11 @@ final class StagedOutputInstallerTest extends TestCase
         self::assertTrue($outcome->writeRunHistory, 'a Restore follows the recorded replacement back to the video with its tracks');
     }
 
-    /** A video whose replacement the trash refuses keeps its tracks, and no SRT file moves, so nothing changed. */
-    public function testARefusedReplacementLeavesTheSrtFilesWaiting(): void
+    /**
+     * A video whose replacement the trash refuses keeps its tracks beside the SRT files already in
+     * place, which the next Accept passes over.
+     */
+    public function testARefusedReplacementLeavesTheVideoWithItsTracksBesideTheSrtFiles(): void
     {
         $original = new TaskRunFile($this->source);
         $temp = $this->dir . '/.tmp/read.srt';
@@ -292,7 +296,7 @@ final class StagedOutputInstallerTest extends TestCase
         $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
         $installer = $this->createMock(FileInstaller::class);
         $installer->method('installHeldVersion')->willReturn(Result::fileSystemFailure('The trash folder is read-only.'));
-        $installer->expects($this->never())->method('installBeside');
+        $installer->expects($this->once())->method('installBeside')->willReturn(Result::successWithString(''));
         $this->fileInstaller = $installer;
 
         $result = (new StagedOutputInstaller(
@@ -306,7 +310,73 @@ final class StagedOutputInstallerTest extends TestCase
         ))->install([$beside, $video], $original);
 
         self::assertTrue($result->isFailure());
+        self::assertStringStartsWith('The files beside the original are in place, and the original stays where it is.', $result->getMessage());
+    }
+
+    /**
+     * An SRT file that cannot be placed stops the Accept before the video loses its tracks, so the
+     * video keeps them and no text it held is left only in the trash.
+     */
+    public function testAnSrtFileThatCannotBePlacedLeavesTheVideoWithItsTracks(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $temp = $this->dir . '/.tmp/read.srt';
+        file_put_contents($temp, 'text');
+        $beside = new StagedFile($temp, $this->dir . '/Show - S01E01-E02.en.srt', StagedFileRole::Beside, OutputKind::AddIndependent);
+        $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->method('installBeside')->willReturn(Result::fileSystemFailure('The folder is read-only.'));
+        $installer->expects($this->never())->method('installHeldVersion');
+        $this->fileInstaller = $installer;
+
+        $result = $this->installer()->install([$beside, $video], $original);
+
+        self::assertTrue($result->isFailure());
         self::assertStringStartsWith('The output was not installed, and the original stays where it is.', $result->getMessage());
+    }
+
+    /**
+     * An Accept stopped after the SRT files moved, or whose video the trash refused, leaves each SRT
+     * file at its name and its temp gone, so the next Accept passes over it, declares it again, and
+     * puts the video without its tracks in place.
+     */
+    public function testAnAcceptStoppedAfterItsSrtFilesMovedPassesOverThemAndInstallsTheVideo(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $srt = $this->dir . '/Show - S01E01-E02.en.srt';
+        // The name was free at staging, and the earlier attempt moved the SRT file there.
+        file_put_contents($srt, "1\n00:00:01,000 --> 00:00:02,000\nHi.\n");
+        $beside = new StagedFile($this->dir . '/.tmp/read.srt', $srt, StagedFileRole::Beside, OutputKind::AddIndependent);
+        $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->expects($this->never())->method('installBeside');
+        $installer->expects($this->once())->method('installHeldVersion')->with($original, $video->tempPath, null)
+            ->willReturn(Result::successWithObject(FileReplacement::make($this->source, $this->source, '/trash/x.mkv')));
+        $this->fileInstaller = $installer;
+
+        $outcome = $this->install([$beside, $video], FileTransferFactory::sameDevice(), $original);
+
+        self::assertSame([[$srt, OutputKind::AddIndependent]], self::declared($outcome));
+    }
+
+    /**
+     * An SRT file whose temp is gone while the file at its name is still the one that was there at
+     * staging was never placed, so the Accept refuses rather than install the video without it.
+     */
+    public function testAnSrtFileWhoseTempIsGoneAndWasNeverPlacedStopsTheAccept(): void
+    {
+        $original = new TaskRunFile($this->source);
+        $srt = $this->dir . '/Show - S01E01-E02.en.srt';
+        file_put_contents($srt, 'an earlier subtitle');
+        $stamp = \App\Core\Files\FileStamp::of($srt);
+        $beside = new StagedFile($this->dir . '/.tmp/read.srt', $srt, StagedFileRole::Beside, OutputKind::AddIndependent, sourceSize: $stamp?->size, sourceMtime: $stamp?->mtime);
+        $video = new StagedFile($this->dir . '/.tmp/held.mkv', $this->source, StagedFileRole::Replacement);
+        $installer = $this->createMock(FileInstaller::class);
+        $installer->method('installBeside')->willReturn(Result::fileSystemFailure('The SRT file is gone.'));
+        $installer->expects($this->never())->method('installHeldVersion');
+        $this->fileInstaller = $installer;
+
+        self::assertTrue($this->installer()->install([$beside, $video], $original)->isFailure());
     }
 
     /**
@@ -497,6 +567,19 @@ final class StagedOutputInstallerTest extends TestCase
     private function archive(): StagedFile
     {
         return new StagedFile($this->source, $this->archivePath, StagedFileRole::Archive, OutputKind::Trash);
+    }
+
+    private function installer(): StagedOutputInstaller
+    {
+        return new StagedOutputInstaller(
+            FileTransferFactory::sameDevice(),
+            OutputTempPaths::alwaysReturning('/unused'),
+            new ResultHandler(FileTransferFactory::silentLogger()),
+            FileTransferFactory::silentLogger(),
+            $this->fileInstaller,
+            FixedLongNameConfig::policy(),
+            self::createStub(JoinedInstallUndo::class),
+        );
     }
 
     /** @param list<StagedFile> $files */

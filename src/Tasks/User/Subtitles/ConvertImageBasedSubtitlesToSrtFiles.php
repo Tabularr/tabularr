@@ -188,6 +188,20 @@ class ConvertImageBasedSubtitlesToSrtFiles extends AddSrtFilesFromImageBasedSubt
     }
 
     /**
+     * A MOV whose copy without the read tracks would lose a language is skipped with the reason, as
+     * the real run skips it when it writes the copy.
+     */
+    #[\Override]
+    protected function dryRunRefusal(TaskRunFile $taskRunFile, array $planned): ?Result
+    {
+        $orders = array_map(static fn(SubtitleTrack $track): ?int => $track->getStreamOrder(), $planned);
+        $checked = $this->removalWriter->checkInADryRun($taskRunFile, 'subtitle', $orders, byIndex: strtolower($taskRunFile->getExtension()) !== 'mkv')
+            ->log($this->resultHandler, __METHOD__);
+
+        return $checked->isFailure() ? Result::commandFailure('Could not remove the image-based subtitle tracks', $checked->getLogLevel())->withCause($checked) : null;
+    }
+
+    /**
      * The video without the tracks an SRT file was read from, written as a held output and staged
      * as the video's replacement, so Accept installs it with the SRT files and Reject discards it.
      */

@@ -201,9 +201,10 @@ class StagedOutputInstaller
      *
      * A new version of the original staged with them, as Convert Image-Based Subtitles to SRT Files
      * stages the video without the tracks its SRT files were read from, takes the original's place
-     * first, with the original in the trash, so a refusal of the trash or of an original that changed
-     * leaves every file where it was. A file beside it that cannot be placed after that is named in
-     * the failure, and the original stays in the trash, where Restore finds it.
+     * last, with the original in the trash, once every file beside it is in place, so an install that
+     * stops or fails between the two leaves the original whole beside the files it placed. The next
+     * Accept passes over a file an earlier attempt placed, which is one whose temp is gone and whose
+     * name holds another file than the one there at staging, and puts the new version in place.
      *
      * @param list<StagedFile> $files
      * @return Result<ProcessOutcome>
@@ -211,40 +212,37 @@ class StagedOutputInstaller
     private function installBeside(array $files, TaskRunFile $original, ProcessOutcomeBuilder $builder): Result
     {
         foreach ($files as $file) {
-            $changed = $file->role === StagedFileRole::Beside ? self::nameChange($file) : null;
+            $changed = $file->role === StagedFileRole::Beside && !self::placedBeside($file) ? self::nameChange($file) : null;
             if ($changed !== null) {
                 return Result::logicFailure(
                     'The output was not installed, and the original stays where it is. ' . $changed[0] . ' Reject the output and run the task again.',
                 )->withFailureReason($changed[1])->withCategory(LogCategory::forClass(self::class));
             }
         }
-        $replaced = false;
+        foreach ($files as $file) {
+            if ($file->role !== StagedFileRole::Beside) {
+                continue;
+            }
+            if (!self::placedBeside($file)) {
+                // A file that cannot be placed stays at its temp, where the next Accept finds it.
+                $installed = $this->fileInstaller->installBeside($original, $file->tempPath, $file->finalPath, keepOutput: true)->log($this->resultHandler, __METHOD__);
+                if ($installed->isFailure()) {
+                    return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
+                        ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
+                }
+            }
+            $builder->withOutput(new OutputFile($file->finalPath, $file->kind ?? OutputKind::AddIndependent));
+        }
         foreach ($files as $file) {
             if ($file->role !== StagedFileRole::Replacement) {
                 continue;
             }
             $installed = $this->installReplacement($file, $original)->log($this->resultHandler, __METHOD__);
             if ($installed->isFailure()) {
-                return Result::fileSystemFailure('The output was not installed, and the original stays where it is. ' . ReaderMessage::of($installed))
+                return Result::fileSystemFailure('The files beside the original are in place, and the original stays where it is. ' . ReaderMessage::of($installed))
                     ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)
                     ->withCategory(LogCategory::forClass(self::class));
             }
-            $replaced = true;
-        }
-        foreach ($files as $file) {
-            if ($file->role !== StagedFileRole::Beside) {
-                continue;
-            }
-            $installed = $this->fileInstaller->installBeside($original, $file->tempPath, $file->finalPath)->log($this->resultHandler, __METHOD__);
-            if ($installed->isFailure()) {
-                $where = $replaced
-                    ? 'The new version of the original is in its place, with the original in the trash, and ' . basename($file->finalPath) . ' was not placed beside it. '
-                    : 'The output was not installed, and the original stays where it is. ';
-
-                return Result::fileSystemFailure($where . ReaderMessage::of($installed))
-                    ->withCause($installed)->withFailureReason(StagedInstallRefusal::NotMoved)->withCategory(LogCategory::forClass(self::class));
-            }
-            $builder->withOutput(new OutputFile($file->finalPath, $file->kind ?? OutputKind::AddIndependent));
         }
         foreach ($files as $file) {
             if ($file->role !== StagedFileRole::Archive || !PathNormalizer::equalsOnDisk($file->tempPath, $original->getRealPath())) {
@@ -260,6 +258,22 @@ class StagedOutputInstaller
         }
 
         return Result::successWithObject($builder->build());
+    }
+
+    /**
+     * Whether an earlier attempt placed a beside entry, which leaves its temp gone and its name
+     * holding another file than the one there at staging, or a file where the name was free. A temp
+     * that is gone while the name still holds the file it held at staging was never placed.
+     */
+    private static function placedBeside(StagedFile $file): bool
+    {
+        if (file_exists(WindowsLongPath::forPhp($file->tempPath))) {
+            return false;
+        }
+        $now = FileStamp::of($file->finalPath);
+        $recorded = $file->sourceStamp();
+
+        return $now !== null && ($recorded === null || !$recorded->matches($now));
     }
 
     /**

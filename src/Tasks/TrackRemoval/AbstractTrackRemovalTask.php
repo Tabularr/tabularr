@@ -190,6 +190,12 @@ abstract class AbstractTrackRemovalTask extends AbstractBatchProcessor
             return Result::fileSystemFailure('Could not name the edited file')->withCause($planned);
         }
         if ($this->runOptions->isDryRun()) {
+            // A MOV whose copy would lose a language is skipped with the reason, as the real run skips it.
+            $checked = $this->writer->checkInADryRun($taskRunFile, $kind, $orders)->log($this->resultHandler, __METHOD__);
+            if ($checked->isFailure()) {
+                return Result::commandFailure('Could not remove the ' . $kind . ' tracks', $checked->getLogLevel())->withCause($checked);
+            }
+
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($report)->build());
         }
         $claim = $this->claimFileForMutation($taskRunFile)->log($this->resultHandler, __METHOD__);

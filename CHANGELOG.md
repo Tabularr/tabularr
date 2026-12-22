@@ -1746,6 +1746,20 @@ All notable changes to this project are documented here. The format follows
   .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
   scan of the same folder may run, so the same file could be listed twice. Whichever adds the file
   second now finds it listed and adds nothing.
+- **Tasks — Accept of Convert Image-Based Subtitles to SRT Files keeps the subtitles when it cannot
+  finish.** Accept now puts the SRT files beside the video before the video loses its image-based
+  tracks, and a file waiting in Staged Files that Accept cannot place, such as an SRT file or a cover,
+  stays there with any correction you made, so accepting the row again finishes it. Before, an Accept
+  that stopped or failed between the two left the video without its image-based tracks and without
+  the SRT files, and the row could only be rejected.
+- **Tasks — Split Multi-Episode Files keeps every language of a MOV file's parts, or skips the file.**
+  A part of a MOV that held a track in a language QuickTime's own table lacks, such as Filipino, lost
+  that track's language without a word. The split now skips such a file with the reason, in a dry run
+  too, as the other tasks that write a MOV again do.
+- **Tasks — A dry run over a MOV file says the file would be skipped when the real run would skip
+  it.** When a MOV holds a track whose language QuickTime's own table lacks, such as Filipino, a dry
+  run of a task that writes the MOV again, such as Remove Audio in Other Languages, now skips it with
+  the reason the real run gives, rather than saying it would change the file.
 - **Connections — Get Recent Changes from Metadata Providers no longer fetches the whole
   library again after a day TMDB listed too many changes.** Each day of TMDB's changes is read once,
   for that day alone, where each read also took in the next day, and every page TMDB serves is read,

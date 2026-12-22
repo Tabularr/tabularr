@@ -284,6 +284,11 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             return ItemResult::skipped(TaskSkip::fromNotes(self::NONE_READABLE, $notes), 'No image-based subtitle track was converted.');
         }
         if ($this->runOptions->isDryRun()) {
+            $refused = $this->dryRunRefusal($taskRunFile, array_column($planned, 'track'));
+            if ($refused !== null) {
+                return $refused;
+            }
+
             return Result::successWithObject((new ProcessOutcomeBuilder())->markWouldChange()->report($this->report($planned, [], $notes, true))->build());
         }
 
@@ -337,6 +342,18 @@ class AddSrtFilesFromImageBasedSubtitles extends AbstractBatchProcessor implemen
             ProcessOutcome::staged(...$files, ...$video)->needingALook($this->waits())
                 ->withReport($this->report($planned, $read, $notes, false)),
         );
+    }
+
+    /**
+     * The refusal a dry run gives where the real run would refuse to write the video again, or null.
+     * This task leaves the video as it is, so it has none.
+     *
+     * @param list<SubtitleTrack> $planned the tracks the run would read
+     * @return Result<never>|null
+     */
+    protected function dryRunRefusal(TaskRunFile $taskRunFile, array $planned): ?Result
+    {
+        return null;
     }
 
     /**

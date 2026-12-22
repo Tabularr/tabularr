@@ -553,4 +553,25 @@ final class RemoveNonEnglishSubtitlesTest extends TestCase
         self::assertSame($tags, $actual);
     }
 
+
+    /** A dry run over a MOV asks the copy whether it would lose a language and gives the reason the real run skips it with. */
+    public function testADryRunOverAMovWhoseCopyWouldLoseALanguageGivesTheReason(): void
+    {
+        $this->runOptions = self::createStub(RunOptions::class);
+        $this->runOptions->method('isDryRun')->willReturn(true);
+        $this->config = self::createStub(Config::class);
+        $this->config->method('runOptions')->willReturn($this->runOptions);
+        $ffmpeg = $this->createMock(FfmpegProcessor::class);
+        $refusal = Result::invalidArgumentFailure(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::sentence('the language code "fil"'), \App\Core\Models\LogLevel::Info, \App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::NotHeld);
+        $ffmpeg->expects($this->once())->method('applyTrackEdits')->willReturn(Result::commandFailure($refusal->getMessage())->withCause($refusal));
+        $this->ffmpegProcessor = $ffmpeg;
+        $record = new MediaInfoRecord(textTracks: [
+            new MediaInfoText(streamOrder: 2, language: 'en'),
+            new MediaInfoText(streamOrder: 3, language: 'fr'),
+        ]);
+
+        $result = $this->task($record)->processItem(new TaskRunFile('/library/Movie.mov'));
+
+        self::assertNotNull(\App\MediaProcessing\Pipeline\Services\MovLanguageRefusal::in($result));
+    }
 }

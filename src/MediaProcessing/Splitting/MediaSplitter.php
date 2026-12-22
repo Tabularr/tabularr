@@ -115,6 +115,17 @@ final class MediaSplitter
     }
 
     /**
+     * Asks, in a dry run, the question the cut asks before it writes the parts of a MOV, whether
+     * they would lose a language QuickTime's table lacks, and writes nothing.
+     *
+     * @return Result<null>
+     */
+    public function checkInADryRun(string $file): Result
+    {
+        return $this->partWriter->checkInADryRun($file);
+    }
+
+    /**
      * @param float[] $cutTimes
      * @param array<int|string, mixed> $episodes
      * @param list<string> $finalPaths
@@ -172,7 +183,8 @@ final class MediaSplitter
         if ($prepared->isFailure()) {
             $this->discardWritten($prefix, $ext, count($episodes));
             $this->outputTemps->release($anchor);
-            return Result::commandFailure('Splitting failed: ' . $prepared->getMessage());
+            // The cause keeps a refusal, such as a language a MOV cannot hold, where the batch reads it.
+            return Result::commandFailure('Splitting failed: ' . $prepared->getMessage(), $prepared->getLogLevel())->withCause($prepared);
         }
         $cmd = $prepared->getValue();
 

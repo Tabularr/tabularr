@@ -14,6 +14,7 @@ use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolPathResolver;
 use App\Core\Utils\ResultHandler;
+use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Processors\FfmpegProcessor;
 
@@ -69,6 +70,38 @@ class TrackRemovalWriter
             return Result::invalidArgumentFailure('This container does not support track removal', LogLevel::Error);
         }
         return $this->removeWithFfmpeg($file, $kind, $ids, $byIndex);
+    }
+
+    /**
+     * Asks, in a dry run, the question the real run's copy of a MOV asks before it is written,
+     * whether the copy keeps a track whose language a MOV cannot hold, and writes nothing, so the
+     * dry run says the file would be skipped as the real run skips it. An MKV, an MP4, and an M4V
+     * keep every language, so nothing is asked of them.
+     *
+     * @param 'audio'|'subtitle'|'video' $kind
+     * @param list<?int> $orders
+     * @param bool $byIndex Whether the orders are FFmpeg's stream indexes, which name a cover too
+     * @return Result<null>
+     */
+    public function checkInADryRun(TaskRunFile $file, string $kind, array $orders, bool $byIndex = false): Result
+    {
+        if (!VideoContainers::has(VideoContainers::QUICKTIME_LANGUAGES, $file->getExtension()) || $orders === [] || !self::hasValidOrders($orders)) {
+            return Result::success();
+        }
+        $this->ffmpegProcessor->setIsDryRun(true);
+        $this->ffmpegProcessor->setPreserveContainer(true);
+        $this->ffmpegProcessor->setForcedOutputContainer(null);
+        $checked = $this->ffmpegProcessor->applyTrackEdits($file, self::removalMaps(array_map(static fn(?int $id): string => (string) $id, $orders)), mapsIndexes: $byIndex)
+            ->log($this->resultHandler, __METHOD__);
+        $this->ffmpegProcessor->setIsDryRun(false);
+        if ($checked->isFailure()) {
+            // A refusal is the reason the file is skipped, as in a real run, and no error.
+            $level = MovLanguageRefusal::in($checked) !== null ? LogLevel::Info : LogLevel::Error;
+
+            return Result::commandFailure('Could not remove the ' . $kind . ' tracks', $level)->withCause($checked)->withCategory(LogCategory::forClass(self::class));
+        }
+
+        return Result::success();
     }
 
     /**
@@ -158,6 +191,22 @@ class TrackRemovalWriter
     }
 
     /**
+     * The maps of a copy that keeps every stream but the removed ones.
+     *
+     * @param list<string> $ids
+     * @return list<string>
+     */
+    private static function removalMaps(array $ids): array
+    {
+        $args = ['-map', '0'];
+        foreach ($ids as $id) {
+            array_push($args, '-map', '-0:' . $id);
+        }
+
+        return $args;
+    }
+
+    /**
      * Stream-copy an MP4-family file without the removed streams, keeping its
      * container, and install the result. Each track is located by its MediaInfo stream
      * order, or by its FFmpeg stream index where the caller read it with FFprobe.
@@ -171,11 +220,7 @@ class TrackRemovalWriter
      */
     private function removeWithFfmpeg(TaskRunFile $taskRunFile, string $kind, array $ids, bool $byIndex): Result
     {
-        $args = ['-map', '0'];
-        foreach ($ids as $id) {
-            $args[] = '-map';
-            $args[] = '-0:' . $id;
-        }
+        $args = self::removalMaps($ids);
         $this->ffmpegProcessor->setIsDryRun(false);
         $this->ffmpegProcessor->setIsIgnoreErrors($this->runOptions->isIgnoreErrors());
         $this->ffmpegProcessor->setPreserveContainer(true);
