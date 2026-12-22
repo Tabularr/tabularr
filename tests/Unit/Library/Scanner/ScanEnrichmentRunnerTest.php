@@ -2516,12 +2516,10 @@ final class ScanEnrichmentRunnerTest extends TestCase
         $sync = new \App\MediaServer\Sync\MediaServerSync($pipeline, new \App\MediaServer\Sync\MediaServerAdapters(['plex' => $plex, 'jellyfin' => $family, 'emby' => $family]), $logger);
         $pending = new \App\MediaServer\Sync\MediaServerOwedReads(
             $pendingRepo,
-            $misses,
-            $registry,
+            new \App\MediaServer\Sync\ReadableMediaServers($pendingRepo, $misses, $registry, self::createStub(\App\MediaServer\FolderWatchStatusStore::class), $handler),
             $paths,
             $handler,
             $logger,
-            self::createStub(\App\MediaServer\FolderWatchStatusStore::class),
             self::createStub(\App\MediaServer\Notify\MediaServerNotifier::class),
             new \App\MediaServer\MediaServerHeldFolders(
                 $registry,
@@ -2536,6 +2534,7 @@ final class ScanEnrichmentRunnerTest extends TestCase
                 new \App\Connections\Registry\ConnectionRepository($main, $factory, $logger, self::createStub(\App\Connections\Registry\ConnectionTypeChangePurge::class), self::createStub(\App\Connections\Registry\ConnectionDataClearRepository::class)),
                 $handler,
             ),
+            self::createStub(\App\MediaServer\Sync\RenamedSeriesEnds::class),
         );
 
         $this->runEnrichment(ScanGates::scan(), rawDirs: ['/media'], cleanupDirs: ['/media'], state: $state, owedReads: $pending, mediaServerSync: $sync);

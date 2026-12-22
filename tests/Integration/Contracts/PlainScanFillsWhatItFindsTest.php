@@ -172,12 +172,10 @@ final class PlainScanFillsWhatItFindsTest extends RecordedSyncDatabaseTest
         );
         $reads = fn(FakeMediaServerSyncAdapter $adapter): MediaServerOwedReads => new MediaServerOwedReads(
             $pendingRepository,
-            $misses,
-            $registry,
+            new \App\MediaServer\Sync\ReadableMediaServers($pendingRepository, $misses, $registry, $watch, new ResultHandler($this->logger)),
             $paths,
             new ResultHandler($this->logger),
             $this->logger,
-            $watch,
             self::createStub(MediaServerNotifier::class),
             self::createStub(MediaServerHeldFolders::class),
             new MediaServerSync($pipeline, new MediaServerAdapters(['plex' => $adapter]), $this->logger),

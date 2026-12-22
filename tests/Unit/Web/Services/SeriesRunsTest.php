@@ -6,6 +6,7 @@ namespace Tests\Unit\Web\Services;
 
 use App\Core\Models\Result;
 use App\Core\Utils\DbClock;
+use App\Core\Utils\NameMark;
 use App\Core\Utils\ResultHandler;
 use App\Core\Utils\SystemMonotonicClock;
 use App\Realtime\Mercure\MercurePublisher;
@@ -38,9 +39,8 @@ final class SeriesRunsTest extends LibraryMutationDatabaseTest
 
         self::assertSame([[1, false], [2, true]], array_map(static fn(SeriesRun $run): array => [$run->jobId, $run->waits], $runs[1]));
         self::assertSame([[3, true]], array_map(static fn(SeriesRun $run): array => [$run->jobId, $run->waits], $runs[2]));
-        self::assertStringContainsString('role="status" data-card-run="1"', $runs[1][0]->html());
-        self::assertStringContainsString('Rename Files in Media Manager</span> is running for this series.', $runs[1][0]->html());
-        self::assertStringContainsString('Join Video Parts</span> is queued for this series.', $runs[1][1]->html());
+        self::assertSame(NameMark::fromStars('*Rename Files in Media Manager* is running for this series.'), $runs[1][0]->sentence());
+        self::assertSame(NameMark::fromStars('*Join Video Parts* is queued for this series.'), $runs[1][1]->sentence());
 
         $this->exec("UPDATE jobs SET status = 'failed' WHERE id = 1");
         self::assertSame([2], array_map(static fn(SeriesRun $run): int => $run->jobId, $this->runs()->of(self::FOLDERS)[1]), 'A run that failed has ended too.');

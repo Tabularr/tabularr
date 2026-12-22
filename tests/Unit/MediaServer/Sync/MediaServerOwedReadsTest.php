@@ -76,6 +76,7 @@ final class MediaServerOwedReadsTest extends TestCase
     private ?LoggerInterface $testLogger = null;
     private ?MediaServerNotifier $notifier = null;
     private ?\App\Library\EpisodeGuard\EpisodeGuard $guard = null;
+    private ?\App\MediaServer\Sync\ReadableMediaServers $readable = null;
 
     /** @var list<array<string, mixed>> the live updates sent */
     private array $published = [];
@@ -2903,12 +2904,16 @@ final class MediaServerOwedReadsTest extends TestCase
 
         return new MediaServerOwedReads(
             new MediaServerOwedReadRepository($main, new SqliteRunnerFactory(), $logger, new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory())),
-            new MediaServerUnmatchedSyncRepository($main, new SqliteRunnerFactory(), $logger),
-            $registry,
+            $this->readable = new \App\MediaServer\Sync\ReadableMediaServers(
+                new MediaServerOwedReadRepository($main, new SqliteRunnerFactory(), $logger, new \App\Library\Owed\OwedWorkLedger($main, $logger, new SqliteRunnerFactory())),
+                new MediaServerUnmatchedSyncRepository($main, new SqliteRunnerFactory(), $logger),
+                $registry,
+                $watch,
+                new ResultHandler($logger),
+            ),
             $paths,
             new ResultHandler($logger),
             $logger,
-            $watch,
             $this->notifier ?? self::createStub(MediaServerNotifier::class),
             new MediaServerHeldFolders(
                 $registry,
@@ -2981,11 +2986,13 @@ final class MediaServerOwedReadsTest extends TestCase
         $logger = $this->testLogger ?? self::createStub(LoggerInterface::class);
         $main = self::createStub(MainDatabase::class);
         $main->method('getDb')->willReturn($this->connection);
-        $reads = new \App\MediaServer\Sync\RenamedSeriesReads($this->renamedReads($main, $logger), $this->service(), new ResultHandler($logger));
-        $servers = array_keys($reads->nextReads([10])[10] ?? []);
-        sort($servers);
+        $this->service();
+        self::assertNotNull($this->readable);
+        $reads = new \App\MediaServer\Sync\RenamedSeriesReads($this->renamedReads($main, $logger), $this->readable, new ResultHandler($logger));
+        $ids = array_keys($reads->nextReads([10])[10] ?? []);
+        sort($ids);
 
-        return $servers;
+        return $ids;
     }
 
     /** A media-server sync whose only use here is the library marks of `$libraryMarks`. */

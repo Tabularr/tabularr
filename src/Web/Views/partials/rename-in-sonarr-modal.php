@@ -37,6 +37,7 @@ use App\Web\Presenters\ViewEscape;
  */
 $queued ??= '';
 $run ??= null;
+$seriesRuns = $run === null ? [] : [$run];
 $sonarrUrl ??= '';
 $error ??= '';
 $button = $queued === '' ? $preview->buttonLabel() : '';
@@ -85,5 +86,6 @@ $listed = $queued === '' && $preview->emptyText() === '';
     </div>
 </div>
 <?php if ($queued !== ''): ?>
-<?= $run?->onCardHtml((int) $titleId) ?? '' ?>
+<?php // The line of the run on the series' card, where the card draws its runs, so this page follows the run before a live update names it.?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-card-runs]"><?php require __DIR__ . '/series-runs.php'; ?></div>
 <?php endif; ?>

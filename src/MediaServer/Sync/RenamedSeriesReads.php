@@ -18,7 +18,7 @@ class RenamedSeriesReads
 {
     public function __construct(
         private readonly RenamedFileReads $reads,
-        private readonly MediaServerOwedReads $owedReads,
+        private readonly ReadableMediaServers $servers,
         private readonly ResultHandler $resultHandler,
     ) {}
 
@@ -35,7 +35,7 @@ class RenamedSeriesReads
         if ($read->isFailure() || $read->getValue() === []) {
             return [];
         }
-        $readable = [true => $this->owedReads->readableConnections(true), false => $this->owedReads->readableConnections(false)];
+        $readable = [true => $this->servers->confirming(true), false => $this->servers->confirming(false)];
         $next = [];
         foreach ($read->getValue() as $row) {
             if (in_array($row['connectionId'], $readable[$row['appChange']], true)) {
@@ -60,7 +60,7 @@ class RenamedSeriesReads
         if ($runsSince === []) {
             return [];
         }
-        $read = $this->reads->notRecordedYet(array_keys($runsSince), $this->owedReads->readableConnections($appChange))->log($this->resultHandler, __METHOD__);
+        $read = $this->reads->notRecordedYet(array_keys($runsSince), $this->servers->confirming($appChange))->log($this->resultHandler, __METHOD__);
         $during = [];
         foreach ($read->isSuccess() ? $read->getValue() : [] as $titleId => $byConnection) {
             foreach ($byConnection as $connectionId => $renamedAt) {

@@ -445,10 +445,10 @@ describe('provider.matches.changed → the counts of Metadata Matches follow a d
         // A run of Set Episode Order in Plex asks that a view showing one of its series be drawn again,
         // and while the server applies the order, that the tab which started the run draw it too.
         expect(details).toEqual([
-            {titleIds: [7, 12], redraw: false, applying: false},
-            {titleIds: [], redraw: false, applying: false},
-            {titleIds: [7], redraw: true, applying: false},
-            {titleIds: [7], redraw: true, applying: true},
+            {titleIds: [7, 12], redraw: false, applying: false, serverReads: false, runId: 0},
+            {titleIds: [], redraw: false, applying: false, serverReads: false, runId: 0},
+            {titleIds: [7], redraw: true, applying: false, serverReads: false, runId: 0},
+            {titleIds: [7], redraw: true, applying: true, serverReads: false, runId: 0},
         ]);
     });
 });

@@ -1444,7 +1444,7 @@ would wait out its reads with nothing read and end with a notice that the server
 listed the file. A path unchecked after its rows were recorded leaves rows like this.
 
 Every media server connection records follow-up reads, and neither the dialog nor config.json
-turns them off. `MediaServerOwedReads::canRead()` states the eligibility table by Scan
+turns them off. `ReadableMediaServers::canRead()` states the eligibility table by Scan
 Requests, folder monitoring, and change origin.
 
 ### A server that is not watching waits on its library's next scan

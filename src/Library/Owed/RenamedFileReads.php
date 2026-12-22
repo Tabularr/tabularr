@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Library\Owed;
 
 use App\Config\SettingsRegistry;
+use App\Connections\Registry\ConnectionInUseSql;
 use App\Core\Database\MainDatabase;
 use App\Core\Database\SqlBoundList;
 use App\Core\Database\SqlBoundValues;
@@ -16,7 +17,6 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
-use App\Core\Utils\DbClock;
 use App\Core\Utils\RowCast;
 use App\Library\Files\DeleteReason;
 
@@ -59,7 +59,7 @@ class RenamedFileReads
         }
         $in = SqlBoundList::in('mi.media_title_id', $titleIds, new SqlPlaceholderAllocator());
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: madeByARename() is literal SQL over literal aliases, and the series are a bound list */
+            /* sql-identifier: madeByARename() and the in-use predicate are literal SQL over literal aliases, and the series are a bound list */
             "SELECT mi.media_title_id, CAST(p.source AS INTEGER) AS connection_id, json_extract(p.detail, '$.app_change') AS app_change,
                     MIN(p.due_at) AS due_at, MIN(mf.created_at) AS since
                FROM media_items mi
@@ -68,6 +68,7 @@ class RenamedFileReads
               WHERE " . $in->sql . "
                 AND json_extract(p.detail, '$.remote_library_id') IS NULL AND p.attempts < :most
                 AND COALESCE(json_extract(p.detail, '$.unanswered'), 0) = 0
+                AND " . ConnectionInUseSql::predicate('CAST(p.source AS INTEGER)') . "
                 AND p.written_at <= datetime(mf.created_at, '+1 day')
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_files f WHERE f.media_file_id = mf.id AND f.connection_id = CAST(p.source AS INTEGER))
                 AND " . self::madeByARename() . '
@@ -107,12 +108,12 @@ class RenamedFileReads
         $in = SqlBoundList::in('mi.media_title_id', $titleIds, $allocator);
         $on = SqlBoundList::in('c.id', $connectionIds, $allocator);
         $rows = $this->runner->fetchAll(
-            /* sql-identifier: madeByARename() is literal SQL over literal aliases, and both lists are bound */
+            /* sql-identifier: madeByARename() and the in-use condition are literal SQL over literal aliases, and both lists are bound */
             'SELECT mi.media_title_id, c.id AS connection_id, MAX(mf.created_at) AS renamed_at
                FROM media_items mi
               CROSS JOIN media_files mf ON mf.media_item_id = mi.id AND mf.deleted_at IS NULL
               CROSS JOIN connections c
-              WHERE ' . $in->sql . ' AND ' . $on->sql . '
+              WHERE ' . $in->sql . ' AND ' . $on->sql . ' AND ' . ConnectionInUseSql::row('c') . '
                 AND NOT EXISTS (SELECT 1 FROM mediaserver_files f WHERE f.media_file_id = mf.id AND f.connection_id = c.id)
                 AND NOT EXISTS (SELECT 1 FROM scan_owed_work_items p WHERE p.reason = :reason AND p.subject_id = mf.id AND p.source = CAST(c.id AS TEXT))
                 AND ' . self::madeByARename() . '
@@ -143,15 +144,14 @@ class RenamedFileReads
      */
     public function titlesOf(array $mediaFileIds): Result
     {
-        $since = DbClock::fromTimestamp(time() - (SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS + 1) * 86_400);
         $titles = [];
         foreach (array_chunk(array_values(array_unique($mediaFileIds)), self::FILES_PER_READ) as $chunk) {
             $ids = SqlBoundValues::of($chunk, new SqlPlaceholderAllocator(), SQLITE3_INTEGER);
             $rows = $this->runner->fetchAll(
                 /* sql-identifier: the IN list is bound placeholders, and madeByARename() is literal SQL over literal aliases */
                 'SELECT DISTINCT mi.media_title_id FROM media_files mf JOIN media_items mi ON mi.id = mf.media_item_id
-                  WHERE mf.id IN (' . $ids->sql . ') AND mf.deleted_at IS NULL AND mf.created_at >= :since AND ' . self::madeByARename(),
-                $ids->bindings + self::renameBindings() + [':since' => [$since, SQLITE3_TEXT]],
+                  WHERE mf.id IN (' . $ids->sql . ') AND mf.deleted_at IS NULL AND mf.created_at >= datetime(\'now\', :since) AND ' . self::madeByARename(),
+                $ids->bindings + self::renameBindings() + [':since' => ['-' . (SettingsRegistry::MEDIASERVER_OWED_READ_MAX_AGE_DAYS + 1) . ' days', SQLITE3_TEXT]],
                 'series of renamed files',
                 LogCategory::forClass(self::class),
             );

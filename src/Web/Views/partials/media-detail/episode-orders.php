@@ -8,7 +8,6 @@ use App\Web\Presenters\EpisodeOrderGroup;
 use App\Web\Presenters\EpisodeOrderReviewRow;
 use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\OrderNamedText;
-use App\Web\Presenters\SeriesRun;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 
@@ -36,9 +35,10 @@ use App\Web\Presenters\ViewEscape;
 
 $place = $row?->matchesPlace($serverHalf);
 $next = $row?->nextEpisodeWarning($dates) ?? '';
+$seriesRuns = $row->runs ?? [];
 ?>
 <?php // While an app is being moved to an order the tab draws itself again when a task ends, so its spinner turns into the app's icon, or the failure's mark, without polling. A run the tab names and a server that says Updating are followed by app/review-matches-refill, as on a card.?>
-<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>" data-episode-orders-tab="<?= (int) $titleId ?>"<?= $row?->waits() ? ' hx-get="/partials/title/' . (int) $titleId . '/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML"' : '' ?><?= $row?->waits() || $row?->readsRenamed() || ($row->runs ?? []) !== [] ? ' data-live-morph' : '' ?>>
+<div class="eo-block" id="episode-orders-<?= (int) $titleId ?>" data-episode-orders-tab="<?= (int) $titleId ?>"<?= $row?->waits() ? ' hx-get="/partials/title/' . (int) $titleId . '/episode-orders" hx-target="this" hx-disinherit="hx-target" hx-trigger="task-run-ended from:body" hx-swap="outerHTML" data-live-morph' : ($row?->readsRenamed() || $seriesRuns !== [] ? ' data-live-morph' : '') ?>>
     <?php if ($wrong !== ''): ?>
         <?= InlineStatus::html($wrong, StatusTone::Warning) ?>
     <?php endif; ?>
@@ -58,8 +58,8 @@ $next = $row?->nextEpisodeWarning($dates) ?? '';
                 <a class="btn btn--sm" href="<?= ViewEscape::escape($place['url']) ?>" data-tooltip="<?= ViewEscape::escape($place['tooltip']) ?>"><?= ViewEscape::escape($place['label']) ?></a>
             <?php endif; ?>
         </div>
-        <?php if ($row->runs !== []): ?>
-            <div data-card-runs><?= SeriesRun::allHtml($row->runs) ?></div>
+        <?php if ($seriesRuns !== []): ?>
+            <div data-card-runs><?php require dirname(__DIR__) . '/series-runs.php'; ?></div>
         <?php endif; ?>
         <?php if ($row->lines === []): ?>
             <?= EmptyState::line('No episode order has been compared with the files of this series yet.') ?>

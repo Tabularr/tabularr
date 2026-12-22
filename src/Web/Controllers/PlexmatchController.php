@@ -31,7 +31,6 @@ use App\Web\Presenters\InlineStatus;
 use App\Web\Presenters\RenameInSonarrPreview;
 use App\Web\Presenters\ReorderFilesDialog;
 use App\Web\Presenters\ReorderFilesQueued;
-use App\Web\Presenters\SeriesRun;
 use App\Web\Presenters\StatusTone;
 use App\Web\Presenters\ViewEscape;
 use App\Web\Services\NfoScheduleOffer;
@@ -119,7 +118,7 @@ final class PlexmatchController
         $jobId = self::jobOf($launched->getValue());
         $this->runs->announce($titleId, $jobId);
 
-        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', SeriesRun::ATTRIBUTE => (string) $jobId]));
+        return Response::html(InlineStatus::html($queued, StatusTone::Success, small: true, attributes: ['role' => 'status', 'data-card-run' => (string) $jobId]));
     }
 
     /**

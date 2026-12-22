@@ -42,6 +42,7 @@ use App\Web\Presenters\ViewEscape;
 $queued ??= null;
 $error ??= '';
 $sent ??= [];
+$seriesRuns = $queued?->run === null ? [] : [$queued->run];
 $listed = $queued === null && $dialog->empty === '' && $dialog->files !== [];
 // Files set to one episode are marked in their rows at once, and the question about them stands under the list once no list is blank.
 $pairs = $listed ? $dialog->sharing() : [];
@@ -188,5 +189,6 @@ $start = 'hx-post="/ui/title/' . (int) $titleId . '/reorder-files" hx-include="#
     </div>
 </div>
 <?php if ($queued !== null): ?>
-<?= $queued->run?->onCardHtml((int) $titleId) ?? '' ?>
+<?php // The line of the run on the series' card, where the card draws its runs, so this page follows the run before a live update names it.?>
+<div hx-swap-oob="innerHTML:#episode-card-<?= (int) $titleId ?> [data-card-runs]"><?php require __DIR__ . '/series-runs.php'; ?></div>
 <?php endif; ?>

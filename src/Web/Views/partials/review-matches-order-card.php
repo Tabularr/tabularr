@@ -22,7 +22,6 @@ use App\Web\Presenters\OptionName;
 use App\Web\Presenters\OrderNamedText;
 use App\Web\Presenters\OrderPrediction;
 use App\Web\Presenters\RowMenu;
-use App\Web\Presenters\SeriesRun;
 use App\Web\Presenters\SiteIdLink;
 use App\Web\Presenters\Spinner;
 use App\Web\Presenters\StatusTone;
@@ -122,6 +121,7 @@ $spinner = Icon::BusySpinner->html('fa-spin pm-busy');
 $undoVals = ($done['undo'] ?? null) === null ? '' : (Json::encodeValue($done['undo']) ?? '{}');
 $doneAttrs = $done === null ? '' : ' data-done-notice="' . ViewEscape::escape($done['notice']) . '" data-done-tone="' . ($done['failed'] ? 'error' : 'success') . '" data-on-mount="review-matches.done-toast"';
 $inTabularr = $done !== null && ($done['at'] ?? '') === 'panel' && array_any($panels, static fn(EpisodeOrderReach $one): bool => $one->place === EpisodeOrderReach::TABULARR);
+$seriesRuns = $row->runs;
 $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($index), array_keys($row->lines));
 ?>
 <article id="episode-card-<?= (int) $row->titleId ?>" class="card card--sm pm-row pm-row--episodes" data-live-morph data-match-target data-match-title="<?= (int) $row->titleId ?>" data-episode-card hx-vals="<?= ViewEscape::escape(Json::encodeValue(['card_order' => $cardKey, 'view_group' => $viewGroup]) ?? '{}') ?>">
@@ -210,7 +210,7 @@ $cardOrders = array_map(static fn(int $index): string => $row->cardOrderOf($inde
         </div>
     <?php endif; ?>
     <?php // Each run that renames files of the series or writes its .plexmatch, from the run's own record, so a redraw, a reload, and a second open page keep the line until the run ends.?>
-    <div class="pm-reach__status" data-card-runs><?= SeriesRun::allHtml($row->runs) ?></div>
+    <div class="pm-reach__status" data-card-runs><?php require __DIR__ . '/series-runs.php'; ?></div>
     <?php
     $seasonTable = $row->seasonTable();
     $seasonTitleId = $row->titleId;
