@@ -14,9 +14,9 @@ namespace App\MediaProcessing\Splitting;
  * itself, are left out of the copy, because the re-encoded frames show them. The part before the
  * cut is copied up to the frames whose pictures need a frame at or after the cut, such as a
  * B-frame shown before the cut and decoded after a frame shown after it, and only those few are
- * re-encoded. The copy keeps, in decoding order, the longest run of packets from the keyframe
- * before the cut that shows nothing at or after the cut nor after a frame it leaves behind, so
- * every packet the copy keeps is shown before every frame that is re-encoded.
+ * re-encoded: each frame shown before the cut and decoded after the first packet shown at or after
+ * it, and each frame shown after the earliest of those. The copy keeps every packet shown before
+ * the earliest frame re-encoded, and each of them is decoded from packets the copy keeps too.
  *
  * Times are in seconds from the start of the video stream, as {@see SplitCutFinder} reads a
  * keyframe.
@@ -75,18 +75,16 @@ final readonly class ExactCutPoint
             $step = count($sorted) > 1 ? ($sorted[count($sorted) - 1] - $sorted[0]) / (count($sorted) - 1) : 0.0;
             $next = round($sorted[count($sorted) - 1] + $step, 3);
         }
-        // In decoding order from the last keyframe shown before the frame at the cut.
+        // In decoding order from the last keyframe shown before the frame at the cut, the packets up to
+        // the first one shown at or after the cut need no frame past it. Every frame shown before the
+        // cut and decoded after that packet is re-encoded, and so is every frame shown after the
+        // earliest of them, so the copy keeps only frames shown before all that is re-encoded.
         $from = array_slice($times, $before[count($before) - 1]);
-        $kept = 0;
-        $shownBefore = -INF;
+        $kept = count($from);
         foreach ($from as $count => $time) {
             if ($time >= $frame - self::SAME_FRAME) {
+                $kept = $count;
                 break;
-            }
-            $shownBefore = max($shownBefore, $time);
-            $left = array_filter(array_slice($from, $count + 1), static fn(float $later): bool => $later < $frame - self::SAME_FRAME);
-            if ($left === [] || $shownBefore < min($left)) {
-                $kept = $count + 1;
             }
         }
         $reencoded = array_filter(array_slice($from, $kept), static fn(float $time): bool => $time < $frame - self::SAME_FRAME);

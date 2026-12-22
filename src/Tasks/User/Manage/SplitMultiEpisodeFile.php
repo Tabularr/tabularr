@@ -602,7 +602,7 @@ class SplitMultiEpisodeFile extends AbstractBatchProcessor
                     $plan = $this->cutFinder->keyframeCuts($filePath, $plan);
                 }
             }
-            $cutTimes = $exact !== null && $exact->refusal === null ? array_map(static fn(float $cut): float => round($cut, 3), $plan->cuts) : ($plan->sent ?? $plan->cuts);
+            $cutTimes = $plan->sent ?? $plan->cuts;
         }
         // The timeline carries the cuts the split is sent, so the dialog's keyframe line names the
         // keyframe each part really starts on. A file left whole carries the cuts as they were
