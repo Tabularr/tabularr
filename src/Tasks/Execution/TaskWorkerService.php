@@ -674,6 +674,11 @@ class TaskWorkerService
 
         $cancelCheckAfter = $this->taskJobLifecycleRepository->isCancelRequested($jobId)->log($this->resultHandler, __METHOD__);
         if ($cancelCheckAfter->isSuccess() && $cancelCheckAfter->getValue()) {
+            // The counts the run reached go on the job first, because a stop the run read at its
+            // next file, from Cancel, a time limit, or a stop whose signal never came, ends here,
+            // and the canceled sentence on the Task Dashboard is made from the job's counts.
+            $stoppedWith = $executeResult->isSuccess() ? $executeResult->getValue() : null;
+            $this->jobLifecycle->recordCounts($jobId, $stoppedWith instanceof TaskOutcome ? $stoppedWith : null);
             // The sweep comes before the canceled write, which clears the file the run was working
             // on, so that file says the run was canceled while it worked on it.
             $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($jobId, 'canceled')->log($this->resultHandler, __METHOD__);

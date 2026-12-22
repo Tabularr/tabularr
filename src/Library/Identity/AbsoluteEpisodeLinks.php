@@ -88,9 +88,15 @@ class AbsoluteEpisodeLinks
             array_push($linked, ...$entries->getValue());
         }
         if ($linked !== []) {
-            $this->logger->debug(sprintf('Joined %s named in absolute numbers of title %d to their episodes.', CountFormatter::withNoun(count($linked), 'video', 'videos'), $titleId), LogCategory::forClass(self::class));
+            $this->logger->debug(self::joinedLine(count($linked), $titleId), LogCategory::forClass(self::class));
         }
 
         return Result::successWithArray($linked, 'Videos named in absolute numbers joined.', LogLevel::Debug);
+    }
+
+    /** The line of the videos named in absolute numbers that were joined to their episodes. */
+    private static function joinedLine(int $videos, int $titleId): string
+    {
+        return sprintf('Joined %s named in absolute numbers of title %d to %s episodes.', CountFormatter::withNoun($videos, 'video', 'videos'), $titleId, CountFormatter::noun($videos, 'its', 'their'));
     }
 }

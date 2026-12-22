@@ -124,6 +124,12 @@ final class V351MediaInfoDerivationVersions implements MigrationStep
         }
         $waiting = (int) $db->querySingle('SELECT COUNT(*) FROM mediainfo_general_tracks WHERE derivation_version < ' . self::VALUES_OF_STEP_346);
 
-        return Result::success(CountFormatter::withNoun($waiting, 'file', 'files') . ($waiting === 1 ? ' waits' : ' wait') . ' for the background runner to work out their MediaInfo values.', LogLevel::Debug)->withCategory($category);
+        return Result::success(self::waitingLine($waiting), LogLevel::Debug)->withCategory($category);
+    }
+
+    /** The line of the files that wait for the background runner to work out their MediaInfo values. */
+    private static function waitingLine(int $waiting): string
+    {
+        return CountFormatter::withNoun($waiting, 'file', 'files') . ($waiting === 1 ? ' waits' : ' wait') . ' for the background runner to work out ' . CountFormatter::noun($waiting, 'its', 'their') . ' MediaInfo values.';
     }
 }

@@ -22,7 +22,7 @@ use App\Web\Presenters\Callout;
 ?>
 <section class="settings-section" id="updates">
     <?= $sectionHead('updates') ?>
-    <div class="card settings-stack status-updates-card">
+    <div class="card settings-stack">
         <?= Callout::open(attributes: ['id' => 'update-status', 'role' => 'status', 'aria-live' => 'polite']) ?><?= Callout::close() ?>
         <div id="update-card" data-live-morph
              hx-get="/partials/settings/update"

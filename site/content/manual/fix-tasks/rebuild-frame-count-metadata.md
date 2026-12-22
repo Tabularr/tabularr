@@ -29,7 +29,7 @@ The task remuxes such a file with mkvmerge, which counts the frames and writes t
 4. It reads the new file with MediaInfo, which must now find a frame count, or the original stays.
 5. Unless *Finished Output* is *Always Wait*, the new file takes the old one's place and the old one goes to the trash.
 
-The task monitor reports "Rebuilt the frame count", with the count under it, such as "61,384 frames".
+The task monitor reports "Rebuilt the frame count".
 
 ### Undo
 

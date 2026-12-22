@@ -18,6 +18,7 @@ use App\Core\Utils\ResultHandler;
 use App\Core\Utils\VisibleText;
 use App\Realtime\Mercure\Events\TaskProgressEvent;
 use App\Realtime\Mercure\MercurePublisher;
+use App\Tasks\Batch\Progress\RunStopWrites;
 use App\Tasks\Execution\Models\JobLifecycle;
 use App\Tasks\Execution\Models\TaskRunSummary;
 use App\Tasks\Jobs\TaskJobLifecycleRepository;
@@ -79,6 +80,9 @@ class TaskProgressReporter
     /** The run's tally so far, written with the next flush, or null for a run that keeps none. */
     private ?TaskRunSummary $resultCounts = null;
 
+    /** The number RunStopWrites gave the writer of a tally no flush has written yet, or null while there is none. */
+    private ?int $countsHold = null;
+
     /** The whole a running system task last wrote through {@see systemCount()}, or -1 before it wrote one. */
     private int $systemWhole = -1;
 
@@ -94,6 +98,8 @@ class TaskProgressReporter
         private readonly string            $taskKey,
         private readonly ?int              $mediaFileId = null,
         private readonly ?EventFlusher     $eventFlusher = null,
+        /** Where a tally the next flush would write waits, so a stop that ends the worker writes it, see {@see holdCountsForAStop()}. */
+        private readonly ?RunStopWrites    $runStopWrites = null,
     ) {}
 
     /**
@@ -172,8 +178,12 @@ class TaskProgressReporter
         // Only a milestone waits for the database. The progress between milestones is left out
         // while another connection holds the write lock, because the next write carries the
         // same row, so a scan's file does not wait for a media server step's write.
-        $this->taskJobLifecycleRepository->updateProgress($this->jobId, $status, $percent, $message, $rawOutput, $stagesJson, $this->currentMediaFileId, $this->resultCounts, unlessBusy: !$mustWrite)
+        $written = $this->taskJobLifecycleRepository->updateProgress($this->jobId, $status, $percent, $message, $rawOutput, $stagesJson, $this->currentMediaFileId, $this->resultCounts, unlessBusy: !$mustWrite)
             ->log($this->resultHandler, __METHOD__);
+        if ($written->isSuccess() && $this->countsHold !== null) {
+            $this->runStopWrites?->release($this->countsHold);
+            $this->countsHold = null;
+        }
         $this->lastWrittenPercent = max(0, min(100, $percent));
 
         $now = $this->monotonicClock->now();
@@ -300,12 +310,34 @@ class TaskProgressReporter
             $this->systemWhole = $whole;
         }
         $this->resultCounts = new TaskRunSummary($whole, min(max(0, $checked), $whole), 0, 0, 0);
+        $this->holdCountsForAStop();
     }
 
     /** Record the run's tally so far, which the next flush writes. It never forces a flush. */
     public function setResultCounts(TaskRunSummary $counts): void
     {
         $this->resultCounts = $counts;
+        $this->holdCountsForAStop();
+    }
+
+    /**
+     * Holds a writer of the tally in {@see RunStopWrites} until a flush writes it, because Cancel and
+     * a time limit end the worker by a signal whose handler writes only what is held there, and the
+     * canceled sentence on the Task Dashboard is made from the job's counts. Without it, the files
+     * the run finished since its last flush would be missing from that sentence.
+     */
+    private function holdCountsForAStop(): void
+    {
+        if ($this->runStopWrites === null || $this->countsHold !== null) {
+            return;
+        }
+        $this->countsHold = $this->runStopWrites->hold(function (): void {
+            $this->countsHold = null;
+            if ($this->resultCounts !== null) {
+                $this->taskJobLifecycleRepository->updateRunningCounts($this->jobId, $this->resultCounts)
+                    ->log($this->resultHandler, __METHOD__);
+            }
+        });
     }
 
     /**

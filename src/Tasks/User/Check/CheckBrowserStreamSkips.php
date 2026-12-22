@@ -188,7 +188,6 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
         }
 
         $skips = $this->segmentDrops->skips($index, $frames);
-        $keyframes = 'Keyframes: ' . CountFormatter::format(count($frames));
         if ($skips === []) {
             return ItemResult::unchanged(TaskSkip::of(self::NO_SKIPS, keyframes: CountFormatter::withNoun(count($frames), 'keyframe', 'keyframes')));
         }
@@ -200,10 +199,9 @@ class CheckBrowserStreamSkips extends AbstractBatchProcessor
             static fn(PlexWebSkip $skip): array => ['text' => DurationFormatter::position($skip->startSeconds) . ' for ' . self::seconds($skip->seconds())],
             array_slice($skips, 0, self::LISTED_SKIPS),
         );
+        // The summary or the reason says the limit, and how many keyframes the video has is no news.
         $details = [
             FileReportDetail::text('First skip at ' . DurationFormatter::position($skips[0]->startSeconds)),
-            FileReportDetail::text($keyframes),
-            FileReportDetail::text('Stream skip limit: ' . CountFormatter::format($limit)),
             FileReportDetail::tags('Skips', $listed, $matched ? FileReportTagTone::Found : FileReportTagTone::Fact),
         ];
         if (count($skips) > self::LISTED_SKIPS) {

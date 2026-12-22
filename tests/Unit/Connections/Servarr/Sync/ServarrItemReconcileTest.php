@@ -132,7 +132,7 @@ final class ServarrItemReconcileTest extends TestCase
         $this->service()->syncForce(skipTitleIds: [1]);
 
         self::assertNotContains(MediaManagerScanCoverage::unassignedWarning(1), $this->log->messagesAt(LogLevel::Warning));
-        self::assertContains('Deferred 1 title to wave 2 — their media info is still being read this scan.', $this->log->messagesAt(LogLevel::Verbose));
+        self::assertContains('Deferred 1 title to wave 2 — its media info is still being read this scan.', $this->log->messagesAt(LogLevel::Verbose));
     }
 
     /** A context without a connection reads the tag list but writes no tag catalog, and a title it matches cannot be saved. */

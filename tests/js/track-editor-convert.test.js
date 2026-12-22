@@ -11,7 +11,7 @@ vi.mock("app/confirm", () => ({confirmDialog: vi.fn(async () => true), confirmAs
 import {confirmAsk, confirmDialog} from "app/confirm";
 import {askToConvert} from "app/convert-to-mkv";
 import {formatCounts} from "app/track-editor-model";
-import {submitEditTracks} from "app/track-editor";
+import {renderPreviewIssues, submitEditTracks} from "app/track-editor";
 import {appState} from "app/state";
 import {mountDialog} from "./support/edit-tracks-dialog.js";
 
@@ -31,7 +31,7 @@ function trackRow(id, uid, type) {
 
 
 function fileHtml(id, container) {
-    const converts = ["mkv", "mp4", "mov"].includes(container) ? "0" : "1";
+    const converts = ["mkv", "mp4", "m4v", "mov"].includes(container) ? "0" : "1";
     return `<div class="et-file" data-supported="1" data-converts="${converts}" data-media-file-id="${id}" data-path="${id}.${container}" data-container="${container}">
         <div class="et-tracks">${trackRow(0, `f${id}-v`, "video")}${trackRow(1, `f${id}-a`, "audio")}</div></div>`;
 }
@@ -157,12 +157,13 @@ describe("Convert Unsupported Videos to MKV in Edit Tracks", () => {
 describe("A MOV in Edit Tracks", () => {
     beforeEach(() => {
         appState.editedByFfmpeg = ["mp4", "m4v", "mov"];
-        appState.movTrackLimits = {containers: ["mov"], held: ["de", "deu", "en", "eng", "ger"], unheld: {zu: "the language Zulu"}, flags: {commentary: "the Commentary flag"}};
+        appState.movTrackLimits = {containers: ["mov"], held: ["de", "deu", "en", "eng", "ger"], unheld: {zu: "the language Zulu"}, flags: {commentary: "the Commentary flag"},
+            family: ["mp4", "m4v", "mov"], familyFlags: {original: "the Original flag"}, files: {mp4: "An MP4 file", m4v: "An M4V file", mov: "A MOV file"}};
     });
 
     afterEach(() => {
         appState.editedByFfmpeg = [];
-        appState.movTrackLimits = {containers: [], held: [], unheld: {}, flags: {}};
+        appState.movTrackLimits = {containers: [], held: [], unheld: {}, flags: {}, family: [], familyFlags: {}, files: {}};
     });
 
     it("is edited in its own container while it holds the edit", async () => {
@@ -170,7 +171,8 @@ describe("A MOV in Edit Tracks", () => {
         await editLanguage("f6-a", "de");
 
         expect(row().hidden).toBe(true);
-        expect(document.querySelector('[data-issue-code="mov_cannot_hold"]')).toBeNull();
+        renderPreviewIssues(document.getElementById("edit-tracks-root"), {issues: []});
+        expect([...document.querySelectorAll(".issue-region-message")].map((line) => line.textContent)).toEqual([]);
     });
 
     it("needs the conversion for a language QuickTime's table does not hold, and asks with the check off", async () => {
@@ -190,6 +192,22 @@ describe("A MOV in Edit Tracks", () => {
         await clickFlag("f6-a", "commentary");
 
         expect(row().hidden).toBe(false);
+    });
+
+    it("needs the conversion for an Original flag in an MP4, an M4V, and a MOV alike, and counts each", async () => {
+        await open([6, "mov"], [7, "mp4"], [8, "m4v"], [9, "mkv"]);
+        for (const id of [6, 7, 8, 9]) {
+            await clickFlag(`f${id}-a`, "original");
+        }
+
+        expect(row().hidden).toBe(false);
+        expect(document.getElementById("et-convert-count").textContent).toBe("For 1 MOV, 1 MP4, and 1 M4V");
+        renderPreviewIssues(document.getElementById("edit-tracks-root"), {issues: []});
+        expect([...document.querySelectorAll(".issue-region-message")].map((line) => line.textContent).sort()).toEqual([
+            "A MOV file cannot hold this edit, because it cannot hold the Original flag. Turn on Convert Unsupported Videos to MKV to edit it.",
+            "An M4V file cannot hold this edit, because it cannot hold the Original flag. Turn on Convert Unsupported Videos to MKV to edit it.",
+            "An MP4 file cannot hold this edit, because it cannot hold the Original flag. Turn on Convert Unsupported Videos to MKV to edit it.",
+        ]);
     });
 });
 

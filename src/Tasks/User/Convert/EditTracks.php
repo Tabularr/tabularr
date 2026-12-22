@@ -22,6 +22,7 @@ use App\MediaInfo\Services\MediaInfoService;
 use App\MediaProcessing\Formats\VideoContainers;
 use App\MediaProcessing\Pipeline\Models\TaskRunFile;
 use App\MediaProcessing\Pipeline\Services\HardLinkGuard;
+use App\MediaProcessing\Pipeline\Services\MovLanguageRefusal;
 use App\MediaProcessing\Pipeline\Services\MovTrackLimits;
 use App\MediaProcessing\Pipeline\Services\Mp4TrackDefaults;
 use App\Tasks\Batch\Contracts\PlansAtRunStartInterface;
@@ -184,8 +185,8 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     #[SkipReason(when: 'The file is an MP4, the edit would leave a kind of track with no *Default* track, which an MP4 cannot hold, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
     private const string MP4_NEEDS_DEFAULT = 'An MP4 cannot hold this edit, because it needs a *Default* {kind} track. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
-    #[SkipReason(when: 'The file is a MOV, the edit needs a language that QuickTime\'s own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
-    private const string MOV_CANNOT_HOLD = 'A MOV file cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it';
+    #[SkipReason(when: 'The file is an MP4, an M4V, or a MOV and the edit needs the *Original* flag, which none of them holds, or the file is a MOV and the edit needs a language that QuickTime\'s own table of languages does not hold, or a *Forced*, *Hearing Impaired (SDH)*, *Visually Impaired (AD)*, or *Commentary* flag, none of which a MOV holds, or a track the edit leaves holds such a language already, and *Convert Unsupported Videos to MKV* is off.', blocked: true)]
+    private const string MOV_CANNOT_HOLD = '{file} cannot hold this edit, because it cannot hold {what}. Turn on *Convert Unsupported Videos to MKV* to edit it';
 
     #[SkipReason(when: 'A preset of the run has Skip the File as the If None Match setting of its Tracks to Keep, and no audio track, or no subtitle track, of the file other than a commentary track matches the languages it keeps.')]
     private const string PRESET_KEEPS_NO_TRACK = 'No {track} other than a commentary track matches *Tracks to Keep*, and the preset skips such a file, because its *If None Match* setting is *Skip the File*';
@@ -304,7 +305,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
             if ($source->isFailure()) {
                 return Result::commandFailure('Could not apply the track edits')->withCause($source);
             }
-            $skip = $entry->presetSkip === null ? self::neverSettles($entry->unsettledPresets) : self::presetSkip($entry->presetSkip);
+            $skip = $entry->presetSkip === null ? self::neverSettles($entry->unsettledPresets) : self::presetSkip($entry->presetSkip, $taskRunFile->getExtension());
 
             return ItemResult::skippedReason($skip)->withCategory(LogCategory::forClass(self::class));
         }
@@ -342,9 +343,30 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
                 : $this->convertWithEdits($taskRunFile, $entry, $record);
         }
 
-        $applyResult = $this->trackEditApplier->apply($taskRunFile, $entry, $record, $dryRun)->log($this->resultHandler, __METHOD__);
+        $applyResult = $this->trackEditApplier->apply($taskRunFile, $entry, $record, $dryRun, offersConversion: true)->log($this->resultHandler, __METHOD__);
         if ($applyResult->isFileInUseNoOp()) {
             return HardLinkGuard::deferral($applyResult);
+        }
+        // A MOV whose copy would lose a language QuickTime's table does not hold, on a track the
+        // edit leaves, is made an MKV while the run may convert, and is skipped with why otherwise.
+        $lostLanguage = $applyResult->isFailure() ? MovLanguageRefusal::in($applyResult) : null;
+        if ($lostLanguage !== null) {
+            $this->trackEditApplier->cleanup();
+            if ($this->converts()) {
+                return $dryRun
+                    ? Result::successWithObject(
+                        (new ProcessOutcomeBuilder())->markWouldChange()->report($this->convertedReport($taskRunFile, $entry, $record, true))->build(),
+                        'Dry run: would convert the video to MKV and edit its tracks.',
+                        LogLevel::Verbose,
+                    )->withCategory(LogCategory::forClass(self::class))
+                    : $this->convertWithEdits($taskRunFile, $entry, $record);
+            }
+
+            return ItemResult::skippedReason(TaskSkip::of(
+                self::MOV_CANNOT_HOLD,
+                file: MovTrackLimits::fileOf($taskRunFile->getExtension()),
+                what: MovLanguageRefusal::languageIn($lostLanguage->getMessage()) ?? 'a language of the file',
+            ))->withCategory(LogCategory::forClass(self::class));
         }
         if ($applyResult->isFailure()) {
             return Result::commandFailure('Could not apply the track edits')->withCause($applyResult);
@@ -463,7 +485,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
 
         return match (true) {
             $kind !== null => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $kind),
-            $unheld !== null => TaskSkip::of(self::MOV_CANNOT_HOLD, what: $unheld),
+            $unheld !== null => TaskSkip::of(self::MOV_CANNOT_HOLD, file: MovTrackLimits::fileOf($container), what: $unheld),
             TrackEditConversion::isUnsupportedVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTED, container: strtoupper($container)),
             TrackEditConversion::isUnreadableVideo($taskRunFile->getRealPath()) => TaskSkip::of(self::VIDEO_NOT_CONVERTIBLE, container: strtoupper($container)),
             default => TaskSkip::of(self::OTHER_CONTAINER, container: $container),
@@ -521,7 +543,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
     /**
      * The reason a preset of the launch skipped the file, as the plan entry names it.
      */
-    private static function presetSkip(TrackEditPresetSkip $skip): TaskSkip
+    private static function presetSkip(TrackEditPresetSkip $skip, string $container): TaskSkip
     {
         $noun = match ($skip->kind) {
             StreamKind::Audio => 'audio',
@@ -531,7 +553,7 @@ class EditTracks extends AbstractBatchProcessor implements UsesDetailedMediaInfo
 
         return match ($skip->code) {
             TrackCompilationNoteCode::Mp4WithoutDefault => TaskSkip::of(self::MP4_NEEDS_DEFAULT, kind: $noun),
-            TrackCompilationNoteCode::MovCannotHold => TaskSkip::of(self::MOV_CANNOT_HOLD, what: $skip->unheld),
+            TrackCompilationNoteCode::MovCannotHold => TaskSkip::of(self::MOV_CANNOT_HOLD, file: MovTrackLimits::fileOf($container), what: $skip->unheld),
             default => TaskSkip::of(self::PRESET_KEEPS_NO_TRACK, track: $noun . ' track'),
         };
     }

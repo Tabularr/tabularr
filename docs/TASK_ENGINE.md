@@ -1657,7 +1657,9 @@ Added date of 153,110 files changed, and the next run goes on from there." These
 Added Dates, Rebuild Episode Matches, Save Posters, Fetch Other Orders, Record Trash Moves, Mark New
 Subtitles as Checked, Restore Watch History After Renames, and Find Unrecorded Trash Files when it
 records or deletes. Each keeps what it did not reach owed or waiting, so its next run takes only
-that. Every other system task starts over at its next run, so `TaskDeadline::runLimitFailure()`
+that. Find Unrecorded Trash Files reads its limit only once a run that records or deletes has handled
+a file, because listing a large trash can take longer than the limit, and a run that stopped before
+its first file would leave its next run at the same place. Every other system task starts over at its next run, so `TaskDeadline::runLimitFailure()`
 ends its run as Failed with "Stopped after 30 minutes, the time limit per run."
 
 `AwakeClock` is the time this machine has been awake, the same reading in every process. A

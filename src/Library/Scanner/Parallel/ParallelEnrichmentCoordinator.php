@@ -414,8 +414,8 @@ class ParallelEnrichmentCoordinator
         }
 
         $this->logger->verbose(sprintf(
-            'Wave 2 reads %s in lanes of their own, %d at once: %s. The limit is %s.',
-            CountFormatter::withNoun($spawnResult->getValue(), 'source', 'sources'),
+            '%s, %d at once: %s. The limit is %s.',
+            self::waveTwoLine($spawnResult->getValue()),
             min($atOnce, $spawnResult->getValue()),
             implode(', ', array_map(static fn(LaneScope $scope): string => $scope->lane->label(), $scopes)),
             $limitReason,
@@ -450,5 +450,11 @@ class ParallelEnrichmentCoordinator
             'read' => MediaServerStep::in($progress, $phase)?->recordRead($done, $total),
             default => null,
         };
+    }
+
+    /** The opening of the line of the sources wave 2 reads in lanes of their own. */
+    private static function waveTwoLine(int $sources): string
+    {
+        return 'Wave 2 reads ' . CountFormatter::withNoun($sources, 'source', 'sources') . ' in ' . CountFormatter::noun($sources, 'a lane of its own', 'lanes of their own');
     }
 }

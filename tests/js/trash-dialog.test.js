@@ -30,9 +30,11 @@ const FIXTURE = `
             <input type="checkbox" name="confirm_removal" data-action-change="trash.confirm-removal" data-trash-confirm disabled>
         </div>
     </fieldset>
-    <input type="checkbox" name="dry_run" data-action-change="trash.dry-run" data-trash-dry-run>
+    <button type="submit" class="btn btn--ghost" name="dry_run" value="1" data-trash-mode-for="files" data-trash-dry-run>Dry Run</button>
     <button type="submit" class="btn btn--danger" data-trash-mode-for="files" data-label-plain="Trash 2 Files">Trash 2 Files</button>
+    <button type="submit" class="btn btn--ghost" name="dry_run" value="1" data-trash-mode-for="folders" data-trash-dry-run hidden disabled>Dry Run</button>
     <button type="submit" class="btn btn--danger" data-trash-mode-for="folders" data-label-plain="Trash 1 Folder (3 Files)" hidden disabled>Trash 1 Folder (3 Files)</button>
+    <button type="submit" class="btn btn--ghost" name="dry_run" value="1" data-trash-mode-for="titles" data-trash-dry-run data-trash-titles-dry-run hidden disabled>Dry Run</button>
     <button type="submit" class="btn btn--danger" data-trash-mode-for="titles"
             data-trash-titles-submit data-label-plain="Delete Title" data-label-removal="Delete and Remove from Sonarr"
             disabled hidden>Delete Title</button>
@@ -71,7 +73,7 @@ describe('Delete dialog', () => {
             ['files', true, true], ['folders', true, true], ['titles', false, false],
         ]);
         const buttons = [...form().querySelectorAll('button[data-trash-mode-for]')];
-        expect(buttons.map((b) => b.hidden)).toEqual([true, true, false]);
+        expect(buttons.map((b) => b.hidden)).toEqual([true, true, true, true, false, false]);
         expect(titlesSubmit().disabled).toBe(false);
         expect(titlesSubmit().textContent).toBe('Delete Title');
     });
@@ -88,17 +90,17 @@ describe('Delete dialog', () => {
         expect(shown()).toEqual(['1 file']);
     });
 
-    it('turns every button into a dry run while Dry Run is checked, and back', () => {
-        const buttons = () => [...form().querySelectorAll('button[type="submit"]')].map((button) => [button.textContent, button.className]);
-        setBox('[data-trash-dry-run]', true);
-        expect(buttons()).toEqual([['Dry Run', 'btn btn--primary'], ['Dry Run', 'btn btn--primary'], ['Delete Title', 'btn btn--primary']]);
-        applyTrashMode(form(), 'titles');
-        setBox('[data-trash-removal]', true);
-        expect(titlesSubmit().textContent).toBe('Dry Run');
-        expect(titlesSubmit().disabled).toBe(true);
+    it('shows the Dry Run button of the active mode beside its red button, which keeps its own label', () => {
+        const shown = () => [...form().querySelectorAll('button[type="submit"]')].filter((button) => !button.hidden && !button.disabled).map((button) => [button.textContent, button.className]);
+        expect(shown()).toEqual([['Dry Run', 'btn btn--ghost'], ['Trash 2 Files', 'btn btn--danger']]);
 
-        setBox('[data-trash-dry-run]', false);
-        expect(buttons()).toEqual([['Trash 2 Files', 'btn btn--danger'], ['Trash 1 Folder (3 Files)', 'btn btn--danger'], ['Delete and Remove from Sonarr', 'btn btn--danger']]);
+        applyTrashMode(form(), 'titles');
+        expect(shown()).toEqual([['Dry Run', 'btn btn--ghost'], ['Delete Title', 'btn btn--danger']]);
+        setBox('[data-trash-removal]', true);
+        const dryRun = /** @type {HTMLButtonElement} */ (form().querySelector('[data-trash-titles-dry-run]'));
+        expect([titlesSubmit().textContent, titlesSubmit().disabled, dryRun.disabled]).toEqual(['Delete and Remove from Sonarr', true, true]);
+        setBox('[data-trash-confirm]', true);
+        expect([titlesSubmit().disabled, dryRun.disabled]).toEqual([false, false]);
     });
 
     it('ignores a mode the dialog does not have', () => {
