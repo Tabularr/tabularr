@@ -174,6 +174,101 @@ final class ImportFilesTest extends TestCase
     }
 
     /**
+     * A moving import of three videos with a subtitle beside each, written down ahead, is killed at each
+     * point a worker can be killed at: before the batch is written down, between that write and the first
+     * move, before each video and each subtitle moves, and after the batch. The list a kill leaves, every
+     * write up to the last one synced, holds every file that moved, so Undo puts each back, and an entry of
+     * a file that did not move is one Undo reads as never made.
+     */
+    public function testAMovingImportKilledAtEachPointLeavesUndoKnowingEveryFileThatMoved(): void
+    {
+        $library = \App\Core\Utils\PathNormalizer::normalize($this->libRoot);
+        $videos = [];
+        $moves = [];
+        $entries = [];
+        foreach ([1, 2, 3] as $number) {
+            $video = \App\Core\Utils\PathNormalizer::normalize($this->makeFile("drop/Show/e$number.mkv"));
+            $subtitle = \App\Core\Utils\PathNormalizer::normalize($this->makeFile("drop/Show/e$number.en.srt"));
+            $videos[] = $video;
+            $moves[$video] = "$library/Show/Season 01/e$number.mkv";
+            $moves[$subtitle] = "$library/Show/Season 01/e$number.en.srt";
+            $entries[] = ['path' => $video, 'new_path' => $moves[$video]];
+        }
+        $plan = ImportPlan::fromArray(['version' => 1, 'mode' => ImportPlan::MODE_MOVE, 'destination_dir' => $library, 'entries' => $entries]);
+        self::assertTrue($plan->isSuccess(), $plan->getMessage());
+        $plan = $plan->getValue();
+        self::assertInstanceOf(ImportPlan::class, $plan);
+        $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        $appended = [];
+        $results = self::createStub(\App\Tasks\Results\TaskResultRepository::class);
+        $results->method('appendToGroupList')->willReturnCallback(static function (int $jobId, string $group, string $list, array $item, bool $isSynced = false) use (&$appended): Result {
+            $appended[] = [$list, $item, $isSynced];
+
+            return Result::success();
+        });
+        $results->method('groupListItemsStartingWith')->willReturnCallback(static function (string $group, string $list, string $field, string $prefix) use (&$appended): Result {
+            $rows = [];
+            foreach ($appended as $index => [$of, $item]) {
+                if ($of === $list && ($item[$field] ?? '') === $prefix) {
+                    $rows[] = ['job_id' => 7, 'index' => $index, 'item' => $item, 'since' => null];
+                }
+            }
+
+            return Result::successWithArray($rows);
+        });
+        $results->method('rewriteGroupListItem')->willReturnCallback(static function (int $jobId, string $group, string $list, int $position) use (&$appended): Result {
+            unset($appended[$position]);
+
+            return Result::successWithInt(1);
+        });
+        $recorder = new \App\Tasks\Results\TaskResultRecorder($results, self::createStub(\App\Tasks\Jobs\TaskJobLifecycleRepository::class), self::createStub(LoggerInterface::class), 7);
+        $killedHere = static function (string $point) use (&$appended, $moves): void {
+            $onDisk = [];
+            $pending = [];
+            foreach ($appended as [$list, $item, $isSynced]) {
+                if ($list !== \App\Tasks\User\Rename\RenameMoveList::LIST_KEY) {
+                    continue;
+                }
+                $pending[] = [\App\Core\Utils\Cast::toString($item['old_path'] ?? ''), \App\Core\Utils\Cast::toString($item['new_path'] ?? '')];
+                if ($isSynced) {
+                    array_push($onDisk, ...$pending);
+                    $pending = [];
+                }
+            }
+            clearstatcache();
+            foreach ($moves as $old => $new) {
+                if (!file_exists($old)) {
+                    self::assertContains([$old, $new], $onDisk, basename($old) . ' moved and Undo knows it, killed ' . $point);
+                }
+            }
+            foreach ($onDisk as [$old, $new]) {
+                self::assertTrue((!file_exists($old) && file_exists($new)) || \App\Tasks\User\Rename\MoveBackPlan::neverHappened($old, $new), 'Undo moves nothing for ' . basename($old) . ', which did not move, killed ' . $point);
+            }
+        };
+        $points = 0;
+        $engine = \Tests\Support\FileTransferFactory::recordingMoves(static function (string $source) use ($killedHere, &$points): void {
+            $killedHere('before ' . basename($source) . ' moved');
+            $points++;
+        });
+        $task = $this->task(engine: $engine);
+
+        $killedHere('before the batch was written down');
+        self::assertTrue($task->writeMovesAhead($videos, $recorder)->isSuccess());
+        $killedHere('between the batch\'s write and its first move');
+        $batch = new \App\Tasks\Batch\Models\BatchContext(array_map(static fn(string $path): TaskRunFile => new TaskRunFile($path), $videos));
+        $batch->setResultRecorder($recorder);
+        $task->processBatch($batch);
+        $killedHere('after the batch');
+        $task->settleMovesAhead();
+        $killedHere('after the batch was settled');
+
+        self::assertGreaterThanOrEqual(3, $points, 'each video moved, and each move was a point to kill the run at');
+        foreach ($videos as $video) {
+            self::assertFileExists($moves[$video]);
+        }
+    }
+
+    /**
  * A nested destination is the normal case for a dropped folder, and its subtree does
  * not exist yet. This is the test that would have caught `LibraryPathGuard::isWithin()`
  * being used on the entry's own path: it realpath()s and requires an existing directory,

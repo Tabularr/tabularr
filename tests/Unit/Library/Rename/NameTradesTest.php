@@ -594,6 +594,355 @@ final class NameTradesTest extends TestCase
         $this->assertTraded($count, @file_get_contents($this->path(1)) !== 'video 1');
     }
 
+    /** A subtitle another program has open keeps every file beside the videos where it was, and nothing waits. */
+    public function testFilesBesideTheVideosThatCannotBePutAsideStayWhereTheyAre(): void
+    {
+        $this->ring(2);
+        $refused = $this->folder . '/E02.en.srt';
+        $trades = $this->owed->trades($this->refusing(static fn(string $from, string $to): bool => $from === $refused && TempDirectoryNames::isInTradingNamesFolder($to)));
+
+        $held = $trades->hold([$this->path(1), $this->path(2)]);
+
+        self::assertTrue($held->isFailure());
+        self::assertSame('The files beside the videos could not be put aside, so nothing was changed', $held->getMessage());
+        self::assertSame(0, $this->owed->count());
+        $this->assertTraded(2, false);
+    }
+
+    /** A video with nothing waiting beside it has no path written down for what waits. */
+    public function testAVideoWithNothingWaitingBesideItIsNotWrittenDown(): void
+    {
+        $this->ring(2);
+        $held = $this->held([1]);
+
+        self::assertTrue($this->owed->trades()->aim($held, $this->path(2), $this->folder . '/New.mkv')->isSuccess());
+
+        self::assertSame([], $this->waiting()[0]->back);
+        $this->owed->trades()->releaseRest($held);
+        $this->assertTraded(2, false);
+    }
+
+    /** A file that another program took out of the hidden folder is not asked for, and the rest follow their video. */
+    public function testAWaitingFileThatIsGoneMeanwhileIsLeftOut(): void
+    {
+        $this->ring(1);
+        $trades = $this->owed->trades();
+        $held = $this->held([1]);
+        $waiting = array_find($this->waiting()[0]->asides, fn(\App\Library\Rename\NameTradeAside $aside): bool => $aside->home === $this->folder . '/E01.en.srt');
+        self::assertNotNull($waiting);
+        unlink($waiting->aside);
+        rename($this->path(1), $this->folder . '/New.mkv');
+
+        $moves = $trades->release($held, $this->path(1), $this->folder . '/New.mkv');
+
+        self::assertSame([$this->folder . '/E01.nfo', $this->folder . '/E01.trickplay', $this->folder . '/Subs/E01'], array_map(static fn(SidecarMove $move): string => $move->oldPath, $moves));
+        self::assertSame('nfo 1', file_get_contents($this->folder . '/New.nfo'));
+        self::assertFileDoesNotExist($this->folder . '/New.en.srt');
+        self::assertSame(0, $this->owed->count(), 'nothing waits any more');
+    }
+
+    /** A file beside a video that cannot follow it now keeps waiting, and the next run gives it the video's name. */
+    public function testAWaitingFileThatCannotFollowItsVideoWaitsForTheNextRun(): void
+    {
+        $this->ring(1);
+        $held = $this->held([1]);
+        self::assertTrue($this->owed->trades()->aim($held, $this->path(1), $this->folder . '/New.mkv')->isSuccess());
+        rename($this->path(1), $this->folder . '/New.mkv');
+        $trades = $this->owed->trades($this->refusing(static fn(string $from, string $to): bool => basename($to) === 'New.en.srt'));
+
+        $moves = $trades->release($held, $this->path(1), $this->folder . '/New.mkv');
+
+        self::assertNotContains($this->folder . '/E01.en.srt', array_map(static fn(SidecarMove $move): string => $move->oldPath, $moves));
+        self::assertFileDoesNotExist($this->folder . '/New.en.srt');
+        self::assertSame(1, $this->owed->count(), 'the subtitle stays written down');
+        self::assertCount(1, $this->waiting()[0]->asides);
+
+        self::assertTrue($this->owed->trades()->finish($this->waiting()[0])->finished);
+        self::assertSame('subtitle 1', file_get_contents($this->folder . '/New.en.srt'));
+    }
+
+    /** A row that names no file has nothing to finish, so it ends at once. */
+    public function testATradeThatNamesNoFileEndsAtOnce(): void
+    {
+        $end = $this->owed->trades()->finish(new OwedNameTrade(1, [], [], [], \App\Core\Process\ProcessIdentity::none(), 0));
+
+        self::assertTrue($end->finished);
+        self::assertSame([], $end->at);
+    }
+
+    /** A folder beside a video whose name another folder took while it waited gets the first free number after it. */
+    public function testAWaitingFolderWhoseNameWasTakenGetsANumber(): void
+    {
+        $logger = new SpyLogger();
+        $this->ring(1);
+        $held = $this->held([1]);
+        mkdir($this->folder . '/E01.trickplay');
+
+        $this->owed->trades(logger: $logger)->releaseRest($held);
+
+        self::assertSame('picture 1', file_get_contents($this->folder . '/E01.trickplay.2/1.jpg'));
+        self::assertSame([], array_diff((array) scandir($this->folder . '/E01.trickplay'), ['.', '..']));
+        self::assertNotSame([], $logger->messagesAt(\App\Core\Models\LogLevel::Warning));
+    }
+
+    /** The hidden folder a file waits in cannot be made, so no file is renamed and the reason is the folder's. */
+    public function testAHiddenFolderThatCannotBeMadeRenamesNoFile(): void
+    {
+        $members = $this->ring(2);
+        $trades = $this->owed->trades($this->refusing(static fn(string $from, string $to): bool => $from === '' && TempDirectoryNames::isInTradingNamesFolder($to)));
+
+        $end = $this->carryOut($trades, $members);
+
+        self::assertSame('The folder could not be made', $end->failure?->getMessage());
+        self::assertSame([], $this->renamed, 'the media manager is not asked');
+        self::assertSame(0, $this->owed->count());
+        $this->assertTraded(2, false);
+    }
+
+    /**
+     * A run stopped after the media manager renamed the last file of a ring leaves a file to move forward, and where
+     * that move fails, the file that waits stays in the hidden folder rather than take a numbered name beside the file
+     * that did not move, and the next run gives every file its new name.
+     */
+    public function testAFileThatCannotMoveForwardAfterAStopKeepsTheTradeForTheNextRun(): void
+    {
+        $members = $this->ring(3);
+        $refused = $this->path(2);
+        $trades = $this->owed->trades($this->refusing(static fn(string $from, string $to): bool => $from === $refused));
+        $calls = 0;
+        $stopped = '';
+        try {
+            $carried = $trades->carryOut($members, function (int $place) use ($members, &$calls): Result {
+                if (++$calls === 2) {
+                    // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                    throw new \RuntimeException('The run stopped.');
+                }
+
+                return $this->managerRenames($members[$place]);
+            });
+            self::assertTrue($carried->isFailure());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException $stop) {
+            $stopped = $stop->getMessage();
+        }
+
+        self::assertSame('The run stopped.', $stopped);
+        self::assertSame('video 2', file_get_contents($this->path(2)));
+        self::assertFileDoesNotExist($this->folder . '/E02.2.mkv');
+        $waiting = $this->waiting();
+        self::assertCount(1, $waiting);
+        self::assertTrue($this->owed->trades()->finish($waiting[0])->finished);
+        $this->assertTraded(3, true);
+    }
+
+    /** @return iterable<string, array{int, bool, int, bool}> */
+    public static function refusedWrites(): iterable
+    {
+        // A trade of two files writes its row again 6 times at most after it is first written, and one of three 7 times,
+        // so the last case of each is a trade the database answers to the end.
+        foreach ([2 => 6, 3 => 7] as $count => $writes) {
+            foreach ([false, true] as $named) {
+                for ($written = 0; $written <= $writes; $written++) {
+                    foreach ([false, true] as $ends) {
+                        yield "{$count} files" . ($named ? ' that name what is beside them' : '') . ", the database stops after {$written} writes" . ($ends ? ' and the run ends after its next move' : '') => [$count, $named, $written, $ends];
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A database that stops answering at any write of a trade, as a full disk does, leaves every file at a right
+     * name or keeps the trade written down where its row was last written, also when the run ends right after its
+     * next move, because no file moves that the row does not know of. Once the database answers again, the next
+     * run gives every file a right name with what is beside it.
+     */
+    #[DataProvider('refusedWrites')]
+    public function testADatabaseThatStopsAnsweringAtAnyWriteLeavesEveryFileARightName(int $count, bool $named, int $written, bool $ends): void
+    {
+        $members = $this->ring($count);
+        $members = $named ? $this->named($members) : $members;
+        $refused = false;
+        self::assertTrue($this->owed->db->createFunction('note_refusal', static function () use (&$refused): int {
+            $refused = true;
+
+            return 1;
+        }));
+        self::assertTrue($this->owed->db->exec('CREATE TEMP TABLE trade_writes (n INTEGER)'));
+        self::assertTrue($this->owed->db->exec('INSERT INTO trade_writes VALUES (0)'));
+        self::assertTrue($this->owed->db->exec("CREATE TEMP TRIGGER refuse_writes BEFORE UPDATE ON main.scan_owed_work_items WHEN NEW.reason = 'name-trade'
+            BEGIN UPDATE trade_writes SET n = n + 1; SELECT note_refusal(), RAISE(ABORT, 'the disk is full') WHERE (SELECT n FROM trade_writes) > {$written}; END"));
+        $endsNow = static function () use (&$refused, $ends): void {
+            if ($ends && $refused) {
+                // @phpstan-ignore throw.outsideBootstrap (the throw stands in for a process that ends at this step)
+                throw new \RuntimeException('The run stopped.');
+            }
+        };
+        $transfer = $this->refusing(static fn(): bool => false, $endsNow);
+
+        $stopped = false;
+        try {
+            $carried = $this->owed->trades($transfer)->carryOut($members, function (int $place) use ($members, $named, $endsNow): Result {
+                $renamed = $named ? FileTransferFactory::sameDevice()->rename($members[$place]->oldPath, $members[$place]->newPath) : $this->managerRenames($members[$place]);
+                $endsNow();
+
+                return $renamed;
+            });
+            self::assertTrue($carried->isSuccess(), $carried->getMessage());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+            $stopped = true;
+        }
+
+        self::assertTrue(!$stopped || $ends);
+        self::assertTrue($this->owed->db->exec('DROP TRIGGER refuse_writes'));
+        foreach ($this->waiting() as $trade) {
+            self::assertTrue($this->owed->trades()->finish($trade)->finished);
+        }
+        $this->assertTraded($count, @file_get_contents($this->path(1)) !== 'video 1');
+    }
+
+    /** @return iterable<string, array{int, int, int}> */
+    public static function stoppedTwice(): iterable
+    {
+        // As in stopsOfTabularr(), a trade of two files that Tabularr makes alone moves 11 times and one of three 16
+        // times, and a finish moves 6 times at most.
+        foreach ([2 => 11, 3 => 16] as $count => $made) {
+            for ($moves = 1; $moves < $made; $moves++) {
+                for ($finished = 0; $finished <= 6; $finished++) {
+                    yield "{$count} files, stopped after move {$moves}, and its finish stopped after move {$finished}" => [$count, $moves, $finished];
+                }
+            }
+        }
+    }
+
+    /**
+     * Finish Stopped Renames can be stopped too, at any move it makes, and the run after it still gives every file
+     * a right name with what is beside it.
+     */
+    #[DataProvider('stoppedTwice')]
+    public function testAFinishThatIsStoppedAtAnyMoveIsFinishedByTheNextRun(int $count, int $moves, int $finished): void
+    {
+        $members = $this->named($this->ring($count));
+        $transfer = FileTransferFactory::stoppingAfterMoves($moves);
+        try {
+            self::assertTrue($this->owed->trades($transfer)->carryOut($members, static fn(int $place): Result => $transfer->rename($members[$place]->oldPath, $members[$place]->newPath))->isSuccess());
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+        }
+        $waiting = $this->waiting();
+        self::assertCount(1, $waiting);
+        try {
+            $this->owed->trades(FileTransferFactory::stoppingAfterMoves($finished))->finish($waiting[0]);
+            // @phpstan-ignore catch.swallowedException (the throw stands in for a process that ends at this step)
+        } catch (\RuntimeException) {
+        }
+
+        foreach ($this->waiting() as $trade) {
+            self::assertTrue($this->owed->trades()->finish($trade)->finished);
+        }
+        $this->assertTraded($count, @file_get_contents($this->path(1)) !== 'video 1');
+    }
+
+    /** Finish Stopped Renames asks whether a file is where the trade was to put it, and whether something else took it away. */
+    public function testAFileIsMadeAtItsPathOrGoneFromIt(): void
+    {
+        $trades = $this->owed->trades();
+        file_put_contents($this->path(1), 'video 1');
+
+        self::assertTrue($trades->isMade(new SidecarMove($this->path(2), $this->path(1))));
+        self::assertFalse($trades->isMade(new SidecarMove($this->path(1), $this->path(2))));
+        self::assertFalse($trades->isGoneFrom($this->path(1)));
+        self::assertTrue($trades->isGoneFrom($this->path(2)));
+        self::assertFalse($trades->isGoneFrom($this->folder . ' away/E02.mkv'), 'a folder that cannot be read says nothing');
+    }
+
+    /**
+     * The plain engine on one device, where `$refuses` says which renames and moves fail, as a file another program
+     * holds open fails, and which folders cannot be made, asked with an empty source.
+     *
+     * `$after` is called after each rename and move that was made, and ends the run by throwing where a test needs it.
+     *
+     * @param \Closure(string, string): bool $refuses
+     * @param (\Closure(): void)|null $after
+     */
+    private function refusing(\Closure $refuses, ?\Closure $after = null): \App\Core\Files\FileTransfer
+    {
+        return new class ($refuses, $after ?? static function (): void {}) extends \App\Core\Files\FileTransfer {
+            private \App\Core\Files\FileTransfer $real;
+
+            /**
+             * @noinspection PhpMissingParentConstructorInspection
+             * @param \Closure(string, string): bool $refuses
+             * @param \Closure(): void $after
+             */
+            public function __construct(private readonly \Closure $refuses, private readonly \Closure $after)
+            {
+                $this->real = FileTransferFactory::sameDevice();
+            }
+
+            #[\Override]
+            public function rename(string $source, string $destination): Result
+            {
+                return ($this->refuses)($source, $destination) ? Result::fileSystemFailure('another program has it open') : $this->made($this->real->rename($source, $destination));
+            }
+
+            #[\Override]
+            public function move(string $source, string $destination, TransferOptions $options): Result
+            {
+                return ($this->refuses)($source, $destination) ? Result::fileSystemFailure('another program has it open') : $this->made($this->real->move($source, $destination, $options));
+            }
+
+            #[\Override]
+            public function renameFolder(string $folder, string $destination): Result
+            {
+                return ($this->refuses)($folder, $destination) ? Result::fileSystemFailure('another program has it open') : $this->made($this->real->renameFolder($folder, $destination));
+            }
+
+            /**
+             * @template T
+             * @param Result<T> $made
+             * @return Result<T>
+             */
+            private function made(Result $made): Result
+            {
+                ($this->after)();
+
+                return $made;
+            }
+
+            #[\Override]
+            public function createDirectory(string $directory, string $what = 'folder'): Result
+            {
+                return ($this->refuses)('', $directory) ? Result::fileSystemFailure('The folder could not be made') : $this->real->createDirectory($directory, $what);
+            }
+
+            #[\Override]
+            public function isThere(string $path): bool
+            {
+                return $this->real->isThere($path);
+            }
+
+            #[\Override]
+            public function removeCreatedFolders(array $folders): array
+            {
+                return $this->real->removeCreatedFolders($folders);
+            }
+
+            #[\Override]
+            public function isStoppedMove(string $source, string $destination): bool
+            {
+                return $this->real->isStoppedMove($source, $destination);
+            }
+
+            #[\Override]
+            public function putBackSetAsideSource(string $source, TransferOptions $options): Result
+            {
+                return $this->real->putBackSetAsideSource($source, $options);
+            }
+        };
+    }
+
     /** @return array<string, string> */
     private function contents(): array
     {

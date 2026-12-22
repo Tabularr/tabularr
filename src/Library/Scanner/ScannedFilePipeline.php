@@ -10,10 +10,12 @@ use App\Config\Model\MediaKind;
 use App\Config\Registry\LibraryRegistry;
 use App\Config\SettingsRegistry;
 use App\Core\Files\ConfiguredMounts;
+use App\Core\Files\DiskOps;
 use App\Core\Files\FilesystemLink;
 use App\Core\Files\FileTypeService;
 use App\Core\Files\FolderListing;
 use App\Core\Files\OrphanedOutputTempSweeper;
+use App\Core\Files\UnreachableRootGuard;
 use App\Core\Logging\LogChannel;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Logging\LogText;
@@ -228,6 +230,8 @@ class ScannedFilePipeline
         private readonly ?UnfinishedTradeFiles $unfinishedTrades = null,
         private readonly ?RunHeldFolders $runHeldFolders = null,
         private readonly ?PathsGoneFromTheDisk $goneFromTheDisk = null,
+        /** Asks the disk whether a held file is still there, see {@see writeHeldNewFiles()}. Optional for the tests that build the pipeline without it, and the container names it. */
+        private readonly ?UnreachableRootGuard $rootGuard = null,
     ) {
         $this->volumeSettleWait = $volumeSettleWait ?? VolumeSettleWait::system();
         $this->rowUpdatePublisher = new NullRowUpdatePublisher();
@@ -2194,10 +2198,15 @@ class ScannedFilePipeline
      * The walk has read every piece by now, so a live file of a held file's title that is not in the
      * scan's record of gone files is on the disk wherever the scan covers it, and lineOf asks the
      * disk only about the live files outside what the scan covers.
+     *
+     * A held file waited for the rest of the walk, which can take hours, so each is asked about again
+     * first, through {@see UnreachableRootGuard} so a share that stopped answering holds nothing, and
+     * one the disk no longer holds, or whose share gives no answer, is not written. The next scan reads
+     * it where it is then.
      */
     private function writeHeldNewFiles(ScanState $state): void
     {
-        $held = $this->heldNewFiles;
+        $held = $this->stillThere($this->heldNewFiles);
         $this->heldNewFiles = [];
         foreach ([true, false] as $mediaPass) {
             foreach ($held as $scanned) {
@@ -2207,6 +2216,25 @@ class ScannedFilePipeline
             }
             $this->writeNewFiles($state);
         }
+    }
+
+    /**
+     * Those of `$files` that the disk still holds, each asked about through the guard where there is one.
+     *
+     * @param list<ScannedFile> $files
+     * @return list<ScannedFile>
+     */
+    private function stillThere(array $files): array
+    {
+        if ($files === []) {
+            return [];
+        }
+        if ($this->rootGuard === null) {
+            return array_values(array_filter($files, static fn(ScannedFile $file): bool => file_exists(WindowsLongPath::forPhp($file->filePath))));
+        }
+        $answers = $this->rootGuard->ask(array_map(static fn(ScannedFile $file): array => [DiskOps::STAT, $file->filePath], $files));
+
+        return array_values(array_filter($files, static fn(ScannedFile $file, int $index): bool => array_key_exists($index, $answers) && $answers[$index] !== false, ARRAY_FILTER_USE_BOTH));
     }
 
     /**

@@ -25,12 +25,33 @@ use Tests\Support\Temp\CreatesTemporaryDirectories;
  * 4 is SubRip, 5 is ASS with a section after its Events, 6 is SSA, and 7 is SubRip compressed with
  * zlib, each beside the file `mkvextract tracks` wrote of it. The pictures of the PGS tracks are text
  * the lab's script drew, and every cue's text was written for the test.
+ *
+ * `vobsub.mkv` and the `.idx` and `.sub` files beside it were made on lab guest 1681 with mkvmerge and
+ * mkvextract 92.0, from VobSub pairs the lab's script drew of sentences written for the test: track 2
+ * is VobSub compressed with zlib in French, whose first pictures reach every padding of a pack, 3 is
+ * VobSub stored as it is in German with pictures over one pack, 4 has no language element at all and
+ * every third picture without a stop time, 5 is undetermined, 6 is Portuguese of Brazil from an `.idx`
+ * with carriage returns and no langidx line, 7 is track 2 with its times and durations stretched by
+ * mkvmerge, and 8 is tagged zh-Hant-TW. `ffdur.mkv` is track 2 copied by FFmpeg with each block made 50
+ * milliseconds longer than its picture's own stop time, which mkvextract writes into each picture, as
+ * mkvmerge's own copy of a VobSub track never needs, and `ffvob.mkv` is the French pair copied into an
+ * MKV by FFmpeg, whose blocks are SimpleBlocks with no duration. Both got their statistics tags from
+ * mkvpropedit. The `windows` folder holds what mkvextract 104.0
+ * wrote of the `.idx` files on lab guest 1680, Windows 11, with Tabularr's environment, where the
+ * `.sub` files came out the same as on Linux.
  */
 final class EmbeddedSubtitleReaderTest extends TestCase
 {
     use CreatesTemporaryDirectories;
 
     private const string FIXTURES = __DIR__ . '/../../../../Fixtures/EmbeddedSubtitles/';
+
+    /**
+     * A DVD subpicture of a 2 by 2 picture: its size, the place of its control sequences, two bytes of
+     * run lengths, a first sequence that starts the display, and a second that stops it after 90 ticks
+     * of 1,024 ninety-thousandths of a second.
+     */
+    private const string SPU = "\x00\x18\x00\x06\x11\x11\x00\x00\x00\x11\x06\x00\x04\x00\x05\x01\xFF\x00\x5A\x00\x11\x02\xFF\x00";
 
     private string $folder;
 
@@ -43,6 +64,12 @@ final class EmbeddedSubtitleReaderTest extends TestCase
     {
         $this->folder = $this->createTemporaryDirectory('reader');
         $this->logger = new SpyLogger();
+        putenv('MTX_ALWAYS_USE_UNIX_NEWLINES');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('MTX_ALWAYS_USE_UNIX_NEWLINES');
     }
 
     /** @return iterable<string, array{int, string}> */
@@ -54,6 +81,205 @@ final class EmbeddedSubtitleReaderTest extends TestCase
         yield 'ASS with a section after its Events' => [5, 't5.ass'];
         yield 'SSA' => [6, 't6.ssa'];
         yield 'SubRip compressed with zlib' => [7, 't7.srt'];
+    }
+
+    /** @return iterable<string, array{int, string}> */
+    public static function windowsTextFiles(): iterable
+    {
+        yield 'SubRip' => [4, 't4.srt'];
+        yield 'ASS with a section after its Events' => [5, 't5.ass'];
+        yield 'SSA' => [6, 't6.ssa'];
+        yield 'SubRip compressed with zlib' => [7, 't7.srt'];
+    }
+
+    #[DataProvider('windowsTextFiles')]
+    public function testATextTrackOnWindowsIsReadByTheIndexAndIsWhatMkvextractWroteThere(int $id, string $mkvextractFile): void
+    {
+        $file = $this->folder . '/' . $mkvextractFile;
+
+        $result = $this->reader(HostPlatform::Windows)->extractMatroskaTracks(self::FIXTURES . 'fixture.mkv', [$id => $file], $this->tool(...));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], $this->ran, 'mkvextract ran: ' . $this->loggedLine());
+        self::assertSame(file_get_contents(self::FIXTURES . 'windows/' . $mkvextractFile), file_get_contents($file));
+    }
+
+    public function testATextTrackOnWindowsEndsItsLinesWithLineFeedsAloneWhenTheEnvironmentAsksMkvextractTo(): void
+    {
+        putenv('MTX_ALWAYS_USE_UNIX_NEWLINES=1');
+        $file = $this->folder . '/t5.ass';
+
+        $result = $this->reader(HostPlatform::Windows)->extractMatroskaTracks(self::FIXTURES . 'fixture.mkv', [5 => $file], $this->tool(...));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame(file_get_contents(self::FIXTURES . 't5.ass'), file_get_contents($file));
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function vobSubTracks(): iterable
+    {
+        yield 'compressed with zlib, every padding of a pack' => [2];
+        yield 'stored as it is, pictures over one pack' => [3];
+        yield 'no language element, pictures without a stop time' => [4];
+        yield 'undetermined language' => [5];
+        yield 'an index with carriage returns and no langidx line' => [6];
+        yield 'times and durations stretched by mkvmerge' => [7];
+        yield 'a tag with a script and a region' => [8];
+    }
+
+    #[DataProvider('vobSubTracks')]
+    public function testAVobSubTrackReadByTheIndexIsByteForByteWhatMkvextractWrote(int $id): void
+    {
+        $this->assertVobSubIsWhatMkvextractWrote($id, HostPlatform::Linux, self::FIXTURES);
+    }
+
+    #[DataProvider('vobSubTracks')]
+    public function testAVobSubTrackOnWindowsIsWhatMkvextractWroteThere(int $id): void
+    {
+        $this->assertVobSubIsWhatMkvextractWrote($id, HostPlatform::Windows, self::FIXTURES . 'windows/');
+    }
+
+    /** @return iterable<string, array{string, HostPlatform, string}> */
+    public static function vobSubTracksFfmpegWrote(): iterable
+    {
+        yield 'blocks longer than their pictures, Linux' => ['ffdur', HostPlatform::Linux, ''];
+        yield 'blocks longer than their pictures, Windows' => ['ffdur', HostPlatform::Windows, 'windows/'];
+        yield 'SimpleBlocks with no duration, Linux' => ['ffvob', HostPlatform::Linux, ''];
+        yield 'SimpleBlocks with no duration, Windows' => ['ffvob', HostPlatform::Windows, 'windows/'];
+    }
+
+    #[DataProvider('vobSubTracksFfmpegWrote')]
+    public function testAVobSubTrackFfmpegWroteIsWhatMkvextractWrote(string $name, HostPlatform $platform, string $idxFolder): void
+    {
+        $file = $this->folder . '/' . $name . '.idx';
+
+        $result = $this->reader($platform)->extractMatroskaTracks(self::FIXTURES . $name . '.mkv', [0 => $file], $this->tool(...));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], $this->ran, 'mkvextract ran: ' . $this->loggedLine());
+        self::assertSame(file_get_contents(self::FIXTURES . $name . '.sub'), file_get_contents($this->folder . '/' . $name . '.sub'), 'The .sub file differs.');
+        self::assertSame(file_get_contents(self::FIXTURES . $idxFolder . $name . '.idx'), file_get_contents($file), 'The .idx file differs.');
+    }
+
+    public function testAVobSubIndexHeaderThatStartsWithTheFirstLineInAnyCaseKeepsItOnce(): void
+    {
+        $header = "# VOBSUB index file, v7 (do not modify this line!)\nsize: 720x480\n";
+        $video = $this->video(SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', codecPrivate: $header));
+
+        $this->readByTheIndex($video, 'out.idx');
+
+        self::assertStringStartsWith($header . "langidx: 0\n\nid: en, index: 0\ntimestamp: 00:00:01:000,", (string) file_get_contents($this->folder . '/out.idx'));
+    }
+
+    public function testAVobSubTrackWhoseLanguageTheTableDoesNotHoldIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', language: 'qaa'),
+            'the index way does not know the code mkvextract writes for the language of track 0',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubTrackWhoseLanguageHoldsBytesAfterANulIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', languageIetf: "fr\0x"),
+            'the index way does not know the code mkvextract writes for the language of track 0',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubLanguagePaddedWithNulsIsReadAsLibebmlReadsIt(): void
+    {
+        $video = $this->video(SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', language: "fre\0\0"));
+
+        $this->readByTheIndex($video, 'out.idx');
+
+        self::assertStringContainsString("\nid: fr, index: 0\n", (string) file_get_contents($this->folder . '/out.idx'));
+    }
+
+    public function testAVobSubIndexCountsHoursAsMkvextractDoesPastSixtyHours(): void
+    {
+        $video = $this->video(SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', firstClusterMs: 61 * 3600000 + 1000));
+
+        $this->readByTheIndex($video, 'out.idx');
+
+        self::assertSame(
+            "# VobSub index file, v7 (do not modify this line!)\nlangidx: 0\n\nid: en, index: 0\n"
+            . "timestamp: 01:00:01:000, filepos: 000000000\ntimestamp: 01:00:03:000, filepos: 000000800\n",
+            file_get_contents($this->folder . '/out.idx'),
+        );
+        self::assertSame(4096, filesize($this->folder . '/out.sub'));
+    }
+
+    public function testAVobSubTrackWhoseIndexHeaderStartsWithABytePastAsciiIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', codecPrivate: "# VobSub index file, v7 (do not modify this l\xC3\xAFne!)\nsize: 720x480\n"),
+            'the index header of track 0 holds a byte mkvextract writes in no set way',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubTrackWhoseIndexHeaderHoldsANulIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', codecPrivate: "size: 720x480\0palette: 000000\n"),
+            'the index header of track 0 holds a byte mkvextract writes in no set way',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubPictureWhoseControlSequenceRunsPastItsBlockIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, "\x00\x06\x00\x04\x00\x00"], codecId: 'S_VOBSUB'),
+            'a block of track 0 is one mkvextract writes in no set way',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubPictureThatStartsBeforeZeroIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB', blockOffsets: [0 => -2000]),
+            'a block of track 0 is one mkvextract writes in no set way',
+            file: 'out.idx',
+        );
+    }
+
+    public function testAVobSubTrackNamedWithItsOnlyDotFirstIsReadWhole(): void
+    {
+        $this->assertReadWhole(
+            SubtitleMatroskaFixture::bytes(texts: [self::SPU, self::SPU], codecId: 'S_VOBSUB'),
+            'the index way does not know the file names mkvextract gives track 0',
+            file: '.idx',
+        );
+    }
+
+    public function testAVobSubIndexThatCannotBeWrittenFailsAndLeavesNoFile(): void
+    {
+        $file = $this->folder . '/t2.idx';
+        mkdir($file);
+
+        $result = $this->reader()->extractMatroskaTracks(self::FIXTURES . 'vobsub.mkv', [2 => $file], $this->tool(...));
+
+        self::assertTrue($result->isFailure());
+        self::assertStringContainsString('Could not write the index of subtitle track 2', $result->getMessage());
+        self::assertSame([], $this->ran);
+        self::assertFileDoesNotExist($this->folder . '/t2.sub', 'The .sub file of a read that failed was left.');
+    }
+
+    public function testTwoTracksWrittenToOneFileAreLeftToMkvextract(): void
+    {
+        $file = $this->folder . '/both.sup';
+
+        $result = $this->reader()->extractMatroskaTracks(self::FIXTURES . 'fixture.mkv', [2 => $file, 3 => $file], $this->tool(...));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertCount(1, $this->ran);
+        self::assertFileDoesNotExist($file);
+        self::assertStringContainsString('because tracks 2 and 3 are written to one file.', $this->loggedLine());
     }
 
     #[DataProvider('mkvextractFiles')]
@@ -139,7 +365,7 @@ final class EmbeddedSubtitleReaderTest extends TestCase
 
     public function testACodecTheIndexWayDoesNotWriteIsReadWhole(): void
     {
-        $this->assertReadWhole(SubtitleMatroskaFixture::bytes(codecId: 'S_VOBSUB'), 'the index way does not write the S_VOBSUB codec of track 0');
+        $this->assertReadWhole(SubtitleMatroskaFixture::bytes(codecId: 'S_TEXT/WEBVTT'), 'the index way does not write the S_TEXT/WEBVTT codec of track 0');
     }
 
     public function testAnEncryptedTrackIsReadWhole(): void
@@ -165,11 +391,6 @@ final class EmbeddedSubtitleReaderTest extends TestCase
     public function testATextBlockThatIsNotUtf8IsReadWhole(): void
     {
         $this->assertReadWhole(SubtitleMatroskaFixture::bytes(texts: ["Caf\xE9", 'Fine']), 'a block of track 0 is not UTF-8 text');
-    }
-
-    public function testATextTrackOnWindowsIsReadWhole(): void
-    {
-        $this->assertReadWhole(SubtitleMatroskaFixture::bytes(), 'mkvextract ends the lines of a text track differently on Windows', HostPlatform::Windows);
     }
 
     public function testAPgsTrackOnWindowsIsReadByTheIndex(): void
@@ -211,22 +432,34 @@ final class EmbeddedSubtitleReaderTest extends TestCase
         self::assertFileDoesNotExist($file);
     }
 
-    private function assertReadWhole(string $bytes, string $reason, ?HostPlatform $platform = null): void
+    private function assertReadWhole(string $bytes, string $reason, ?HostPlatform $platform = null, string $file = 'out.srt'): void
     {
         $video = $this->video($bytes);
-        $file = $this->folder . '/out.srt';
+        $path = $this->folder . '/' . $file;
 
-        $result = $this->reader($platform)->extractMatroskaTracks($video, [0 => $file], $this->tool(...));
+        $result = $this->reader($platform)->extractMatroskaTracks($video, [0 => $path], $this->tool(...));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
-        self::assertSame([['mkvextract', 'tracks', $video, '0:' . $file]], $this->ran);
-        self::assertFileDoesNotExist($file, 'The index way wrote a file although mkvextract reads the track.');
+        self::assertSame([['mkvextract', 'tracks', $video, '0:' . $path]], $this->ran);
+        self::assertSame(['.', '..'], scandir($this->folder) === false ? [] : array_values(array_diff(scandir($this->folder), ['video.mkv'])), 'The index way left a file although mkvextract reads the track.');
         self::assertStringContainsString('with mkvextract over the whole file, because ' . $reason, $this->loggedLine());
     }
 
-    private function readByTheIndex(string $video): void
+    private function assertVobSubIsWhatMkvextractWrote(int $id, HostPlatform $platform, string $idxFolder): void
     {
-        $result = $this->reader()->extractMatroskaTracks($video, [0 => $this->folder . '/out.srt'], $this->tool(...));
+        $file = $this->folder . '/t' . $id . '.idx';
+
+        $result = $this->reader($platform)->extractMatroskaTracks(self::FIXTURES . 'vobsub.mkv', [$id => $file], $this->tool(...));
+
+        self::assertTrue($result->isSuccess(), $result->getMessage());
+        self::assertSame([], $this->ran, 'mkvextract ran: ' . $this->loggedLine());
+        self::assertSame(file_get_contents(self::FIXTURES . 't' . $id . '.sub'), file_get_contents($this->folder . '/t' . $id . '.sub'), 'The .sub file differs.');
+        self::assertSame(file_get_contents($idxFolder . 't' . $id . '.idx'), file_get_contents($file), 'The .idx file differs.');
+    }
+
+    private function readByTheIndex(string $video, string $file = 'out.srt'): void
+    {
+        $result = $this->reader()->extractMatroskaTracks($video, [0 => $this->folder . '/' . $file], $this->tool(...));
 
         self::assertTrue($result->isSuccess(), $result->getMessage());
         self::assertSame([], $this->ran, 'mkvextract ran: ' . $this->loggedLine());

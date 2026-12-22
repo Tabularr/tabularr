@@ -86,7 +86,7 @@ class MediaServerNotifier
      * The title folders the open run's files left and went to that are written down and not asked
      * about yet, by the two folders joined, and whether the run told Sonarr and Radarr of them.
      *
-     * @var array<string, array{from: string, to: string, managersTold: bool}>
+     * @var array<string, array{from: string, to: string, managersTold: bool, wholeFolder?: bool}>
      */
     private array $movesWritten = [];
 
@@ -207,7 +207,10 @@ class MediaServerNotifier
         $from = $this->titleFolderOf($isFolder ? $source : dirname($source));
         $to = $this->titleFolderOf($isFolder ? $destination : dirname($destination));
         $key = $from . "\0" . $to;
-        if (isset($this->movesWritten[$key]) && ($byMediaManager || !$this->movesWritten[$key]['managersTold'])) {
+        // A title folder renamed whole is written down as such, because the finished run sets its time for Plex.
+        $wholeFolder = $isFolder && $from === $source && $to === $destination;
+        if (isset($this->movesWritten[$key]) && ($byMediaManager || !$this->movesWritten[$key]['managersTold'])
+            && (!$wholeFolder || ($this->movesWritten[$key]['wholeFolder'] ?? false))) {
             return;
         }
         if ($this->openLedger() === null) {
@@ -216,8 +219,8 @@ class MediaServerNotifier
         // A title folder that holds nothing yet gets all it holds from the run, as at the end of a
         // finished run where it holds nothing but what the run brought.
         $arrived = !PathNormalizer::equalsOnDisk($from, $to) && !self::holdsAnything($to);
-        $this->ledger?->moving($from, $to, $arrived, !$byMediaManager);
-        $this->movesWritten[$key] = ['from' => $from, 'to' => $to, 'managersTold' => false];
+        $this->ledger?->moving($from, $to, $arrived, !$byMediaManager, $wholeFolder);
+        $this->movesWritten[$key] = ['from' => $from, 'to' => $to, 'managersTold' => false, 'wholeFolder' => $wholeFolder];
     }
 
     /**
@@ -581,7 +584,12 @@ class MediaServerNotifier
             if ($from !== '' && !PathNormalizer::equalsOnDisk($from, $to)) {
                 $events[] = ['sourcePath' => $from, 'directory' => $from, 'type' => MediaServerUpdateType::Deleted, 'left' => ['from' => $from, 'to' => [$to]]];
             }
-            $events[] = ['sourcePath' => $to, 'directory' => $to, 'type' => MediaServerUpdateType::Created, 'arrived' => $move['arrived']];
+            $created = ['sourcePath' => $to, 'directory' => $to, 'type' => MediaServerUpdateType::Created, 'arrived' => $move['arrived']];
+            // A title folder the run renamed whole gets what the finished run gives it before the library scan.
+            if (($move['wholeFolder'] ?? false) && $from !== '' && $this->setOwedFolderTimes($to) === false) {
+                $created['untimedFrom'] = $from;
+            }
+            $events[] = $created;
         }
         // Each names its title folder itself, whether or not it is there now, so a folder gone since the stop is
         // asked for nowhere rather than read as a file of the library's own folder.
@@ -631,7 +639,10 @@ class MediaServerNotifier
                 continue;
             }
             $isComplete = $isComplete && $built->serverAnswered;
-            $requests = $built->atRunEnd;
+            // The library scans of folders go first and the requests of the run's end after them,
+            // because a metadata refresh of a moved title waits until Plex lists the title at its new
+            // folder, which Plex does only once it has been sent the library scan of that folder.
+            $requests = [];
             foreach ($built->now as $key => $send) {
                 $whole = is_string($key) ? ($built->coveredBy[$key] ?? null) : null;
                 if ($whole !== null && count($folders[$server] ?? []) >= SettingsRegistry::MEDIA_SERVER_NOTIFY_STORM_CAP) {
@@ -646,6 +657,7 @@ class MediaServerNotifier
                 }
                 $requests[$key] = $send;
             }
+            $requests += $built->atRunEnd;
             foreach ($requests as $key => $send) {
                 $requestKey = RemovalLedgerContents::requestKey($connection->id, (string) $key);
                 if (!isset($contents->sent[$requestKey])) {
@@ -931,6 +943,32 @@ class MediaServerNotifier
             return false;
         }
         $set = $this->folderTimes->setToNow($folder);
+        if ($set->isFailure()) {
+            $this->logger->warning($set->getMessage() . ' Plex is sent a metadata refresh of the title once it lists the title at its new folder, so it reads the subtitle files beside the moved videos again.', LogCategory::forClass(self::class));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Sets the modified time of the folder a stopped run renamed a title folder to, and of every folder
+     * inside it, as {@see setFolderTimes()} does for a finished run, before the library scan the stopped run
+     * owes is sent. True when it is set, false when no server on its library path allows it or it could not
+     * be set, so the title is sent a metadata refresh of its own once the server lists it at the new folder,
+     * and null when the folder is not there, because the run was stopped before it renamed the folder, which
+     * owes the folder no time and the title no metadata refresh.
+     */
+    private function setOwedFolderTimes(string $folder): ?bool
+    {
+        if (!array_any($this->connectionsForPath($folder, true, false), static fn(Connection $connection): bool => $connection->setsFolderTimes())) {
+            return false;
+        }
+        $set = $this->folderTimes->setToNow($folder);
+        if ($set->isFileNotFoundFailure()) {
+            return null;
+        }
         if ($set->isFailure()) {
             $this->logger->warning($set->getMessage() . ' Plex is sent a metadata refresh of the title once it lists the title at its new folder, so it reads the subtitle files beside the moved videos again.', LogCategory::forClass(self::class));
 

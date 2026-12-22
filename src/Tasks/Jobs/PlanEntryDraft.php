@@ -89,6 +89,68 @@ class PlanEntryDraft
     }
 
     /**
+     * Makes the draft a copy of the entries of run `$jobId`'s plan whose path is one of `$pathKeys`, each in
+     * the spelling {@see PathNormalizer::onDiskKey()} gives, in their order, as a retry of some of the run's
+     * files takes them, without reading the plan into PHP.
+     *
+     * @param list<string> $pathKeys
+     * @return Result<int> how many entries the draft holds
+     */
+    public function fromRunAt(int $jobId, array $pathKeys): Result
+    {
+        $started = $this->start();
+        if ($started->isFailure()) {
+            return $started;
+        }
+        $keys = Json::encodeStored(array_values(array_unique($pathKeys)));
+        if ($keys === null) {
+            return Result::invalidJsonFailure('Could not encode the paths of the files to retry as JSON: ' . json_last_error_msg())->withCategory(LogCategory::forClass(self::class));
+        }
+        $copied = $this->runner->execute(
+            'INSERT INTO ' . self::TABLE . ' (seq, path_key, to_folder_key, to_key, entry_json)
+             SELECT e.seq, e.path_key, e.to_folder_key, NULL, e.entry_json FROM job_plan_entries e
+              WHERE e.job_id = :job AND e.path_key IN (SELECT k.value FROM json_each(:keys) AS k) ORDER BY e.seq',
+            [':job' => [$jobId, SQLITE3_INTEGER], ':keys' => [$keys, SQLITE3_TEXT]],
+            'copy run entries at paths into the plan entry draft',
+            LogCategory::forClass(self::class),
+        );
+        if ($copied->isFailure()) {
+            return $copied;
+        }
+        $this->count = $copied->getValue();
+
+        return Result::successWithInt($this->count, 'Copied the entries of the files into the draft of the plan.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
+     * The path of each entry the draft holds, each once, in the order of the entries, and the key each is
+     * found by, as {@see PathNormalizer::onDiskKey()} gives it.
+     *
+     * @return Result<array<string, string>> the path by its key
+     */
+    public function paths(): Result
+    {
+        $paths = [];
+        $read = $this->runner->fetchUntil(
+            'SELECT path_key, entry_json FROM ' . self::TABLE . ' ORDER BY seq',
+            [],
+            'paths of the plan entry draft',
+            static function (array $row) use (&$paths): bool {
+                $key = RowCast::string($row['path_key'] ?? null);
+                if (!isset($paths[$key])) {
+                    $path = Json::decodeStoredArrayOrEmpty(RowCast::string($row['entry_json'] ?? null))['path'] ?? '';
+                    $paths[$key] = is_string($path) ? $path : '';
+                }
+
+                return true;
+            },
+            LogCategory::forClass(self::class),
+        );
+
+        return $read->isFailure() ? $read : Result::successWithArray($paths, 'Read the paths of the draft.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
+    }
+
+    /**
      * Adds entries after those the draft holds. `$destinationOf` names the path an entry's file is
      * written to, or null for an entry that goes nowhere.
      *
@@ -158,7 +220,7 @@ class PlanEntryDraft
 
         return Result::successWithArray(array_map(
             static function (array $row): string {
-                $entry = Json::decodeArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
+                $entry = Json::decodeStoredArrayOrEmpty(RowCast::string($row['entry_json'] ?? null));
                 $path = $entry['new_path'] ?? $entry['path'] ?? '';
 
                 return is_string($path) ? $path : '';

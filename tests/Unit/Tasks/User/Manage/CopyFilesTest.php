@@ -315,6 +315,72 @@ final class CopyFilesTest extends TestCase
         $this->task([], broadcaster: $broadcaster)->afterRun();
     }
 
+    /**
+     * A run of Copy Files whose plan is read in pages, a few entries at a time, copies every file with its
+     * sidecars, fits each name to the files its folder receives, and tells the copies a page at a time, as a
+     * run that holds its plan whole does.
+     */
+    public function testARunWhosePlanIsReadInPagesCopiesEveryFileAndTellsEachCopy(): void
+    {
+        $entries = [];
+        $copies = [];
+        foreach (['b', 'a', 'c', 'e', 'd'] as $index => $name) {
+            $source = PathNormalizer::normalize($this->makeFile('src/Show/Season 01/' . $name . '.mkv'));
+            $this->makeFile('src/Show/Season 01/' . $name . '.en.srt');
+            $copy = PathNormalizer::normalize($this->tmp) . '/dest/Show/Season 01/' . $name . '.mkv';
+            $entries[] = ['media_file_id' => $index + 1, 'path' => $source, 'new_path' => $copy];
+            $copies[] = $copy;
+        }
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => PathNormalizer::normalize($this->tmp) . '/dest', 'ask_connections_to_rescan' => true, 'entries' => $entries], 2);
+        $told = [];
+        $broadcaster = self::createStub(LibraryChangeBroadcaster::class);
+        $broadcaster->method('afterCopy')->willReturnCallback(static function (array $paths, bool $ask) use (&$told): void {
+            self::assertTrue($ask);
+            array_push($told, ...$paths);
+        });
+        $task = $this->task([], broadcaster: $broadcaster);
+
+        foreach ($entries as $entry) {
+            self::assertSucceeded($task->processItem($this->taskRunFile($entry['path'])));
+        }
+        $task->afterRun();
+
+        foreach ($copies as $copy) {
+            self::assertFileExists($copy);
+            self::assertFileExists(substr($copy, 0, -4) . '.en.srt', 'the sidecar is copied with its video');
+        }
+        self::assertEqualsCanonicalizing($copies, $told, 'each copy is told');
+        $db->close();
+    }
+
+    /**
+     * Seeds the registry with a Copy Files plan whose entries are rows of an in-memory database, read
+     * `$pageSize` at a time, as a run of Copy Files reads them. Gives the database, which the test closes.
+     *
+     * @param array<string, mixed> $raw
+     */
+    private function seedInPages(array $raw, int $pageSize): \App\Core\Database\SqliteConnection
+    {
+        $db = new \App\Core\Database\SqliteConnection(':memory:');
+        $main = self::createStub(\App\Core\Database\MainDatabase::class);
+        $main->method('getDb')->willReturn($db);
+        $logger = self::createStub(LoggerInterface::class);
+        self::assertTrue($db->exec("ATTACH DATABASE ':memory:' AS runtime"));
+        (new \App\Core\Database\Schema\CurrentSchema($main, new \App\Core\Database\Schema\SchemaDdlOperations($main, $logger)))->create();
+        self::assertTrue($db->exec("INSERT INTO jobs (id, task_key) VALUES (1, '24498c2a')"));
+        $rows = \App\Tasks\Jobs\JobPlanEntryRepository::on((new \App\Core\Database\SqliteRunnerFactory())->createStatementRunner($db, $logger));
+        $entries = $raw['entries'] ?? [];
+        self::assertIsArray($entries);
+        unset($raw['entries']);
+        /** @var list<array<string, mixed>> $entries */
+        self::assertTrue($rows->insertEntries(1, $entries, 0, static fn(array $entry): ?string => CopyPlan::folderOfEntry($raw, $entry))->isSuccess());
+        $plan = CopyPlan::withoutEntriesFromArray($raw)->getValue();
+        self::assertInstanceOf(CopyPlan::class, $plan);
+        $this->registry->initializeInPages($plan, \App\Tasks\Jobs\PlanEntriesInRows::of($rows, 1, CopyPlan::class, new ResultHandler($logger), $pageSize));
+
+        return $db;
+    }
+
     // helpers
 
     /** Every planned result names the file's destination or its refusal. */

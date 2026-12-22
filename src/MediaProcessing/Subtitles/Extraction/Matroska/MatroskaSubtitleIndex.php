@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\MediaProcessing\Subtitles\Extraction\Matroska;
 
-use App\Core\Platform\HostPlatform;
 use App\Core\Process\WindowsLongPath;
 use App\Core\Utils\CountFormatter;
 use App\Streaming\EbmlReader;
@@ -23,9 +22,9 @@ use App\Streaming\MediaFileWindow;
  * file instead: the track's codec is one {@see MkvExtractFormat} writes, its content encoding is none,
  * zlib, or header stripping on its blocks alone, the Cues give the cluster and the place in it of as
  * many blocks as its NUMBER_OF_FRAMES tag counts, every one of those places holds a SimpleBlock or a
- * BlockGroup of the track with one frame in it, and the text of a text track is UTF-8 with no NUL byte
- * and no byte order mark at the start of a block. On Windows a text track is read from the whole file,
- * as {@see MkvExtractFormat} says why.
+ * BlockGroup of the track with one frame in it, the text of a text track is UTF-8 with no NUL byte
+ * and no byte order mark at the start of a block, and a VobSub track has a language and an index
+ * header {@see MkvExtractFormat::problem()} accepts.
  */
 final class MatroskaSubtitleIndex
 {
@@ -35,6 +34,8 @@ final class MatroskaSubtitleIndex
     private const int ID_TRACK_TYPE = 0x83;
     private const int ID_CODEC_ID = 0x86;
     private const int ID_CODEC_PRIVATE = 0x63A2;
+    private const int ID_LANGUAGE = 0x22B59C;
+    private const int ID_LANGUAGE_IETF = 0x22B59D;
     private const int ID_DEFAULT_DURATION = 0x23E383;
     private const int ID_CONTENT_ENCODINGS = 0x6D80;
     private const int ID_CONTENT_ENCODING = 0x6240;
@@ -74,14 +75,6 @@ final class MatroskaSubtitleIndex
 
     /** The bytes one header read asks for, enough for an element header and a block header. */
     private const int HEADER_BYTES = 32;
-
-    private readonly HostPlatform $platform;
-
-    /** A test states the platform, and every other caller reads the running one. */
-    public function __construct(?HostPlatform $platform = null)
-    {
-        $this->platform = $platform ?? HostPlatform::current();
-    }
 
     /**
      * Reads every block of each asked track, the tracks named by mkvmerge's ids, and hands each frame
@@ -157,8 +150,9 @@ final class MatroskaSubtitleIndex
             if (!MkvExtractFormat::takes($track->codecId)) {
                 return 'the index way does not write the ' . $track->codecId . ' codec of track ' . $id;
             }
-            if (MkvExtractFormat::isText($track->codecId) && $this->platform->isWindows()) {
-                return 'mkvextract ends the lines of a text track differently on Windows';
+            $problem = MkvExtractFormat::problem($track);
+            if ($problem !== null) {
+                return $problem;
             }
             if ($track->encodingProblem !== '') {
                 return 'track ' . $id . ' ' . $track->encodingProblem;
@@ -293,7 +287,7 @@ final class MatroskaSubtitleIndex
             if ($entry['id'] !== self::ID_TRACK_ENTRY) {
                 continue;
             }
-            $fields = ['number' => null, 'uid' => null, 'type' => null, 'codec' => '', 'private' => '', 'duration' => 0, 'encodings' => null];
+            $fields = ['number' => null, 'uid' => null, 'type' => null, 'codec' => '', 'private' => '', 'duration' => 0, 'encodings' => null, 'language' => null, 'ietf' => null];
             foreach (EbmlReader::children($entry['data']) as $field) {
                 match ($field['id']) {
                     self::ID_TRACK_NUMBER => $fields['number'] = EbmlReader::unsignedInt($field['data']),
@@ -303,6 +297,8 @@ final class MatroskaSubtitleIndex
                     self::ID_CODEC_PRIVATE => $fields['private'] = $field['data'],
                     self::ID_DEFAULT_DURATION => $fields['duration'] = EbmlReader::unsignedInt($field['data']),
                     self::ID_CONTENT_ENCODINGS => $fields['encodings'] = $field['data'],
+                    self::ID_LANGUAGE => $fields['language'] = self::ebmlString($field['data']),
+                    self::ID_LANGUAGE_IETF => $fields['ietf'] = self::ebmlString($field['data']),
                     default => null,
                 };
             }
@@ -321,12 +317,28 @@ final class MatroskaSubtitleIndex
                     $encoding['compression'],
                     $encoding['header'],
                     $encoding['problem'],
+                    $fields['language'],
+                    $fields['ietf'],
                 );
             }
             $id++;
         }
 
         return $tracks;
+    }
+
+    /**
+     * A string element as libebml reads it, up to its first NUL byte, false where bytes other than NUL
+     * follow that byte, which mkvextract would leave out.
+     */
+    private static function ebmlString(string $data): string|false
+    {
+        $nul = strpos($data, "\0");
+        if ($nul === false) {
+            return $data;
+        }
+
+        return trim(substr($data, $nul), "\0") === '' ? substr($data, 0, $nul) : false;
     }
 
     /**

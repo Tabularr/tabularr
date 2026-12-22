@@ -27,6 +27,7 @@ use App\Tasks\Batch\Results\ProcessOutcome;
 use App\Tasks\Plans\MovePlan;
 use App\Tasks\Plans\TaskPlanRegistry;
 use App\Tasks\User\Manage\MoveFiles;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Tests\Support\Files\WindowsReadDeny;
 use Tests\Support\FileTransferFactory;
@@ -850,6 +851,44 @@ final class MoveFilesTest extends TestCase
     }
 
     /**
+     * A run whose plan is read in pages tells each of two folders it moved whole as one change when the name
+     * of one starts with the name of the other, as `show 2` beside `show` does, because the page of the files
+     * below `show` holds none of `show 2`, whose files sort before those of `show`.
+     */
+    public function testARunWhosePlanIsReadInPagesTellsAFolderMovedWholeBesideASiblingWhoseNameGoesOnPastIt(): void
+    {
+        $files = [];
+        foreach (['show', 'show 2'] as $folder) {
+            foreach (['ep1.mkv', 'ep2.mkv'] as $name) {
+                $files[] = $this->makeFile($folder . '/Season 01/' . $name);
+            }
+        }
+        $sources = [PathNormalizer::normalize($this->tmp . '/show'), PathNormalizer::normalize($this->tmp . '/show 2')];
+        $root = PathNormalizer::normalize($this->tmp);
+        $moved = $root . '/moved';
+        $entries = array_map(static fn(string $path, int $i): array => ['media_file_id' => $i + 1, 'path' => $path, 'new_path' => $moved . substr(PathNormalizer::normalize($path), strlen($root))], $files, array_keys($files));
+        $db = $this->seedInPages(['version' => 1, 'destination_dir' => $moved, 'ask_connections_to_rescan' => true, 'entries' => $entries, 'prune_roots' => $sources], 3);
+        $told = [];
+        $broadcaster = $this->createMock(LibraryChangeBroadcaster::class);
+        $broadcaster->method('beforeTitleFolderMove')->willReturn(TitleMoveWatch::none());
+        $broadcaster->expects(self::once())->method('afterMoveOrRename')->willReturnCallback(static function (array $changes) use (&$told): void {
+            $told = $changes;
+        });
+        $task = $this->task(broadcaster: $broadcaster);
+
+        foreach ($files as $file) {
+            self::assertTrue($task->processItem($this->taskRunFile($file))->isSuccess());
+        }
+        $task->afterRun();
+        $db->close();
+
+        self::assertEqualsCanonicalizing([
+            ['kind' => 'folder', 'oldPath' => $sources[0], 'newPath' => $moved . '/show'],
+            ['kind' => 'folder', 'oldPath' => $sources[1], 'newPath' => $moved . '/show 2'],
+        ], $told, 'Sonarr and Radarr hear of each title folder that moved whole as one change.');
+    }
+
+    /**
      * A run whose plan is read in pages holds a page of it, whatever its size: the lookups of every
      * file in the order the run works them and the end of the run take the same memory for a plan of
      * 60,000 entries as for one of 10,000.
@@ -1064,7 +1103,15 @@ final class MoveFilesTest extends TestCase
      * and a subtitle that has not followed its moved video yet is written down for the next start to move.
      * The list on the disk is every write up to the last synced one, because a kill loses what was not synced.
      */
-    public function testARunKilledAtEachPointOfItsBatchLeavesUndoKnowingOnlyTheFilesThatMoved(): void
+    /** @return iterable<string, array{bool}> */
+    public static function wholeOrInPages(): iterable
+    {
+        yield 'a plan held whole' => [false];
+        yield 'a plan read in pages of two entries' => [true];
+    }
+
+    #[DataProvider('wholeOrInPages')]
+    public function testARunKilledAtEachPointOfItsBatchLeavesUndoKnowingOnlyTheFilesThatMoved(bool $inPages): void
     {
         $root = PathNormalizer::normalize($this->tmp);
         $destination = $root . '/kids/show/Season 01';
@@ -1078,9 +1125,15 @@ final class MoveFilesTest extends TestCase
             $moves[$subtitle] = "$destination/ep$number.en.srt";
         }
         $entries = array_map(static fn(string $video, int $index): array => ['media_file_id' => $index + 1, 'path' => $video, 'new_path' => $moves[$video]], $videos, array_keys($videos));
-        $plan = MovePlan::fromArray(['version' => 1, 'destination_dir' => $destination, 'take_sidecars' => true, 'entries' => $entries])->getValue();
-        self::assertInstanceOf(MovePlan::class, $plan);
-        $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        $raw = ['version' => 1, 'destination_dir' => $destination, 'take_sidecars' => true, 'entries' => $entries];
+        $db = null;
+        if ($inPages) {
+            $db = $this->seedInPages($raw, 2);
+        } else {
+            $plan = MovePlan::fromArray($raw)->getValue();
+            self::assertInstanceOf(MovePlan::class, $plan);
+            $this->registry->initialize($plan, array_combine($videos, $plan->entries()));
+        }
         $owed = new \Tests\Support\Library\OwedSidecarMovesFactory();
         $this->fileRecords = new RecordingFileRecords();
 
@@ -1170,6 +1223,7 @@ final class MoveFilesTest extends TestCase
         foreach ($moves as $old => $new) {
             self::assertFileExists($new);
         }
+        $db?->close();
     }
 
     /**

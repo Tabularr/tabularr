@@ -1,0 +1,17 @@
+﻿[Script Info]
+Title: Made in the lab
+ScriptType: v4.00
+
+[V4 Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, TertiaryColour, BackColour, Bold, Italic, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, AlphaLevel, Encoding
+Style: Default,DejaVu Sans,48,16777215,255,0,0,0,0,1,2,0,2,10,10,30,0,1
+
+[Events]
+Format: Marked, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: Marked=0,0:00:01.00,0:00:03.00,Default,NTP,0000,0000,0000,,The kettle sang while the rain kept time on the roof.
+Dialogue: Marked=0,0:00:04.00,0:00:06.00,Default,NTP,0000,0000,0000,,Nobody in this town remembers who planted the oak.
+Dialogue: Marked=0,0:00:07.00,0:00:09.00,Default,NTP,0000,0000,0000,,Bring the blue lantern down to the boathouse, please.
+Dialogue: Marked=0,0:00:10.00,0:00:12.00,Default,NTP,0000,0000,0000,,Seven crows sat on the fence and argued until dusk.
+Dialogue: Marked=0,0:00:13.00,0:00:15.00,Default,NTP,0000,0000,0000,,We counted the steps twice and still got a new number.
+Dialogue: Marked=0,0:00:16.00,0:00:18.00,Default,NTP,0000,0000,0000,,The map was folded so often the river wore away.
+Dialogue: Marked=0,0:00:19.00,0:00:21.00,Default,NTP,0000,0000,0000,,Her bicycle bell rang out over the quiet harbor.

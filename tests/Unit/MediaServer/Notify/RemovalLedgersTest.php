@@ -100,10 +100,25 @@ final class RemovalLedgersTest extends TestCase
         $ledger->movesTold(['/media/One']);
         $ledger->movesTold(['/media/Four']);
 
-        self::assertSame([['from' => '/media/Two', 'to' => "/media/Two a name with\nevery % thing \xE9", 'arrived' => false, 'asksMediaManagers' => false]], $ledger->contents()->untoldMoves);
+        self::assertSame([['from' => '/media/Two', 'to' => "/media/Two a name with\nevery % thing \xE9", 'arrived' => false, 'asksMediaManagers' => false, 'wholeFolder' => false]], $ledger->contents()->untoldMoves);
         $ledger->moving('/outside/One', '/media/One', false, true);
-        self::assertContains(['from' => '/outside/One', 'to' => '/media/One', 'arrived' => false, 'asksMediaManagers' => true], $ledger->contents()->untoldMoves, 'a title moved into again after the run asked about it');
+        self::assertContains(['from' => '/outside/One', 'to' => '/media/One', 'arrived' => false, 'asksMediaManagers' => true, 'wholeFolder' => false], $ledger->contents()->untoldMoves, 'a title moved into again after the run asked about it');
         self::assertSame([], $ledger->contents()->untold, 'a move removes nothing');
+        $ledger->finish();
+    }
+
+    /** A title folder renamed whole is written down as such, and stays so when a file moves between the same two folders. */
+    public function testATitleFolderRenamedWholeIsWrittenDownAsSuch(): void
+    {
+        $ledger = $this->started();
+        $ledger->moving('/media/One', '/media/One (2020)', true, true, wholeFolder: true);
+        $ledger->moving('/media/One', '/media/One (2020)', false, true);
+        $ledger->moving('/media/Two', '/media/Three', false, true);
+
+        self::assertSame([
+            ['from' => '/media/One', 'to' => '/media/One (2020)', 'arrived' => true, 'asksMediaManagers' => true, 'wholeFolder' => true],
+            ['from' => '/media/Two', 'to' => '/media/Three', 'arrived' => false, 'asksMediaManagers' => true, 'wholeFolder' => false],
+        ], $ledger->contents()->untoldMoves);
         $ledger->finish();
     }
 
@@ -119,8 +134,8 @@ final class RemovalLedgersTest extends TestCase
         $ledger->mediaManagersTold(['/foreign/One']);
 
         self::assertSame([
-            ['from' => '/media/One', 'to' => '/foreign/One', 'arrived' => false, 'asksMediaManagers' => false],
-            ['from' => '/media/Two', 'to' => '/foreign/Two', 'arrived' => false, 'asksMediaManagers' => true],
+            ['from' => '/media/One', 'to' => '/foreign/One', 'arrived' => false, 'asksMediaManagers' => false, 'wholeFolder' => false],
+            ['from' => '/media/Two', 'to' => '/foreign/Two', 'arrived' => false, 'asksMediaManagers' => true, 'wholeFolder' => false],
         ], $ledger->contents()->untoldMoves);
         $ledger->moving('/media/One', '/foreign/One', false, true);
         self::assertTrue($ledger->contents()->untoldMoves[0]['asksMediaManagers'], 'a file of the title moved after the run told them');

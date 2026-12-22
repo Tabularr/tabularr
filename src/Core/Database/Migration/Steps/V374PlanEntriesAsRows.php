@@ -98,7 +98,7 @@ final class V374PlanEntriesAsRows implements MigrationStep
             'read plan entries to move',
             static function (array $row) use ($runner, $jobId, $toFolders, $destination, $category, &$written): bool {
                 $text = Cast::toString($row['entry'] ?? '');
-                $entry = Json::decodeArrayOrEmpty($text);
+                $entry = Json::decodeStoredArrayOrEmpty($text);
                 $path = Cast::toString($entry['path'] ?? '');
                 $newPath = Cast::toString($entry['new_path'] ?? '');
                 $to = !$toFolders ? null : (!PathNormalizer::isBlank($newPath) ? dirname($newPath) : ($destination !== '' ? $destination : null));
