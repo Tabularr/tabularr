@@ -1157,9 +1157,9 @@ export function createComboBox(config) {
 
     /**
      * Gives the field the chosen option's whole text as a tooltip, or its value while it cuts the value,
-     * and none while the value fits and is the whole text. The
-     * field is measured as the pointer or the focus reaches it, because its width changes with the
-     * place it stands in, and before app/tooltip hears the same event on the document.
+     * and none while the value fits and is the whole text. The field is measured as the pointer or the
+     * focus reaches it, because its width changes with the place it stands in, and before app/tooltip
+     * hears the same event on the document.
      */
     function syncClippedTooltip() {
         const whole = (isMulti ? undefined : findOption(String(currentValue))?.title) ?? "";
