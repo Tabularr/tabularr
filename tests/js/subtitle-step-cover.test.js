@@ -173,6 +173,30 @@ describe('the Cover panel of step 2', () => {
         expect(before.getAttribute('aria-pressed')).toBe('true');
     });
 
+    it('takes no press on the open list of the Audio menu for a drag of the box, though the list lies over the picture', () => {
+        const root = drawPanel();
+        paintCover(root);
+        const host = /** @type {HTMLElement} */ (root.querySelector('[data-step-player]'));
+        host.innerHTML = '<div class="sm-step-screen"><video></video></div><div class="sm-audio"><div class="menu"><span class="menu-item-label">French</span></div></div>';
+        const video = /** @type {HTMLVideoElement} */ (host.querySelector('video'));
+        Object.defineProperties(video, {videoWidth: {value: 1280}, videoHeight: {value: 720}});
+        video.getBoundingClientRect = () => new DOMRect(0, 0, 1280, 720);
+        /** @param {Element | null} target */
+        const press = (target) => {
+            const event = new MouseEvent('pointerdown', {bubbles: true, cancelable: true, button: 0, clientX: 640, clientY: 620});
+            Object.defineProperty(event, 'pointerId', {value: 1});
+            target?.dispatchEvent(event);
+
+            return host.classList.contains('is-dragging-box');
+        };
+
+        expect(press(host.querySelector('.menu-item-label'))).toBe(false);
+        expect(press(video)).toBe(true);
+        const cancel = new MouseEvent('pointercancel', {bubbles: true});
+        Object.defineProperty(cancel, 'pointerId', {value: 1});
+        video.dispatchEvent(cancel);
+    });
+
     it('jumps into the picked cue, or the first bottom cue, and pauses there', async () => {
         const pause = vi.fn();
         const seek = vi.fn();

@@ -81,6 +81,7 @@
     --sm-vl-side: 320px;
     --sm-vl-video: 520px;
     --sm-vl-cues: 150px;
+    --sm-vl-radius: var(--radius-lg);
 
     display: grid;
     grid-template:
@@ -139,6 +140,10 @@
     display: contents;
 }
 
+/* The video's place, which holds the black box of `.sm-step-screen` and, for a video with more than one
+   audio track, the row of the Audio menu below it. The place itself has no color and clips nothing, so
+   the row stands on the panel and the menu's focus ring shows whole. It never scrolls, so the rows it
+   spans are never shorter than it. */
 .sm-vl-slot {
     display: none;
     grid-area: slot;
@@ -146,10 +151,6 @@
     isolation: isolate;
     width: var(--sm-vl-video);
     aspect-ratio: 16 / 9;
-    /* Clipped rather than scrolled, so the rows it spans are never shorter than it. */
-    overflow: clip;
-    border-radius: var(--radius-lg);
-    background: var(--black);
 }
 
 .sm-vl-controls {
@@ -174,10 +175,9 @@
     display: block;
 }
 
-/* The player fills the slot, whatever it mounts. */
+/* The player fills the slot, or what the Audio menu leaves of it, whatever it mounts. */
 .sm-vl-slot .sm-step-player {
     height: 100%;
-    overflow: auto;
 }
 
 .sm-vl-slot .preview-player-wrap,
@@ -329,12 +329,21 @@
     }
 
     .sm-vl[data-video-size="small"] .sm-vl-slot {
+        --sm-vl-radius: 0;
+
         position: sticky;
         top: 0;
         z-index: 1;
         flex-shrink: 0;
         width: 100%;
-        border-radius: 0;
+
+        /* The column scrolls under the Audio menu's row, which stays in view with the video. */
+        background: var(--bg-surface);
+    }
+
+    /* The video reaches both edges of the column, and the row lines up with the buttons below it. */
+    .sm-vl[data-video-size="small"] .sm-audio {
+        padding-inline: var(--space-5);
     }
 
     .sm-vl[data-video-size="small"] .sm-vl-controls {
