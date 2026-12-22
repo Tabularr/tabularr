@@ -1729,6 +1729,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- **Library — A file that a task adds while a library scan of its folder runs is listed once.** A
+  library scan decides that a file is new when it walks the folder and adds the file later, and Write
+  .plexmatch Files adds every file of a series that Sonarr just imported while the folder watcher's
+  scan of the same folder may run, so the same file could be listed twice. Whichever adds the file
+  second now finds it listed and adds nothing.
 - **Tasks — Write .plexmatch Files writes a line for every file of a new series before Plex adds it.**
   Sonarr imports the files of a series one at a time and starts the import trigger's run for each, so
   the first run knew only the first file, and Plex added the others by their file names at the library
