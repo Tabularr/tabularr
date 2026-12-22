@@ -469,7 +469,10 @@ process, so an output outlives its run by moments rather than a day. `TempDirect
 sweep, removes through it a file whose process is dead and that is older than
 `TEMP_SWEEP_MIN_AGE_SECONDS`, a day. Each of them removes only a file the ledger records, so a file a
 person keeps in a `.tmp/` folder stays, and none removes the file of a live process, a staged output,
-or a file in a library set to read only. The ledger is a hint and never the
+or a file in a library set to read only. Each file is asked about through `UnreachableRootGuard` first,
+and a file on a share that gives no answer keeps its row for the next time, because the background
+runner that ends a run on a silent share would otherwise wait in a read of a hard NFS mount until the
+share answers. The ledger is a hint and never the
 authority, because a crash can come between handing out the path and writing the row, and
 `runtime.db` may be pruned. `OrphanedOutputTempSweeper` is the backstop: the scan's walk already
 notes each `.tmp/` it prunes, and an entry there older than a day with no row is deleted when its
