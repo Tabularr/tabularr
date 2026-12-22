@@ -892,6 +892,28 @@ final class EpisodeMapBuilderTest extends LibraryMutationDatabaseTest
         self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'A copy named as TheTVDB names the episode is no doubt.');
     }
 
+    /**
+     * The title in the order Tabularr numbers the series by comes first, also where that order gets its
+     * matches in the build that judges the copy.
+     */
+    public function testTheNumberingOrdersTitleComesBeforeTheOtherProviders(): void
+    {
+        $this->exec("UPDATE mediamanager_entries SET title = 'TBA' WHERE media_entry_id = 103");
+        $this->exec("UPDATE media_files SET filename = 'Some Show - S01E03 - TBA.mkv' WHERE id = 103");
+        $this->copy(1103, 103, 'Some Show - S01E03 - Copper Bells.mkv');
+        $this->provider(4, 'thetvdb', $this->numbered());
+        $this->exec("UPDATE metadataprovider_titles SET tvdb_id = 10 WHERE service = 'thetvdb'");
+        $this->exec("UPDATE metadataprovider_entries SET name = 'Copper Bells' WHERE provider_id = '3'");
+        $this->merge();
+        self::assertSame('sure', $this->stored('thetvdb')[103]['state'], 'Alone, TheTVDB numbers the series, and the copy is named as it names the episode.');
+
+        $this->provider(3, 'themoviedb', $this->oneSeason());
+        $this->exec("UPDATE metadataprovider_titles SET tmdb_id = 10 WHERE service = 'themoviedb'");
+        $this->rebuild();
+
+        self::assertSame(['review', 'review'], [$this->stored('themoviedb')[103]['state'], $this->stored('thetvdb')[103]['state']], 'TMDB numbers the series now, and names the episode A Quiet Harbor.');
+    }
+
     /** @return iterable<string, array{bool, string}> Whether TMDB has the episode, and the state of its match. */
     public static function ordersWithoutTheTitle(): iterable
     {

@@ -9,6 +9,7 @@ use App\Core\Logging\LogCategory;
 use App\Core\Logging\LoggerInterface;
 use App\Core\Models\LogLevel;
 use App\Core\Models\Result;
+use App\Core\Models\WorkStops;
 use App\Core\Process\CommandRunner;
 use App\Core\Process\ExternalTool;
 use App\Core\Process\ToolAvailability;
@@ -88,12 +89,16 @@ final class FfprobeCommandRunner
             $timeoutSeconds,
             maxOutputBytes: SettingsRegistry::MEDIAINFO_OUTPUT_MAX_BYTES,
         );
+        // A task's time limit that ended the probe is no fault of the file or of ffprobe.
+        if (WorkStops::in($run) !== null) {
+            return $run;
+        }
 
         if ($this->commandRunner->timedOut()) {
             $message = 'ffprobe timed out after ' . $timeoutSeconds . ' s for: ' . $filePath;
             $this->logger->warning($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message)->withCause($run);
+            return Result::commandFailure($message);
         }
 
         // A warning rather than the debug line below, because the file did not give this answer.
@@ -106,7 +111,7 @@ final class FfprobeCommandRunner
             );
             $this->logger->warning($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message)->withCause($run);
+            return Result::commandFailure($message);
         }
 
         if ($run->isFailure()) {
@@ -115,7 +120,7 @@ final class FfprobeCommandRunner
             // in media_files, and the caller turns it into a durable not-media marker.
             $this->logger->debug($message, LogCategory::forClass(self::class));
 
-            return Result::commandFailure($message, LogLevel::Debug)->withCause($run);
+            return Result::commandFailure($message, LogLevel::Debug);
         }
 
         $stdout = trim($this->commandRunner->stdout());

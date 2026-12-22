@@ -1259,6 +1259,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         match ($case) {
             'timeout' => [$this->timedOut, $this->commandResult] = [true, Result::commandFailure('Command timed out after 45s')],
             'no media' => $this->output = $this->fixture('AdversarialParserInput/mediainfo/empty-object.json'),
+            'no content' => $this->output = $this->fixture('Ffprobe/mediainfo-unreadable-mp3.json'),
             default => $this->output = $this->fixture('AdversarialParserInput/mediainfo/media-null.json'),
         };
     }
@@ -1320,6 +1321,19 @@ final class MediaInfoServiceBehaviorTest extends TestCase
         self::assertSame([3, [], []], [$this->commandCalls, $this->writes, $this->markedUnreadable]);
     }
 
+    /** The first read ran out of its own time and the time limit ended the second, so the file is not the cause. */
+    public function testASecondReadATimeLimitEndedLeavesNoVerdict(): void
+    {
+        $this->reads = [
+            [Result::commandFailure('Command timed out after 45s'), true],
+            [Result::commandFailure('Not started')->withFailureReason(RunStop::TimeLimit), true],
+        ];
+
+        $read = $this->service()->bringStoredUpToDate(42, $this->path);
+
+        self::assertSame([RunStop::TimeLimit, 2, []], [WorkStops::in($read), $this->commandCalls, $this->writes]);
+    }
+
     /** The same holds for ffprobe, which reads a file MediaInfo found nothing in. */
     #[DataProvider('emptyAnswers')]
     public function testAnFfprobeReadATimeLimitEndedLeavesNoVerdict(string $case): void
@@ -1337,6 +1351,7 @@ final class MediaInfoServiceBehaviorTest extends TestCase
     {
         yield 'no media section' => ['no media'];
         yield 'a null media section' => ['null media'];
+        yield 'a record that describes nothing' => ['no content'];
     }
 
     /**

@@ -275,6 +275,24 @@ final class FileMutationClaimTest extends TestCase
         self::assertCount(0, $held);
     }
 
+    /** A time limit can end the wait early, so the claim says how long it really waited. */
+    public function testAFolderClaimTheTimeLimitCutShortSaysHowLongItWaited(): void
+    {
+        $inWork = ['/tv/Show/b.mkv'];
+        $held = [];
+        $clock = new \Tests\Support\Clock\SettableMonotonicClock();
+        $deadline = new \App\Tasks\Execution\TaskDeadline($clock);
+        $deadline->beginBatchRun(1, 0);
+        $deadline->beginFile();
+        $clock->advance(0.99);
+
+        $result = (new FileMutationClaim($this->folderRepo($held, $inWork, null), $this->logger(), 7, $deadline, 1000))
+            ->acquireFolder('/tv/Show', static fn(): array => ['/tv/Show/a.mkv', '/tv/Show/b.mkv'], 60);
+
+        self::assertFalse($result->getValue()->isHeld());
+        self::assertSame(0, $result->getValue()->waitedSeconds);
+    }
+
     /**
      * Two runs that rename one folder never each hold half of it: the second holds nothing until
      * the first has let the folder go.
