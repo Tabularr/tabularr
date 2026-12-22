@@ -197,12 +197,15 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             },
         );
 
+        // Only a rule's run reaches the matcher, and the one test with a queued rule needs it to fail.
+        $matcher = self::createStub(TitleTagRuleMatcher::class);
+        $matcher->method('match')->willReturn(Result::invalidArgumentFailure('Choose any-file, every-file, or no-file matching.'));
         $reach = ConnectionReaches::with(self::createStub(ConnectionHealthLedger::class), self::createStub(Config::class), $this->outages);
         $this->task = new SyncTitleTagsSystemTask(
             new TitleTagRuleService(
                 new TitleTagRuleRepository($mainDatabase, $logger, $factory, resultHandler: new \App\Core\Utils\ResultHandler($logger), ),
                 new TitleTagRepository($mainDatabase, $logger, $factory),
-                self::createStub(TitleTagRuleMatcher::class),
+                $matcher,
                 $transaction,
                 $stack->changes,
                 new ShippedExtensionGroups(),
@@ -636,6 +639,98 @@ final class SyncTitleTagsSystemTaskTest extends TestCase
             array_map(static fn(Stage $stage): StageState => $stage->state, $snapshot->stages),
         );
         self::assertSame('Sonarr', $snapshot->stages[2]->note);
+    }
+
+    /**
+     * A send step whose sends failed ends with errors and counts the sends that held, because a
+     * check mark says every part of the work was done. Every send is refused here: the first drain
+     * sends title 11's queued change, and the second title 10's, which the comparison owed, and
+     * each refusal waits for its retry.
+     */
+    public function testASendStepWhoseSendsFailedEndsWithErrors(): void
+    {
+        $this->queue(11, 'add');
+        $this->gateway->refuseTitleIds = [10, 11];
+
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame(StageState::Partial, $stages[1]->state);
+        self::assertSame([0, 1], [$stages[1]->done, $stages[1]->total]);
+        self::assertSame(StageState::Partial, $stages[5]->state);
+        self::assertSame([0, 1], [$stages[5]->done, $stages[5]->total]);
+    }
+
+    /** The send steps of a run whose sends all held keep their check marks and show no count. */
+    public function testSendStepsWhoseSendsHeldEndDone(): void
+    {
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame([StageState::Done, StageState::Done], [$stages[1]->state, $stages[5]->state]);
+        self::assertSame([null, null], [$stages[1]->total, $stages[5]->total]);
+    }
+
+    /**
+     * A held link's pushes wait for a person rather than fail, so the run ends without errors and
+     * the send step keeps its check mark.
+     */
+    public function testAHeldLinksWaitingPushesLeaveTheSendStepDone(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO mediamanager_tags (connection_id, service, remote_tag_id, name) VALUES (1, 'sonarr', '300', 'other')"));
+        $this->queue(11, 'add');
+
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame(StageState::Done, $stages[5]->state);
+    }
+
+    /** Read connected tags ends with errors when a connection's sync stopped, and counts the connections it read. */
+    public function testTheReadStepEndsWithErrorsWhenAConnectionStopped(): void
+    {
+        $this->db->exec("INSERT INTO connections (id, config_key, name, type) VALUES (2, 'sonarr-4k', 'Sonarr 4K', 'sonarr')");
+        $this->db->exec("INSERT INTO tag_mappings (direction, connection_id, remote_key, remote_name, tag_id, created_at, updated_at)
+            VALUES ('inbound', 2, '208', 'anime', 1, '2026-01-01', '2026-01-01')");
+        $this->gateway->failSnapshotOnConnectionIds = [2];
+
+        $stages = $this->stagesAfter($this->context());
+
+        self::assertSame(StageState::Partial, $stages[2]->state);
+        self::assertSame([1, 2], [$stages[2]->done, $stages[2]->total]);
+        self::assertSame('Sonarr, Sonarr 4K', $stages[2]->note);
+    }
+
+    /** Auto Tagging ends with errors when a rule was not applied, and counts the rules that were. */
+    public function testTheRulesStepEndsWithErrorsWhenARuleWasNotApplied(): void
+    {
+        self::assertTrue($this->db->exec("INSERT INTO tag_definitions (id, kind, name, name_normalized, enabled, config_json, created_at, updated_at)
+            VALUES (90, 'rule', 'Broken', 'broken', 1, '{\"assignment_mode\":\"add-only\",\"file_match_mode\":\"none-of-these\",\"file_extensions\":\"\",\"conditions\":[]}', '" . self::NOW . "', '" . self::NOW . "')"));
+        self::assertTrue($this->db->exec("INSERT INTO tag_definition_titles (definition_id, media_title_id, kind, dedupe_key, created_at) VALUES (90, NULL, 'queued', 'queued:90:full', '" . self::NOW . "')"));
+
+        $stages = $this->stagesAfter($this->context(refreshRemote: false));
+
+        self::assertSame(StageState::Partial, $stages[0]->state);
+        self::assertSame([0, 1], [$stages[0]->done, $stages[0]->total]);
+    }
+
+    /** @return list<Stage> The stages the monitor reads once the run ended. */
+    private function stagesAfter(TaskExecutionContext $context): array
+    {
+        /** @var (callable(): StageSnapshot)|null $provider */
+        $provider = null;
+        $reporter = self::createStub(TaskProgressReporter::class);
+        $reporter->method('setStageSnapshotProvider')->willReturnCallback(
+            static function (callable $snapshot) use (&$provider): void {
+                $provider = $snapshot;
+            },
+        );
+
+        $executed = $this->task->execute($context, $reporter);
+
+        self::assertTrue($executed->isSuccess(), $executed->getMessage());
+        self::assertNotNull($provider);
+        $snapshot = $provider();
+        self::assertInstanceOf(StageSnapshot::class, $snapshot);
+
+        return $snapshot->stages;
     }
 
     public function testTheMonitorMarksPreviewOnlyStagesSkipped(): void

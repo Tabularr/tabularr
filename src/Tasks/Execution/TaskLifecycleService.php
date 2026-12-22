@@ -1129,7 +1129,9 @@ class TaskLifecycleService
      * On Windows a worker is first asked to stop with a Ctrl+Break of its console, which it takes
      * as a worker on Linux takes the stop signal, unless `$onTheCommandLine` says the run's process
      * is one a person started in a console of their own, whose other programs would take the
-     * Ctrl+Break too, so that process is ended as before.
+     * Ctrl+Break too. Such a run reads the cancel between two groups and ends itself after it
+     * writes what it holds, so it is given as long as a worker that was asked, and ended only
+     * after that.
      */
     public function terminateProcess(ProcessIdentity $worker, bool $onTheCommandLine = false): bool
     {
@@ -1185,6 +1187,11 @@ class TaskLifecycleService
         if (HostPlatform::current()->isWindows()) {
             if (!$onTheCommandLine && $this->askedToStopOnWindows($worker)) {
                 $this->logger->debug('terminateProcess: pid=' . $pid . ' wrote what it held and ended after the Ctrl+Break', LogCategory::forClass(self::class));
+
+                return true;
+            }
+            if ($onTheCommandLine && $this->endedItselfOnWindows($worker)) {
+                $this->logger->debug('terminateProcess: pid=' . $pid . ' read the cancel, wrote what it held, and ended', LogCategory::forClass(self::class));
 
                 return true;
             }
@@ -1259,6 +1266,31 @@ class TaskLifecycleService
     {
         $tree = WindowsProcessTree::listed($worker->pid);
         if ($tree === null || !WindowsConsoleStop::ask($worker->pid)) {
+            return false;
+        }
+        $waited = 0;
+        while ($worker->presence() !== ProcessPresence::Gone) {
+            if ($waited >= SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS) {
+                return false;
+            }
+            usleep(SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS);
+            $waited += SettingsRegistry::TASK_TERMINATE_STOP_WRITE_POLL_MICROS;
+        }
+        WindowsProcessTree::terminateListed($tree);
+
+        return true;
+    }
+
+    /**
+     * Waits up to {@see SettingsRegistry::TASK_TERMINATE_STOP_WRITE_GRACE_MICROS}, as
+     * {@see askedToStopOnWindows()} does, for a run a person started in a console to end itself
+     * after it reads the cancel, and says whether it ended. The run's processes are listed before
+     * the wait, and those still running once it ended are ended after it.
+     */
+    private function endedItselfOnWindows(ProcessIdentity $worker): bool
+    {
+        $tree = WindowsProcessTree::listed($worker->pid);
+        if ($tree === null) {
             return false;
         }
         $waited = 0;

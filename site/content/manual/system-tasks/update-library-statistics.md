@@ -23,7 +23,7 @@ Counting titles, files, and tracks takes a while on a large library, too long fo
 <!-- task:summary 02abd637 -->
 
 1. It counts one library, or each library in turn, with a row per library in the task monitor.
-2. It stores the numbers and tells open pages to refresh.
+2. It stores the numbers and tells open pages to refresh. A library whose numbers could not be stored shows *done with errors* on its row and keeps the numbers it had.
 
 ### Undo
 

@@ -421,11 +421,16 @@ class JobListedFileRepository
             }
             ['reason' => $reasonId, 'working' => $workingId] = $ids;
 
+            // Each statement reads only this run's rows: the list rows on the path index, which
+            // holds the rows of a run's files listed by path, and the job_files rows on the index of
+            // the run, because no index of job_files seeks both the run and a media_file_id of 0
+            // and the index of media_file_id alone would read the path rows of every run.
             foreach ([
-                'DELETE FROM "runtime"."job_listed_files" WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
-                     SELECT id FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed
+                '/* plan-audit-allow */ DELETE FROM "runtime"."job_listed_files" INDEXED BY idx_job_listed_files_path
+                 WHERE job_id = :job_id AND media_file_id = 0 AND state = 1 AND job_file_id IN (
+                     SELECT id FROM "runtime"."job_files" INDEXED BY idx_job_files_job WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed
                  )',
-                'DELETE FROM "runtime"."job_files" WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed',
+                '/* plan-audit-allow */ DELETE FROM "runtime"."job_files" INDEXED BY idx_job_files_job WHERE job_id = :job_id AND media_file_id = 0 AND status = :claimed',
             ] as $sql) {
                 $claimed = $this->runner->execute($sql, [
                     ':job_id'  => [$jobId, SQLITE3_INTEGER],

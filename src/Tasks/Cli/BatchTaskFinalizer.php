@@ -82,6 +82,15 @@ class BatchTaskFinalizer
         return Result::successWithObject($summary, 'Finalization complete.', LogLevel::Debug)->withCategory(LogCategory::forClass(self::class));
     }
 
+    /**
+     * How many files of the run failed so far, which the run's Process Files step reads when the
+     * run's files are worked through, before the run is finalized.
+     */
+    public function failedCount(): int
+    {
+        return $this->processState->getTotalFailed();
+    }
+
     /** The run's summary alone, for a run with no job to finalize. */
     public function summary(bool $repeatsAutomatically = false): TaskRunSummary
     {

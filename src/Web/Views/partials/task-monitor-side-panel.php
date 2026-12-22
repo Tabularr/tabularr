@@ -36,6 +36,7 @@ use App\Web\Presenters\ViewEscape;
  * @param array<string, array{value: mixed, source: RunSettingSource}> $currentDefaults
  *        Today's defaults, for a key the record lacks.
  * @param ReferenceIndex|null $references What the row ids of an option name, or null to show the ids.
+ * @param array<string, list<string>> $recordNames The names of the rows of this installation the run's options hold, by option key, or [].
  * @param StageSnapshot|null $sideStages A checklist to show here, or null for none.
  * @param bool $runOver
  * @param \App\Web\Presenters\FinishedAfterStop|null $finishedAfter The files Tabularr finished after the run stopped.
@@ -63,7 +64,7 @@ $dateFormatter = ($dateFormatter ?? null) instanceof DateFormatter ? $dateFormat
 
 
 $panel = $job !== null
-        ? TaskMonitorSidePanel::build($job, $definition, $recordedSettings, $presetOptions, $currentDefaults, Cast::toString($scanScope ?? ''), ($references ?? null) instanceof ReferenceIndex ? $references : null, ($stagedCopyNames ?? null) instanceof StagedCopyNames ? $stagedCopyNames : null)
+        ? TaskMonitorSidePanel::build($job, $definition, $recordedSettings, $presetOptions, $currentDefaults, Cast::toString($scanScope ?? ''), ($references ?? null) instanceof ReferenceIndex ? $references : null, ($stagedCopyNames ?? null) instanceof StagedCopyNames ? $stagedCopyNames : null, TaskMonitorSidePanel::recordNamesOf($recordNames ?? null))
         : null;
 
 /** The marker class of a value's source, or '' for a default. */

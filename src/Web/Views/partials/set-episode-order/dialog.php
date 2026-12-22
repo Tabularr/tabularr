@@ -197,11 +197,12 @@ $commit = match ($mode) {
                 </div>
             </div>
         <?php else: ?>
-            <?php // One series has no step to go back to, so its actions take the whole footer, ending at its right edge.?>
+            <?php // One series has no step to go back to, so its actions take the whole footer, ending at its right edge, with Dry Run beside the commit as several series have it.?>
             <div class="modal-footer modal-footer--split">
                 <div class="modal-footer__actions">
                     <span class="so-footnote">No file on your disks changes.</span>
                     <button class="btn btn--ghost" type="button" data-action="modal.remove">Cancel</button>
+                    <button class="btn btn--ghost" type="button" data-action="set-episode-order.dry-run" data-set-order-dry-run disabled>Dry Run</button>
                     <button class="btn btn--primary" type="button" data-action="set-episode-order.start" data-set-order-commit data-set-order-label="<?= ViewEscape::escape($commit) ?>" disabled><?= ViewEscape::escape($commit) ?></button>
                 </div>
             </div>

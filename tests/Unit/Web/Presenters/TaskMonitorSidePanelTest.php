@@ -342,6 +342,36 @@ final class TaskMonitorSidePanelTest extends TestCase
     }
 
     /**
+     * A Set Episode Order run's Run info names each series by its series title and the order's
+     * name, as {@see \App\Web\Repositories\RunInfoRecordNames} reads them, where it showed the
+     * stored option, and a run without the names keeps showing what it stored.
+     */
+    public function testASetEpisodeOrderRunNamesEachSeriesAndItsOrder(): void
+    {
+        $definition = (new TaskRegistry())->get(TaskKeys::of(\App\Tasks\System\SetEpisodeOrderSystemTask::class));
+        self::assertNotNull($definition);
+        $job = self::assertSucceeded(TaskJob::fromRow(['id' => 7, 'task_key' => $definition->getKey(), 'status' => 'completed', 'options_json' => json_encode([
+            \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES => ['12=order:tmdbGroup-5b29e5d40e0a265fed0027dd'],
+            \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE => ['12'],
+        ])]));
+        $named = array_column(TaskMonitorSidePanel::build($job, $definition->toArray(), recordNames: [
+            \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_SERIES => ['Dragon Ball Super: The Movie Database (Sagas)'],
+            \App\Tasks\System\SetEpisodeOrderSystemTask::OPTION_PRESERVE => ['Dragon Ball Super'],
+        ])['groups'][0]['rows'], null, 'label');
+        self::assertSame(['Dragon Ball Super: The Movie Database (Sagas)'], $named['Series and Orders']['tags']);
+        self::assertSame(['Dragon Ball Super'], $named['Series to Preserve']['tags']);
+        $stored = array_column(TaskMonitorSidePanel::build($job, $definition->toArray())['groups'][0]['rows'], null, 'label');
+        self::assertSame(['12=order:tmdbGroup-5b29e5d40e0a265fed0027dd'], $stored['Series and Orders']['tags']);
+    }
+
+    /** The names a view is handed keep only lists of names by option key. */
+    public function testTheRecordNamesAViewIsHandedAreListsByOptionKey(): void
+    {
+        self::assertSame(['series' => ['Naruto: TVDB DVD']], TaskMonitorSidePanel::recordNamesOf(['series' => ['Naruto: TVDB DVD'], 'bad' => 'text', 3 => ['x']]));
+        self::assertSame([], TaskMonitorSidePanel::recordNamesOf(null));
+    }
+
+    /**
      * The task's own rows of a run, by label, with the names of what its options hold.
      *
      * @param array<string, mixed> $options

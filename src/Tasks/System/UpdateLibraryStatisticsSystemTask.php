@@ -120,9 +120,15 @@ class UpdateLibraryStatisticsSystemTask implements ExecutableTask
 
             // An all-libraries run loops through every library and reports progress after
             // each one, so the task chip does not appear stuck.
-            $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null) use ($reporter, $stages, $libraryIds): void {
+            $onProgress = static function (int $completed, int $total, ?int $currentLibraryId = null, bool $saved = true) use ($reporter, $stages, $libraryIds): void {
                 if ($currentLibraryId !== null) {
-                    $stages->complete('library-' . $currentLibraryId);
+                    // A library whose statistics could not be saved ends with errors, because a
+                    // check mark says its figures are the ones the Media page now shows.
+                    if ($saved) {
+                        $stages->complete('library-' . $currentLibraryId);
+                    } else {
+                        $stages->completeWithErrors('library-' . $currentLibraryId, '');
+                    }
                     // Hand the spinner straight to the next one. It is keyed off this
                     // library's own position rather than $completed, so the pairing
                     // survives any future change to what "completed" counts.

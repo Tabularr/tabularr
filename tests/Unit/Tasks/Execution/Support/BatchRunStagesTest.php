@@ -49,12 +49,39 @@ final class BatchRunStagesTest extends TestCase
         self::assertSame('done', self::states($stages)['find']);
     }
 
+    /**
+     * Process Files ends with errors when files of the run failed, and counts the files that held,
+     * because a check mark says every file was worked through without a problem.
+     */
+    public function testAProcessStepWithFailedFilesEndsWithErrors(): void
+    {
+        $stages = new BatchRunStages();
+        $stages->discovered();
+        $stages->progressed(10, 10);
+        $stages->processed(2);
+
+        $process = self::stage($stages, 'process');
+        self::assertSame(StageState::Partial, $process->state);
+        self::assertSame([8, 10], [$process->done, $process->total]);
+        self::assertSame('active', self::states($stages)['finish']);
+    }
+
+    /** A run whose files failed before any was counted still ends Process Files with errors. */
+    public function testAProcessStepWithFailuresAndNoCountEndsWithErrors(): void
+    {
+        $stages = new BatchRunStages();
+        $stages->discovered();
+        $stages->processed(1);
+
+        self::assertSame(StageState::Partial, self::stage($stages, 'process')->state);
+    }
+
     public function testTheRunEndsWithEveryStageDone(): void
     {
         $stages = new BatchRunStages();
         $stages->discovered();
         $stages->progressed(3, 3);
-        $stages->processed();
+        $stages->processed(0);
         self::assertSame('active', self::states($stages)['finish']);
 
         $stages->finished();
@@ -87,7 +114,7 @@ final class BatchRunStagesTest extends TestCase
         self::assertNull(self::stage($stages, 'connections')->elapsedMs);
 
         $stages->updateFinished();
-        $stages->processed();
+        $stages->processed(0);
         self::assertSame('done', self::states($stages)['connections']);
     }
 
@@ -95,7 +122,7 @@ final class BatchRunStagesTest extends TestCase
     {
         $stages = new BatchRunStages(true);
         $stages->discovered();
-        $stages->processed();
+        $stages->processed(0);
 
         self::assertSame('skipped', self::states($stages)['connections']);
         self::assertSame('active', self::states($stages)['finish']);
@@ -125,7 +152,7 @@ final class BatchRunStagesTest extends TestCase
     {
         $stages = new BatchRunStages();
         $stages->discovered();
-        $stages->processed();
+        $stages->processed(0);
         $stages->discovered();
 
         self::assertSame(

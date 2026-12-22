@@ -178,7 +178,7 @@ final class BatchProgressBridge implements BatchProgressListener
         $this->itemPath = '';
 
         $this->registerOutputCapture();
-        $this->registerSignalHandlers($taskJobId, $taskKey, $targetPaths);
+        $this->registerSignalHandlers($taskJobId);
     }
 
     /**
@@ -694,63 +694,70 @@ final class BatchProgressBridge implements BatchProgressListener
 
     // Signal handlers for SIGINT, SIGTERM, and the stop signal of the page's Cancel.
 
-    /** @param string[] $targetPaths */
-    private function registerSignalHandlers(
-        int    $taskJobId,
-        string $taskKey,
-        array  $targetPaths,
-    ): void {
-        $taskJobLifecycleRepository = $this->taskJobLifecycleRepository;
-        $mercurePublisher = $this->mercurePublisher;
-        $resultHandler = $this->resultHandler;
-        $logger = $this->logger;
-        $runStopWrites = $this->runStopWrites;
+    /**
+     * Ends the run canceled once it read between two groups that Cancel was pressed for it, as a
+     * stop signal ends it but without ending the process, which then returns, so Cancel on
+     * Windows, which sends a run in a person's console no Ctrl+Break, never has to end it.
+     */
+    public function endCanceledByCancel(): void
+    {
+        if ($this->taskJobId < 1) {
+            return;
+        }
+        $this->logger->info('The task is being canceled, because its run was canceled.', LogChannel::CLI);
+        $this->endCanceled('Cancel');
+    }
 
-        $cancelRun = function (string $sigName) use (
-            $runStopWrites,
+    /**
+     * Writes the results the run holds, marks the files it did not reach, ends its job canceled
+     * with "Canceled by user (`$stop`)." as its message, and says so on the page and in the
+     * console.
+     */
+    private function endCanceled(string $stop): void
+    {
+        $taskJobId = $this->taskJobId;
+        $this->logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($stop), $taskJobId), LogChannel::CLI);
+
+        // Flush and discard the output buffer so the ob callback does not fire on a
+        // partially written chunk after the process state is torn down.
+        $this->closeOutputCapture();
+        $this->rawOutput = '';
+        $this->rawOutputCapped = false;
+
+        // The results of the files the run finished and holds are written before the files it
+        // did not reach are marked, so a finished file never reads as not reached.
+        $this->runStopWrites->writeNow();
+
+        // Mark the job as canceled in the database, its unreached files first.
+        $this->taskJobLifecycleRepository->finalizeUnresolvedJobFiles($taskJobId, 'canceled')
+            ->log($this->resultHandler, __METHOD__);
+        $this->taskJobLifecycleRepository->markFinished($taskJobId, 'canceled', 'Canceled by user (' . $stop . ').')
+            ->log($this->resultHandler, __METHOD__);
+
+        // Publish a Mercure cancellation event so the UI updates immediately. It carries
+        // the percent the run reached, which the row keeps.
+        $this->taskJobLifecycleRepository->updateProgress($taskJobId, 'canceled', 0, 'CLI task canceled by user.')
+            ->log($this->resultHandler, __METHOD__);
+        $cancelEvent = TaskProgressEvent::make(
             $taskJobId,
-            $taskKey,
-            $targetPaths,
-            $taskJobLifecycleRepository,
-            $mercurePublisher,
-            $resultHandler,
-            $logger,
-        ): void {
-            $logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
-            $logger->debug(sprintf('Stop signal: %s. Task run: %d.', LogText::name($sigName), $taskJobId), LogChannel::CLI);
+            'canceled',
+            $this->taskJobLifecycleRepository->storedPercent($taskJobId) ?? 0,
+            'CLI task canceled by user.',
+            $this->taskPrimaryPath,
+            $this->taskKey,
+            ['trigger_source' => 'cli'],
+        );
+        $this->mercurePublisher->publishTaskEvent($taskJobId, $cancelEvent)->log($this->resultHandler, __METHOD__);
 
-            // Flush and discard the output buffer so the ob callback does not fire on a
-            // partially written chunk after the process state is torn down.
-            $this->closeOutputCapture();
-            $this->rawOutput = '';
-            $this->rawOutputCapped = false;
+        $this->logger->info(sprintf('Job #%d was canceled. Exiting.', $taskJobId), LogChannel::CLI);
+    }
 
-            // The results of the files the run finished and holds are written before the files it
-            // did not reach are marked, so a finished file never reads as not reached.
-            $runStopWrites->writeNow();
+    private function registerSignalHandlers(int $taskJobId): void
+    {
 
-            // Mark the job as canceled in the database, its unreached files first.
-            $taskJobLifecycleRepository->finalizeUnresolvedJobFiles($taskJobId, 'canceled')
-                ->log($resultHandler, __METHOD__);
-            $taskJobLifecycleRepository->markFinished($taskJobId, 'canceled', 'Canceled by user (' . $sigName . ').')
-                ->log($resultHandler, __METHOD__);
-
-            // Publish a Mercure cancellation event so the UI updates immediately. It carries
-            // the percent the run reached, which the row keeps.
-            $taskJobLifecycleRepository->updateProgress($taskJobId, 'canceled', 0, 'CLI task canceled by user.')
-                ->log($resultHandler, __METHOD__);
-            $cancelEvent = TaskProgressEvent::make(
-                $taskJobId,
-                'canceled',
-                $taskJobLifecycleRepository->storedPercent($taskJobId) ?? 0,
-                'CLI task canceled by user.',
-                !empty($targetPaths) ? (string) $targetPaths[0] : null,
-                $taskKey,
-                ['trigger_source' => 'cli'],
-            );
-            $mercurePublisher->publishTaskEvent($taskJobId, $cancelEvent)->log($resultHandler, __METHOD__);
-
-            $logger->info(sprintf('Job #%d was canceled. Exiting.', $taskJobId), LogChannel::CLI);
+        $cancelRun = function (string $sigName): void {
+            $this->logger->info('The task is being canceled after a stop signal.', LogChannel::CLI);
+            $this->endCanceled($sigName);
 
             exit(130);
         };
