@@ -12,6 +12,8 @@
 #   sh -s -- status   FOLDER UPLOADS WEB_ROOT MODE KEPT
 #   sh -s -- linktest FOLDER UPLOADS WEB_ROOT MODE KEPT NAME
 #   sh -s -- unlinktest FOLDER UPLOADS WEB_ROOT MODE KEPT NAME
+#   sh -s -- runtimes FOLDER UPLOADS WEB_ROOT MODE KEPT [SHA256/NAME ...]
+#   sh -s -- runtime  FOLDER UPLOADS WEB_ROOT MODE KEPT SHA256/NAME
 #
 # FOLDER is the website's folder, which holds the web root, relative to the home folder. UPLOADS holds
 # one folder for each upload. MODE is symlink or rename. KEPT lists, with commas, what the website keeps
@@ -19,6 +21,9 @@
 # needs quoting. Each line this prints that starts with a word and a colon is read by the command.
 # A switch with back is a rollback, which leaves the live upload set aside, and a switch with preview may
 # put a preview build live, which the command asks for only when --allow-preview names one.
+# runtimes and runtime keep the pinned runtime files that a build downloads in UPLOADS/runtime, apart from
+# every upload, so no switch or deletion of an upload takes them away, and each web root reaches them by a
+# link named runtime.
 
 set -u
 umask 022
@@ -53,6 +58,8 @@ HISTORY="$UPLOADS/.history"
 ASIDE="$UPLOADS/.set-aside"
 # In an upload that went live once, so its check allows what the host wrote into it while it served.
 SERVED=.upload.served
+# The pinned runtimes, each in a folder named for its SHA-256, which nothing here ever deletes.
+RUNTIMES="$UPLOADS/runtime"
 TOKEN=""
 CLEANUP=""
 
@@ -146,6 +153,34 @@ kept_target() {
     else
         printf '%s/%s/kept/%s' "$HOME" "$UPLOADS" "$2"
     fi
+}
+
+# Where a web root's link to the runtimes leads. A sealed upload of a switch by symlinks never moves, so
+# its link names the folder from where it stands. A tree that moves, the website folder or an upload of
+# a switch by renames, names it from the home folder.
+runtime_target() {
+    if [ "$MODE" = symlink ] && [ "$1" != "$FOLDER" ]; then
+        printf '%s/%s' "$(up_from "$1/$WEB_ROOT")" "$RUNTIMES"
+    else
+        printf '%s/%s' "$HOME" "$RUNTIMES"
+    fi
+}
+
+# Gives a tree's web root its link to the runtimes, which no upload carries.
+link_runtimes() {
+    [ -d "$1/$WEB_ROOT" ] || return 0
+    [ -L "$1/$WEB_ROOT/runtime" ] && return 0
+    [ -e "$1/$WEB_ROOT/runtime" ] && fail "$1/$WEB_ROOT/runtime is there, and only the link to $RUNTIMES may be"
+    ln -s "$(runtime_target "$1")" "$1/$WEB_ROOT/runtime" || fail "$1/$WEB_ROOT/runtime cannot be linked"
+    echo "linked: $1/$WEB_ROOT/runtime"
+}
+
+# Splits a pin, SHA256/NAME, into PIN_SHA and PIN_NAME, and refuses any other word before it names a path.
+pin_parts() {
+    PIN_SHA=${1%%/*}
+    PIN_NAME=${1#*/}
+    printf '%s\n' "$PIN_SHA" | grep -q -x '[0-9a-f]\{64\}' || fail "$1 is no runtime"
+    printf '%s\n' "$PIN_NAME" | grep -q -x '[A-Za-z0-9][A-Za-z0-9._-]*' || fail "$1 is no runtime"
 }
 
 # Swaps two folders in one step with Linux's renameat2, which needs python3. It answers 1 where the
@@ -644,6 +679,42 @@ status)
         is_aside "$name" && [ "$name" != "$LIVE" ] && state="$state set-aside"
         echo "upload: $name $state"
     done
+    ;;
+
+runtimes)
+    # Lists which pins the host keeps whole, after every tree that can go live has its link to them.
+    lock
+    mkdir -p "$RUNTIMES" && chmod 755 "$RUNTIMES" || fail "$RUNTIMES cannot be made"
+    for name in $(uploads); do
+        link_runtimes "$UPLOADS/$name"
+    done
+    [ -d "$FOLDER" ] && [ ! -L "$FOLDER/$WEB_ROOT" ] && link_runtimes "$FOLDER"
+    for pin in "$@"; do
+        pin_parts "$pin"
+        file="$RUNTIMES/$PIN_SHA/$PIN_NAME"
+        if [ -f "$file" ] && [ "$(sha256sum "$file" | cut -d' ' -f1)" = "$PIN_SHA" ]; then
+            echo "runtime: $pin there"
+        else
+            echo "runtime: $pin missing"
+        fi
+    done
+    ;;
+
+runtime)
+    # Keeps one runtime that arrived in .incoming, once its SHA-256 is the pin's. A file that arrived
+    # changed is removed, and nothing the host kept before is touched.
+    [ $# -eq 1 ] || fail "runtime takes SHA256/NAME"
+    pin_parts "$1"
+    lock
+    PART="$UPLOADS/.incoming/runtime-$PIN_SHA.part"
+    [ -f "$PART" ] || fail "$PIN_NAME did not arrive"
+    CLEANUP="$PART"
+    sum=$(sha256sum "$PART" | cut -d' ' -f1)
+    [ "$sum" = "$PIN_SHA" ] || fail "$PIN_NAME arrived as another file (sha256 $sum), so nothing was kept"
+    mkdir -p "$RUNTIMES/$PIN_SHA" && chmod 755 "$RUNTIMES" "$RUNTIMES/$PIN_SHA" || fail "$RUNTIMES/$PIN_SHA cannot be made"
+    chmod 644 "$PART" && mv -f "$PART" "$RUNTIMES/$PIN_SHA/$PIN_NAME" || fail "$PIN_NAME cannot be kept. The host's disk may be full"
+    CLEANUP=""
+    echo "runtime: $1 kept"
     ;;
 
 *)

@@ -14,6 +14,7 @@ use App\Core\Logging\LoggerInterface;
 use App\Core\Utils\RowCast;
 use App\Core\Utils\SystemMonotonicClock;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\Database\EpisodeMapOnTheProviderRow;
 use Tests\Support\OwedTablesBeforeTheLedger;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
@@ -30,6 +31,9 @@ final class V311EpisodeTitleMatchesTest extends TestCase
 
     private const string NOW = '2026-12-08 00:00:00';
 
+    /** The columns the step adds, by table. */
+    private const array COLUMNS = ['metadataprovider_titles' => 'episodes_at_special', 'metadataprovider_episode_orders' => 'at_special'];
+
     private MainDatabase $main;
 
     private SqliteConnection $db;
@@ -45,6 +49,8 @@ final class V311EpisodeTitleMatchesTest extends TestCase
         (new CurrentSchema($this->main, new SchemaDdlOperations($this->main, $logger)))->create();
         // The step was written against the owed tables V363 later moved into the owed work ledger.
         OwedTablesBeforeTheLedger::create($this->db);
+        // The step was written against the provider row that held the episode map's counts until V373.
+        EpisodeMapOnTheProviderRow::main($this->db);
     }
 
     protected function tearDown(): void
@@ -55,8 +61,8 @@ final class V311EpisodeTitleMatchesTest extends TestCase
     public function testTheStepAddsTheColumnsAFreshDatabaseHasAndOwesEveryListedSeriesAMerge(): void
     {
         $fresh = $this->columns();
-        self::assertSame(['metadataprovider_titles' => 'INTEGER', 'metadataprovider_episode_orders' => 'INTEGER'], $fresh, 'A fresh database has the columns.');
-        foreach (CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
+        self::assertSame(['metadataprovider_titles' => 'INTEGER', 'metadataprovider_episode_orders' => 'INTEGER'], $fresh, 'A database of the version before V373 has the columns.');
+        foreach (self::COLUMNS as $table => $column) {
             $this->exec('ALTER TABLE ' . $table . ' DROP COLUMN ' . $column);
         }
         $this->exec("INSERT INTO connections (id, config_key, name, type, created_at, updated_at) VALUES (4, 'tmdb_main', 'TMDB', 'themoviedb', '" . self::NOW . "', '" . self::NOW . "')");
@@ -85,7 +91,7 @@ final class V311EpisodeTitleMatchesTest extends TestCase
     private function columns(): array
     {
         $types = [];
-        foreach (CurrentSchema::EPISODE_ORDER_SPECIALS_COLUMNS as $table => $column) {
+        foreach (self::COLUMNS as $table => $column) {
             foreach ($this->rows("SELECT type FROM pragma_table_info('{$table}') WHERE name = '{$column}'") as $row) {
                 $types[$table] = RowCast::string($row['type'] ?? null);
             }

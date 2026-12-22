@@ -10,6 +10,7 @@ use App\Core\Database\SqliteRunnerFactory;
 use App\Core\Database\SqlPlaceholderAllocator;
 use App\Core\Utils\Cast;
 use App\MediaTable\Fields\MediaColumnReferenceCatalog;
+use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Support\ShownTitleIdentity;
 use App\Web\Config\GeneralSearchTypeCatalog;
 use App\Web\Models\MediaQueryState;
@@ -86,6 +87,56 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
         $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = ' . self::TVDB);
 
         self::assertSame([1 => 1999, 2 => 2023, 3 => null, 4 => null, 5 => 2010, 6 => 2000, 7 => 2016], $this->years());
+    }
+
+    /**
+     * The Year field's own order in Metadata Priority decides which provider's year a title without
+     * one of its own shows, and the date beside it follows the same provider.
+     */
+    public function testTheYearFollowsTheYearFieldsOwnOrderInMetadataPriority(): void
+    {
+        $this->setting('metadata.field_precedence', '{"release_year":["servarr","nfo","plex","jellyfin","emby","themoviedb","thetvdb","mediainfo"]}');
+
+        self::assertSame([1 => 1999, 2 => 2023, 3 => 2011, 4 => null, 5 => 2010, 6 => 2000, 7 => 2016], $this->years());
+        self::assertSame([1 => '1999-05-01', 2 => '2023-03-01', 3 => '2011-03-01', 4 => null, 5 => '2010-02-02', 6 => null, 7 => '2016-07-07'], $this->dates());
+    }
+
+    /** A Year field with no order of its own follows the main order of Metadata Priority. */
+    public function testTheYearFollowsTheMainOrderWhileTheYearFieldHasNoneOfItsOwn(): void
+    {
+        $this->setting('metadata.field_precedence', '{"release_date":["themoviedb","thetvdb"]}');
+        $this->setting('metadata.source_precedence', '["servarr","nfo","themoviedb","plex","jellyfin","emby","mediainfo"]');
+
+        self::assertSame([1 => 1999, 2 => 2023, 3 => 2011, 4 => null, 5 => 2010, 6 => 2000, 7 => 2016], $this->years());
+    }
+
+    /** A provider the Year field does not use gives no year and no date, even where it is the only one with a year. */
+    public function testAProviderTheYearFieldDoesNotUseGivesNoYear(): void
+    {
+        $this->setting('metadata.field_precedence', '{"release_year":["servarr","nfo","plex","jellyfin","emby","themoviedb","mediainfo","-","thetvdb"]}');
+
+        self::assertSame([1 => 1999, 2 => 2023, 3 => null, 4 => null, 5 => 2010, 6 => 2000, 7 => 2016], $this->years());
+        self::assertSame([1 => '1999-05-01', 2 => '2023-03-01', 3 => null, 4 => null, 5 => '2010-02-02', 6 => null, 7 => '2016-07-07'], $this->dates());
+    }
+
+    /**
+     * The TVDB ID and TMDB ID columns, and the detail panel, show the title's own ID, else the ID of
+     * the provider row a search found, which stands on an ID of that kind and was fetched. A row of a
+     * connection that is off shows nothing.
+     */
+    public function testTheIdColumnsShowTheIdOfAProviderMatchASearchFound(): void
+    {
+        // A row whose fetch answered names an ID the provider holds.
+        $this->db->exec("UPDATE metadataprovider_titles SET fetched_at = '2026-01-01 00:00:00'");
+        $expressions = MediaColumnReferenceCatalog::sqlSelectExpressionsForKeys(['title.tvdb_id', 'title.tmdb_id']);
+        $rows = $this->query('SELECT mt.id, ' . implode(', ', $expressions) . ' FROM media_titles mt ORDER BY mt.id');
+        $ids = array_map(static fn(array $row): array => array_values(array_slice($row, 1)), $rows);
+
+        self::assertSame([[211, 111], [437130, 230272], [433, 333], [null, null], [455, 355], [466, null], [477, 377]], $ids);
+
+        $this->db->exec('UPDATE connections SET enabled = 0 WHERE id = ' . self::TVDB);
+        $rows = $this->query('SELECT mt.id, ' . ShownTitleIdentity::idSql(ExternalIdScheme::Tvdb, 'mt.id', 'mt.tvdb_id') . ' AS tvdb FROM media_titles mt ORDER BY mt.id');
+        self::assertSame([211, null, null, null, null, null, null], array_column($rows, 'tvdb'));
     }
 
     /** The Year column, its filters, sorts and comparisons read the field through the catalog. */
@@ -370,6 +421,12 @@ final class ShownTitleIdentityDatabaseTest extends SearchDatabaseTest
             'created_at' => '2026-01-01 00:00:00',
             'updated_at' => '2026-01-01 00:00:00',
         ]);
+    }
+
+    private function setting(string $key, string $value): void
+    {
+        $this->db->exec("DELETE FROM app_settings WHERE setting_key = '" . $key . "'");
+        $this->insert('app_settings', ['setting_key' => $key, 'setting_value' => $value, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00']);
     }
 
     /** @return list<array<string, mixed>> */

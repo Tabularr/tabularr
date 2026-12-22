@@ -80,19 +80,28 @@ final readonly class ReorderFilesDialog
      */
     public function needsPerson(ReorderFilesFile $file): bool
     {
-        return $file->hasList() && ($file->chosen === '' || ($file->chosen === $file->now && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
+        return $file->hasList() && ($file->chosen === '' || ($file->chosen === $file->now && $this->namedForAnother($file)));
     }
 
     /**
      * The files whose names give the title of another episode than the one they are on now, which
-     * the card's notice counts for a series no media manager manages, by the comparison the Sonarr
-     * warning makes.
+     * the card's notice counts for a series no media manager manages, by
+     * {@see FileNamedOtherwise::namedForAnother()}.
      *
      * @return list<ReorderFilesFile>
      */
     public function namedOtherwise(): array
     {
-        return array_values(array_filter($this->files, fn(ReorderFilesFile $file): bool => $file->hasList() && $file->now !== '' && FileNamedOtherwise::namesOther($file->fileName, [$this->titleOf($file->now)])));
+        return array_values(array_filter($this->files, fn(ReorderFilesFile $file): bool => $file->hasList() && $file->now !== '' && $this->namedForAnother($file)));
+    }
+
+    /**
+     * Whether the file's name gives neither the title of the episode it is on now nor the title
+     * Tabularr gives that episode.
+     */
+    private function namedForAnother(ReorderFilesFile $file): bool
+    {
+        return FileNamedOtherwise::namedForAnother($file->fileName, $this->titleOf($file->now), $file->title);
     }
 
     /**
@@ -105,7 +114,8 @@ final readonly class ReorderFilesDialog
         foreach ($this->episodes as $episode) {
             $titles[$episode['key']] = $episode['title'] ?? '';
         }
-        $files = array_map(static fn(ReorderFilesFile $file): ReorderFilesFile => !$file->hasList() ? $file : $file->withChoice(EpisodeTitleAgreement::episodeNamed(EpisodeMatchRun::titleText($file->fileName), $titles, $file->now)), $this->files);
+        // A file named with the title Tabularr gives its own episode stays on it.
+        $files = array_map(fn(ReorderFilesFile $file): ReorderFilesFile => !$file->hasList() || ($file->now !== '' && !$this->namedForAnother($file)) ? $file : $file->withChoice(EpisodeTitleAgreement::episodeNamed(EpisodeMatchRun::titleText($file->fileName), $titles, $file->now)), $this->files);
 
         return new self($this->mode, self::followed($files), $this->episodes, $this->renames, $this->orderLabel, $this->empty);
     }

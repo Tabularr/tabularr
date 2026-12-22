@@ -76,7 +76,7 @@ enum ScannedData implements Consequence
             self::TitleSources => [
                 'mediamanager_entries', 'mediamanager_released_titles', 'mediamanager_title_absences', 'mediamanager_titles', 'mediamanager_volumes',
                 'mediaserver_entries', 'mediaserver_titles', 'mediaserver_volumes',
-                'metadataprovider_entries', 'metadataprovider_entry_matches', 'metadataprovider_episode_orders', 'metadataprovider_titles', 'metadataprovider_volumes',
+                'metadataprovider_entries', 'metadataprovider_entry_matches', 'metadataprovider_episode_map_titles', 'metadataprovider_episode_orders', 'metadataprovider_titles', 'metadataprovider_volumes',
                 'metadataprovider_title_keywords', 'metadataprovider_title_companies', 'metadataprovider_title_ratings', 'metadataprovider_title_lists',
                 'metadataprovider_releases', 'metadataprovider_trailers', 'metadataprovider_awards', 'metadataprovider_inspirations', 'metadataprovider_links',
                 'nfo_entries', 'nfo_files', 'nfo_titles', 'nfo_volumes',

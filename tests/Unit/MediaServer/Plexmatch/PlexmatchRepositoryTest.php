@@ -6,6 +6,7 @@ namespace Tests\Unit\MediaServer\Plexmatch;
 
 use App\MediaServer\Plexmatch\PlexmatchLine;
 use App\MediaServer\Plexmatch\PlexmatchSeriesRepository;
+use Tests\Support\Database\EpisodeMapRows;
 use Tests\Support\PlexmatchDatabaseTest;
 
 /** What is kept of a file, and which series a run's save of watch history names. */
@@ -26,7 +27,8 @@ final class PlexmatchRepositoryTest extends PlexmatchDatabaseTest
     {
         self::assertSame(['plex-1' => [900 => 'Some Show']], $this->remoteTitles());
 
-        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'aired', episodes_fit = 1");
+        $this->exec("UPDATE metadataprovider_titles SET episode_order = 'aired'");
+        $this->exec(EpisodeMapRows::set(['episodes_fit' => 1]));
         self::assertSame([], $this->remoteTitles(), 'A series that fits Aired gets no file.');
 
         $this->written([]);

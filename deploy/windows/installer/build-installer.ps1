@@ -283,35 +283,41 @@ function Assert-FileHash([string] $path, [string] $expected, [string] $what) {
     }
 }
 
-# The pinned Windows zip and the two addresses it is published at.
+# The pinned Windows zip and the three addresses it is published at.
 #
 # FrankenPHP builds its newest release again each night under the same tag, so the file there can
-# stop being the pinned one. A release of Tabularr publishes the pinned file beside its packages,
-# under the tag of the version this checkout is.
+# stop being the pinned one. The website keeps a copy of every pinned zip under its SHA-256, at
+# https://tabularr.com/runtime/<sha256>/<file>, so every commit can be built whether or not a
+# release was cut. A release of Tabularr publishes the pinned file beside its packages, under the
+# tag of the version this checkout is. TABULARR_RUNTIME_URL names another folder of the website's
+# copies, such as a copy on this computer.
 function Read-FrankenPhpPin([string] $pinFile, [string] $versionSource) {
     $pin = Get-Content -LiteralPath $pinFile -Raw | ConvertFrom-Json
     $constants = @{}
-    foreach ($name in @('VERSION', 'CHANNEL', 'REPOSITORY_URL')) {
+    foreach ($name in @('VERSION', 'CHANNEL', 'REPOSITORY_URL', 'WEBSITE')) {
         $constants[$name] = [regex]::Match($versionSource, "const\s+string\s+$name\s*=\s*'([^']*)'").Groups[1].Value
     }
     if ("$($pin.windows.sha256)" -notmatch '^[0-9a-f]{64}$' -or "$($pin.windows.published_as)" -notmatch '^[A-Za-z0-9._-]+$' -or
-        $constants['VERSION'] -eq '' -or $constants['REPOSITORY_URL'] -eq '') {
-        throw "$pinFile pins no Windows zip, or src\Core\AppVersion.php names no release."
+        $constants['VERSION'] -eq '' -or $constants['REPOSITORY_URL'] -eq '' -or $constants['WEBSITE'] -eq '') {
+        throw "$pinFile pins no Windows zip, or src\Core\AppVersion.php names no release or no website."
     }
     $release = $constants['VERSION']
     if ($constants['CHANNEL'] -ne '') { $release = "$release-$($constants['CHANNEL'])" }
     $upstream = "$($pin.release)" -replace '/releases/tag/', '/releases/download/'
+    $website = "$($constants['WEBSITE'])/runtime"
+    if (-not [string]::IsNullOrWhiteSpace($env:TABULARR_RUNTIME_URL)) { $website = $env:TABULARR_RUNTIME_URL }
 
     return [pscustomobject]@{
         Name     = "$($pin.windows.published_as)"
         Sha256   = "$($pin.windows.sha256)"
         Upstream = "$upstream/$($pin.windows.asset)"
+        Website  = "$($website.TrimEnd('/'))/$($pin.windows.sha256)/$($pin.windows.published_as)"
         Release  = "$($constants['REPOSITORY_URL'])/releases/download/v$release/$($pin.windows.published_as)"
     }
 }
 
-# The pinned zip, from the cache or from the first address that serves it. When neither address
-# does, it stops the build and names what each one answered.
+# The pinned zip, from the cache or from the first address that serves it. When no address does,
+# it stops the build and names what each one answered.
 function Get-PinnedFrankenPhp($pin, [string] $cacheDir) {
     $zip = Join-Path $cacheDir $pin.Name
     if ((Test-Path -LiteralPath $zip) -and (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -eq $pin.Sha256) {
@@ -320,7 +326,7 @@ function Get-PinnedFrankenPhp($pin, [string] $cacheDir) {
     }
     $part = "$zip.part"
     $said = @()
-    foreach ($url in @($pin.Upstream, $pin.Release)) {
+    foreach ($url in @($pin.Upstream, $pin.Website, $pin.Release)) {
         Write-Log "downloading $url"
         try {
             $ProgressPreference = 'SilentlyContinue'

@@ -18,7 +18,7 @@ use App\Core\Utils\Json;
 use App\Core\Utils\PathNormalizer;
 
 /**
- * v372 to v373: makes `job_plan_entries` and moves the entries of every stored plan out of
+ * v373 to v374: makes `job_plan_entries` and moves the entries of every stored plan out of
  * `job_inputs.plan_json` into it, one row each, so a run reads its plan a page at a time, see
  * {@see CurrentSchema::JOB_PLAN_ENTRIES}.
  *
@@ -31,14 +31,14 @@ use App\Core\Utils\PathNormalizer;
  * The folder each entry of a Move Files or Copy Files run puts its file into is written as those tasks
  * read it: the entry's `new_path`, or the plan's `destination_dir` with the file's own name.
  */
-final class V373PlanEntriesAsRows implements MigrationStep
+final class V374PlanEntriesAsRows implements MigrationStep
 {
     /** The task keys of Move Files and Copy Files, whose entries each go to a folder. */
     private const array TASKS_WITH_FOLDERS = ['61183c70', '24498c2a'];
 
     public function targetVersion(): int
     {
-        return 373;
+        return 374;
     }
 
     public function describe(): string

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Core\Database\Migration;
 
 use App\Core\Database\MainDatabase;
-use App\Core\Database\Migration\Steps\V373PlanEntriesAsRows;
+use App\Core\Database\Migration\Steps\V374PlanEntriesAsRows;
 use App\Core\Database\Schema\CurrentSchema;
 use App\Core\Database\Schema\SchemaDdlOperations;
 use App\Core\Database\SqliteConnection;
@@ -15,7 +15,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\Temp\CreatesTemporaryDirectories;
 
 /**
- * Mirrors: src/Core/Database/Migration/Steps/V373PlanEntriesAsRows.php
+ * Mirrors: src/Core/Database/Migration/Steps/V374PlanEntriesAsRows.php
  *
  * The update moves the entries of every stored plan into rows of their own, with the folder each
  * entry of a Move Files run goes into, and leaves a plan whose entries are no list as it is.
@@ -42,7 +42,7 @@ final class PlanEntriesAsRowsMigrationTest extends TestCase
         self::assertTrue($db->exec("INSERT INTO jobs (id, task_key) VALUES (1, '61183c70'), (2, 'b985d9d8'), (3, '61183c70'), (4, '61183c70')"));
         self::assertTrue($db->exec("INSERT INTO job_inputs (job_id, plan_json) VALUES (1, '" . Json::encodeValue($move) . "'), (2, '" . Json::encodeValue($other) . "'), (3, '{\"entries\": \"no list\"}'), (4, '{\"entries\": []}')"));
 
-        $step = new V373PlanEntriesAsRows();
+        $step = new V374PlanEntriesAsRows();
         self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess());
         self::assertTrue($step->apply($db, $ddl, $logger)->isSuccess(), 'A second start finds nothing left to move.');
 

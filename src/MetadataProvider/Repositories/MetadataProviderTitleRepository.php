@@ -29,6 +29,7 @@ use App\Library\Models\ArtworkFlags;
 use App\Library\TitleHistory\TitleChangeCause;
 use App\Library\TitleHistory\TitleHistory;
 use App\MediaManager\MediaManagerWinningRow;
+use App\MetadataProvider\EpisodeMap\EpisodeMapTitles;
 use App\MetadataProvider\Models\ExternalIdScheme;
 use App\MetadataProvider\Models\MetadataProviderAnchor;
 use App\MetadataProvider\Models\MetadataProviderLocale;
@@ -1320,10 +1321,11 @@ class MetadataProviderTitleRepository
             'DELETE FROM metadataprovider_episode_orders WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
             'UPDATE metadataprovider_titles SET episode_order = NULL, episode_order_name = NULL, episode_order_request = NULL,
                     episode_order_fell_back = 0, episode_orders_json = NULL, episodes_fetched_at = NULL, episode_lists_fetched_at = NULL,
-                    episodes_asked_language = NULL, episodes_own_key = NULL, ' . MetadataProviderEpisodeRepository::MAP_RESET . '
+                    episodes_asked_language = NULL, episodes_own_key = NULL
               WHERE media_title_id = :media_title_id AND connection_id = :connection_id',
+            EpisodeMapTitles::FORGET_OF_PAIR,
         ] as $sql) {
-            /* sql-identifier: literals of this method and the episode columns' own reset */
+            /* sql-identifier: literals of this method and of the episode map's table */
             $done = $this->runner->execute($sql, $bindings, 'metadata provider cleared episodes', LogCategory::forClass(self::class));
             if ($done->isFailure()) {
                 return $done;
