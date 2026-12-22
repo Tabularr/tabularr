@@ -240,8 +240,9 @@ final class TmdbContractTest extends TestCase
         self::assertInstanceOf(ContractFixture::class, $fixture);
         $day = $fixture->queryValue('start_date');
         self::assertSame(gmdate('Y-m-d', (int) strtotime($day . ' 00:00:00 UTC') + 86400), $fixture->queryValue('end_date'), 'The title is asked up to the next day.');
-        self::assertSame(1, preg_match('#/movie/(\d+)/changes#', $fixture->url, $id));
-        self::assertArrayHasKey(1, $id);
+        if (preg_match('#/movie/(\d+)/changes#', $fixture->url, $id) !== 1) {
+            self::fail('The recording asks no movie\'s change list: ' . $fixture->url);
+        }
 
         $answers = $this->titles->changedOnDay($this->connection(), MediaKind::Movie, ['1' => $id[1]], $day, new MetadataProviderPass());
 
